@@ -286,4 +286,26 @@ describe('CallbackRoute during a step-up (05 §6.13; B43)', () => {
     expect(mockBack).not.toHaveBeenCalled();
     mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
   });
+
+  it('a refused callback whose session read never answers still leaves after a short wait', async () => {
+    jest.useFakeTimers();
+    try {
+      mockAuth.getSession.mockReturnValue(new Promise(() => undefined) as never);
+      mockGate.state = { kind: 'signedOut' } as never;
+      mockParams = { error: 'access_denied' };
+      await renderWithI18n(<CallbackRoute />);
+      expect(mockDismissTo).not.toHaveBeenCalled();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(3000);
+      });
+      expect(mockDismissTo).toHaveBeenCalledWith({
+        pathname: '/welcome',
+        params: { answer: 'refused' },
+      });
+    } finally {
+      jest.useRealTimers();
+      mockAuth.getSession.mockReset();
+      mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    }
+  });
 });
