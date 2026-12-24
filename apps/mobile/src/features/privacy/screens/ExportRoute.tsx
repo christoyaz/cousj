@@ -50,6 +50,8 @@ export function ExportRoute() {
   const requestRunning = useRef(false);
   const saveRunning = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // What the last request answered, kept on the page until the member asks again (the snackbar is gone in seconds).
+  const [requestError, setRequestError] = useState<string | null>(null);
   // Aborted when the member leaves the page: a link still being made is then never opened.
   const leaving = useRef(new AbortController());
   const [tick, setTick] = useState(0);
@@ -117,6 +119,7 @@ export function ExportRoute() {
     if (requestRunning.current) return;
     requestRunning.current = true;
     setRequesting(true);
+    setRequestError(null);
     void (async () => {
       if (unsure.current) {
         // The last request may have been made: read before asking again.
@@ -125,7 +128,7 @@ export function ExportRoute() {
         if (read === null) {
           finishRequest();
           const { key, params } = errorText({ code: 'network' }, REF);
-          setNotice(t(key, params));
+          setRequestError(t(key, params));
           return;
         }
         unsure.current = false;
@@ -147,14 +150,14 @@ export function ExportRoute() {
         // A refusal-less success says the connection; a failed answer says what it said.
         if (result.error === null) {
           const { key, params } = errorText({ code: 'network' }, REF);
-          setNotice(t(key, params));
-        } else setNotice(refusal(result.error));
+          setRequestError(t(key, params));
+        } else setRequestError(refusal(result.error));
         return;
       }
       if (result.error === null) return;
       // A lost answer says nothing when the read shows the export was made; a definite refusal always does.
       if (undecided && wasMade(read)) return;
-      setNotice(refusal(result.error));
+      setRequestError(refusal(result.error));
     })();
   };
 
@@ -190,6 +193,7 @@ export function ExportRoute() {
         onBack={onBack}
         onRetry={() => void reload()}
         onHelp={() => router.push('/help')}
+        requestError={requestError}
       />
       {/* The snackbar sits above the bottom inset, over the page. */}
       <View

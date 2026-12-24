@@ -336,6 +336,29 @@ describe('ExportRoute (M60 wired)', () => {
     expect(await screen.findByRole('button', { name: 'Request my data' })).toBeEnabled();
   });
 
+  it('keeps a failed request written on the page after the notice is gone, until the member asks again', async () => {
+    mockReads = [readOf(null), readOf(null)];
+    mockInvoke.mockResolvedValue({
+      data: null,
+      error: { message: 'Edge Function returned a non-2xx status code' },
+      response: new Response(JSON.stringify({ code: 'internal' }), { status: 500 }),
+    });
+    await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Something went wrong. Try again, or contact help with code M60.',
+    );
+    // The snackbar of a refusal is gone after a few seconds; the line on the page is not.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByRole('alert')).toBeOnTheScreen();
+    mockReads = [readOf('preparing')];
+    mockInvoke.mockResolvedValue({ data: {}, error: null, response: new Response('{}') });
+    await fireEvent.press(screen.getByRole('button', { name: 'Request my data' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
   it('says nothing of a lost answer when the read shows the export was made', async () => {
     mockReads = [readOf(null), readOf('preparing')];
     mockInvoke.mockResolvedValue({ data: null, error: { message: 'Failed to send a request' } });
