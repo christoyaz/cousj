@@ -6,7 +6,7 @@ Two faults in what a suspension, a ban and a deletion request do to other member
 
 ### Fixed
 
-- B40: a suspension, a ban or a deletion request now sends each person one push, however many of their seats it ends; every seat keeps its own inbox line.
+- B40: a suspension, a ban or a deletion request now sends each person one push, however many of their seats it ends; every seat keeps its own inbox line, a weekly seat that a ban ends included.
 - B40: a suspension or ban stops whole, to be tried again, when a seat or trip appeared while it was waiting, instead of going on without the right locks.
 
 ## AI-USAGE

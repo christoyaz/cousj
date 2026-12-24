@@ -9,7 +9,7 @@ begin
   perform pg_catalog.set_config('request.jwt.claims', '', true);
   -- DL-17: the cancellations of one call (one transaction) give each recipient one push; each keeps its inbox row.
   perform private.emit(p_event, p_to, p_ctx, p_key, p_push_key => case
-    when p_event in ('booking.cancelled_by_system', 'request.cancelled')
+    when p_event in ('booking.cancelled_by_system', 'request.cancelled', 'series_booking.ended')
     then 'sanction:' || pg_catalog.pg_current_xact_id()::text || ':' || p_to::text end);
   perform pg_catalog.set_config('request.jwt.claims', coalesce(v_claims, ''), true);
 end;
@@ -72,6 +72,21 @@ begin
   -- is never ended early by a lift, and materialise_series makes nothing for a member who is not active).
   if p_until = 'infinity' then
     -- A ban has no end (03 §3.17): the series end for good (SE-4), their future trips were cancelled above.
+    -- Their standing seats end here, before the series, so that the notice shares the ban's one push (DL-17); the
+    -- series trigger (private.trip_series_standing_seats) then finds none left. The series rows are held above.
+    for v_id in
+      select sb.id from public.series_bookings as sb
+      where sb.series_id in (select s.id from public.trip_series as s where s.driver_id = p_uid and s.status in ('active', 'paused'))
+        and sb.status in ('active', 'paused')
+      order by sb.id for no key update of sb
+    loop
+      perform private.end_standing_seat(v_id, 'series_ended', p_now, false);
+      perform private.sanction_notify('series_booking.ended', sb.passenger_id,
+        jsonb_build_object('series_booking_id', sb.id, 'series_id', sb.series_id, 'campus_id', s.campus_id,
+          'direction', s.direction), 'series_booking.ended:' || sb.id::text)
+      from public.series_bookings as sb join public.trip_series as s on s.id = sb.series_id
+      where sb.id = v_id and sb.passenger_id is not null;
+    end loop;
     update public.trip_series as s set status = 'ended', ended_at = p_now, paused_until = null
     where s.driver_id = p_uid and s.status in ('active', 'paused');
   else
