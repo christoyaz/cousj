@@ -314,6 +314,28 @@ function TripDayView({
                   <View
                     style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['1'] }}
                   >
+                    {next.stop.n === null ? null : (
+                      // the number of the passenger's stop, as the map draws it (S0-113); it grows with the text
+                      <View
+                        accessible
+                        accessibilityLabel={t('tripday.row.noTime', { n: next.stop.n })}
+                        style={{
+                          minWidth: theme.space['6'],
+                          minHeight: theme.space['6'],
+                          paddingHorizontal: theme.space['1'],
+                          marginEnd: theme.space['1'],
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: theme.radius.full,
+                          borderWidth: 2,
+                          borderColor: theme.colors.primary,
+                        }}
+                      >
+                        <AppText role="chip" style={{ color: theme.colors.primary }}>
+                          {String(next.stop.n)}
+                        </AppText>
+                      </View>
+                    )}
                     <AppText
                       role="body"
                       accessibilityLabel={
