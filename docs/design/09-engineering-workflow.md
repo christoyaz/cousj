@@ -1092,7 +1092,7 @@ workflows:
       - apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app
 ```
 
-*As built (Thu 24 Dec 2026, B06): the signed-in suite (`ios-signed-in`: sign in, map, search, a trip page) is a second workflow, `ios-sim-signed-in`, the only one that takes the group `ios_lane`, so the About run needs no group. Its first step stops the run, naming what is missing, while a variable is unset or staging does not allow the e2e build's callback (`tools/ci/ios-lane-env.ts`).*
+*As built (Thu 24 Dec 2026, B06): the signed-in suite (`ios-signed-in`: sign in, map, search, a trip page) is a second workflow, `ios-sim-signed-in`, the only one that takes the group `ios_lane`, so the About run needs no group. Its first step stops the run, naming what is missing, while a variable is unset or wrong, `infra/compose/staging.plain.env` in the built branch does not allow the e2e build's callback, or the server's health check fails (`tools/ci/ios-lane-env.ts`).*
 
 `tools/ci/ios-sim-run.ts` boots iPhone 17 on iOS 26.5 and the small device (05 §17: iPhone SE 3rd generation created with `xcrun simctl create`, else iPhone 16e at the largest text size), installs the `.app`, records with `xcrun simctl io booted recordVideo`, runs the Maestro suite (CLI pinned, checksum-verified), injects the labelled simulated pushes with `xcrun simctl push` (without an Apple team the videos say "iOS Simulator – simulated notification", research 09 §5), and names every file with the commit SHA; the About screen footer shows the same SHA on camera. (The workspace and scheme names follow the display name that `expo prebuild` produces for the e2e profile [I, confirmed in B06].)
 

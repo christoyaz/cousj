@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { buildRequest } from './codemagic-trigger.ts';
-import { problems } from './ios-lane-env.ts';
+import { hostProblem, problems } from './ios-lane-env.ts';
 
 const read = (path: string): string => readFileSync(join(repoRoot, path), 'utf8');
 
@@ -40,6 +40,31 @@ describe('what the signed-in run needs before it builds', () => {
     expect(said).not.toContain('abc123');
   });
 
+  it.each([
+    ['EXPO_PUBLIC_SUPABASE_URL', 'http://api.cousj-staging.duckdns.org'],
+    ['EXPO_PUBLIC_SUPABASE_URL', 'api.cousj-staging.duckdns.org'],
+    ['EXPO_PUBLIC_SUPABASE_URL', 'https://abc123@api.cousj-staging.duckdns.org'],
+    ['EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_two words'],
+  ])('refuses a %s the app would refuse at launch, without printing it', (name, value) => {
+    const said = problems({ ...env, [name]: value }, allowed).join('\n');
+    expect(said).toContain(name);
+    expect(said).not.toContain(value);
+  });
+
+  it('asks staging for its health with the key, and says when it does not answer 200', async () => {
+    const asked: [string, string | undefined][] = [];
+    const get = (status: number) => (url: string, key: string) => {
+      asked.push([url, key]);
+      return Promise.resolve(status);
+    };
+    expect(await hostProblem(env, get(200))).toBeNull();
+    expect(asked).toEqual([[`${STAGING}/auth/v1/health`, 'sb_publishable_fictitious']]);
+    expect(await hostProblem(env, get(401))).toContain('401');
+    expect(await hostProblem(env, () => Promise.reject(new Error('down')))).toContain(
+      'did not answer',
+    );
+  });
+
   it('refuses while staging does not list the callback of this build', () => {
     const said = problems(env, 'ADDITIONAL_REDIRECT_URLS=cousj-staging://auth/callback\n').join();
     expect(said).toContain('cousj-dev://auth/callback');
@@ -66,9 +91,29 @@ describe('the lane of the signed-in suite', () => {
   });
 
   it('checks the variables first, then does what the About run does, within the same cap', () => {
-    expect(signedIn?.scripts[0]?.script).toBe('node tools/ci/ios-lane-env.ts');
-    expect(signedIn?.scripts.slice(1)).toEqual(about?.scripts);
+    const scripts = signedIn?.scripts ?? [];
+    expect(scripts[0]?.script).toBe('node tools/ci/ios-lane-env.ts');
+    const names = (list: Workflow['scripts']): string[] => list.map((script) => script.name);
+    expect(names(scripts.slice(1))).toEqual(names(about?.scripts ?? []));
+    expect(scripts.slice(1, 4)).toEqual(about?.scripts.slice(0, 3));
     expect(signedIn?.max_build_duration).toBeLessThanOrEqual(60);
+  });
+
+  // Sign-in writes to the Keychain, which refuses an app built with no signature at all. Ad-hoc signing needs no
+  // Apple account.
+  it('signs the simulator app ad hoc, and runs one simulator', () => {
+    const build = signedIn?.scripts.find((script) =>
+      script.script.includes('xcodebuild -workspace'),
+    );
+    expect(build?.script).toContain('CODE_SIGN_IDENTITY=- ');
+    expect(build?.script).toContain('CODE_SIGNING_ALLOWED=YES');
+    // CocoaPods leaves frameworks unsigned when signing is not required.
+    expect(build?.script).not.toContain('CODE_SIGNING_REQUIRED=NO');
+    expect(build?.script).toContain('GIT_COMMIT="$CM_COMMIT" xcodebuild');
+    const run = signedIn?.scripts.at(-1)?.script ?? '';
+    expect(run).toContain('--devices "iPhone 17"');
+    expect(run).toContain('--suite "$SUITE"');
+    expect(run).toContain('--record');
   });
 
   it.each([
