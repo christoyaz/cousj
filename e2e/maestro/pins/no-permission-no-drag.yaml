@@ -9,6 +9,7 @@ tags:
   - pin
   - core
   - scene:DS-11
+  - scene:DS-12
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml

@@ -928,6 +928,16 @@ alter database postgres set app.auth_allowed_tids = :'tids';
 alter database postgres set app.auth_allowed_email_domains = :'domains';
 SQL
 
+# The provider the app and the console open (01 §6.2: auth.provider). It is seeded keycloak, which production refuses,
+# so no administrator could sign in to change it: preflight holds AUTH_PROVIDER to azure there. Production only:
+# staging keeps what is saved.
+if [[ "$app_env" == production ]]; then
+  psql_as supabase_admin -v provider="$(env_get AUTH_PROVIDER)" <<'SQL'
+update public.app_settings set value = to_jsonb(:'provider'::text)
+  where key = 'auth.provider' and value is distinct from to_jsonb(:'provider'::text);
+SQL
+fi
+
 # The demo's legal texts (B43). Their migrations publish only where app.env says staging or local, and on a new host
 # every migration ran above, before it was set: so they are asked again here, in a new session that reads it, each in
 # its own transaction (two notices must not share a publication time). They publish nothing in production, and nothing

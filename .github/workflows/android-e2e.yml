@@ -2,8 +2,9 @@
 # targets staging; this first version needs no secret, so the whole local stack (the Supabase CLI, Keycloak, the demo
 # data, all fictitious) runs on the same runner and the emulator reaches it through `adb reverse`. The app is a
 # development build (debug), loading its code from Metro. The local stack has no tile server, so the run serves a
-# tiny map of its own (tools/ci/test-map.ts) and points the local database at it after each reset; no routing graph. Started by hand or called; no schedule until a run has passed, since a red scheduled
-# run on main stops the line.
+# tiny map of its own (tools/ci/test-map.ts) and points the local database at it after each reset; no routing graph.
+# Started by hand or called; nightly.yml calls it only while the variable ANDROID_NIGHTLY is `on`, set once runs on
+# API 34 and 36 have passed, since a red scheduled run on main stops the line.
 name: android-e2e
 
 on:

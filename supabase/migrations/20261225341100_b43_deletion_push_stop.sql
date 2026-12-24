@@ -3,11 +3,11 @@
 -- b43_account_deletion_request.sql, also deletes the member's push tokens and cancels their queued pushes when no trip of
 -- theirs is running (with one running they stay: the driver mid-trip is still told what happens on that trip; a later request
 -- clears them). (2) private.emit queues no push for a scheduled member unless a trip of theirs runs; the in-app notice is still stored (that
--- condition is in b41_staff_alert_block.sql, which re-creates private.emit once for both rules). (3) svc.outbox_claim cancels, instead of claiming, a due push of such a member
+-- condition is in 20261225341000_b41_staff_alert_block.sql, which re-creates private.emit once for both rules). (3) svc.outbox_claim cancels, instead of claiming, a due push of such a member
 -- once no trip of theirs runs. The goodbye is a screen, never a push. The completion part deletes the
 -- tokens for good.
 -- replaces: public.request_account_deletion 20261222410000
--- replaces: svc.outbox_claim 20261225380000
+-- replaces: svc.outbox_claim 20261225335900
 
 create or replace function public.request_account_deletion() returns jsonb
 language plpgsql volatile security definer set search_path = ''

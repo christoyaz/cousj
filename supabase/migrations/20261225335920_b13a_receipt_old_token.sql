@@ -2,8 +2,8 @@
 -- sent (register_push_token moves last_seen_at): the device is there again, and deleting its token left the
 -- member with no push until the app's next start. Forward-only; push_receipts_due is the window migration's with
 -- that one condition added to the join.
--- replaces: svc.push_receipts_due 20261225381000
 
+-- replaces: svc.push_receipts_due 20261225335910
 create or replace function svc.push_receipts_due() returns jsonb
 language sql stable security definer set search_path = ''
 as $$

@@ -3,10 +3,10 @@
 -- runs with the member's own claims: staff.contest_new (a dispute opened) and staff.admin_granted (a role granted).
 -- The report alerts already got through, since their callers clear the claims and send them as the system's own
 -- notice. A staff alert is never muted, so the block rule now applies to every event but staff.*. Nothing else
--- changes: the body is B36 part 3c's (push key) apart from that one condition and the push stop of a member with a deletion
+-- changes: the body is 20261225332100_b36_inbox_trip_ctx's apart from that one condition and the push stop of a member with a deletion
 -- scheduled (B43 part 1b: no push to them unless a trip of theirs runs; the in-app notice is still stored), and the actor still
 -- never hears about their own action. The same signature, so create or replace keeps the owner-only grants; they are stated again below.
--- replaces: private.emit 20261217000500
+-- replaces: private.emit 20261225332100
 -- replaces: private.job_core_invariants 20261218140000
 -- replaces: private.open_dispute 20261217230000
 -- replaces: private.open_late_contest 20261222090000
@@ -57,17 +57,18 @@ begin
         detail = json_build_object('field', 'push_key', 'rule', 'recipient')::text, hint = 'errors.invalid_input';
     end if;
   end if;
-  -- Never to the actor about their own action. Never to a member who blocked the actor, except for a staff
-  -- alert: a staff member cannot mute those (06 §12), so an admin who blocked the member who filed a report,
-  -- opened a dispute or granted a role still hears about it.
+  -- Never to the actor about their own action. Never to a member who blocked the actor, except for news about the
+  -- recipient's own trip (B36, 03 §1.7) and for a staff alert: a staff member cannot mute those (06 §12), so an admin
+  -- who blocked the member who filed a report, opened a dispute or granted a role still hears about it.
   if v_actor is not null and (v_actor = p_recipient_id or (
-    p_event_type not like 'staff.%' and exists (
+    p_event_type not in ('trip.route_changed', 'request.auto_withdrawn') and p_event_type not like 'staff.%'
+    and exists (
       select 1 from public.blocks as b where b.blocker_id = p_recipient_id and b.blocked_id = v_actor))) then
     return;
   end if;
 
   insert into public.notifications (user_id, type, ctx, dedupe_key)
-  values (p_recipient_id, p_event_type, v_ctx, p_dedupe_key)
+  values (p_recipient_id, p_event_type, private.trip_notice_ctx(p_event_type, v_ctx), p_dedupe_key)
   on conflict (dedupe_key) do nothing
   returning id into v_id;
   if v_id is null then

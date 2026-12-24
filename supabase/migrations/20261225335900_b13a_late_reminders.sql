@@ -3,8 +3,8 @@
 -- push (back-off up to about an hour) was sent whatever had happened meanwhile. svc.outbox_claim is B34's
 -- (b34_push_text.sql: trip_at, role and their two joins) with one statement added before the claim. Forward-only;
 -- grants and the comment are stated again as they were.
--- replaces: svc.outbox_claim 20261224212000
 
+-- replaces: svc.outbox_claim 20261224212000
 create or replace function svc.outbox_claim(p_batch integer) returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$

@@ -2,9 +2,9 @@
 -- failed (503, a time-out) used to lose every ticket older than 20 minutes: the next run, 15 minutes later, did
 -- not see them, and a dead token stayed. Reading a ticket again changes nothing. Forward-only; both functions
 -- are B13a's with that one bound changed.
--- replaces: private.job_push_receipts 20261113120000
--- replaces: svc.push_receipts_due 20261113120000
 
+-- replaces: svc.push_receipts_due 20261113120000
+-- replaces: private.job_push_receipts 20261113120000
 create or replace function svc.push_receipts_due() returns jsonb
 language sql stable security definer set search_path = ''
 as $$

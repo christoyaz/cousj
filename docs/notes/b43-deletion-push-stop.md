@@ -5,23 +5,17 @@ B43 part 1b (design 03 §3.18, §3.20): a member who asked to delete their accou
 later request clears them once it ends), and `private.emit` (re-created once, in the staff alert block migration of the same PR, with that part's staff exception) queues no push for a scheduled member unless a trip of theirs runs
 (the in-app notice is still stored); `svc.outbox_claim` cancels, instead of claiming, a due push of a scheduled member with no trip running (a push queued during their last trip, or an in-flight one, never goes out once it is over). The goodbye is a screen, never a push. The completion part deletes the tokens for good.
 
-Rebuilt on the newest function text (24 Dec). The two migrations are renumbered (drafts 20261225400000 and 20261225401000). Each function they re-create was compared
-with its newest earlier definition (main plus the push and export line).
+The two migrations are 20261225341000 (staff alerts) and 20261225341100 (push stop). Each function they re-create is the
+newest definition on main with only this branch's change on it:
 
-| Function                          | Newest source migration             | Own change re-applied                                        |
-| --------------------------------- | ----------------------------------- | ------------------------------------------------------------ |
-| `private.emit`                    | b36_emit_push_key                   | no block rule for `staff.*`; no push for a scheduled member  |
-| `private.open_dispute`            | b42_dispute_hold                    | recipients from `private.has_role`                           |
-| `private.open_late_contest`       | b38c_late_contest                   | recipients from `private.has_role`                           |
-| `private.job_core_invariants`     | b38a_live_started                   | admins from `private.has_role`                               |
-| `public.request_account_deletion` | b43_account_deletion_request        | tokens deleted and queued pushes cancelled when no trip runs |
-| `svc.outbox_claim`                | b13a_late_reminders (on B34's text) | cancel a due push of a scheduled member with no trip running |
-
-Only `svc.outbox_claim` had been built on older text (b13a_push_outbox): it dropped B34's trip time and role and the late
-and stale reminder cancel.
-
-Each re-creating migration of this branch carries its `-- replaces:` lines. If `claude/inbox-staff-message` lands first,
-take its `private.emit` text and renumber above 20261225402000.
+| Function                          | Newest earlier definition                   | Own change re-applied                                        |
+| --------------------------------- | ------------------------------------------- | ------------------------------------------------------------ |
+| `private.emit`                    | 20261225332100_b36_inbox_trip_ctx           | no block mute for `staff.*`; no push for a scheduled member  |
+| `private.open_dispute`            | 20261217230000_b42_dispute_hold             | recipients from `private.has_role`                           |
+| `private.open_late_contest`       | 20261222090000_b38c_late_contest            | recipients from `private.has_role`                           |
+| `private.job_core_invariants`     | 20261218140000_b38a_live_started            | admins from `private.has_role`                               |
+| `public.request_account_deletion` | 20261222410000_b43_account_deletion_request | tokens deleted and queued pushes cancelled when no trip runs |
+| `svc.outbox_claim`                | 20261225335900_b13a_late_reminders          | cancel a due push of a scheduled member with no trip running |
 
 ## CHANGELOG
 
