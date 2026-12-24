@@ -603,6 +603,20 @@ export {
   type SettingChange,
   type UpdateSettingsClient,
 } from './src/admin-settings.ts';
+// B45: the console's faculties and legal text versions.
+export type { AdminFaculty, AdminLegalVersion, FacultyKind } from '@cousj/schemas';
+export {
+  adminListFaculties,
+  adminListLegalVersions,
+  adminPublishLegal,
+  adminUpsertFaculty,
+  type FacultyFields,
+  type ListFacultiesClient,
+  type ListLegalClient,
+  type PublishLegalClient,
+  type UpsertFacultyClient,
+  type PublishLegalInput,
+} from './src/admin-reference.ts';
 // C07: the console's Campuses and places calls.
 export type { CampusRecord, CampusRow, GeoPoint, GeoPolygon, PlaceRow } from '@cousj/schemas';
 export {
