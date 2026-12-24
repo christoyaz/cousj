@@ -362,6 +362,7 @@ jobs:
           IFS=',' read -ra browsers <<< "$CONSOLE_E2E_BROWSERS"
           pnpm --filter @cousj/console exec playwright install --with-deps "${browsers[@]}"
           find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/playwright-apt/ {} +
+          du -sh ~/.cache/playwright-apt
 
       - name: Console end-to-end, Playwright and axe behind Caddy (pnpm e2e:console)
         env:
