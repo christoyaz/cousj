@@ -31,12 +31,17 @@ begin
       n.ctx ? 'trip_id' and not exists (
         select 1 from public.trips as t
         where t.id = (n.ctx ->> 'trip_id')::uuid
-          and t.status in ('scheduled', 'boarding', 'in_progress')
+          -- A driver who has started is not told to leave; a passenger still waits for the car.
+          and (t.status in ('scheduled', 'boarding') or (t.status = 'in_progress' and n.ctx ? 'booking_id'))
           and pg_catalog.to_char(t.departure_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
             = n.ctx ->> 'departure_at'
           and exists (select 1 from public.bookings as b
+            left join public.trip_stops as s on s.id = b.pickup_stop_id
             where b.trip_id = t.id and b.status = 'confirmed'
-              and (not n.ctx ? 'booking_id' or b.id = (n.ctx ->> 'booking_id')::uuid))) as stale
+              -- A passenger's pick-up time too: another accepted rider moves it without moving the departure.
+              and (not n.ctx ? 'booking_id' or (b.id = (n.ctx ->> 'booking_id')::uuid
+                and pg_catalog.to_char((case when t.direction = 'to_campus' then s.promised_at else t.departure_at end)
+                  at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') = n.ctx ->> 'pickup_at')))) as stale
     from private.notification_outbox as d
     join public.notifications as n on n.id = d.notification_id
     where d.status in ('pending', 'failed') and d.not_before <= now() and d.next_attempt_at <= now()
