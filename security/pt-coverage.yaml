@@ -357,7 +357,7 @@ rows:
     status: proven
     proof:
       - tools/pentest/inj/pt-inj-04.int.test.ts
-    note: 'Text with line breaks of each kind starts no line in any container log, under the database log level the hosts set.'
+    note: 'Text with line breaks of each kind starts no line in any log of the local stack (the hosts’ proxy is not in it), under the database log level the hosts set.'
   # ---- PT-XSS: markup in names, notes, messages and reports (08 §14.4) -------------------------------------------
   - id: PT-XSS-01
     area: XSS
@@ -545,7 +545,7 @@ rows:
       - supabase/tests/database/51-user-reads.test.sql
       - supabase/tests/database/51-console-disputes.test.sql
       - supabase/tests/database/80-list-audit.test.sql
-    note: 'Each sensitive read RPC is shown to audit in its own test; no sweep finds a new read that does not.'
+    note: 'The member-data reads of staff are shown to audit, each in its own test (the audit-log reads are unaudited by design); no sweep finds a new read that does not.'
   - id: PT-MOD-04
     area: Moderation
     status: proven
