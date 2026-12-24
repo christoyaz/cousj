@@ -71,3 +71,24 @@ describe('publish/series-and-return.yaml', () => {
     expect(dates(flow())).toEqual([...seeded, ...seeded]);
   });
 });
+
+describe('demo scene DS-10', () => {
+  // "Karim can contest it (Why were you late?)": the late mark's own contest, not the no-show's.
+  it('has the driver contest the late-arrival mark and see it under review', () => {
+    const text = read('tripday/late-arrival.yaml');
+    const after = text.slice(text.indexOf("id: 'wrapup.contest'"));
+    expect(text).toContain("id: 'wrapup.contest'");
+    expect(after).toMatch(/visible: 'Why were you late\?'/);
+    expect(after).toContain("id: 'contest.reason.road_closure'");
+    expect(after).toContain("id: 'contest.send'");
+    expect(after).toContain("visible: '.*mark under review'");
+    expect(after).toMatch(/assertNotVisible:\s+id: 'contest\.refusal'/);
+  });
+
+  it.each(['tripday/absent.yaml', 'tripday/late-arrival.yaml', 'arrival/contest-no-show.yaml'])(
+    '%s carries the scene tag',
+    (name) => {
+      expect(read(name)).toMatch(/^ {2}- scene:DS-10$/m);
+    },
+  );
+});
