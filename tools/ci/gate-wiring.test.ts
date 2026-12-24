@@ -1379,6 +1379,10 @@ describe('the B11c inventory, types and ERD checks in CI (design 09 §2.3, §5.2
     'security/inventory-check.ts',
     'tools/security/inventory-check.ts',
     'tools/db/types.ts',
+    // B22 (Wed 23 Dec 2026): the ERD check is a db job gate of the same step as the types check, and moving an
+    // inventory entry from P to R drops its retention-job need, so a change to either takes the security review.
+    'tools/docs/erd.ts',
+    'docs/data-inventory.yaml',
   ])('labels %s security-critical (.github/labeler.yml)', (path) => {
     const labeler = parse(repoFile('.github/labeler.yml')) as Record<
       string,
