@@ -124,7 +124,7 @@ describe('DeleteAccountRoute (M61)', () => {
     await fireEvent.press(await typedAndReady());
     expect(
       await screen.findByText(
-        'A passenger just joined one of your trips, so nothing was changed. Press Delete my account again.',
+        'One of your rides just changed, so nothing was deleted. Press Delete my account again.',
       ),
     ).toBeOnTheScreen();
     expect(mockReplace).not.toHaveBeenCalled();

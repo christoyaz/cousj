@@ -48,6 +48,7 @@ const LATER = [
   tk('privacy.delete.later.removed'),
   tk('privacy.delete.later.kept'),
   tk('privacy.delete.later.code'),
+  tk('privacy.delete.later.waits'),
   tk('privacy.delete.later.noMail'),
 ] as const;
 

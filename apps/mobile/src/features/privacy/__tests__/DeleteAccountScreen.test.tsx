@@ -44,6 +44,7 @@ describe('DeleteAccountScreen (M61)', () => {
       ),
     ).toBeOnTheScreen();
     expect(screen.getByText(/one-way code/u)).toBeOnTheScreen();
+    expect(screen.getByText(/makes it later, only until that ends/u)).toBeOnTheScreen();
     expect(screen.getByText('It cannot be undone.')).toBeOnTheScreen();
   });
 

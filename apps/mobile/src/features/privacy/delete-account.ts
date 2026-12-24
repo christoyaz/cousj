@@ -6,7 +6,7 @@ import type { DeletionRequest, ReadError, RpcResult } from '@cousj/api-client';
 
 /**
  * What the step-up sign-in came to: the member signed in again as the same account, backed out, signed in as another
- * account (05 §6.13 step 2: that session is already ended on this phone), or it failed (what it said).
+ * account (05 §6.13 step 2 says to sign that session out; the page offers a Sign out button for it, and a member who leaves it any other way stays signed in as that other account, with nothing deleted), or it failed (what it said).
  */
 export type StepUpResult =
   | { kind: 'signedIn' }
