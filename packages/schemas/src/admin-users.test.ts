@@ -64,6 +64,14 @@ describe('parseAdminUserSearch', () => {
 });
 
 describe('parseAdminUserDetail', () => {
+  it('reads the ratings; none is null, a value out of range is refused (B76)', () => {
+    const ratings = { average: 4.5, count: 3, tags: { punctual: 2 } };
+    expect(parseAdminUserDetail({ ...detail, ratings })?.ratings).toEqual(ratings);
+    expect(parseAdminUserDetail(detail)?.ratings).toBeNull();
+    expect(parseAdminUserDetail({ ...detail, ratings: { ...ratings, average: 6 } })).toBeNull();
+    expect(parseAdminUserDetail({ ...detail, ratings: { ...ratings, count: -1 } })).toBeNull();
+  });
+
   it('keeps every block a moderator reads, with no e-mail', () => {
     const parsed = parseAdminUserDetail(detail);
     expect(parsed).toMatchObject({
