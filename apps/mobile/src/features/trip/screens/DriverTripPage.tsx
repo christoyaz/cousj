@@ -13,11 +13,11 @@ import { useTranslation } from 'react-i18next';
 import { errorText, type ErrorText } from '../../../lib/errors';
 import { driverTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
-import { opensTripDay } from '../../home/trip-day-entry';
 import { useCancelTerms, useCancelTrip } from '../trip-writes';
-import { useNow } from '../useNow';
 import { DriverCancelSheet } from './DriverCancelSheet';
 import { DriverTripSheet } from './DriverTripSheet';
+import { opensTripDay } from '../../home/trip-day-entry';
+import { useNow } from '../useNow';
 
 const REF = 'M31';
 /** The refusal that means the terms shown are no longer the server's (cancel_trip, B36 part 1). */
