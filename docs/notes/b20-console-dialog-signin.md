@@ -13,3 +13,9 @@ The report and campus dialogs act on an old sign-in or an owed authenticator cod
 | Date            | Step | What was done                                                                           |
 | --------------- | ---- | --------------------------------------------------------------------------------------- |
 | Thu 24 Dec 2026 | B20  | Cloud thread (Claude Sonnet, Opus reviewers): sign-in refusals, report, campus dialogs. |
+
+## decisions-log
+
+| Date            | Id       | Decision                                                                                                                                                                               | Recorded in full |
+| --------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B20-N6-2 | The code box's real-browser case stands in only the first mfa_required answer: a signed-in session cannot be made to owe its code again from outside. The code and the retry are real. | this note        |
