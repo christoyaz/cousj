@@ -4,7 +4,10 @@ import { authLimitOf, spoofedRun } from './rate-spoof.ts';
 
 let server: Server | undefined;
 afterEach(async () => {
-  await new Promise((done) => (server === undefined ? done(undefined) : server.close(done)));
+  await new Promise((done) => {
+    if (server === undefined) done(undefined);
+    else server.close(done);
+  });
   server = undefined;
 });
 

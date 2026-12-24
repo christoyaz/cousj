@@ -64,3 +64,5 @@ security-critical:
           # B50: the attack tests sign in and wipe the local database, and their register says what is proven.
           - 'tools/pentest/**'
           - 'security/pt-coverage.yaml'
+          # B16c: the checks aimed at staging sign personas in and refuse every host that is not ours.
+          - 'tools/staging/**'
