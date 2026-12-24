@@ -309,6 +309,22 @@ describe('controls and names', () => {
     expect(moved?.center[1]).toBeGreaterThan(33.98);
   });
 
+  it('M17: a move action starts from where a spot tap has just sent the map', async () => {
+    await renderWithI18n(pin(READY));
+    const map = screen.getByTestId('maplibre-map', { includeHiddenElements: true });
+    await fireEvent(map, 'press', { nativeEvent: { lngLat: [35.5, 33.9] } });
+    const placed = screen.getByLabelText('Pickup point, near Gemmayzeh');
+    await fireEvent(placed, 'accessibilityAction', { nativeEvent: { actionName: 'north' } });
+    const moved = mockEaseTo.mock.lastCall?.[0];
+    expect(moved?.center[0]).toBeCloseTo(35.5, 5);
+    expect(moved?.center[1]).toBeCloseTo(33.9 + 25 / 111_320, 6);
+  });
+
+  it('M17: the pin is read as a button (design a11y-annotations)', async () => {
+    await renderWithI18n(pin(READY));
+    expect(screen.getByRole('button', { name: 'Pickup point, near Gemmayzeh' })).toBeOnTheScreen();
+  });
+
   it('M13: a history card is one stop', async () => {
     await renderWithI18n(
       <RequestsScreen
@@ -365,6 +381,20 @@ describe('controls and names', () => {
     const row = screen.getByRole('button', { name: /Karim Haddad changed/ });
     expect(row.props['accessibilityLabel']).not.toContain('→');
     expect(row.props['accessibilityLabel']).toContain('Departure was 07:30, now 07:40');
+  });
+
+  it('M62 with no checkbox draws no empty gap', async () => {
+    await renderWithI18n(
+      <ReportSheet
+        subjectName="Karim Haddad"
+        status="idle"
+        canBlock={false}
+        onSubmit={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId('report-category-harassment'));
+    expect(screen.queryByTestId('report-options')).toBeNull();
   });
 
   it('M62 from a chat: each of the two checkboxes keeps 48 dp', async () => {

@@ -12,7 +12,7 @@
 // campus yet and a campus list that cannot be read.
 import type { Campus, LegalDocument } from '@cousj/api-client';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { BackHandler } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform } from 'react-native';
 import {
   createElement,
   Fragment,
@@ -57,6 +57,8 @@ let mockRespond: (call: Call) => Promise<Answer>;
 /** The keys Publish takes, when a test tells them apart; else the one below. */
 let mockKeys: string[] = [];
 const mockRetryCampuses = jest.fn();
+/** False while another page of the stack covers the one drawn. */
+let mockFocused = true;
 let mockCampuses: object;
 const mockPush = jest.fn<undefined, [unknown]>();
 const mockReplace = jest.fn<undefined, [unknown]>();
@@ -136,6 +138,7 @@ jest.mock('expo-router', () => ({
     },
   }),
   useLocalSearchParams: () => mockParams,
+  useIsFocused: () => mockFocused,
   useFocusEffect: (effect: () => void) => {
     jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
   },
@@ -227,6 +230,7 @@ const sent = () => mockCalls.map(({ name, args }) => ({ name, args }));
 
 beforeEach(() => {
   mockKeys = [];
+  mockFocused = true;
   mockRetryCampuses.mockClear();
   mockCampuses = { status: 'ready', campuses: [mockCampus] };
   mockCalls.length = 0;
@@ -536,6 +540,8 @@ describe('M20 wired', () => {
     await screen.findByText(NOTICE.bodyMd, { includeHiddenElements: true });
     const behind = screen.getByRole('button', { name: 'Publish', includeHiddenElements: true });
     expect(behindHidden(behind)).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+    expect(behindHidden(publish())).toBe(false);
   });
 
   it('records nothing and publishes nothing more with Not now', async () => {
@@ -597,7 +603,15 @@ describe('M21 wired', () => {
 
   it('hides the page from the screen reader while the notifications sheet is over it', async () => {
     mockPromptOpen = true;
-    await publishThenDone().catch(() => undefined);
+    await renderIn(
+      <>
+        <PublishReviewRoute />
+        <PublishDoneRoute />
+      </>,
+      filled(),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    await screen.findByText('Your trip is published', { includeHiddenElements: true });
     mockPromptOpen = false;
     const done = screen.getByRole('button', { name: 'Done', includeHiddenElements: true });
     expect(behindHidden(done)).toBe(true);
@@ -909,6 +923,25 @@ describe('M16: the point, the campus and the quote', () => {
       expect(button('Next')).toBeDisabled();
       await fireEvent.press(button('Try again'));
       await waitFor(() => expect(button('Next')).toBeEnabled());
+    },
+  );
+
+  it.each([true, false])(
+    'on iPhone says a failed quote only from the page in front (in front: %s)',
+    async (inFront) => {
+      mockFocused = inFront;
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      const said = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+        .mockImplementation(() => undefined);
+      quoter.mockResolvedValueOnce({
+        data: null,
+        error: { code: 'network', params: {}, hint: null, status: 0 },
+      });
+      await renderIn(<PublishRouteRoute />, filled());
+      await settleQuote();
+      expect(said.mock.calls.length > 0).toBe(inFront);
+      jest.restoreAllMocks();
     },
   );
 
