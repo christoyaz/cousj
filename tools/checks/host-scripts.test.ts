@@ -1108,6 +1108,22 @@ const STORAGE_STUB = [
   'fi',
 ];
 
+/**
+ * The same for Auth and its auth.sessions table, which a migration's SQL function reads (01 §5.4.5): there unless
+ * the marker `auth-absent` is (a fresh database); starting the auth service makes it, unless `auth-stuck` is too.
+ */
+const AUTH_STUB = [
+  'if [[ "$*" == *"to_regclass(\'auth.sessions\')"* ]]; then',
+  '  echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
+  '  [[ -e "$COUSJ_ROOT/auth-psql-fails" ]] && exit 1',
+  '  if [[ -e "$COUSJ_ROOT/auth-absent" ]]; then echo f; else echo t; fi',
+  '  exit 0',
+  'fi',
+  'if [[ "$*" == *" up -d --wait auth" && ! -e "$COUSJ_ROOT/auth-stuck" ]]; then',
+  '  rm -f "$COUSJ_ROOT/auth-absent"',
+  'fi',
+];
+
 /** deploy.sh's question whether BAN_HASH_KEY differs from the Vault's while bans stand: no, unless a case says so. */
 const BAN_GUARD_STUB = [
   'if grep -q "private.banned_subjects" <<<"$input"; then',
@@ -1223,6 +1239,7 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
           ...DOCKER_RUN_STUB,
           ...REALTIME_STUB,
           ...STORAGE_STUB,
+          ...AUTH_STUB,
           'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
           'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
           ...BAN_GUARD_STUB,
@@ -1366,6 +1383,19 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
       expect(stdin).toMatch(new RegExp(`^\\\\set ${name} '${SECRET}-\\d+'$`, 'm'));
     }
     expect(stdin).toContain('set log_min_error_statement = panic;');
+  });
+
+  it('asks for the demo legal texts once app.env is set, never over a text that is there (B43)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    expect(h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir }).status).toBe(0);
+    const stdin = readFileSync(join(h.root, 'stdin.log'), 'utf8');
+    const first = stdin.indexOf(
+      "select private.publish_demo_legal_texts()\n  where not exists (select 1 from public.legal_documents as d where d.kind in ('charter', 'privacy_notice'));",
+    );
+    expect(first).toBeGreaterThan(stdin.indexOf('alter database postgres set app.env'));
+    expect(stdin.indexOf('select private.publish_demo_privacy_v2();')).toBeGreaterThan(first);
   });
 
   it('asks about the ban list before the first migration (B40)', () => {
@@ -1610,6 +1640,82 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(run.out).toContain('COUSJ_STORAGE_WAIT_SECONDS must be a number of seconds');
   });
 
+  // A migration's `language sql` function reads auth.sessions, which only Auth's own migrations make, and Postgres
+  // checks such a body as it creates it: on a fresh host the deploy stopped there (a fresh install, 24 Dec 2026).
+  it('starts Auth before the first migration on a fresh database, and waits for its table', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'auth-absent'), '');
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_AUTH_WAIT_SECONDS: '0',
+    });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    const compose = `releases/${a}/infra/compose/docker-compose.yml`;
+    const up = calls.indexOf(`${compose} up -d --wait auth`);
+    expect(up).toBeGreaterThan(-1);
+    expect(calls.indexOf(`${compose} up -d --wait auth`, up + 1)).toBe(-1);
+    expect(calls.indexOf(`${compose} up -d --wait db`)).toBeLessThan(up);
+    expect(up).toBeLessThan(calls.indexOf('-U postgres'));
+    const asks = calls.split('\n').filter((line) => line.includes("to_regclass('auth.sessions')"));
+    expect(asks.length).toBeGreaterThanOrEqual(2);
+    // The whole question, pinned: the table the function reads, and postgres's right to delete from it, which the
+    // function needs when it runs.
+    expect(asks[0]?.split(' -At -c ')[1]).toBe(
+      "select coalesce(has_table_privilege('postgres', to_regclass('auth.sessions'), 'delete'), false)",
+    );
+    expect(calls.indexOf(asks[0] ?? '')).toBeLessThan(up);
+    expect(calls.lastIndexOf(asks[asks.length - 1] ?? '')).toBeGreaterThan(up);
+  });
+
+  it('leaves Auth alone when its table is already there (a later deploy)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    expect(calls).toContain("to_regclass('auth.sessions')");
+    expect(calls).not.toContain('up -d --wait auth');
+  });
+
+  it.each([
+    ['never make their table', 'auth-stuck', 'Auth did not create auth.sessions'],
+    [
+      'cannot be asked about',
+      'auth-psql-fails',
+      'could not read the Auth tables from the database',
+    ],
+  ])('stops before any migration when the Auth tables %s', (_, marker, message) => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'auth-absent'), '');
+    writeFileSync(join(h.root, marker), '');
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_AUTH_WAIT_SECONDS: '0',
+    });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(message);
+    expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('schema_migrations');
+    expect(existsSync(join(h.root, 'current'))).toBe(false);
+  });
+
+  it('refuses an Auth wait that is not a number of seconds', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_AUTH_WAIT_SECONDS: 'soon',
+    });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('COUSJ_AUTH_WAIT_SECONDS must be a number of seconds');
+  });
+
   it('changes nothing when the Realtime tables are already there (a later deploy)', () => {
     const repo = origin();
     const a = repo.commit('A');
@@ -1786,6 +1892,7 @@ describe(
             ...DOCKER_RUN_STUB,
             ...REALTIME_STUB,
             ...STORAGE_STUB,
+            ...AUTH_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
             'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
             ...BAN_GUARD_STUB,
@@ -3252,6 +3359,7 @@ describe(
             ...DOCKER_RUN_STUB,
             ...REALTIME_STUB,
             ...STORAGE_STUB,
+            ...AUTH_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
             'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
             ...BAN_GUARD_STUB,

@@ -360,6 +360,7 @@ erDiagram
     text user_message "nullable"
     uuid client_request_id "nullable"
     timestamptz created_at
+    text reason_code "nullable"
   }
   public_notifications {
     uuid id PK
