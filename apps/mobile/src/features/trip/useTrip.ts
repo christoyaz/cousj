@@ -3,8 +3,8 @@
 // is its own state, so the route hands it to the passenger's view (a prospect reads the find session's row);
 // an id that is not a UUID is notFound with no call. A read left behind (another id, the page gone) is
 // aborted and its answer dropped. refetch() reads again and keeps the shown trip until the new answer comes
-// (after a request is sent or withdrawn, B31), and keeps it when that answer is a failure to answer (05 M36 S-OFF);
-// an error of a first read stays, retrying, until the next answer (07 ErrorState).
+// (after a request is sent or withdrawn, B31); an error stays, retrying, until then (07 ErrorState). The trip day
+// asks for more (`keepOnFailure`): a re-read that got no answer keeps the trip already shown (05 M36 S-OFF, §9.1).
 import {
   getTrip,
   type DriverTrip,
@@ -37,9 +37,32 @@ function tripQuery(result: RpcResult<DriverTrip | PassengerTrip | RequesterTrip>
   return { status: 'error', error: result.error, retrying: false };
 }
 
-export function useTrip(tripId: string): { query: TripQuery; refetch: () => void } {
+/** The failures that are no answer: the network, the 10 s, a filter, a fault. A refusal of the server is an answer. */
+const NO_ANSWER: ReadonlySet<AppError['code']> = new Set([
+  'network',
+  'timeout',
+  'edge_blocked',
+  'unknown',
+]);
+
+export interface TripReadOptions {
+  /**
+   * A re-read that gets no answer keeps the trip already shown, and says so (`stale`), instead of the full-page error
+   * (the trip day, 05 M36 S-OFF and §9.1: the last loaded stops and times stay). A refusal of the server (a member
+   * suspended meanwhile, `not_found`) is an answer and still shows. A first read has nothing to keep.
+   */
+  keepOnFailure?: boolean;
+}
+
+export function useTrip(
+  tripId: string,
+  options: TripReadOptions = {},
+): { query: TripQuery; refetch: () => void; stale: boolean } {
+  const keepOnFailure = options.keepOnFailure === true;
   // The state names the trip it belongs to, so another trip's page is never shown under this one.
-  const [state, setState] = useState<{ tripId: string; query: TripQuery } | null>(null);
+  const [state, setState] = useState<{ tripId: string; query: TripQuery; stale: boolean } | null>(
+    null,
+  );
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!UUID.test(tripId)) return undefined;
@@ -50,12 +73,14 @@ export function useTrip(tripId: string): { query: TripQuery; refetch: () => void
       .then(tripQuery, (): TripQuery => FAILED)
       .then((query) => {
         if (!live) return;
-        // A re-read that got no answer keeps the trip already shown (05 M36 S-OFF, §9.1): the day's stops, code and
-        // buttons stay. Only a first read has nothing to keep, and the server's own answers (not found) still show.
         setState((last) =>
-          query.status === 'error' && last?.tripId === tripId && last.query.status === 'ready'
-            ? last
-            : { tripId, query },
+          keepOnFailure &&
+          query.status === 'error' &&
+          NO_ANSWER.has(query.error.code) &&
+          last?.tripId === tripId &&
+          last.query.status === 'ready'
+            ? { ...last, stale: true }
+            : { tripId, query, stale: false },
         );
       })
       .finally(() => clearTimeout(timer));
@@ -64,7 +89,7 @@ export function useTrip(tripId: string): { query: TripQuery; refetch: () => void
       clearTimeout(timer);
       controller.abort();
     };
-  }, [tripId, attempt]);
+  }, [tripId, attempt, keepOnFailure]);
   const refetch = useCallback(() => {
     setState((last) =>
       last !== null && last.query.status === 'error'
@@ -73,6 +98,7 @@ export function useTrip(tripId: string): { query: TripQuery; refetch: () => void
     );
     setAttempt((count) => count + 1);
   }, []);
-  if (!UUID.test(tripId)) return { query: { status: 'notFound' }, refetch };
-  return { query: state?.tripId === tripId ? state.query : { status: 'loading' }, refetch };
+  if (!UUID.test(tripId)) return { query: { status: 'notFound' }, refetch, stale: false };
+  const mine = state?.tripId === tripId ? state : null;
+  return { query: mine?.query ?? { status: 'loading' }, refetch, stale: mine?.stale ?? false };
 }

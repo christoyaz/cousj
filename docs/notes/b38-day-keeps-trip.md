@@ -4,7 +4,8 @@ B38, the trip day keeps its loaded trip when a re-read gets no answer (05 M36 St
 
 Notes as built:
 
-- `useTrip` keeps the shown trip when a re-read fails (no answer, or an error of the server); a first read with nothing loaded still shows its error and Try again, and the server's own `not_found` still shows. It applies to every screen that reads a trip with `useTrip`, as they all hold a loaded trip. No strip says that the day is not fresh: that is the offline strip (fault 7), a later part.
+- `useTrip(tripId, { keepOnFailure: true })`, used by the trip day only, keeps the shown trip when a re-read gets no answer (`network`, `timeout`, `edge_blocked`, a fault read as `unknown`) and says so with a new `stale` flag, which a read that answers clears. A refusal of the server is an answer and still shows (a member suspended meanwhile: `account_inactive`, and `not_found`). A first read has nothing to keep and shows its error and Try again. Every other screen reads as before (found by the critique: a successful write whose re-read fails would otherwise look as if it did nothing, on screens that have no strip).
+- Residual: no strip says that the day is not fresh yet (`stale` is read by nothing). That is the offline strip (fault 7), a later part. Until then a tap that went through but whose re-read failed leaves the old buttons until the next topic event, tap or refocus (the tap queue's refusal and the server's own checks stay the backstop).
 - The existing check "stays closed after Done when a failed read of the trip and Try again bring the day back" asserted the full-page error; it now asserts that the day stays (Close, no Try again) and the wrap-up stays closed. It checks more, not less.
 
 ## CHANGELOG
