@@ -43,15 +43,15 @@ flowchart LR
 
 Edge Functions on main:
 
-| Function                           | Does                                                                                                              |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `trip-quote`                       | Route quotes for publishing, inserting a stop, inviting and pins. The `edit` mode is not reachable yet (step B36) |
-| `notify-dispatch`, `push-receipts` | Send due notifications through the Expo push service; drop dead tokens                                            |
-| `eta-live`                         | Drive time of each leg for the driver of an active live session; not called by the app yet (step B38b)            |
-| `export-my-data`, `export-sweep`   | Build a member's data export; remove expired files                                                                |
-| `ops-health`                       | Health summary for the watchdog, behind a token                                                                   |
+| Function                           | Does                                                                                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trip-quote`                       | Route quotes for publishing, inserting a stop, inviting and pins. The function serves the `edit` mode (a driver's new departure); the app does not call it yet (step B36) |
+| `notify-dispatch`, `push-receipts` | Send due notifications through the Expo push service; drop dead tokens                                                                                                    |
+| `eta-live`                         | Drive time of each leg for the driver of an active live session; the driver's app calls it while sharing (`live-task.test.ts`)                                            |
+| `export-my-data`, `export-sweep`   | Build a member's data export; remove expired files                                                                                                                        |
+| `ops-health`                       | Health summary for the watchdog, behind a token                                                                                                                           |
 
-`supabase/functions/eta-live` is served, but the app does not call it yet (live ETAs: step B38b). OSRM is a private container in both compose files, behind the `routing` profile, which no host turns on yet (step B15; [chapter 09](09-matching-maps-routing.md)).
+The driver's app calls `eta-live`, and the passenger's trip-day screen shows the live pickup range and "Running late"; the trip page, Home and search results keep planned times (step B38b). OSRM is a private container in both compose files, behind the `routing` profile, which a host turns on only once a graph is installed on it; none is recorded as installed (step B15; [chapter 09](09-matching-maps-routing.md)).
 
 ## Communication matrix
 

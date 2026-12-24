@@ -183,6 +183,7 @@ describe('the console shell (design 06 §8.1)', () => {
     ['Sanctions', '/sanctions'],
     ['Staff and roles', '/staff'],
     ['Rules', '/rules'],
+    ['Audit log', '/audit'],
     ['App settings', '/settings'],
   ])('offers an admin %s in the sidebar', async (name, href) => {
     await renderAt('/wallet');
@@ -211,6 +212,7 @@ describe('the console shell (design 06 §8.1)', () => {
     await within(nav).findByRole('link', { name: 'Reports 1 waiting' });
     expect(within(nav).queryByRole('link', { name: 'Staff and roles' })).toBeNull();
     expect(within(nav).queryByRole('link', { name: 'App settings' })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'Audit log' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Rules' })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: 'Sanctions' })).toBeTruthy();
   });
