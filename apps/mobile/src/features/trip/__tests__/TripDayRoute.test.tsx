@@ -4,7 +4,9 @@ import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref 
 import { BackHandler, Dimensions } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { TripDayRoute } from '../screens/TripDayRoute';
+import * as ribbon from '../../../ui/RibbonFrame';
 
 type Answer = { data: unknown; error: unknown; status: number };
 type Call = { name: string; args: Record<string, unknown> };
@@ -1360,6 +1362,22 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
     expect(screen.getByDisplayValue('I waited')).toBeOnTheScreen();
   });
 
+  it('bounds the contest sheet by the page under the ribbon (05 §4.7)', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    const height = async () => {
+      await open();
+      const style = screen.getByTestId('contest.sheet').props.style as { maxHeight: number };
+      await screen.unmount();
+      return style.maxHeight;
+    };
+    const without = await height();
+    const offset = jest.spyOn(ribbon, 'useTopOffset').mockReturnValue(72);
+    const under = await height();
+    offset.mockRestore();
+    expect(under).toBe(without - 72);
+  });
+
   it('leaves the contest for the result on the back button, and bounds its height', async () => {
     over();
     serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
@@ -1541,5 +1559,19 @@ describe('TripDayRoute: interrupting a running trip (03 TR-7; B38 leftovers)', (
     await waitFor(() => expect(calls('interrupt_trip')).toHaveLength(1));
     expect(calls('interrupt_trip')[0]?.args).toMatchObject({ p_trip_id: TRIP, p_reason: 'other' });
     await waitFor(() => expect(calls('get_trip').length).toBeGreaterThan(1));
+  });
+});
+
+describe('TripDayRoute: without network (05 §4.1 S-OFF, S0-70)', () => {
+  it("says offline on the driver's day, with the loaded trip kept", async () => {
+    current = page();
+    setConnection({ offline: true });
+    try {
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText(/You're offline/)).toBeOnTheScreen();
+      expect(screen.getByText('Jdeideh bridge')).toBeOnTheScreen();
+    } finally {
+      resetConnection();
+    }
   });
 });

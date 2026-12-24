@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(111);
+select plan(127);
 
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.legal_documents'::regclass), 'RLS is enabled on public.legal_documents');
 select tests.check_select('anon', 'public.legal_documents', 'true', false, 'anon reads no row of public.legal_documents');
@@ -67,6 +67,22 @@ select tests.check_select('U-NEW', 'public.legal_documents', 'published_at > now
 select tests.check_select('U-BAN', 'public.legal_documents', 'published_at > now()', false, 'U-BAN reads nothing of scheduled of public.legal_documents');
 select tests.check_select('MOD', 'public.legal_documents', 'published_at > now()', false, 'MOD reads nothing of scheduled of public.legal_documents');
 select tests.check_select('ADM', 'public.legal_documents', 'published_at > now()', false, 'ADM reads nothing of scheduled of public.legal_documents');
+select matches(tests.call_as('anon', $$select created_by from public.legal_documents where false$$), '^42501:', 'anon may not select public.legal_documents.created_by');
+select matches(tests.call_as('U-DRV', $$select created_by from public.legal_documents where false$$), '^42501:', 'U-DRV may not select public.legal_documents.created_by');
+select matches(tests.call_as('U-ACC', $$select created_by from public.legal_documents where false$$), '^42501:', 'U-ACC may not select public.legal_documents.created_by');
+select matches(tests.call_as('U-REQ', $$select created_by from public.legal_documents where false$$), '^42501:', 'U-REQ may not select public.legal_documents.created_by');
+select matches(tests.call_as('U-INV', $$select created_by from public.legal_documents where false$$), '^42501:', 'U-INV may not select public.legal_documents.created_by');
+select matches(tests.call_as('U-PIN', $$select created_by from public.legal_documents where false$$), '^42501:', 'U-PIN may not select public.legal_documents.created_by');
+select matches(tests.call_as('U-UNR', $$select created_by from public.legal_documents where false$$), '^42501:', 'U-UNR may not select public.legal_documents.created_by');
+select matches(tests.call_as('U-BLK', $$select created_by from public.legal_documents where false$$), '^42501:', 'U-BLK may not select public.legal_documents.created_by');
+select matches(tests.call_as('U-SUS', $$select created_by from public.legal_documents where false$$), '^42501:', 'U-SUS may not select public.legal_documents.created_by');
+select matches(tests.call_as('U-PAST', $$select created_by from public.legal_documents where false$$), '^42501:', 'U-PAST may not select public.legal_documents.created_by');
+select matches(tests.call_as('U-CXL', $$select created_by from public.legal_documents where false$$), '^42501:', 'U-CXL may not select public.legal_documents.created_by');
+select matches(tests.call_as('U-NEW', $$select created_by from public.legal_documents where false$$), '^42501:', 'U-NEW may not select public.legal_documents.created_by');
+select matches(tests.call_as('U-BAN', $$select created_by from public.legal_documents where false$$), '^42501:', 'U-BAN may not select public.legal_documents.created_by');
+select matches(tests.call_as('MOD', $$select created_by from public.legal_documents where false$$), '^42501:', 'MOD may not select public.legal_documents.created_by');
+select matches(tests.call_as('ADM', $$select created_by from public.legal_documents where false$$), '^42501:', 'ADM may not select public.legal_documents.created_by');
+select matches(tests.call_as('svc', $$select created_by from public.legal_documents where false$$), '^42501:', 'svc may not select public.legal_documents.created_by');
 select ok(tests.no_write_privilege('public.legal_documents'), 'anon, authenticated and service_role hold no write privilege on public.legal_documents, truncate and column grants included (02 DM-1)');
 select matches(tests.call_as('anon', tests.write_sql('insert', 'public.legal_documents')), '^42501:', 'anon may not insert on public.legal_documents');
 select matches(tests.call_as('U-DRV', tests.write_sql('insert', 'public.legal_documents')), '^42501:', 'U-DRV may not insert on public.legal_documents');
