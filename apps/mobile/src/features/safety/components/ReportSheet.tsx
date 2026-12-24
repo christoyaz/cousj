@@ -24,6 +24,7 @@ import {
 } from '../../../ui';
 import { PAYMENT_ROW, PICKABLE_ROWS, type ReportCategoryRow } from '../categories';
 import type { ReportSendStatus, ReportSubmission } from '../types';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 /** The note's limit (05 M62; 03 `create_report` `p_note` ≤ 1000). */
 export const REPORT_NOTE_MAX = 1000;
@@ -51,18 +52,7 @@ export interface ReportSheetProps {
 }
 
 function Heading({ text }: { text: string }) {
-  const theme = useAppTheme();
-  return (
-    <View accessible accessibilityRole="header" accessibilityLabel={text} style={{ flex: 1 }}>
-      <AppText
-        role="screenTitle"
-        accessibilityRole="none"
-        style={{ color: theme.colors.onSurface }}
-      >
-        {text}
-      </AppText>
-    </View>
-  );
+  return <SheetTitle title={text} style={{ flex: 1 }} />;
 }
 
 export function ReportSheet({

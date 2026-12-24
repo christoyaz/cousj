@@ -7,7 +7,7 @@ import { renderWithI18n } from '../test/render';
 import { ModalSheet } from './ModalSheet';
 import { SheetTitle } from './SheetTitle';
 
-const mockModalProps = jest.fn();
+const mockModalProps = jest.fn<undefined, [{ onChange?: (index: number) => void }]>();
 jest.mock('@gorhom/bottom-sheet', () => {
   const React = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -27,10 +27,7 @@ jest.mock('@gorhom/bottom-sheet', () => {
 
 // Test content, not app copy
 const TITLE = 'Report Maya';
-const change = (index: number) =>
-  act(() =>
-    (mockModalProps.mock.lastCall?.[0] as { onChange?: (i: number) => void }).onChange?.(index),
-  );
+const change = (index: number) => act(() => mockModalProps.mock.lastCall?.[0].onChange?.(index));
 
 afterEach(() => jest.clearAllMocks());
 

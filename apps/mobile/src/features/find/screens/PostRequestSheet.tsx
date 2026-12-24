@@ -11,6 +11,7 @@ import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, NoteField, StatusStrip } from '../../../ui';
 import { tripDay } from '../../trip';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 export interface PostRequestSheetProps {
   /** The searched point's label. */
@@ -63,9 +64,7 @@ export function PostRequestSheet({
       }}
     >
       <View>
-        <AppText role="screenTitle" accessibilityRole="header">
-          {t('find.post.title')}
-        </AppText>
+        <SheetTitle title={t('find.post.title')} />
         <AppText role="body">{route}</AppText>
         <AppText role="secondary" style={grey} accessibilityLabel={when(true)}>
           {when(false)}

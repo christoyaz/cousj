@@ -14,6 +14,7 @@ import { AppButton, AppIcon, AppText, ModalSheet, StatusStrip } from '../../../u
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { changeRows, type MovedTime } from '../trip-change';
 import type { ChangeQuery } from '../useTripChange';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 const REF = 'M32';
 
@@ -140,7 +141,7 @@ export function TripChangeSheet({
           gap: theme.space['4'],
         }}
       >
-        <AppText role="screenTitle">{title}</AppText>
+        <SheetTitle title={title} />
         {query.status === 'loading' ? (
           <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
             {t('trip.changes.loading')}

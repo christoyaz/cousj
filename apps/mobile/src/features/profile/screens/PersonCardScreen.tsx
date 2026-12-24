@@ -13,6 +13,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppIcon, AppText, Avatar, VerifiedBadge } from '../../../ui';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 export interface PersonCardScreenProps {
   fullName: string;
@@ -58,9 +59,7 @@ export function PersonCardScreen({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['4'] }}>
           <Avatar name={fullName} size="lg" />
           <View style={{ flex: 1, gap: theme.space['1'] }}>
-            <AppText role="screenTitle" style={{ color: theme.colors.onSurface }}>
-              {fullName}
-            </AppText>
+            <SheetTitle title={fullName} />
             {verified ? (
               <View accessible accessibilityLabel={verifiedName}>
                 <VerifiedBadge verified variant="card" />

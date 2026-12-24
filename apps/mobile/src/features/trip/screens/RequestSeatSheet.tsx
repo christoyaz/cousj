@@ -12,6 +12,7 @@ import { formatTime, pickupRange } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, NoteField, StatusStrip } from '../../../ui';
 import { tripDay } from '../trip-day';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 export type RequestStop =
   | {
@@ -88,9 +89,7 @@ export function RequestSeatSheet({
       }}
     >
       <View>
-        <AppText role="screenTitle" accessibilityRole="header">
-          {t('trip.request.title')}
-        </AppText>
+        <SheetTitle title={t('trip.request.title')} />
         <AppText role="secondary" style={grey} accessibilityLabel={lineOf(true)}>
           {lineOf(false)}
         </AppText>

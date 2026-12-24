@@ -14,9 +14,10 @@ import {
   type BottomSheetHandleProps,
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
+import { SheetTitleContext } from './SheetTitle';
 import { hiddenFromAccessibility } from './state';
 
 /** No label: null removes the library's English "Bottom Sheet" (an absent one keeps it, "" names it). */
@@ -72,6 +73,16 @@ export function ModalSheet({
     latest.current = { visible, busy, onDismiss };
   }, [visible, busy, onDismiss]);
 
+  // The content's SheetTitle: the screen reader's focus goes to it once the sheet is open.
+  const title = useRef<View | null>(null);
+  const holdTitle = useCallback((node: View | null) => {
+    title.current = node;
+  }, []);
+  const focusTitle = useCallback((index: number) => {
+    if (index >= 0 && title.current !== null)
+      AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus');
+  }, []);
+
   if (visible && !mounted) setMounted(true);
 
   useEffect(() => {
@@ -116,6 +127,7 @@ export function ModalSheet({
     <BottomSheetModal
       ref={sheet}
       onDismiss={dismissed}
+      onChange={focusTitle}
       enablePanDownToClose={!busy}
       topInset={insets.top}
       accessible={false}
@@ -134,7 +146,7 @@ export function ModalSheet({
       {/* Scrolls when large text makes it taller than the window; a button works with the keyboard up. */}
       <BottomSheetScrollView keyboardShouldPersistTaps="handled" bounces={false}>
         <View testID={testID} style={{ paddingBottom: insets.bottom + tokens.layout.gutter / 2 }}>
-          {children}
+          <SheetTitleContext.Provider value={holdTitle}>{children}</SheetTitleContext.Provider>
         </View>
       </BottomSheetScrollView>
     </BottomSheetModal>
