@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(66);
+select plan(70);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -240,6 +240,34 @@ select is(pg_temp.ids((select pg_temp.after_set('update public.trips set route_s
     '(select c.location::extensions.geometry from public.campuses as c where c.id = campus_id)])::extensions.geography ' ||
     'where id = ''a2800000-0000-4000-8000-000000000001''', 'select pg_temp.q(p_lat => ''33.93'', p_lng => ''35.72'')') )),
   '', 'a stale trip is never found by the old line');
+-- The corridor is wide here (3 km): the straight line decides, so a stored line far away changes nothing (V-9).
+select is(pg_temp.ids((select pg_temp.after_set('select pg_temp.set(''match.corridor_radius_m'', ''3000''); ' ||
+    'update public.trip_stops set status = ''removed'' where trip_id = ''a2800000-0000-4000-8000-000000000001'' ' ||
+    'and kind = ''pickup''; update public.trips set route_status = ''stale'', ' ||
+    'route_line = ''SRID=4326;LINESTRING(35.9 34.2,35.95 34.25)'' where id = ''a2800000-0000-4000-8000-000000000001''') )),
+  '1', 'a stale trip is answered by the straight line, whatever the stored line');
+select is((select string_agg(e ->> 'kind', ',' order by (e ->> 'seq')::int)
+    from jsonb_array_elements(pg_temp.after_set('update public.trip_stops set status = ''removed'' ' ||
+      'where trip_id = ''a2800000-0000-4000-8000-000000000001'' and kind = ''pickup''; ' ||
+      'update public.trips set route_status = ''stale'' where id = ''a2800000-0000-4000-8000-000000000001''')
+      #> '{ok,trips,0,stops}') as e),
+  'origin,destination', 'and the removed stop is not sent');
+-- A live rider's area still cuts the straight line of a stale trip.
+select is(pg_temp.ids((select pg_temp.after_set('select pg_temp.set(''match.corridor_radius_m'', ''200''); ' ||
+    'update public.trips set route_status = ''stale'' where id = ''a2800000-0000-4000-8000-000000000001''',
+    'select pg_temp.q(p_lat => ''33.9817'', p_lng => ''35.6267'')') )), '1', 'a stale trip with a live rider stays');
+-- The point of T1's straight line nearest its live pickup: inside that rider's area.
+create temp table hidden as
+  select extensions.st_y(x.g)::text as lat, extensions.st_x(x.g)::text as lng
+  from (select extensions.st_closestpoint(extensions.st_makeline(t.home_pin::extensions.geometry,
+      c.location::extensions.geometry), s.point::extensions.geometry) as g
+    from public.trips as t join public.campuses as c on c.id = t.campus_id
+    join public.trip_stops as s on s.trip_id = t.id and s.kind = 'pickup'
+    where t.id = 'a2800000-0000-4000-8000-000000000001') as x;
+select is(pg_temp.ids((select pg_temp.after_set('select pg_temp.set(''match.corridor_radius_m'', ''200''); ' ||
+    'update public.trips set route_status = ''stale'' where id = ''a2800000-0000-4000-8000-000000000001''',
+    format('select pg_temp.q(p_lat => %L, p_lng => %L)', h.lat, h.lng)) from hidden as h)), '',
+  'and a pin on the rider''s hidden area does not find it');
 select is(pg_temp.ids((select pg_temp.after_set('update public.profile_private set account_status = ''banned'' ' ||
     'where user_id = pg_temp.uid(''U-DRV'')') )), '', 'a trip whose driver is not active (E8)');
 

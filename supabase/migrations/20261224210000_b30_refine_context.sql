@@ -5,7 +5,8 @@
 --  campus end, the settings and the holidays once, then, for each of at most ten trips, the live stops in order with
 --  their points: only what the best-insertion computation needs.
 --  A trip is in the answer only if the caller's own search_trips could show it (04 E1, E2, E5, E6, E7 on the whole
---  line and on the cut line, E8, E9 and the rule that no live stop lacks a point; the time window and the 20-row cap are not repeated:
+--  line and on the cut line (on the straight line between the ends while the route is 'stale'), E8, E9 and the rule
+--  that no live stop lacks a point; the time window and the 20-row cap are not repeated:
 --  the ids come from a search at another time too). Any other id is left out without a word, so the call cannot be
 --  used to probe a trip the member cannot see.
 --  What the function may know of a stop, it never lets the answer's NUMBERS depend on more than a searcher can see
