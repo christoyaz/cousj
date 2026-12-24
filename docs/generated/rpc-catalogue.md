@@ -108,7 +108,7 @@ Functions: 88.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 38.
+Functions: 39.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
