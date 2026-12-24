@@ -76,16 +76,13 @@ export interface TripsListProps {
   /** The caller's clock, for "Today" and "Tomorrow". */
   now: Date;
   onOpenTrip: (id: string) => void;
-  /** The empty Upcoming's actions. */
+  /** Under the empty Upcoming line (05 M12 S-EMPTY): M22 and M16. */
   onFindRide?: () => void;
   onOfferRide?: () => void;
   /** Asks for the next page. */
   onEndReached?: () => void;
   /** A first load with nothing cached: the chips, "Upcoming" and the Skeleton (05 §4.1 S-LOAD). */
   loading?: boolean;
-  /** Under the empty Upcoming line (05 M12 S-EMPTY): M22 and M16. */
-  onFindRide?: () => void;
-  onOfferRide?: () => void;
 }
 
 const FILTERS: { filter: TripsFilter; key: string }[] = [
@@ -175,8 +172,6 @@ export function TripsList({
   onOfferRide,
   onEndReached,
   loading = false,
-  onFindRide,
-  onOfferRide,
 }: TripsListProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();

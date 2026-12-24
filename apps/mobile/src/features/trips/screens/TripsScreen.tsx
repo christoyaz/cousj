@@ -41,19 +41,13 @@ export function TripsScreen() {
     />
   );
 
-  const strip =
-    !offline && query.status === 'ready' && query.stale !== undefined ? (
-      <ErrorState loaded onRetry={refetch} retrying={query.stale.retrying} testID="trips.stale" />
-    ) : null;
-
   // A failed re-read of an empty list keeps the page below, under its strip.
   if (
     query.status === 'ready' &&
     !query.refreshFailed &&
     filter === 'all' &&
     query.upcoming.length === 0 &&
-    query.past.length === 0 &&
-    query.stale === undefined
+    query.past.length === 0
   ) {
     return (
       <>
