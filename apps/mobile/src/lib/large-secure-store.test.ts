@@ -201,6 +201,17 @@ describe('LargeSecureStore on Android', () => {
     expect(await made.getItem(STORAGE_KEY)).toBe('{"name":"Maya — é"}');
   });
 
+  it('reads back its value when Android 8 and 9 hand over extra zero bytes after it', async () => {
+    // expo-crypto 57.0.4 returns the whole buffer it sized with getOutputSize, and the Conscrypt of those
+    // versions sizes it 16 bytes too long when decrypting (fixed upstream in expo-crypto 59.0.0).
+    mockDecrypt.mockImplementation((sealed: { bytes: Uint8Array }) =>
+      Promise.resolve(Uint8Array.from([...sealed.bytes, ...new Uint8Array(16)])),
+    );
+    const made = store();
+    await made.setItem(STORAGE_KEY, '{"a":1}');
+    expect(await made.getItem(STORAGE_KEY)).toBe('{"a":1}');
+  });
+
   it('reads a stored value that is not base64 as no session, with no throw', async () => {
     const { keys, blobs } = secureStoreFakes();
     const made = new LargeSecureStore({ keys, blobs, cipher: aesGcm });
