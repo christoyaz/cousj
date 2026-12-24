@@ -350,7 +350,7 @@ then screenshots.
   "Has completed a trip on CoUSJ" (she keeps it after her confirmed no-show RE1, S0-38; with X4 the counts show
   "1 no-show" beside it, DS-X4-1). Back → Jad Tannous's request → his card: "Signed in with a USJ account" and
   nothing where the mark would be. Trip day: Absent opens 1 min after the pickup in the demo profile (5 min
-  otherwise) → "Mark … as absent?" with "… can contest within 24 h." (S0-115; the demo is set to 3 minutes) → the passenger contests ("Under
+  otherwise) → "Mark … as absent?" with "… can contest within 3 min." (S0-115; the demo is set to 3 minutes) → the passenger contests ("Under
   review") → the console's contests (C04). A car that reaches CST 6 min after the promise gets the late-arrival
   mark in the wrap-up; Karim can contest it ("Why were you late?").
 - **Proves:** reliability is recorded fairly, with a 24-hour contest and a human decision; the Verified mark is
@@ -363,10 +363,10 @@ then screenshots.
 - **Screens:** M22, M17, M23, M26 (prospect), M15, M58, M59, M60, M61; M38 in a cut-in.
 - **Sees:** location permission denied, and "Where to?" still works: the pin placed by a tap on the map or a
   common spot (no drag, no nudge buttons; the tip "Choose a nearby corner or landmark rather than your front
-  door.", S0-92). Elie Karam searches CST for T1's morning (§8.1 (5)) from Zouk Mosbeh: T1's trip page (M26,
+  door.", S0-92). Elie Karam searches CST for T1's morning (§8.1 (5)) from Zouk Mosbeh, arriving at 07:45: T1's trip page (M26,
   prospect) shows Maya's stop only as an approximate area, "Near … (approximate)", with no name (S0-95). Maya: Profile →
   Privacy centre: "What CoUSJ keeps about you", Consents (each with its version and date; "Live location
-  sharing", "Needed to offer rides"), Download my data → the push when the file is ready → the share sheet;
+  sharing", "Needed to offer rides"; for a passenger who never offered a ride that row says "asked when you offer one"), Download my data → the push when the file is ready → the share sheet;
   Delete my account (always startable, S0-143; shown once S11-Privacy is redrawn before B43, §10 #7). Cut-in
   (5 s, `day-03`'s video): the first-publish sheet "Live location while you drive", Share my location / Not now
   (M38).

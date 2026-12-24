@@ -65,6 +65,7 @@ function PassengerDayRoute({
   const early = trip.myBooking.status === 'completed';
   // early also covers an interrupted trip on which my seat had completed
   const up = opensWrapUp(trip.status, absent || early, early);
+  const focused = useIsFocused();
   return (
     <>
       <View style={{ flex: 1 }} {...(up && !wrapUp.closed ? hiddenFromAccessibility : {})}>
@@ -74,6 +75,7 @@ function PassengerDayRoute({
           actions={actions}
           pickupCode={pickupCode}
           car={car}
+          focused={focused}
           onBack={() => router.back()}
           onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
           onMessage={(conversationId) =>

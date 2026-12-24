@@ -14,6 +14,7 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton, ErrorState, Skeleton } from '../../../ui';
 import { NotFoundRoute } from '../../boot';
+import { OfflineNotice } from '../../connection';
 import { usePersonCard } from '../profile-reads-queries';
 import { PersonCardScreen } from './PersonCardScreen';
 
@@ -88,6 +89,7 @@ export function PersonCardRoute() {
           testID="person-card-close"
         />
       </View>
+      <OfflineNotice loaded={query.status === 'ready'} />
       {body}
     </View>
   );
