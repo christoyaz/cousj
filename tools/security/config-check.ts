@@ -3,7 +3,9 @@
 // statically, no migration and no seed creates or uses schema `tests` or installs a test extension (what a
 // staging or production database is built from); with --db, the local database, read right after
 // `supabase db reset` (a staging-style database) and again after a pgTAP run, has neither.
-// The 08 §5.3 Supabase Auth rules join this check with the staging profile (B16).
+// B16a part 5 adds 08 §5.3's Supabase Auth rules for the local and CI profile (supabase/config.toml, keycloak
+// only). The host's .env is checked by infra/scripts/preflight.sh, and Auth's live /auth/v1/settings by
+// smoke.sh after each deploy: the host runs no Node.
 // The launcher is security/config-check.ts, where the design names it.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -69,3 +71,182 @@ export function databaseFindings(state: { schemas: string[]; extensions: string[
 export const STATE_SQL = `select pg_catalog.json_build_object(
   'schemas', (select pg_catalog.json_agg(nspname order by 1) from pg_catalog.pg_namespace),
   'extensions', coalesce((select pg_catalog.json_agg(extname order by 1) from pg_catalog.pg_extension), '[]'))`;
+
+// ---------------------------------------------------------------------------------------------------------
+// Supabase Auth (08 §5.1, §5.3; B16a part 5)
+// ---------------------------------------------------------------------------------------------------------
+
+export type TomlValue = string | number | boolean | TomlValue[];
+export type Toml = Record<string, Record<string, TomlValue>>;
+
+/** Drops a `#` comment that is not inside a string. */
+function stripComment(line: string): string {
+  let quote = '';
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line.charAt(i);
+    if (quote !== '') {
+      if (c === '\\' && quote === '"') i += 1;
+      else if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '#') return line.slice(0, i);
+  }
+  return line;
+}
+
+function tomlValue(text: string): TomlValue {
+  const value = text.trim();
+  if (value.startsWith('[')) {
+    const inner = value.slice(1, value.lastIndexOf(']'));
+    const items: TomlValue[] = [];
+    for (const match of inner.matchAll(/"(?:[^"\\]|\\.)*"|'[^']*'|[^,\s]+/g))
+      items.push(tomlValue(match[0]));
+    return items;
+  }
+  if (value.startsWith("'")) return value.slice(1, -1);
+  if (value.startsWith('"')) return JSON.parse(value) as string;
+  if (value === 'true' || value === 'false') return value === 'true';
+  const number = Number(value.replace(/_/g, ''));
+  return Number.isNaN(number) ? value : number;
+}
+
+/**
+ * The TOML subset supabase/config.toml uses: `[section]` headers, `key = value` with strings, numbers,
+ * booleans and arrays (one line or several). Enough for the auth rules; not a general TOML parser.
+ */
+export function parseToml(text: string, unreadable: string[] = []): Toml {
+  const out: Toml = {};
+  let section = '';
+  let pending = '';
+  for (const raw of text.split(/\r?\n/)) {
+    const line = stripComment(raw).trim();
+    if (pending === '' && line === '') continue;
+    const header = pending === '' ? /^\[([^\]]+)\]$/.exec(line) : null;
+    if (header) {
+      // TOML allows spaces around a header's dots; a quoted or array-table header is reported instead.
+      const name = header[1] ?? '';
+      if (/^\s*[A-Za-z0-9_-]+(\s*\.\s*[A-Za-z0-9_-]+)*\s*$/.test(name)) {
+        section = name.replace(/\s+/g, '');
+      } else {
+        section = line;
+        unreadable.push(`section ${line}`);
+      }
+      out[section] ??= {};
+      continue;
+    }
+    pending = pending === '' ? line : `${pending} ${line}`;
+    // A multi-line array goes on until the line that closes it.
+    if (/=\s*\[/.test(pending) && !pending.endsWith(']')) continue;
+    const at = pending.indexOf('=');
+    const key = at > 0 ? pending.slice(0, at).trim() : '';
+    // A quoted or dotted key, an inline table, a line with no `=`: reported, never guessed.
+    if (
+      /^[A-Za-z0-9_-]+$/.test(key) &&
+      !pending
+        .slice(at + 1)
+        .trim()
+        .startsWith('{')
+    ) {
+      (out[section] ??= {})[key] = tomlValue(pending.slice(at + 1));
+    } else {
+      unreadable.push(`[${section}] ${pending}`);
+    }
+    pending = '';
+  }
+  return out;
+}
+
+const HOOKS = {
+  before_user_created: 'pg-functions://postgres/private/hook_before_user_created',
+  custom_access_token: 'pg-functions://postgres/private/hook_custom_access_token',
+} as const;
+/** A redirect entry GoTrue matches as a glob (`*`, `**`, `?`, `[...]`, `{...}`) is not an exact entry. */
+const GLOB = /[*?[\]{}]/;
+
+/** supabase/config.toml: the local and CI profile, where keycloak is the one provider (08 §5.1). */
+export function localAuthFindings(text: string): string[] {
+  const unreadable: string[] = [];
+  const toml = parseToml(text, unreadable);
+  const auth = toml['auth'] ?? {};
+  const where = 'supabase/config.toml';
+  const findings: string[] = [];
+  // A quoted name can be any section, auth's included: every header and every line before the first header
+  // that cannot be read is refused, as is an unread line inside an auth section.
+  for (const line of unreadable) {
+    if (line.startsWith('section ')) findings.push(`${where}: ${line} cannot be read`);
+    else if (line.startsWith('[] ') || /^\[auth[.\]]/.test(line)) {
+      findings.push(`${where}: ${line.replace('] ', '] cannot be read: ')}`);
+    }
+  }
+  const providers = Object.keys(toml)
+    .filter((section) => section.startsWith('auth.external.'))
+    .map((section) => ({
+      name: section.slice('auth.external.'.length),
+      // Only a plain false (or no key) is off: the CLI also reads a string or env(...).
+      on: (toml[section]?.['enabled'] ?? false) !== false,
+    }));
+  for (const { name, on } of providers) {
+    if (on && name !== 'keycloak') {
+      findings.push(
+        `${where}: provider ${name} is enabled (local and CI sign in with keycloak only)`,
+      );
+    }
+  }
+  if (!providers.some(({ name, on }) => name === 'keycloak' && on)) {
+    findings.push(
+      `${where}: provider keycloak must be enabled (local and CI sign in with keycloak only)`,
+    );
+  }
+  // The CLI reads `enabled` as the newer name of `enable_signup`, and it wins: each present key must be false.
+  for (const section of ['auth.email', 'auth.sms']) {
+    const set = ['enable_signup', 'enabled'].map((key) => toml[section]?.[key]);
+    if (set.every((v) => v === undefined) || set.some((v) => v !== undefined && v !== false)) {
+      findings.push(`${where}: [${section}] enable_signup must be false (SSO only)`);
+    }
+  }
+  if (auth['enable_anonymous_sign_ins'] !== false) {
+    findings.push(`${where}: [auth] enable_anonymous_sign_ins must be false (SSO only)`);
+  }
+  if (auth['enable_manual_linking'] !== false) {
+    findings.push(`${where}: [auth] enable_manual_linking must be false (one identity per member)`);
+  }
+  for (const section of Object.keys(toml).filter((s) => s.startsWith('auth.third_party.'))) {
+    if (toml[section]?.['enabled'] !== false) {
+      findings.push(`${where}: [${section}] must be off (only our own Auth issues tokens)`);
+    }
+  }
+  for (const section of Object.keys(toml).filter(
+    (s) =>
+      s.startsWith('auth.web3.') || ['auth.oauth_server', 'auth.saml', 'auth.passkey'].includes(s),
+  )) {
+    if ((toml[section]?.['enabled'] ?? false) !== false) {
+      findings.push(`${where}: [${section}] must be off (SSO only)`);
+    }
+  }
+  const expected: [string, TomlValue][] = [
+    ['jwt_expiry', 3600],
+    ['enable_refresh_token_rotation', true],
+    ['refresh_token_reuse_interval', 10],
+  ];
+  for (const [key, value] of expected) {
+    if (auth[key] !== value) findings.push(`${where}: [auth] ${key} must be ${String(value)}`);
+  }
+  // The CLI also takes one comma-separated string, or env(...): only a list of literal entries can be judged.
+  const redirects = auth['additional_redirect_urls'] ?? [];
+  if (!Array.isArray(redirects)) {
+    findings.push(`${where}: [auth] additional_redirect_urls must be a list of exact entries`);
+  }
+  for (const entry of Array.isArray(redirects) ? redirects : []) {
+    if (typeof entry !== 'string' || GLOB.test(entry) || entry.includes('env(')) {
+      findings.push(
+        `${where}: [auth] additional_redirect_urls must hold exact entries (no wildcard): ${String(entry)}`,
+      );
+    }
+  }
+  for (const [hook, uri] of Object.entries(HOOKS)) {
+    const section = toml[`auth.hook.${hook}`];
+    if (section?.['enabled'] !== true || section['uri'] !== uri) {
+      findings.push(`${where}: [auth.hook.${hook}] must be on with ${uri}`);
+    }
+  }
+  return findings;
+}

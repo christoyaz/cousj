@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { read, repoRoot } from '../checks/lib/repo.ts';
+import { repoRoot } from '../checks/lib/repo.ts';
 import {
   databaseFindings,
   deployedSqlFiles,
@@ -87,10 +87,8 @@ describe('deployedSqlFiles', () => {
   });
 });
 
-// B16a part 5: the Supabase Auth rules of 08 §5.3 for the profiles the repository holds. Local and CI run
-// supabase/config.toml (keycloak only); staging and production run the compose auth service (upstream's
-// compose with our override on top), whose host .env preflight.sh checks and whose live settings smoke.sh
-// reads after each deploy.
+// B16a part 5: the Supabase Auth rules of 08 §5.3 on supabase/config.toml, which local and CI run (keycloak
+// only). The launcher reads the committed file on every pull request.
 const LOCAL_TOML = `
 [auth]
 enabled = true
