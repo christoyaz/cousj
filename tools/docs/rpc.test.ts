@@ -53,7 +53,14 @@ describe('renderRpcCatalogue (09 §9.3)', () => {
       '| `send_message` | U-DRV, U-ACC | `42501`: anon; `not_found`: U-UNR, U-NEW | `not_found` | too_long: `invalid_input` | — |',
     );
     expect(text).toContain('| `admin_grant_role` | ADM | — | `forbidden` | — | `role.grant` |');
-    expect(text).toContain('| `get_home` | — |');
+  });
+
+  it('calls its persona columns what they are: the result of the one matrix call, not an access rule', () => {
+    // allow: [] means the call fails for everyone on the shared fixtures, never that nobody may call it.
+    expect(text).toContain('| `get_home` | none on the fixtures |');
+    expect(text).toContain('| Function | Succeeds in the matrix call | Gets instead |');
+    expect(text).not.toContain('who may call');
+    expect(text).toContain('not an access list');
   });
 
   it('lists no private helper', () => {

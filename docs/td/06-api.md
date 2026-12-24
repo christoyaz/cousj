@@ -17,7 +17,7 @@ The app and the console have one server API: PostgREST over PostgreSQL functions
 
 ## RPC catalogue
 
-[The RPC catalogue](../generated/rpc-catalogue.md) lists every `public` and `svc` function with who may call it, the code everyone else gets, its business-rule codes and its audit action. `tools/docs/rpc.ts` generates it from `security/rpc-matrix.yaml` (`pnpm docs:gen`), and `pnpm docs:check` fails when it is stale.
+[The RPC catalogue](../generated/rpc-catalogue.md) lists every `public` and `svc` function with what each test persona gets from the matrix's one test call, its business rules and its audit action. It is not an access list: who may call a function is in its migration and design 03. `tools/docs/rpc.ts` generates it from `security/rpc-matrix.yaml` (`pnpm docs:gen`), and `pnpm docs:check` fails when it is stale.
 
 Note as built: design 09 §9.3 also names `pg_proc` and `COMMENT ON FUNCTION` as sources. The generator does not read the database, so arguments, answers and errors are in the migrations (`supabase/migrations/`) and in [design 03](../design/03-domain-logic.md).
 
