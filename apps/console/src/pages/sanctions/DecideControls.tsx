@@ -25,7 +25,14 @@ import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { useStaff } from '../../auth/useStaff';
 import { BanControl } from './BanControl';
-import { CALL_LIMIT_MS, CallFailed, Impact, type DecideMember } from './decide-shared';
+import {
+  CALL_LIMIT_MS,
+  CallFailed,
+  Impact,
+  refreshMember,
+  useReadAfterFailure,
+  type DecideMember,
+} from './decide-shared';
 
 export type { DecideMember };
 import { statusLabel, stepLabel } from './labels';
@@ -84,12 +91,8 @@ export function DecideControls({
   // A change of the account reads the preview again, and the member as either page read it: the Sanctions page's own
   // read (['sanction', 'member']) and the member page's (['user', 'detail']). A page that is not open reads it again on
   // the next visit, so it never shows or acts on the state from before the change.
-  const refresh = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['sanction'] }),
-      queryClient.invalidateQueries({ queryKey: ['user', 'detail'] }),
-    ]);
-  };
+  const refresh = () => refreshMember(queryClient);
+  const readAfter = useReadAfterFailure();
   const apply = useMutation({
     onMutate: (result: ReasonResult) => setReference(result.clientRequestId.slice(0, 8)),
     mutationFn: async (result: ReasonResult) => {
@@ -108,6 +111,7 @@ export function DecideControls({
       if (answer.error !== null) throw new CallFailed(answer.error.code);
       return answer.data;
     },
+    onError: readAfter.failed,
     onSuccess: async (data) => {
       setOutcome({ kind: 'applied', data });
       setDialog(null);
@@ -133,6 +137,7 @@ export function DecideControls({
       if (answer.error !== null) throw new CallFailed(answer.error.code);
       return answer.data;
     },
+    onError: readAfter.failed,
     onSuccess: async (data) => {
       setOutcome({ kind: 'lifted', status: data.status, ban: isBan });
       setDialog(null);
@@ -264,7 +269,10 @@ export function DecideControls({
 
       <ReasonDialog
         open={dialog === 'apply'}
-        onOpenChange={(open) => setDialog(open ? 'apply' : null)}
+        onOpenChange={(open) => {
+          setDialog(open ? 'apply' : null);
+          if (!open) readAfter.closed();
+        }}
         title={step}
         confirmLabel={
           suspension ? t('console.sanctions.confirm.suspend') : t('console.sanctions.confirm.warn')
@@ -285,7 +293,10 @@ export function DecideControls({
       />
       <ReasonDialog
         open={dialog === 'lift'}
-        onOpenChange={(open) => setDialog(open ? 'lift' : null)}
+        onOpenChange={(open) => {
+          setDialog(open ? 'lift' : null);
+          if (!open) readAfter.closed();
+        }}
         title={isBan ? t('console.sanctions.ban.lift.title') : t('console.sanctions.lift.title')}
         confirmLabel={
           isBan ? t('console.sanctions.ban.lift.confirm') : t('console.sanctions.lift.confirm')

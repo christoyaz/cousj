@@ -137,6 +137,8 @@ const NO_ANSWER: Answer = {
   error: { message: 'TypeError: Failed to fetch' },
   status: 0,
 };
+const close = () =>
+  fireEvent.click(screen.getByRole('button', { name: t('console.reason.cancel') }));
 const settle = () =>
   act(async () => {
     await new Promise((r) => setTimeout(r, 50));
@@ -167,6 +169,7 @@ describe('a step recorded, then a re-read that fails', () => {
     await waitFor(() => expect(named('admin_get_user').length).toBeGreaterThan(1));
     await settle();
     expect(screen.queryByText(t('console.sanctions.done.warn'))).not.toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe(t('errors.network'));
   });
 });
 
@@ -242,6 +245,10 @@ describe('a step refused or left unanswered reads the page again', () => {
     await decide(t('console.sanctions.button.warn'), t('console.sanctions.confirm.warn'));
     await screen.findByRole('alert');
     await settle();
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+    expect(named('admin_get_report')).toHaveLength(1);
+    close();
+    await settle();
     expect(named('admin_get_report')).toHaveLength(2);
   });
   it('reads the member again when another moderator already lifted the suspension (member page)', async () => {
@@ -262,6 +269,7 @@ describe('a step refused or left unanswered reads the page again', () => {
     );
     await decide(t('console.sanctions.lift.button'), t('console.sanctions.lift.confirm'));
     await screen.findByRole('alert');
+    close();
     await settle();
     expect(named('admin_get_user')).toHaveLength(2);
   });
@@ -286,7 +294,7 @@ describe('a step refused or left unanswered reads the page again', () => {
     );
     await decide(t('console.sanctions.button.suspend_7d'), t('console.sanctions.confirm.suspend'));
     await screen.findByRole('alert');
-    fireEvent.click(screen.getByRole('button', { name: t('console.reason.cancel') }));
+    close();
     await settle();
     expect(named('admin_get_user')).toHaveLength(2);
   });
@@ -338,12 +346,17 @@ describe('the member page after a role was revoked on the Staff page', () => {
 });
 
 describe('a search outcome is announced', () => {
-  it('has a status region that says nothing was found', async () => {
-    start({ admin_search_users: () => ok({ rows: [], more_results: false }) }, '/users');
-    search('Zzz');
-    const none = await screen.findByText(t('console.users.search.none'));
-    expect(none.closest('[role="status"],[aria-live]')).not.toBeNull();
-  });
+  it.each(['/users', '/find'])(
+    'has a live region that says nothing was found (%s)',
+    async (path) => {
+      start({ admin_search_users: () => ok({ rows: [], more_results: false }) }, path);
+      search('Zzz');
+      const none = await screen.findByText(
+        t(`console.${path === '/users' ? 'users' : 'sanctions'}.search.none`),
+      );
+      expect(none.closest('[role="status"],[aria-live]')).not.toBeNull();
+    },
+  );
 });
 
 describe('a ban whose consequences could not be read', () => {
@@ -372,5 +385,113 @@ describe('a ban whose consequences could not be read', () => {
     expect(
       within(dialog).getByRole('button', { name: t('console.sanctions.ban.confirm') }),
     ).toHaveProperty('disabled', true);
+  });
+});
+
+/** Opens the ban dialog on the member page and writes a reason and the typed word; returns its Confirm button. */
+async function writeBan() {
+  fireEvent.click(await screen.findByRole('button', { name: t('console.sanctions.ban.button') }));
+  const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByText(t('console.sanctions.impact.trips', { count: 0 }));
+  fireEvent.change(within(dialog).getByRole('textbox', { name: t('console.reason.label') }), {
+    target: { value: REASON },
+  });
+  fireEvent.change(
+    within(dialog).getByRole('textbox', {
+      name: t('console.reason.typeToConfirm', { word: 'BAN' }),
+    }),
+    { target: { value: 'BAN' } },
+  );
+  return () => within(dialog).getByRole('button', { name: t('console.sanctions.ban.confirm') });
+}
+
+describe('a ban that is refused or never answered', () => {
+  it('keeps its dialog and its message, and reads the member only once it is closed', async () => {
+    let status = 'active';
+    const { named } = start(
+      {
+        ...base,
+        admin_get_user: () => ok(user({ account_status: status })),
+        admin_apply_sanction: () => {
+          status = 'banned';
+          return refused('invalid_state', 409);
+        },
+      },
+      `/users/${UID}`,
+      ['admin'],
+    );
+    const confirm = await writeBan();
+    fireEvent.click(confirm());
+    await screen.findByRole('alert');
+    await settle();
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe(t('errors.invalid_state'));
+    close();
+    await settle();
+    expect(named('admin_get_user')).toHaveLength(2);
+  });
+
+  it('can be retried with the same request id, though the connection is still down', async () => {
+    let down = false;
+    const { named } = start(
+      {
+        ...base,
+        admin_preview_sanction: () => (down ? NO_ANSWER : ok(preview)),
+        admin_apply_sanction: () => {
+          down = true;
+          return NO_ANSWER;
+        },
+      },
+      `/users/${UID}`,
+      ['admin'],
+    );
+    const confirm = await writeBan();
+    fireEvent.click(confirm());
+    await screen.findByRole('alert');
+    await settle();
+    fireEvent.click(confirm());
+    await settle();
+    const ids = named('admin_apply_sanction').map(
+      (c) => (c.args as Record<string, unknown>)['p_client_request_id'],
+    );
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
+});
+
+describe('a revoke with a member search on screen', () => {
+  it('sends no search of its own: the server counts and audits each one', async () => {
+    const { named } = start(
+      {
+        admin_list_staff: () =>
+          ok([
+            {
+              ...MAYA,
+              account_status: 'active',
+              last_sign_in_at: AT,
+              mfa_enrolled: true,
+              roles: [{ role: 'moderator', granted_at: AT, granted_by: null }],
+            },
+          ]),
+        admin_search_users: () => ok({ rows: [], more_results: false }),
+        admin_revoke_role: () => ok({ user_id: UID, role: 'moderator' }),
+      },
+      '/staff',
+      ['admin'],
+    );
+    await screen.findByRole('button', {
+      name: t('console.staff.revoke.title', { role: 'Moderator', name: 'Maya Khoury' }),
+    });
+    search('Omar');
+    await settle();
+    await decide(
+      t('console.staff.revoke.title', { role: 'Moderator', name: 'Maya Khoury' }),
+      t('console.staff.revoke.confirm'),
+    );
+    await screen.findByText(
+      t('console.staff.revoke.done', { name: 'Maya Khoury', role: 'Moderator' }),
+    );
+    await settle();
+    expect(named('admin_search_users')).toHaveLength(1);
   });
 });

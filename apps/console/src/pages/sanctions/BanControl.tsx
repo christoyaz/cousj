@@ -13,7 +13,14 @@ import { ReadFailure, unwrap } from '../../api/read-failure';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
-import { CALL_LIMIT_MS, CallFailed, Impact, type DecideMember } from './decide-shared';
+import {
+  CALL_LIMIT_MS,
+  CallFailed,
+  Impact,
+  refreshMember,
+  useReadAfterFailure,
+  type DecideMember,
+} from './decide-shared';
 
 /** The word the staff member types before Confirm (06 §8.2). */
 const BAN_WORD = 'BAN';
@@ -31,6 +38,7 @@ export function BanControl({
   const { t } = useTranslation();
   const client = useConsoleClient();
   const queryClient = useQueryClient();
+  const readAfter = useReadAfterFailure();
   const [open, setOpen] = useState(false);
   const [reference, setReference] = useState(() => crypto.randomUUID().slice(0, 8));
   // True from the click to the answer: the mutation's own pending flag reaches the screen a tick later.
@@ -68,12 +76,9 @@ export function BanControl({
     onSuccess: async (data) => {
       setOpen(false);
       onDone(data);
-      // The member as either page read it, and the previews: a page that is not open reads it again on its next visit.
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['sanction'] }),
-        queryClient.invalidateQueries({ queryKey: ['user', 'detail'] }),
-      ]);
+      await refreshMember(queryClient);
     },
+    onError: readAfter.failed,
   });
   const confirm = (result: ReasonResult) => {
     if (inFlight.current) return;
@@ -101,12 +106,17 @@ export function BanControl({
       </div>
       <ReasonDialog
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) readAfter.closed();
+        }}
         title={title}
         confirmLabel={t('console.sanctions.ban.confirm')}
         confirmWord={BAN_WORD}
         allowUserMessage
         pending={apply.isPending}
+        // Not confirmed blind: if what the ban does could not be read, opening the dialog again reads it (06 §8.2).
+        blocked={preview.isError}
         consequence={
           <div className="grid gap-1">
             <p>{t('console.sanctions.dialog.target', { name: displayName })}</p>
