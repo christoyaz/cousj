@@ -53,11 +53,16 @@ jest.mock('../request-mutations', () => ({
   useWithdrawRequest: () => ({ submitting: false, withdraw: mockWithdraw }),
 }));
 
-const mockCancel = jest.fn<Promise<unknown>, [{ bookingId: string; ackLate: boolean }]>();
+const mockCancel = jest.fn<
+  Promise<unknown>,
+  [{ bookingId: string; ackLate: boolean; weekly?: boolean }]
+>();
+let mockWeekly: unknown = null;
 let mockTerms: unknown = { status: 'ready', terms: {} };
 const mockRefetch = jest.fn();
 jest.mock('../trip-writes', () => ({
   useBookingCancelTerms: () => ({ query: mockTerms, refetch: mockRefetch }),
+  useWeeklySeat: () => mockWeekly,
   useCancelBooking: () => ({ submitting: false, cancel: mockCancel }),
 }));
 
@@ -895,6 +900,39 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     forgetFind();
     mockMyTrips = [];
     mockMyTripsCalls.length = 0;
+    mockWeekly = null;
+  });
+
+  const openSheet = async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+  };
+
+  it('offers no choice on a seat that does not renew', async () => {
+    await openSheet();
+    expect(screen.queryByRole('radio', { name: 'Stop my weekly seat' })).toBeNull();
+  });
+
+  it('a weekly seat starts on this day alone, and cancels only that', async () => {
+    mockWeekly = { seriesBookingId: REQUEST, weekday: 3 };
+    mockCancel.mockResolvedValue({ ok: true, late: false });
+    await openSheet();
+    expect(screen.getByRole('radio', { name: /^Only / })).toBeChecked();
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(mockCancel).toHaveBeenCalledWith({ bookingId: REQUEST, ackLate: false });
+  });
+
+  it('"Stop my weekly seat" says what stays, sends the weekly scope and says it stopped', async () => {
+    mockWeekly = { seriesBookingId: REQUEST, weekday: 3 };
+    mockCancel.mockResolvedValue({ ok: true, late: false });
+    await openSheet();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Stop my weekly seat' }));
+    expect(screen.getByText(/Weeks already booked stay/)).toBeOnTheScreen();
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(mockCancel).toHaveBeenCalledWith({ bookingId: REQUEST, ackLate: false, weekly: true });
+    expect(screen.getByText(/Your weekly seat has stopped/)).toBeOnTheScreen();
   });
 
   it('a confirmed seat opens the sheet, and a free cancel sends the booking, tells the page and the driver was notified', async () => {
