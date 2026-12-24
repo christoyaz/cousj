@@ -17,6 +17,6 @@ A driver's rows in My trips: the weekly line, and who rode on a finished drive (
 
 ## decisions-log
 
-| Date            | Id          | Decision                                                                                                                                                                                                                                        | Recorded in full |
-| --------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Thu 24 Dec 2026 | B29-MYTRIPS | list_my_trips marks only the driver's row weekly; a passenger's seat is one day's until B37. A drive's passengers are its bookings that are confirmed, boarded or completed (disputed counts by its earlier status), not the seats still taken. | design 05 M12    |
+| Date            | Id          | Decision                                                                                                                                                                                                                                                    | Recorded in full |
+| --------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B29-MYTRIPS | list_my_trips marks only the driver's row weekly; a passenger's seat is one day's until B37. An arrived or completed drive counts the seats that rode (disputed by its earlier status), capped at the car's seats; every other state keeps the seats taken. | design 05 M12    |

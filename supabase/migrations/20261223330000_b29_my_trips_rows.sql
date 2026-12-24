@@ -1,7 +1,8 @@
--- B29, S0-106 (05 M12): the driver's row of a weekly trip says so ("Every Monday" on its card), and every driving
--- row counts who has or had a seat: trips.seats_booked falls back as each passenger is dropped off, so a finished
--- drive said "0 passengers". The body is list_my_trips as B36 made it; only the driving row's `passengers` and
--- `weekly` change. A passenger's row stays false: a seat is one day's until the weekly seat (B37).
+-- B29, B36, S0-106 (05 M12): the driver's row of a weekly trip says so ("Every Monday" on its card), and a
+-- finished drive keeps the passengers it carried: private.complete_booking gives each seat back as its ride ends,
+-- so an arrived or completed trip read "0 passengers". For those two states `passengers` counts the bookings that
+-- rode, and `seats_left` uses the same count. The body is list_my_trips as B36 made it. A passenger's row stays
+-- not weekly: a seat is one day's until the weekly seat (B37).
 
 create or replace function public.list_my_trips(p_from timestamptz, p_to timestamptz, p_role text default 'all')
 returns jsonb
@@ -27,11 +28,7 @@ begin
           'departs_at', t.departure_at, 'latest_arrival_at', t.latest_arrival_at, 'direction', t.direction,
           'campus', jsonb_build_object('id', c.id, 'code', c.code, 'short_name', c.short_name),
           'status', t.status, 'trip_status', t.status,
-          'passengers', (
-            select count(*) from public.bookings as r
-            where r.trip_id = t.id
-              and coalesce(r.status_before_dispute, r.status) in ('confirmed', 'boarded', 'completed')),
-          'seats_left', t.seats_total - t.seats_booked, 'seats_total', t.seats_total,
+          'passengers', n.passengers, 'seats_left', t.seats_total - n.passengers, 'seats_total', t.seats_total,
           'pending_requests', (
             select count(*) from public.ride_requests as r
             where r.trip_id = t.id and r.kind = 'request' and r.status = 'pending' and r.expires_at > v_now
@@ -41,6 +38,12 @@ begin
           'driver', null, 'pickup_eta_at', null, 'promised_pickup_at', null) as v
       from public.trips as t
       join public.campuses as c on c.id = t.campus_id
+      -- A finished drive counts who rode (capped at the car's seats, or the page schema refuses the row).
+      cross join lateral (
+        select case when t.status in ('arrived', 'completed')
+          then least((select count(*) from public.bookings as b
+            where b.trip_id = t.id and coalesce(b.status_before_dispute, b.status) = 'completed'), t.seats_total)
+          else t.seats_booked end as passengers) as n
       where p_role in ('all', 'driving')
         and t.driver_id = v_uid
         and t.departure_at >= p_from and t.departure_at < p_to
