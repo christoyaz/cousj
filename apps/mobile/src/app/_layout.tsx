@@ -8,10 +8,11 @@
 // the link listeners come with their step.
 import Constants from 'expo-constants';
 import { Stack } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { BootCover, BootProvider, BootRedirect, BuildProblemScreen } from '../features/boot';
 import { readBuildEnv } from '../lib/build-env';
+import { removeExportCopy } from '../lib/export-file';
 import { appI18n } from '../lib/i18n';
 import { useBrandFont } from '../theme/brand-font';
 import { AppThemeProvider } from '../theme/AppThemeProvider';
@@ -20,6 +21,8 @@ import { SheetHost } from '../ui';
 export default function RootLayout() {
   useBrandFont(); // loads the headlines' font at start-up; nothing waits for it
   const [build] = useState(() => readBuildEnv(Constants.expoConfig?.extra));
+  // A data export left in the cache by the last run (05 M60).
+  useEffect(removeExportCopy, []);
   return (
     <AppThemeProvider>
       <I18nextProvider i18n={appI18n}>
