@@ -4,6 +4,8 @@ B36 part 4d, the time fields of M30 (DS-09): on the Edit trip page the departure
 promise ("At CST by") are time fields. A changed time is quoted (`quoteEdit`, through `useEditQuote`), judged against
 the promise as it will stand after the save, and sent to `update_trip` with the quote; a campus arrival after the
 promise asks "Save anyway?" first and sends `p_ack_late_risk`. Moving the pin stays out (no M17 link here).
+While "Save anyway?" is open the page behind is hidden from screen readers and takes no change, so what was judged is what
+is sent; a save whose answer was lost (network, timeout) is sent again with the same quote and key (05 §7.3).
 
 ## CHANGELOG
 
