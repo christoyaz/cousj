@@ -6,6 +6,7 @@ import Constants from 'expo-constants';
 import { CryptoDigestAlgorithm, digest, getRandomValues } from 'expo-crypto';
 import { AppState } from 'react-native';
 import { getEnv, type AppEnv, type Env } from './env';
+import { keepSession } from './keep-session';
 import { LargeSecureStore, dropProviderTokens } from './large-secure-store';
 import { healthProbe, startConnectionWatch, watchFetch } from './connection';
 
@@ -93,7 +94,7 @@ export function createSupabase(
       ...authOptions(options.storage ?? new LargeSecureStore()),
       storageKey: SESSION_STORAGE_KEY,
     },
-    global: { fetch: withoutProviderTokens(base) },
+    global: { fetch: withoutProviderTokens(keepSession(base)) },
   });
 }
 
