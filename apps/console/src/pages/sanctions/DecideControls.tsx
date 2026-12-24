@@ -20,6 +20,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
@@ -69,6 +70,12 @@ export function DecideControls({
   const admin = staff?.admin === true;
   // True from the click to the answer: the mutation's own pending flag reaches the screen a tick later.
   const inFlight = useRef(false);
+  // Released as soon as the write is answered, by the mutations themselves and not by mutate(): opening the next
+  // dialog resets a mutation (dropping mutate()'s callbacks) while it still reads the member again, and Confirm
+  // would then send nothing.
+  const release = () => {
+    inFlight.current = false;
+  };
 
   // Warn, suspend and the lift of a suspension on a staff member are an admin's alone (06 §5.3; the server's
   // sanction_target): they are offered only once the caller is known to be an admin, so they stay hidden while the role
@@ -111,8 +118,12 @@ export function DecideControls({
       if (answer.error !== null) throw new CallFailed(answer.error.code);
       return answer.data;
     },
-    onError: readAfter.failed,
+    onError: (error) => {
+      release();
+      readAfter.failed(error);
+    },
     onSuccess: async (data) => {
+      release();
       readAfter.succeeded();
       setOutcome({ kind: 'applied', data });
       setDialog(null);
@@ -138,8 +149,12 @@ export function DecideControls({
       if (answer.error !== null) throw new CallFailed(answer.error.code);
       return answer.data;
     },
-    onError: readAfter.failed,
+    onError: (error) => {
+      release();
+      readAfter.failed(error);
+    },
     onSuccess: async (data) => {
+      release();
       readAfter.succeeded();
       setOutcome({ kind: 'lifted', status: data.status, ban: isBan });
       setDialog(null);
@@ -149,11 +164,7 @@ export function DecideControls({
   const run = (mutation: typeof apply | typeof lift) => (result: ReasonResult) => {
     if (inFlight.current) return;
     inFlight.current = true;
-    mutation.mutate(result, {
-      onSettled: () => {
-        inFlight.current = false;
-      },
-    });
+    mutation.mutate(result);
   };
   const failure = (error: unknown) => (error instanceof CallFailed ? error.message : 'unknown');
 
@@ -233,10 +244,19 @@ export function DecideControls({
             <p>{t('console.sanctions.hint', { step: stepLabel(t, preview.data.suggested) })}</p>
           )}
           {preview.isError ? (
-            <ErrorMessage
-              code={preview.error instanceof ReadFailure ? preview.error.code : 'unknown'}
-              reference={reference}
-            />
+            <div className="grid justify-items-start gap-2">
+              <ErrorMessage
+                code={preview.error instanceof ReadFailure ? preview.error.code : 'unknown'}
+                reference={reference}
+              />
+              <Button
+                variant="outline"
+                onClick={() => void preview.refetch()}
+                disabled={preview.isFetching}
+              >
+                {t('console.table.retry')}
+              </Button>
+            </div>
           ) : null}
           {impact === null ? null : (
             <div className="grid gap-1">
@@ -287,7 +307,7 @@ export function DecideControls({
             {impact}
             <p>{t('console.sanctions.dialog.informed')}</p>
             {apply.error === null ? null : (
-              <ErrorMessage code={failure(apply.error)} reference={reference} />
+              <DialogRefusal code={failure(apply.error)} reference={reference} />
             )}
           </div>
         }
@@ -313,7 +333,7 @@ export function DecideControls({
                 : t('console.sanctions.lift.summary')}
             </p>
             {lift.error === null ? null : (
-              <ErrorMessage code={failure(lift.error)} reference={reference} />
+              <DialogRefusal code={failure(lift.error)} reference={reference} />
             )}
           </div>
         }

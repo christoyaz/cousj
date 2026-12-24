@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton, AppSnackbar, ErrorState, ModalSheet, Skeleton } from '../../../ui';
+import { hiddenFromAccessibility } from '../../../ui/state';
 import { NotFoundRoute } from '../../boot';
 import {
   MemberMenuSheet,
@@ -91,6 +92,7 @@ function chatMessages(
       side: m.mine ? side : theirs,
       body: m.removed ? removed : m.body,
       quickReplyCode: m.removed ? null : m.quickReplyCode,
+      reportable: !m.mine && !m.removed && m.kind !== 'system',
       state:
         m.mine && otherReadAt !== null && notAfter(m.createdAt, otherReadAt)
           ? ('read' as const)
@@ -127,7 +129,17 @@ export function ConversationRoute() {
   const [draft, setDraft] = useState('');
   const [sheet, setSheet] = useState<Sheet>('closed');
   const [filed, setFiled] = useState<Filed | null>(null);
+  // The one message the open report is about; undefined is a report of the member (the ⋯ menu).
+  const [reported, setReported] = useState<string>();
   const report = useReportMember();
+  // The member blocked from here. Kept apart from `filed`, which a later report overwrites.
+  const [blocked, setBlocked] = useState(false);
+  // The block hides this thread from both (05 P8): leave it once the confirmation has gone, and only while it
+  // is the page on top, so that a page opened from the header stays.
+  const leave = blocked && filed === null && focused;
+  useEffect(() => {
+    if (leave) router.dismissTo('/chats');
+  }, [leave, router]);
 
   const onBack = () => {
     if (router.canGoBack()) router.back();
@@ -145,13 +157,15 @@ export function ConversationRoute() {
     const name = `${other.firstName} ${other.lastName}`;
     const closeSheet = () => {
       report.reset();
+      // The subject is kept until the next report sets its own: the sheet must not change while it slides away.
       setSheet('closed');
     };
     const sendReport = async (submission: ReportSubmission) => {
-      const outcome = await report.submit(other.id, submission);
+      const outcome = await report.submit(other.id, submission, reported);
       if (outcome === null || outcome === 'failed') return;
       setSheet('closed');
       setFiled(outcome);
+      if (outcome === 'sent_blocked') setBlocked(true);
     };
     const filedText: Record<Filed, string> = {
       sent: t('report.sent'),
@@ -160,44 +174,57 @@ export function ConversationRoute() {
     };
     return (
       <View style={{ flex: 1 }}>
-        <ConversationScreen
-          other={{ name, verified: other.verified }}
-          trip={{ direction: trip.direction, campusCode: trip.campus.code, departureAt }}
-          side={conversation.role}
-          messages={chatMessages(
-            conversation.role,
-            query.messages,
-            query.pending,
-            t('chat.message.removed'),
-            conversation.otherReadAt,
-          )}
-          now={now}
-          quickReplies={
-            open && quickRepliesOpen({ departureAt, arrived: OVER.has(trip.status), now })
-          }
-          readOnly={open ? null : { kept: false, deletesOn: new Date(conversation.purgeAfter) }}
-          draft={draft}
-          onChangeDraft={setDraft}
-          onSend={() => {
-            const body = draft.trim();
-            if (body === '') return;
-            send({ body });
-            setDraft('');
-          }}
-          onQuickReply={(code) => send({ quickReply: code })}
-          onRetry={(id) => {
-            if (id.startsWith(PENDING)) resend(id.slice(PENDING.length));
-          }}
-          onBack={onBack}
-          onOpenPerson={() => router.push(`/person/${other.id}`)}
-          onOpenTrip={() => router.push(`/trip/${trip.id}`)}
-          onMore={() => setSheet('menu')}
-          focused={focused}
-          refusal={refusal === undefined ? undefined : t(refusal.key, refusal.params)}
-          reconnecting={query.reconnecting}
-          older={query.older}
-          onLoadOlder={loadOlder}
-        />
+        {/* Behind an open sheet the chat is out of a screen reader's reach (TalkBack ignores the sheet's modal
+            flag), so a report cannot change its subject half written. */}
+        <View style={{ flex: 1 }} {...(sheet === 'closed' ? {} : hiddenFromAccessibility)}>
+          <ConversationScreen
+            other={{ name, verified: other.verified }}
+            trip={{ direction: trip.direction, campusCode: trip.campus.code, departureAt }}
+            side={conversation.role}
+            messages={chatMessages(
+              conversation.role,
+              query.messages,
+              query.pending,
+              t('chat.message.removed'),
+              conversation.otherReadAt,
+            )}
+            now={now}
+            quickReplies={
+              open && quickRepliesOpen({ departureAt, arrived: OVER.has(trip.status), now })
+            }
+            readOnly={open ? null : { kept: false, deletesOn: new Date(conversation.purgeAfter) }}
+            draft={draft}
+            onChangeDraft={setDraft}
+            onSend={() => {
+              const body = draft.trim();
+              if (body === '') return;
+              send({ body });
+              setDraft('');
+            }}
+            onQuickReply={(code) => send({ quickReply: code })}
+            onRetry={(id) => {
+              if (id.startsWith(PENDING)) resend(id.slice(PENDING.length));
+            }}
+            onBack={onBack}
+            onOpenPerson={() => router.push(`/person/${other.id}`)}
+            onOpenTrip={() => router.push(`/trip/${trip.id}`)}
+            onReport={(id) => {
+              if (sheet !== 'closed') return;
+              setReported(id);
+              setSheet('report');
+            }}
+            onMore={() => {
+              if (sheet !== 'closed') return;
+              setReported(undefined);
+              setSheet('menu');
+            }}
+            focused={focused}
+            refusal={refusal === undefined ? undefined : t(refusal.key, refusal.params)}
+            reconnecting={query.reconnecting}
+            older={query.older}
+            onLoadOlder={loadOlder}
+          />
+        </View>
         <ModalSheet
           visible={sheet === 'menu'}
           onDismiss={closeSheet}
@@ -216,6 +243,7 @@ export function ConversationRoute() {
           testID="conversation-report-sheet"
         >
           <ReportSheet
+            key={reported ?? 'member'}
             subjectName={name}
             status={report.status}
             canAttachConversation

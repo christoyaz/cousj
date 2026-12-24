@@ -6,7 +6,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ref } from 'react';
-import { type ImageStyle, StyleSheet } from 'react-native';
+import { type ImageStyle, Platform, StyleSheet } from 'react-native';
 import { PIN_TIP_OFFSET } from '../../../map/route-layers';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { PinPickerScreen, type PinPickerScreenProps } from '../screens/PinPickerScreen';
@@ -95,6 +95,15 @@ describe('the pin and the tip', () => {
       expect(screen.getByText(PICKUP_HINT)).toBeOnTheScreen();
     },
   );
+
+  it('warns, for the home point too, that others see the point of a trip that uses it', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose: 'home' })} />);
+    expect(
+      screen.getByText(
+        'Only you see your home point. It fills in your pickup or start point: choose a nearby corner or landmark rather than your front door, because others see the point of a trip or request that uses it.',
+      ),
+    ).toBeOnTheScreen();
+  });
 
   it("draws the passenger's pin as the map's teal teardrop, its tip on the centre", async () => {
     await renderWithI18n(<PinPickerScreen {...props({ purpose: 'pickup' })} />);
@@ -251,6 +260,14 @@ describe('Use my location', () => {
     expect(onUseMyLocation).toHaveBeenCalledTimes(1);
   });
 
+  it('stands above the first-time tip, so the tip never pushes it off screen', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose: 'pickup', tip: 'open' })} />);
+    const order = visibleTexts().filter(
+      (text) => text === 'Use my location' || text === PICKUP_HINT,
+    );
+    expect(order).toEqual(['Use my location', PICKUP_HINT]);
+  });
+
   it('cannot be pressed again while the position is read', async () => {
     await renderWithI18n(<PinPickerScreen {...props({ locating: true })} />);
     expect(screen.getByRole('button', { name: 'Use my location' })).toBeDisabled();
@@ -284,6 +301,17 @@ describe('Use my location', () => {
     await renderWithI18n(<PinPickerScreen {...props({ locationNotice: 'servicesOff' })} />);
     expect(screen.getByText('Turn on location services')).toBeOnTheScreen();
   });
+
+  it('on iOS, offers Open settings when services are off (05 §10.1)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const onOpenSettings = jest.fn();
+    await renderWithI18n(
+      <PinPickerScreen {...props({ locationNotice: 'servicesOff', onOpenSettings })} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Open settings' }));
+    expect(onOpenSettings).toHaveBeenCalled();
+    jest.restoreAllMocks();
+  });
 });
 
 describe('Common spots and Recent (05 M17: the tools at half height)', () => {
@@ -293,7 +321,7 @@ describe('Common spots and Recent (05 M17: the tools at half height)', () => {
   ];
   const recent = [{ key: 'r1', title: 'Near Jounieh', point: { lat: 33.99, lng: 35.62 } }];
 
-  it('lists the Common spots, then Recent, then Use my location, each section under its header', async () => {
+  it('lists Use my location first, then the Common spots and Recent, each under its header', async () => {
     await renderWithI18n(
       <PinPickerScreen {...props({ commonSpots: spots, recent, tip: 'row' })} />,
     );
@@ -310,12 +338,12 @@ describe('Common spots and Recent (05 M17: the tools at half height)', () => {
       ].includes(text),
     );
     expect(order).toEqual([
+      'Use my location',
       'Common spots',
       'Zouk Mikael exit',
       'Kaslik roundabout',
       'Recent',
       'Near Jounieh',
-      'Use my location',
     ]);
   });
 
