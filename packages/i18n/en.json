@@ -1292,6 +1292,8 @@
   "requests.section.history": "History",
   "requests.section.sent": "Sent",
   "requests.section.toAnswer": "To answer",
+  "requests.sent.invite.title.from": "Your invite · {{date}}, from {{campusCode}}",
+  "requests.sent.invite.title.to": "Your invite · {{date}}, to {{campusCode}}",
   "requests.sent.request.title.from": "Your request · {{date}}, from {{campusCode}}",
   "requests.sent.request.title.to": "Your request · {{date}}, to {{campusCode}}",
   "requests.sent.rideRequest.remove": "Remove my request",
