@@ -2,7 +2,7 @@
 // reads the member's name through usePersonCard (`not_found`, the server's one answer for a member outside the
 // caller's ride context or a blocked one, is M68 and never says "blocked"), shows the two-step ReportSheet over a
 // plain page, files the report as `profile` (useReportMember), says it in a snackbar, and goes back when the
-// snackbar goes. A trip or a message to report is not built here: those subjects are M68 until their own part.
+// snackbar goes (to Home once it also blocked). A trip or a message to report is not built here: those subjects are M68 until their own part.
 // Fictitious personas only; the hooks are fakes, so no client is made.
 import type { PersonCard } from '@cousj/api-client';
 import { act, fireEvent, screen } from '@testing-library/react-native';
