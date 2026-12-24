@@ -389,8 +389,8 @@ Exactly **one** sign-in provider is enabled in **production** (`azure`) and in l
 
 The config check runs in CI against `supabase/config.toml` and the compose `.env.example`, and on staging against the live Auth server's public `/auth/v1/settings` document (enabled providers, sign-up flags) [I: the exact fields are confirmed in S-AUTH-1]. It fails if a provider outside §5.1's list for that profile, e-mail sign-up or anonymous sign-in is on, if staging's two providers share an allowed domain, if a `.test` domain or a non-USJ tenant is allowed in the production profile, or if `wallet.provider = 'mock'` or the demo profile is set in production.
 
-*As built Thu 24 Dec 2026 (B16a part 5a):* `security/config-check.ts` reads `supabase/config.toml` on every pull
-request.
+*As built Thu 24 Dec 2026 (B16a part 5a):* `security/config-check.ts` reads `supabase/config.toml`, the compose
+auth service and the auth values of `staging.plain.env` on every pull request. A new GoTrue setting on that service fails until the check lists it.
 
 ### 5.4 Sign-in flows
 **Mobile (Expo, RFC 8252-compliant) [V, 03 §4.2]:**
