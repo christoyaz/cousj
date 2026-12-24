@@ -44,12 +44,21 @@ jest.mock('../../../map', () => ({
   TripRouteMap: () => null,
 }));
 const mockAsked: { localTime: string; campusId: string; pin: unknown }[] = [];
-jest.mock('../search-queries', () => ({
-  useSearchTrips: (query: { localTime: string; campusId: string; pin: unknown }) => {
-    mockAsked.push(query);
-    return { query: { status: 'ready', trips: [] }, retry: jest.fn() };
-  },
-}));
+let mockTrips: SearchTrip[] = [];
+jest.mock('../search-queries', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  return {
+    // As the real read: loading first, the rows only after a promise.
+    useSearchTrips: (query: { localTime: string; campusId: string; pin: unknown }) => {
+      mockAsked.push(query);
+      const [answer, setAnswer] = React.useState<unknown>({ status: 'loading' });
+      React.useEffect(() => {
+        void Promise.resolve().then(() => setAnswer({ status: 'ready', trips: mockTrips }));
+      }, []);
+      return { query: answer, retry: jest.fn() };
+    },
+  };
+});
 
 const mockList = jest.fn<Promise<RpcResult<SavedSearch[]>>, [unknown, AbortSignal]>();
 const mockSave = jest.fn<Promise<RpcResult<SavedSearch>>, [unknown, SaveSearchInput]>();
@@ -83,6 +92,24 @@ const RIDE: SavedSearch = {
   windowEnd: '07:55',
 };
 const CAMPUS = { id: 'c1', code: 'CXA', short_name: 'CXA North Hill' } as unknown as Campus;
+const row = (tripId: string): SearchTrip => ({
+  tripId,
+  routeVersion: 1,
+  direction: 'to_campus',
+  campusId: 'c1',
+  departureAt: '2026-12-21T05:20:00+00:00',
+  latestArrivalAt: '2026-12-21T05:55:00+00:00',
+  seatsLeft: 2,
+  homeLabel: 'Jounieh',
+  seriesWeekdays: null,
+  routeParts: ['wyzmEssnyE_@?'],
+  driver: { firstName: 'Maya', lastName: 'Khoury', verified: false },
+  estDetourS: 60,
+  timeDeltaS: 0,
+  routeFraction: 0.4,
+  estPickupEtaAt: null,
+  stops: [],
+});
 const ok = <T,>(data: T): RpcResult<T> => ({ data, error: null });
 const refused = (code: 'invalid_input' | 'limit_reached'): RpcResult<never> => ({
   data: null,
@@ -99,6 +126,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   forgetFind();
   mockAsked.length = 0;
+  mockTrips = [];
   mockParams = {};
   mockRedirect = null;
   mockList.mockResolvedValue(ok([]));
@@ -183,26 +211,43 @@ describe("ResultsRoute, a saved ride's alert (?saved=)", () => {
     mockParams = { saved: 's1' };
     mockList.mockResolvedValue(ok([RIDE]));
     await open();
-    expect(currentSearch()?.query).toMatchObject({
+    expect(mockRedirect).toBeNull();
+    expect(mockAsked.at(-1)).toMatchObject({
       campusId: 'c1',
       direction: 'to_campus',
       pin: RIDE.pin,
       localTime: '07:55',
     });
-    expect(currentSearch()?.place.label).toBe('Gemmayzeh');
-    expect(mockRedirect).toBeNull();
-    expect(mockAsked.at(-1)).toMatchObject({ campusId: 'c1', pin: RIDE.pin, localTime: '07:55' });
   });
 
-  it('keeps the rows of a results page already open under it', async () => {
+  it("the alert's rows carry its own point, and closing it gives the page under it back", async () => {
     startSearch(SEARCH);
-    const first = currentSearch();
-    if (first === null) throw new Error('no search');
-    rememberResults(first, [{ tripId: 'T-UNDER' } as unknown as SearchTrip]);
+    const under = currentSearch();
+    if (under === null) throw new Error('no search');
+    rememberResults(under, [row('t-both'), row('t-under')]);
+    mockParams = { saved: 's1' };
+    mockList.mockResolvedValue(ok([RIDE]));
+    mockTrips = [row('t-both'), row('t-alert')];
+    const view = await renderWithI18n(<ResultsRoute />);
+    await act(async () => {});
+    expect(prospectTrip('t-both')?.place.label).toBe('Gemmayzeh');
+    expect(prospectTrip('t-alert')?.place.label).toBe('Gemmayzeh');
+    expect(prospectTrip('t-under')?.place.label).toBe('Zouk Mosbeh, main road');
+    expect(currentSearch()).toBe(under);
+    await view.unmount();
+    expect(prospectTrip('t-both')?.place.label).toBe('Zouk Mosbeh, main road');
+    expect(prospectTrip('t-alert')).toBeNull();
+  });
+
+  it('rows of the page under it that answer after the alert opened are kept too', async () => {
+    startSearch(SEARCH);
+    const under = currentSearch();
+    if (under === null) throw new Error('no search');
     mockParams = { saved: 's1' };
     mockList.mockResolvedValue(ok([RIDE]));
     await open();
-    expect(prospectTrip('T-UNDER')?.place.label).toBe('Zouk Mosbeh, main road');
+    rememberResults(under, [row('t-under')]);
+    expect(prospectTrip('t-under')?.place.label).toBe('Zouk Mosbeh, main road');
   });
 
   it('a second alert on the same page shows its own ride', async () => {
@@ -221,7 +266,7 @@ describe("ResultsRoute, a saved ride's alert (?saved=)", () => {
     mockParams = { saved: 's2' };
     await act(() => Promise.resolve(again()));
     await act(async () => {});
-    expect(currentSearch()?.place.label).toBe('Jal el Dib');
+    expect(mockAsked.at(-1)).toMatchObject({ pin: { lat: 33.91, lng: 35.58 } });
   });
 
   it('goes to Where to when the campus has closed', async () => {

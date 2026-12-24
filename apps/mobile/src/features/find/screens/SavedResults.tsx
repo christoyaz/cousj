@@ -19,7 +19,6 @@ export function SavedResults({
   const { t } = useTranslation();
   const { state } = useSavedRides();
   const { query: campuses } = useActiveCampuses();
-  const [now] = useState(() => new Date());
   // Null: nothing to open (the ride or its campus is gone). Undefined: not read yet.
   const [started, setStarted] = useState<FindSearch | null | undefined>(undefined);
   if (started === undefined && state.status === 'ready' && campuses.status === 'ready') {
@@ -27,12 +26,15 @@ export function SavedResults({
     const ride = state.rides.find((row) => row.id === id);
     const campus = campuses.campuses.find((row) => row.id === ride?.campusId);
     setStarted(
-      ride === undefined || campus === undefined ? null : searchFromRide(ride, campus, now),
+      // The time once the reads have answered, not when the page opened.
+      ride === undefined || campus === undefined ? null : searchFromRide(ride, campus, new Date()),
     );
   }
-  // The find session learns of it after the render; the page's own read answers later still.
+  // The find session learns of it after the render (the page's own read answers later still), and forgets it when
+  // the page closes.
   useEffect(() => {
-    if (started !== undefined && started !== null) startSavedSearch(started);
+    if (started !== undefined && started !== null) return startSavedSearch(started);
+    return undefined;
   }, [started]);
 
   if (started === null || state.status === 'error' || campuses.status === 'error') {

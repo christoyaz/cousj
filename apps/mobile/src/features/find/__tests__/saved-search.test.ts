@@ -95,7 +95,7 @@ describe('searchFromRide', () => {
     );
   });
 
-  it('takes today while the window is still open, at the next minute once its middle has passed', () => {
+  it('takes today while the window is still open, five minutes ahead once its middle has passed', () => {
     const from = {
       ...ride,
       direction: 'from_campus' as const,
@@ -105,7 +105,10 @@ describe('searchFromRide', () => {
     };
     // Monday 17:35:20 in Beirut.
     const found = searchFromRide(from, campus, new Date('2026-12-21T15:35:20Z'));
-    expect(found?.query).toMatchObject({ localDate: '2026-12-21', localTime: '17:36' });
+    expect(found?.query).toMatchObject({ localDate: '2026-12-21', localTime: '17:41' });
+    // 17:56, too little of the window is left to search: next week.
+    const almost = searchFromRide(from, campus, new Date('2026-12-21T15:56:00Z'));
+    expect(almost?.query.localDate).toBe('2026-12-28');
     // 18:00:30, the window is over: next week, at its middle.
     const late = searchFromRide(from, campus, new Date('2026-12-21T16:00:30Z'));
     expect(late?.query).toMatchObject({ localDate: '2026-12-28', localTime: '17:30' });
