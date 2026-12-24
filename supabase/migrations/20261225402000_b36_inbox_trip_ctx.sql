@@ -7,7 +7,8 @@
 -- §1.7 rule 3) also changes: it mutes on the actor, so a block between two passengers hid news about the recipient's
 -- own trip. trip.route_changed and request.auto_withdrawn are no longer muted: their ctx names the recipient's own
 -- trip, booking or request and its driver, never the actor. The function is otherwise
--- 20261217000500_b36_emit_push_key's, unchanged, with the same signature and grants.
+-- 20261225400000_b41_staff_alert_block's (staff alerts are never muted; no push to a member with a deletion
+-- scheduled and no running trip), with the same signature and grants.
 create function private.trip_notice_ctx(p_event_type text, p_ctx jsonb) returns jsonb
 language plpgsql stable set search_path = ''
 as $$
@@ -91,8 +92,12 @@ begin
         detail = json_build_object('field', 'push_key', 'rule', 'recipient')::text, hint = 'errors.invalid_input';
     end if;
   end if;
-  if v_actor is not null and (v_actor = p_recipient_id
-    or (p_event_type not in ('trip.route_changed', 'request.auto_withdrawn') and exists (
+  -- Never to the actor about their own action. Never to a member who blocked the actor, except for a staff
+  -- alert: a staff member cannot mute those (06 §12), so an admin who blocked the member who filed a report,
+  -- opened a dispute or granted a role still hears about it.
+  if v_actor is not null and (v_actor = p_recipient_id or (
+    p_event_type not like 'staff.%' and p_event_type not in ('trip.route_changed', 'request.auto_withdrawn')
+    and exists (
       select 1 from public.blocks as b where b.blocker_id = p_recipient_id and b.blocked_id = v_actor))) then
     return;
   end if;
@@ -107,8 +112,13 @@ begin
   perform private.broadcast('user:' || p_recipient_id::text, 'notification.created',
     jsonb_build_object('notification_id', v_id));
 
+  -- No push to a member who asked to delete their account (B43, 03 §3.18): they are signed out, and the in-app notice above is
+  -- all that is stored, unless a trip of theirs is running (then the driver is still told what happens on it).
   if not (v_entry ->> 'push')::boolean
-    or not exists (select 1 from public.push_tokens as t where t.user_id = p_recipient_id) then
+    or not exists (select 1 from public.push_tokens as t where t.user_id = p_recipient_id)
+    or (exists (select 1 from public.profile_private as pp
+                where pp.user_id = p_recipient_id and pp.deletion_requested_at is not null)
+        and not exists (select 1 from private.running_trips(p_recipient_id))) then
     return;
   end if;
   if v_entry ->> 'priority' = 'low' then
