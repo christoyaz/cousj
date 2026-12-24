@@ -118,3 +118,30 @@ describe('RequestSeatSheet (05 M27)', () => {
     expect(screen.queryByText(/adds/)).toBeNull();
   });
 });
+
+describe('RequestSeatSheet on a weekly trip (05 M27, S0-90; B37)', () => {
+  const everyMonday = () => screen.getByRole('switch', { name: 'Every Monday' });
+
+  it('offers no weekly switch on a one-off trip', async () => {
+    await renderWithI18n(sheet());
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('starts off, says what it does, and sends one day until switched on', async () => {
+    const onSubmit = jest.fn();
+    await renderWithI18n(sheet({ onSubmit, weeklyOn: 'Monday' }));
+    expect(everyMonday()).not.toBeChecked();
+    expect(screen.getByText('Renews every week until you or the driver stop it')).toBeOnTheScreen();
+    await fireEvent.press(submit());
+    expect(onSubmit).toHaveBeenLastCalledWith({ note: '' });
+    await fireEvent.press(everyMonday());
+    expect(everyMonday()).toBeChecked();
+    await fireEvent.press(submit());
+    expect(onSubmit).toHaveBeenLastCalledWith({ note: '', weekly: true });
+  });
+
+  it('cannot be switched while the request is sent', async () => {
+    await renderWithI18n(sheet({ weeklyOn: 'Monday', submitting: true }));
+    expect(everyMonday()).toBeDisabled();
+  });
+});
