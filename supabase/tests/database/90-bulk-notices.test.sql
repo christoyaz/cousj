@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(8);
+select plan(9);
 set local search_path = "$user", public, extensions;
 create function pg_temp.uid(p_code text) returns uuid
 language sql stable as $$
@@ -87,17 +87,23 @@ declare v jsonb; begin
   perform set_config('request.jwt.claims', '', true);
   return p_sql::jsonb;
 end $$;
+create function pg_temp.ban_seat_rows() returns int language sql as $$
+  select (pg_temp.run(format('select private.suspend_effects(%L, ''infinity'', now())', pg_temp.uid('U-DRV')),
+    array['series_booking.ended']) ->> 'inbox')::int
+$$;
 create temp table r as select
   pg_temp.run(format('select private.suspend_effects(%L, now() + interval ''7 days'', now())', pg_temp.uid('U-DRV')),
     array['booking.cancelled_by_system', 'request.cancelled']) as sus,
   pg_temp.run(format('select private.suspend_effects(%L, ''infinity'', now())', pg_temp.uid('U-DRV')),
-    array['booking.cancelled_by_system', 'request.cancelled']) as ban,
+    array['booking.cancelled_by_system', 'request.cancelled', 'series_booking.ended']) as ban,
   pg_temp.run(format('select private.deletion_effects(%L, now())', pg_temp.uid('U-DRV')),
     array['trip.cancelled', 'booking.cancelled_by_passenger', 'series_booking.ended'], 'U-DRV') as del;
 select cmp_ok((sus ->> 'inbox')::int, '>=', 2, 'a suspension writes one inbox row per seat') from r;
 select is((sus ->> 'push')::int, 1, 'and one push for the passenger') from r;
 select cmp_ok((ban ->> 'inbox')::int, '>=', 2, 'a ban writes one inbox row per seat') from r;
 select is((ban ->> 'push')::int, 1, 'and one push for the passenger') from r;
+-- The ban ends the driver's series, so the passenger's weekly seat ends in the same operation.
+select is(pg_temp.ban_seat_rows(), 1, 'and an inbox row for the weekly seat that ended');
 select cmp_ok((del ->> 'inbox')::int, '>=', 2, 'a deletion request writes one inbox row per seat') from r;
 select is((del ->> 'push')::int, 1, 'and one push for the passenger') from r;
 -- The deletion job completes several members in one transaction: each member's deletion is an operation of its own.
