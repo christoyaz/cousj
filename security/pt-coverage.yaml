@@ -545,7 +545,8 @@ rows:
       - supabase/tests/database/51-user-reads.test.sql
       - supabase/tests/database/51-console-disputes.test.sql
       - supabase/tests/database/80-list-audit.test.sql
-    note: 'Opening a report, its conversation, a contest or a member, searching members and listing the audit log each write an audit row, each shown in its own test. The report and contest queues (names only) and the trail of one report are unaudited by design (06 §10). No sweep finds a new read that does not audit.'
+      - supabase/tests/database/81-audit-catalogue.test.sql
+    note: 'Opening a report, its conversation, a contest or a member, searching members and listing the audit log each write an audit row, each shown in its own test. The report and contest queues (the parties by name, no note, evidence or message text) and the trail of one report are unaudited by design (06 §10). The catalogue sweep (81-audit-catalogue) catches a new admin RPC that does not audit, unless it is declared stable or is exempted there.'
   - id: PT-MOD-04
     area: Moderation
     status: proven
