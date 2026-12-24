@@ -3,8 +3,8 @@
 # (karim.haddad).
 # State it needs: `pnpm demo:reset --target local` (one file a day) and the local stack serving the export-my-data
 # function.
-# Left out: "share sheet opens". The app hands the signed link to the phone (Linking.openURL), not to a share sheet, and
-# nothing the flow can see afterwards tells a working link from a broken one.
+# Left out: "share sheet opens". The app downloads the file and hands it to the system's share sheet (since PR 814);
+# the flow stops before that tap, as the sheet is the phone's own and was never tried on a device.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
 appId: app.cousj.dev
 tags:
