@@ -490,7 +490,7 @@ tables:
     select:
       ma1: [U-SUS] # 02 §12.2 ◐ SUS; MOD and ADM read nothing directly (DM-9: admin_* RPCs)
       ma2: [U-BAN] # the same policy (target_user_id = the caller), applied to the banned persona's own row; 02 §12.2 lists MA1 only
-    columns: # 02 §6.7.3 Grants: (id, target_user_id, action, suspend_days, starts_at, ends_at, lifts_action_id, content_kind, user_message, created_at)
+    columns: # 02 §6.7.3 Grants: (id, target_user_id, action, suspend_days, starts_at, ends_at, lifts_action_id, content_kind, user_message, created_at, reason_code; reason_code added by S0-82's list, 23 Dec 2026)
       moderator_id: { select: [] } # the internal reason and the moderator are never shown to the member (06 R-3)
       content_ref: { select: [] }
       trip_id: { select: [] }

@@ -5,7 +5,7 @@
 -- (08 §5.6). The identities are as GoTrue stores them (auth.identities.identity_data). Fictitious data only.
 -- Rolled back.
 begin;
-select plan(64);
+select plan(66);
 
 -- Independent of the live stack: the idp suite signs the same fictitious personas in on this database, so
 -- their accounts are removed first, inside this rolled-back transaction (B09 review of the local loop).
@@ -234,6 +234,10 @@ select ok(pg_temp.refused(pg_temp.cat(14)), 'C1: an identity of a provider outsi
 select pg_temp.auth_user(15, 'keycloak', jsonb_set(pg_temp.keycloak_data(), '{custom_claims,oid}', '"0d000000-0000-4000-8000-000000000151"'));
 insert into auth.identities (user_id, provider_id, provider, identity_data) values (pg_temp.uid(15), 'entra-second', 'azure', pg_temp.entra_data());
 select ok(pg_temp.refused(pg_temp.cat(15)), 'T-HOOK-CAT-04: a user with two identities is refused (automatic linking, 08 §5.6)');
+-- C1 with no identity at all: the count of no rows is NULL, which is refused too.
+select pg_temp.auth_user(21, 'keycloak', pg_temp.keycloak_data());
+delete from auth.identities where user_id = pg_temp.uid(21);
+select ok(pg_temp.refused(pg_temp.cat(21)), 'C1: a user with no identity is refused');
 -- T-HOOK-CAT-05: the stored link must match the identity.
 select pg_temp.auth_user(16, 'keycloak', jsonb_set(pg_temp.keycloak_data(), '{custom_claims,oid}', '"0d000000-0000-4000-8000-000000000161"'));
 select pg_temp.cat(16);
@@ -294,6 +298,11 @@ select pg_temp.auth_user(32, 'keycloak', jsonb_set(pg_temp.keycloak_data(), '{cu
 select ok(pg_temp.refused(pg_temp.cat(32)), 'C3/B8: a ban without ban_hash_key provisions nobody');
 select is((select a -> 'claims' ->> 'app_status' from pg_temp.cat(31, 'token_refresh') as a), 'active', 'C3/B8: an existing account needs no key');
 delete from private.banned_subjects;
+
+-- B47: every token pays for this hook, so C1's count and the identity come from one read (no gap between them).
+select is((select count(*)::int from regexp_matches((select p.prosrc from pg_catalog.pg_proc as p
+    where p.oid = 'private.hook_custom_access_token(jsonb)'::regprocedure), 'from auth[.]identities', 'g')), 1,
+  'the hook reads auth.identities once');
 
 select * from finish();
 rollback;

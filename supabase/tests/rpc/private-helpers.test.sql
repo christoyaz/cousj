@@ -206,12 +206,18 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.end_standing_seat(uuid, text, timestamp with time zone, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.end_standing_seat(uuid, text, timestamp with time zone, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.end_standing_seat(uuid, text, timestamp with time zone, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.trip_series_standing_seats()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trip_series_standing_seats()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trip_series_standing_seats()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.tell_seat_ended(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.tell_seat_ended(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.tell_seat_ended(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.delete_member_seats()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.delete_member_seats()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.delete_member_seats()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.clear_member_route_quotes()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.clear_member_route_quotes()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.clear_member_route_quotes()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.refix_conversations(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.refix_conversations(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.refix_conversations(uuid)', false);
@@ -320,6 +326,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.stop_view(uuid, text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.stop_view(uuid, text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.stop_view(uuid, text)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.stop_area_centre(numeric, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.stop_area_centre(numeric, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.stop_area_centre(numeric, numeric)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.conversation_member(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.conversation_member(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.conversation_member(uuid, uuid)', false);

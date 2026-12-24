@@ -350,7 +350,7 @@ Exactly **one** sign-in provider is enabled in **production** (`azure`) and in l
 |---|---|---|---|---|---|
 | local | Keycloak 26.x, realm `usj-dev`, in Docker | GoTrue's built-in `keycloak` provider (01 §6.2, §8.2; amended Wed 7 Oct 2026, ADD-AUTH: it was called a custom OIDC provider here; PKCE runs between the app and GoTrue, while GoTrue → Keycloak is a confidential client with its secret) | the realm's fixed fake tenant UUID (set by the seed) | `demo.usj.test` *(amended Mon 16 Nov 2026, B01b realign, audit of Fri 13 Nov 2026: and `net.demo.usj.test`, the student personas' domain, as 01 §8.1 and the staging row have it; `tools/keycloak/auth-gucs.ts` already sets both)* | ~40 fictitious personas (§22) |
 | staging | Keycloak `usj-dev` on the staging host over HTTPS **and**, from AT-1, our own Entra test directory (Azure provider with that directory's tenant URL); the public `auth.provider` setting chooses which one the app's button opens | `keycloak` **and** `azure` | the realm UUID **and** the test directory's tenant id | `demo.usj.test`, `net.demo.usj.test` **and** the test directory's `*.onmicrosoft.com` domain | fictitious only |
-| production | USJ Microsoft Entra ID | `azure`, tenant URL `https://login.microsoftonline.com/2ad96934-43e5-41c2-9761-f335fe214cc3/v2.0` [V, 05 V.1 #1] | `2ad96934-43e5-41c2-9761-f335fe214cc3` only | `usj.edu.lb`, `net.usj.edu.lb` (`hdf.usj.edu.lb` off unless USJ asks) [V, 07 B.1 #1] | real members; the app registration is created by STI, separate from any dev registration [V, 03 §4.3] |
+| production | USJ Microsoft Entra ID | `azure`, tenant URL `https://login.microsoftonline.com/2ad96934-43e5-41c2-9761-f335fe214cc3` (corrected Thu 24 Dec 2026: no `/v2.0`, Auth appends it itself, as 01 §6.2 has it) | `2ad96934-43e5-41c2-9761-f335fe214cc3` only | `usj.edu.lb`, `net.usj.edu.lb` (`hdf.usj.edu.lb` off unless USJ asks) [V, 07 B.1 #1] | real members; the app registration is created by STI, separate from any dev registration [V, 03 §4.3] |
 
 - **Keycloak hardening (local and staging):** user self-registration off; no default or demo admin credentials (the admin password is generated at install, stored in the staging host `.env`, and the admin console is reachable only through an SSH tunnel or an IP allowlist, never publicly) (ASVS 6.3.2); five flat protocol mappers (`tid`, `oid`, `acct`, `xms_edov`, `roles`, each with "Add to userinfo" on; 01 §8.2) put the claims at `custom_claims.tid`, `custom_claims.oid` … through GoTrue's built-in `keycloak` provider, as on the Azure path (amended Wed 7 Oct 2026, ADD-AUTH: the earlier single `custom_claims` object would have been nested one level too deep [V, GoTrue `keycloak.go`]), so the downstream claim shape is identical to Entra's [V/I, 03 §4.4]; the login page carries the banner "Test sign-in — fictitious users only". *Amended Thu 24 Dec 2026 (B16):* the personas' password is public, so on staging the two personas the demo data gives a staff role (`joseph.chahine`, `lina.fares`) have a private one, `STAFF_PERSONA_PASSWORD` in the host's `.env`: before it gives a role, `demo-reset.sh` closes the two accounts, restarts Keycloak (which ends a password-change form opened with the public password), sets it on the realm, removes their other credentials, ends their Keycloak sessions and opens them again, and it refuses to run while the value is missing, holds the public password or is short (`docs/runbooks/demo-reset.md`).
 - **Our Entra test directory (staging):** fake users only; the directory's own admin account uses MFA; its app registration is single-tenant with the same scopes and optional claims as production; its client secret lives only in the staging Auth configuration.
@@ -391,6 +391,11 @@ The config check runs in CI against `supabase/config.toml` and the compose `.env
 
 *As built Thu 24 Dec 2026 (B16a part 5a):* `security/config-check.ts` reads `supabase/config.toml`, the compose
 auth service and the auth values of `staging.plain.env` on every pull request. A new GoTrue setting on that service fails until the check lists it.
+
+*As built Thu 24 Dec 2026 (B16a part 5b):* on the host, `preflight.sh` checks the `.env` before every deploy (the
+providers, tenants, domains, redirect entries, token lifetime and time-box of this environment), and `smoke.sh` reads
+the live `/auth/v1/settings` after it: only this environment's providers on, and e-mail, phone, anonymous, SAML,
+passkeys and auto-confirm off.
 
 ### 5.4 Sign-in flows
 **Mobile (Expo, RFC 8252-compliant) [V, 03 §4.2]:**
@@ -1218,8 +1223,8 @@ PT-RATE-01 (61 searches in 10 min → the 61st is 429 with `retry_after_s`), PT-
 
 ### 16.3 Console response headers
 ```
-Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'nonce-<per-request uuid>'; img-src 'self' data: https://<api-host>;
-  connect-src https://<api-host> https://<errors-host>; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none';
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'nonce-<per-request uuid>'; img-src 'self' data: https://<api-host> https://<tiles-host>;
+  connect-src https://<api-host> https://<tiles-host> https://<errors-host>; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none';
   frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests
 Strict-Transport-Security: max-age=31536000; includeSubDomains
 X-Content-Type-Options: nosniff
@@ -1231,7 +1236,7 @@ X-Robots-Tag: noindex, nofollow
 Cache-Control: no-store            (index.html and every authenticated response)
 ```
 A Vite build has no inline scripts, so `script-src 'self'` needs no nonce; if a UI library injects inline styles, add their hashes rather than `'unsafe-inline'`, and record any exception in an ADR [V/I, 05 §7.4.4]. The same headers apply to the account-deletion web page (§21). ASVS 3.4.1–3.4.6.
-**Owner (amended Wed 7 Oct 2026, ADD-SEC-RECON):** 06 §6.2 owns the console's headers; the block above now copies it (the other headers too: `usb=()`, `Cross-Origin-Resource-Policy` and `X-Robots-Tag` added Wed 7 Oct 2026). In its CSP: no `wss://` (the console uses no Realtime, 06 AC-4), no tiles host, the per-request style nonce, and the GlitchTip ingest origin. If this block and 06 §6.2 ever differ, 06 §6.2 wins.
+**Owner (amended Wed 7 Oct 2026, ADD-SEC-RECON):** 06 §6.2 owns the console's headers; the block above now copies it (the other headers too: `usb=()`, `Cross-Origin-Resource-Policy` and `X-Robots-Tag` added Wed 7 Oct 2026). In its CSP: no `wss://` (the console uses no Realtime, 06 AC-4), our own tiles host for the campus map preview (amended Wed 23 Dec 2026, S0-138; before it, no tiles host), the per-request style nonce, and the GlitchTip ingest origin. If this block and 06 §6.2 ever differ, 06 §6.2 wins.
 
 ### 16.4 Deliberately excluded (with reasons, dossier §7)
 - **Certificate pinning (MASVS-NETWORK-2, an L2 control):** with a hosted backend the certificates rotate outside our control, and a wrong pin locks every user out until a store update; Android already ignores user CAs. Roadmap: once USJ self-hosts, pin the intermediate CA's SPKI with a backup pin and a remote switch [V/I, 05 §7.4.1]. Behind USJ's WAF (01 §7.4) the app sees the WAF's certificate chain (HARICA), not Caddy's, so pinning stays excluded unless STI commits in writing to that CA and to announcing changes (amended Wed 7 Oct 2026, ADD-SEC).
@@ -1348,7 +1353,7 @@ CodeQL is **not** used: its licence forbids CI use on a private, non-open-source
 ### 19.1 Log inventory (ASVS 16.1.1)
 | Source | Content | Personal-data rule | Retention | Access |
 |---|---|---|---|---|
-| `audit_log` | §13.4 | member ids only; `meta` whitelisted | 12 months (money actions with the ledger) | admins (reads audited); *as built Mon 21 Dec 2026, B20:* a moderator reads the 20 newest rows of one report they may open through `admin_entity_audit` (06 §10), as a DTO, unaudited like the report page's other reads |
+| `audit_log` | §13.4 | member ids only; `meta` whitelisted | 12 months (money actions with the ledger) | admins (reads audited); *as built Mon 21 Dec 2026 (contest and member since Wed 23 Dec 2026), B20:* a moderator reads the 20 newest rows of one report, contest or member they may open through `admin_entity_audit` (06 §10), as a DTO, unaudited like the report page's other reads |
 | Edge Function logs | JSON lines: `ts`, `request_id`, `fn`, `user_id`, `action`, `outcome`, `error_code`, `duration_ms` | no bodies, tokens, e-mails, names, coordinates, message text, wallet references | Cloud: platform default; self-host: ≈ 14 days, the Docker log rotation (01 §14.1; amended Wed 7 Oct 2026, ADD-SEC-RECON: was 30 days) | operators |
 | Reverse proxy access log | method, route template, status, duration, `request_id`; **no query string**, no `Authorization`, no body; client IP masked to /16 (IPv4) or /32 (IPv6) by Caddy's `ip_mask 16 32` (01 §7.2; amended Wed 7 Oct 2026, ADD-SEC-RECON: was /24 and /48) | as stated | 14 days (`roll_keep_for 336h`, 01 §14.1; was 30 days) | operators |
 | OSRM | access log **off** (coordinates are in its URLs) [V, 09 §3.5] | — | — | — |
@@ -1463,7 +1468,7 @@ The law has no breach-notification duty, no DPO duty and no explicit transfer ru
 | `notification_outbox` | recipient, generic text key, ids | Push dispatch | system | sent: 7 days | deleted |
 | `push_tokens` | device push token, platform | Push | system | until logout, deletion, or a dead-token receipt | deleted |
 | `wallet_*`, `withdrawals` (X6) | balances, holds, ledger, operation references (fictitious in every environment we run) | Money | owner; admins in disputes | financial retention set by USJ legal before go-live [U]; demo data resettable | owner reference replaced by a tombstone id |
-| `audit_log` | actor and target ids, action, reason | Accountability | admins (and a moderator, for one report's trail) | 12 months (money actions follow the ledger) | ids stay as UUIDs of a deleted account (no longer linkable; the report trail shows no id for an actor without a profile) |
+| `audit_log` | actor and target ids, action, reason | Accountability | admins (and a moderator, for one report's, contest's or member's trail) | 12 months (money actions follow the ledger) | ids stay as UUIDs of a deleted account (no longer linkable; the report trail shows no id for an actor without a profile) |
 | `rate_limit_counters`, `idempotency_keys` | member id, counters, request hashes | Anti-abuse, retries | system | 48 h after the window ends / 7 days [02 §6.13.2, 03 §1.4] | deleted |
 | Platform and proxy logs | IP (truncated at our proxy), route, status | Operations and security | operators | §19.1 | expire |
 | WAF logs: the staging test WAF lane; USJ's WAF in production (added Wed 7 Oct 2026, ADD-SEC-DP) | masked client IP, method, path, status, the rule that fired; no bodies, tokens or query strings | Perimeter security (ADD-SEC) | operators (staging: the student; production: STI security) | §19.1 WAF row | expire |
@@ -1766,7 +1771,7 @@ Annexes: A. Privacy notice · B. Charter · C. Pre-filled Law 81 Art. 96 declara
 | PT-WAL-01..06 | Wallet (X6) | §10.10 | As listed |
 | PT-PRICE-01..03 | Pricing (X3) | §11 | As listed |
 | PT-ARR-01..03 | Arrival (core, B38c) | An arrival event carrying coordinates or unknown keys; an « Arrivé » before departure; a replayed device event | CHECK violation; refused; processed once |
-| PT-PEN-01..03 | Penalties | « Absent » before it opens; a second contest; a contest after the window | Refused (`too_early`, `duplicate`, `too_late`) |
+| PT-PEN-01..03 | Penalties | « Absent » before it opens; a second contest; a contest after the window | Refused (`too_early`, `invalid_state`, `too_late`; *amended Wed 23 Dec 2026:* `duplicate` is no error code, 03 §4.7 gives `invalid_state`) |
 | PT-MOD-01..04 | Moderation | A moderator reading live messages or positions; a ban without admin; an unaudited sensitive read; editing `audit_log` | Refused / audited |
 | PT-PRIV-01..05 | Privacy | Export completeness; deletion completeness (DB, Storage, push tokens); a retention run; consent withdrawal; lock-screen text | Complete; clean; generic |
 | PT-PHONE-01 | Phone | Any phone-number pattern in any API response of the golden path | 0 |
@@ -1796,6 +1801,7 @@ Every fix gets a regression test (pgTAP, unit or Maestro) and a retest of the or
 ### 25.7 Reviewer kit
 - `pnpm security:all`: Semgrep, gitleaks, osv-scanner, pnpm audit, zizmor, Splinter, the pgTAP suite with the RLS matrix, the config check, the inventory check, and (with staging credentials) ZAP baseline and testssl; outputs to `security/reports/<date>/` with a `README.md` giving the command, the commit SHA and the date.
 - `security/demo-attacks.sh` (the SEC clip): runs a set of refused attempts against our own stack and prints each refusal. The gate runs stay on staging (§25.2); the **recorded clip** runs on the local stack (amended Thu 24 Dec 2026, decisions log). The attempts: anonymous read, cross-member read, direct status write, self-granted role, forged and replayed wallet events, a double-spend race, a foreign live topic, an arrival event with a coordinate, a client-sent price.
+  As built (B50, Thu 24 Dec 2026): the script runs on the local stack only and writes `demo-attacks.txt` beside the `security:all` pack; the two wallet attempts are listed as not built until X6 exists, and a gate run against staging is not built (it needs staging keys and accounts).
 
 ---
 
