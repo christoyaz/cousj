@@ -476,6 +476,65 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(screen.queryByTestId('trip.request.submit')).toBeNull();
   });
 
+  it('the driver card left open when the trip goes does not open again when the trip comes back', async () => {
+    let setPage: (page: RequesterTrip | null) => void = () => undefined;
+    function Harness() {
+      const [shown, set] = useState<RequesterTrip | null>(page);
+      setPage = set;
+      return (
+        <PassengerTrip
+          tripId={TRIP}
+          page={shown}
+          onChanged={jest.fn()}
+          onClosed={jest.fn()}
+          now={NOW}
+          showDriver
+        />
+      );
+    }
+    await renderWithI18n(<Harness />);
+    expect(screen.getByText('Signed in with a USJ account')).toBeOnTheScreen();
+    // get_trip says not_found, then answers with the trip again.
+    for (const next of [null, page]) {
+      await act(async () => {
+        setPage(next);
+        await Promise.resolve();
+      });
+    }
+    expect(screen.queryByText('Signed in with a USJ account')).toBeNull();
+  });
+
+  it('M27 left open when the trip goes does not open again when the trip comes back', async () => {
+    searched();
+    let renderAgain: () => void = () => undefined;
+    function Harness() {
+      const [, set] = useState(0);
+      renderAgain = () => set((n) => n + 1);
+      return (
+        <PassengerTrip
+          tripId={TRIP}
+          page={null}
+          onChanged={jest.fn()}
+          onClosed={jest.fn()}
+          now={NOW}
+        />
+      );
+    }
+    await renderWithI18n(<Harness />);
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    expect(screen.getByTestId('trip.request.submit')).toBeOnTheScreen();
+    // The search that held the row is forgotten, then made again.
+    for (const change of [forgetFind, () => searched()]) {
+      await act(async () => {
+        change();
+        renderAgain();
+        await Promise.resolve();
+      });
+    }
+    expect(screen.getByTestId('trip.action-primary')).toBeOnTheScreen();
+    expect(screen.queryByTestId('trip.request.submit')).toBeNull();
+  });
+
   it('a requester sees the other riders only as "Near … (approximate)" areas, with no name or time (DS-11)', async () => {
     const withAreas: RequesterTrip = {
       ...page,
