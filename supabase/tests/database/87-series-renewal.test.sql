@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(51);
+select plan(57);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.at(p_local text) returns timestamptz
@@ -364,6 +364,8 @@ update public.series_bookings set status = 'active' where id = 'a3700000-0000-40
 create extension if not exists pgrowlocks with schema extensions;
 create temp table trip_modes (trip_id uuid not null, modes text[] not null);
 grant all on trip_modes to public;
+create temp table series_modes (series_id uuid not null, modes text[] not null);
+grant all on series_modes to public;
 create temp table lock_log (seq bigserial primary key, id uuid not null);
 grant all on lock_log to public;
 grant usage on sequence lock_log_seq_seq to public;
@@ -375,6 +377,8 @@ begin
     if not exists (select 1 from pg_temp.lock_log) then
       insert into pg_temp.trip_modes
         select t.id, r.modes from extensions.pgrowlocks('public.trips') as r join public.trips as t on t.ctid = r.locked_row;
+      insert into pg_temp.series_modes
+        select s.id, r.modes from extensions.pgrowlocks('public.trip_series') as r join public.trip_series as s on s.ctid = r.locked_row;
     end if;
     insert into pg_temp.lock_log (id) values (p_id);
   end if;
@@ -384,7 +388,79 @@ $f$;
 select private.materialise_series(pg_temp.s1(), pg_temp.at('2027-06-28 05:30'));
 select ok(exists (select 1 from trip_modes as m where m.trip_id = pg_temp.mon() and m.modes && array['For Update']),
   'run for one series alone, the trip a catch-up books onto is held FOR UPDATE before the first user lock');
+select ok(exists (select 1 from series_modes as m where m.series_id = pg_temp.s1() and m.modes && array['For No Key Update', 'No Key Update'])
+    and not exists (select 1 from series_modes as m where m.modes && array['For Update']),
+  'and the series row is held FOR NO KEY UPDATE, not FOR UPDATE (a driver''s cancel of a trip needs KEY SHARE on its series)');
 rollback to savepoint single_series;
+
+-- 9c. Level 5 (review round 2): the standing passengers' pending requests are held, ascending, before a renewal withdraws one;
+-- a request for another day is not withdrawn, yet it is locked by the run.
+savepoint request_locks;
+select pg_temp.reset();
+create extension if not exists pgrowlocks with schema extensions;
+select pg_temp.copy_trip('a2800000-0000-4000-8000-000000000001', jsonb_build_object(
+  'id', 'a2800000-0000-4000-8000-0000000000e3', 'driver_id', pg_temp.uid('U-CXL'),
+  'departure_at', pg_temp.at('2027-06-29 14:00'), 'latest_arrival_at', pg_temp.at('2027-06-29 14:30'),
+  'planned_arrival_at', pg_temp.at('2027-06-29 14:22'), 'window_end_at', pg_temp.at('2027-06-29 15:00'),
+  'series_id', null, 'occurrence_date', date '2027-06-29', 'seats_booked', 0));
+insert into public.ride_requests (id, kind, trip_id, passenger_id, driver_id, scope, pickup_point, pickup_label, status, expires_at)
+values ('a3100000-0000-4000-8000-0000000000e3', 'request', 'a2800000-0000-4000-8000-0000000000e3', pg_temp.uid('U-ACC'),
+  pg_temp.uid('U-CXL'), 'occurrence', 'SRID=4326;POINT(35.6176 33.9708)', 'Jounieh highway exit', 'pending', pg_temp.at('2027-06-29 13:00'));
+-- The driver's attestation is withdrawn, so materialise_series returns before taking any lock itself: what is held is the job's.
+update public.attestations set withdrawn_at = now() where user_id = pg_temp.uid('U-DRV') and kind = 'driver_licence_insurance';
+select pg_temp.run();
+select is((select r.status::text from public.ride_requests as r where r.id = 'a3100000-0000-4000-8000-0000000000e3'), 'pending',
+  'a pending request for another day is left alone');
+select ok(exists (select 1 from extensions.pgrowlocks('public.ride_requests') as k
+    join public.ride_requests as r on r.ctid = k.locked_row
+  where r.id = 'a3100000-0000-4000-8000-0000000000e3' and k.modes && array['For Update']),
+  'but the job holds it FOR UPDATE, as the level before the renewals');
+rollback to savepoint request_locks;
+savepoint request_locks_single;
+create extension if not exists pgrowlocks with schema extensions;
+select pg_temp.copy_trip('a2800000-0000-4000-8000-000000000001', jsonb_build_object(
+  'id', 'a2800000-0000-4000-8000-0000000000e3', 'driver_id', pg_temp.uid('U-CXL'),
+  'departure_at', pg_temp.at('2027-06-29 14:00'), 'latest_arrival_at', pg_temp.at('2027-06-29 14:30'),
+  'planned_arrival_at', pg_temp.at('2027-06-29 14:22'), 'window_end_at', pg_temp.at('2027-06-29 15:00'),
+  'series_id', null, 'occurrence_date', date '2027-06-29', 'seats_booked', 0));
+insert into public.ride_requests (id, kind, trip_id, passenger_id, driver_id, scope, pickup_point, pickup_label, status, expires_at)
+values ('a3100000-0000-4000-8000-0000000000e3', 'request', 'a2800000-0000-4000-8000-0000000000e3', pg_temp.uid('U-ACC'),
+  pg_temp.uid('U-CXL'), 'occurrence', 'SRID=4326;POINT(35.6176 33.9708)', 'Jounieh highway exit', 'pending', pg_temp.at('2027-06-29 13:00'));
+select pg_temp.reset();
+select private.materialise_series(pg_temp.s1(), pg_temp.at('2027-06-28 05:00'));
+select ok(exists (select 1 from extensions.pgrowlocks('public.ride_requests') as k
+    join public.ride_requests as r on r.ctid = k.locked_row
+  where r.id = 'a3100000-0000-4000-8000-0000000000e3' and k.modes && array['For Update']),
+  'and so does a run for one series alone');
+rollback to savepoint request_locks_single;
+
+-- 9d. Cancel terms: a seat renewed inside the late-cancel window (2 h) is free to cancel until the departure; outside it, normal.
+savepoint late_window;
+select pg_temp.reset();
+select pg_temp.run('2027-06-28 06:00');
+select is((select b.free_cancel_until = t.departure_at from public.bookings as b join public.trips as t on t.id = b.trip_id
+  where t.id = pg_temp.mon()), true, 'a seat renewed 90 minutes before the departure is free to cancel until it');
+rollback to savepoint late_window;
+
+-- 9e. A gap in the stops' seq after a cancellation does not put the new stop before an earlier pickup.
+savepoint seq_gap;
+select pg_temp.reset();
+update public.series_bookings set status = 'paused' where id = 'a3700000-0000-4000-8000-000000000001';
+select pg_temp.run();
+insert into public.bookings (id, trip_id, passenger_id, driver_id, status, pickup_label, pickup_offset_s, window_start_at, window_end_at,
+  edit_seq_seen)
+select 'a3300000-0000-4000-8000-0000000000e4', t.id, pg_temp.uid('U-CXL'), t.driver_id, 'confirmed', 'Jounieh', 600, t.departure_at,
+  t.window_end_at, t.edit_seq from public.trips as t where t.id = pg_temp.mon();
+update public.trip_stops set seq = 3 where trip_id = pg_temp.mon() and kind = 'destination';
+insert into public.trip_stops (trip_id, seq, kind, owner_id, booking_id, point, label, planned_eta_at, promised_at)
+values (pg_temp.mon(), 2, 'pickup', pg_temp.uid('U-CXL'), 'a3300000-0000-4000-8000-0000000000e4', 'SRID=4326;POINT(35.6176 33.9708)',
+  'Jounieh', pg_temp.at('2027-06-28 07:32'), pg_temp.at('2027-06-28 07:32'));
+update public.trips set seats_booked = 1 where id = pg_temp.mon();
+update public.series_bookings set status = 'active' where id = 'a3700000-0000-4000-8000-000000000001';
+select pg_temp.run('2027-06-28 05:30');
+select is((select array_agg(st.label || ' ' || st.seq order by st.seq) from public.trip_stops as st where st.trip_id = pg_temp.mon()),
+  array['Kaslik 0', 'Jounieh 2', 'Zouk Mosbeh 3', 'CST Mar Roukoz 4'], 'with a gap in the seq (a cancelled pickup), the new 07:35 stop still goes after the 07:32 one');
+rollback to savepoint seq_gap;
 
 select * from finish();
 rollback;

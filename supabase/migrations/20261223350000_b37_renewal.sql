@@ -85,13 +85,14 @@ begin
         window_end_at, confirmed_at, edit_seq_seen, leg_duration_s, rules_snapshot, series_booking_id, free_cancel_until)
       values (p_trip, v_sb.passenger_id, v_t.driver_id, 'confirmed', v_sb.pickup_label, v_sb.pickup_offset_s, v_t.departure_at,
         v_t.window_end_at, p_now, v_t.edit_seq, v_leg, private.rules_snapshot(), v_sb.id,
-        -- A seat added to an occurrence that was already open (the catch-up) is free to cancel until the departure: the
-        -- passenger had no chance to refuse it, and a late cancel would count against them.
-        case when p_catch_up then v_t.departure_at end)
+        -- A seat added to an occurrence that was already open (the catch-up), or made inside the late-cancel window, is free to
+        -- cancel until the departure: the passenger had no chance to refuse it, and a late cancel would count against them.
+        case when p_catch_up or p_now > v_t.departure_at - make_interval(hours => (private.setting('cancel.passenger_late_before') #>> '{}')::integer)
+          then v_t.departure_at end)
       returning id into v_booking;
       -- The stop goes where its time puts it among the other pickups or drop-offs; the stops from there up, the campus stop
       -- last, move up one (from the highest, as the seq key holds 0-5).
-      select 1 + count(*) into v_seq from public.trip_stops as s
+      select 1 + coalesce(max(s.seq), 0) into v_seq from public.trip_stops as s
       where s.trip_id = p_trip and s.status <> 'removed' and s.kind in ('pickup', 'dropoff') and s.planned_eta_at <= v_eta;
       for v_stop in
         select s.id from public.trip_stops as s where s.trip_id = p_trip and s.status <> 'removed' and s.seq >= v_seq
@@ -149,7 +150,7 @@ declare
   v_uid uuid;
   v_catch uuid[] := '{}';
 begin
-  select * into v_series from public.trip_series as s where s.id = p_series_id for update;
+  select * into v_series from public.trip_series as s where s.id = p_series_id for no key update;
   if not found or v_series.status <> 'active' then
     return v_made;
   end if;
@@ -183,6 +184,12 @@ begin
   loop
     perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_uid));
   end loop;
+  -- §1.8 level 5, review round 2: the standing passengers' pending requests, ascending, before any renewal withdraws one (a
+  -- driver's cancel_trip locks a trip's pending requests ascending without the requesters' user locks).
+  perform 1 from public.ride_requests as r
+  where r.status = 'pending' and r.passenger_id in (select sb.passenger_id from public.series_bookings as sb
+    where sb.series_id = v_series.id and sb.status = 'active')
+  order by r.id for update of r;
   v_horizon := private.publish_horizon_end(p_now);
   v_from := greatest(v_series.starts_on, (p_now at time zone v_series.tz)::date);
   v_to := least(coalesce(v_series.ends_on, 'infinity'::date), (v_horizon at time zone v_series.tz)::date);
@@ -296,7 +303,7 @@ begin
     where s.status = 'active'
        or (s.status = 'paused' and s.paused_until is not null and s.paused_until <= (p_now at time zone s.tz)::date)
     order by s.driver_id, s.id
-    for update skip locked);
+    for no key update skip locked);
   perform 1 from public.trips as t
   where t.series_id = any (v_ids)
     and t.series_id in (select sb.series_id from public.series_bookings as sb where sb.status in ('active', 'paused'))
@@ -311,6 +318,11 @@ begin
   loop
     perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_uid));
   end loop;
+  -- Level 5: the pending requests of those standing passengers, ascending over all the series (review round 2).
+  perform 1 from public.ride_requests as r
+  where r.status = 'pending' and r.passenger_id in (select sb.passenger_id from public.series_bookings as sb
+    where sb.series_id = any (v_ids) and sb.status in ('active', 'paused'))
+  order by r.id for update of r;
 
   for v_series in
     select * from public.trip_series as s where s.id = any (v_ids) order by s.driver_id, s.id
