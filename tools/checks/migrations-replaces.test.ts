@@ -106,6 +106,24 @@ describe('replacesViolations: a re-created function names the newest text', () =
     expect(check(first, [V2, sql])).toEqual([missing(V2, 'private.f', V1)]);
   });
 
+  // Five migrations on main append to private.audit_catalogue() like this: the newest text is then in no file as
+  // written, so a later static copy must still name that migration.
+  const patch = `do $m$ begin\n  execute format('create or replace function private.f(p int) returns int language sql as %L',\n    'select 1');\nend $m$;`;
+
+  it('counts a function a do block builds with format() as touched, asking no line of the block', () => {
+    expect(check(first, [V2, patch])).toEqual([]);
+    expect(check(first, [V2, patch], [V3, line('private.f', V1) + create('private.f')])).toEqual([
+      stale(V3, 'private.f', V1, V2),
+    ]);
+  });
+
+  it('asks the line of a do block that executes a fixed text', () => {
+    const fixed = `do $m$ begin\n  execute $q$ create or replace function private.f(p int) returns int language sql as 'select 1' $q$;\nend $m$;`;
+    expect(check(first, [V2, fixed])).toEqual([missing(V2, 'private.f', V1)]);
+    const quoted = `do $m$ begin execute 'comment on function private.f(int) is ''text'''; end $m$;`;
+    expect(check(first, [V2, quoted])).toEqual([missing(V2, 'private.f', V1)]);
+  });
+
   it('refuses a line it cannot read, and one for a function the migration does not copy', () => {
     expect(check([V1, '-- replaces: private.f\n'])).toEqual([
       `${at(V1)}: cannot read "-- replaces: private.f" (the format is "-- replaces: <schema.name> <14-digit version>")`,
