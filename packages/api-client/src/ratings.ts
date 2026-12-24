@@ -3,8 +3,10 @@
 import {
   parsePendingRatings,
   parseRatingSubmitted,
+  parseRatingSummary,
   type PendingRating,
   type RatingSubmitted,
+  type RatingSummary,
   type RatingTag,
 } from '@cousj/schemas';
 import type { Database } from './database.types.ts';
@@ -15,6 +17,7 @@ type Functions = Database['public']['Functions'];
 /** The part of a client the two calls use; a SupabaseClient typed with the generated Database has it. */
 export interface RatingsClient {
   rpc(name: 'list_pending_ratings'): { abortSignal(signal: AbortSignal): Pending };
+  rpc(name: 'get_my_rating_summary'): { abortSignal(signal: AbortSignal): Pending };
   rpc(
     name: 'submit_rating',
     args: Functions['submit_rating']['Args'],
@@ -52,4 +55,12 @@ export async function submitRating(
     })
     .abortSignal(signal);
   return settle(answer, signal, parseRatingSubmitted);
+}
+
+export async function getMyRatingSummary(
+  client: RatingsClient,
+  signal: AbortSignal,
+): Promise<RpcResult<RatingSummary>> {
+  const answer = await client.rpc('get_my_rating_summary').abortSignal(signal);
+  return settle(answer, signal, parseRatingSummary);
 }

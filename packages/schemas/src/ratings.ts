@@ -70,3 +70,45 @@ export function parseRatingSubmitted(answer: unknown): RatingSubmitted | null {
     ? { revealed: parsed.data.revealed, offerReport: parsed.data.offer_report }
     : null;
 }
+
+/** The caller's own summary (05 M49); `on: false` while features.ratings is off. */
+export type RatingSummary =
+  | { on: false }
+  | {
+      on: true;
+      /** Null until `minForAverage` revealed ratings. */
+      average: number | null;
+      count: number;
+      minForAverage: number;
+      tags: Partial<Record<RatingTag, number>>;
+      reliability: { lateCancellations: number; noShows: number; lateArrivals: number };
+    };
+
+const whole = z.number().int().nonnegative();
+
+const summary = z.object({
+  average: z.number().min(1).max(5).nullable(),
+  count: whole,
+  min_for_average: whole,
+  tags: z.partialRecord(z.enum(DRIVER_RATING_TAGS), whole),
+  reliability: z.object({ late_cancellations: whole, no_shows: whole, late_arrivals: whole }),
+});
+
+export function parseRatingSummary(answer: unknown): RatingSummary | null {
+  if (answer === null) return { on: false };
+  const parsed = summary.safeParse(answer);
+  if (!parsed.success) return null;
+  const { average, count, min_for_average, tags, reliability } = parsed.data;
+  return {
+    on: true,
+    average,
+    count,
+    minForAverage: min_for_average,
+    tags,
+    reliability: {
+      lateCancellations: reliability.late_cancellations,
+      noShows: reliability.no_shows,
+      lateArrivals: reliability.late_arrivals,
+    },
+  };
+}

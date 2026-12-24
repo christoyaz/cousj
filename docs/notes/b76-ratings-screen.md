@@ -1,0 +1,19 @@
+# b76-ratings-screen
+
+## CHANGELOG
+
+### Added
+
+- B76: the "Ratings & reliability" screen (M49) and its Profile row, shown only while `features.ratings` is on.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                               |
+| --------------- | ---- | ----------------------------------------------------------- |
+| Thu 24 Dec 2026 | B76  | Claude Sonnet: M49 screen and the Profile row, tests first. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                 | Recorded in full |
+| --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B76 | Decided by Claude: M49 follows S0-131's layout and lists no pending ratings (the wrap-up and its notification offer them). Phone behaviour not yet seen. | 05 M49           |

@@ -1,7 +1,12 @@
 // B75: listPendingRatings and submitRating (03 §4.8; 05 M48). Each is one call under the caller's abort signal,
 // parsed with @cousj/schemas.
 import { describe, expect, it } from 'vitest';
-import { listPendingRatings, submitRating, type RatingsClient } from '../index.ts';
+import {
+  getMyRatingSummary,
+  listPendingRatings,
+  submitRating,
+  type RatingsClient,
+} from '../index.ts';
 
 type Answer = () => Promise<{ data: unknown; error: unknown; status: number }>;
 
@@ -59,5 +64,12 @@ describe('ratings', () => {
       new AbortController().signal,
     );
     expect(result.error?.code).toBe('unknown');
+  });
+
+  it('reads the caller’s own summary', async () => {
+    const { client, sent } = rpcClient(null);
+    const result = await getMyRatingSummary(client, new AbortController().signal);
+    expect(sent).toEqual([{ name: 'get_my_rating_summary', args: undefined }]);
+    expect(result).toEqual({ data: { on: false }, error: null });
   });
 });

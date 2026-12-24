@@ -16,6 +16,7 @@ import { OfflineNotice } from '../../connection';
 
 export type ProfileDestination =
   | 'editProfile'
+  | 'ratings'
   | 'privacyCentre'
   | 'blockedMembers'
   | 'myReports'
@@ -32,6 +33,8 @@ export interface ProfileScreenProps {
   onOpen: (destination: ProfileDestination) => void;
   /** App-only sign-out (Q85, option A): the route confirms and signs out. */
   onSignOut: () => void;
+  /** features.ratings is on: "Your rides" has the Ratings & reliability row (X4). */
+  ratings?: boolean;
 }
 
 interface Row {
@@ -46,10 +49,25 @@ export function ProfileScreen({
   faculty,
   onOpen,
   onSignOut,
+  ratings = false,
 }: ProfileScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const groups: { title: string; rows: Row[] }[] = [
+    ...(ratings
+      ? [
+          {
+            title: t('profile.section.rides'),
+            rows: [
+              {
+                destination: 'ratings' as const,
+                title: t('profile.row.ratings'),
+                icon: 'rating.off' as const,
+              },
+            ],
+          },
+        ]
+      : []),
     {
       title: t('profile.section.privacySafety'),
       rows: [

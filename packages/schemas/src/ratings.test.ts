@@ -1,6 +1,6 @@
 // B75: list_pending_ratings' and submit_rating's answers (03 §4.8; 05 M48). Fictitious people only.
 import { describe, expect, it } from 'vitest';
-import { parsePendingRatings, parseRatingSubmitted } from '../index.ts';
+import { parsePendingRatings, parseRatingSubmitted, parseRatingSummary } from '../index.ts';
 
 const row = {
   booking_id: '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c',
@@ -49,5 +49,32 @@ describe('parseRatingSubmitted', () => {
       offerReport: true,
     });
     expect(parseRatingSubmitted({ revealed: true })).toBeNull();
+  });
+});
+
+describe('parseRatingSummary', () => {
+  const answer = {
+    average: 4.5,
+    count: 3,
+    min_for_average: 3,
+    tags: { punctual: 2 },
+    reliability: { late_cancellations: 1, no_shows: 0, late_arrivals: 2 },
+  };
+
+  it('reads the summary', () => {
+    expect(parseRatingSummary(answer)).toEqual({
+      on: true,
+      average: 4.5,
+      count: 3,
+      minForAverage: 3,
+      tags: { punctual: 2 },
+      reliability: { lateCancellations: 1, noShows: 0, lateArrivals: 2 },
+    });
+  });
+
+  it('a null answer says the extra is off, a malformed one is a fault', () => {
+    expect(parseRatingSummary(null)).toEqual({ on: false });
+    expect(parseRatingSummary({ ...answer, count: -1 })).toBeNull();
+    expect(parseRatingSummary({ ...answer, tags: { rude: 1 } })).toBeNull();
   });
 });

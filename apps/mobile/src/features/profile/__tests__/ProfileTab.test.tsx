@@ -23,6 +23,16 @@ jest.mock('../queries', () => ({
   useMyProfile: (): MyProfileQuery => ({ state: mockState, retry: mockRetry }),
 }));
 
+let mockRatings = false;
+jest.mock('../../ratings/useRatingSummary', () => ({
+  useRatingSummary: () => ({
+    query: mockRatings
+      ? { status: 'ready', summary: { on: true } }
+      : { status: 'ready', summary: { on: false } },
+    refetch: jest.fn(),
+  }),
+}));
+
 let mockSignOut = jest.fn<Promise<void>, []>();
 jest.mock('../../restricted', () => ({ signOutHere: () => mockSignOut() }));
 
@@ -48,6 +58,7 @@ const ROUTES = {
   'profile/edit': Stub,
   'profile/blocked': Stub,
   'profile/reports': Stub,
+  'profile/ratings': Stub,
   privacy: Stub,
   settings: Stub,
   help: Stub,
@@ -66,6 +77,7 @@ beforeEach(() => {
   jest.replaceProperty(Platform, 'OS', 'android');
   mockSignOut = jest.fn(() => Promise.resolve());
   mockState = { kind: 'ready', profile: MAYA };
+  mockRatings = false;
 });
 afterEach(async () => {
   await cleanup();
@@ -188,5 +200,17 @@ describe('ProfileTab: Sign out (Q85)', () => {
       return Promise.resolve();
     });
     expect(rendered.getPathname()).toBe('/');
+  });
+
+  it('has no ratings row while the extra is off (X4)', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: 'Ratings & reliability' })).toBeNull();
+  });
+
+  it('with the extra on, the Ratings & reliability row opens M49', async () => {
+    mockRatings = true;
+    const rendered = await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ratings & reliability' }));
+    expect(rendered.getPathname()).toBe('/profile/ratings');
   });
 });
