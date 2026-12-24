@@ -67,3 +67,5 @@ Decision:
 Decided by:
 
 Date:
+
+Correction, Thu 24 Dec 2026: `security/demo-attacks.sh` is now on `main` (#870); the lines above that say it does not exist are out of date. No run of it is recorded here.
