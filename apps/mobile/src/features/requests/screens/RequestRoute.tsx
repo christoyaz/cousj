@@ -186,9 +186,15 @@ export function RequestRoute() {
   useEffect(() => {
     if (!mine || answered.current) return;
     answered.current = true;
-    if (tried === 'accepted') router.replace(`/trip/${tripId}`);
-    else toRequests();
-  }, [mine, tried, tripId, router, toRequests]);
+    if (tried === 'accepted') {
+      // As when the answer arrives at once: the page is left, so say what happened (05 §14 4.1.3).
+      AccessibilityInfo.announceForAccessibilityWithOptions(
+        invited ? t('request.detail.accepted.invite') : t('request.detail.accepted'),
+        { queue: true },
+      );
+      router.replace(`/trip/${tripId}`);
+    } else toRequests();
+  }, [mine, tried, tripId, invited, t, router, toRequests]);
 
   // The closed state takes the page's place without a tap, so it is said (05 §14 4.1.3).
   const noLongerPending =
