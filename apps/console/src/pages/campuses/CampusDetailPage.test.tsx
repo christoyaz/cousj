@@ -508,7 +508,9 @@ describe('CampusDetailPage, a creation whose answer is lost', () => {
     const { client, calls } = fakeClient(
       asStaff(['admin'], (call) => {
         if (call.name === 'admin_list_campuses') return failing-- > 0 ? lost : ok([...stored]);
-        stored.push({ ...row, id: created, code: 'NEW', name: 'A new campus', active: false });
+        const sent = (call.args as { p_campus: Record<string, unknown> }).p_campus;
+        const plain = { aliases: [], geofence: null, geofence_kind: 'fallback', active: false };
+        stored.push({ ...row, ...plain, ...sent, id: created });
         failing = down;
         return lost;
       }),
@@ -548,6 +550,24 @@ describe('CampusDetailPage, a creation whose answer is lost', () => {
     );
     await confirm('Save campus');
     await waitFor(() => expect(router.state.location.pathname).toBe(`/campuses/${created}`));
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('never calls changed fields saved: it says the campus is there', async () => {
+    const { router, writes, reads } = await create({ down: 1 });
+    await waitFor(() => expect(reads().length).toBeGreaterThanOrEqual(2));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Save campus' }).hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await type('Address', 'Elsewhere');
+    await press('Create campus');
+    await confirm('Save campus');
+    expect(await screen.findByText(/Your earlier save went through/)).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/campuses/new');
     expect(writes()).toHaveLength(1);
   });
 });

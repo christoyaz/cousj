@@ -341,17 +341,24 @@ const lost: Answer = {
   status: 0,
 };
 
-/** A server whose write stores the gate but never answers; `down` then fails that many reads. */
-function flaky({ down = 0, store = true } = {}) {
+type Sent = { p_place: Record<string, unknown> };
+
+/** A server whose first write stores the gate but never answers; `down` then fails that many reads. */
+function flaky({
+  down = 0,
+  first = 0,
+  store = true,
+  answer = lost,
+}: { down?: number; first?: number; store?: boolean; answer?: Answer } = {}) {
   const stored: unknown[] = [gate];
-  let failing = 0;
+  let failing = first;
   const { client, calls } = fakeClient(
     asStaff(['admin'], (call) => {
       if (call.name === 'admin_list_places') return failing-- > 0 ? lost : ok([...stored]);
-      const made = { ...gate, id: `${GATE.slice(0, -1)}2`, name: 'Car park P2' };
+      const made = { ...gate, ...(call.args as Sent).p_place, id: `${GATE.slice(0, -1)}2` };
       if (store) stored.push(made);
       failing = down;
-      return lost;
+      return answer;
     }),
   );
   renderPage(client, [{ path: '/', element: <GatesPanel campusId={CAMPUS} /> }], '/');
@@ -360,6 +367,25 @@ function flaky({ down = 0, store = true } = {}) {
 }
 
 const saved = () => screen.findByText('The gate was saved.');
+const maybe = () => screen.findByText(/Your earlier save may have gone through/);
+
+/** Waits for the dialog's button to work again. */
+const ready = (name: string) =>
+  waitFor(() =>
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', { name }).hasAttribute('disabled'),
+    ).toBe(false),
+  );
+
+/** Adds a gate whose answer is lost while the list cannot be read, then closes the dialog. */
+async function lose(sent: (name: string) => unknown[]) {
+  await fillNewGate();
+  await press('Save gate');
+  await confirm('Save gate');
+  await waitFor(() => expect(sent('admin_list_places').length).toBeGreaterThanOrEqual(2));
+  await ready('Save gate');
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+}
 
 describe('GatesPanel, a save whose answer is lost', () => {
   it('finds the new gate that was stored, and says saved', async () => {
@@ -379,15 +405,51 @@ describe('GatesPanel, a save whose answer is lost', () => {
     await press('Save gate');
     await confirm('Save gate');
     await waitFor(() => expect(sent('admin_list_places').length).toBeGreaterThanOrEqual(2));
-    const dialog = await screen.findByRole('dialog');
-    await waitFor(() =>
-      expect(
-        within(dialog).getByRole('button', { name: 'Save gate' }).hasAttribute('disabled'),
-      ).toBe(false),
-    );
+    await ready('Save gate');
     await confirm('Save gate');
     expect(await saved()).toBeTruthy();
     expect(sent('admin_upsert_place')).toHaveLength(1);
+  });
+
+  it('never calls changed fields saved: it says the first save may be there', async () => {
+    const { sent } = flaky({ down: 1 });
+    await lose(sent);
+    await type('Latitude', '33.862');
+    await press('Save gate');
+    await confirm('Save gate');
+    expect(await maybe()).toBeTruthy();
+    expect(screen.queryByText('The gate was saved.')).toBeNull();
+    expect(sent('admin_upsert_place')).toHaveLength(1);
+  });
+
+  it('remembers the unanswered save when the form is left and opened again', async () => {
+    const { sent } = flaky({ down: 1 });
+    await lose(sent);
+    await press('Cancel');
+    await fillNewGate();
+    await press('Save gate');
+    await confirm('Save gate');
+    expect(await saved()).toBeTruthy();
+    expect(sent('admin_upsert_place')).toHaveLength(1);
+  });
+
+  it('reads the list before the first try when it never loaded', async () => {
+    const { sent } = flaky({ first: 2 });
+    await fillNewGate();
+    await press('Save gate');
+    await confirm('Save gate');
+    expect(await saved()).toBeTruthy();
+    expect(sent('admin_upsert_place')).toHaveLength(1);
+  });
+
+  it('keeps a refusal a refusal, whatever the list then holds', async () => {
+    const { sent } = flaky({ answer: refusal('gate_too_far') });
+    await fillNewGate();
+    await press('Save gate');
+    await confirm('Save gate');
+    await waitFor(() => expect(sent('admin_list_places')).toHaveLength(2));
+    expect(await screen.findByText('A gate must be within 1 km of its campus point.')).toBeTruthy();
+    expect(screen.queryByText('The gate was saved.')).toBeNull();
   });
 
   it('sends it again when it was not stored', async () => {
@@ -396,16 +458,36 @@ describe('GatesPanel, a save whose answer is lost', () => {
     await press('Save gate');
     await confirm('Save gate');
     await waitFor(() => expect(sent('admin_list_places').length).toBeGreaterThanOrEqual(2));
-    await screen.findByRole('dialog');
-    await waitFor(() =>
-      expect(
-        within(screen.getByRole('dialog'))
-          .getByRole('button', { name: 'Save gate' })
-          .hasAttribute('disabled'),
-      ).toBe(false),
-    );
+    await ready('Save gate');
     await confirm('Save gate');
     await waitFor(() => expect(sent('admin_upsert_place')).toHaveLength(2));
+  });
+
+  it('keeps the open edit current when our own unanswered close was made', async () => {
+    let state = { ...gate };
+    const { client, calls } = fakeClient(
+      asStaff(['admin'], (call) => {
+        if (call.name === 'admin_list_places') return ok([state]);
+        if (call.name === 'admin_set_place_active') {
+          state = { ...state, active: false, updated_at: '2026-12-18T08:00:00+00:00' };
+          return lost;
+        }
+        return ok(state);
+      }),
+    );
+    renderPage(client, [{ path: '/', element: <GatesPanel campusId={CAMPUS} /> }], '/');
+    await press('Edit Main gate');
+    await type('Locality', 'Roumieh');
+    await press('Close Main gate');
+    await confirm('Close gate');
+    await screen.findByText('This gate is already closed.');
+    await press('Save gate');
+    await confirm('Save gate');
+    await waitFor(() =>
+      expect(calls.find((call) => call.name === 'admin_upsert_place')?.args).toMatchObject({
+        p_expected_updated_at: '2026-12-18T08:00:00+00:00',
+      }),
+    );
   });
 
   it.each([
