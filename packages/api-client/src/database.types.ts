@@ -2284,6 +2284,17 @@ export type Database = {
         Returns: Json;
       };
       admin_search_users: { Args: { p_mode: string; p_query: string }; Returns: Json };
+      admin_security_cancel: {
+        Args: {
+          p_client_request_id?: string;
+          p_reason: string;
+          p_report_ids?: string[];
+          p_scope: string;
+          p_trip_id: string;
+          p_user_message?: string;
+        };
+        Returns: Json;
+      };
       admin_session_start: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_set_place_active: {
         Args: { p_active: boolean; p_place_id: string; p_reason: string };

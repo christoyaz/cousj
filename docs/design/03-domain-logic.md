@@ -1012,8 +1012,8 @@ Format of each entry: **inputs** (PostgREST JSON body; coordinates always as `la
 *As built Wed 23 Dec 2026 (B29 series management part a; decisions log): `pause_trip_series`, `resume_trip_series` and `end_trip_series` also take `p_client_request_id` (§1.4). Pause takes `p_reason_code`, which a late cancel needs. `p_until` is the Beirut date the series runs again from, after today; with `p_cancel_materialised`, a pause that has an end date cancels only the occurrences before it. A bulk cancel sends one push per passenger (DL-17). A suspended driver may end (the suspension has already paused the series). Resume needs a member who can drive and holds the live-location consent, and refuses a series past `ends_on`. `skip_series_date` and `restore_series_date` are not built yet. The series row is locked `FOR NO KEY UPDATE`: a cancel that updates a trip twice re-checks its series key (`FOR KEY SHARE`), which `FOR UPDATE` would block, a deadlock proved in two sessions.*
 
 #### `admin_security_cancel` (client RPC, moderator; section 06 §10 owns the contract)
-- **Inputs:** `p_trip_ids uuid[]` (a bulk security closure, research 07 R9), `p_reason text` (≥ 10 chars).
-- **Effects:** TR-5 with `cancelled_by_system` (no marks, full refunds), one `audit_log` row per trip. **Notifications:** `trip.cancelled` with a neutral text.
+- **Inputs:** as section 06 §10: `p_trip_id`, `p_scope` (`occurrence`, `series_future`), `p_reason text` (≥ 10 chars), `p_user_message`, `p_report_ids`, `p_client_request_id` *(amended Wed 23 Dec 2026 (B40): the earlier bulk `p_trip_ids` list gave way to 06's contract)*.
+- **Effects:** TR-5 with `cancelled_by_system` (no marks, full refunds), one `audit_log` row per trip. **Notifications:** `trip.security_cancelled` (§3.20).
 
 ### 4.3 Route quotes (P1 rail, used from Core)
 

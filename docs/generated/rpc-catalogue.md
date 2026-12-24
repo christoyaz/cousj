@@ -109,7 +109,7 @@ Functions: 89.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 38.
+Functions: 39.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -143,6 +143,7 @@ Functions: 38.
 | `admin_revoke_role` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `reauth_required`: ADM_stale_sso; `mfa_required`: ADM_aal1 | `forbidden` | the_last_active_admin: `last_admin`; self: `self_action_forbidden`; reason_outside_10_to_500: `reason_required`; role_not_held: `invalid_state` | `role.revoke` |
 | `admin_sanction_departed` | none on the fixtures | `42501`: anon, svc; `invalid_input`: MOD, ADM; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_ban_by_a_moderator: `forbidden`; a_ban_with_a_stale_sign_in: `reauth_required`; a_report_no_code_waits_for: `not_found` | `moderation.departed` |
 | `admin_search_users` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | mode_not_email_or_name: `invalid_input`; name_under_3_characters: `invalid_input`; email_not_an_address: `invalid_input`; the_31st_call_in_10_minutes: `rate_limited` | `user.search` |
+| `admin_security_cancel` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_scope_or_series_scope_without_a_series_or_long_message: `invalid_input`; unknown_trip_or_report: `not_found`; the_moderator_drives_the_trip: `self_action_forbidden`; the_moderator_rides_or_asked_to_ride_reported_the_driver_or_trip_or_rode_with_the_driver_lately: `involved_party`; a_moderator_on_a_staff_drivers_trip_or_an_escalated_report: `forbidden`; trip_started_or_cancelled_or_report_not_taken: `invalid_state` | `trip.security_cancel` |
 | `admin_session_start` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | `console.session_start` |
 | `admin_set_place_active` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_place: `not_found`; no_change: `invalid_input` | `place.deactivate` |
 | `admin_settings_history` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | unknown_key: `not_found` | — |
