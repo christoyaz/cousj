@@ -1,9 +1,10 @@
 // A refused step, inside its dialog (design 06 §8.2), with the way on when the refusal is about the sign-in. An owed
 // second factor (mfa_required) is answered here, so the dialog and its text stay; only an existing authenticator is
-// asked, never a new one. A sign-in that is itself too old (reauth_required, 08 §5.9) needs a new sign-in, which
+// asked: with none, the code is not asked and a new sign-in is offered (the factor
+// beginMfa() then starts is never shown or verified, and /mfa removes it). A sign-in that is itself too old (reauth_required, 08 §5.9) needs a new sign-in, which
 // leaves the page: the typed text is not stored anywhere, so the page says to copy it first. The staff session is
 // not started again here: that would drop it, and the page with it, while it asks the server.
-import { useContext, useId, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthContext } from '../auth/AuthProvider';
 import { ErrorMessage } from './ErrorMessage';
@@ -21,6 +22,10 @@ export function DialogRefusal({ code, reference }: { code: string; reference: st
   const [step, setStep] = useState<Step>('ask');
   const [typed, setTyped] = useState('');
   const field = useId();
+  // After a code that did not pass, the box takes the focus again (06 §8.3).
+  useEffect(() => {
+    if (step === 'rejected' || step === 'failed') document.getElementById(field)?.focus();
+  }, [step, field]);
 
   const message = <ErrorMessage code={code} reference={reference} />;
   if (auth === null || (code !== 'mfa_required' && code !== 'reauth_required')) return message;
