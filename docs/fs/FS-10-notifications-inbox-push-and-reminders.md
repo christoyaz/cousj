@@ -19,7 +19,8 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- Inbox: a signed-in member who is not being deleted (also when suspended or banned).
+- Push: a registered Expo push token, the phone's permission, and a build with a Firebase file (`apps/mobile/app.config.ts`, `GOOGLE_SERVICES_JSON`).
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +28,23 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Tests cited below: `database/`, `hooks/` and `rpc/` are under `supabase/tests/`, `functions/` under `supabase/`; other `*/__tests__/` paths are under `apps/mobile/src/features/`.
+
+Delivery:
+
+1. A server event calls `private.emit`: one inbox row per dedupe key, and a realtime broadcast to the member's topic. (`database/13-push-outbox.test.sql`)
+2. If the event's type has a push and the member has a token, a row goes to the outbox. (`database/13-push-outbox.test.sql`)
+3. The Edge Function `notify-dispatch` claims rows and sends one generic text per token through Expo; a job sweeps every minute and `push-receipts` prunes dead tokens. (`functions/notify-dispatch/dispatch.test.ts`, `database/13-push-outbox.test.sql`, `functions/push-receipts/receipts.test.ts`)
+4. The inbox (M43) lists, marks read and opens the right screen (`apps/mobile/src/lib/notification-route.ts`). (`database/16-inbox.test.sql`, `notifications/__tests__/InboxRoute.test.tsx`, `apps/mobile/src/lib/notification-route.test.ts`)
+
+Reminders: the minute job sends `reminder.t60` and `reminder.t15` before the pickup (passenger) or departure (driver of a trip with a seat). (`database/34-reminders.test.sql`)
+
+The permission sheet (M07) asks only after a sent ride request or a published trip, while notifications are off; "Not now" keeps it away for 7 days (`notifications/__tests__/useNotificationsPrompt.test.tsx`, `notifications/__tests__/NotificationsPromptHost.test.tsx`). At start the app only creates the Android channels and registers a token if notifications are already on; it never prompts there (`notifications/__tests__/usePushRegistration.test.tsx`).
+
+Not built or not proven:
+
+- No push has been recorded as received on a phone (step B13c is open). (no test)
+- Notification preferences are an extra that is not built. (no test)
 
 <!-- /hand:flows -->
 
@@ -35,7 +52,18 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- A push never holds a name, place, amount or message text; the lock-screen text is one of the `push.*` keys (`supabase/functions/_shared/push-text.ts`). (`functions/notify-dispatch/dispatch.test.ts`)
+- Nothing is sent about the recipient's own action, or about a member the recipient blocked. (`database/13-push-outbox.test.sql`)
+- One push per recipient per operation where the caller gives a push key; `message.new` at most once per conversation per 5 minutes. (`database/40-emit-push-key.test.sql`, `database/36-send-message.test.sql`)
+- Quiet hours delay only low-priority events. The only low one, `rating.requested`, belongs to an extra that is not built. (`database/13-push-outbox.test.sql`)
+- The full catalogue of types and priorities is `private.push_catalogue` (`supabase/migrations/20261217090000_b47_core_invariants.sql`). (`apps/mobile/src/lib/notification-route.test.ts`)
+- Nothing deletes old notifications: the nightly retention job removes other data (exports, counters, keys, chats, old trip history), not notifications. (no test)
+
+| `app_settings` key | Default |
+| --- | --- |
+| `notify.quiet_hours` | 22:00 to 07:00, low priority only (`database/13-push-outbox.test.sql`) |
+| `notify.max_attempts` | 6 (`database/13-push-outbox.test.sql`) |
+| `limits.push_tokens_per_day` | 10 new tokens (`database/13-push-outbox.test.sql`) |
 
 <!-- /hand:rules -->
 
@@ -43,7 +71,22 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Outbox row:
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending
+  pending --> sending: claimed
+  sending --> sent
+  sending --> failed: retryable
+  failed --> sending
+  sending --> dead
+  failed --> dead: max attempts
+  pending --> dead: max attempts
+  pending --> cancelled: no token left
+  failed --> cancelled: no token left
+  sending --> pending: stuck 5 minutes
+```
 
 <!-- /hand:states -->
 
@@ -59,6 +102,12 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `invalid_input` | bad cursor, limit outside 1 to 50, more than 100 ids, bad token, platform or version (`database/16-inbox.test.sql`, `database/13-push-outbox.test.sql`) |
+| `rate_limited` | over `limits.push_tokens_per_day` (`database/13-push-outbox.test.sql`) |
+| `account_inactive` | the member is being deleted (`database/16-inbox.test.sql`, `database/13-push-outbox.test.sql`) |
+
+Sources: `supabase/migrations/20261113120000_b13a_push_outbox.sql`, `20261128110000_b25_inbox.sql`, `20261216235500_b34_reminders.sql`; `supabase/functions/notify-dispatch/`; tests `supabase/tests/database/13-push-outbox.test.sql`, `16-inbox.test.sql`, `34-reminders.test.sql`.
 
 <!-- /hand:errors -->
