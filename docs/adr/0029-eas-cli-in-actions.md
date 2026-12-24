@@ -36,3 +36,10 @@ ships is MIT.
   One advisory is excepted by id in `tools/ci/eas-cli/osv-scanner.toml`, until 22 Jan 2027: `ts-deepmerge` 6.2.0
   (GHSA-87mf-gv2c-c62c), since 8.0.0 breaks a call in `eas new`, which the build never runs. A real build with these
   versions is still unproven: the first run of the workflow is that proof.
+- Amended Thu 24 Dec 2026 (deps G-Q): the `ts-deepmerge` exception is gone. `ts-deepmerge` 8.0.0 (GHSA-87mf-gv2c-c62c,
+  fixed there) is an override under `eas-cli`, and `tools/ci/eas-cli/osv-scanner.toml` is deleted, so any advisory in
+  that lockfile turns the scan red again. The only code in `eas-cli` 28.2.0 that imports the package is
+  `commands/project/new.js` (through `commandUtils/new/projectFiles.js`: `eas new`, which scaffolds a project and is
+  never run here); 8.0.0 exports only a named `merge`, so that one command would fail, while `eas build` and
+  `eas --version` start as before. `tools/ci/eas-build.test.ts` holds the 8.0.0 floor and
+  `tools/checks/advisory-exceptions.test.ts` holds that the folder has no exception file.
