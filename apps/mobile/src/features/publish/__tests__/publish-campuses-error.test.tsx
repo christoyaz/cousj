@@ -40,8 +40,8 @@ describe('M16 when the campus list cannot be read', () => {
     await act(() => jest.advanceTimersByTime(11_000));
     await act(() => jest.advanceTimersByTime(1_000));
     await fireEvent.press(screen.getByRole('button', { name: /campus/i }));
-    // The list is open, and empty.
-    expect(screen.getByTestId('publish-campus-scroll')).toBeOnTheScreen();
+    // The campus page is open, and says the read failed.
+    expect(screen.getByTestId('publish-campus-error')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(mockRetry).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Get help' }));
