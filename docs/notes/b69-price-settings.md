@@ -1,0 +1,34 @@
+# b69-price-settings
+
+The price rules of extra X3 (B69 part 2, database only): `pricing_settings` with version 1, and the private bucket `fuel-snapshots`. Nothing reads them yet and `features.pricing` stays off.
+
+Still to come in B69: the IPT reader with `svc.ingest_fuel_price` and the first fuel table; the admin calls; the console page C12.
+
+## CHANGELOG
+
+### Added
+
+- B69: the rules behind the cost share (the driver's part, the minimum, the rounding, rush hour) are stored as numbered versions that are never changed, and a private store waits for the fuel price pages.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                               |
+| --------------- | ---- | ------------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B69  | Cloud thread (Claude Opus): the versioned price rules and the snapshot bucket, tests first. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                           | Recorded in full                                              |
+| --------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B69 | Decided by Claude (technical): version 1's `peak_region` is the Greater Beirut rectangle of 04 §7.1 (lng 35.44 to 35.75, lat 33.75 to 34.07), not null. 02 (DQ-8) kept null only until section 04 decided, and 04 has (OQ4-8, still open for the student and USJ). The column's default stays null.                                | 02 §6.11.6, DQ-8                                              |
+| Thu 24 Dec 2026 | B69 | Decided by Claude (technical): the rounding step is 1, 5 or 10 cents, as 02 §6.11.6 says; 06 §9.12 also listed 25 and is corrected. 02 and 04 own the pricing fields, and 06 is only their editor.                                                                                                                                 | 02 §6.11.6; 06 §9.12                                          |
+| Thu 24 Dec 2026 | B69 | Decided by Claude (technical): `pricing_settings` has its own append-only trigger instead of `private.forbid_update_delete()`, because `created_by` is set to null when the admin's account is deleted. It lets that one change through, alone; every other update, every delete (a retention job's too) and truncate are refused. | `supabase/migrations/20261223400000_b69_pricing_settings.sql` |
+| Thu 24 Dec 2026 | B69 | Decided by Claude (technical): a rush-hour window is `{days, start, end}`, the shape of `eta.tod_profile`, with 06 §9.12's limits in the CHECK. The columns 02 leaves without a bound must be over 0 and not NaN, since either would undo a price or its ceiling.                                                                  | 02 §6.11.6                                                    |
+
+## steps-status
+
+```yaml
+steps:
+  B69:
+    status: in-progress
+```
