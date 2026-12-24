@@ -1,6 +1,7 @@
 -- B44 (C07; 06 §5.2, 08 §13.4): a staff reason holding personal data (an e-mail, a phone number, a coordinate or a
 -- token) is refused at the door with invalid_input {field: reason, rule: personal_data}. Before, only the
 -- audit_log CHECK caught it, as a raw 23514. The rule itself is private.no_personal_data, the one the CHECK uses.
+-- replaces: private.require_reason 20261112090000
 create or replace function private.require_reason(p_reason text) returns text
 language plpgsql immutable set search_path = ''
 as $$
