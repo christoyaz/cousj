@@ -17,6 +17,7 @@ import { deleteAccount } from '../delete-account';
 import { deleteAccountDeps } from '../delete-account-ports';
 import { useDeletionBlockers } from '../queries';
 import { DeleteAccountScreen, type DeleteAccountState } from './DeleteAccountScreen';
+import { DifferentAccountScreen } from './DifferentAccountScreen';
 import { usePrivacyBack } from './PrivacyCentreRoute';
 
 /** The reference errors.unknown shows: this screen's id, until a request id exists (05 §4.4). */
@@ -36,6 +37,8 @@ export function DeleteAccountRoute() {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // The sign-in again gave another account (05 §6.13 step 2): nothing was requested; the page says so, then signs out.
+  const [otherAccount, setOtherAccount] = useState(false);
 
   const say = (error: ReadError) => {
     const { key, params } = errorText(error, REF);
@@ -78,7 +81,7 @@ export function DeleteAccountRoute() {
       } else if (outcome.kind === 'stepUpFailed') {
         setNotice(t('privacy.delete.stepUpFailed'));
       } else if (outcome.kind === 'differentAccount') {
-        setNotice(t('privacy.delete.differentAccount'));
+        setOtherAccount(true);
       }
     });
   };
@@ -86,6 +89,20 @@ export function DeleteAccountRoute() {
   const retry = () => {
     profile.retry();
   };
+
+  if (otherAccount) {
+    return (
+      <DifferentAccountScreen
+        busy={busy}
+        onSignOut={() => {
+          setBusy(true);
+          void deleteAccountDeps()
+            .wipe()
+            .finally(() => setBusy(false));
+        }}
+      />
+    );
+  }
 
   return (
     <View style={{ flex: 1 }}>

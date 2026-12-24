@@ -51,15 +51,12 @@ async function stepUp(): Promise<StepUpResult> {
     ephemeral: build.ephemeral,
     prompt: STEP_UP_PROMPT,
   });
+  // Whatever the answer, if another account holds the session now the server would act for it: nothing is requested.
+  // The page says why, then signs out (a sign-out here would send the member to M02 before it could).
+  const after = await sessionUser();
+  if (after !== null && after !== before) return { kind: 'differentAccount' };
   if (result.kind === 'signedIn') {
-    const after = await sessionUser();
-    if (after === null) return { kind: 'failed', error: NO_ANSWER };
-    if (after !== before) {
-      // Another account signed in at the provider's page: the server would act for it, so end that session here.
-      await signOutHere();
-      return { kind: 'differentAccount' };
-    }
-    return { kind: 'signedIn' };
+    return after === null ? { kind: 'failed', error: NO_ANSWER } : { kind: 'signedIn' };
   }
   if (result.error.code === 'auth.cancelled') return { kind: 'cancelled' };
   return {

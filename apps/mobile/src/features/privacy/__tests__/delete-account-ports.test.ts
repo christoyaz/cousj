@@ -84,13 +84,21 @@ describe('deleteAccountDeps().stepUp', () => {
     expect(mockSignIn).not.toHaveBeenCalled();
   });
 
-  it('ends the session of another account that signed in, and says so', async () => {
+  it('reports another account that signed in, and ends nothing itself (the page shows why, then signs out)', async () => {
     mockSignIn.mockImplementation(() => {
       mockUser = B;
       return Promise.resolve({ kind: 'signedIn' });
     });
     expect(await deleteAccountDeps().stepUp()).toEqual({ kind: 'differentAccount' });
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).not.toHaveBeenCalled();
+  });
+
+  it('reports another account even when the sign-in itself says it failed', async () => {
+    mockSignIn.mockImplementation(() => {
+      mockUser = B;
+      return Promise.resolve({ kind: 'failed', error: { code: 'unknown' } });
+    });
+    expect(await deleteAccountDeps().stepUp()).toEqual({ kind: 'differentAccount' });
   });
 
   it('refuses a step-up that leaves no session, or started with none', async () => {

@@ -48,12 +48,19 @@ export function CallbackRoute() {
     // A step-up (M61) is waiting for this link: the member is signed in already, so whatever the answer, the route
     // goes back to the page that asked, which reads the result of its own sign-in (B43).
     const stepUp = isStepUpRunning();
+    // A refused or broken callback goes back to M02, unless the member is signed in: a step-up whose sign-in settled
+    // before this effect ran (a refusal needs no network) has the page that asked for it underneath.
+    const leaveAfterRefusal = async () => {
+      const { data } = await getSupabase().auth.getSession();
+      if (data.session !== null && router.canGoBack()) router.back();
+      else router.replace('/welcome');
+    };
     void completeCallback(getSupabase().auth, url).then((result) => {
       if (stepUp) {
         if (router.canGoBack()) router.back();
         else router.replace('/privacy/delete');
       } else if (result.kind === 'signedIn') setSignedIn(true);
-      else router.replace('/welcome');
+      else void leaveAfterRefusal();
     });
   }, [params, router]);
 

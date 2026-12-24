@@ -243,4 +243,18 @@ describe('CallbackRoute during a step-up (05 §6.13; B43)', () => {
     await stepUp.close();
     mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
   });
+
+  it('a refused callback while the member is signed in goes back too, though the step-up has settled already', async () => {
+    // signIn settles in microtasks for a callback that needs no network (access_denied), before the route's effect.
+    mockAuth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'old' } },
+      error: null,
+    } as never);
+    mockGate.state = { kind: 'active', offline: false };
+    mockParams = { error: 'access_denied' };
+    await renderWithI18n(<CallbackRoute />);
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(mockReplace).not.toHaveBeenCalled();
+    mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  });
 });

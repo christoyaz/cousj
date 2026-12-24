@@ -145,17 +145,19 @@ describe('DeleteAccountRoute (M61)', () => {
     expect(mockWipe).not.toHaveBeenCalled();
   });
 
-  it('says it was another account, and asks nothing for it', async () => {
+  it('says it was another account, asks nothing for it, and signs out only on the button', async () => {
     mockRequest.mockResolvedValue(refused('reauth_required'));
     mockStepUp.mockResolvedValue({ kind: 'differentAccount' });
     await fireEvent.press(await typedAndReady());
     expect(
-      await screen.findByText(
-        'That was a different account, so nothing was changed. You are signed out.',
-      ),
+      await screen.findByText(/That was a different account, so nothing was changed\./u),
     ).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Type your USJ e-mail to confirm')).toBeNull();
     expect(mockRequest).toHaveBeenCalledTimes(1);
     expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockWipe).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(mockWipe).toHaveBeenCalledTimes(1));
   });
 
   it('wipes this phone before it moves to the goodbye page', async () => {
