@@ -524,7 +524,7 @@ entries:
     tag: P1
   - table: public.profiles
     column: home_campus_id
-    purpose: "the member's own campus, optional, picked in Edit profile (02 §6.1.1, S0-124)"
+    purpose: "the member's own campus, required at first run (02 §6.1.1, S0-124b)"
     sensitivity: P
     source: member
     visible_to: [self (get_my_profile only)]

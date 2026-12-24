@@ -2,7 +2,8 @@
 
 CLAUDE.md and the app concept say what the student decided on 16 October: faculty and campus are required. The lines
 of designs 03 and 08 and of the data inventory that still said optional are corrected too. Still to build: the campus
-row in Edit profile. The privacy notice is not changed here.
+row in Edit profile. The privacy notice is not changed here. Older "optional faculty" mentions remain in designs 02, 04, 05, 06, 07 and 08
+and the design index; S0-124b supersedes them (follow-up).
 
 ## AI-USAGE
 
