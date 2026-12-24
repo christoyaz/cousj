@@ -467,7 +467,7 @@ The server shapes every read model so that these rules hold without client filte
 | `not_found` (a block is never revealed) | request/invite | "This trip isn't available." (never reveals the block) | M68 |
 | `too_early` (`detail.opens_at`) | absent / didn't come | "You can report this from {{time}}." | button disabled until then |
 | `invalid_state` | absent / arrival | "This was already recorded." | refetch |
-| `invalid_state` (`detail.state` = `read_only`) | send | "This chat is read-only now." | composer hidden |
+| `invalid_state` (`detail.reason` = `read_only`) | send | "This chat is read-only now." | composer hidden |
 | `rate_limited` | any | "Too many actions in a short time. Try again in a minute." | back-off |
 | `route_changed` / `quote_expired` / `price_changed` / `version_conflict` | edit, accept, request | — | S-STALE |
 | `too_late` (`detail.closed_at`) | contest | "The 24-hour window to contest has ended." | — |
