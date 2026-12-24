@@ -2149,6 +2149,7 @@ rpcs:
 private:
   # Internal helpers (02 §5.1): the owner only, for SECURITY DEFINER RPCs, hooks and jobs.
   owner_only:
+    - private.end_user_sessions(uuid)
     - private.is_active_member(uuid)
     - private.has_role(uuid, staff_role)
     - private.in_ride_context(uuid, uuid)
@@ -2410,6 +2411,7 @@ private:
     - private.trip_reportable(uuid, uuid)
     - private.is_report_party(uuid, uuid, uuid, uuid) # B40 part 1b, 06 R-11: the reporter, the target, the driver or a passenger of the trip
     - private.refuse_report_party(uuid, uuid, uuid, uuid) # B40 part 2, 06 §5.3: self_action_forbidden for the target, involved_party for any other party
+    - private.report_thread_attached(uuid, text, jsonb) # B40, 03 §3.17: whether the reporter shared the thread
     - private.report_action_dto(uuid) # B40 part 2, 06 §9.3: the state and the assignee a triage action returns
     - private.sanction_days(text) # B40 part 3, 06 §9.3: the step a p_action names; a ban is not available yet
     - private.sanction_suggestion(uuid, timestamp with time zone) # the ladder's next step from the last 12 months
