@@ -17,7 +17,7 @@ jest.mock('../useBlockedMembers', () => ({
       ? { status: 'loading' }
       : { status: 'ready', members: [{ id: 'm1', fullName: 'Karim Haddad' }] },
     unblockingIds: [],
-    unblock: async () => null,
+    unblock: () => Promise.resolve(null),
     retry: () => undefined,
   }),
 }));
@@ -64,7 +64,7 @@ describe('offline strip', () => {
     ['Blocked members', <BlockedMembersRoute key="b" />],
     ['My reports', <MyReportsRoute key="m" />],
   ])('%s: the time of the last load shows only once something is loaded', async (_name, page) => {
-    setConnection({ lastLoadedAt: Date.parse('2026-12-24T05:12:00Z') });
+    setConnection({ offline: true, lastLoadedAt: Date.parse('2026-12-24T05:12:00Z') });
     const loaded = await renderWithI18n(page);
     expect(screen.getByText(/updated 07:12/)).toBeOnTheScreen();
     await loaded.unmount();
