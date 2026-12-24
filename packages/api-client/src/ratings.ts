@@ -16,8 +16,9 @@ type Functions = Database['public']['Functions'];
 
 /** The part of a client the two calls use; a SupabaseClient typed with the generated Database has it. */
 export interface RatingsClient {
-  rpc(name: 'list_pending_ratings'): { abortSignal(signal: AbortSignal): Pending };
-  rpc(name: 'get_my_rating_summary'): { abortSignal(signal: AbortSignal): Pending };
+  rpc(name: 'list_pending_ratings' | 'get_my_rating_summary'): {
+    abortSignal(signal: AbortSignal): Pending;
+  };
   rpc(
     name: 'submit_rating',
     args: Functions['submit_rating']['Args'],
