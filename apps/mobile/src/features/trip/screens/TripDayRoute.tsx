@@ -85,6 +85,11 @@ function PassengerDayRoute({
         campus={trip.campus.shortName}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
+        onRate={(bookingId) => {
+          // The sheet sits above every page, so it closes before M48 opens.
+          wrapUp.onDone();
+          router.push(`/rate/${bookingId}`);
+        }}
       />
     </>
   );
@@ -163,6 +168,11 @@ export function TripDayRoute() {
         campus={query.trip.campus.shortName}
         closed={wrapUpClosed}
         onDone={wrapUp.onDone}
+        onRate={(bookingId) => {
+          // The sheet sits above every page, so it closes before M48 opens.
+          wrapUp.onDone();
+          router.push(`/rate/${bookingId}`);
+        }}
       />
       {actions.consent === null ? null : (
         <LiveConsentHost

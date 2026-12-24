@@ -652,6 +652,7 @@ Paper derives radii from `theme.roundness`: buttons use 5 × roundness and cards
 | `car.details` (X1) | `car-info` | `car-front` | no |
 | `impact` (X3) | `leaf` | `leaf` | no |
 | `rating` (X4) | `star` / `star-outline` / `star-half-full` | `star` / `star-half` | no |
+| `rating.on` / `rating.off`, `tag.punctual` / `tag.safeDriving` / `tag.friendly` / `tag.cleanCar` (X4, as built B75) | `star` / `star-outline`, `clock-check-outline` / `steering` / `emoticon-happy-outline` / `car-wash` | `star` (tags: app only) | no |
 | `lateCancel` (X4) | `calendar-remove-outline` | `calendar-x` | no |
 | `wallet` / `held` / `released` / `refund` / `withdraw` (X6) | `wallet-outline` / `lock-outline` / `lock-open-variant-outline` / `cash-refund` / `bank-transfer-out` | `wallet` / `lock` / `lock-open` / `undo-2` / `landmark` | no |
 | `testMode` (X6) | `flask-outline` | `flask-conical` | no |

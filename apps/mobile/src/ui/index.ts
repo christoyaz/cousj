@@ -66,3 +66,5 @@ export { Divider, type DividerProps } from './Divider';
 export { PersonRow, type PersonRowProps } from './PersonRow';
 export { SectionHeader, type SectionHeaderProps } from './SectionHeader';
 export { WhereToCard, type WhereToCardProps } from './WhereToCard';
+export { IconToggle, type IconToggleProps } from './IconToggle';
+export { StarPicker, type StarPickerProps } from './StarPicker';

@@ -1,0 +1,108 @@
+// M48's route (05 §3.2 `(app)/rate/[bookingId]`; B75): the ride comes from list_pending_ratings, so only a ride still
+// open to rate shows the form; anything else says so. After sending it says the rating stays hidden and goes back; after
+// one or two stars it offers a private report instead (M62, filed with the rating as its source).
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { errorText } from '../../../lib/errors';
+import { useAppTheme } from '../../../theme/theme';
+import { AppButton, AppSnackbar, AppText, ErrorState, Skeleton } from '../../../ui';
+import { RateScreen } from './RateScreen';
+import { usePendingRatings } from '../usePendingRatings';
+import { useSubmitRating } from '../useSubmitRating';
+
+/** The reference errors.unknown shows: this screen's id (05 §4.4). */
+const REF = 'M48';
+
+export function RateRoute() {
+  const router = useRouter();
+  const theme = useAppTheme();
+  const { t } = useTranslation();
+  const { bookingId } = useLocalSearchParams<{ bookingId?: string }>();
+  const { query, refetch } = usePendingRatings(true);
+  const { submitting, submit } = useSubmitRating();
+  const [refusal, setRefusal] = useState<string | undefined>(undefined);
+  const [sent, setSent] = useState<{ offerReport: boolean; revealed: boolean } | null>(null);
+
+  const leave = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+  const page = (children: React.ReactNode) => (
+    <View
+      style={{
+        flex: 1,
+        justifyContent: 'center',
+        backgroundColor: theme.colors.surface,
+        paddingHorizontal: theme.space['4'],
+        gap: theme.space['4'],
+      }}
+    >
+      {children}
+    </View>
+  );
+
+  if (query.status === 'loading')
+    return page(<Skeleton screen={t('ratings.rate.loading')} rows={1} />);
+  if (query.status === 'error') {
+    const message = errorText(query.error, REF);
+    return page(
+      <ErrorState
+        text={t(message.key, message.params)}
+        onRetry={refetch}
+        onHelp={() => router.push('/help')}
+        testID="rate.error"
+      />,
+    );
+  }
+  const ride = query.rides.find((r) => r.bookingId === bookingId);
+  if (ride === undefined) {
+    return page(
+      <>
+        <AppText role="body">{t('ratings.rate.closed')}</AppText>
+        <AppButton label={t('common.done')} onPress={leave} />
+      </>,
+    );
+  }
+  const name = ride.other.name;
+  if (sent !== null) {
+    const hidden = sent.revealed ? t('ratings.rate.sent') : t('ratings.rate.hidden', { name });
+    if (sent.offerReport) {
+      return page(
+        <>
+          <AppText role="body">{hidden}</AppText>
+          <AppText role="cardTitle">{t('ratings.rate.report.ask')}</AppText>
+          <AppButton
+            label={t('ratings.rate.report.open')}
+            onPress={() =>
+              router.push(`/report/new?subject=user&id=${ride.other.userId}&from=rating`)
+            }
+          />
+          <AppButton variant="text" label={t('common.done')} onPress={leave} />
+        </>,
+      );
+    }
+    return page(<AppSnackbar visible message={hidden} onDismiss={leave} />);
+  }
+  return (
+    <RateScreen
+      ride={ride}
+      submitting={submitting}
+      refusal={refusal}
+      onSkip={leave}
+      onDone={(rating) => {
+        setRefusal(undefined);
+        void submit({ bookingId: ride.bookingId, ...rating }).then((result) => {
+          if (result === null) return;
+          if (result.ok) {
+            setSent(result.rating);
+            return;
+          }
+          const message = errorText(result.error, REF);
+          setRefusal(t(message.key, message.params));
+        });
+      }}
+    />
+  );
+}

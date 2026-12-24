@@ -618,3 +618,12 @@ export {
   type GetUserClient,
   type SearchUsersClient,
 } from './src/admin-users.ts';
+// X4 ratings (B75): the rides still to rate, and one rating.
+export type { PendingRating, RatedRole, RatingSubmitted, RatingTag } from '@cousj/schemas';
+export { DRIVER_RATING_TAGS, PASSENGER_RATING_TAGS } from '@cousj/schemas';
+export {
+  listPendingRatings,
+  submitRating,
+  type RatingsClient,
+  type SubmitRatingInput,
+} from './src/ratings.ts';

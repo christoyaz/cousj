@@ -22,6 +22,8 @@ import { useTranslation } from 'react-i18next';
 import type { ContestReasonCode, TripContest } from '@cousj/schemas';
 import { errorText, type ErrorText } from '../../../lib/errors';
 import { MandatorySheet } from '../../../ui';
+// From its own file, not the ratings index.
+import { usePendingRatings } from '../../ratings/usePendingRatings';
 import type { ContestOffer } from '../contest';
 import { wrapUpView, type WrapUpViewer } from '../trip-wrap-up';
 import { useNow } from '../useNow';
@@ -47,6 +49,8 @@ export interface WrapUpHostProps {
   /** Done was pressed: the route keeps this, so a failed re-read of the trip does not open the sheet again. */
   closed: boolean;
   onDone: () => void;
+  /** « Rate » was pressed for one of this trip's rides still to rate (M48); without it nothing is read or offered. */
+  onRate?: ((bookingId: string) => void) | undefined;
 }
 
 /** The sheet opens for a trip that has arrived; a cancelled or lapsed trip has no wrap-up. */
@@ -61,6 +65,7 @@ export function WrapUpHost({
   campus,
   closed,
   onDone,
+  onRate,
 }: WrapUpHostProps) {
   const { t } = useTranslation();
   const over = hasWrapUp(status);
@@ -178,6 +183,8 @@ export function WrapUpHost({
   // The sheet is as tall as its content up to the screen, so the contest scrolls inside a bound: without one the
   // tail (Send, Close) is clipped on a small phone or at a large text size, and this sheet has no other way out.
   const window = useWindowDimensions();
+  const pending = usePendingRatings(over && onRate !== undefined).query;
+  const toRate = pending.status === 'ready' ? pending.rides.filter((r) => r.tripId === tripId) : [];
   const insets = useSafeAreaInsets();
   const contestMaxHeight = window.height - insets.top - insets.bottom - 2 * tokens.layout.gutter;
   const onContest = useCallback((chosen: ContestOffer) => {
@@ -252,6 +259,8 @@ export function WrapUpHost({
             withdrawRefusal === null ? undefined : t(withdrawRefusal.key, withdrawRefusal.params)
           }
           titleRef={title}
+          toRate={toRate.map((r) => ({ bookingId: r.bookingId, name: r.other.name }))}
+          onRate={onRate}
         />
       ) : (
         <ScrollView
