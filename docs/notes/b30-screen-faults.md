@@ -10,7 +10,7 @@ Notes as built:
 - M26, booked passenger: the bar is "Message {name}" (S0-110) and "Cancel my seat" is a red row at the foot of the sheet. `late-passenger-cancel.yaml` scrolls to it; the flow has not been run since.
 - With no map, a row of Common spots or Recent, and "Use my location", set the point directly; the explainer is drawn over "Map unavailable".
 - TimeField keeps an open Android time dialog's value and callbacks, so M22's 30 s clock does not reset the dial.
-- Home ignores a last position some 200 km from every campus (it framed neither), and reads the map settings again when the connection comes back after a failed first read.
+- Home ignores a last position more than 0.5° (some 50 km) from every campus (it framed neither), and reads the map settings again when the connection comes back after a failed first read.
 - Not checked on a device.
 
 ## CHANGELOG

@@ -71,11 +71,12 @@ export function useMapUrls(enabled = true, onNone?: () => void): MapUrls | null 
   useEffect(() => {
     none.current = onNone;
   });
-  // A map that stays mounted (Home's) reads a failed config again once the connection is back.
+  // A map that stays mounted (Home's) reads a failed config again when the connection changes. Offline it still
+  // reads: a config already read is answered at once, and "none" is still said.
   const { offline } = useConnection();
   const missing = urls === null;
   useEffect(() => {
-    if (!enabled || offline || !missing) return;
+    if (!enabled || !missing) return;
     let live = true;
     void readMapConfig().then((config) => {
       if (!live) return;

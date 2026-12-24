@@ -35,8 +35,8 @@ const READERS: HomeReaders = {
 export type HomeFocusQuery =
   { status: 'loading' } | { status: 'ready'; focus: HomeFocus | null; position: boolean };
 
-/** Past this (about 200 km), a phone's last position is not an area beside a campus. */
-const FAR_DEG = 2;
+/** Past this (some 50 km), a phone's last position and a campus do not fit one frame at the closest zoom out. */
+const FAR_DEG = 0.5;
 
 /** Decides rules 1 to 3; the readers' answers are what was there when the wait ended. */
 function decide(
