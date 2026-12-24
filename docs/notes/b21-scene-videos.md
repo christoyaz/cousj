@@ -1,0 +1,21 @@
+# b21-scene-videos
+
+The Android run keeps a video of each passing flow by demo scene, so each scene has a green clip to fall back on.
+
+Notes as built:
+
+- `tools/ci/maestro-run.ts` copies a passing attempt's recording to `out/scenes/<DS-xx>/`; the workflow uploads that
+  folder as `android-scenes-<part>` for 90 days, the longest GitHub allows. The full reports stay 7 days.
+- A later run adds its own artifact; nothing merges them, so take the newest green one of a scene.
+
+## CHANGELOG
+
+### Added
+
+- The Android run keeps the videos of the passing demo scenes for 90 days.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                    |
+| --------------- | ---- | ---------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B21  | Cloud thread (Claude Sonnet): keep a green video per demo scene. |
