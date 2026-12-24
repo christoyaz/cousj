@@ -61,8 +61,6 @@ Open **Profile**, then **Privacy centre**. The rows are:
    | Chats              | Read-only 7 days after the trip, deleted after 30 days unless a report holds them |
    | Live position      | Never stored; only a trip's start, end and arrival are recorded                   |
 
-_Not built yet:_ the two deletions in this table (chats after 30 days, trips losing your name after 12 months) do not run today. The app's Privacy centre states the rule; only old export files are removed automatically so far (23 Dec 2026).
-
 2. **Consents** (5.2).
 3. **Download my data** (below).
 4. **Privacy notice.** The full text, with its version and date.
