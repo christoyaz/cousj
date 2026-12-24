@@ -9,6 +9,7 @@ import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
 import type { InterruptReason } from './interrupt-trip';
 import { appError, useWrite } from './request-mutations';
+import { sendTapsNow } from './tap-queue';
 
 const UNKNOWN: AppError = { code: 'unknown', params: {} };
 
@@ -25,6 +26,10 @@ export function useInterruptTrip(tripId: string): {
         JSON.stringify([tripId, input.reason, input.note.trim()]),
         async (clientEventId, signal): Promise<InterruptResult> => {
           try {
+            // the taps made before go first; with no connection for them there is none for this either
+            if (!(await sendTapsNow(tripId))) {
+              return { ok: false, error: { code: 'network', params: {} } };
+            }
             const result = await interruptTrip(
               getSupabase(),
               { tripId, reason: input.reason, note: input.note.trim(), clientEventId },
