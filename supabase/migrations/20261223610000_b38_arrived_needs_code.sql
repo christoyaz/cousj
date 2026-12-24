@@ -73,3 +73,124 @@ revoke all on function public.confirm_arrival(uuid, uuid, timestamptz) from publ
 grant execute on function public.confirm_arrival(uuid, uuid, timestamptz) to authenticated;
 comment on function public.confirm_arrival(uuid, uuid, timestamptz) is
   'B38, 03 §4.7 BK-6: the passenger''s « I''ve arrived safely », from the departure; one confirmation per seat. It never ends a trip the driver never started.';
+
+-- interrupt_trip is 20261216008000's with one refusal more (TR-7): no live seat and a completed one.
+create or replace function public.interrupt_trip(p_trip_id uuid, p_reason text, p_note text, p_client_event_id uuid)
+returns jsonb
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_uid constant uuid := (select auth.uid());
+  v_now constant timestamptz := now();
+  v public.trips;
+  v_id uuid;
+  v_who uuid;
+  v_ctx jsonb;
+  v_told uuid[] := '{}'::uuid[];
+  v_cancelled uuid[] := '{}'::uuid[];
+  v_disputed uuid[] := '{}'::uuid[];
+begin
+  perform private.assert_not_deleted(v_uid);
+  if p_client_event_id is null then
+    perform private.invalid_input('client_event_id', 'required');
+  end if;
+  if p_reason is null or p_reason not in ('breakdown', 'accident', 'emergency', 'other') then
+    perform private.invalid_input('reason', 'allowed');
+  end if;
+  if p_note is not null and not private.is_clean_text(p_note, 500) then
+    perform private.invalid_input('note', 'clean_text_500');
+  end if;
+  select * into v from public.trips as t where t.id = p_trip_id and t.driver_id = v_uid;
+  if not found then
+    raise exception using errcode = 'PT404', message = 'not_found',
+      detail = json_build_object('field', 'trip_id')::text, hint = 'errors.not_found';
+  end if;
+
+  -- 03 §1.8: the trip (3), its passengers in ascending id (4), the requests (5), the bookings (6).
+  perform 1 from public.trips as t where t.id = v.id for update;
+  if exists (select 1 from public.arrival_events as e where e.trip_id = v.id and e.booking_id is null
+      and e.kind = 'interrupted' and e.client_event_id = p_client_event_id) then
+    select coalesce(array_agg(b.id order by b.id) filter (where b.status = 'cancelled_by_driver'), '{}'),
+      coalesce(array_agg(b.id order by b.id) filter (where b.status = 'disputed'), '{}')
+    into v_cancelled, v_disputed
+    from public.bookings as b
+    where b.id in (select e.booking_id from public.arrival_events as e where e.trip_id = v.id
+      and e.kind = 'interrupted' and e.client_event_id = p_client_event_id);
+    return jsonb_build_object('trip_id', v.id, 'status', (select t.status from public.trips as t where t.id = v.id),
+      'cancelled_booking_ids', to_jsonb(v_cancelled), 'disputed_booking_ids', to_jsonb(v_disputed));
+  end if;
+  perform private.advance_trip(v.id, v_now);
+  select * into v from public.trips as t where t.id = v.id;
+  if v.status <> 'in_progress' then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('field', 'trip', 'state', v.status, 'allowed', array['in_progress'])::text,
+      hint = 'errors.invalid_state';
+  end if;
+  -- No seat left to end and one already completed (on a never-started trip the code lets a passenger finish): the ride
+  -- happened, so it is not cancelled under that seat; the driver's « Arrived » or the auto-close ends the trip.
+  if not exists (select 1 from public.bookings as b where b.trip_id = v.id and b.status in ('confirmed', 'boarded'))
+      and exists (select 1 from public.bookings as b where b.trip_id = v.id and b.status = 'completed') then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('field', 'trip', 'rule', 'ride_completed')::text, hint = 'errors.invalid_state';
+  end if;
+  for v_who in
+    select distinct b.passenger_id from public.bookings as b
+    where b.trip_id = v.id and b.status in ('confirmed', 'boarded') and b.passenger_id is not null
+    order by 1
+  loop
+    perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_who));
+  end loop;
+  perform 1 from public.ride_requests as r where r.trip_id = v.id and r.status = 'pending' order by r.id for update;
+  perform 1 from public.bookings as b where b.trip_id = v.id and b.status in ('confirmed', 'boarded')
+  order by b.id for update;
+
+  -- Late (BK-10) only for 'other' with a seat on board, as the mark below.
+  update public.trips as t set status = 'cancelled', cancelled_at = v_now, cancelled_by = 'member',
+    cancel_reason_code = 'interrupted', late_cancel = p_reason = 'other' and exists (select 1
+      from public.bookings as b where b.trip_id = v.id and b.status in ('confirmed', 'boarded'))
+  where t.id = v.id;
+  insert into public.arrival_events (trip_id, booking_id, kind, source, actor_id, client_event_id, received_at)
+  values (v.id, null, 'interrupted', 'driver_tap', v_uid, p_client_event_id, v_now);
+  v_ctx := jsonb_build_object('trip_id', v.id, 'campus_id', v.campus_id, 'direction', v.direction,
+    'reason_code', 'interrupted');
+  for v_id, v_who in
+    select b.id, b.passenger_id from public.bookings as b
+    where b.trip_id = v.id and b.status in ('confirmed', 'boarded') order by b.id
+  loop
+    insert into public.arrival_events (trip_id, booking_id, kind, source, actor_id, client_event_id, received_at)
+    values (v.id, v_id, 'interrupted', 'driver_tap', v_uid, p_client_event_id, v_now);
+    if p_reason = 'other' then
+      perform private.end_booking(v_id, 'cancelled_by_driver', 'interrupted', null, true, v_now);
+      v_cancelled := v_cancelled || v_id;
+    else
+      perform private.release_booking(v_id);
+      perform private.open_dispute(v_id, 'interrupted_trip', null, 'system', null,
+        case when p_reason in ('accident', 'emergency') then 'accident_or_emergency' end, p_note, null,
+        v_now + pg_catalog.make_interval(mins => (private.setting('contest.window') #>> '{}')::integer));
+      v_disputed := v_disputed || v_id;
+    end if;
+    if v_who is not null and not (v_who = any (v_told)) then
+      perform private.emit('trip.cancelled', v_who, v_ctx, 'trip.cancelled:' || v.id::text || ':' || v_who::text);
+      v_told := v_told || v_who;
+    end if;
+  end loop;
+  for v_id in
+    select r.id from public.ride_requests as r where r.trip_id = v.id and r.status = 'pending' order by r.id
+  loop
+    perform private.cancel_request(v_id, 'trip_cancelled', v_now);
+  end loop;
+  if p_reason = 'other' and cardinality(v_cancelled) > 0 then
+    insert into public.reliability_events (user_id, role, kind, trip_id, booking_id, lead_s, status, created_at)
+    values (v_uid, 'driver', 'late_cancel', v.id, null,
+      floor(extract(epoch from v.departure_at - v_now))::integer, 'confirmed', v_now);
+  end if;
+  perform private.broadcast('trip:' || v.id::text, 'trip.updated', jsonb_build_object('trip_id', v.id,
+    'edit_seq', v.edit_seq, 'route_version', (select t.route_version from public.trips as t where t.id = v.id)));
+  return jsonb_build_object('trip_id', v.id, 'status', 'cancelled', 'cancelled_booking_ids', to_jsonb(v_cancelled),
+    'disputed_booking_ids', to_jsonb(v_disputed));
+end;
+$$;
+revoke all on function public.interrupt_trip(uuid, text, text, uuid) from public, anon, service_role;
+grant execute on function public.interrupt_trip(uuid, text, text, uuid) to authenticated;
+comment on function public.interrupt_trip(uuid, text, text, uuid) is
+  'B38, 03 §4.7 TR-7: the driver ends a running trip; other is a late cancel, the three others go to staff as disputes. Refused once the only seats are completed.';
