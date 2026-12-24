@@ -37,6 +37,7 @@ const NO_CONTESTS: readonly TripContest[] = [];
 const REF_CONTEST = 'M41';
 const TITLE_TO = tk('wrapup.title.noTime');
 const TITLE_FROM = tk('wrapup.title.from.noTime');
+const TITLE_ABSENT = tk('wrapup.title.absent');
 
 export interface WrapUpHostProps {
   tripId: string;
@@ -51,6 +52,8 @@ export interface WrapUpHostProps {
   onDone: () => void;
   /** « Rate » was pressed for one of this trip's rides still to rate (M48); without it nothing is read or offered. */
   onRate?: ((bookingId: string) => void) | undefined;
+  /** A passenger marked absent reads and contests it while the trip is still under way (M41). */
+  absent?: boolean;
 }
 
 /** The sheet opens for a trip that has arrived; a cancelled or lapsed trip has no wrap-up. */
@@ -66,9 +69,11 @@ export function WrapUpHost({
   closed,
   onDone,
   onRate,
+  absent = false,
 }: WrapUpHostProps) {
   const { t } = useTranslation();
-  const over = hasWrapUp(status);
+  const underWay = absent && status === 'in_progress';
+  const over = hasWrapUp(status) || underWay;
   const { query, refetch } = useWrapUp(tripId, over ? status : null);
   const title = useRef<View>(null);
   const contestTitle = useRef<View>(null);
@@ -184,7 +189,7 @@ export function WrapUpHost({
   // tail (Send, Close) is clipped on a small phone or at a large text size, and this sheet has no other way out.
   const window = useWindowDimensions();
   // Not read while the sheet is closed, so it is read again when the sheet comes back from M48.
-  const pending = usePendingRatings(over && !closed && onRate !== undefined).query;
+  const pending = usePendingRatings(hasWrapUp(status) && !closed && onRate !== undefined).query;
   const toRate = pending.status === 'ready' ? pending.rides.filter((r) => r.tripId === tripId) : [];
   const insets = useSafeAreaInsets();
   const contestMaxHeight = window.height - insets.top - insets.bottom - 2 * tokens.layout.gutter;
@@ -249,7 +254,11 @@ export function WrapUpHost({
         <WrapUpSheet
           view={view}
           query={query}
-          fallbackTitle={t(direction === 'to_campus' ? TITLE_TO : TITLE_FROM, { campus })}
+          fallbackTitle={
+            underWay
+              ? t(TITLE_ABSENT)
+              : t(direction === 'to_campus' ? TITLE_TO : TITLE_FROM, { campus })
+          }
           onRetry={refetch}
           onDone={onDone}
           viewer={viewer}

@@ -6,8 +6,8 @@
 // ErrorState with Try again. The clock ticks every 30 s (useNow), so a button opens without a tap, and the trip
 // topic (useTripTopic) reads the trip again when it changes, for the driver's day and the passenger's alike. Once the
 // trip has arrived the wrap-up (M40) opens over it, for either (WrapUpHost).
-import { Redirect, useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
-import { useEffect, useState, useCallback } from 'react';
+import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
@@ -100,18 +100,14 @@ export function TripDayRoute() {
   // Done on the wrap-up (M40) is kept here, so a failed read of the trip, which unmounts the day, does not open it again.
   // It names the trip it was pressed for, so another trip's day opened in this same screen shows its own.
   const [wrapUpClosedFor, setWrapUpClosedFor] = useState<string | null>(null);
-  // The sheet sits above every page, so it closes while M48 is open and comes back with this page, for the riders
-  // still to rate. Done stays done.
-  const [ratingFrom, setRatingFrom] = useState<string | null>(null);
-  useFocusEffect(useCallback(() => setRatingFrom(null), []));
-  const wrapUpClosed = wrapUpClosedFor === tripId || ratingFrom === tripId;
+  const wrapUpClosed = wrapUpClosedFor === tripId;
+  // A notice tapped over the day opens M26 with its own sheet: this one steps back meanwhile, so there is one.
+  const away = !useIsFocused();
+  // The wrap-up also steps back while M48 is open, and comes back with the riders still to rate.
   const wrapUp = {
-    closed: wrapUpClosed,
+    closed: wrapUpClosed || away,
     onDone: () => setWrapUpClosedFor(tripId),
-    onRate: (bookingId: string) => {
-      setRatingFrom(tripId);
-      router.push(`/rate/${bookingId}`);
-    },
+    onRate: (bookingId: string) => router.push(`/rate/${bookingId}`),
   };
   const now = useNow();
   const actions = useTripDayActions(tripId, refetch);
@@ -173,7 +169,7 @@ export function TripDayRoute() {
         viewer="driver"
         direction={query.trip.direction}
         campus={query.trip.campus.shortName}
-        closed={wrapUpClosed}
+        closed={wrapUp.closed}
         onDone={wrapUp.onDone}
         onRate={wrapUp.onRate}
       />

@@ -68,3 +68,4 @@ export { SectionHeader, type SectionHeaderProps } from './SectionHeader';
 export { WhereToCard, type WhereToCardProps } from './WhereToCard';
 export { IconToggle, type IconToggleProps } from './IconToggle';
 export { StarPicker, type StarPickerProps } from './StarPicker';
+export { useAnnounce } from './useAnnounce';
