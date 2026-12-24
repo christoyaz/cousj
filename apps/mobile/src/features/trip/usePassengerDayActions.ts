@@ -102,20 +102,10 @@ export function usePassengerDayActions(
       withdrawTap(`${tripId}:driver_no_show:${bookingId}`);
       // the time of the tap, also for one sent later
       const clientTs = new Date().toISOString();
-      keepSending(`arrived:${bookingId}`, async (clientEventId, signal) => {
-        const answer = await confirmArrival(
-          getSupabase(),
-          { bookingId, clientEventId, clientTs },
-          signal,
-        );
-        // the trip on screen is out of date: the driver never started it (03 §4.7), so it is read again
-        if (
-          answer.error !== null &&
-          appError(answer.error).params?.['rule'] === 'driver_not_started'
-        )
-          onChanged();
-        return answer;
-      });
+      // a refusal for a trip the driver never started reads it again, as any stale tap does (useArrivalTaps)
+      keepSending(`arrived:${bookingId}`, (clientEventId, signal) =>
+        confirmArrival(getSupabase(), { bookingId, clientEventId, clientTs }, signal),
+      );
     },
     quickReply: (code) => {
       if (conversationId === null) return;
