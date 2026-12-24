@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(50);
+select plan(51);
 set local search_path = "$user", public, extensions;
 
 alter table public.reports disable trigger user;
@@ -136,6 +136,21 @@ begin
   return (v #>> '{sanctions,0,actor}' is null)::text || ' ' || (v #>> '{sanctions,0,reason}' is null)::text;
 end;
 $$;
+create function pg_temp.ban_code(p_code text) returns text
+language plpgsql volatile as $$
+declare
+  v jsonb;
+  v_target constant uuid := (select a.target_user_id from public.moderation_actions as a
+    where a.id = 'a4000000-0000-4000-8000-000000000002');
+begin
+  perform tests.authenticate_as(p_code);
+  v := public.admin_get_user(v_target);
+  reset role;
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  return v #>> '{sanctions,0,reason_code}';
+end;
+$$;
+update public.moderation_actions set reason_code = 'other' where id = 'a4000000-0000-4000-8000-000000000002';
 savepoint outlived;
 update public.moderation_actions set report_ids = (select array_agg(id) from public.reports)
 where id = 'a4000000-0000-4000-8000-000000000002';
@@ -145,6 +160,7 @@ select is(pg_temp.ban_view('MOD'), 'false false', 'staff who are not a party rea
 select private.job_retention_moderation(now() + interval '13 months');
 select is(pg_temp.n('public.reports'), 0, 'the closed report goes and the ban stands');
 select is(pg_temp.ban_view('MOD'), 'true true', 'and its actor and reason are then withheld from other staff');
+select is((select pg_temp.ban_code('MOD')), null, 'and so is its category');
 select is(pg_temp.ban_view('ADM'), 'false false', 'whoever gave the ban still reads their own decision');
 rollback to savepoint outlived;
 

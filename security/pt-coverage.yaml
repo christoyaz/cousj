@@ -339,13 +339,15 @@ rows:
     status: partial
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: 'Every member-callable function, an injection string in each text parameter in turn; no 5xx, no SQL in the body, no row changed in any public table (a content hash). The run reaches only part of the text parameters (24 on the local schema when it was written; the test requires more than 20, as the call succeeds or its refusal names the parameter as its field); the rest are refused by an earlier check on a stand-in value (staff-only admin_* functions, calls that need a trip, a conversation or a request of the caller, a driver attestation, enumerated text values). The rule that no SQL is built from a string is held by the sql-conventions check and the RPC tests.'
+      - tools/pentest/inj/pt-inj-state.int.test.ts
+    note: 'Every member-callable function, an injection string in each text parameter in turn, and each string field of the member Edge Function bodies: no 5xx, no SQL in the body. pt-inj reaches the parameters a member with no trip can; pt-inj-state calls the member ones that need a trip, a seat, a chat or a driver declaration. Not yet attacked with a state: the staff-only admin_* functions. That no SQL is built from a string is also held by the sql-conventions check.'
   - id: PT-INJ-02
     area: Injection
     status: partial
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: 'The same run sends a payload inside an object to the jsonb parameters, but reaches only report_arrival.p_evidence (the test requires at least one). The admin_* ones are staff-only; publish_trip.p_repeat is refused before it (the driver attestation) and update_trip.p_patch needs a trip of the caller. The others are not exercised.'
+      - tools/pentest/inj/pt-inj-state.int.test.ts
+    note: 'The same two runs send the strings inside one key or list item of the jsonb parameters of member functions. Their other keys do not get them, the staff-only admin_* ones are not reached, and arguments of other types are refused by their type and are not attacked here.'
   - id: PT-INJ-03
     area: Injection
     status: proven

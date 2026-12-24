@@ -195,7 +195,7 @@ select is((select schedule from cron.job where jobname = 'auto-close'), '2-59/5 
 select pg_temp.fresh(now() + interval '10 minutes', 'boarding', 'confirmed');
 select matches(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
     'driver_tap', 'c6000000-0000-4000-8000-000000000001', null)$$), '^PT409:too_early$',
-  'T-ARR-1: « Arrived » before the departure: too_early');
+  'T-ARR-1, PT-ARR-02: « Arrived » before the departure: too_early');
 select is((pg_temp.detail_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
     'driver_tap', 'c6000000-0000-4000-8000-000000000001', null)$$) ->> 'opens_at')::timestamptz,
   (pg_temp.t1()).departure_at, 'its detail.opens_at is the departure');
@@ -258,8 +258,10 @@ select is(pg_temp.verified('U-ACC'), now(), 'T-VER-2: B1''s passenger is verifie
 select is(pg_temp.verified('U-DRV'), null, 'T-VER-3: the driver is not, while the trip is only arrived');
 select is(pg_temp.notes('U-ACC', 'arrival.recorded'), 1, 'U-ACC is told arrival.recorded (confirm or contest)');
 select is(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
-    'driver_tap', 'c6000000-0000-4000-8000-000000000001', null, '{}', true)$$), 'ok', 'a replay is accepted');
-select is(pg_temp.events('a3300000-0000-4000-8000-000000000001', 'arrived'), 1, 'and stores nothing more');
+    'driver_tap', 'c6000000-0000-4000-8000-000000000001', null, '{}', true)$$), 'ok',
+  'PT-ARR-03: a replayed device event (the same client_event_id) is accepted');
+select is(pg_temp.events('a3300000-0000-4000-8000-000000000001', 'arrived'), 1,
+  'PT-ARR-03: and processed once: it stores nothing more');
 select is(pg_temp.notes('U-ACC', 'arrival.recorded'), 1, 'nor tells anyone again');
 select matches(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
     'driver_tap', 'c6000000-0000-4000-8000-000000000002', null, '{}', true)$$), '^PT409:invalid_state$',

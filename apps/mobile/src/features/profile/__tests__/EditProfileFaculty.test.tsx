@@ -2,6 +2,8 @@
 // name; the chosen one is checked; the hint says where it is shown. A group that has not loaded is a
 // placeholder, a failed one S-ERR with Try again. With no `faculty` prop the screen draws none, and with no
 // `onEditHome` it draws no Home row and no "Your rides" heading (no home pin is stored yet). Fictitious data.
+import type { ViewStyle } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
@@ -99,5 +101,17 @@ describe('EditProfileScreen: Faculty', () => {
     expect(screen.queryByRole('header', { name: 'Your rides · only you see these' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Home/u })).toBeNull();
     expect(screen.getByRole('header', { name: 'From your USJ account' })).toBeOnTheScreen();
+  });
+});
+
+describe('EditProfileScreen: the faculty chips (07 §9.4)', () => {
+  it('gives every chip 48 dp to touch', async () => {
+    // The chip is 32 dp with 8 dp of slop, which Android clips at the group's edge: the group gives it room
+    // above and below, and 16 dp between rows keeps one row's slop off the next (07 §9.4).
+    await renderWithI18n(<EditProfileScreen {...ready('SFIX')} />);
+    const style = StyleSheet.flatten(
+      screen.getByTestId('profile-edit-faculty-group').props.style as ViewStyle,
+    );
+    expect(style).toMatchObject({ paddingVertical: 8, rowGap: 16 });
   });
 });

@@ -68,7 +68,7 @@ To read the SQL without running it: `node tools/seed/seed.ts --now 2027-01-18T06
 
 ## 5.4 Dates are relative to the reset
 
-Every time in the demo layer is computed from the instant of the reset, in Beirut time (design 02 §14.2): trip days are the first days after the reset that are not a Monday, "next Monday" is the first Monday within the 7-day horizon, and Karim's trip today **leaves a few minutes after the reset** (the integration test reads 220 seconds, `tools/seed/seed.int.test.ts`). Tarek's suspension runs 7 days from the reset. So the data ages: a reset made yesterday no longer has a trip today. **Reset right before you use the demo**, and again the next day.
+Every time in the demo layer is computed from the instant of the reset, in Beirut time (design 02 §14.2): trip days are the first days after the reset that are not a Monday, "next Monday" is the first Monday within the 7-day horizon, and Karim's trip today **leaves 8 minutes after the reset** (`offsetS` in `supabase/seed/demo.json`). Tarek's suspension runs 7 days from the reset. So the data ages: a reset made yesterday no longer has a trip today. **Reset right before you use the demo**, and again the next day.
 
 ## 5.5 What the seed loads, and what is missing
 
