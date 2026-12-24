@@ -838,6 +838,29 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     expect(screen.getByText('Seat cancelled. Karim Haddad was notified.')).toBeOnTheScreen();
   });
 
+  // M31 goes with the seat, and the library's late report of its close is not listened to.
+  it('does not open M31 by itself when the seat went while it was open and then came back', async () => {
+    const seat: { set: (next: BookedTrip | RequesterTrip) => void } = { set: () => undefined };
+    function Harness() {
+      const [read, set] = useState<BookedTrip | RequesterTrip>(booked);
+      seat.set = set;
+      return (
+        <PassengerTrip
+          tripId={TRIP}
+          page={read}
+          onChanged={jest.fn()}
+          onClosed={jest.fn()}
+          now={NOW}
+        />
+      );
+    }
+    await renderWithI18n(<Harness />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+    await act(() => seat.set(page));
+    await act(() => seat.set(booked));
+    expect(screen.queryByText('Cancel your seat?')).toBeNull();
+  });
+
   it('keeps "Seat cancelled" just above the sheet while the page still holds the seat', async () => {
     mockCancel.mockResolvedValue({ ok: true, late: false });
     await renderWithI18n(
