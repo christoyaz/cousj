@@ -3,7 +3,7 @@
 // campus matches" line. The rows are fictitious, so nothing here can come from a hard-coded campus.
 import { tokens } from '@cousj/design-tokens';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { Keyboard, Platform, StyleSheet, type ViewStyle } from 'react-native';
+import { Keyboard, Platform, StyleSheet, type ViewStyle, AccessibilityInfo } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import safeArea from 'react-native-safe-area-context/jest/mock';
 import { useState } from 'react';
@@ -365,4 +365,21 @@ describe('CampusPicker with the keyboard up (edge-to-edge: the window does not r
       Platform.OS = before;
     },
   );
+});
+
+describe('CampusPicker, said on iPhone (07 §9.2)', () => {
+  const said = () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    return jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation(() => undefined);
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it('says that no campus matches', async () => {
+    const announce = said();
+    await renderWithI18n(<Picker />);
+    await fireEvent.changeText(search(), 'xyz');
+    expect(announce).toHaveBeenCalledWith("No campus matches 'xyz'.", { queue: true });
+  });
 });
