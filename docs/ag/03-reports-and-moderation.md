@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 03); 06 §9.3; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/pages/reports/`, `pages/sanctions/`, `packages/i18n/en.json` (`console.reports.*`, `console.sanctions.*`), migrations `b40_*` and `b46_admin_overview`.
 
-**Draft status.** The queue, the report page and the sanctions are built. **Console sign-in is not finished** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. No screenshots yet.
+**Draft status.** The queue, the report page and the sanctions are built. **Console sign-in is not finished** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. The screenshots use stand-in demo data.
 
 **If someone is in danger, the console is not the tool.** A new report puts a notice in the app inbox of each moderator and administrator who is no party to it (only administrators for a report about a staff member), with at most one push every ten minutes. Nobody watches around the clock. Use the emergency services and USJ's own procedure. That escalation path is not written yet (open question OQ-EB-21).
 
@@ -11,6 +11,14 @@
 The **Overview** page lists under **Needs you** the reports that are overdue (not yet taken after 48 hours), unassigned, assigned to you or escalated, and the contests. Each row opens its list.
 
 **Reports** shows Filed, Category, Source, Reported member, Reporter, Open on this member, Assignee and Status. You can filter by Status, Escalation, Category, Source and Assigned to.
+
+![Console Overview with the Needs you list and the Campuses this week table](img/03-overview.png)
+
+_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+
+![Reports queue with its filters and two open reports](img/03-reports-queue.png)
+
+_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
 
 ## Handle a report
 
@@ -27,6 +35,10 @@ The **Overview** page lists under **Needs you** the reports that are overdue (no
 
 You cannot read the whole conversation from the console: only the messages in the snapshot (**Not built yet**). Removing content is also **Not built yet**.
 
+![A report in review with its evidence snapshot, history, audit trail and decision panels](img/03-report-detail.png)
+
+_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server). The HTML-like message is a test string, shown as plain text._
+
 ## Sanctions
 
 The page suggests a next step; you may choose any step, with your reason. Before you confirm, it shows **What this step does** (trips and bookings cancelled, passengers affected, repeating trips paused, reports closed). You may add a message to the member; they never see your reason.
@@ -39,7 +51,11 @@ The page suggests a next step; you may choose any step, with your reason. Before
 
 **Lift this suspension** (moderator) or **Lift this ban** (admin) ends it. Cancelled trips and removed staff roles are not restored.
 
-You can also act without a report: open the member (chapter 05), or go to the address `/sanctions` (it has no menu link).
+You can also act without a report: open the member (chapter 05), or open **Sanctions** in the menu.
+
+![Dialog to confirm a warning, with a staff-only reason and an optional message to the member](img/03-warn-dialog.png)
+
+_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
 
 ## When the server refuses you
 

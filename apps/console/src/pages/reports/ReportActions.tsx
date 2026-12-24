@@ -22,7 +22,7 @@ import { Button } from '../../components/ui/Button';
 import { useStaff } from '../../auth/useStaff';
 
 // Long enough for a slow link, short enough that a stuck call frees the dialog.
-const CALL_LIMIT_MS = 20_000;
+export const CALL_LIMIT_MS = 20_000;
 
 type Action = 'dismiss' | 'escalate' | 'reopen';
 const CALLS = {
