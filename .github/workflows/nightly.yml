@@ -84,7 +84,10 @@ jobs:
       # API 34 on odd days of the month, API 36 on even ones (design 09 §5.3).
       - id: api
         run: |
-          echo "level=$(( 10#$(date -u +%d) % 2 == 1 ? 34 : 36 ))" >> "$GITHUB_OUTPUT"
+          case "$(date -u +%d)" in
+            *[13579]) echo "level=34" >> "$GITHUB_OUTPUT" ;;
+            *) echo "level=36" >> "$GITHUB_OUTPUT" ;;
+          esac
 
   # The pull request suite on main (Wed 9 Dec 2026, design 09 §2.9, §5.3): `static`, `unit`, `db` and `integration` of
   # pr-checks.yml, called from the same commit, so the two never differ. Two pull requests that were each green on

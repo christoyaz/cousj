@@ -2269,7 +2269,12 @@ describe('the nightly runs the pull request suite on main (branches need not be 
   it('runs them on API 34 on odd days of the month and API 36 on even ones', () => {
     const api = nightly.jobs['gate']?.steps?.find((step) => step.id === 'api');
     expect(api?.run?.trim()).toBe(
-      'echo "level=$(( 10#$(date -u +%d) % 2 == 1 ? 34 : 36 ))" >> "$GITHUB_OUTPUT"',
+      [
+        'case "$(date -u +%d)" in',
+        '  *[13579]) echo "level=34" >> "$GITHUB_OUTPUT" ;;',
+        '  *) echo "level=36" >> "$GITHUB_OUTPUT" ;;',
+        'esac',
+      ].join('\n'),
     );
   });
 
