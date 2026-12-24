@@ -11,7 +11,8 @@ import {
   screen,
   waitFor,
 } from 'expo-router/testing-library';
-import { View } from 'react-native';
+import { AppState, View, type AppStateStatus } from 'react-native';
+import { signalNotification } from '../../../lib/notification-signal';
 import { TestRootLayout } from '../../../test/TestRootLayout';
 import { TabStack } from '../../shell';
 import { RequestsTab } from '../screens/RequestsTab';
@@ -202,5 +203,67 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
     expect(mockCalls.filter((c) => c.name === 'list_ride_requests').length).toBeGreaterThan(
       readsBefore,
     );
+  });
+
+  it('reads again when a new notification comes in while the tab is open (05 §8)', async () => {
+    await Promise.resolve(renderRequests());
+    expect(await screen.findByTestId('requests.empty')).toBeOnTheScreen();
+    mockRespond = boxes({ to_answer: [toAnswer] });
+    await act(async () => {
+      signalNotification();
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole('button', { name: /Maya Khoury/ })).toBeOnTheScreen();
+  });
+
+  it('reads again when the app comes back to the foreground (05 §8)', async () => {
+    const listeners: ((state: AppStateStatus) => void)[] = [];
+    const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+      listeners.push(listener);
+      return { remove: jest.fn() };
+    });
+    await Promise.resolve(renderRequests());
+    expect(await screen.findByTestId('requests.empty')).toBeOnTheScreen();
+    mockRespond = boxes({ to_answer: [toAnswer] });
+    await act(async () => {
+      for (const listener of listeners) listener('background');
+      for (const listener of listeners) listener('active');
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole('button', { name: /Maya Khoury/ })).toBeOnTheScreen();
+    spy.mockRestore();
+  });
+
+  it('keeps the rows shown when a later read fails (05 §4.1)', async () => {
+    mockRespond = boxes({ to_answer: [toAnswer] });
+    await Promise.resolve(renderRequests());
+    await screen.findByRole('button', { name: /Maya Khoury/ });
+    const callsBefore = mockCalls.length;
+    mockRespond = failed;
+    await act(async () => {
+      signalNotification();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mockCalls.length).toBeGreaterThan(callsBefore));
+    await act(() => Promise.resolve());
+    expect(screen.getByRole('button', { name: /Maya Khoury/ })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('drops a request at its expiry time without a reload (05 M13 Accept)', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-18T02:59:00Z') });
+    try {
+      mockRespond = boxes({ to_answer: [toAnswer] }); // expires 03:00Z
+      await Promise.resolve(renderRequests());
+      await screen.findByRole('button', { name: /Maya Khoury/ });
+      mockRespond = boxes({});
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(62_000);
+      });
+      expect(screen.queryByRole('button', { name: /Maya Khoury/ })).toBeNull();
+    } finally {
+      await cleanup();
+      jest.useRealTimers();
+    }
   });
 });
