@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(680);
+select plan(683);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -617,6 +617,9 @@ select ok(not has_function_privilege('service_role', 'private.legal_document_jso
 select ok(not has_function_privilege('anon', 'private.legal_publish_diff(public.legal_documents)', 'execute'), 'anon may not execute private.legal_publish_diff(public.legal_documents)');
 select ok(not has_function_privilege('authenticated', 'private.legal_publish_diff(public.legal_documents)', 'execute'), 'authenticated may not execute private.legal_publish_diff(public.legal_documents)');
 select ok(not has_function_privilege('service_role', 'private.legal_publish_diff(public.legal_documents)', 'execute'), 'service_role may not execute private.legal_publish_diff(public.legal_documents)');
+select ok(not has_function_privilege('anon', 'private.publish_demo_legal_texts()', 'execute'), 'anon may not execute private.publish_demo_legal_texts()');
+select ok(not has_function_privilege('authenticated', 'private.publish_demo_legal_texts()', 'execute'), 'authenticated may not execute private.publish_demo_legal_texts()');
+select ok(not has_function_privilege('service_role', 'private.publish_demo_legal_texts()', 'execute'), 'service_role may not execute private.publish_demo_legal_texts()');
 select ok(not has_function_privilege('anon', 'private.publish_legal_document(uuid, text, text, text, text, text)', 'execute'), 'anon may not execute private.publish_legal_document(uuid, text, text, text, text, text)');
 select ok(not has_function_privilege('authenticated', 'private.publish_legal_document(uuid, text, text, text, text, text)', 'execute'), 'authenticated may not execute private.publish_legal_document(uuid, text, text, text, text, text)');
 select ok(not has_function_privilege('service_role', 'private.publish_legal_document(uuid, text, text, text, text, text)', 'execute'), 'service_role may not execute private.publish_legal_document(uuid, text, text, text, text, text)');

@@ -742,6 +742,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 
 #### M12 · My trips · Core
 - **Amended (S0-106, Thu 15 Oct 2026)** the Trips tab (M12) has **no "Repeating" section** (W2): a weekly trip or weekly seat shows only as its next day's card in the day list, with one more muted line, the `repeat` icon and "Every {{weekday}}" ("Every Monday"); the weekly trip or seat is opened, changed or stopped from the trip page (M26 → M33 / M34, settled with section 8's D and E); M12's "My ride requests" section is not shown (S0-99: a ride request is a card in Requests → Sent); the rest stands (S0-59, S0-69, S0-71). The "Repeating" and "My ride requests" bullets below and the tap → M33/M34/M25 actions are replaced by this.
+- *As built Thu 24 Dec 2026 (B29; decisions log):* only the driver's card carries the weekly line, while the series is active, the day was not edited on its own and the trip is not completed, cancelled or lapsed; a passenger's weekly seat comes with B37. An arrived or completed drive counts the seats that rode (completed, a disputed one by what it was before), so it keeps its passengers.
 - **Route** `app/(app)/(tabs)/trips.tsx` · ns `trips` · `trips`
 - **Purpose** Everything I drive or ride, one-off and repeating, upcoming and past (brief: consultation, cancellation; concept: my trips driver + passenger, series).
 - **Reads** `list_my_trips({ from, to, role })` (occurrences), `list_my_series()` (driver `trip_series` + passenger `series_bookings`), `list_my_passenger_requests()`.
@@ -952,6 +953,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **Editable** departure time, latest arrival (to the campus), seats (not below booked), point (→ M17). **Not editable** direction, campus, date (cancel and republish instead).
 - **Shows** before saving: "3 passengers will be notified and can cancel for free." and, if new ETAs break the promise, the same warning as M29.
 - **Accept** every saved edit creates one notification per accepted passenger (pgTAP) and flips their cancel terms to free (M31).
+- **As built Tue 22 Dec 2026 (B36, DS-09)** the departure and, to a campus, the promise are `TimeField`s (Beirut times on the trip's day); the point is not offered (no M17 link). A changed time is quoted first (`trip-quote` `edit`, the departure as it is when only the promise moved), and the quote's campus arrival is judged against the promise as it will stand after the save: after it, `ConfirmSheet` "Save anyway?" (`trip.edit.late.*`) precedes `update_trip(…, p_route_quote_id, p_ack_late_risk true)`. A refused quote or update shows its sentence and the page stays; the next Save asks for a new quote.
 
 #### M31 · Cancel · Core (+X6)
 - **Amended (S0-111, Thu 15 Oct 2026)** on a weekly trip or seat the sheet asks the scope: driver "Only Mon 12 Oct" / "Every Monday from now on"; passenger "Only Mon 12 Oct" / "Stop my weekly seat"; see S0-111 in the header.

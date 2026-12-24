@@ -45,7 +45,7 @@ This is the page STI's security team configures its WAF from. Its one-page summa
 
 The design also names `media-upload` (the photo) and `wallet-webhook` (the wallet partner, extra X6, production only). Neither function exists on `main`: **NOT BUILT**. The sheet keeps their rows so STI can plan, and says so.
 
-**Other names.** `tiles.*`: `GET` and `HEAD` with `Range` (206 answers) for `.pmtiles`, plus `.pbf`, `.json` and `.png` files, and Caddy answers with `Access-Control-Allow-Origin: *`. The map files arrive with B14a (chapter 15), so the folder is empty today. `console.*` and `www.*`: `GET` and `HEAD` of static files; the console's content security policy forbids injected scripts (chapter 07).
+**Other names.** `tiles.*`: `GET` and `HEAD` with `Range` (206 answers) for `.pmtiles`, plus `.pbf`, `.json` and `.png` files, and Caddy answers with `Access-Control-Allow-Origin: *`. On staging the map files arrive through the `map-data` workflow (chapters 07 and 15). It does not send to a production host: there the folder stays empty until the host's owner sends the files by hand with `mapdata tiles` (chapter 07). `console.*` and `www.*`: `GET` and `HEAD` of static files; the console's content security policy forbids injected scripts (chapter 07).
 
 **Content types.** `application/json` for every RPC and function call. The photo (extra X1, not built) is `multipart/form-data` **with a filename**, one `image/jpeg` part: never a raw `image/*` body, which the Core Rule Set blocks at paranoia level 1 (rule 920420).
 
