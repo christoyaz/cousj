@@ -243,10 +243,10 @@ export const DB_SETTINGS: ReadonlyArray<readonly [name: string, value: string, w
 ];
 /**
  * The Auth service's log level (01 §12, 08 §19): at `info` GoTrue writes its sign-in events to the container log, and
- * those lines name the member. The override must set it to a plain `warn` or `error`.
+ * those lines name the member. The override must set it to a plain `error`: at `warn` a refused sign-in's 4xx line still names the member.
  */
 const AUTH_SERVICE = 'auth';
-const AUTH_LOG_LEVELS = ['warn', 'error'];
+const AUTH_LOG_LEVELS = ['error'];
 
 /** Set on the command line only to this value (the image's postgresql.conf already has it). */
 const DB_LOG_STATEMENT = 'ddl';
@@ -553,7 +553,7 @@ export function checkStack(
       name === AUTH_SERVICE &&
       !AUTH_LOG_LEVELS.includes(ours.envValues?.['GOTRUE_LOG_LEVEL'] ?? '')
     ) {
-      findings.push(`${name}: GOTRUE_LOG_LEVEL is not warn or error (01 §12, 08 §19)`);
+      findings.push(`${name}: GOTRUE_LOG_LEVEL is not error (01 §12, 08 §19)`);
     }
     if (name === AUTH_SERVICE && (up?.entrypoint === true || ours.entrypoint)) {
       findings.push(`${name}: an entrypoint on Auth could set its log level (01 §12, 08 §19)`);

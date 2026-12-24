@@ -238,7 +238,7 @@ services:
     expect(checkStack(upstream, good, lock, dockerfiles)).toEqual([]);
   });
 
-  it('keeps the log level of Auth at warn or error (01 §12, 08 §19)', () => {
+  it('keeps the log level of Auth at error (01 §12, 08 §19)', () => {
     const auth = (environment: string): Map<string, Service> =>
       services(`
 services:
@@ -249,13 +249,14 @@ services:
 `);
     const run = (ours: Map<string, Service>): string[] =>
       checkStack(upstream, new Map([...good, ...ours]), lock, dockerfiles);
-    const refused = 'auth: GOTRUE_LOG_LEVEL is not warn or error (01 §12, 08 §19)';
-    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: warn }'))).toEqual([]);
+    const refused = 'auth: GOTRUE_LOG_LEVEL is not error (01 §12, 08 §19)';
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: error }'))).toEqual([]);
     expect(run(auth("environment: ['GOTRUE_LOG_LEVEL=error']"))).toEqual([]);
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: warn }'))).toEqual([refused]);
     expect(run(auth('environment: { GOTRUE_LOG_LEVEL: info }'))).toEqual([refused]);
     expect(run(auth('environment: { GOTRUE_LOG_LEVEL: debug }'))).toEqual([refused]);
     expect(run(auth('environment: { OTHER: x }'))).toEqual([refused]);
-    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: ${LEVEL:-warn} }'))).toEqual([refused]);
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: ${LEVEL:-error} }'))).toEqual([refused]);
   });
 
   it('does not take a level Compose would drop or replace for the one it sees (Auth log level, round 2)', () => {
@@ -269,24 +270,24 @@ services:
 `);
     const run = (ours: Map<string, Service>): string[] =>
       checkStack(upstream, new Map([...good, ...ours]), lock, dockerfiles);
-    const refused = 'auth: GOTRUE_LOG_LEVEL is not warn or error (01 §12, 08 §19)';
+    const refused = 'auth: GOTRUE_LOG_LEVEL is not error (01 §12, 08 §19)';
     // A tag on the value or on the map: Compose removes or replaces it.
-    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: !reset warn }'))).toEqual([refused]);
-    expect(run(auth('environment: !reset { GOTRUE_LOG_LEVEL: warn }'))).toEqual([refused]);
-    expect(run(auth('environment: !override { GOTRUE_LOG_LEVEL: warn }'))).toEqual([refused]);
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: !reset error }'))).toEqual([refused]);
+    expect(run(auth('environment: !reset { GOTRUE_LOG_LEVEL: error }'))).toEqual([refused]);
+    expect(run(auth('environment: !override { GOTRUE_LOG_LEVEL: error }'))).toEqual([refused]);
     // The same name twice in a list: the last one wins, and a last one with no plain value is not warn.
     expect(
-      run(auth("environment: ['GOTRUE_LOG_LEVEL=warn', 'GOTRUE_LOG_LEVEL=${LEVEL:-info}']")),
+      run(auth("environment: ['GOTRUE_LOG_LEVEL=error', 'GOTRUE_LOG_LEVEL=${LEVEL:-info}']")),
     ).toEqual([refused]);
-    expect(run(auth("environment: ['GOTRUE_LOG_LEVEL=warn', 'GOTRUE_LOG_LEVEL']"))).toEqual([
+    expect(run(auth("environment: ['GOTRUE_LOG_LEVEL=error', 'GOTRUE_LOG_LEVEL']"))).toEqual([
       refused,
     ]);
-    expect(run(auth("environment: ['GOTRUE_LOG_LEVEL=info', 'GOTRUE_LOG_LEVEL=warn']"))).toEqual(
+    expect(run(auth("environment: ['GOTRUE_LOG_LEVEL=info', 'GOTRUE_LOG_LEVEL=error']"))).toEqual(
       [],
     );
     // A command or an entrypoint could set the level itself before Auth starts.
     expect(
-      run(auth('environment: { GOTRUE_LOG_LEVEL: warn }\n    entrypoint: [sh, -c, "exec auth"]')),
+      run(auth('environment: { GOTRUE_LOG_LEVEL: error }\n    entrypoint: [sh, -c, "exec auth"]')),
     ).toEqual(['auth: an entrypoint on Auth could set its log level (01 §12, 08 §19)']);
   });
 
@@ -766,9 +767,9 @@ describe('the repository stack (B16a)', () => {
     ]);
   });
 
-  it('sets Auth to log at warn on the staging stack (01 §12)', () => {
+  it('sets Auth to log at error on the staging stack (01 §12)', () => {
     const auth = services(read(OVERRIDE)).get('auth');
-    expect(auth?.envValues?.['GOTRUE_LOG_LEVEL']).toBe('warn');
+    expect(auth?.envValues?.['GOTRUE_LOG_LEVEL']).toBe('error');
   });
 
   it('gives idp-dev to Keycloak alone and keeps Studio and Supavisor out of core', () => {
