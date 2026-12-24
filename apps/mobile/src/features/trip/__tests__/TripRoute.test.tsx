@@ -919,6 +919,25 @@ describe('TripRoute (M26 wired)', () => {
       ]);
     });
 
+    it('reads the trip again when the removal is refused with invalid_state (05 §4.4)', async () => {
+      mockRespond = byName({
+        get_trip: () => ok(withSeat),
+        get_cancel_terms: () => ok(terms),
+        remove_passenger: () => raised('invalid_state', 409, { state: 'cancelled' }),
+      });
+      await renderWithI18n(<TripRoute />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Remove Léa Azar' }));
+      await fireEvent.press(await screen.findByRole('button', { name: /^Remove passenger: / }));
+      await waitFor(() =>
+        expect(mockCalls.map((c) => c.name)).toEqual([
+          'get_trip',
+          'get_cancel_terms',
+          'remove_passenger',
+          'get_trip',
+        ]),
+      );
+    });
+
     it('says what it is checking while the terms come', async () => {
       mockRespond = (call) =>
         call.name === 'get_cancel_terms'
