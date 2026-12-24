@@ -1,8 +1,8 @@
 // M23, the results, wired (05 M23, S0-94; B30): what the `(app)/find/results` route shows. It reads the search M22
 // asked (the find session) once, through useSearchTrips: one search_trips call, read again only by Try again
 // (05 §10). The rows stay in the server's order; each is kept in the find session, so the trip (M26) and its
-// driver's card (M35) open from the row by the trip id. The window shown is the server's time fit, the asked time
-// ± 30 min (03 §4.4). With no search (the app restarted on this page) it goes back to M22. The map behind the
+// driver's card (M35) open from the row by the trip id. The window shown is the server's time fit (03 §4.4), read
+// with get_search_time_window (04 §2.5). With no search (the app restarted on this page) it goes back to M22. The map behind the
 // three-height sheet is built (B14b, B27). Post my request (M24, B32) opens from the bar, also with no match: one
 // create_passenger_request, then the sheet closes and "Request posted" shows over this page; a refusal stays in the sheet.
 import type { SearchTrip } from '@cousj/api-client';
@@ -16,7 +16,7 @@ import { searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, ModalSheet } from '../../../ui';
 import { beirutInstant } from '../../publish';
-import { useSearchTrips } from '../search-queries';
+import { useSearchTrips, useSearchWindowMin } from '../search-queries';
 import { usePostRequest } from '../usePostRequest';
 import { currentSearch, rememberResults, type FindSearch } from '../session';
 import { FindTopBar } from '../components/FindTopBar';
@@ -30,8 +30,8 @@ import {
 
 const REF = 'M23';
 const REF_POST = 'M24';
-/** 03 §4.4: the time fit, ± 30 min around the asked time. */
-const FIT_MS = 30 * 60 * 1000;
+/** 03 §4.4: the time fit's default, ± 30 min around the asked time, until the server's is read. */
+const DEFAULT_FIT_MIN = 30;
 
 export function ResultsRoute() {
   // The search this page shows: the one asked when it opened, kept while it is open.
@@ -41,6 +41,8 @@ export function ResultsRoute() {
 }
 
 function Results({ search }: { search: FindSearch }) {
+  const [attempt, setAttempt] = useState(0);
+  const fitMs = (useSearchWindowMin(attempt) ?? DEFAULT_FIT_MIN) * 60_000;
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -108,15 +110,18 @@ function Results({ search }: { search: FindSearch }) {
         campus={search.campus}
         direction={search.query.direction}
         timeWindow={{
-          from: new Date(asked.getTime() - FIT_MS),
-          to: new Date(asked.getTime() + FIT_MS),
+          from: new Date(asked.getTime() - fitMs),
+          to: new Date(asked.getTime() + fitMs),
         }}
         state={state}
         onOpenTrip={(tripId) => router.push({ pathname: '/trip/[tripId]', params: { tripId } })}
         onOpenDriver={(tripId) =>
           router.push({ pathname: '/trip/[tripId]', params: { tripId, show: 'driver' } })
         }
-        onRetry={retry}
+        onRetry={() => {
+          setAttempt((count) => count + 1);
+          retry();
+        }}
         onHelp={() => router.push('/help')}
         onSheetHeight={setSheetHeight}
         onPostRequest={() => {
