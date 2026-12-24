@@ -5,6 +5,7 @@ import {
   type ArrivalEvent,
   type ArrivalTarget,
 } from '../arrival-detector';
+import { reportGeofenceArrival } from '@cousj/api-client';
 import type { Fix } from '../live-position';
 
 const CAMPUS = { latitude: 33.9, longitude: 35.5 };
