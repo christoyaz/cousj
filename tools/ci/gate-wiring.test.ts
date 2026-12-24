@@ -2345,7 +2345,13 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
     expect(steps[seeded]?.run).toBe(
       'pnpm demo:reset --target local\npnpm e2e:console -- --config playwright.stack.config.ts\n',
     );
+    // Pinned whole: a stray variable (BASH_ENV, CONSOLE_E2E_URL) can silence the step.
+    expect(steps[seeded]?.env).toEqual({
+      KEYCLOAK_ISSUER_URL: 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev',
+      GOTRUE_CALLBACK_URL: 'http://api.127.0.0.1.sslip.io:54321/auth/v1/callback',
+    });
     expect(steps[seeded]).not.toHaveProperty('if');
+    expect(steps[seeded]).not.toHaveProperty('shell');
     expect(steps[seeded]).not.toHaveProperty('continue-on-error');
   });
 
