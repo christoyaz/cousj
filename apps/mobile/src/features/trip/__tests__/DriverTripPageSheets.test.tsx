@@ -3,6 +3,7 @@
 // `visible` would turn it into the whole-trip sheet for the length of the slide-out).
 import type { DriverTrip } from '@cousj/api-client';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { DriverTripPage } from '../screens/DriverTripPage';
 
@@ -90,6 +91,21 @@ describe('DriverTripPage sheets', () => {
     expect(labels()).toEqual(['false|trip', 'true|Léa Azar']);
     await fireEvent(screen.getAllByTestId('sheet')[1] as never, 'pointerDown');
     expect(labels()).toEqual(['false|trip', 'false|Léa Azar']);
+  });
+
+  it('keeps a tall sheet below the floating Back button', async () => {
+    await renderWithI18n(
+      <DriverTripPage
+        trip={trip}
+        now={new Date('2026-12-16T04:00:00Z')}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+      />,
+    );
+    // The test window is 320 x 640 with no insets; the round Back is 48 dp high, so the sheet may not pass 640 - 48.
+    const style = StyleSheet.flatten(screen.getByTestId('trip.driver.page.sheet').props.style);
+    expect(style.maxHeight).toBeLessThanOrEqual(640 - 48);
+    expect(style.maxHeight).toBeGreaterThan(300);
   });
 
   it('opens the riders person card from their row', async () => {
