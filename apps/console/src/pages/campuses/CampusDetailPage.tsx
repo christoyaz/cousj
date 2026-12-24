@@ -26,6 +26,7 @@ import { CampusForm } from './CampusForm';
 import { CampusTabs } from './CampusTabs';
 import { GatesPanel } from './GatesPanel';
 import { campusChanges, checkDraft, draftOf, emptyDraft, movedMetres } from './draft';
+import { unanswered } from './lost';
 
 const CALL_LIMIT_MS = 20_000;
 const MOVE_LIMIT_M = 500;
@@ -135,15 +136,15 @@ function CampusEditor({
   const [reference, setReference] = useState(() => crypto.randomUUID().slice(0, 8));
   const inFlight = useRef(false);
   const ids = useId();
-  // The campuses there were before the first try to create one.
-  const before = useRef<Set<string> | null>(null);
-
-  // A new campus carries no request id, so an answer that never came is settled by reading: a campus of this code
-  // and name that was not there before the first try is the one we sent.
-  const madeIn = (rows: CampusRow[], fields: CampusFields) =>
+  // A new campus sent with no answer: its code, and the campuses there were before it.
+  const unsettled = useRef<{ code: unknown; known: Set<string> } | null>(null);
+  const readCampuses = async () =>
+    unwrap(await adminListCampuses(client, AbortSignal.timeout(CALL_LIMIT_MS)));
+  const twinIn = (rows: CampusRow[]) =>
     rows.find(
-      (row) => !before.current?.has(row.id) && row.code === fields.code && row.name === fields.name,
+      (row) => !unsettled.current?.known.has(row.id) && row.code === unsettled.current?.code,
     );
+  const holdsTheForm = (row: CampusRow) => Object.keys(campusChanges(row, draft)).length === 0;
 
   const startFrom = (row: CampusRow) => {
     setBase(row);
@@ -154,13 +155,20 @@ function CampusEditor({
     onMutate: ({ result }: { fields: CampusFields; result: ReasonResult }) =>
       setReference(result.clientRequestId.slice(0, 8)),
     mutationFn: async ({ fields, result }: { fields: CampusFields; result: ReasonResult }) => {
-      if (base === null && before.current !== null) {
-        const rows = await adminListCampuses(client, AbortSignal.timeout(CALL_LIMIT_MS));
-        const made = madeIn(unwrap(rows), fields);
-        if (made !== undefined) return made;
-      } else if (base === null) {
-        const rows = queryClient.getQueryData<CampusRow[]>(['campuses']);
-        if (rows !== undefined) before.current = new Set(rows.map((row) => row.id));
+      let known = new Set<string>();
+      if (base === null) {
+        if (unsettled.current !== null) {
+          const twin = twinIn(await readCampuses());
+          if (twin !== undefined) {
+            unsettled.current = null;
+            if (holdsTheForm(twin)) return twin;
+            throw new SaveFailed('maybe_saved', {});
+          }
+        }
+        const rows =
+          queryClient.getQueryData<CampusRow[]>(['campuses']) ??
+          (await readCampuses().catch(() => []));
+        known = new Set(rows.map((row) => row.id));
       }
       const answer = await adminUpsertCampus(
         client,
@@ -171,7 +179,12 @@ function CampusEditor({
         },
         AbortSignal.timeout(CALL_LIMIT_MS),
       );
-      if (answer.error !== null) throw new SaveFailed(answer.error.code, answer.error.params);
+      if (answer.error !== null) {
+        if (base === null && unanswered(answer.error.code)) {
+          unsettled.current = { code: fields.code, known };
+        }
+        throw new SaveFailed(answer.error.code, answer.error.params);
+      }
       return answer.data;
     },
     onSuccess: async (saved: CampusRecord) => {
@@ -191,15 +204,16 @@ function CampusEditor({
       if (base === null) await navigate(`/campuses/${row.id}`);
       else startFrom(row);
     },
-    onError: async (error, { fields }) => {
-      if (base === null && before.current !== null) {
+    onError: async (error) => {
+      if (base === null && unsettled.current !== null) {
         try {
           await queryClient.refetchQueries({ queryKey: ['campuses'] }, { throwOnError: true });
         } catch {
           return; // the next try reads before it sends
         }
-        const made = madeIn(queryClient.getQueryData<CampusRow[]>(['campuses']) ?? [], fields);
-        if (made === undefined) return;
+        const made = twinIn(queryClient.getQueryData<CampusRow[]>(['campuses']) ?? []);
+        if (made === undefined || !holdsTheForm(made)) return;
+        unsettled.current = null;
         setAction(null);
         onNotice('saved', made.id);
         await navigate(`/campuses/${made.id}`);
@@ -263,7 +277,11 @@ function CampusEditor({
     const count = (key: string) =>
       typeof failed?.params[key] === 'number' ? failed.params[key] : 0;
     refusal =
-      failed?.code === 'campus_in_use' ? (
+      failed?.code === 'maybe_saved' ? (
+        <p role="alert" className="text-destructive">
+          {t('console.campuses.maybeSaved')}
+        </p>
+      ) : failed?.code === 'campus_in_use' ? (
         <p role="alert" className="text-destructive">
           {t('console.campuses.inUse', {
             trips: count('trips'),

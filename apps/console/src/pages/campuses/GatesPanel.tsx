@@ -21,6 +21,7 @@ import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
 import { checkGate, DISTRICTS, emptyGate, gateChanges, gateOf, type GateDraft } from './gate-draft';
+import { unanswered } from './lost';
 
 const CALL_LIMIT_MS = 20_000;
 
@@ -47,8 +48,9 @@ export function GatesPanel({ campusId }: { campusId: string }) {
   const [notice, setNotice] = useState<
     'saved' | 'conflict' | 'alreadyOpen' | 'alreadyClosed' | null
   >(null);
-  // The gates there were before the first try to add one.
-  const before = useRef<Set<string> | null>(null);
+  // A new gate sent with no answer: its name, and the gates there were before it. Kept across forms, since a new
+  // gate carries no request id and only reading the list can settle it.
+  const unsettled = useRef<{ name: unknown; known: Set<string> } | null>(null);
   const inFlight = useRef(false);
   const queryKey = ['places', campusId];
   const query = useQuery({
@@ -59,29 +61,38 @@ export function GatesPanel({ campusId }: { campusId: string }) {
 
   // A new gate carries no request id, so an answer that never came is settled by reading: a gate of this name and
   // locality that was not there before the first try is the one we sent.
-  const madeIn = (rows: PlaceRow[], fields: PlaceFields) =>
-    rows.find(
-      (row) =>
-        !before.current?.has(row.id) &&
-        row.name === fields.name &&
-        row.locality === fields.locality,
+  const readGates = async () =>
+    unwrap(
+      await adminListPlaces(
+        client,
+        { campusId, kind: 'campus_gate' },
+        AbortSignal.timeout(CALL_LIMIT_MS),
+      ),
     );
+  const twinIn = (rows: PlaceRow[]) =>
+    rows.find(
+      (row) => !unsettled.current?.known.has(row.id) && row.name === unsettled.current?.name,
+    );
+  const holdsTheForm = (row: PlaceRow) =>
+    editing !== null && Object.keys(gateChanges(campusId, row, editing.draft)).length === 0;
 
   const save = useMutation({
     onMutate: ({ result }: { target: Action; result: ReasonResult }) =>
       setReference(result.clientRequestId.slice(0, 8)),
     mutationFn: async ({ target, result }: { target: Action; result: ReasonResult }) => {
       const added = target.kind === 'save' && editing?.gate == null ? target.fields : null;
-      if (added !== null && before.current !== null) {
-        const rows = await adminListPlaces(
-          client,
-          { campusId, kind: 'campus_gate' },
-          AbortSignal.timeout(CALL_LIMIT_MS),
-        );
-        const made = madeIn(unwrap(rows), added);
-        if (made !== undefined) return made;
-      } else if (added !== null && query.data !== undefined) {
-        before.current = new Set(query.data.map((row) => row.id));
+      let known = new Set<string>();
+      if (added !== null) {
+        if (unsettled.current !== null) {
+          const twin = twinIn(await readGates());
+          unsettled.current = null;
+          if (twin !== undefined && holdsTheForm(twin)) return twin;
+          // Said once: saving again after this adds a second gate on purpose.
+          if (twin !== undefined) throw new SaveFailed('maybe_saved');
+        }
+        // Never read and still unreadable: any gate of this name then counts as possibly ours.
+        const rows = query.data ?? (await readGates().catch(() => []));
+        known = new Set(rows.map((row) => row.id));
       }
       const signal = AbortSignal.timeout(CALL_LIMIT_MS);
       const answer =
@@ -100,7 +111,12 @@ export function GatesPanel({ campusId }: { campusId: string }) {
               { placeId: target.gate.id, active: !target.gate.active, reason: result.reason },
               signal,
             );
-      if (answer.error !== null) throw new SaveFailed(answer.error.code);
+      if (answer.error !== null) {
+        if (added !== null && unanswered(answer.error.code)) {
+          unsettled.current = { name: added.name, known };
+        }
+        throw new SaveFailed(answer.error.code);
+      }
       return answer.data;
     },
     onSuccess: async (row, { target }) => {
@@ -136,7 +152,9 @@ export function GatesPanel({ campusId }: { campusId: string }) {
       await queryClient.invalidateQueries({ queryKey });
       const rows = queryClient.getQueryData<PlaceRow[]>(queryKey) ?? [];
       if (target.kind === 'save') {
-        if (before.current === null || madeIn(rows, target.fields) === undefined) return;
+        const twin = unsettled.current === null ? undefined : twinIn(rows);
+        if (twin === undefined || !holdsTheForm(twin)) return;
+        unsettled.current = null;
         setAction(null);
         setEditing(null);
         setNotice('saved');
@@ -147,7 +165,12 @@ export function GatesPanel({ campusId }: { campusId: string }) {
       const latest = rows.find((row) => row.id === target.gate.id);
       if (latest !== undefined && latest.active !== target.gate.active) {
         setAction(null);
+        // As after our own answered close or open: an edit of this gate follows its new version.
+        if (editing?.gate?.id === latest.id && sameFields(editing.gate, latest)) {
+          setEditing({ ...editing, gate: latest });
+        }
         setNotice(latest.active ? 'alreadyOpen' : 'alreadyClosed');
+        void queryClient.invalidateQueries({ queryKey: ['campuses'] });
       }
     },
   });
@@ -179,7 +202,6 @@ export function GatesPanel({ campusId }: { campusId: string }) {
   };
   const edit = (next: Editing | null) => {
     setNotice(null);
-    before.current = null;
     setEditing(next);
   };
   const confirm = (result: ReasonResult) => {
@@ -297,7 +319,11 @@ export function GatesPanel({ campusId }: { campusId: string }) {
         consequence={
           <div className="grid gap-1">
             {action?.kind === 'active' ? <p>{action.gate.name}</p> : null}
-            {save.error === null ? null : (
+            {save.error === null ? null : save.error.message === 'maybe_saved' ? (
+              <p role="alert" className="text-destructive">
+                {t('console.campuses.gates.maybeSaved')}
+              </p>
+            ) : (
               <ErrorMessage
                 code={save.error instanceof SaveFailed ? save.error.message : 'unknown'}
                 reference={reference}
