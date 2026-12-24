@@ -103,7 +103,7 @@ export function ConversationRow({
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
               <AppText
                 role="cardTitle"
-                numberOfLines={1}
+                numberOfLines={2}
                 testID={`${testID}-name`}
                 style={{ flexShrink: 1, color: readOnly ? muted : ink }}
               >
