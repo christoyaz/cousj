@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(20);
+select plan(23);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -53,7 +53,6 @@ end;
 $$;
 
 
--- Runs a statement as a persona: {"ok": result} or {state, message, detail}; rolled back.
 -- T1 (U-DRV to CST, tomorrow 07:30) becomes an occurrence of S1, which runs every day so that any weekday fits.
 update public.trip_series set weekdays = '{1,2,3,4,5,6,7}' where id = 'a2900000-0000-4000-8000-000000000001';
 update public.trips set series_id = 'a2900000-0000-4000-8000-000000000001' where id = 'a2800000-0000-4000-8000-000000000001';
@@ -133,10 +132,29 @@ rollback to savepoint trip_detached;
 savepoint moved_day;
 update public.ride_requests set weekly_weekday = (weekly_weekday % 7 + 1)::smallint where id = 'a3100000-0000-4000-8000-000000000001';
 select is((select pg_temp.acc() ->> 'message'), 'invalid_state', 'a weekly request whose occurrence is on another day than asked cannot be accepted');
+select is((select r.status::text from public.ride_requests as r where r.id = 'a3100000-0000-4000-8000-000000000001'), 'pending',
+  'and the refused request stays pending');
 rollback to savepoint moved_day;
-select is((select r.weekly_weekday from public.ride_requests as r where r.id = 'a3100000-0000-4000-8000-000000000001')::int,
-  extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::int,
-  'the request keeps the weekday it asked for');
+-- The weekday is the Beirut date's, not UTC's and not the 0-based day: a Sunday at 00:30 in Beirut is still Saturday in UTC.
+savepoint sunday_night;
+update public.trips set latest_arrival_at = latest_arrival_at + (timestamptz '2027-01-02 22:30:00+00' - departure_at),
+  planned_arrival_at = planned_arrival_at + (timestamptz '2027-01-02 22:30:00+00' - departure_at),
+  window_end_at = window_end_at + (timestamptz '2027-01-02 22:30:00+00' - departure_at),
+  departure_at = timestamptz '2027-01-02 22:30:00+00'
+where id = 'a2800000-0000-4000-8000-000000000001';
+update public.ride_requests set weekly_weekday = 7 where id = 'a3100000-0000-4000-8000-000000000001';
+select is((select pg_temp.acc($p$select to_jsonb((select min(sb.weekday) from public.series_bookings as sb
+  where sb.passenger_id = pg_temp.uid('U-REQ')))$p$) #>> '{probe}'), '7', 'a Sunday 00:30 in Beirut makes a seat on weekday 7');
+rollback to savepoint sunday_night;
+-- The column's own check: a weekday only on a weekly request, and only 1 to 7.
+savepoint weekday_check;
+select throws_ok($q$update public.ride_requests set scope = 'occurrence', weekly_weekday = 3 where id = 'a3100000-0000-4000-8000-000000000001'$q$,
+  '23514', null, 'a weekday on an occurrence request is refused by the check');
+rollback to savepoint weekday_check;
+savepoint weekday_check_8;
+select throws_ok($q$update public.ride_requests set weekly_weekday = 8 where id = 'a3100000-0000-4000-8000-000000000001'$q$,
+  '23514', null, 'a weekday of 8 is refused by the check');
+rollback to savepoint weekday_check_8;
 -- The accept holds the series row FOR NO KEY UPDATE (not FOR UPDATE) when the standing seat is written (03 §1.8).
 savepoint lock_mode;
 create extension pgrowlocks with schema extensions;
