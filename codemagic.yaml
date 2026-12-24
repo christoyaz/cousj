@@ -33,19 +33,39 @@ workflows:
       - name: Assert Xcode 26.6 (ADR 0003)
         script: node tools/ci/ios-sim-run.ts --check-xcode 26.6
       # The app refuses to start on a missing or wrong value (lib/env.ts), which would show only after the
-      # whole build. No value is printed; a secret key is refused before it can be built into the app.
+      # whole build. These are its rules again. No value is printed; a secret key is never built into the app.
       - name: Check the values of the ios_lane group
         script: |
           : "${EXPO_PUBLIC_SUPABASE_URL:?not set: add it to the variable group ios_lane in Codemagic}"
           : "${EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?not set: add it to the variable group ios_lane in Codemagic}"
+          wrong() { echo "ios_lane: $1. Correct it in the variable group ios_lane in Codemagic." >&2; exit 1; }
           case "$EXPO_PUBLIC_SUPABASE_URL" in
-            https://*) ;;
-            *) echo "ios_lane: EXPO_PUBLIC_SUPABASE_URL must start with https://" >&2; exit 1 ;;
+            *[[:space:]]* | *@*) wrong 'EXPO_PUBLIC_SUPABASE_URL must hold no space and no user name' ;;
+            https://[!/?#]*) ;;
+            *) wrong 'EXPO_PUBLIC_SUPABASE_URL must be an https address with a host' ;;
           esac
           case "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" in
             sb_publishable_?*) ;;
-            *) echo "ios_lane: EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be the publishable key (sb_publishable_...)" >&2; exit 1 ;;
+            *) wrong 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be the publishable key, never a secret one' ;;
           esac
+          case "${EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY#sb_publishable_}" in
+            *[!A-Za-z0-9_-]*) wrong 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY holds a character no key has' ;;
+          esac
+          case "${EXPO_PUBLIC_IDP_END_SESSION_URL:-}" in
+            '') ;;
+            *[[:space:]]* | *@* | *\?*) wrong 'EXPO_PUBLIC_IDP_END_SESSION_URL must hold no space, user name or ?' ;;
+            https://[!/#]*) ;;
+            *) wrong 'EXPO_PUBLIC_IDP_END_SESSION_URL must be an https address with a host' ;;
+          esac
+      # With a server that refuses or does not answer, the app shows "We can't reach CoUSJ" and the first flow
+      # fails after the whole build: asked here first (the question infra/scripts/smoke.sh asks).
+      - name: Check that staging answers with these values
+        script: |
+          curl -fs --max-time 20 -o /dev/null -X POST "$EXPO_PUBLIC_SUPABASE_URL/rest/v1/rpc/get_public_config" \
+            -H "apikey: $EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" -H 'content-type: application/json' -d '{}' || {
+            echo "ios_lane: the server did not answer with these values. Check both in the variable group ios_lane, and that staging is up." >&2
+            exit 1
+          }
       - name: Install
         script: corepack enable && pnpm install --frozen-lockfile
       - name: Prebuild the e2e profile
