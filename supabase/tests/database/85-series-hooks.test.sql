@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(15);
+select plan(18);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -162,6 +162,16 @@ select is((select count(*) from public.notifications as n where n.user_id = pg_t
   0::bigint, 'and nobody is told again');
 rollback to savepoint already_ended;
 
+-- The driver's own RPCs (PR 734) move the status, so the trigger covers them.
+savepoint rpc_pause;
+select pg_temp.callk('U-DRV', format($f$select public.pause_trip_series(%L, null, false, null, null, false, null)$f$, 'a2900000-0000-4000-8000-000000000001'::uuid));
+select is(pg_temp.sb(), 'paused:-:false', 'pause_trip_series pauses the standing seat');
+rollback to savepoint rpc_pause;
+savepoint rpc_end;
+select pg_temp.callk('U-DRV', format($f$select public.end_trip_series(%L, false, null, null, false, null)$f$, 'a2900000-0000-4000-8000-000000000001'::uuid));
+select is(pg_temp.sb(), 'ended:series_ended:true', 'end_trip_series ends it and tells the passenger');
+rollback to savepoint rpc_end;
+
 -- A block between the pair (block_user, either side).
 savepoint block_by_passenger;
 select pg_temp.callk('U-ACC', format($f$select public.block_user(%L)$f$, pg_temp.uid('U-DRV')));
@@ -172,6 +182,8 @@ rollback to savepoint block_by_passenger;
 savepoint block_by_driver;
 select pg_temp.callk('U-DRV', format($f$select public.block_user(%L)$f$, pg_temp.uid('U-ACC')));
 select is(pg_temp.sb(), 'ended:blocked:true', 'a block by the driver ends it too');
+select is((select count(*) from public.notifications as n where n.type = 'series_booking.ended'), 0::bigint,
+  'and the blocked passenger is not told (that would show the block)');
 rollback to savepoint block_by_driver;
 savepoint block_paused;
 update public.series_bookings set status = 'paused' where id = 'a3700000-0000-4000-8000-000000000001';

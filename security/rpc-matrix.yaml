@@ -2364,6 +2364,8 @@ private:
     - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each
     - private.deletion_cancel_trip(uuid, timestamp with time zone) # TR-5 for a deletion: the trip, its seats and requests
     - private.create_series_booking(uuid, uuid) # B37 part 2, 03 SB-1: the standing seat an accepted weekly request makes
+    - private.end_standing_seat(uuid, text, timestamp with time zone, boolean) # B37 part 3a, 03 SB-4: ends one standing seat
+    - private.trip_series_standing_seats() # B37 part 3a, 03 SB-2..SB-4: the trigger that moves the standing seats with their series
     - private.deletion_effects(uuid, timestamp with time zone) # B43: what a scheduled deletion ends at once (trips, seats, requests, pins, series)
     - private.job_moderation_expiry(timestamp with time zone) # 03 §6 moderation-expiry
     - private.sanction_involved(uuid, uuid, timestamp with time zone) # 06 §5.3: a report filed or a trip shared with the target
