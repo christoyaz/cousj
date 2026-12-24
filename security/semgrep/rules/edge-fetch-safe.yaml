@@ -7,7 +7,7 @@ rules:
     languages: [typescript]
     severity: ERROR
     message: >-
-      An Edge Function calls no fetch of its own: use safeFetch from @cousj/net (design 08 §15.5).
+      An Edge Function calls no fetch of its own: use safeFetch from @cousj/net (design 08 §15.5). Declare a fetch seam's type in an interface.
     paths:
       include:
         - /supabase/functions/
@@ -15,17 +15,13 @@ rules:
         - '*.test.ts'
         # The project's own API client: refuses every other origin (project-fetch.test.ts).
         - /supabase/functions/_shared/project-fetch.ts
+    # Every way to name the global, called or handed on. A test seam's type goes in an interface (as the
+    # functions do): `typeof fetch` written elsewhere matches too.
     pattern-either:
-      - pattern: fetch(...)
-      # Taken as a value (`x ?? fetch`, a default, `{ fetch }`) it is the same raw fetch.
       - pattern: fetch
-      - pattern: $X ?? globalThis.fetch
-      - pattern: $X || globalThis.fetch
-      - pattern: function $G(..., $F = globalThis.fetch, ...) { ... }
-      - pattern: globalThis.fetch(...)
-      - pattern: globalThis["fetch"](...)
-      - pattern: self.fetch(...)
-      - pattern: window.fetch(...)
-      - pattern: const $F = fetch;
-      - pattern: const $F = globalThis.fetch;
+      - pattern: globalThis.fetch
+      - pattern: self.fetch
+      - pattern: window.fetch
+      - pattern: globalThis["fetch"]
+      - pattern: 'function $G({fetch: $F = fetch}) { ... }'
       - pattern: 'const {fetch: $F, ...} = globalThis;'

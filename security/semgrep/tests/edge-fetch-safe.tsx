@@ -4,6 +4,15 @@ declare const safeFetch: any;
 declare const deps: any;
 declare const url: string;
 
+// ok: edge-fetch-safe
+interface Seam {
+  fetch?: typeof fetch;
+}
+// ok: edge-fetch-safe
+interface GlobalSeam {
+  fetch?: typeof globalThis.fetch;
+}
+
 async function raw() {
   // ruleid: edge-fetch-safe
   await fetch(url);
@@ -30,7 +39,7 @@ function aliased() {
 }
 
 // Second review: fetch taken as a value is a raw fetch too.
-function passedOn(options: { fetch?: typeof fetch }) {
+function passedOn(options: Seam) {
   // ruleid: edge-fetch-safe
   const fetcher = options.fetch ?? fetch;
   // ruleid: edge-fetch-safe
@@ -53,7 +62,7 @@ function defaultedGlobal(send = globalThis.fetch) {
 }
 
 // Targeted check: globalThis.fetch, self.fetch and window.fetch are the same function in any position.
-function handedOn(o: { fetch?: typeof fetch }, c: boolean) {
+function handedOn(o: Seam, c: boolean) {
   // ruleid: edge-fetch-safe
   const held = { fetch: globalThis.fetch, ...o };
   // ruleid: edge-fetch-safe
@@ -75,7 +84,7 @@ function destructured({ fetch: send = fetch }) {
   return send(url);
 }
 
-async function safe(options: { fetch?: typeof fetch }) {
+async function safe(options: Seam) {
   // ok: edge-fetch-safe
   await safeFetch(url, { fetch: options.fetch });
   // ok: edge-fetch-safe
