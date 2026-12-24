@@ -263,6 +263,8 @@ export interface Step {
 }
 /** One simulator's share of a run: its device, a text size when not the device's own, and its flows in order. */
 export interface Pass {
+  /** Tells this simulator's files apart from another's of the same device. */
+  name?: string;
   device: string;
   contentSize?: string;
   steps: Step[];
@@ -276,13 +278,18 @@ const passenger = { PERSONA_USERNAME: 'maya.khoury' };
  * search looks for the trip published just before it, from the campus at the time the wheels show.
  */
 export const RUNS: Record<string, Pass[]> = {
+  // A simulator for each persona: staging keeps the browser session, and Keycloak refuses a second persona in it.
   'ios-ds12-actions': [
     {
+      name: 'driver',
+      device: 'iPhone 17',
+      steps: [{ flow: 'arrival/arrived-wrap-up.yaml' }, { flow: 'publish/ios-from-campus.yaml' }],
+    },
+    {
+      name: 'passenger',
       device: 'iPhone 17',
       steps: [
-        { flow: 'arrival/arrived-wrap-up.yaml' },
         { flow: 'arrival/arrived-wrap-up.yaml', env: { ...passenger, ARR_SIDE: 'passenger' } },
-        { flow: 'publish/ios-from-campus.yaml' },
         { flow: 'find/ios-from-campus.yaml', env: passenger },
         { flow: 'chat/quick-reply.yaml', env: passenger },
       ],
@@ -293,7 +300,7 @@ export const RUNS: Record<string, Pass[]> = {
       // About twice the default size: the design's 200 %.
       device: 'iPhone 17',
       contentSize: 'accessibility-large',
-      steps: [{ flow: 'a11y/font-scale-2.yaml' }],
+      steps: [{ flow: 'a11y/font-scale-2.yaml', env: { LARGE_TEXT: 'yes' } }],
     },
     { device: 'iPhone 17', steps: [{ flow: 'pins/no-permission-no-drag.yaml' }] },
     {
@@ -504,6 +511,7 @@ export async function runLane(options: RunOptions, sha: string, deps: Deps): Pro
             planDevices([pass.device], runtime).map((plan) => ({
               ...plan,
               steps: pass.steps,
+              ...(pass.name === undefined ? {} : { label: `${plan.label} ${pass.name}` }),
               ...(pass.contentSize === undefined
                 ? {}
                 : { contentSize: pass.contentSize, label: `${plan.label} large text` }),

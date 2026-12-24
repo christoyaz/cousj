@@ -37,6 +37,9 @@ tags:
         id: 'map-location-explainer'
     commands:
       - tapOn: 'Not now'
+# The picker jumps to the member's latest point once it has loaded: let it settle before the tap.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     point: '50%,30%'
 - retry:

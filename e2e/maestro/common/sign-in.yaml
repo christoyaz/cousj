@@ -21,6 +21,10 @@ appId: app.cousj.dev
       true: ${!!(typeof CLEAR_CHROME !== 'undefined' && CLEAR_CHROME == 'yes' || typeof MAESTRO_CLEAR_CHROME !== 'undefined' && MAESTRO_CLEAR_CHROME == 'yes')}
     commands:
       - clearState: com.android.chrome
+# Large text pushes the button below the fold; at the usual size this does nothing.
+- scrollUntilVisible:
+    element:
+      id: 'welcome.signIn'
 - tapOn:
     id: 'welcome.signIn'
 # A fresh emulator's Chrome asks about an account and notifications before it shows the page.
@@ -58,6 +62,7 @@ appId: app.cousj.dev
 - runFlow:
     when:
       platform: iOS
+      true: ${typeof LARGE_TEXT !== 'undefined' && LARGE_TEXT == 'yes'}
       visible: 'Done'
     commands:
       - tapOn: 'Done'
@@ -69,7 +74,7 @@ appId: app.cousj.dev
 # Back in the app: a first sign-in meets the charter (M06), a returning member goes straight on.
 - extendedWaitUntil:
     visible:
-      id: 'charter|home|home.howItWorks.gotIt'
+      id: 'charter|home|home.howItWorks|home.howItWorks.gotIt'
     timeout: 90000
 - runFlow:
     when:
@@ -88,7 +93,7 @@ appId: app.cousj.dev
 # faculty chip is taken by pattern; the campus chip by its name, CST by default).
 - extendedWaitUntil:
     visible:
-      id: 'about-you-screen|home|home.howItWorks.gotIt'
+      id: 'about-you-screen|home|home.howItWorks|home.howItWorks.gotIt'
     timeout: 60000
 - runFlow:
     when:
@@ -107,8 +112,17 @@ appId: app.cousj.dev
 # The first visit shows "How CoUSJ works" over Home, which hides Home's own nodes (HomeScreen) until it is dismissed.
 - extendedWaitUntil:
     visible:
-      id: 'home|home.howItWorks.gotIt'
+      id: 'home|home.howItWorks|home.howItWorks.gotIt'
     timeout: 60000
+# At large text "Got it" is below the fold of the sheet.
+- runFlow:
+    when:
+      visible:
+        id: 'home.howItWorks'
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'home.howItWorks.gotIt'
 - runFlow:
     when:
       visible:

@@ -109,7 +109,9 @@ describe('the DS-12 runs', () => {
     ]);
     if (options.mode !== 'run') throw new Error('not a run');
     expect(await runLane(options, 'abc1234', deps)).toBe(1);
-    expect(calls).toHaveLength(steps.length - (RUNS['ios-ds12-actions']?.[0]?.steps.length ?? 0));
+    expect(calls).toHaveLength(
+      (RUNS['ios-ds12-sizes'] ?? []).reduce((count, pass) => count + pass.steps.length, 0),
+    );
     const flow = (args: string[]): string => (args[3] ?? '').replaceAll('\\', '/');
     expect(flow(calls[0] ?? [])).toBe('flows/a11y/font-scale-2.yaml');
     expect(calls[0]).toContain('LARGE_TEXT=yes');

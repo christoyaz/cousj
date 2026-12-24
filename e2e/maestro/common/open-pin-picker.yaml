@@ -13,6 +13,10 @@ appId: app.cousj.dev
     visible:
       id: 'find.campus'
     timeout: 30000
+# At large text the campus's row is below the fold.
+- scrollUntilVisible:
+    element:
+      id: "find.campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
 - tapOn:
     id: "find.campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
 - extendedWaitUntil:

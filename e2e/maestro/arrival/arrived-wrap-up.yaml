@@ -85,6 +85,12 @@ tags:
       true: ${typeof ARR_SIDE !== 'undefined' && ARR_SIDE == 'passenger'}
     commands:
       - openLink: "cousj-dev://trip/${typeof TRIP_ID !== 'undefined' && TRIP_ID || 'd2300000-0000-4000-8000-000000000003'}/day"
+      # iOS asks before it opens a link; Android does not, so the step is skipped there.
+      - runFlow:
+          when:
+            visible: 'Open'
+          commands:
+            - tapOn: 'Open'
 # The wrap-up opens over the trip day for either side once the trip has arrived.
 - extendedWaitUntil:
     visible:

@@ -50,7 +50,7 @@ workflows:
         script: >-
           node tools/ci/ios-sim-run.ts --app apps/mobile/ios/build/Build/Products/Release-iphonesimulator
           --suite "$SUITE" --devices "iPhone 17,small" --record --junit out/junit.xml
-    artifacts: &ios_artifacts
+    artifacts:
       - out/ios/*.mp4
       - out/ios/*.png
       - out/ios/*.json
@@ -61,7 +61,8 @@ workflows:
   # member persona, never a staff one). It sets none of them here. A workflow of its own, so the About run above
   # needs no group; codemagic-trigger.ts picks it for the suite `ios-signed-in`. Before a run: reset the demo data.
   # The suites `ios-ds12-actions` and `ios-ds12-sizes` (the rest of DS-12) use it too: tools/ci/ios-sim-run.ts RUNS
-  # names their simulators and flows. Not run yet.
+  # names their simulators and flows. `ios-ds12-actions` films the arrival on the seed's trip of today, so reset the
+  # demo data about 20 minutes after starting it, not before. Not run yet.
   ios-sim-signed-in:
     name: iOS simulator lane, signed in
     instance_type: mac_mini_m2
@@ -95,4 +96,11 @@ workflows:
         script: >-
           node tools/ci/ios-sim-run.ts --app apps/mobile/ios/build/Build/Products/Release-iphonesimulator
           --suite "$SUITE" --variant staging --devices "iPhone 17" --record --junit out/junit.xml
-    artifacts: *ios_artifacts
+    # With the screenshots the flows take (written where the runner runs), for a person to read.
+    artifacts:
+      - out/ios/*.mp4
+      - out/ios/*.png
+      - out/ios/*.json
+      - out/junit-*.xml
+      - '*.png'
+      - apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app

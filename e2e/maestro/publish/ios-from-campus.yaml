@@ -1,7 +1,8 @@
 # pub-01 on iPhone (DS-12; B06): the driver offers tomorrow's trip FROM a campus, which asks for one time only. The iOS
 # wheels cannot be turned to a chosen time, so the flow takes the time they show (now, tomorrow); pub-01 itself sets
 # three times. Not covered here: the infeasible promise. The publish is refused outside the local time window and
-# within 30 minutes of the driver's own trip, so it needs a fresh demo reset and a daytime run.
+# within 30 minutes of the driver's own trip, so it needs a fresh demo reset, and a run that reaches it
+# between 08:30 and 16:30 or between 18:30 and 22:30 in Beirut (the seeded driver's own trips are around them).
 # UNVERIFIED: never run on a device.
 appId: app.cousj.dev
 tags:
@@ -44,6 +45,9 @@ tags:
         id: 'map-location-explainer'
     commands:
       - tapOn: 'Not now'
+# The picker jumps to the member's latest point once it has loaded: let it settle before the tap.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     point: '50%,30%'
 - retry:
