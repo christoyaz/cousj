@@ -12,12 +12,22 @@ const mockRouter = {
   replace: jest.fn(),
   push: jest.fn(),
 };
+// The tabs stay mounted: refocus() is the tab coming into view again.
+const mockFocused = new Set<() => unknown>();
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
     ...jest.requireActual<object>('expo-router'),
     useRouter: () => mockRouter,
-    useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+    useFocusEffect: (effect: () => (() => void) | undefined) =>
+      useEffect(() => {
+        mockFocused.add(effect);
+        const end = effect();
+        return () => {
+          mockFocused.delete(effect);
+          end?.();
+        };
+      }, [effect]),
     Redirect: ({ href }: { href: string }) => {
       mockRouter.replace(href);
       return null;
@@ -37,7 +47,9 @@ jest.mock('@cousj/api-client', () => ({
 }));
 
 const ok = <T,>(data: T) => Promise.resolve({ data, error: null });
-const failed = () => Promise.resolve({ data: null, error: { code: 'network', params: {} } });
+const failedWith = (code: string) => () =>
+  Promise.resolve({ data: null, error: { code, params: {} } });
+const failed = failedWith('network');
 const MINE = { rides: 3, onBoardM: 41_500, co2G: 7_300, litresMl: 3_100, moneyMinor: null };
 
 beforeEach(() => {
@@ -47,7 +59,18 @@ beforeEach(() => {
   mockWrite.mockImplementation((_client, answer) => ok(answer));
 });
 
-const settle = () => act(async () => Promise.resolve());
+// Long enough for the radio mark's animation to end inside act.
+const settle = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  });
+const refocus = async () => {
+  await act(async () => {
+    for (const effect of [...mockFocused]) effect();
+    await Promise.resolve();
+  });
+  await settle();
+};
 
 describe('ImpactRoute', () => {
   it('reads features.pricing, then the figures, under its own bar', async () => {
@@ -99,6 +122,36 @@ describe('ImpactRoute', () => {
     expect(screen.getByRole('radio', { name: 'Prefer not to say' })).toBeChecked();
     expect(screen.getByText('No connection. Check your network and try again.')).toBeOnTheScreen();
   });
+
+  it.each(['timeout', 'network', 'unknown'])(
+    'a save that ends in %s but was stored shows the stored answer',
+    async (code) => {
+      await renderWithI18n(<ImpactRoute />);
+      await settle();
+      mockWrite.mockImplementation(failedWith(code));
+      mockRead.mockImplementation(() => ok({ mine: MINE, counterfactual: 'drive_alone' }));
+      await fireEvent.press(screen.getByRole('radio', { name: 'I drive alone' }));
+      await settle();
+      expect(screen.getByRole('radio', { name: 'I drive alone' })).toBeChecked();
+      expect(screen.queryByText(/try again/iu)).toBeNull();
+    },
+  );
+
+  it('after a failed save that cannot be checked, the shown answer can be sent again', async () => {
+    await renderWithI18n(<ImpactRoute />);
+    await settle();
+    mockWrite.mockImplementationOnce(failed);
+    mockRead.mockImplementation(failed);
+    await fireEvent.press(screen.getByRole('radio', { name: 'I drive alone' }));
+    await settle();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Prefer not to say' }));
+    await settle();
+    expect(mockWrite).toHaveBeenLastCalledWith(
+      expect.anything(),
+      'not_answered',
+      expect.anything(),
+    );
+  });
 });
 
 describe('useImpactRow (Profile\'s "Your impact" row)', () => {
@@ -124,6 +177,17 @@ describe('useImpactRow (Profile\'s "Your impact" row)', () => {
     mockFlag.mockImplementation(flag);
     expect(await row()).toBeNull();
     expect(mockRead).not.toHaveBeenCalled();
+  });
+
+  it('reads an unreadable flag again when the tab comes into view, not before', async () => {
+    mockFlag.mockImplementation(failed);
+    const hook = await renderHook(() => useImpactRow());
+    await settle();
+    await settle();
+    expect(mockFlag).toHaveBeenCalledTimes(1);
+    mockFlag.mockImplementation(() => ok(true));
+    await refocus();
+    expect(hook.result.current).toEqual({ co2G: 7_300 });
   });
 
   it('is a row with nothing under it when the figures cannot be read', async () => {

@@ -46,6 +46,8 @@ export interface AppButtonProps {
    */
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  /** For a button that opens and closes something: whether it is open. */
+  expanded?: boolean;
   testID?: string;
 }
 
@@ -59,6 +61,7 @@ export function AppButton({
   loading = false,
   accessibilityLabel,
   accessibilityHint,
+  expanded,
   testID = 'app-button',
 }: AppButtonProps) {
   const theme = useAppTheme();
@@ -107,7 +110,11 @@ export function AppButton({
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel ?? label}
           accessibilityHint={accessibilityHint}
-          accessibilityState={{ disabled: inactive, busy: loading }}
+          accessibilityState={{
+            disabled: inactive,
+            busy: loading,
+            ...(expanded === undefined ? null : { expanded }),
+          }}
           style={[{ borderRadius: theme.radius.full }, content]}
           testID={testID}
         >

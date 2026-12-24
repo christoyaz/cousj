@@ -98,6 +98,34 @@ describe('ImpactScreen (M15b)', () => {
     expect(screen.getByText('No connection. Check your network and try again.')).toBeOnTheScreen();
   });
 
+  it('after a failed save the chosen answer can be sent again', async () => {
+    await renderWithI18n(<ImpactScreen {...props} saveError={{ code: 'timeout' }} />);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Prefer not to say' }));
+    expect(props.onAnswer).toHaveBeenCalledWith('not_answered');
+  });
+
+  it('the answers are one group, named by the question', async () => {
+    await renderWithI18n(<ImpactScreen {...props} />);
+    expect(
+      screen.getByLabelText('Without CoUSJ, how would you usually make this trip?'),
+    ).toHaveProp('accessibilityRole', 'radiogroup');
+  });
+
+  it('"How is this calculated?" says whether it is open', async () => {
+    await renderWithI18n(<ImpactScreen {...props} />);
+    const toggle = () => screen.getByRole('button', { name: 'How is this calculated?' });
+    expect(toggle().props.accessibilityState).toMatchObject({ expanded: false });
+    await fireEvent.press(toggle());
+    expect(toggle().props.accessibilityState).toMatchObject({ expanded: true });
+  });
+
+  it('the explanation says what is not counted and which end of the road is measured', async () => {
+    await renderWithI18n(<ImpactScreen {...props} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'How is this calculated?' }));
+    expect(screen.getByText(/Rides without a measured route are not counted\./u)).toBeOnTheScreen();
+    expect(screen.getByText(/between your pickup or drop-off point and campus/u)).toBeOnTheScreen();
+  });
+
   it('"How is this calculated?" opens the factors and their sources, and closes again', async () => {
     await renderWithI18n(<ImpactScreen {...props} />);
     const toggle = screen.getByRole('button', { name: 'How is this calculated?' });
