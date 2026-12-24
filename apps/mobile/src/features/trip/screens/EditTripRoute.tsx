@@ -15,7 +15,7 @@
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -78,6 +78,9 @@ function patchOf(trip: DriverTrip, form: Form): EditPatch {
 
 /** The refusals that mean the trip is not as the driver saw it (05 S-STALE): read it again. */
 const STALE = new Set(['version_conflict', 'route_changed', 'quote_expired', 'invalid_state']);
+
+/** The failures that say nothing of whether the server took the save (05 §4.4): the same save is sent again. */
+const LOST = new Set(['network', 'timeout', 'unknown']);
 
 /** What the "Save anyway?" sheet is told: the campus arrival after the promise it would stand against. */
 interface LateRisk {
@@ -175,6 +178,10 @@ export function EditTripRoute() {
   const [form, setForm] = useState<Form | null>(null);
   const [notice, setNotice] = useState<ErrorText | null>(null);
   const [late, setLate] = useState<LateRisk | null>(null);
+  // The save whose answer was lost (network, timeout): asked again unchanged, it is the same save, so the quote and
+  // the key are reused (05 §7.3 "retries reuse it"; the server's edit_seq check would otherwise answer the driver's
+  // own first save with "this trip changed").
+  const lost = useRef<{ asked: string; quoteId: string; ack: boolean } | null>(null);
 
   const trip =
     query.status === 'ready' &&
@@ -248,8 +255,9 @@ export function EditTripRoute() {
   };
 
   /** update_trip with what changed; a refusal is told, a stale trip is read again, an update goes back. */
-  const send = (quoteId: string | undefined, ackLateRisk: boolean) =>
-    save
+  const send = (quoteId: string | undefined, ackLateRisk: boolean) => {
+    const asked = JSON.stringify([trip.id, trip.editSeq, patch]);
+    return save
       .update({
         tripId: trip.id,
         expectedEditSeq: trip.editSeq,
@@ -259,6 +267,10 @@ export function EditTripRoute() {
       })
       .then((result) => {
         if (result === null) return;
+        lost.current =
+          !result.ok && quoteId !== undefined && LOST.has(result.error.code)
+            ? { asked, quoteId, ack: ackLateRisk }
+            : null;
         if (result.ok) {
           back();
           return;
@@ -266,12 +278,17 @@ export function EditTripRoute() {
         stale(result.error.code);
         setNotice(errorText(result.error, REF));
       });
+  };
 
   const onSave = () => {
     if (!changed) return;
     setNotice(null);
     if (!timeChanged) {
       void send(undefined, false);
+      return;
+    }
+    if (lost.current?.asked === JSON.stringify([trip.id, trip.editSeq, patch])) {
+      void send(lost.current.quoteId, lost.current.ack);
       return;
     }
     // A time moves the whole route: the server's quote of the departure (the one as it is for a promise alone).
