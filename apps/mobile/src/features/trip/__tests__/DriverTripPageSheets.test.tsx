@@ -5,6 +5,7 @@ import type { DriverTrip } from '@cousj/api-client';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet, type ViewStyle } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
+import * as ribbon from '../../../ui/RibbonFrame';
 import { DriverTripPage } from '../screens/DriverTripPage';
 
 jest.mock('../screens/DriverCancelSheet', () => {
@@ -108,6 +109,29 @@ describe('DriverTripPage sheets', () => {
     );
     expect(style.maxHeight).toBeLessThanOrEqual(640 - 48);
     expect(style.maxHeight).toBeGreaterThan(300);
+  });
+
+  it('bounds the sheet by the page under the environment ribbon too', async () => {
+    const height = async () => {
+      await renderWithI18n(
+        <DriverTripPage
+          trip={trip}
+          now={new Date('2026-12-16T04:00:00Z')}
+          onChanged={jest.fn()}
+          onClosed={jest.fn()}
+        />,
+      );
+      const style = StyleSheet.flatten(
+        screen.getByTestId('trip.driver.page.sheet').props.style as ViewStyle,
+      );
+      await screen.unmount();
+      return style.maxHeight as number;
+    };
+    const without = await height();
+    const offset = jest.spyOn(ribbon, 'useTopOffset').mockReturnValue(24);
+    const under = await height();
+    offset.mockRestore();
+    expect(under).toBe(without - 24);
   });
 
   it('opens the riders person card from their row', async () => {
