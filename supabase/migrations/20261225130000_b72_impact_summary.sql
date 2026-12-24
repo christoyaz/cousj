@@ -27,9 +27,10 @@ $$;
 revoke all on function private.semester_start(date) from public, anon, authenticated, service_role;
 
 -- The published days (the student, 24 Dec 2026: "the small table with only a semester and a day, no member"). A live sum would
--- give one ride away: read it, let one trip complete, read it again. So the totals move in steps. A member who drove or held a
--- seat on a trip of a step reads that trip's stops and leg distances (trip_stops_select) and can take its rides off the step, so
--- a step closes only once, for each such member, 5 different passengers are in it on trips they were no part of. A step must be
+-- give one ride away: read it, let one trip complete, read it again. So the totals move in steps. A member who drove or had a
+-- seat on a trip of a step, a cancelled one too, could read that trip's stops and leg distances (trip_stops_select) and can take
+-- its rides off the step, so a step closes only once, for each such member, 5 different passengers are in it on trips they were
+-- no part of. A step must be
 -- stored: worked out again on each read, it would move when a passenger deletes its account (the seat loses its id), and one
 -- other person's ride could then show. System only: RLS on, no policy, no grant.
 create table private.impact_steps (
@@ -40,7 +41,7 @@ create table private.impact_steps (
   constraint impact_steps_day_chk check (closed_through >= semester)
 );
 comment on table private.impact_steps is
-  'B72, 02 §6.11.7: the Beirut days through which USJ''s Impact totals are published; a semester and a day, nothing else. A day is added only if every member who drove or held a seat on a trip of the step has 5 different passengers in it on other trips.';
+  'B72, 02 §6.11.7: the Beirut days through which USJ''s Impact totals are published; a semester and a day, nothing else. A day is added only if every member who drove or ever had a booking on a trip of the step has 5 different passengers in it on other trips.';
 comment on column private.impact_steps.semester is 'the first day of the semester, 1 September or 1 February';
 comment on column private.impact_steps.closed_through is 'the last Beirut day whose frozen records are in the published totals';
 alter table private.impact_steps enable row level security;
@@ -73,13 +74,13 @@ begin
           and (r.created_at at time zone 'Asia/Beirut')::date <= v_day
           and (v_last is null or (r.created_at at time zone 'Asia/Beirut')::date > v_last)
       ),
-      -- Who reads each of those trips' stops: its driver and its seat holders (private.rls_trip_passenger's statuses).
+      -- Who has read or can read each of those trips' stops: its driver and anyone with a booking on it. Any status: a
+      -- seat cancelled later read every stop's leg distances while it was confirmed (private.rls_trip_passenger).
       knows as (
         select t.id as trip_id, t.driver_id as member_id from public.trips as t where t.id in (select s.trip_id from step as s)
         union
         select b.trip_id, b.passenger_id from public.bookings as b
         where b.trip_id in (select s.trip_id from step as s)
-          and b.status in ('confirmed', 'boarded', 'completed', 'no_show', 'driver_no_show', 'disputed')
       ),
       -- A deleted member's seat has no passenger, so it never counts towards the 5.
       rides as (
@@ -116,7 +117,7 @@ end;
 $$;
 revoke all on function private.job_close_impact_steps(timestamptz) from public, anon, authenticated, service_role;
 comment on function private.job_close_impact_steps(timestamptz) is
-  'B72, 03 §6: nightly; closes the next step of USJ''s Impact totals once, for each member who drove or held a seat on one of its trips, 5 different passengers are in it on other trips; deletes past semesters'' days.';
+  'B72, 03 §6: nightly; closes the next step of USJ''s Impact totals once, for each member who drove or ever had a booking on one of its trips, 5 different passengers are in it on other trips; deletes past semesters'' days.';
 select cron.schedule('impact-steps', '25 0 * * *', 'select private.job_close_impact_steps(now())');
 
 -- USJ's totals of the semester of p_now, up to the last closed day; null before the first step.

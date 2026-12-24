@@ -1,7 +1,7 @@
 -- B72 part 2b (design 02 §6.11.7, §7.1; 04 §8; 05 M15b): USJ's Impact totals of this semester. They move in whole steps, each
 -- kept as a closed day in private.impact_steps, so that two reads never differ by a few people's rides, also when a member
--- deletes its account in between. A step closes only if every member who could read the stops of one of its trips (driver or
--- seat holder) still has five different passengers in it on trips they were no part of, so nobody can take their own car's
+-- deletes its account in between. A step closes only if every member who could ever read the stops of one of its trips (its
+-- driver, or anyone with a booking on it, cancelled or not) still has five different passengers in it on trips they were no part of, so nobody can take their own car's
 -- rides off a step and be left with fewer. The member's own figures are 83-impact-mine's.
 -- Fictitious people only; everything rolls back.
 begin;
@@ -83,6 +83,12 @@ begin
 end;
 $$;
 create function pg_temp.today() returns date language sql as $$ select (now() at time zone 'Asia/Beirut')::date $$;
+
+-- The fixtures' cancelled seat of U-CXL on T1 goes: it would make U-CXL know T1, and this file plants its own seats in every
+-- status (section 7), so that each scenario here holds exactly the people it names.
+set local session_replication_role = replica;
+delete from public.bookings where id = 'a3300000-0000-4000-8000-000000000002';
+set local session_replication_role = origin;
 
 -- 1. The leak, on the real clock and through the real calls: six passengers are published, a seventh rides, then one of the six
 -- deletes its account. The totals must not move: a seventh ride in them would be that one person's.
