@@ -142,7 +142,9 @@ RESTIC_REPOSITORY AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It re
     `/opt/cousj/console-previous`, then replaced. A failed build refuses the deploy with nothing changed; a failed
     copy, or a failure after it, puts the saved contents back and rolls the release back. `ssh deploy@<host>
 console-rollback` swaps the live and previous console (again to go forward). The host's `config.js` is kept over
-    the build's stub. A crash between the two renames that end an install can lose the rollback copy (the live
+    the build's stub. The smoke test asks `console.<domain>` for its page before the new console goes live, so it
+    reads the files of the previous deploy: if it says the console does not answer 200 and the Caddy site did not
+    change, those files are the fault. `console-rollback`, then deploy again. A crash between the two renames that end an install can lose the rollback copy (the live
     console is fine); a failed install that could not restore the old console leaves it in
     `/opt/cousj/console-previous.new` for a hand copy, to be done before any further deploy or `console-rollback`.
     The host needs `registry-1.docker.io` (the node image, once) and `registry.npmjs.org` (the packages, by the

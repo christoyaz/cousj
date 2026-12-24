@@ -238,18 +238,23 @@ fi
 if [[ -f "$(env_get COUSJ_DATA_DIR)/console/index.html" ]]; then
   console_page="$(settled "console.$domain" /)"
   console_head="$(sed '/^\r\{0,1\}$/q' <<<"$console_page")"
-  console_csp="$(grep -i '^content-security-policy:' <<<"$console_head")"
+  console_csp="$(grep -i '^content-security-policy:' <<<"$console_head" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
+  # A browser takes the first frame-ancestors of a policy, and reads its keywords in any case.
+  framing="$(tr ';' '\n' <<<"${console_csp#*:}" | grep -m 1 -E '^[[:space:]]*frame-ancestors([[:space:]]|$)')"
+  framing_none="^[[:space:]]*frame-ancestors[[:space:]]+'none'[[:space:]]*\$"
   if [[ "$(status_of "$console_head")" == 200 ]]; then
     pass 'the console serves its page'
   else
-    fail 'the console does not answer 200'
+    # A console file that breaks the page blocks every deploy until it is replaced, and this is how.
+    fail 'the console does not answer 200 (its Caddy site, or the files live now: console-rollback puts the previous ones back)'
   fi
-  if has_header "$console_head" strict-transport-security; then
+  # max-age=0 switches HSTS off.
+  if grep -Eqi '^strict-transport-security:.*max-age="?0*[1-9]' <<<"$console_head"; then
     pass 'the console sends HSTS'
   else
     fail 'the console sends no HSTS header'
   fi
-  if [[ "$console_csp" == *"frame-ancestors 'none'"* && "$console_csp" != *unsafe-* ]]; then
+  if [[ "$framing" =~ $framing_none && "$console_csp" != *unsafe-* ]]; then
     pass 'the console CSP allows no unsafe source and no framing'
   else
     fail 'the console has no CSP, or one that allows an unsafe source or framing'

@@ -6,6 +6,10 @@ The host needs nothing new. `smoke.sh` runs from the release, so the check appli
 the installed `deploy.sh`. It runs before the release's console is installed: it judges the release's Caddy site over
 the console files already live, not the new build. A first deploy has no console file yet and skips it.
 
+If the files live now are the fault (the page does not answer 200 and the Caddy site did not change), run
+`console-rollback` and deploy again. The body of the page is not judged: an empty `index.html` passes, since judging
+it would let one bad file block every deploy. Checking the new build after it is installed needs a `deploy.sh` change.
+
 ## CHANGELOG
 
 ### Added
