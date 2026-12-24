@@ -221,6 +221,28 @@ describe('TripRoute (M26 wired)', () => {
     await waitFor(() => expect(lastPassenger()).toMatchObject({ openChanges: false }));
   });
 
+  it('opens the wrap-up over the trip page for a notice with sheet=wrapUp, once the trip is over (M40)', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(
+        ok(call.name === 'get_trip' ? { ...passengerPage, status: 'completed' } : null),
+      );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('get_trip_wrap_up'));
+  });
+
+  it('opens no wrap-up without that sheet, or before the trip is over', async () => {
+    mockRespond = () => Promise.resolve(ok({ ...passengerPage, status: 'completed' }));
+    mockParams = { tripId: TRIP };
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(lastPassenger()).toBeDefined());
+    mockRespond = () => Promise.resolve(ok(passengerPage));
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(lastPassenger()).toBeDefined());
+    expect(mockCalls.map(({ name }) => name)).not.toContain('get_trip_wrap_up');
+  });
+
   it("hands a booked passenger's page to the passenger's view (B38), not no page", async () => {
     mockRespond = () => Promise.resolve(ok(passengerPage));
     await renderWithI18n(<TripRoute />);
