@@ -11,7 +11,7 @@
 // their page reads again on their own notifications and on a return to the app (useRequesterRefresh), as does the
 // driver's (a new request waiting) and a booked passenger's after a gap. With
 // `sheet=wrapUp` (a notice's tap) the wrap-up (M40, with the contest) opens over a finished trip, or over a trip
-// under way for the passenger marked absent on it.
+// under way for the passenger marked absent on it, or over an interrupted trip on which a seat had completed.
 import { tokens } from '@cousj/design-tokens';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -170,7 +170,11 @@ export function TripRoute() {
       driverMarked &&
       !trip.seats.some((s) => s.status === 'driver_no_show'));
   if (sheet !== 'wrapUp' || trip === null) return view;
-  if (!opensWrapUp(trip.status, absent || driverMarked)) return view;
+  const completedSeat =
+    trip.relation === 'passenger'
+      ? trip.myBooking.status === 'completed'
+      : trip.seats.some((seat) => seat.status === 'completed');
+  if (!opensWrapUp(trip.status, absent || driverMarked, completedSeat)) return view;
   const closed = closedFor === tripId;
   return (
     <>
@@ -187,6 +191,7 @@ export function TripRoute() {
         absent={absent}
         early={driverMarked}
         review={review}
+        completedSeat={completedSeat}
         onDone={() => setClosedFor(tripId)}
       />
     </>

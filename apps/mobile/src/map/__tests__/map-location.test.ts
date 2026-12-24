@@ -147,6 +147,24 @@ describe('locateMe', () => {
     await expect(locateMe(p, explain)).resolves.toEqual({ kind: 'servicesOff' });
   });
 
+  it('with services off, offers to turn them on, then reads once more', async () => {
+    const enableServices = jest.fn(() => Promise.resolve(true));
+    const position = jest
+      .fn<Promise<{ lat: number; lng: number; accuracyM: number }>, []>()
+      .mockResolvedValueOnce(null as never)
+      .mockResolvedValueOnce({ lat: 33.9, lng: 35.5, accuracyM: 20 });
+    const { p, explain } = ports({ position, enableServices });
+    await expect(locateMe(p, explain)).resolves.toMatchObject({ kind: 'found' });
+    expect(position).toHaveBeenCalledTimes(2);
+  });
+
+  it('when nothing was turned on, stays "servicesOff" without a second read', async () => {
+    const position = jest.fn(() => Promise.resolve(null));
+    const { p, explain } = ports({ position, enableServices: () => Promise.resolve(false) });
+    await expect(locateMe(p, explain)).resolves.toEqual({ kind: 'servicesOff' });
+    expect(position).toHaveBeenCalledTimes(1);
+  });
+
   it('an error anywhere is "servicesOff", never a throw', async () => {
     const { p, explain } = ports({ position: () => Promise.reject(new Error('os')) });
     await expect(locateMe(p, explain)).resolves.toEqual({ kind: 'servicesOff' });
