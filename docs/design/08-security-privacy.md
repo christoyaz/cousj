@@ -1788,6 +1788,7 @@ Every fix gets a regression test (pgTAP, unit or Maestro) and a retest of the or
 ### 25.7 Reviewer kit
 - `pnpm security:all`: Semgrep, gitleaks, osv-scanner, pnpm audit, zizmor, Splinter, the pgTAP suite with the RLS matrix, the config check, the inventory check, and (with staging credentials) ZAP baseline and testssl; outputs to `security/reports/<date>/` with a `README.md` giving the command, the commit SHA and the date.
 - `security/demo-attacks.sh` (the SEC clip): runs a set of refused attempts against our own stack and prints each refusal. The gate runs stay on staging (§25.2); the **recorded clip** runs on the local stack (amended Thu 24 Dec 2026, decisions log). The attempts: anonymous read, cross-member read, direct status write, self-granted role, forged and replayed wallet events, a double-spend race, a foreign live topic, an arrival event with a coordinate, a client-sent price.
+  As built (B50, Thu 24 Dec 2026): the script runs on the local stack only and writes `demo-attacks.txt` beside the `security:all` pack; the two wallet attempts are listed as not built until X6 exists, and a gate run against staging is not built (it needs staging keys and accounts).
 
 ---
 
