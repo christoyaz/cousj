@@ -1643,6 +1643,45 @@ rpcs:
       late_without_the_ack: late_fee_not_acknowledged
       late_without_a_reason_code: invalid_input
       same_key_other_arguments: idempotency_key_reused
+  # B29 series management part a (03 §3.2 SE-2 to SE-4, §4.2; drafted by Claude): the series' own driver. S1
+  # (U-DRV's) is active, so its resume is invalid_state for the driver; the rules are 80-series-manage.test.sql's.
+  pause_trip_series:
+    call: "public.pause_trip_series('a2900000-0000-4000-8000-000000000001')"
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      not_active: invalid_state
+      pause_date_not_in_the_future: invalid_input
+      late_occurrence_without_the_ack: late_fee_not_acknowledged
+      same_key_other_arguments: idempotency_key_reused
+  resume_trip_series:
+    call: "public.resume_trip_series('a2900000-0000-4000-8000-000000000001')"
+    allow: []
+    deny:
+      U-DRV: invalid_state # the owner reaches the state check
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      not_paused: invalid_state
+      cannot_drive: driver_attestation_required
+      no_live_location_consent: live_consent_required
+      past_its_end_date: invalid_state
+      same_key_other_arguments: idempotency_key_reused
+  end_trip_series:
+    call: "public.end_trip_series('a2900000-0000-4000-8000-000000000001')"
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      already_ended: invalid_state
+      late_occurrence_without_the_ack: late_fee_not_acknowledged
+      same_key_other_arguments: idempotency_key_reused
   get_cancel_terms: # 03 §4.6 (read; 05 M31): the booking's passenger or driver, or the trip's driver
     call: "public.get_cancel_terms('a3300000-0000-4000-8000-000000000001')"
     allow: [U-ACC, U-DRV] # B1's passenger (cancel_booking's terms) and T1's driver (remove_passenger's)
@@ -2235,7 +2274,11 @@ private:
     # shared steps, owner only. private.end_booking is also B39's block cancel (DL-9).
     - private.release_booking(uuid) # also B38's no-shows (BK-7, BK-8)
     - private.end_booking(uuid, booking_status, cancel_reason, text, boolean, timestamp with time zone)
-    - private.cancel_trip_core(uuid, uuid, cancel_reason, text, boolean, timestamp with time zone) # also B29's series cancels
+    - private.cancel_trip_core(uuid, uuid, cancel_reason, text, boolean, timestamp with time zone, uuid) # also B29's series cancels
+    # B29 series management part a (03 §3.2, §1.8; drafted by Claude from 03 §1.1 "Internal: other functions and
+    # pg_cron (owner)"): the bulk cancel of a series' trips and the caller's own series under lock.
+    - private.cancel_series_trips(uuid, uuid, date, cancel_reason, text, boolean, timestamp with time zone)
+    - private.lock_own_series(uuid, uuid, series_status[])
     - private.check_driver_reason(cancel_reason, text, boolean)
     - private.check_cancel_scope(text)
     - private.booking_rule(bookings, text)

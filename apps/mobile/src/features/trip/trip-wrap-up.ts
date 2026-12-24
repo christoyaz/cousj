@@ -59,6 +59,7 @@ const TITLE = tk('wrapup.title');
 const TITLE_FROM = tk('wrapup.title.from');
 const TITLE_NO_TIME = tk('wrapup.title.noTime');
 const TITLE_FROM_NO_TIME = tk('wrapup.title.from.noTime');
+const TITLE_ABSENT = tk('wrapup.title.absent');
 
 const DROPPED = tk('wrapup.seat.dropped');
 const ON_TIME = tk('wrapup.seat.onTime');
@@ -202,14 +203,17 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
   const to = direction === 'to_campus';
   const time = wrapUp.arrivedAt === null ? null : formatTime(new Date(wrapUp.arrivedAt));
   // A trip from a campus ends at a passenger's drop-off, not at the campus: the title does not name it.
+  // Mid-trip only a passenger marked absent reads it: nothing has arrived.
   const title =
-    time === null
-      ? to
-        ? { key: TITLE_NO_TIME, params: { campus } }
-        : { key: TITLE_FROM_NO_TIME, params: {} }
-      : to
-        ? { key: TITLE, params: { campus, time } }
-        : { key: TITLE_FROM, params: { time } };
+    wrapUp.tripStatus === 'in_progress'
+      ? { key: TITLE_ABSENT, params: {} }
+      : time === null
+        ? to
+          ? { key: TITLE_NO_TIME, params: { campus } }
+          : { key: TITLE_FROM_NO_TIME, params: {} }
+        : to
+          ? { key: TITLE, params: { campus, time } }
+          : { key: TITLE_FROM, params: { time } };
   return {
     title,
     seats: seats.map((seat) => ({
