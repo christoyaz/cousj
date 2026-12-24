@@ -6,7 +6,7 @@ moderator's message and contest outcome are shown (moved here from notification-
 The moderator's message is the row's second line, which the inbox cuts to one line in this pull request.
 `step/b40-console-safety-2` has the change that shows the message in full.
 
-Draft version 20261225402000. Another draft that re-creates `private.emit` (`claude/alerts-push-rebuild`) must keep
+Version 20261225304000 (given at its turn, after 303000). Another draft that re-creates `private.emit` (`claude/alerts-push-rebuild`) must keep
 this change, and whichever lands second copies the other's text.
 
 Functions in the migration:
