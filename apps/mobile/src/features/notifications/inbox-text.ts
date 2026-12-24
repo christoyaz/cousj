@@ -38,6 +38,23 @@ function instant(ctx: NotificationCtx, name: string): Date | undefined {
   return Number.isNaN(at.getTime()) ? undefined : at;
 }
 
+const CANCEL_REASONS = {
+  car_problem: tk('trip.cancel.reason.car_problem'),
+  illness: tk('trip.cancel.reason.illness'),
+  schedule_change: tk('trip.cancel.reason.schedule_change'),
+  emergency: tk('trip.cancel.reason.emergency'),
+} as const;
+
+/** The driver's cancel reason (03 BK-10, in ctx when late): their words, else the one picked; "Other" says nothing. */
+function cancelReason(t: TFunction, ctx: NotificationCtx): string | undefined {
+  const words = text(ctx, 'reason_text');
+  if (words !== undefined) return words;
+  const code = text(ctx, 'reason_code');
+  return code !== undefined && Object.hasOwn(CANCEL_REASONS, code)
+    ? t(CANCEL_REASONS[code as keyof typeof CANCEL_REASONS])
+    : undefined;
+}
+
 /** The trip's campus code and direction, when the ctx names a campus of the list. */
 function campusOf(ctx: NotificationCtx, codes: ReadonlyMap<string, string>) {
   const id = text(ctx, 'campus_id');
@@ -241,6 +258,23 @@ export function inboxText(
     case 'reminder.t60':
     case 'reminder.t15':
       return { ...plain, ...reminder(t, ctx, codes, driver) };
+    case 'trip.route_changed':
+    case 'trip.cancelled': {
+      const departure = instant(ctx, 'departure_at');
+      // The reason first: the title already names the day, and a long second line is cut at its end.
+      const why = type === 'trip.cancelled' ? cancelReason(t, ctx) : undefined;
+      const description =
+        why === undefined
+          ? plain.description
+          : [why, plain.description].filter((part) => part !== undefined).join(' · ');
+      if (driver === undefined || departure === undefined) return { ...plain, description };
+      const params = { driver, day: formatWeekday(departure, 'long') };
+      const title =
+        type === 'trip.cancelled'
+          ? t('notifications.trip.cancelled.title.named', params)
+          : t('notifications.trip.route_changed.title.named', params);
+      return { ...plain, title, description };
+    }
     case 'trip.edited': {
       const departure = instant(ctx, 'departure_at');
       const before = instant(ctx, 'old_departure_at');
@@ -263,6 +297,21 @@ export function inboxText(
         }),
         description: change === plain.description ? undefined : change,
       };
+    }
+    case 'moderation.warned':
+    case 'moderation.suspended':
+    case 'moderation.banned':
+      // 06 §5 p_user_message: the moderator's words to the member.
+      return { ...plain, description: text(ctx, 'user_message') };
+    case 'contest.resolved': {
+      // 06 §9.5: the outcome and the message. Both parties get it, so the title does not say "your".
+      const title =
+        ctx['outcome'] === 'accepted'
+          ? t('notifications.contest.resolved.accepted')
+          : ctx['outcome'] === 'not_accepted'
+            ? t('notifications.contest.resolved.notAccepted')
+            : plain.title;
+      return { ...plain, title, description: text(ctx, 'message') ?? plain.description };
     }
     default:
       return plain;

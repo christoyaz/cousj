@@ -1525,7 +1525,7 @@ entries:
     tag: P1
   - table: public.notifications
     column: ctx
-    purpose: ids, names, times and amounts for the in-app text, and the optional staff message of contest.resolved (06 §9.4, 300 characters); never a coordinate or a chat message body (03 §1.7)
+    purpose: ids, names, times and amounts for the in-app text, the driver's full name on trip and reminder notices (removed when the driver's profile is deleted), and the optional staff message of contest.resolved (06 §9.4, 300 characters); never a coordinate or a chat message body (03 §1.7)
     sensitivity: P
     source: system
     visible_to: [the recipient]
