@@ -2,6 +2,11 @@
 
 The nightly job deletes old notifications, closed cases and marks (B43 part 7e).
 
+**At landing:** `20261225230000_b43_retention_records.sql` re-creates `public.admin_get_user` from main as it was on
+24 Dec 2026, which has no `reason_code` in `sanctions`. `step/b40-reason-chain` adds it
+(`20261224116000_b40_history_reason_code.sql`). If that lands first, rebuild this function from main's newest text,
+keeping `reason_code`, its masking and its assertion; applied as written, this migration would drop them.
+
 ## CHANGELOG
 
 ### Added
