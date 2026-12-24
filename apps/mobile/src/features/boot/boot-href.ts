@@ -49,7 +49,8 @@ export function isAllowed(state: BootState, path: string): boolean {
   if (isUnguarded(path)) return true;
   switch (state.kind) {
     case 'signedOut':
-      return path === '/welcome';
+      // About too: version, build, commit and environment only, which the iOS lane films (B06).
+      return path === '/welcome' || path === '/settings/about';
     case 'updateRequired':
       return path === '/update-required';
     case 'restricted':
