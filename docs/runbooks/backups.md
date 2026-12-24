@@ -97,8 +97,11 @@ database restore_<time>"` when done.
   does not hold them: list them from the copy in `backups/pre-restore/<time>.dump`). It refuses while a deploy runs (nothing is changed); wait for the deploy, or stop it first.
 - **Old data comes back with a restore.** A backup holds what was stored when it was taken, so rows that the
   nightly job has deleted since are back. The database's own scheduled jobs (`pg_cron`) start again at once and work
-  on the old data; nothing leaves while the other services are stopped, but a push still waiting in the backup can be
-  sent again after the deploy. After `--live` and before `deploy.sh`, run the job by hand (`compose` as below):
+  on the old data; nothing leaves while the other services are stopped, but a push still waiting in the backup would be
+  sent again after the deploy. So, after `--live` and before `deploy.sh`, cancel every unsent push (the messages stay
+  in each member's inbox):
+  `compose exec -T db psql -U supabase_admin -d postgres -c "update private.notification_outbox set status = 'cancelled', last_error = 'restored from a backup' where status in ('pending', 'sending', 'failed')"`
+  Then, still before `deploy.sh`, run the job by hand (`compose` as below):
   `compose exec -T db psql -U supabase_admin -d postgres -c "select private.job_privacy_retention(now())"`, then
   `compose exec -T db psql -U supabase_admin -d postgres -c "select error from private.job_runs where job = 'privacy-retention' order by id desc limit 1"`
   must show an empty error. (A backup older than the job, taken before 23 December 2026, has no such function: skip
@@ -138,7 +141,7 @@ database restore_<time>"` when done.
 socket; it **replaces the local
 database**) runs `backup.sh`, `restore-drill.sh` and `restore.sh --live` as they are, against the local database and
 a repository in a temporary folder, with fictitious settings. It then checks the replaced database: every migration
-and scheduled job is there, pg_net is closed to members, Realtime is private only, the audit chain holds, and a row
+and scheduled job is there, pg_net is closed to members, Realtime is private only, the audit chain holds, an unsent push comes back and the statement above cancels it, and a row
 past its period comes back with the restore and is removed by the retention job. It proves the scripts and the dump,
 not the host, Azure or the timers: the drill of step 7 is still needed there. If the live replacement fails or is
 interrupted, the local database may be incomplete and the copy it saved goes with the temporary folder: run

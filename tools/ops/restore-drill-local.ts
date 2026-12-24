@@ -56,6 +56,30 @@ export function hostNetSql(deploy: string): string {
   return sql;
 }
 
+/** The runbook's statement for the pushes a backup still held: the drill runs what the person would run. */
+export function cancelSql(runbook: string): string {
+  const sql = /"(update private\.notification_outbox [^"]+)"/.exec(runbook)?.[1];
+  if (sql === undefined)
+    throw new Error('the runbook no longer holds the statement that cancels unsent pushes');
+  return sql.replace(/\s+/g, ' ');
+}
+
+/** A fictitious member with one push still to send; a second run makes it pending again. */
+const PUSH = `insert into auth.users (id, email)
+  values ('d7000000-0000-4000-8000-000000000001', 'restore-drill@usj.test') on conflict do nothing;
+  insert into public.profiles (id, first_name, last_name)
+  values ('d7000000-0000-4000-8000-000000000001', 'Drill', 'Persona') on conflict do nothing;
+  insert into public.notifications (user_id, type, deep_link, dedupe_key)
+  values ('d7000000-0000-4000-8000-000000000001', 'drill.probe', 'cousj-dev://home', 'restore-drill')
+  on conflict do nothing;
+  insert into private.notification_outbox
+    (notification_id, recipient_id, event_type, generic_key, dedupe_key, next_attempt_at)
+  select id, user_id, type, 'push.drill', 'restore-drill', now() + interval '1 day'
+  from public.notifications where dedupe_key = 'restore-drill'
+  on conflict (dedupe_key) do update set status = 'pending', next_attempt_at = excluded.next_attempt_at`;
+const UNSENT =
+  "select count(*) from private.notification_outbox where status in ('pending', 'sending', 'failed')";
+
 export function drill(machine: Machine): { ok: boolean; lines: string[] } {
   const lines: string[] = [];
   let ok = true;
@@ -87,11 +111,14 @@ export function drill(machine: Machine): { ok: boolean; lines: string[] } {
     // Two rows of the trail, so that "the chain holds" is said of rows that went through the dump.
     machine.sql(`select private.audit(null, 'report.view', 'report', 'restore-drill');
       select private.audit(null, 'report.view', 'report', 'restore-drill')`);
+    machine.sql(PUSH);
+    const unsent = machine.sql(UNSENT);
     const trail = (): string => machine.sql('select count(*) from private.audit_log');
     const before = state();
     const rows = trail();
     if (!run('backup.sh', [], 'backup.sh made a snapshot')) return { ok, lines };
     machine.sql(`delete from ${PLANTED}`); // as that night's job would, after the backup
+    machine.sql(cancelSql(read('docs/runbooks/backups.md'))); // as if it had been sent since
     if (!run('restore-drill.sh', [], 'restore-drill.sh restored it into a scratch database'))
       return { ok, lines };
     if (!run('restore.sh', ['latest', '--live'], 'restore.sh --live replaced the local database')) {
@@ -127,6 +154,12 @@ export function drill(machine: Machine): { ok: boolean; lines: string[] } {
         machine.sql('select count(*) from private.verify_audit_chain()') === '0',
       `the audit chain holds over its ${rows} rows`,
     );
+    check(
+      Number(unsent) >= 1 && machine.sql(UNSENT) === unsent,
+      'the unsent push came back with the restore, as it was in the backup',
+    );
+    machine.sql(cancelSql(read('docs/runbooks/backups.md')));
+    check(machine.sql(UNSENT) === '0', 'the runbook’s statement left no push to send again');
     check(planted() === '1', 'expired data came back with the restore, as it was in the backup');
     machine.sql('select private.job_privacy_retention(now())');
     check(planted() === '0', 'the retention job removed it again');
