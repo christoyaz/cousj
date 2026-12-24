@@ -60,6 +60,14 @@ describe('PlaceSearch', () => {
     expect(screen.getByRole('button', { name: 'Zeb Quarry, Area, Metn' })).toBeOnTheScreen();
   });
 
+  it('names the area of a town outside the nine districts', async () => {
+    const far = { ...town, district: 'Other', locality: 'Jbeil' };
+    const { box } = await draw(() => Promise.resolve(found([far])));
+    await type(box, 'zeb');
+    await pause();
+    expect(screen.getByRole('button', { name: 'Zeb Quarry, Area, Jbeil' })).toBeOnTheScreen();
+  });
+
   it('asks nothing for one letter', async () => {
     const search = jest.fn(() => Promise.resolve(found([])));
     const { box } = await draw(search);

@@ -4,7 +4,7 @@
 // transaction that is rolled back, so the local database keeps what it had.
 import { describe, expect, it } from 'vitest';
 import { psql } from '../security/db.ts';
-import { beirutClock, demoPlan, demoSql } from './seed.ts';
+import { beirutClock, demoPlan, demoSql, localities } from './seed.ts';
 
 // The seed is dated from the moment it runs, as `pnpm demo:reset` dates it, since the helpers read its rows
 // against the database's own clock (`now()`): a fixed date here ran out when the 7-day suspension it gives
@@ -276,12 +276,16 @@ select set_config('request.jwt.claims', '{"sub": "${KARIM}", "role": "authentica
 select json_build_object('cst', jsonb_array_length(public.list_places((select id from public.campuses where code = 'CST'))),
   'csh', jsonb_array_length(public.list_places((select id from public.campuses where code = 'CSH'))),
   'gates', (select count(*) from public.places where kind = 'campus_gate'),
-  'seeded', (select count(*) from public.places where name in ('Kaslik exit', 'Ghazir', 'Zahle, Boulevard')))`,
-    ) as { cst: number; csh: number; gates: number; seeded: number };
+  'seeded', (select count(*) from public.places
+    where name in ('Kaslik exit', 'Ghazir', 'Zahle, Boulevard') and kind <> 'locality'),
+  'towns', (select count(*) from public.places where kind = 'locality'))`,
+    ) as { cst: number; csh: number; gates: number; seeded: number; towns: number };
     expect(out.cst).toBeGreaterThan(5);
     expect(out.csh).toBeGreaterThan(5);
     expect(out.gates).toBe(0);
     expect(out.seeded).toBe(3);
+    // B94: every town name loaded once, beside a common spot of the same name.
+    expect(out.towns).toBe(localities().length);
   });
 
   it('refuses a second load on a database that already holds accounts', () => {

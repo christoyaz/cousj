@@ -168,7 +168,12 @@ export function PlaceSearch({
                   key={hit.id}
                   title={hit.name}
                   supporting={
-                    hit.area ? t('pin.search.area', { district: hit.district }) : hit.locality
+                    // Outside the nine districts of the design, a town's area is the district's own name.
+                    hit.area
+                      ? t('pin.search.area', {
+                          district: hit.district === 'Other' ? hit.locality : hit.district,
+                        })
+                      : hit.locality
                   }
                   leading={
                     <AppIcon name={hit.area ? 'areaPlace' : 'pickup'} size="md" color="onSurface" />

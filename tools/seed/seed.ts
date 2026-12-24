@@ -254,6 +254,50 @@ on conflict (id) do nothing;
 `;
 }
 
+export interface Locality {
+  id: string;
+  name: string;
+  district: string;
+  /** The wider area: the district, or for 'Other' the district's own name. */
+  area: string;
+  point: Point;
+}
+
+/** The town and village names of the place-name search (B94; supabase/seed/localities.json, public map names). */
+export function localities(): Locality[] {
+  const file = JSON.parse(read('supabase/seed/localities.json')) as {
+    localities: [string, string, string, number, number][];
+  };
+  return file.localities.map(([name, district, area, lon, lat]) => {
+    const hex = createHash('md5')
+      .update(`cousj-locality:${name}:${String(lon)}:${String(lat)}`)
+      .digest('hex');
+    const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+    return { id, name, district, area, point: [lon, lat] };
+  });
+}
+
+/** The localities as SQL: a reference table kept by the wipe, so a row that is there is left as it is. */
+export function localitiesSql(): string {
+  const values = rows(
+    localities().map((l) => [
+      `${lit(l.id)}::uuid`,
+      lit(l.name),
+      `${pointSql(l.point)}::geography`,
+      lit(l.area),
+      lit(l.district),
+    ]),
+  );
+  return `-- Town and village names, read by the place-name search only (B94).
+insert into public.places (id, name, kind, location, locality, district)
+select v.id, v.name, 'locality'::public.place_kind, v.location, v.locality, v.district
+from (values
+${values}
+) as v (id, name, location, locality, district)
+on conflict (id) do nothing;
+`;
+}
+
 /** A demo point by name (a public spot or road waypoint, never a home). */
 export function pointNamed(name: string): Point {
   return pointOf(name, data.points);
@@ -577,6 +621,7 @@ cross join lateral (values
 where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[]);
 `);
   out.push(placesSql());
+  out.push(localitiesSql());
   out.push(ridesSql(plan, now));
   out.push(seriesSql(plan, now));
   out.push(safetySql(plan, now));

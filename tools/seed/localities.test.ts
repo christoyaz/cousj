@@ -1,0 +1,66 @@
+// B94 (review-log X7-5): the town and village names the place-name search reads. Public map names only; the file's
+// header says where they were taken from and under which licence.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { demoSql, localities, localitiesSql } from './seed.ts';
+
+const file = JSON.parse(
+  readFileSync(join(import.meta.dirname, '../../supabase/seed/localities.json'), 'utf8'),
+) as { source: { licence: string; attribution: string }; localities: unknown[] };
+const DISTRICTS = [
+  'Beirut',
+  'Metn',
+  'Kesrouan',
+  'Baabda',
+  'Koura',
+  'Tripoli',
+  'Saida',
+  'Zahle',
+  'Other',
+];
+
+describe('the localities', () => {
+  it('carry their licence and attribution', () => {
+    expect(file.source.licence).toBe('ODbL-1.0');
+    expect(file.source.attribution).toContain('OpenStreetMap contributors');
+  });
+
+  it('are clean names in Lebanon, each with one of the nine districts and an area', () => {
+    const all = localities();
+    expect(all.length).toBe(file.localities.length);
+    expect(all.length).toBeGreaterThan(1500);
+    for (const l of all) {
+      expect(l.name.length, l.name).toBeGreaterThanOrEqual(2);
+      expect(l.name.length, l.name).toBeLessThanOrEqual(120);
+      expect(l.name, l.name).not.toMatch(/\p{C}|^\s|\s$|\s\s/u);
+      expect(DISTRICTS, l.name).toContain(l.district);
+      expect(l.area.length, l.name).toBeGreaterThanOrEqual(2);
+      expect(l.point[0], l.name).toBeGreaterThanOrEqual(35.1);
+      expect(l.point[0], l.name).toBeLessThanOrEqual(36.63);
+      expect(l.point[1], l.name).toBeGreaterThanOrEqual(33.05);
+      expect(l.point[1], l.name).toBeLessThanOrEqual(34.7);
+    }
+    expect(new Set(all.map((l) => l.id)).size).toBe(all.length);
+  });
+
+  it('know well-known towns in the right district', () => {
+    const district = (name: string) => localities().find((l) => l.name === name)?.district;
+    expect(['Jounieh', 'Jal El Dib', 'Achrafieh', 'Hazmieh', 'Zahle'].map(district)).toEqual([
+      'Kesrouan',
+      'Metn',
+      'Beirut',
+      'Baabda',
+      'Zahle',
+    ]);
+  });
+
+  it('are loaded as kind locality, never over a row that is there, after the common spots', () => {
+    const sql = localitiesSql();
+    expect(sql).toContain('insert into public.places');
+    expect(sql).toContain("'locality'::public.place_kind");
+    expect(sql).toContain('on conflict (id) do nothing');
+    expect(sql).not.toMatch(/\bupdate\b|\bdelete\b|\btruncate\b/iu);
+    expect(demoSql(new Date('2026-12-15T08:00:00.000Z'))).toContain(sql);
+  });
+});
