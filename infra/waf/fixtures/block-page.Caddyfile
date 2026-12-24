@@ -1,0 +1,9 @@
+# An F5-style block page sent at 200 OK (PT-WAF-06): what a WAF that was not configured as the sheet asks sends.
+{
+	auto_https off
+	admin off
+}
+:8081 {
+	header Content-Type "text/html; charset=utf-8"
+	respond `<html><head><title>Request Rejected</title></head><body>The requested URL was rejected. Please consult with your administrator.<br><br>Your support ID is: 1234567890123456789<br></body></html>` 200
+}

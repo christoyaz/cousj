@@ -17,6 +17,7 @@ import { tokens } from '@cousj/design-tokens';
 import { useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
+import { usePinWithdrawn } from '../../../lib/pin-consent';
 import { CampusesMap, type CousjMapHandle } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { MandatorySheet, MapControls, MapUnavailable, WhereToCard } from '../../../ui';
@@ -29,6 +30,7 @@ import { NextRide } from '../components/NextRide';
 import { useHomeFocus } from '../home-focus';
 import { useHome, useHomeBell } from '../home-queries';
 import { useClockSince } from '../useClockSince';
+import { useAboutYouRequired } from '../about-you-required';
 import { useHowItWorksIntro } from '../how-it-works-intro';
 import { OfflineNotice } from '../../connection';
 
@@ -55,12 +57,14 @@ export interface HomeScreenProps {
 export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   const theme = useAppTheme();
   const router = useRouter();
+  useAboutYouRequired();
   const query = useHome();
   const bell = useHomeBell();
   const points = useCampusPoints();
   const [cardHeight, setCardHeight] = useState(0);
   const [styleFailed, setStyleFailed] = useState(false);
   const map = useRef<CousjMapHandle>(null);
+  const pinWithdrawn = usePinWithdrawn();
   const focus = useHomeFocus(points.status === 'ready' ? points.points : null);
   const intro = useHowItWorksIntro();
   const title = useRef<View>(null);
@@ -91,7 +95,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
             ref={map}
             campuses={points.points}
             focus={focus.focus}
-            showPosition={focus.position}
+            showPosition={focus.position && !pinWithdrawn}
             padding={MAP_PADDING}
             attributionBottom={cardHeight + theme.space['2']}
             onLoadState={(state) => setStyleFailed(state === 'failed')}

@@ -2,6 +2,7 @@
 // typed word, revokes it again, and a server refusal keeps the dialog. The staff API is a stand-in
 // (fake-people-api.ts).
 import { en, expect, expectAccessible, test } from './fixtures';
+import { openSignedIn } from './rpc-stub';
 import { fakePeopleApi, LINA, MAYA, OMAR } from './fake-people-api';
 
 const t = (key: string, values: Record<string, string> = {}) =>
@@ -14,7 +15,7 @@ const REASON = 'Signed the confidentiality commitment.';
 
 test('an admin grants a role after typing GRANT, then revokes it', async ({ page }) => {
   const api = await fakePeopleApi(page, ['admin']);
-  await page.goto('/staff');
+  await openSignedIn(page, '/staff');
   const table = page.getByRole('table', { name: t('caption') });
   await expect(table.getByRole('row')).toHaveCount(3); // the header, Lina and Omar
   const omar = table.getByRole('row').filter({ hasText: OMAR.display_name });
@@ -68,7 +69,7 @@ test('an admin grants a role after typing GRANT, then revokes it', async ({ page
 
 test('a refused revoke keeps the dialog, its reason and the role', async ({ page }) => {
   const api = await fakePeopleApi(page, ['admin']);
-  await page.goto('/staff');
+  await openSignedIn(page, '/staff');
   const title = t('revoke.title', { role: t('role.admin'), name: LINA.display_name });
   await page.getByRole('button', { name: title }).click();
   const dialog = page.getByRole('dialog', { name: title });
@@ -84,7 +85,7 @@ test('a refused revoke keeps the dialog, its reason and the role', async ({ page
 
 test('a moderator is refused the staff list', async ({ page }) => {
   await fakePeopleApi(page, ['moderator']);
-  await page.goto('/staff');
+  await openSignedIn(page, '/staff');
   await expect(page.getByRole('alert')).toContainText(en('errors.forbidden'));
   await expect(page.getByRole('table', { name: t('caption') })).toHaveCount(0);
   await expectAccessible(page);
