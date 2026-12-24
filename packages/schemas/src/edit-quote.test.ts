@@ -106,8 +106,8 @@ describe('parseEditQuote', () => {
       'one stop',
       {
         ...answer,
-        arrival_at: STOPS[0].eta_at,
-        campus_eta_at: STOPS[0].eta_at,
+        arrival_at: at(0).eta_at,
+        campus_eta_at: at(0).eta_at,
         stops: [STOPS[0]],
       },
     ],
