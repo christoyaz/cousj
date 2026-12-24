@@ -6,9 +6,10 @@
 -- priority than what A came from: a clean geofence over a tap, a list, a flagged geofence or nothing; the driver's tap or
 -- a flagged geofence over nothing (the passenger's tap, the auto-close). Anything else is invalid_state as before. The
 -- trip's status, arrived_at and arrival_source do not change; the event is stored and the late evaluation runs again
--- (the pending mark is updated or voided, nobody is told twice). Refused once the mark is disputed or decided.
+-- (the pending mark can only grow, nobody is told twice). A recorded lateness is never lowered. Refused once the mark is
+-- disputed or decided.
 --
--- report_arrival is 20261222060000's and evaluate_late 20261222180000's, each with that one change. Signatures, grants,
+-- report_arrival is 20261222060000's and evaluate_late 20261222180000's, each changed for this. Signatures, grants,
 -- tables and policies are unchanged.
 
 create or replace function private.evaluate_late(p_trip_id uuid, p_now timestamptz) returns public.late_status
@@ -76,9 +77,15 @@ begin
       else 'full'::public.late_status end;
     v_late := greatest(v_late, 0);
   end if;
+  -- 03 §3.10: a recorded lateness only rises. A replacement never lowers it, so it never voids or shrinks the mark; the
+  -- driver's contest is the remedy. (late_status orders on_time < half < full.)
+  if v.late_by_s is not null then
+    v_status := case when v_late is null then v.late_status else greatest(v_status, v.late_status) end;
+    v_late := greatest(v_late, v.late_by_s);
+  end if;
 
   update public.trips as t set late_status = v_status, late_by_s = v_late where t.id = v.id;
-  update public.bookings as b set late_by_s = v_late
+  update public.bookings as b set late_by_s = greatest(b.late_by_s, v_late)
   where b.trip_id = v.id and b.status = 'completed' and (
     -- T-LATE-5: a replacement moves the seats already measured and, after the auto-close, the seats it completed
     -- (03 §3.10's scope; those have no `arrived` event, only `auto_closed`, and the driver's evidence came after it).
@@ -120,9 +127,6 @@ begin
           'campus_id', v.campus_id), 'late_arrival.marked:' || v.id::text || ':' || v_passenger.passenger_id::text);
       end loop;
     end if;
-  else
-    update public.reliability_events as r set status = 'voided', resolved_at = p_now
-    where r.kind = 'late_arrival' and r.trip_id = v.id and r.status = 'pending';
   end if;
   return v_status;
 end;
@@ -214,7 +218,7 @@ begin
   -- evidence A came from is still taken: a clean geofence over anything but a clean geofence, the driver's evidence over
   -- none (a passenger's tap or the auto-close). A contested or decided mark is staff's: its figures no longer move.
   -- A geofence replaces only with what the phone's detector sends (arrival-detector.ts: inside the zone, its accuracy
-  -- and both flags seen), so a dwell alone voids nothing. The client can still make these up: an accepted limit.
+  -- and both flags seen), so a dwell alone replaces nothing. The client can still make these up: an accepted limit.
   -- coalesce: a null late_status reads as « replaces nothing ».
   v_replaces := coalesce(v.status = 'arrived' and p_booking_ids is null and v.direction = 'to_campus'
     and v.latest_arrival_at is not null
