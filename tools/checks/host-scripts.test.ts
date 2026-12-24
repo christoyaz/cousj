@@ -3282,6 +3282,9 @@ describe(
       expect(asks).toHaveLength(1);
       expect(asks[0]).toContain("kind in ('privacy_notice', 'charter')");
       expect(asks[0]).toContain('published_at <= now()');
+      expect(asks[0]).toContain('order by kind, published_at desc');
+      // After the smoke test, never before it.
+      expect(c.calls().indexOf('smoke ')).toBeLessThan(c.calls().indexOf('legal_documents'));
       expect(asks[0]).toMatch(/-U postgres /);
     });
 
@@ -3354,6 +3357,65 @@ describe(
       expect(readFileSync(join(dirname(c.live), 'www', 'index.html'), 'utf8')).toBe(
         '<p>home A</p>\n',
       );
+    });
+
+    it('puts the old pages back itself when the saved copy cannot be kept, and says so', () => {
+      const c = consoleHost();
+      published(c, CURRENT);
+      const a = c.repo.commit('A', wwwFiles('A'));
+      expect(c.deploy(a).status).toBe(0);
+      const b = c.repo.commit('B', wwwFiles('B'));
+      // A mv that fails once on the saved copy of the pages, the last step of the swap.
+      const stub = join(c.h.bin, 'mv');
+      writeFileSync(
+        stub,
+        [
+          '#!/usr/bin/env bash',
+          'if [[ "$*" == *www-previous.new* && ! -e "$COUSJ_ROOT/mv-failed" ]]; then',
+          '  : > "$COUSJ_ROOT/mv-failed"; exit 1',
+          'fi',
+          'exec /bin/mv "$@"',
+        ].join('\n'),
+      );
+      chmodSync(stub, 0o755);
+      const run = c.deploy(b);
+      expect(run.status).toBe(1);
+      expect(run.out).toContain('the previous public pages could not be kept; they are back');
+      expect(readFileSync(join(dirname(c.live), 'www', 'index.html'), 'utf8')).toBe(
+        '<p>home A</p>\n',
+      );
+    });
+
+    it('refuses a link inside www/ that no listed name catches, and a www that is itself a link', () => {
+      const c = consoleHost();
+      published(c, CURRENT);
+      const a = c.repo.commit('A', wwwFiles('A'));
+      expect(c.deploy(a).status).toBe(0);
+      const extra = c.repo.commit('B', {
+        ...wwwFiles('B'),
+        'www/extra': { symlink: 'index.html' },
+      });
+      const run = c.deploy(extra);
+      expect(run.status).toBe(1);
+      expect(run.out).toContain('neither a file nor a folder');
+      expect(readFileSync(join(dirname(c.live), 'www', 'index.html'), 'utf8')).toBe(
+        '<p>home A</p>\n',
+      );
+
+      // A release whose www is a link to a folder that holds the four files (a fresh repository, since a
+      // folder cannot become a link in place).
+      const d = consoleHost();
+      published(d, CURRENT);
+      const real: Record<string, ReleaseFile> = Object.fromEntries(
+        Object.entries(wwwFiles('L')).map(([path, body]) => [
+          path.replace('www/', 'www-real/'),
+          body,
+        ]),
+      );
+      const linked = d.repo.commit('L', { ...real, www: { symlink: 'www-real' } });
+      const second = d.deploy(linked);
+      expect(second.status).toBe(1);
+      expect(second.out).toContain('the public pages folder is a link');
     });
 
     it('installs nothing in production, and says so', () => {
