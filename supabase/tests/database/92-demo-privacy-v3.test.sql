@@ -54,7 +54,7 @@ select is(
     'route calculations (which hold the exact points used), consent records', E'route calculations (which hold the exact points used), reports and the copies of messages, notes and trip details attached to them, moderators'' decisions, consent records'),
     '(data download files are left out)', '(which can include a data download file)'),
   replace(pg_temp.body('privacy@v2'), 'the reason a moderator recorded for a decision',
-    'what a moderator wrote about a decision (the kind of reason is included)'), 'the approved changes are the only ones');
+    'what a moderator wrote about a decision (the kind of reason and any message to you are included)'), 'the approved changes are the only ones');
 select ok(strpos(pg_temp.body('privacy@v3'), 'A trip you are on right now keeps going until it ends; if you drive it, you can finish it.') > 0
   and strpos(pg_temp.body('privacy@v3'), 'You may be asked to sign in again to confirm.') > 0
   and strpos(pg_temp.body('privacy@v3'), 'If a report about you is still open, a suspension is still running or you are banned, we keep a one-way code, with no name and no e-mail, so a new account cannot start while it stands.') > 0
@@ -66,7 +66,7 @@ select ok(strpos(pg_temp.body('privacy@v3'), E'- a closed report, with the copie
   and strpos(pg_temp.body('privacy@v3'), 'moderators'' decisions, consent records') = 0
   and strpos(pg_temp.body('privacy@v3'), '(data download files are left out)') > 0
   and strpos(pg_temp.body('privacy@v3'), 'which hold only a number that points to nobody') > 0
-  and strpos(pg_temp.body('privacy@v3'), 'what a moderator wrote about a decision (the kind of reason is included)') > 0, 'the later wordings are there');
+  and strpos(pg_temp.body('privacy@v3'), 'what a moderator wrote about a decision (the kind of reason and any message to you are included)') > 0, 'the later wordings are there');
 
 select private.publish_demo_privacy_v3() \g /dev/null
 select is((select count(*)::int from public.legal_documents where kind = 'privacy_notice'), 3, 'a second run adds nothing');
