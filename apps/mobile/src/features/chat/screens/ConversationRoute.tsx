@@ -236,7 +236,11 @@ export function ConversationRoute() {
           <AppSnackbar
             visible={filed !== null}
             message={filed === null ? '' : filedText[filed]}
-            onDismiss={() => setFiled(null)}
+            onDismiss={() => {
+              setFiled(null);
+              // The block hides this thread from both (05 P8): nothing here can be read or sent any more.
+              if (filed === 'sent_blocked') router.dismissTo('/chats');
+            }}
             testID="conversation-report-sent"
           />
         </View>
