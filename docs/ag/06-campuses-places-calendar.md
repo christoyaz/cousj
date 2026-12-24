@@ -6,7 +6,7 @@
 
 ## The campus list
 
-The page at `/campuses` (no sidebar entry yet; type the address) lists every campus, closed ones included: code, names, open or closed, trips in the next 7 days, active repeating trips, open passenger requests, open gates, and whether the area is an outline or a fallback circle. It shows counts only, and nothing on it can be changed. Like every console page it needs a staff sign-in (chapter 02).
+The page at `/campuses` (**Campuses** in the menu) lists every campus, closed ones included: code, names, open or closed, trips in the next 7 days, active repeating trips, open passenger requests, open gates, and whether the area is an outline or a fallback circle. It shows counts only, and nothing on it can be changed. Like every console page it needs a staff sign-in (chapter 02).
 
 ## What exists in the database
 
