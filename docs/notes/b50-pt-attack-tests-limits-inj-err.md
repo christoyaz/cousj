@@ -4,8 +4,7 @@ B50 piece 3, second half, part 1 (design 08 §25.4): attack tests that run again
 the persona sign-in of the other integration tests. They add what the database tests cannot show, the HTTP answer a
 client gets. PT-RATE-01/02 (the 61st search is 429 with retry_after_s; a pin grid meets the same cap), PT-INJ-01..03
 (an injection string in every text parameter of every member-callable function, PostgREST filter syntax in table reads:
-no 5xx, no SQL in the body, no public table changed by a content hash; the run reaches 24 of 84 text parameters, so INJ-01/02 are partial), PT-ERR-01 (malformed payloads give a 4xx without SQL, stack or internal
-name). `security/pt-coverage.yaml` is the register: each PT id with its test, or why it cannot run locally. Two gaps it
+no 5xx, no SQL in the body, no public table changed by a content hash; the run reaches only part of the text parameters, so INJ-01/02 are partial), PT-ERR-01 (malformed payloads give a 4xx without SQL or a stack). `security/pt-coverage.yaml` is the register: each PT id with its test, or why it cannot run locally. Two gaps it
 records: the search monitoring flag (`limits.search_flag_per_day`) and the request id of "generic errors with a request
 id" are built nowhere.
 

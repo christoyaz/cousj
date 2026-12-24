@@ -339,13 +339,13 @@ rows:
     status: partial
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: 'Every member-callable function, an injection string in each text parameter in turn; no 5xx, no SQL in the body, no row changed in any public table (a content hash). The run reaches 24 of the 84 text parameters (the call succeeds or its refusal names the parameter as its field, and the test requires more than 20); the other 60 are refused by an earlier check on a stand-in value (staff-only admin_* functions, calls that need a trip, a conversation or a request of the caller, enumerated text values). The rule that no SQL is built from a string is held by the sql-conventions check and the RPC tests.'
+    note: 'Every member-callable function, an injection string in each text parameter in turn; no 5xx, no SQL in the body, no row changed in any public table (a content hash). The run reaches only part of the text parameters (24 on the local schema when it was written; the test requires more than 20, as the call succeeds or its refusal names the parameter as its field); the rest are refused by an earlier check on a stand-in value (staff-only admin_* functions, calls that need a trip, a conversation or a request of the caller, a driver attestation, enumerated text values). The rule that no SQL is built from a string is held by the sql-conventions check and the RPC tests.'
   - id: PT-INJ-02
     area: Injection
     status: partial
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: 'The same run sends a payload inside an object to the jsonb parameters, but reaches only 1 of the 10 (report_arrival.p_evidence). The seven admin_* ones are staff-only; publish_trip.p_repeat and update_trip.p_patch need a trip of the caller. Those nine are not exercised.'
+    note: 'The same run sends a payload inside an object to the jsonb parameters, but reaches only report_arrival.p_evidence (the test requires at least one). The admin_* ones are staff-only; publish_trip.p_repeat is refused before it (the driver attestation) and update_trip.p_patch needs a trip of the caller. The others are not exercised.'
   - id: PT-INJ-03
     area: Injection
     status: proven
