@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(46);
+select plan(47);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -102,6 +102,19 @@ select is((select r.error from private.job_runs as r where r.job = 'privacy-rete
   'and ends with no error');
 select is(pg_temp.pts(), '1:false,2:true,4:true', 'it did the same work');
 rollback to savepoint nightly;
+
+-- A failing seat step is caught: the run names the step and the sqlstate only, never the error text (a seat's pickup label, a member).
+savepoint seat_failure;
+create function private.refuse_seat_delete() returns trigger language plpgsql as $$
+begin
+  raise exception using errcode = 'P0001', message = 'planted: Quai des Pecheurs';
+end;
+$$;
+create trigger refuse_seat_delete before delete on public.series_bookings for each row execute function private.refuse_seat_delete();
+select private.job_privacy_retention(now());
+select is((select r.error from private.job_runs as r where r.job = 'privacy-retention' order by r.id desc limit 1),
+  'retention_standing_seats: P0001', 'a failure names the step and the sqlstate, not the text');
+rollback to savepoint seat_failure;
 
 -- The history job: a booking it pseudonymises no longer names a standing seat (that would name the passenger again).
 create function pg_temp.t1() returns uuid

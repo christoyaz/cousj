@@ -1,6 +1,6 @@
 # b37-retention
 
-B37 part 8f (the passenger's weekly seat): retention, pseudonymising and export of the standing seats.
+B37 part 3c (the passenger's weekly seat): retention, pseudonymising and export of the standing seats.
 
 ## CHANGELOG
 
@@ -12,7 +12,7 @@ B37 part 8f (the passenger's weekly seat): retention, pseudonymising and export 
 
 | Date            | Step | What was done                                                             |
 | --------------- | ---- | ------------------------------------------------------------------------- |
-| Thu 24 Dec 2026 | B37  | Cloud thread (Claude Sonnet): part 8f (retention and export), test first. |
+| Thu 24 Dec 2026 | B37  | Cloud thread (Claude Sonnet): part 3c (retention and export), test first. |
 
 ## decisions-log
 
