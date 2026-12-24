@@ -62,14 +62,21 @@ if [[ -z "$burners" ]]; then pass 'no load-generator process'; else fail "load g
 env_file="${COUSJ_ENV_FILE:-/opt/cousj/.env}"
 check 'the environment file is root:root 0600' bash -c "[[ \$(stat -c '%U:%G %a' '$env_file') == 'root:root 600' ]]"
 
-# The deploy user runs one root-owned script through sudo and nothing else (docs/runbooks/staging-host.md).
+# The deploy user runs deploy.sh through sudo and, where the nightly has its key, `demo-reset.sh reset`: nothing else
+# (docs/runbooks/staging-host.md; demo-reset.md).
 bin_dir="${COUSJ_BIN_DIR:-/opt/cousj/bin}"
 # bin is a link to the current script folder (B16b), so find follows the one on its command line (-H).
 writable="$(find -H "$bin_dir" \( ! -user root -o -perm /022 \) -print 2>/dev/null || echo "$bin_dir")"
 if [[ -z "$writable" ]]; then pass "$bin_dir is root's and no one else can write to it"; else fail "writable by others or not root's: $(tr '\n' ' ' <<<"$writable")"; fi
 check 'deploy is not in the docker group' bash -c '! id -nG deploy | tr " " "\n" | grep -qx docker'
-check 'sudo lets deploy run deploy.sh only' bash -c \
-  "[[ \$(sudo -l -U deploy 2>/dev/null | sed -n '/may run the following/,\$p' | tail -n +2 | tr -s ' ') == ' (root) NOPASSWD: $bin_dir/deploy.sh' ]]"
+deploy_rules="$(sudo -l -U deploy 2>/dev/null | sed -n '/may run the following/,$p' | tail -n +2 | tr -s ' ' | sort)"
+deploy_only=" (root) NOPASSWD: $bin_dir/deploy.sh"
+with_reset="$(printf '%s\n%s\n' "$deploy_only" " (root) NOPASSWD: $bin_dir/demo-reset.sh reset" | sort)"
+if [[ "$deploy_rules" == "$deploy_only" || "$deploy_rules" == "$with_reset" ]]; then
+  pass 'sudo lets deploy run deploy.sh and the demo reset only'
+else
+  fail 'sudo lets deploy run deploy.sh and the demo reset only'
+fi
 
 if [[ "$failures" -gt 0 ]]; then
   printf 'host-audit: %d control(s) failed\n' "$failures"

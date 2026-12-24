@@ -248,7 +248,7 @@ describe('demo-reset.sh refuses what is not the staging host', () => {
     expect(run.out).not.toContain('fictitious-secret-123');
   });
 
-  it('takes only `reset`, `check` or `staff-password`: no other word, option or second argument', () => {
+  it('takes only `reset`, `check`, `staff-password` or `allow-key`: no other word, option or second argument', () => {
     for (const args of [
       ['logs'],
       ['--target', 'production'],
@@ -260,7 +260,9 @@ describe('demo-reset.sh refuses what is not the staging host', () => {
       const h = host();
       const run = h.run(args);
       expect(run.status, args.join(' ')).not.toBe(0);
-      expect(run.out).toMatch(/usage: demo-reset\.sh \[reset \| check \| staff-password\]/);
+      expect(run.out).toMatch(
+        /usage: demo-reset\.sh \[reset \| check \| staff-password \| allow-key\]/,
+      );
       expect(h.calls()).toBe('');
     }
   });

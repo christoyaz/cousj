@@ -1120,6 +1120,7 @@ workflows:
 - **Note as built (Tue 15 Dec 2026, B16b, ADR 0020):** staging deploys are automatic after every change to `main` (a push: every landing is one) until the rc.1 tag, the student's choice of Tue 15 Dec 2026; the `staging` environment keeps its reviewer only until B16c's first deploy, and allows the branch `main` only. Migrations go in with `psql` (ADR 0017), and the merge routine above no longer needs an approval per merge.
 - **The merge routine:** after merging a PR that touches `supabase/`, `apps/console/` or `infra/`, the student approves `deploy-staging` for the new `main`. The nightly's `changed` job enforces this (§5.3).
 - **Nightly reset** (new; see New names proposed): a second SSH key, held in the GitHub environment `staging-e2e` (deployment branch `main`, no reviewer, because the nightly cannot wait for one), restricted to `command="/opt/cousj/bin/demo-reset.sh"`. `demo-reset.sh` refuses unless the host's `APP_ENV` is `staging`, reloads the demo dataset, and with the argument `logs` prints the redacted last-24-hour log extract for `log-grep`. It can do nothing else.
+  *As built (Thu 24 Dec 2026, B23):* the key is a second line of the `deploy` account, put there by `demo-reset.sh allow-key`; its forced command and its sudo rule are `demo-reset.sh reset`, so it takes no argument. The `logs` argument is not built yet (B21).
 - Claude never runs these workflows and never runs `supabase db push` itself (the deny rules of §2.12).
 
 ### 5.8 Release workflow (`release.yml`)
