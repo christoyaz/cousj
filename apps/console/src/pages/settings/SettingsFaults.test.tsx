@@ -1,0 +1,153 @@
+// The settings pages under failed re-reads and another admin's saves (console deep check of 24 Dec 2026, rows 7, 9,
+// 10, 11 and 28; design 06 §8.2, §11).
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { createQueryClient } from '../../api/query-client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { consoleI18n } from '../../i18n';
+import { fakeClient, ok, refused, renderPage, staffWhoami } from '../reports/testing';
+import { RulesPage } from './RulesPage';
+import { SettingsPage } from './SettingsPage';
+
+const t = consoleI18n.t.bind(consoleI18n);
+const AT = '2026-12-18T08:00:00+00:00';
+const KEY = 'cancel.passenger_late_before';
+
+const setting = (
+  key: string,
+  value: number,
+  version: number,
+  schema: Record<string, unknown> = {},
+) => ({
+  key,
+  value,
+  value_schema: { type: 'integer', ...schema },
+  editable: true,
+  group: key.startsWith('match.') ? 'match' : 'cancel',
+  phase: 'Core',
+  description_key: null,
+  version,
+  updated_at: AT,
+  reason: null,
+});
+
+const pause = () => act(() => new Promise<void>((done) => setTimeout(done, 40)));
+const comeBack = () =>
+  act(async () => {
+    window.dispatchEvent(new Event('visibilitychange'));
+    await new Promise((done) => setTimeout(done, 40));
+  });
+const field = () => screen.getByRole<HTMLInputElement>('spinbutton', { name: KEY });
+const typeInto = (element: HTMLElement, value: string) =>
+  fireEvent.change(element, { target: { value } });
+const review = () => screen.getByRole('button', { name: t('console.settings.review') });
+const confirm = () => screen.queryByRole('button', { name: t('console.settings.confirm') });
+const giveReason = () =>
+  typeInto(
+    screen.getByRole('textbox', { name: t('console.reason.label') }),
+    'Longer notice for the demo',
+  );
+
+/** The rules page as an admin, with another admin able to change either key under it. */
+function open(state: { own: number; ownValue: number; other: number; readsFail: boolean }) {
+  const { client, calls } = fakeClient((call) => {
+    if (call.name === 'admin_whoami') return ok(staffWhoami(['admin']));
+    if (call.name === 'admin_update_settings') {
+      state.ownValue = 5;
+      state.own += 1;
+      return ok([{ key: KEY, value: 5, version: state.own, updated_at: AT }]);
+    }
+    if (state.readsFail && calls.some((c) => c.name === 'admin_update_settings'))
+      return refused('internal_error', 500);
+    return ok([
+      setting(KEY, state.ownValue, state.own),
+      setting('match.refine_top_n', 10, state.other),
+    ]);
+  });
+  renderPage(client, [{ path: '/rules', element: <RulesPage /> }], '/rules', createQueryClient());
+  return { calls };
+}
+const start = () => ({ own: 3, ownValue: 2, other: 1, readsFail: false });
+
+afterEach(cleanup);
+
+describe('settings, another admin saves while this one types', () => {
+  it('keeps the typed edit and the open dialog when a different key was saved', async () => {
+    const state = start();
+    open(state);
+    await screen.findByRole('spinbutton', { name: KEY });
+    typeInto(field(), '7');
+    fireEvent.click(review());
+    state.other = 2;
+    await comeBack();
+    expect(field().value).toBe('7');
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+  });
+
+  it('says so when the key being edited was saved by someone else', async () => {
+    const state = start();
+    open(state);
+    await screen.findByRole('spinbutton', { name: KEY });
+    typeInto(field(), '7');
+    state.own = 4;
+    state.ownValue = 3;
+    await comeBack();
+    expect(field().value).toBe('3');
+    expect(screen.getByRole('alert').textContent).toBe(
+      t('console.settings.conflict', { key: KEY }),
+    );
+  });
+});
+
+describe('settings, after a save', () => {
+  it('does not ask to save again when the read that follows fails', async () => {
+    const state = { ...start(), readsFail: true };
+    const { calls } = open(state);
+    await screen.findByRole('spinbutton', { name: KEY });
+    typeInto(field(), '5');
+    fireEvent.click(review());
+    giveReason();
+    fireEvent.click(confirm()!);
+    await pause();
+    expect(confirm()).toBeNull();
+    expect(field().value).toBe('5');
+    expect(calls.filter((c) => c.name === 'admin_update_settings')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('puts the focus on the saved line, not on the page body', async () => {
+    open(start());
+    await screen.findByRole('spinbutton', { name: KEY });
+    typeInto(field(), '5');
+    review().focus();
+    fireEvent.click(review());
+    giveReason();
+    fireEvent.click(confirm()!);
+    const line = await screen.findByText(t('console.settings.saved'));
+    await pause();
+    expect(document.activeElement).toBe(line);
+  });
+});
+
+describe('settings, the role and the bounds', () => {
+  it('shows a failed role read as an error, not as a page for admins', async () => {
+    const { client } = fakeClient((call) =>
+      call.name === 'admin_whoami' ? refused('internal_error', 500) : ok([]),
+    );
+    renderPage(client, [{ path: '/settings', element: <SettingsPage /> }], '/settings');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(t('console.settings.adminOnly'))).toBeNull();
+  });
+
+  it('shows the bounds of a field before a mistake', async () => {
+    const { client } = fakeClient((call) =>
+      call.name === 'admin_whoami'
+        ? ok(staffWhoami(['admin']))
+        : ok([setting(KEY, 2, 1, { minimum: 1, maximum: 8760 })]),
+    );
+    renderPage(client, [{ path: '/rules', element: <RulesPage /> }], '/rules');
+    const input = await screen.findByRole('spinbutton', { name: KEY });
+    const hint = document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent;
+    expect(hint).toContain(t('console.settings.issue.minimum', { bound: 1 }));
+    expect(hint).toContain(t('console.settings.issue.maximum', { bound: 8760 }));
+  });
+});
