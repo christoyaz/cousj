@@ -165,6 +165,22 @@ describe('the full conversation on the report page', () => {
     expect(items[3]?.textContent).toContain('Removed');
   });
 
+  it('shows a quick message as its words, and typed text that looks like a code as typed', async () => {
+    const quick = {
+      ...message(1, 'reporter', 'on_my_way'),
+      kind: 'quick_reply',
+      quick_reply_code: 'on_my_way',
+    };
+    setup({
+      conversation: () =>
+        ok({ messages: [quick, message(2, 'target', 'at_pickup')], truncated: false }),
+    });
+    const items = within(await openConversation()).getAllByRole('listitem');
+    expect(items[0]?.textContent).toContain('On my way');
+    expect(items[0]?.textContent).not.toContain('on_my_way');
+    expect(items[1]?.textContent).toContain('at_pickup');
+  });
+
   it('is not offered when the report has no conversation', async () => {
     setup({ hasConversation: false });
     await screen.findByRole('heading', { level: 1 });
