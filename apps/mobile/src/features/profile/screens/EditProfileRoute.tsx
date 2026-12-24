@@ -1,12 +1,13 @@
 // M44's route (05 M44, §3.2 `(app)/profile/edit`; B26): what the route file re-exports. A card with its own bar,
-// Back and "Edit profile" (07 §5.12), the form (EditProfileScreen: the read-only name and e-mail, Faculty
-// (optional)) and Save in the action bar. It reads the member's profile (queries.ts's useMyProfile) and the
+// Back and "Edit profile" (07 §5.12), the form (EditProfileScreen: the read-only name and e-mail, Faculty,
+// Campus) and Save in the action bar. It reads the member's profile (queries.ts's useMyProfile) and the
 // faculties (profile-reads-queries.ts's useFaculties); while the profile loads, S-LOAD's placeholder; a failed
-// read is S-ERR with Try again. Save sends update_my_profile with the chosen faculty and campus (the RPC writes both; a null clears one), so it waits for a change; while it runs it is busy;
-// a refusal is a snackbar with its line and the page stays; success goes back, M15 already holding the saved
-// profile (useSaveMyProfile hands it over, 05 §7.3). A faculty the member holds that the list no longer shows
-// (it closed; 02 §6.1.1 lets them keep it) is listed so it stays checked. Offline, the strip shows under the
-// bar and Save waits (S-OFF). The Home row is not drawn here (decisions log, B26).
+// read is S-ERR with Try again. Save sends update_my_profile with the chosen faculty and campus (the RPC writes
+// both; a null clears one), so it waits for a change; while it runs it is busy; a refusal is a snackbar with its
+// line and the page stays; success goes back, M15 already holding the saved profile (useSaveMyProfile hands it
+// over, 05 §7.3). A faculty the member holds that the list no longer shows (it closed; 02 §6.1.1 lets them keep
+// it) is listed so it stays checked. Offline, the strip shows under the bar and Save waits (S-OFF). The Home row
+// is not drawn here (decisions log, B26).
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';

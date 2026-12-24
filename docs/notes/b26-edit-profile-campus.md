@@ -2,6 +2,9 @@
 
 Edit profile (design 05 M44) gains the home campus, the offline state and the hints on its locked fields.
 
+Known gap, as on About you: a campus the member holds that has since closed shows with no chip checked. It is kept
+unless they choose another.
+
 ## CHANGELOG
 
 ### Added
