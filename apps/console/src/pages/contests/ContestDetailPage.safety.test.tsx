@@ -1,7 +1,12 @@
 // The contest detail never carries one contest's decision to another, says when a contest changed under the
 // moderator, keeps the outcome and the focus on screen after a decision, and reads a contest (an audited view,
 // 06 §5.6) only when it is opened or changed (06 §8.3, §8.4).
-import { onlineManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClientProvider,
+  QueryObserver,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -124,6 +129,7 @@ function setup(
   const named = (name: string) => calls.filter((c) => c.name === name);
   return {
     router,
+    store,
     reads: () => named('admin_get_dispute'),
     decisions: () => named('admin_resolve_dispute'),
   };
@@ -196,6 +202,26 @@ describe('after a decision', () => {
     await screen.findByText('Decided by another moderator.');
     await settle();
     expect(screen.getByRole('alert').textContent).toBe(t('console.contests.decide.changed'));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('does not offer the decision again when the re-read after it fails', async () => {
+    const { store } = setup(() => answerFor(B));
+    const confirm = await write();
+    delete store[B]; // the next read answers nothing the page can use
+    fireEvent.click(confirm());
+    await screen.findByText(t('console.contests.decide.done'));
+    await settle();
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('does not read, and audit, the contest again on reconnect', async () => {
+    const { reads } = setup();
+    await screen.findByText('note of contest 2');
+    act(() => onlineManager.setOnline(false));
+    act(() => onlineManager.setOnline(true));
+    await settle();
+    expect(reads()).toHaveLength(1);
   });
 
   it('keeps the recorded outcome announced and the focus in the page', async () => {
@@ -246,5 +272,24 @@ describe('after a decision', () => {
     act(() => onlineManager.setOnline(true));
     await settle();
     expect(decisions()).toHaveLength(1);
+  });
+});
+
+describe('the console query client after a short connection loss', () => {
+  it('reads an open list again on reconnect', async () => {
+    const queries = createQueryClient();
+    queries.mount();
+    let reads = 0;
+    const stop = new QueryObserver(queries, {
+      queryKey: ['a list'],
+      queryFn: () => Promise.resolve(++reads),
+    }).subscribe(() => undefined);
+    await settle();
+    act(() => onlineManager.setOnline(false));
+    act(() => onlineManager.setOnline(true));
+    await settle();
+    stop();
+    queries.unmount();
+    expect(reads).toBe(2);
   });
 });
