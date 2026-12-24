@@ -11,7 +11,7 @@ import {
   screen,
   waitFor,
 } from 'expo-router/testing-library';
-import { View } from 'react-native';
+import { AccessibilityInfo, Platform, View } from 'react-native';
 import { TestRootLayout } from '../../../test/TestRootLayout';
 import { RequestRoute } from '../screens/RequestRoute';
 
@@ -564,5 +564,42 @@ describe('RequestRoute (M29)', () => {
       await fireEvent.press(retry);
       await waitFor(() => expect(mockQuotes).toHaveLength(2));
     });
+  });
+});
+
+describe('RequestRoute (M29): what a screen reader hears after an answer (05 §14 4.1.3)', () => {
+  const said: string[] = [];
+  beforeEach(() => {
+    said.length = 0;
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation((words) => void said.push(words));
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const answer = async (detail: unknown, write: () => Promise<Answer>) => {
+    mockRespond = reads(detail, write);
+    const rendered = renderRequest();
+    await Promise.resolve(rendered);
+    const accept = await readyAccept();
+    said.length = 0;
+    await fireEvent.press(accept);
+    // Wrapped: the render result is a thenable, which an async return would unwrap and lose the router's helpers.
+    return { router: rendered };
+  };
+
+  it('says an accepted request, as the page leaves for the trip', async () => {
+    const { router } = await answer(DETAIL, () =>
+      ok({ outcome: 'accepted', booking_id: BOOKING_ID }),
+    );
+    await waitFor(() => expect(router.getPathname()).toBe(`/trip/${TRIP_ID}`));
+    expect(said).toContain('Request accepted');
+  });
+
+  it('says that the request is no longer open', async () => {
+    await answer(DETAIL, () => raised('invalid_state'));
+    await screen.findByText('This request is no longer open.');
+    expect(said).toContain('This request is no longer open.');
   });
 });
