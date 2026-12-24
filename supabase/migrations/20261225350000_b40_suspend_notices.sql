@@ -1,5 +1,9 @@
 -- B40, 03 DL-17 and §1.8: the cancellations of one suspension, ban or deletion request give each recipient one push,
 -- and a suspension stops whole when a seat appeared while it waited for its locks. Grants are unchanged.
+-- replaces: private.sanction_notify 20261219230000
+-- replaces: private.suspend_effects 20261224111000
+-- replaces: private.deletion_effects 20261225303000
+-- replaces: private.deletion_cancel_trip 20261222410000
 create or replace function private.sanction_notify(p_event text, p_to uuid, p_ctx jsonb, p_key text) returns void
 language plpgsql volatile set search_path = ''
 as $$

@@ -242,11 +242,18 @@ rollback to savepoint job_end_one;
 
 -- §1.8 level 2: a member's deletion holds the series where the member has a live standing seat, FOR NO KEY UPDATE, before its first
 -- user lock (a resume or an end of that series takes its seats and then its driver's user lock, so the other order deadlocks).
--- U-CXL's seat is on the copy F1, which nothing above updates, so its row carries no lock mode from this test's own writes.
+-- U-CXL's seat is on a copy of the series made here (F3), so that no earlier statement of this file (the job's end step and its
+-- savepoint rollbacks touched F1) has left a lock mode on its row: only the deletion itself can put one there.
 savepoint deletion_locks_series;
 create extension pgrowlocks with schema extensions;
 create temp table series_modes (series_id uuid not null, modes text[] not null);
 grant all on series_modes to public;
+insert into public.trip_series select (jsonb_populate_record(null::public.trip_series,
+  to_jsonb(s) || '{"id": "a2900000-0000-4000-8000-0000000000f3"}'::jsonb)).* from public.trip_series as s
+  where s.id = 'a2900000-0000-4000-8000-000000000001';
+insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+values ('a3700000-0000-4000-8000-0000000000f3', 'a2900000-0000-4000-8000-0000000000f3', pg_temp.uid('U-CXL'),
+  pg_temp.uid('U-DRV'), 4, 'Fourth series', 60);
 create temp table lock_log (seq bigserial primary key, id uuid not null);
 grant all on lock_log to public;
 grant usage on sequence lock_log_seq_seq to public;
@@ -268,10 +275,10 @@ begin
 end;
 $f$;
 select private.deletion_effects(pg_temp.uid('U-CXL'), now());
-select ok(exists (select 1 from series_modes as m where m.series_id = 'a2900000-0000-4000-8000-0000000000f1'
+select ok(exists (select 1 from series_modes as m where m.series_id = 'a2900000-0000-4000-8000-0000000000f3'
     and m.modes && array['For No Key Update', 'No Key Update']),
   'a deletion holds the series of the member''s standing seat FOR NO KEY UPDATE when its first user lock starts');
-select is(pg_temp.sb('a3700000-0000-4000-8000-0000000000f1'), 'ended:ended_by_passenger:true', 'and ends that seat as the member is deleted');
+select is(pg_temp.sb('a3700000-0000-4000-8000-0000000000f3'), 'ended:ended_by_passenger:true', 'and ends that seat as the member is deleted');
 rollback to savepoint deletion_locks_series;
 
 -- The same for svc.delete_account, which takes the locks itself (series, then trips) before it calls the effects. The effects lock the
