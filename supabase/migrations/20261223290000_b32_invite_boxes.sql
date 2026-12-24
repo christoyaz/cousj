@@ -40,3 +40,5 @@ begin
     ) as x), '[]');
 end;
 $$;
+comment on function public.list_ride_requests(text) is
+  'B31, B32, 05 M13: the caller''s Requests boxes, seat requests and invites: to answer, sent and history (7 days).';

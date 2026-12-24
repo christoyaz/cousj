@@ -44,7 +44,7 @@ select is(pg_temp.box('U-DRV', 'to_answer'), null, 'and nothing to answer');
 select is(pg_temp.box('U-ACC', 'to_answer'), null, 'another member does not see it');
 select is(pg_temp.box('U-ACC', 'sent'), null, 'in either box');
 
--- Home's count and the tab agree, and a block or an expiry empties both.
+-- The boxes list it, as Home counts it, and a block or an expiry empties both boxes.
 insert into public.blocks (blocker_id, blocked_id)
 select p.passenger_id, pg_temp.uid('U-DRV') from public.passenger_requests as p
 where p.id = 'a3200000-0000-4000-8000-000000000002';
