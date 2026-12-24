@@ -5,11 +5,13 @@
 // reads again, and an error stays, retrying, until the new answer comes (07 ErrorState), as useTrip does. The tab
 // stays mounted, so it reads again each time it comes back into view (after a publish, a request or a cancel) and
 // each time the app returns to the foreground with the tab focused (§7.2), keeping the shown rows until the new
-// answer (review round 1). A read that fails over rows of the same chip keeps them and says so (§4.1 S-ERR).
+// answer (review round 1). A read that fails over rows of the same chip keeps them and says so (§4.1 S-ERR); once the
+// app is back online the list is read again (§4.1 S-OFF).
 import { listMyTrips, type MyTrip, type RpcResult } from '@cousj/api-client';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { useConnection } from '../../lib/connection';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
 import type { TripsFilter, TripsItem } from './screens/TripsList';
@@ -103,5 +105,12 @@ export function useMyTrips(filter: TripsFilter): { query: MyTripsQuery; refetch:
       return () => subscription.remove();
     }, []),
   );
+  // Back online the app reconnects by itself (05 §4.1 S-OFF): the list is read again.
+  const { offline } = useConnection();
+  const wasOffline = useRef(offline);
+  useEffect(() => {
+    if (wasOffline.current && !offline) refetch();
+    wasOffline.current = offline;
+  }, [offline, refetch]);
   return { query: state?.filter === filter ? state.query : { status: 'loading' }, refetch };
 }

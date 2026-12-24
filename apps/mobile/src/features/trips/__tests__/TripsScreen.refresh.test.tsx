@@ -215,7 +215,10 @@ async function refreshOffline() {
   await renderTrips();
   await screen.findByRole('button', ROW);
   mockRespond = noNetwork;
-  await act(() => setConnection({ offline: true }));
+  await act(async () => {
+    setConnection({ offline: true });
+    await flush();
+  });
   await foreground();
 }
 

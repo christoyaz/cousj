@@ -2,7 +2,8 @@
 // (useMyTrips): the chips All · Driving · Riding, Upcoming and Past, each row opening its trip (M26). With no
 // trip at all, 07 §5.11's Upcoming empty line, with Find a ride (M22 "Where to?", B30) and Offer a ride (M16,
 // B28) under it (05 M12 States); an empty Upcoming under the chips says the same (TripsList). A failed read is an
-// ErrorState with Try again; over rows already loaded it is the "Couldn't refresh." strip above the list.
+// ErrorState with Try again; over rows already loaded it is the "Couldn't refresh." strip above the list, except
+// offline, where S-OFF's strip stands alone (05 §4.1).
 import { tokens } from '@cousj/design-tokens';
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -62,7 +63,7 @@ export function TripsScreen() {
         }}
       >
         <OfflineNotice loaded={query.status === 'ready'} />
-        {query.status === 'ready' && query.refreshFailed ? (
+        {!offline && query.status === 'ready' && query.refreshFailed ? (
           <View style={{ paddingHorizontal: tokens.layout.gutter }}>
             <ErrorState loaded onRetry={refetch} retrying={query.retrying} testID="trips.stale" />
           </View>
