@@ -156,8 +156,10 @@ begin
     from (
       select t.id, t.route_version, t.direction, t.campus_id, t.departure_at, t.latest_arrival_at, t.seats_total,
         t.seats_booked, t.home_label, l.line as route_line, k.cut_line, t.driver_id, -- A stale route's stored times include the removed stop, and base_duration_s is not rewritten by a pin edit:
-        -- the time is the straight line's length, at the speed the detour estimate uses.
-        case when t.route_status = 'stale' then round(extensions.st_length(l.line) * 1.4 / 8.33)::integer
+        -- the time is the straight line's length, at the speed the detour estimate uses, and never more than the
+        -- promised arrival allows (to a campus; from a campus there is no promise, and least() skips the null).
+        case when t.route_status = 'stale' then least(round(extensions.st_length(l.line) * 1.4 / 8.33)::integer,
+            extract(epoch from t.latest_arrival_at - t.departure_at)::integer)
           else t.route_duration_s end as route_duration_s,
         e.est_detour_s, e.dt_s, e.fraction
       from public.trips as t

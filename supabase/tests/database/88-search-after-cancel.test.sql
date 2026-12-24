@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(13);
+select plan(15);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -119,6 +119,20 @@ select is((select v -> 'stops' from after), (select twin -> 'stops' from after),
   'the two ends only: no trace of the removed stop');
 select is(pg_temp.row('d8800000-0000-4000-8000-000000000001', 33.9300, 35.6400), null,
   'a pin at the removed pickup, off the straight line, finds nothing: the old line is not the filter either');
+select isnt(pg_temp.row('d8800000-0000-4000-8000-000000000001', 33.9300, 35.5900), null,
+  'a pin near the straight line and more than 3 km from the old one finds it: the old line filters nothing out');
+
+-- A tight promise: the length-based time (about 40 minutes) is longer than the 23 the driver promised.
+update public.trips set latest_arrival_at = departure_at + interval '23 minutes'
+where id = 'd8800000-0000-4000-8000-000000000001';
+create temp table tight as select pg_temp.row('d8800000-0000-4000-8000-000000000001',
+  st_y(p.pin), st_x(p.pin)) as v
+  from (select st_lineinterpolatepoint(st_makeline(e.home::geometry, e.campus::geometry), 0.8) as pin from ends as e) as p;
+select cmp_ok((select (v ->> 'est_pickup_eta_at')::timestamptz from tight), '<=',
+  (select (v ->> 'latest_arrival_at')::timestamptz from tight),
+  'the pickup estimate is never after the promised arrival');
+update public.trips set latest_arrival_at = departure_at + interval '40 minutes'
+where id = 'd8800000-0000-4000-8000-000000000001';
 
 -- A block removes the seat the same way (03 DL-9): trip 3 (U-PAST), as trip 1 was before U-REQ cancelled.
 insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label, departure_at,

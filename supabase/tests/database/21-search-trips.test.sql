@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(148);
+select plan(149);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -696,6 +696,9 @@ update public.trips set route_status = 'stale' where id = pg_temp.tid(46)::uuid;
 select cmp_ok((select st_distance(pg_temp.parts(pg_temp.r46()), c46.centre) from c46), '>',
   (select c46.radius_m + 15::float8 from c46),
   'a removed drop-off: its trip is in search, its line away from the removed stop');
+select cmp_ok((select st_distance(st_startpoint(st_linefromencodedpolyline(pg_temp.r46() #>> '{route_parts,0}', 5))::geography,
+    c.location) from public.campuses as c where c.code = 'CST'), '<', 50::float8,
+  'a stale trip home: its straight line starts at the campus');
 
 select * from finish();
 rollback;
