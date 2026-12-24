@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(19);
+select plan(22);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -205,6 +205,27 @@ select is(pg_temp.run(pg_temp.trip_terms(), $s$select pg_temp.soon(interval '14 
     select pg_temp.changed(interval '-3 hours', interval '0', 3, interval '1 minute');
     update public.bookings set created_at = now() - interval '1 day';$s$, 'reason'), 'window',
   'a move put back to the time the seat was taken for counts for nothing');
+-- A move made before the window stays honest after the old window has opened; one made inside it does not.
+create function pg_temp.old_move(p_from interval) returns text
+language sql immutable as $$
+  select format($s$select pg_temp.soon(interval '96 hours');
+    update public.bookings set created_at = now() - interval '10 days';
+    select pg_temp.changed(%L::interval, interval '0', 2, interval '3 hours');$s$, p_from)
+$$;
+select is(pg_temp.run(pg_temp.trip_terms(), pg_temp.old_move('-85 hours'), 'reason'), 'window',
+  'moved while the old departure was more than 12 hours off');
+select is(pg_temp.run(pg_temp.trip_terms(), pg_temp.old_move('-89 hours'), 'reason'), 'late',
+  'moved while it was less than 12 hours off');
+-- A second seat, taken after the move: only the seat held at the move warns.
+select is(pg_temp.run($q$select public.get_cancel_terms(p_booking_id => 'a3300000-0000-4000-8000-0000000000f1')$q$,
+    pg_temp.moved('3 hours') || $s$
+    insert into public.bookings (id, trip_id, passenger_id, driver_id, pickup_label, pickup_offset_s, window_start_at,
+      window_end_at, confirmed_at, edit_seq_seen, leg_duration_s, rules_snapshot, created_at)
+    select 'a3300000-0000-4000-8000-0000000000f1', t.id, pg_temp.uid('U-REQ'), t.driver_id, 'Kaslik', 300,
+      t.departure_at, t.window_end_at, now(), t.edit_seq, 660, private.rules_snapshot(), clock_timestamp()
+    from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';$s$, 'reason'), 'window',
+  'the seat taken after the move is not late to remove');
+
 -- B29's pause and end cancel through the same rule: T1 as a date of S1, 14 hours away and moved there from 3.
 create function pg_temp.series(p_call text, p_field text) returns text
 language sql as $$
