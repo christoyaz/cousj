@@ -3,7 +3,7 @@
 // tells it on focus (`useAnimatedKeyboard`: a shown keyboard with no `target` is only cached). Android
 // resizes the window itself, so its field stays Paper's own.
 import { fireEvent, screen } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { Keyboard, Platform } from 'react-native';
 import { renderWithI18n } from '../test/render';
 import { AppTextField } from './AppTextField';
 
@@ -77,5 +77,31 @@ describe('AppTextField in a bottom sheet', () => {
     mockInSheet = true;
     await focus();
     expect(mockSheetFocus).not.toHaveBeenCalled();
+  });
+});
+
+describe('a focused field that goes away (the pickup code, once used)', () => {
+  it.each([
+    ['ios', 1],
+    ['android', 0],
+  ] as const)('on %s in a sheet closes the keyboard %d times', async (os, times) => {
+    Platform.OS = os;
+    mockInSheet = true;
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    dismiss.mockClear();
+    await focus();
+    await screen.unmount();
+    expect(dismiss).toHaveBeenCalledTimes(times);
+  });
+
+  it('leaves the keyboard alone once the field has lost focus', async () => {
+    Platform.OS = 'ios';
+    mockInSheet = true;
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    dismiss.mockClear();
+    await focus();
+    await fireEvent(screen.getByLabelText(LABEL), 'blur');
+    await screen.unmount();
+    expect(dismiss).not.toHaveBeenCalled();
   });
 });

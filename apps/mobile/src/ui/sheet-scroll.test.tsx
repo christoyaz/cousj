@@ -5,7 +5,7 @@ import en from '@cousj/i18n/en.json';
 import { render, screen } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { Text } from 'react-native';
+import { Platform, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import safeArea from 'react-native-safe-area-context/jest/mock';
 import { createI18n } from '../lib/i18n';
@@ -75,6 +75,19 @@ describe.each<[string, ReactElement]>([
     const scroll = screen.getByTestId('sheet-scroll');
     expect(scroll).toContainElement(screen.getByText(CONTENT));
     expect(scroll).toHaveProp('keyboardShouldPersistTaps', 'handled');
+  });
+
+  it.each([
+    ['ios', 'restore'],
+    ['android', undefined],
+  ] as const)('on %s comes back after the keyboard with %s', async (os, behaviour) => {
+    const before = Platform.OS;
+    Platform.OS = os;
+    mockModalProps.mockClear();
+    await renderWithI18n(sheet);
+    Platform.OS = before;
+    const [props] = (mockModalProps.mock.lastCall ?? []) as [{ keyboardBlurBehavior?: string }];
+    expect(props.keyboardBlurBehavior).toBe(behaviour);
   });
 
   it('cannot grow under the status bar', async () => {

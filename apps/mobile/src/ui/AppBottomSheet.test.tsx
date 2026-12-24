@@ -3,7 +3,7 @@
 // chevron, S0-93), so the sheet is resized with a single tap and never needs a drag (WCAG 2.5.7).
 import BottomSheet from '@gorhom/bottom-sheet';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, Platform, Text } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, Text } from 'react-native';
 import { expectTouchTarget } from '../test/touch-target';
 import { renderWithI18n } from '../test/render';
 import { AppBottomSheet, SheetFlatList, sheetSnapPoints } from './AppBottomSheet';
@@ -277,5 +277,53 @@ describe('AppBottomSheet with a screen reader on (05 Â§4.9: the list is the mapâ
     await renderWithI18n(<AppBottomSheet peek={<Text>{PEEK}</Text>} bar={null} />);
     expect(snap).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Show more' })).toBeOnTheScreen();
+  });
+});
+
+describe('AppBottomSheet and the iOS keyboard', () => {
+  const os = Platform.OS;
+  const snap = jest.spyOn(BottomSheet.prototype, 'snapToIndex');
+  const draw = jest.spyOn(BottomSheet.prototype, 'render');
+  const heard = new Map<string, () => void>();
+  beforeEach(() => {
+    heard.clear();
+    snap.mockClear();
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, run: () => void) => {
+      heard.set(name, run);
+      return { remove: () => heard.delete(name) };
+    }) as never);
+  });
+  afterEach(() => {
+    Platform.OS = os;
+  });
+
+  const open = async (platform: 'ios' | 'android') => {
+    Platform.OS = platform;
+    await renderWithI18n(<AppBottomSheet peek={<Text>{PEEK}</Text>} bar={<Text>{BAR}</Text>} />);
+  };
+  const change = (next: number) => act(() => lastSheet(draw).onChange(next));
+  const keyboard = (name: string) => act(() => heard.get(name)?.());
+
+  it('goes back to the height it had before the keyboard', async () => {
+    await open('ios');
+    await change(0);
+    await keyboard('keyboardWillShow');
+    await change(2); // the library raising the sheet above the keyboard
+    await keyboard('keyboardWillHide');
+    expect(snap).toHaveBeenCalledTimes(1);
+    expect(snap).toHaveBeenCalledWith(0);
+  });
+
+  it('keeps a lower height the member dragged to with the keyboard up', async () => {
+    await open('ios');
+    await keyboard('keyboardWillShow');
+    await change(0);
+    await keyboard('keyboardWillHide');
+    expect(snap).toHaveBeenCalledWith(0);
+  });
+
+  it('does not listen on Android, whose window resizes itself', async () => {
+    await open('android');
+    expect(heard.size).toBe(0);
   });
 });
