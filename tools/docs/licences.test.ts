@@ -84,6 +84,11 @@ describe('renderLicences', () => {
       expect(text).toContain(part);
   });
 
+  // An entry can outlive its package: the page must not read as a list of what is installed.
+  it('says an exception may match nothing installed', () => {
+    expect(renderLicences(input)).toContain('an entry may match nothing that is installed');
+  });
+
   it('writes no report over a package the licence check refuses', () => {
     const packages = [{ name: 'bad', versions: ['1.0.0'], license: 'SSPL-1.0' }];
     expect(() => renderLicences({ ...input, packages })).toThrow('bad@1.0.0');
