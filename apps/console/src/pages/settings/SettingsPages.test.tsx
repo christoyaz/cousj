@@ -191,3 +191,26 @@ describe('SettingsPage (C10)', () => {
     expect(calls.map((c) => c.name)).not.toContain('admin_list_settings');
   });
 });
+
+describe('the help sentences', () => {
+  it('shows what a setting does in English under it', async () => {
+    const { client } = fakeClient(asStaff(['admin'], () => ok(registry)));
+    renderPage(client, [{ path: '/', element: <RulesPage /> }], '/');
+    expect(
+      await screen.findByText(
+        /A passenger who cancels closer to departure than this cancels late\./,
+      ),
+    ).toBeTruthy();
+  });
+});
+
+describe('a description key the console does not know', () => {
+  it('shows the setting without a sentence, even when the key names an object member', async () => {
+    const odd = registry.map((r) => ({ ...r, description_key: 'constructor' }));
+    const { client } = fakeClient(asStaff(['admin'], () => ok(odd)));
+    renderPage(client, [{ path: '/', element: <RulesPage /> }], '/');
+    expect(
+      await screen.findByRole('spinbutton', { name: /cancel\.passenger_late_before/ }),
+    ).toBeTruthy();
+  });
+});

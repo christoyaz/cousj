@@ -206,6 +206,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.end_standing_seat(uuid, text, timestamp with time zone, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.end_standing_seat(uuid, text, timestamp with time zone, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.end_standing_seat(uuid, text, timestamp with time zone, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.trip_series_standing_seats()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trip_series_standing_seats()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trip_series_standing_seats()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.tell_seat_ended(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.tell_seat_ended(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.tell_seat_ended(uuid, uuid)', false);
