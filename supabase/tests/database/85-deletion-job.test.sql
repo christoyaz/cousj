@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(25);
+select plan(28);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -84,7 +84,8 @@ select is(private.job_complete_deletions(now() + interval '7 days'), 0, 'a secon
 -- 3. Days later the trip is over (the jobs ended it) and the tenth day has passed: the driver goes, the dispute stays (never later than
 -- the tenth day, the other end of the wait: the seventh-day minimum above, this one the latest).
 select pg_temp.flip($q$ update public.trips set status = 'completed', started_at = now(), arrived_at = now(), completed_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
-select is(private.job_complete_deletions(now() + interval '11 days'), 1, 'on the tenth day the driver is completed, whatever is open');
+select is(private.job_complete_deletions(now() + interval '9 days 23 hours'), 0, 'an hour before the tenth day the driver, with an open dispute, still waits');
+select is(private.job_complete_deletions(now() + interval '10 days'), 1, 'on the tenth day, to the second, the driver is completed, whatever is open');
 select is(pg_temp.alive('U-DRV'), 0::bigint, 'and gone');
 
 -- 4. One that fails does not stop the others; the run names the failure by state only.
@@ -103,6 +104,19 @@ select is(private.job_complete_deletions(now()), 1, 'with one member failing, th
 select is(pg_temp.last_run(), '1|deletions_failed: 1 (XX999)|true', 'the row counts one failure and names its state, never a message or an id');
 select is(pg_temp.alive('U-NEW') || ':' || pg_temp.alive('U-PAST'), '1:0', 'U-NEW stays, U-PAST goes');
 drop trigger fail_for_new on public.profiles;
+-- A PT404 from inside the deletion while the profile is still there is a failure, not "gone since the list was read".
+create function public.fail_404_for_new() returns trigger language plpgsql as $$
+begin
+  if old.id = (select p.user_id from tests.personas as p where p.code = 'U-NEW') then
+    raise exception using errcode = 'PT404', message = 'not_found';
+  end if;
+  return old;
+end;
+$$;
+create trigger fail_404_for_new before delete on public.profiles for each row execute function public.fail_404_for_new();
+select is(private.job_complete_deletions(now()), 0, 'a member refused with a not_found from inside the deletion is not completed');
+select is(pg_temp.last_run(), '0|deletions_failed: 1 (PT404)|true', 'and counts as a failure while the profile is still there');
+drop trigger fail_404_for_new on public.profiles;
 
 -- 5. A member the job cannot complete a day after the tenth day is named as overdue (a count).
 select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '12 days' where user_id = (select user_id from tests.personas where code = 'U-NEW') $q$);

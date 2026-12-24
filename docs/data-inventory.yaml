@@ -5832,7 +5832,7 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: 'a row with a date is deleted by the hourly deletion job once the date has passed (B43 part 6); a ban row has none (02 §6.1.11; 08 §13.3)'
+    retention: 'a row with a date is deleted by the deletion job (every ten minutes) once the date has passed (B43 part 6); a ban row has none (02 §6.1.11; 08 §13.3)'
     retention_job: 'private.job_complete_deletions (B43 part 6)'
     on_account_deletion: 'kept until the suspension ends, at most the length of the suspension (a keyed hash, not an identifier; disclosed in the privacy notice)'
     tag: Core
@@ -5855,7 +5855,7 @@ entries:
     visible_to: [system]
     legal_basis: membership
     retention: "a kept code goes when its suspension has ended and its reports are closed (B43 parts 5b, 5c, 6); a ban's code as 02 §6.1.11"
-    retention_job: 'trigger private.release_report_code and the hourly deletion job (B43)'
+    retention_job: 'trigger private.release_report_code and the deletion job, every ten minutes (B43)'
     on_account_deletion: 'kept with the code it describes (a label, not an identifier)'
     tag: Core
   - table: public.live_sessions

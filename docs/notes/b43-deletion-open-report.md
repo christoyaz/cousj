@@ -20,9 +20,14 @@ Known limits, said here and not hidden: a ban decided this way has no moderation
 be lifted by `admin_lift_sanction`, and the design gives a ban's code no end either (an admin's mistake needs a migration: tell the
 student); a decision on such a report cannot be corrected (a reopened report finds its code gone, or its suspension end stays); a report
 reopened after the code is gone does not bring it back; the console has no control for `admin_sanction_departed` yet (owed to the console
-thread); the privacy notice text is the student's and is not changed here; the expiry of codes with a date is the hourly job's (part 6).
+thread); the privacy notice text is the student's and is not changed here; the expiry of codes with a date is the deletion job's (part 6, every ten minutes).
 
-Accepted lows from the last Opus check and the security review (no high or medium open): two narrow
+Fixed after the Opus critique of the rest branch: a ban decided on a departed member's report takes a fresh action id, so the lift of an
+older ban on the same identity cannot remove it, and a suspension decided while a ban stands is refused (it would be lost with that ban).
+Accepted lows from the last Opus check and the security review (no high or medium open): the jobs of one run share a transaction, so the
+locks of finished members stay while the next member's are taken (03 §1.8's order holds inside a member, not across members; a deadlock
+aborts that member's block only and the next run retries); the `open` to `escalated` path of a staff member's reports is tested from
+`in_review` only; two narrow
 deadlock windows between a deletion and a report action exist as they did before (Postgres aborts one side, the call is retried); a
 report filed in the race with a deletion gets a raw foreign-key error and stores nothing; `admin_sanction_departed` checks the parties of
 this report only (the target's id is gone, so the recent-trip check of `admin_apply_sanction` cannot run); the M61 screen must handle

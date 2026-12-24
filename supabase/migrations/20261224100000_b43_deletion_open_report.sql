@@ -61,7 +61,7 @@ begin
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('reason', 'deletion_not_requested')::text, hint = 'errors.invalid_state';
   end if;
-  -- The seventh-day floor (the PC manager's decision of 24 Dec): no caller completes a deletion earlier, whatever its source.
+  -- The seventh-day floor (the PC manager's decision of 24 Dec): no caller that passes the real time completes a deletion earlier (the cron job does; the service key's holder, who may pass any time, is trusted as for every job).
   if p_now < private.deletion_earliest_at(v_requested) then
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('reason', 'too_early')::text, hint = 'errors.invalid_state';
@@ -102,6 +102,10 @@ begin
   if v_requested is null then
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('reason', 'deletion_not_requested')::text, hint = 'errors.invalid_state';
+  end if;
+  if p_now < private.deletion_earliest_at(v_requested) then -- the floor again, on the value read under the lock
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'too_early')::text, hint = 'errors.invalid_state';
   end if;
   if p_now < private.deletion_due_at(v_requested) and jsonb_array_length(private.deletion_blockers(p_user_id)) > 0 then
     raise exception using errcode = 'PT409', message = 'invalid_state',
@@ -324,8 +328,15 @@ begin
     if v_ban then
       -- The code becomes a ban's (no end: the design gives none); the other open reports' ids stay and leave as each closes, and none of
       -- them can end the ban: only a ban's own lift does.
-      update private.banned_subjects as b set kind = 'ban', until = null where b.subject_hash = v_hash;
+      -- It also takes a fresh action id: a code that already had a ban's id (an older ban, on the same identity) must not leave
+      -- when that older ban is lifted, because this ban was never lifted (a lift deletes the code by action id).
+      update private.banned_subjects as b set kind = 'ban', until = null, action_id = gen_random_uuid() where b.subject_hash = v_hash;
     elsif v_days > 0 then
+      if exists (select 1 from private.banned_subjects as b where b.subject_hash = v_hash and b.kind = 'ban') then
+        -- A ban already stands on this identity: a suspension would add nothing and would be lost with that ban's lift.
+        raise exception using errcode = 'PT409', message = 'invalid_state',
+          detail = json_build_object('state', 'banned', 'allowed', array['warn'])::text, hint = 'errors.invalid_state';
+      end if;
       -- The code stays until the suspension ends (or a later end it already had); closing the report releases the report's id only.
       update private.banned_subjects as b set until = greatest(coalesce(b.until, v_until), v_until) where b.subject_hash = v_hash and b.kind = 'kept';
     end if;

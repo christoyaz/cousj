@@ -38,7 +38,8 @@ begin
       end if;
     exception when others then
       get stacked diagnostics v_state = returned_sqlstate;
-      if v_state is distinct from 'PT404' then -- gone since the list was read
+      -- PT404 with no profile left: gone since the list was read. With the profile still there, a helper refused: a failure.
+      if v_state is distinct from 'PT404' or exists (select 1 from public.profile_private as pp where pp.user_id = v_uid) then
         v_failed := v_failed + 1;
         v_error := v_state;
       end if;

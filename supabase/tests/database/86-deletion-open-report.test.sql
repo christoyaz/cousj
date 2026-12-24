@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(53);
+select plan(55);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -165,6 +165,16 @@ select pg_temp.dismiss('a3900000-0000-4000-8000-000000000001');
 select is((select count(*) from private.banned_subjects as b where b.subject_hash = (select h from code)), 0::bigint, 'and it goes with the report');
 rollback to savepoint c9b;
 
+savepoint c9c;
+-- 9c. An older ban on the identity is lifted after a ban was decided on the open report: the code stays, for that ban was not lifted.
+insert into private.banned_subjects (subject_hash, action_id) values ((select h from code), 'a4000000-0000-4000-8000-0000000000b2');
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
+delete from private.banned_subjects where action_id = 'a4000000-0000-4000-8000-0000000000b2'; -- what admin_lift_sanction does to the older ban
+select is((select b.kind || ':' || b.report_ids::text from private.banned_subjects as b where b.subject_hash = (select h from code)), 'ban:{}',
+  'the lift of an older ban does not remove the code of the ban decided on the report');
+rollback to savepoint c9c;
+
 savepoint c10;
 -- 10. No identity on file: the member waits (no code could be kept).
 select pg_temp.flip($q$ delete from private.identity_links where user_id = pg_temp.uid('U-DRV') $q$);
@@ -191,7 +201,8 @@ select pg_temp.flip($q$ insert into public.reports (id, reporter_id, target_kind
     r.category, r.source, r.note, r.evidence, 'in_review', r.assigned_to from public.reports as r where r.id = 'a3900000-0000-4000-8000-000000000001' $q$);
 do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
 select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
-select pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000002', 'suspend_7d');
+select is(pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000002', 'suspend_7d') ->> 'state', 'PT409',
+  'a suspension on another report is refused while a ban stands (it would be lost with the ban)');
 select is((select b.kind || ':' || coalesce(b.until::text, 'none') from private.banned_subjects as b where b.subject_hash = (select h from code)), 'ban:none',
   'a moderator''s suspension on the other report does not give the ban an end');
 select pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000002', 'warn');
