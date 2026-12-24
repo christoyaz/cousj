@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(15);
+select plan(20);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -53,80 +53,11 @@ end;
 $$;
 
 
-create function pg_temp.state_of(p_sql text) returns text
-language plpgsql as $$
-declare
-  v_state text;
-begin
-  begin
-    execute p_sql;
-    raise exception using errcode = 'P0099', message = 'rollback';
-  exception
-    when sqlstate 'P0099' then return 'ok';
-    when others then get stacked diagnostics v_state = returned_sqlstate; return v_state;
-  end;
-end;
-$$;
-
 -- Runs a statement as a persona: {"ok": result} or {state, message, detail}; rolled back.
-create function pg_temp.call(p_code text, p_sql text) returns jsonb
-language plpgsql as $$
-declare
-  v jsonb;
-  v_state text;
-  v_message text;
-  v_detail text;
-begin
-  begin
-    perform tests.authenticate_as(p_code);
-    execute p_sql into v;
-    raise exception using errcode = 'P0099', message = 'rollback', detail = jsonb_build_object('ok', v)::text;
-  exception
-    when sqlstate 'P0099' then
-      get stacked diagnostics v_detail = pg_exception_detail;
-      v := v_detail::jsonb;
-    when others then
-      get stacked diagnostics v_state = returned_sqlstate, v_message = message_text, v_detail = pg_exception_detail;
-      v := jsonb_build_object('state', v_state, 'message', v_message,
-        'detail', case when v_detail ~ '^\s*\{' then v_detail::jsonb else to_jsonb(nullif(v_detail, '')) end);
-  end;
-  perform pg_catalog.set_config('role', 'postgres', true);
-  perform pg_catalog.set_config('request.jwt.claims', '', true);
-  return v;
-end;
-$$;
-create function pg_temp.callk(p_code text, p_sql text) returns void
-language plpgsql as $$
-begin
-  perform tests.authenticate_as(p_code);
-  execute p_sql;
-  perform pg_catalog.set_config('role', 'postgres', true);
-  perform pg_catalog.set_config('request.jwt.claims', '', true);
-end;
-$$;
-create function pg_temp.out(p jsonb) returns text
-language sql immutable as $$
-  select case when p ? 'ok' then coalesce(p #>> '{ok,outcome}', 'ok') else concat_ws(' ', p ->> 'message', p #>> '{detail,rule}') end
-$$;
-
 -- T1 (U-DRV to CST, tomorrow 07:30) becomes an occurrence of S1, which runs every day so that any weekday fits.
 update public.trip_series set weekdays = '{1,2,3,4,5,6,7}' where id = 'a2900000-0000-4000-8000-000000000001';
 update public.trips set series_id = 'a2900000-0000-4000-8000-000000000001' where id = 'a2800000-0000-4000-8000-000000000001';
 
-create function pg_temp.weekly(p_code text, p_scope text default 'weekly') returns jsonb
-language sql as $$
-  select pg_temp.call(p_code, format($f$select public.create_ride_request(p_trip_id => 'a2800000-0000-4000-8000-000000000001',
-    p_pickup_lat => 33.9708, p_pickup_lng => 35.6176, p_pickup_label => 'Jounieh highway exit', p_scope => %L)$f$, p_scope))
-$$;
-
--- 2. accept_ride_request, a weekly request (SB-1): RQ1 (U-REQ on T1) made weekly, accepted with Q1.
-update public.ride_requests set scope = 'weekly', weekly_weekday = extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::smallint
-  where id = 'a3100000-0000-4000-8000-000000000001';
-
-
--- 2. accept_ride_request, a weekly request (SB-1): RQ1 (U-REQ on T1) made weekly, accepted with Q1.
-update public.ride_requests set scope = 'weekly', weekly_weekday = extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::smallint
-  where id = 'a3100000-0000-4000-8000-000000000001';
 
 -- 2. accept_ride_request, a weekly request (SB-1): RQ1 (U-REQ on T1) made weekly, accepted with Q1 by U-DRV.
 update public.ride_requests set scope = 'weekly', weekly_weekday = extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::smallint
@@ -182,7 +113,7 @@ rollback to savepoint twice;
 -- The series ended or the trip left it since the request: refused, never an occurrence-only seat.
 savepoint series_gone;
 update public.trip_series set status = 'ended', ended_at = now() where id = 'a2900000-0000-4000-8000-000000000001';
-select is((select pg_temp.acc() ->> 'message'), 'invalid_state', 'a weekly request on an ended series cannot be accepted');
+select is((select pg_temp.acc() ->> 'message' || ' ' || coalesce(pg_temp.acc() #>> '{detail,field}', '')), 'invalid_state series', 'a weekly request on an ended series cannot be accepted (field series)');
 rollback to savepoint series_gone;
 savepoint paused_at_accept;
 update public.trip_series set status = 'paused' where id = 'a2900000-0000-4000-8000-000000000001';
@@ -229,6 +160,23 @@ select pg_temp.accept('U-DRV', 'a3100000-0000-4000-8000-000000000001', 'a1500000
 select ok((select modes @> array['For No Key Update'] and not modes && array['For Update'] from sb_lock_modes limit 1),
   'the accept holds the series row FOR NO KEY UPDATE, not FOR UPDATE, when it writes the standing seat');
 rollback to savepoint lock_mode;
+
+-- A weekly request with no weekday on it (the column's check allows it): the accept refuses, it never makes a seat on a day nobody recorded.
+savepoint no_weekday;
+update public.ride_requests set weekly_weekday = null where id = 'a3100000-0000-4000-8000-000000000001';
+select is((select pg_temp.acc() ->> 'message'), 'invalid_state', 'a weekly request with no stored weekday cannot be accepted');
+select is((select count(*) from public.series_bookings where passenger_id = pg_temp.uid('U-REQ')), 0::bigint, 'and no standing seat is made');
+rollback to savepoint no_weekday;
+
+-- 03 §1.8: the accept takes the series before the trip (a driver's pause, end or deletion takes the series first, so the other order deadlocks).
+select ok(position('for no key update' in (select p.prosrc from pg_proc as p where p.oid = 'public.accept_ride_request(uuid, uuid, boolean, uuid)'::regprocedure))
+    < position('where t.id = v.trip_id for update' in (select p.prosrc from pg_proc as p where p.oid = 'public.accept_ride_request(uuid, uuid, boolean, uuid)'::regprocedure))
+  and position('where t.id = v.trip_id for update' in (select p.prosrc from pg_proc as p where p.oid = 'public.accept_ride_request(uuid, uuid, boolean, uuid)'::regprocedure)) > 0,
+  'the accept locks the series FOR NO KEY UPDATE before it locks the trip');
+
+-- The weekday is read like the scope: by the passenger and the driver of the request only.
+select ok(has_column_privilege('authenticated', 'public.ride_requests', 'weekly_weekday', 'select'), 'a signed-in member can select the weekday (row policy: the two members)');
+select ok(not has_column_privilege('anon', 'public.ride_requests', 'weekly_weekday', 'select'), 'the anonymous role cannot');
 
 select * from finish();
 rollback;
