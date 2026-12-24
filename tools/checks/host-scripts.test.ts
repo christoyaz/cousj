@@ -2543,7 +2543,11 @@ describe('host-audit.sh: what deploy may run through sudo (01 §5.4.3; B17)', ()
       listing,
       ['User deploy may run the following commands on staging:', ...rules, ''].join('\n'),
     );
-    writeFileSync(join(h.bin, 'sudo'), `#!/usr/bin/env bash\ncat '${listing}'\n`);
+    // Answers only the question the audit must ask: the rules of `deploy`, not of whoever runs it.
+    writeFileSync(
+      join(h.bin, 'sudo'),
+      `#!/usr/bin/env bash\n[[ "$*" == '-l -U deploy' ]] && cat '${listing}'\n`,
+    );
     chmodSync(join(h.bin, 'sudo'), 0o755);
     return h.run('host-audit.sh', [], { COUSJ_BIN_DIR: '/opt/cousj/bin' }).out;
   };
@@ -2570,6 +2574,7 @@ describe('host-audit.sh: what deploy may run through sudo (01 §5.4.3; B17)', ()
       [deploy, '    (root) NOPASSWD: /opt/cousj/bin/demo-reset.sh'],
       [`${deploy}, /bin/bash`],
       ['    (ALL) NOPASSWD: ALL'],
+      [deploy, search, '    (root) PASSWD: /bin/bash'],
     ]) {
       expect(audit(...rules), rules.join(' | ')).toContain(`FAIL ${line}`);
     }
