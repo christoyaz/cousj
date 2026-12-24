@@ -6,7 +6,7 @@ Browser checks of the campus form, and one set of accessibility checks over the 
 
 ### Fixed
 
-- B46: on a 320 px screen the console no longer scrolls sideways: the top bar wraps, the Overview's campuses table and the Staff table scroll on their own, the campus outline upload fits, and long setting keys on Rules and App settings wrap.
+- B46: on a 320 px screen the console no longer scrolls sideways: the top bar wraps, the Overview's campuses table scrolls on its own, the campus outline upload fits, and long setting keys on Rules and App settings wrap.
 
 ## AI-USAGE
 
