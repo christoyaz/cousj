@@ -78,10 +78,10 @@ When the pages arrive, the rules are the ones for the rest of the repository: a 
 
 They are not part of a release. They arrive over the same SSH deploy key, through two commands of `deploy.sh` that the key's forced command accepts, each with one tar on standard input:
 
-- `deploy.sh mapdata tiles <yyyymmdd> <sha256 of the tar>` installs the map archive, fonts and sprites under the data folder's `tiles` folder;
-- `deploy.sh mapdata graph <yyyymmdd> <sha256 of the tar>` installs the routing graph; it refuses with "deploy first (nothing was changed)" until the deployed release has the routing service.
+- the request `mapdata tiles <yyyymmdd> <sha256 of the tar>` installs the map archive, fonts and sprites under the data folder's `tiles` folder;
+- the request `mapdata graph <yyyymmdd> <sha256 of the tar>` installs the routing graph; if a release is deployed without the routing service it refuses with "deploy first (nothing was changed)", and on a host with no release yet it installs the graph and routing starts with the first deployment.
 
-Both take the deployment lock (`another deploy is running` means wait and send again), check the environment file, and refuse before changing anything unless the tar is within the size limit, matches the digest, holds only regular files and folders with the exact expected names, and is complete. The same date with other bytes is refused: send a new date. The `route-data` workflow builds and sends them for staging only while the variable `ROUTE_DATA_SEND` is `on` (chapter 15); a host's owner sending by hand uses the two commands above.
+Both take the deployment lock (`another deploy is running` means wait and send again), check the environment file, and refuse before changing anything unless the tar is within the size limit, matches the digest, holds only the exact expected names (regular files; for the map files also their folders), and is complete. The same date with other bytes is refused: send a new date. The `map-data` workflow builds and sends the map files while the variable `STAGING_DEPLOY` is `on`; `route-data` builds the graph under the same variable and sends it only while `ROUTE_DATA_SEND` is also `on` (chapter 15). A host's owner sending by hand gives the request as **one quoted argument**, with the tar on standard input: `ssh deploy@<host> "mapdata tiles <yyyymmdd> <sha256>" < tiles.tar`, or as the administrator `sudo /opt/cousj/bin/deploy.sh "mapdata tiles <yyyymmdd> <sha256>" < tiles.tar` (the same for `graph`).
 
 ## Checks
 
