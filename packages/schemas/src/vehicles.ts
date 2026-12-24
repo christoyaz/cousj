@@ -133,6 +133,7 @@ const tripVehicle = z
   .object({
     make: text,
     model: text,
+    category: z.enum(VEHICLE_CATEGORIES),
     colour: z.enum(VEHICLE_COLOURS),
     plate: z.string().regex(VEHICLE_PLATE).nullable(),
   })
@@ -142,6 +143,7 @@ const tripVehicle = z
 export interface TripVehicle {
   make: string;
   model: string;
+  category: VehicleCategory;
   colour: VehicleColour;
   plate: string | null;
 }

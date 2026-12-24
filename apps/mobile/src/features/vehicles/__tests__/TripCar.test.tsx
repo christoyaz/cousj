@@ -10,7 +10,13 @@ jest.mock('@cousj/api-client', () => ({
 }));
 jest.mock('../../../lib/supabase', () => ({ getSupabase: () => ({}) }));
 
-const car = { make: 'Zephyrine', model: 'Moulin', colour: 'grey', plate: 'X424242' };
+const car = {
+  make: 'Zephyrine',
+  model: 'Moulin',
+  category: 'family_sedan',
+  colour: 'grey',
+  plate: 'X424242',
+};
 const answer = (value: unknown) => mockRead.mockResolvedValue({ data: value, error: null });
 
 describe('TripCar (M26)', () => {
@@ -26,6 +32,12 @@ describe('TripCar (M26)', () => {
     answer({ car: { ...car, plate: null } });
     await renderWithI18n(<TripCar tripId="t1" />);
     expect(await screen.findByText('Grey Zephyrine Moulin')).toBeOnTheScreen();
+  });
+
+  it("names a category car in the app's words, not the database's", async () => {
+    answer({ car: { ...car, make: 'Other', model: 'Family car' } });
+    await renderWithI18n(<TripCar tripId="t1" />);
+    expect(await screen.findByText('Grey Family sedan · X 424242')).toBeOnTheScreen();
   });
 
   it.each([

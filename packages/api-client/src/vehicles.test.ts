@@ -142,7 +142,13 @@ describe('deleteVehicle', () => {
 });
 
 describe('getTripVehicle', () => {
-  const car = { make: 'Zephyrine', model: 'Moulin', colour: 'grey', plate: 'X123' };
+  const car = {
+    make: 'Zephyrine',
+    model: 'Moulin',
+    category: 'compact',
+    colour: 'grey',
+    plate: 'X123',
+  };
 
   it('asks for the trip and reads the car, its plate only when the server gives it', async () => {
     const { client, sent } = rpcClient(car);

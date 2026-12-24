@@ -9,7 +9,7 @@ import { getSupabase } from '../../../lib/supabase';
 import { useAppTheme } from '../../../theme/theme';
 import { AppText } from '../../../ui';
 import { carName, formatPlate } from '../car';
-import { COLOUR_KEYS } from '../keys';
+import { CATEGORY_KEYS, COLOUR_KEYS } from '../keys';
 import { READ_TIMEOUT_MS } from '../useMyVehicles';
 
 export function TripCar({ tripId }: { tripId: string }) {
@@ -38,7 +38,7 @@ export function TripCar({ tripId }: { tripId: string }) {
   if (car === null) return null;
   const name = t('vehicles.trip.car', {
     colour: t(COLOUR_KEYS[car.colour]),
-    car: carName(car),
+    car: carName(car, t(CATEGORY_KEYS[car.category])),
   });
   return (
     <AppText

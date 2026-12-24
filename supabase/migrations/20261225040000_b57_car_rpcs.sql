@@ -285,9 +285,10 @@ begin
         and b.status in ('confirmed', 'boarded', 'completed')));
 
   return (
-    select jsonb_build_object('make', m.make, 'model', m.model, 'colour', v.colour,
+    select jsonb_build_object('make', m.make, 'model', m.model, 'category', f.category, 'colour', v.colour,
       'plate', case when v_plate then v.plate end)
     from public.vehicles as v join public.vehicle_models as m on m.id = v.vehicle_model_id
+      join public.vehicle_models as f on f.id = coalesce(m.alias_of, m.id)
     where v.id = v_trip.vehicle_id and v.owner_id = v_trip.driver_id
       -- A deleted car is hidden from everyone but its owner once nobody may read its plate (X1-7).
       and (v.archived_at is null or v_trip.driver_id = v_uid or v_plate));
