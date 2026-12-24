@@ -84,3 +84,27 @@ the database's part and it does not reach the 1.1 to 2.9 s seen on staging at 04
 sits in what this test leaves out: the 10 or fewer PostgREST connections the 20 requests share, the Edge Function worker
 starts, and the 20 trip-quote refines (one call each, one OSRM matrix per refine). Not separated yet; it needs the
 function runtime and an OSRM answer locally, or a stepped staging run.
+
+### Same test through the Edge Function, whole local stack on 2 CPUs (Thu 24 Dec 2026, 07:05Z)
+
+Setup: every `supabase_*` container (database, PostgREST v16.6 with its default pool of 10, Kong, GoTrue, the Edge Runtime
+v1.79.5 started by `supabase functions serve` from a clean checkout of main d12c4184) pinned to CPUs 0 and 1; the
+load generator (Node, 20 invented members' real local tokens) pinned to CPUs 2 and 3. Routing is off (no OSRM). Before each
+cold run: rate-limit rows cleared, PostgREST restarted, the functions runtime started again (new workers). The call is
+`POST /functions/v1/search-trips`, the way the app sends it. "With refine" is main as it is: after the search the
+function makes one `trip-quote` call with `mode: 'refine'`, which answers 400 `invalid_input` today (that mode is not in
+trip-quote yet), so the search ends as `estimates_only`. "Without refine" is the same code with that one call removed
+(local copy, not committed). Three cold repeats per size, then the same burst again (warm).
+
+| clients at once | with refine, cold (median of each repeat) | max | without refine, cold | max | warm, with / without |
+| --------------- | ----------------------------------------- | --- | -------------------- | --- | -------------------- |
+| 5               | 403 / 440 / 398 ms                        | 453 | 368 / 374 / 431 ms   | 457 | 88 / 70 ms           |
+| 10              | 530 / 543 / 569 ms                        | 641 | 396 / 540 / 479 ms   | 591 | 114 / 110 ms         |
+| 20              | 773 / 751 / 764 ms                        | 917 | 731 / 620 / 584 ms   | 848 | 260 / 168 ms         |
+
+Reading: 20 first searches through the function take about 0.75 s in the middle and 0.9 s at the end with the refine
+call, and about 0.65 s and 0.85 s without it. So the call that can only fail today costs about 0.1 s here, a sixth of
+the time: real, small, and not the cause of 1.1 to 2.9 s. This whole stack, on 2 CPUs, never gets near the 2,000 ms limit
+that cut three searches on staging, so this test does not reproduce the staging burst. What it leaves out: Envoy and the
+router's JWT check, the host's slower shared CPUs, PostgREST v14.18 (staging) instead of v16.6, the network, and the
+other containers on that host. Only a stepped staging run can show those.
