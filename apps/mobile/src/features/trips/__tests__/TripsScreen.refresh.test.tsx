@@ -1,6 +1,7 @@
 // M12 keeps what it shows (05 M12 States, §4.1 S-ERR and S-EMPTY, §7.2; S0-59, S0-70, S0-71): a failed refresh
 // keeps the loaded rows under "Couldn't refresh.", the list is read again when the app returns to the foreground
-// with the tab focused, and an empty Upcoming keeps its line and actions under the chips. The Supabase client is a
+// with the tab focused; offline, S-OFF's strip stands alone and the list is read again on reconnect (§4.1); an
+// empty Upcoming keeps its line and actions under the chips. The Supabase client is a
 // fake that answers as postgrest-js does; queried by role and name.
 import {
   act,
@@ -12,6 +13,7 @@ import {
 } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { AppState, View, type AppStateStatus } from 'react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { TestRootLayout } from '../../../test/TestRootLayout';
 import { TabStack } from '../../shell';
 import { TripsScreen } from '../screens/TripsScreen';
@@ -97,6 +99,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await cleanup();
+  resetConnection();
   jest.restoreAllMocks();
   jest.useRealTimers();
 });
@@ -198,4 +201,40 @@ it('S-EMPTY Upcoming: with only past trips, the Upcoming line and its actions st
   expect(screen.getByText('No trips in the next 7 days.')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Find a ride' }));
   expect(screen.getByTestId('find-stub')).toBeOnTheScreen();
+});
+
+const noNetwork = (): Promise<Answer> =>
+  Promise.resolve({
+    data: null,
+    error: { message: 'TypeError: Network request failed' },
+    status: 0,
+  });
+
+async function refreshOffline() {
+  mockRespond = server([drive]);
+  await renderTrips();
+  await screen.findByRole('button', ROW);
+  mockRespond = noNetwork;
+  await act(() => setConnection({ offline: true }));
+  await foreground();
+}
+
+it('S-OFF: offline shows the offline strip alone, over the loaded rows', async () => {
+  await refreshOffline();
+  expect(screen.getByText(/You're offline/)).toBeOnTheScreen();
+  expect(screen.queryByText("Couldn't refresh.")).toBeNull();
+  expect(screen.getByRole('button', ROW)).toBeOnTheScreen();
+});
+
+it('S-OFF: back online, the list is read again by itself', async () => {
+  await refreshOffline();
+  const before = mockCalls.length;
+  mockRespond = server([{ ...drive, status: 'cancelled', trip_status: 'cancelled' }]);
+  await act(async () => {
+    setConnection({ offline: false });
+    await flush();
+  });
+  expect(mockCalls.length).toBeGreaterThan(before);
+  expect(await screen.findByRole('button', { name: /Cancelled/ })).toBeOnTheScreen();
+  expect(screen.queryByText("Couldn't refresh.")).toBeNull();
 });
