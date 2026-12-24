@@ -1001,6 +1001,7 @@ All workflows live in `.github/workflows/`. Each starts with `permissions: { con
 | `uptime-probe.yml` (free hosting, student answer 28 Sep 2026; verifier fix: listed here) | `schedule: '0 */2 * * *'` on option (a), Oracle, up 24/7 (12 runs; hosting order of 28 Sep 2026); only if Azure, `'0 5-19/2 * * *'` on option (b) (8 runs, inside its up hours in summer and winter time) until G-FREEZE, then `'0 */2 * * *'` as (b) runs 24/7 (wording made unambiguous by the verifier, 28 Sep 2026) + `workflow_dispatch`; environment `staging-probe` (no reviewer: a schedule cannot wait; deployment branches `main` only; amended Thu 17 Dec 2026, B17: its own environment, so the probe never holds the reset or ZAP keys of `staging-e2e`) holds `OPS_HEALTH_TOKEN` and the variables `STAGING_PUBLIC_DOMAIN` and `STAGING_PROBES` (the optional monitors; `idle-margin` is the option (a) idle watch); skipped while `vars.STAGING_DEPLOY != 'on'` | `probe` (the monitors of 01 §14.4; the certificate check in every run and, on option (a), the `idle_margin` check of 01 §5.4.6 in the first run of the day) | `ubuntu-latest` | the watchdog (01 §14.4) |
 | `staging-power.yml` (only if Azure: option b; not created while staging is on Oracle, hosting order of 28 Sep 2026) | `schedule: '0 5 * * *'` (start) and `'0 21 * * *'` (deallocate): 07:00–23:00 Beirut in winter time, 08:00–00:00 until 25 Oct; the deallocate schedule is removed at G-FREEZE (01 §5.4.1) + `workflow_dispatch` | `start`, `deallocate` (Azure sign-in through GitHub OIDC, no stored Azure secret) | `ubuntu-latest` | option (b)'s credit plan (01 §5.4.1) |
 | `land.yml` *(added Tue 15 Dec 2026, the cloud merge path; decisions-log)* | `issue_comment` created; the job runs only for an `OWNER` comment on a pull request that starts with `/land ` | `land` (`tools/ci/land.ts` checks the exact command `/land <head SHA>` and every merge guard on that SHA through the REST API, then `gh pr merge --squash --match-head-commit`; a refusal is a PR comment) | `ubuntu-latest` | merges from the cloud sessions, which cannot reach GraphQL; no step runs the pull request's code. *Amended Wed 16 Dec 2026 (B02a):* the student's account only (OWNER or MEMBER, by login and id); the merge step alone uses a token of the student's GitHub App `cousj-lander`, minted after the guards pass (an enqueue with `GITHUB_TOKEN` starts no `merge_group` run, #281); reads and refusal comments keep `GITHUB_TOKEN` |
+| `eas-android-build.yml` (*added Thu 24 Dec 2026*) | `workflow_dispatch` with a profile; `main` only; environment `eas-build` with the student as required reviewer | `build`: starts one Android build in Expo | `ubuntu-latest` | a free EAS build |
 | `release.yml` | `push` of tags `v*` (the student's) | `build` (environment `release`, required reviewer), `publish-draft` (`contents: write`) | `ubuntu-latest` | release assets (§7) |
 | `labeler.yml` | `pull_request` | `label` (`pull-requests: write`) | `ubuntu-latest` | the `security-critical` label by path |
 
@@ -1193,7 +1194,7 @@ The host and service secrets are 01 §6.3's inventory. CI holds only these:
 | `OPS_HEALTH_TOKEN` (same value) | environment `staging-probe` | `uptime-probe` (01 §14.4; amended Thu 17 Dec 2026, B17) |
 | `STAGING_SECRET_KEY` | environment `staging-e2e` | the ZAP API scan's OpenAPI fetch (08 §18.1) |
 | `CODEMAGIC_API_TOKEN`, `CODEMAGIC_APP_ID` (variable) | repository (*amended Wed 11 Nov 2026, B06: the token only in the environment `ios-lane`, never a repository secret, no reviewer, every branch, which the `trigger` job reads, 08 P1.8; the variable stays repository-wide*) | `ios-sim.yml` |
-| `EXPO_TOKEN` | repository | `ios-fallback.yml` only |
+| `EXPO_TOKEN` | environment `eas-build` (*amended Thu 24 Dec 2026*) | `eas-android-build.yml` (and `ios-fallback.yml` if written) |
 | `ANDROID_UPLOAD_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | environment `release` | `release.yml` |
 
 Every variable any code reads is listed in its `.env.example` (01 §6.2) with a comment; `env:check` fails otherwise. Claude never reads or writes a real `.env`.
@@ -2400,7 +2401,7 @@ No new feature in Phase 5. The order puts every code-changing step before the fr
 
 #### B111 · Backup video and the SEC and DEP clips
 **Phase** 5 · **Depends on** B110
-- **Contents:** a 3–4 minute video on real devices in the student's own voice, English with captions, showing the core path and the shipped extras (iOS parts labelled as simulator unless AT-2); the SEC clip from `security/demo-attacks.sh` against staging (08 §25.7); the DEP clip cut from B108's recording.
+- **Contents:** a 3–4 minute video on real devices in the student's own voice, English with captions, showing the core path and the shipped extras (iOS parts labelled as simulator unless AT-2); the SEC clip from `security/demo-attacks.sh` on the local stack (08 §25.7, amended Thu 24 Dec 2026); the DEP clip cut from B108's recording.
 - **Done when:** the three files are in the archive with their SHA-256 in `evidence/index.md`, and each plays from a logged-out browser link.
 
 #### B112 · Deck, Q&A bank and rehearsals

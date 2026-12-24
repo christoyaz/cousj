@@ -189,7 +189,7 @@ export function notificationRoute(type: unknown, ids: unknown): LinkResult {
  */
 export function openRoute(destination: { route: LinkRoute; sheet?: LinkSheet }): LinkRoute {
   const { route, sheet } = destination;
-  return sheet === 'changes' && route.pathname === '/trip/[tripId]'
+  return sheet !== undefined && route.pathname === '/trip/[tripId]'
     ? { pathname: route.pathname, params: { tripId: route.params.tripId, sheet } }
     : route;
 }

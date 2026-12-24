@@ -1,5 +1,6 @@
 # The workspace of e2e/maestro (design 09 §2.1, 05 §19.2): Maestro reads only the top folder unless this file lists the
-# sub-folders, so the flows of auth/, home/, pins/, map/, find/, publish/, chat/, arrival/, a11y/, trips/, safety/ and notifications/ are named here. common/ holds sub-flows that other
+# sub-folders, so the flows of auth/, home/, pins/, map/, find/, publish/, chat/, arrival/, a11y/, trips/, safety/,
+# notifications/, privacy/, links/, offline/, onboarding/, tripday/ and requests/ are named here. common/ holds sub-flows that other
 # flows call with runFlow; it is not listed on purpose, so a suite never runs one on its own. UNVERIFIED: the glob form
 # is Maestro 2.11's workspace config as its docs show it, and no run has read it yet (the first emulator run settles it).
 flows:
@@ -17,3 +18,9 @@ flows:
   - 'trips/*'
   - 'safety/*'
   - 'notifications/*'
+  - 'privacy/*'
+  - 'links/*'
+  - 'offline/*'
+  - 'onboarding/*'
+  - 'tripday/*'
+  - 'requests/*'

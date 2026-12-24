@@ -2,7 +2,7 @@
 // known reports and contest (supabase/seed/demo-safety.json), for all campuses and per campus. Run after
 // `pnpm demo:reset --target local`: pnpm e2e:console -- --config playwright.stack.config.ts
 import { en, expect, expectAccessible, test } from '../e2e/fixtures';
-import { assertLocal, signInAsStaff, totp } from './totp-sign-in';
+import { assertLocal, assertLocalDocker, signInAsStaff, totp } from './totp-sign-in';
 
 const secrets = new Map<string, string>();
 const t = (key: string, count: number) =>
@@ -17,6 +17,16 @@ test('the code is RFC 6238’s, and only this machine is touched', () => {
   expect(() => {
     assertLocal('https://console.example.test/login');
   }).toThrow('not this machine');
+  // Nor another machine's Docker, whatever the console's address says.
+  expect(() => {
+    assertLocalDocker('tcp://build.example.test:2376', undefined);
+  }).toThrow('Docker');
+  expect(() => {
+    assertLocalDocker('unix:///var/run/docker.sock', 'ssh://build.example.test');
+  }).toThrow('Docker');
+  expect(() => {
+    assertLocalDocker('unix:///var/run/docker.sock', undefined);
+  }).not.toThrow();
 });
 
 test('the seeded moderator sees the seed’s counts, per campus too', async ({ page }) => {

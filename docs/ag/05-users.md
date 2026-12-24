@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 05); 06 §9.5; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/pages/users/`, `packages/i18n/en.json` (`console.users.*`), migrations `b41_*`.
 
-**Draft status.** Member search and the member page are built. **Console sign-in is not finished** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. The screenshots come from a local stack with the demo data.
+**Draft status.** Member search and the member page are built. **Console sign-in has been run only on a local stack** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. The screenshots come from a local stack with the demo data.
 
 ## Find a member
 
