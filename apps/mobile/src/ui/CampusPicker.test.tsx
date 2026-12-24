@@ -374,12 +374,17 @@ describe('CampusPicker, said on iPhone (07 §9.2)', () => {
       .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
       .mockImplementation(() => undefined);
   };
+  beforeEach(() => jest.clearAllMocks());
   afterEach(() => jest.restoreAllMocks());
 
-  it('says that no campus matches', async () => {
+  it('says that no campus matches once, when the typing pauses', async () => {
     const announce = said();
+    jest.useFakeTimers();
     await renderWithI18n(<Picker />);
-    await fireEvent.changeText(search(), 'xyz');
-    expect(announce).toHaveBeenCalledWith("No campus matches 'xyz'.", { queue: true });
+    for (const query of ['x', 'xy', 'xyz']) await fireEvent.changeText(search(), query);
+    expect(announce).not.toHaveBeenCalled();
+    await act(() => jest.advanceTimersByTime(1000));
+    expect(announce.mock.calls).toEqual([["No campus matches 'xyz'.", { queue: true }]]);
+    jest.useRealTimers();
   });
 });
