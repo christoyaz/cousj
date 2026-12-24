@@ -740,7 +740,7 @@ The student chose "Core: detected live" (S0-58): the detector, the `geofence` so
 | 2 | otherwise the driver's trip-level « Arrived » tap (a flagged geofence event falls to this level) *(as built Tue 22 Dec 2026, B38c: the driver's last « Dropped off » list that arrives the trip counts too, at its `effective_ts`, unless its events carry the `far`, `mocked` or `teleport` flag; 03 §3.10)* | `effective_ts` of the earliest such tap |
 | 3 | otherwise (passenger confirmations only, or an auto-close) | none: `late_status = 'not_measured'` (DL-12: the passenger's tap never measures lateness) |
 
-- A higher-priority event received within `late.reevaluate_window` (15 min) after the first campus arrival event replaces `A`; after that `A` is final (03).
+- A higher-priority event received within `late.reevaluate_window` (15 min) after the first campus arrival event replaces `A`; after that `A` is final (03). A recorded lateness only rises: the replacement never lowers it, nor voids or shrinks the mark.
 - `late_by_s = A − latest_arrival_at` (whole seconds).
 - **Bands** (`late.grace_s` 300, `late.full_refund_after_s` 900; APP-CONCEPT "up to 5 min: nothing; more than 5 min: 50 % back and a mark; more than 15 min: full refund"):
 
