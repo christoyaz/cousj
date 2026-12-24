@@ -67,11 +67,11 @@ select is((select count(*)::int from information_schema.columns as c
 
 -- 4. T-EVID-1: the evidence keeps to its buckets, so no key can carry a coordinate.
 select throws_ok($$ select pg_temp.ev('arrived', 'driver_tap', null, '{"lat": 33.86}') $$, '23514', null,
-  'T-EVID-1: an unknown key (lat) is refused');
+  'T-EVID-1, PT-ARR-01: an unknown key (lat) is refused');
 select throws_ok($$ select pg_temp.ev('arrived', 'driver_tap', null, '{"app_version": "33.8612,35.5621"}') $$, '23514',
-  null, 'T-EVID-1: a coordinate in app_version is refused');
+  null, 'T-EVID-1, PT-ARR-01: a coordinate in app_version is refused');
 select throws_ok($$ select pg_temp.ev('arrived', 'driver_tap', null, '{"dwell_s": 33.8612}') $$, '23514', null,
-  'T-EVID-1: a coordinate in dwell_s is refused');
+  'T-EVID-1, PT-ARR-01: a coordinate in dwell_s is refused');
 select lives_ok($$ select pg_temp.ev('arrived', 'passenger_tap', null,
     '{"dist_bucket": "le500", "acc_bucket": "le50", "dwell_s": 30, "mocked_seen": false, "app_version": "1.0.0"}') $$,
   'a bucket object is accepted');
