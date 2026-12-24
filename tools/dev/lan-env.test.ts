@@ -66,6 +66,8 @@ describe('the stack environment (stackEnv)', () => {
       KEYCLOAK_ISSUER_URL: 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev',
       GOTRUE_CALLBACK_URL: 'http://api.127.0.0.1.sslip.io:54321/auth/v1/callback',
       KC_HOSTNAME: 'http://idp.127.0.0.1.sslip.io:8080',
+      COUSJ_PUBLIC_API_URL: 'http://api.127.0.0.1.sslip.io:54321',
+      COUSJ_STACK_APP_ENV: 'local',
     });
   });
 
@@ -75,6 +77,8 @@ describe('the stack environment (stackEnv)', () => {
       KEYCLOAK_ISSUER_URL: 'http://idp.192.168.1.20.sslip.io:8080/realms/usj-dev',
       GOTRUE_CALLBACK_URL: 'http://api.192.168.1.20.sslip.io:54321/auth/v1/callback',
       KC_HOSTNAME: 'http://idp.192.168.1.20.sslip.io:8080',
+      COUSJ_PUBLIC_API_URL: 'http://api.192.168.1.20.sslip.io:54321',
+      COUSJ_STACK_APP_ENV: 'local',
     });
   });
 
@@ -96,11 +100,15 @@ describe('the stack environment (stackEnv)', () => {
       COUSJ_LAN_IP: '10.1.2.3',
       KEYCLOAK_ISSUER_URL: 'http://idp.evil.test/realms/usj-dev',
       KC_HOSTNAME: 'http://idp.evil.test',
+      COUSJ_PUBLIC_API_URL: 'https://evil.test',
+      COUSJ_STACK_APP_ENV: 'production',
     });
     expect(env['PATH']).toBe('/bin');
     expect(env['KEYCLOAK_ISSUER_URL']).toBe('http://idp.10.1.2.3.sslip.io:8080/realms/usj-dev');
     expect(env['KC_HOSTNAME']).toBe('http://idp.10.1.2.3.sslip.io:8080');
     expect(env['GOTRUE_CALLBACK_URL']).toBe('http://api.10.1.2.3.sslip.io:54321/auth/v1/callback');
+    expect(env['COUSJ_PUBLIC_API_URL']).toBe('http://api.10.1.2.3.sslip.io:54321');
+    expect(env['COUSJ_STACK_APP_ENV']).toBe('local');
   });
 
   it('refuses to run with a bad COUSJ_LAN_IP', () => {
@@ -229,5 +237,23 @@ describe('where the issuer host is set', () => {
     // Containers reach the LAN name without leaving the Docker network (design 01 §5.2.3).
     expect(compose).toContain("aliases: ['idp.${COUSJ_LAN_IP:-127.0.0.1}.sslip.io']");
     expect(compose).not.toMatch(/KC_HOSTNAME and GOTRUE_CALLBACK_URL to the PC's LAN name/);
+  });
+
+  // The data export answered 500 'config' on the Android runner (core run of 24 Dec 2026): the functions of the local stack had no
+  // public address of the API and no APP_ENV, and export-my-data refuses to run without them (its links are http only while
+  // APP_ENV is local). The stack gives them through [edge_runtime.secrets]; staging gets SUPABASE_PUBLIC_URL from its own compose.
+  it('config.toml hands the public API address and the local environment name to the functions', () => {
+    const config = read('supabase/config.toml');
+    expect(config).toContain('COUSJ_PUBLIC_API_URL = "env(COUSJ_PUBLIC_API_URL)"');
+    expect(config).toContain('APP_ENV = "env(COUSJ_STACK_APP_ENV)"');
+  });
+
+  it('the staging functions get the public address from the host settings, which preflight requires to be https', () => {
+    expect(read('infra/supabase-docker/docker-compose.yml')).toContain(
+      'SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL}',
+    );
+    expect(read('infra/scripts/preflight.sh')).toContain(
+      '"$(env_get SUPABASE_PUBLIC_URL)" == "https://api.$domain"',
+    );
   });
 });

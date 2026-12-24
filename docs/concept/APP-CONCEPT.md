@@ -94,7 +94,7 @@ No timeline, no hour budget: steps in order, each with a "done when" check. The 
 | Topic | Decision |
 |---|---|
 | Chat | 1:1 driver ↔ passenger: text plus quick replies ("I'm at the pickup", "5 min late"), no photos. It opens when the driver accepts. Group chat is extra 7 |
-| Notifications | Push for every trip event (request, invite, accept, decline, edit, cancel, the T−60 and T−15 reminders (a trip published less than 60 min ahead simply has no T−60 one), new message), with **generic lock-screen text**. An in-app inbox is the source of truth |
+| Notifications | Push for every trip event (request, invite, accept, decline, edit, cancel, the T−60 and T−15 reminders (a trip published less than 60 min ahead simply has no T−60 one), new message), with **generic lock-screen text** (no name, no place; since 24 Dec 2026, by the student, it may carry the trip's day and time and, for a message, whether it is from your driver or your passenger). An in-app inbox is the source of truth |
 | Urgence screen | 112 (police), 140 (Red Cross), 125 (Civil Defence), plus sharing the trip details with a contact. Labelled « Urgence », not "SOS", with no promise of monitoring |
 | Impact USJ | A small figure (km shared, CO₂ avoided, money saved) in the app and on the admin stats page, added right after pricing |
 | Accessibility | WCAG 2.2 AA on the core screens |

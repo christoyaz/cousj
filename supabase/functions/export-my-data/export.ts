@@ -10,6 +10,7 @@
 // member's export is not_found there). The log line holds no id, token, link or name, and no answer holds a token or
 // a name; anything unexpected is a 502 with no text.
 import { projectFetch } from '../_shared/project-fetch.ts';
+import { gone } from '../_shared/storage-gone.ts';
 import { SvcError, svcRpc } from '../_shared/svc.ts';
 import { summaryHtml } from './summary.ts';
 import { zip } from './zip.ts';
@@ -205,7 +206,9 @@ export function exportHandler(options: ExportOptions): (request: Request) => Pro
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
           const removed = await storage('DELETE', `object/exports/${path}`);
-          await removed.body?.cancel();
+          // A missing file is already gone, which is what was asked.
+          if (removed.status === 400 && (await gone(removed))) return true;
+          await removed.body?.cancel().catch(() => undefined);
           if (removed.ok || removed.status === 404) return true;
         } catch {
           // asked again once

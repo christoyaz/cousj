@@ -39,6 +39,8 @@ export function AttentionLine({ attention, onOpen }: AttentionLineProps) {
       text: t('home.attention.tripChanges', { count: attention.tripChanges }),
     });
   }
+  // The list goes with its second kind, and stays closed when one comes back.
+  if (listing && kinds.length < 2) setListing(false);
   const [first] = kinds;
   if (first === undefined) return null;
   const open = (kind: AttentionKind) => {
