@@ -16,6 +16,6 @@ A fresh host could not install: a migration writes a Storage table before Storag
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                              | Recorded in full |
-| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Thu 24 Dec 2026 | B16c | Decided by Claude: deploy.sh starts Storage early only when its bucket columns are missing, as it does for Realtime; a later deploy runs no new step. | design 01 §5.4.5 |
+| Date            | Id   | Decision                                                                                                                                                                   | Recorded in full |
+| --------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B16c | Decided by Claude: deploy.sh starts Storage early only when its bucket table is not ready for the migrations, as it does for Realtime; a later deploy starts nothing more. | design 01 §5.4.5 |
