@@ -1,6 +1,6 @@
 // The local restore drill (design 01 §13.2-§13.3; B17), run against a fake of the machine: no Docker, no database.
 import { describe, expect, it } from 'vitest';
-import { drill, hostNetSql, refusal, type Machine } from './restore-drill-local.ts';
+import { cancelSql, drill, hostNetSql, refusal, type Machine } from './restore-drill-local.ts';
 import { read } from '../checks/lib/repo.ts';
 
 interface Fake extends Machine {
@@ -15,11 +15,16 @@ function fake(
   let planted = 0;
   let atBackup = 0;
   let audit = 0;
+  let pushes = 0;
+  let pushesAtBackup = 0;
   const answer = (sql: string): string => {
     for (const [needle, value] of Object.entries(options.answers ?? {})) {
       if (sql.includes(needle)) return value;
     }
     if (sql.includes('private.audit(')) audit += 2;
+    if (sql.includes('insert into private.notification_outbox')) pushes = 1;
+    else if (sql.includes('update private.notification_outbox')) pushes = 0;
+    else if (sql.includes('from private.notification_outbox')) return String(pushes);
     if (sql.includes('from private.audit_log')) return String(audit);
     if (sql.includes('insert into private.rate_limit_counters')) planted = 1;
     else if (sql.includes('delete from private.rate_limit_counters')) planted = 0;
@@ -38,8 +43,8 @@ function fake(
     sql: (statement) => answer(statement),
     script: (name, args) => {
       log.push([name, ...args].join(' '));
-      if (name === 'backup.sh') atBackup = planted;
-      if (name === 'restore.sh') planted = atBackup;
+      if (name === 'backup.sh') [atBackup, pushesAtBackup] = [planted, pushes];
+      if (name === 'restore.sh') [planted, pushes] = [atBackup, pushesAtBackup];
       return options.fail === name ? (options.status ?? 1) : 0;
     },
     restart: () => {
@@ -114,6 +119,22 @@ describe('the local restore drill', () => {
     expect(failed.lines.join('\n')).toContain('pnpm db:reset');
     const earlier = drill(fake({ fail: 'backup.sh' }));
     expect(earlier.lines.join('\n')).not.toContain('pnpm db:reset');
+  });
+
+  it('sees the unsent push come back, and cancels it with the statement of the runbook', () => {
+    const { ok, lines } = drill(fake());
+    expect(ok).toBe(true);
+    expect(lines).toContain(
+      'PASS the unsent push came back with the restore, as it was in the backup',
+    );
+    expect(lines).toContain('PASS the runbook’s statement left no push to send again');
+  });
+
+  it('reads that statement from the runbook, and fails loudly when it is gone', () => {
+    expect(cancelSql(read('docs/runbooks/backups.md'))).toMatch(
+      /^update private\.notification_outbox set status = 'cancelled'.*'pending', 'sending', 'failed'\)$/,
+    );
+    expect(() => cancelSql('no statement here')).toThrow('runbook');
   });
 
   it("applies the deploy's own pg_net statements, read from deploy.sh", () => {
