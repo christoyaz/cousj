@@ -17,7 +17,7 @@ import { getSupabase } from '../../lib/supabase';
 import { useChats } from '../chat';
 import { appError, useWrite } from './request-mutations';
 import { forgetRefusal, queueTap, withdrawTap, type QueuedTap } from './tap-queue';
-import { noticeOf, useArrivalTaps, type DayNotice } from './useTripDayActions';
+import { noticeOf, staleTap, useArrivalTaps, type DayNotice } from './useTripDayActions';
 
 export interface PassengerDayActions {
   busy: boolean;
@@ -66,8 +66,11 @@ export function usePassengerDayActions(
         return;
       }
       if (answer === null) return;
-      if (answer.error !== null) setNotice(noticeOf(appError(answer.error)));
-      else if (changes) onChanged();
+      if (answer.error !== null) {
+        const error = appError(answer.error);
+        setNotice(noticeOf(error));
+        if (staleTap(error)) onChanged();
+      } else if (changes) onChanged();
     },
     [run, onChanged, prepare],
   );
