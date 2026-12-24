@@ -125,6 +125,7 @@ function FacultySection({ choice }: { choice: FacultyChoice }) {
             <View
               accessibilityRole="radiogroup"
               accessibilityLabel={title}
+              testID="profile-faculty-group"
               style={{
                 flexDirection: 'row',
                 flexWrap: 'wrap',

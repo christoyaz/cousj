@@ -357,6 +357,8 @@ describe('SearchResultsScreen, said on iPhone (07 §9.2)', () => {
   it('says that none was found', async () => {
     const announce = said();
     await show({ state: { status: 'ready', results: [] } });
-    expect(announce.mock.calls[0]?.[0]).toMatch(/^No driver matches/u);
+    expect(announce).toHaveBeenLastCalledWith(expect.stringMatching(/^No driver matches/u), {
+      queue: true,
+    });
   });
 });

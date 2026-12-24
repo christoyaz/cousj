@@ -1,3 +1,4 @@
+import type { ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native';
 // M44's Faculty (05 M44, S0-36; required, with no "None": 02 S0-124b): a radio group of chips, each faculty by its
 // name; the chosen one is checked; the hint says where it is shown. A group that has not loaded is a
@@ -109,7 +110,7 @@ describe('EditProfileScreen: the faculty chips (07 §9.4)', () => {
     // above and below, and 16 dp between rows keeps one row's slop off the next (07 §9.4).
     await renderWithI18n(<EditProfileScreen {...ready('SFIX')} />);
     const style = StyleSheet.flatten(
-      screen.getByRole('radiogroup', { name: 'Faculty' }).props.style,
+      screen.getByTestId('profile-faculty-group').props.style as ViewStyle,
     );
     expect(style).toMatchObject({ paddingVertical: 8, rowGap: 16 });
   });
