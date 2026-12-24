@@ -1,10 +1,10 @@
 -- Live location review, 23 Dec 2026 (design 08 L-5): on a trip from a campus, once no seat is live nobody is left to
 -- share with: no restart is asked of the driver's app and no new session opens (the rest of the drive is usually home).
--- A trip to a campus still shares: it ends at the campus. Fictitious people only; everything rolls back.
+-- A passenger who cannot watch (blocked either way, suspended) does not count. A trip to a campus still shares. Fictitious people only; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(9);
+select plan(19);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -49,7 +49,7 @@ $$;
 create function pg_temp.t1_running() returns void
 language plpgsql as $$
 begin
-  perform pg_temp.reset($q$ update public.trips set status = 'in_progress', started_at = now(), driver_started_at = now(),
+  perform pg_temp.reset($q$ update public.trips set direction = 'to_campus', status = 'in_progress', started_at = now(), driver_started_at = now(),
       seats_booked = 1, cancelled_at = null, cancelled_by = null, cancel_reason_code = null, completed_at = null,
       arrived_at = null, arrival_source = null,
       departure_at = now() - interval '30 minutes', latest_arrival_at = now() + interval '40 minutes',
@@ -103,5 +103,38 @@ select is(pg_temp.ls1(), 'roster_changed', 'the session ends');
 select is(pg_temp.restarts(), 0, 'no live.restart: nobody is left to share with');
 select is(pg_temp.start(), 'PT409:invalid_state', 'and no new session opens');
 select is(pg_temp.live_count(), 0, 'so nothing is shared for the rest of the drive');
+
+-- A block on a running trip keeps the seat (DL-9 cancels only trips not yet departed), but the passenger cannot watch.
+select pg_temp.running('from_campus');
+select is(pg_temp.run_as('U-ACC', format($$ select public.block_user(%L) $$, pg_temp.uid('U-DRV'))), 'ok',
+  'the only passenger blocks the driver');
+select pg_temp.settle();
+select is(pg_temp.restarts(), 0, 'no live.restart for a passenger who cannot watch');
+select is(pg_temp.start(), 'PT409:invalid_state', 'and no new session opens');
+
+-- The control: with a second passenger who can watch, the roster change restarts as before.
+select pg_temp.running('from_campus');
+select pg_temp.reset($q$ update public.bookings set status = 'confirmed', cancelled_at = null
+  where id = 'a3300000-0000-4000-8000-000000000002' $q$);
+select is((select b.status::text from public.bookings as b where b.id = 'a3300000-0000-4000-8000-000000000002'),
+  'confirmed', 'a second seat is live');
+select pg_temp.reset($q$ delete from public.blocks $q$);
+select is(pg_temp.run_as('U-ACC', format($$ select public.block_user(%L) $$, pg_temp.uid('U-DRV'))), 'ok',
+  'one of two passengers blocks the driver');
+select pg_temp.settle();
+select is(pg_temp.restarts(), 1, 'live.restart: someone is left');
+select is(pg_temp.start(), 'ok', 'and the session opens');
+
+-- A suspended passenger keeps the seat of a running trip, but cannot join the topic.
+select pg_temp.reset($q$ delete from public.blocks $q$);
+select pg_temp.running('from_campus');
+select pg_temp.reset($q$ update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now()
+  where id = 'a3300000-0000-4000-8000-000000000002' $q$);
+select pg_temp.reset(format($q$ update public.profile_private set account_status = 'suspended',
+  suspended_until = now() + interval '7 days' where user_id = %L $q$, pg_temp.uid('U-ACC')));
+select is(private.end_live_sessions('a2800000-0000-4000-8000-000000000001', 'roster_changed', now()), 1,
+  'the suspension ends the session');
+select is(pg_temp.restarts(), 0, 'no live.restart for a suspended only passenger');
+select is(pg_temp.start(), 'PT409:invalid_state', 'and no new session opens');
 select * from finish();
 rollback;

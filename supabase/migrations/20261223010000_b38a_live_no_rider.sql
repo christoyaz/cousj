@@ -1,5 +1,6 @@
--- Live location review, 23 Dec 2026 (design 08 L-5, 03 §3.16): on a trip from a campus, sharing is over once no seat
--- is live. Before this, when the only passenger cancelled, was marked absent or was blocked after Start trip, the
+-- Live location review, 23 Dec 2026 (design 08 L-5, 03 §3.16): on a trip from a campus, sharing is over once no live
+-- seat's passenger can watch (a seat of a blocked or suspended passenger stays on a running trip, and does not count).
+-- Before this, when the only passenger cancelled, was marked absent, blocked or was blocked after Start trip, the
 -- driver's app was asked to restart and went on sending its position until the time limit. Both functions are
 -- re-created from their latest text (20261220230000, 20261219090000); grants and triggers are unchanged.
 create or replace function private.notify_live_ended(p_session_id uuid, p_driver_id uuid, p_reason public.live_end_reason)
@@ -16,7 +17,8 @@ begin
   if p_reason = 'roster_changed' and p_driver_id is not null and exists (
       select 1 from public.live_sessions as s join public.trips as t on t.id = s.trip_id
       where s.id = p_session_id and (t.direction = 'to_campus' or exists (select 1 from public.bookings as b
-        where b.trip_id = t.id and b.status in ('confirmed', 'boarded')))) then
+        where b.trip_id = t.id and b.status in ('confirmed', 'boarded') and private.is_active_member(b.passenger_id)
+          and not private.is_blocked_between(p_driver_id, b.passenger_id)))) then
     perform private.broadcast('user:' || p_driver_id::text, 'live.restart',
       jsonb_build_object('session_id', p_session_id));
   end if;
@@ -62,7 +64,8 @@ begin
         'rule', 'driver_not_started')::text, hint = 'errors.invalid_state';
   end if;
   if v_trip.direction = 'from_campus' and not exists (select 1 from public.bookings as b
-      where b.trip_id = v_trip.id and b.status in ('confirmed', 'boarded')) then
+      where b.trip_id = v_trip.id and b.status in ('confirmed', 'boarded') and private.is_active_member(b.passenger_id)
+        and not private.is_blocked_between(v_uid, b.passenger_id)) then
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('field', 'seats', 'state', 'none_live', 'allowed', array['live'],
         'rule', 'no_rider_left')::text, hint = 'errors.invalid_state';
