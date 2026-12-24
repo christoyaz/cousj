@@ -449,7 +449,7 @@ export {
   type TripPatch,
   type UpdateTripInput,
 } from './src/my-trips.ts';
-// B37 part 4: the weekly seat (M34) and the weekly cancel.
+// B37 part 4: the weekly seat (read and end; the weekly cancel is the app thread's).
 export type {
   SeriesBooking,
   SeriesBookingEnded,

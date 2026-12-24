@@ -1,5 +1,5 @@
 // B37 part 4's typed calls (03 §3.6 SB-4, §4.6; 05 M34): each sends only what the member chose, under the caller's signal,
-// and refuses an answer about another seat or booking than the one sent.
+// and refuses an answer about another seat than the one sent.
 import { describe, expect, it } from 'vitest';
 import { endSeriesBooking, getSeriesBooking, type SeriesBookingsClient } from '../index.ts';
 
@@ -59,6 +59,15 @@ describe('getSeriesBooking', () => {
     expect(sent).toEqual([
       { name: 'get_series_booking', args: { p_series_booking_id: SEAT }, signal: s },
     ]);
+    expect(result.error).toBeNull();
+    expect(result.data?.id).toBe(SEAT);
+  });
+  it('takes the answer for the same seat whatever the case of the id sent', async () => {
+    const result = await getSeriesBooking(
+      rpcClient(ok(seat(SEAT))).client,
+      SEAT.toUpperCase(),
+      signal(),
+    );
     expect(result.error).toBeNull();
     expect(result.data?.id).toBe(SEAT);
   });

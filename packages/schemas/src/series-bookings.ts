@@ -75,8 +75,8 @@ const seriesBooking = z.object({
     local_departure_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     tz: text,
     status: seriesStatus,
-    paused_until: z.string().nullable(),
-    ends_on: z.string().nullable(),
+    paused_until: z.iso.date().nullable(),
+    ends_on: z.iso.date().nullable(),
   }),
   member: z
     .object({ user_id: z.uuid(), first_name: text, last_name: text, verified: z.boolean() })
@@ -97,7 +97,7 @@ export function parseSeriesBooking(answer: unknown): SeriesBooking | null {
   const parsed = seriesBooking.safeParse(answer);
   if (!parsed.success) return null;
   const d = parsed.data;
-  // The three facts that go together: an ended seat has its end, and only an ended seat.
+  // An ended seat has its end, and only an ended seat (the status and ended_at go together).
   if ((d.status === 'ended') !== (d.ended_at !== null)) return null;
   return {
     id: d.id,

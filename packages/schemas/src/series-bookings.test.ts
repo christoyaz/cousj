@@ -93,6 +93,15 @@ describe('parseSeriesBooking', () => {
     expect(parseSeriesBooking({ ...seat(), status: 'ended' })).toBeNull();
     expect(parseSeriesBooking({ ...seat(), ended_at: '2026-12-24T07:00:00+00:00' })).toBeNull();
     expect(parseSeriesBooking({ ...seat(), weekday: 0 })).toBeNull();
+    expect(
+      parseSeriesBooking({ ...seat(), series: { ...seat().series, paused_until: 'x' } }),
+    ).toBeNull();
+    expect(
+      parseSeriesBooking({ ...seat(), series: { ...seat().series, ends_on: '2027-02-30' } }),
+    ).toBeNull();
+    expect(
+      parseSeriesBooking({ ...seat(), series: { ...seat().series, ends_on: '2027-03-01' } }),
+    ).not.toBeNull();
     expect(parseSeriesBooking({ ...seat(), weekday: 8 })).toBeNull();
     expect(
       parseSeriesBooking({ ...seat(), series: { ...seat().series, local_departure_time: '7:30' } }),

@@ -1,7 +1,7 @@
-// B37 part 4's typed calls (03 §3.6 SB-4, §4.6; 05 M34; 09 §2.6): getSeriesBooking and endSeriesBooking. Each is one call under the caller's abort signal, parsed with
+// B37 part 4's typed calls (03 §3.6 SB-4, §4.6; 05 M34, retired by S0-111: a seat is stopped through Cancel my seat; 09 §2.6): getSeriesBooking and endSeriesBooking. Each is one call under the caller's abort signal, parsed with
 // @cousj/schemas and settled as the first run's calls do (first-run-reads.ts): the server's parsed error, a fault on the
-// way, or `unknown` on a malformed answer. An answer about another seat or booking than the one sent is a fault, never
-// taken for this call's. Ending a seat is free and sends nothing but its id. (The weekly cancel goes through cancelBooking's weekly flag.)
+// way, or `unknown` on a malformed answer. An answer about another seat than the one sent is a fault, never
+// taken for this call's. Ending a seat is free and sends nothing but its id. (The weekly cancel is the app thread's, through the cancel call.)
 import {
   parseSeriesBooking,
   parseSeriesBookingEnded,
@@ -18,8 +18,6 @@ type Call = { abortSignal(signal: AbortSignal): Pending };
 export interface SeriesBookingsClient {
   rpc(name: 'get_series_booking', args: Functions['get_series_booking']['Args']): Call;
   rpc(name: 'end_series_booking', args: Functions['end_series_booking']['Args']): Call;
-  rpc(name: 'get_cancel_terms', args: Functions['get_cancel_terms']['Args']): Call;
-  rpc(name: 'cancel_booking', args: Functions['cancel_booking']['Args']): Call;
 }
 
 /** M34: a standing weekly seat as its passenger (or its series' driver) reads it. */
