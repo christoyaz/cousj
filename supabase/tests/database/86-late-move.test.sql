@@ -156,10 +156,11 @@ select is(pg_temp.run(pg_temp.remove(false), pg_temp.moved('3 hours'), 'late'), 
   'removing that passenger needs the acknowledgement');
 select is(pg_temp.run(pg_temp.remove(true), pg_temp.moved('3 hours'), 'late'), 'true', 'and is late');
 select is(pg_temp.run(pg_temp.cancel(false, 'holiday'), pg_temp.moved('3 hours') || $s$
+    delete from public.holidays;
     insert into public.holidays (local_date, campus_id, name, kind)
     select (t.departure_at at time zone 'Asia/Beirut')::date, t.campus_id, 'Fixture holiday', 'public'
     from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'
-    on conflict do nothing;$s$, 'late'), 'late_fee_not_acknowledged',
+    ;$s$, 'late'), 'late_fee_not_acknowledged',
   'a holiday on the new date does not excuse the old one');
 
 -- Honest changes.
