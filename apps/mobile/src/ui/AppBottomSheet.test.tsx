@@ -148,8 +148,8 @@ describe('AppBottomSheet', () => {
     expect(lastSheet(draw).snapPoints[2]).toBe(full - 72);
   });
 
-  // 07: the half's top is at mid-screen. The ribbon takes its head off the page, not off the screen: a half
-  // measured in the page sat lower and hid M26's "Cancel my seat" under the bar, where a tap opens the chat.
+  // 05 §4.9: the half's top is at mid-screen. The ribbon takes its head off the page, not off the screen, so a
+  // half measured in the page sits lower and shows less of the sheet above the bar.
   it('keeps the half’s top at mid-screen under the ribbon', async () => {
     await renderSheet();
     const half = lastSheet(draw).snapPoints[1] ?? 0;
