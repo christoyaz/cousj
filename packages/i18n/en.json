@@ -23,6 +23,7 @@
   "chat.message.failed": "Not sent",
   "chat.message.read": "Read",
   "chat.message.removed": "Message removed",
+  "chat.message.report": "Report message",
   "chat.message.retry": "Retry",
   "chat.message.sending": "Sending",
   "chat.message.sent": "Sent",

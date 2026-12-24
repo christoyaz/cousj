@@ -91,6 +91,7 @@ function chatMessages(
       side: m.mine ? side : theirs,
       body: m.removed ? removed : m.body,
       quickReplyCode: m.removed ? null : m.quickReplyCode,
+      reportable: !m.mine && !m.removed && m.kind !== 'system',
       state:
         m.mine && otherReadAt !== null && notAfter(m.createdAt, otherReadAt)
           ? ('read' as const)
@@ -127,6 +128,8 @@ export function ConversationRoute() {
   const [draft, setDraft] = useState('');
   const [sheet, setSheet] = useState<Sheet>('closed');
   const [filed, setFiled] = useState<Filed | null>(null);
+  // The one message the open report is about; undefined is a report of the member (the ⋯ menu).
+  const [reported, setReported] = useState<string>();
   const report = useReportMember();
   // The member blocked from here. Kept apart from `filed`, which a later report overwrites.
   const [blocked, setBlocked] = useState(false);
@@ -154,9 +157,10 @@ export function ConversationRoute() {
     const closeSheet = () => {
       report.reset();
       setSheet('closed');
+      setReported(undefined);
     };
     const sendReport = async (submission: ReportSubmission) => {
-      const outcome = await report.submit(other.id, submission);
+      const outcome = await report.submit(other.id, submission, reported);
       if (outcome === null || outcome === 'failed') return;
       setSheet('closed');
       setFiled(outcome);
@@ -200,7 +204,14 @@ export function ConversationRoute() {
           onBack={onBack}
           onOpenPerson={() => router.push(`/person/${other.id}`)}
           onOpenTrip={() => router.push(`/trip/${trip.id}`)}
-          onMore={() => setSheet('menu')}
+          onReport={(id) => {
+            setReported(id);
+            setSheet('report');
+          }}
+          onMore={() => {
+            setReported(undefined);
+            setSheet('menu');
+          }}
           focused={focused}
           refusal={refusal === undefined ? undefined : t(refusal.key, refusal.params)}
           reconnecting={query.reconnecting}

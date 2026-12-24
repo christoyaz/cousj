@@ -4,7 +4,7 @@
 // composer, the read-only banner, "Reconnecting…", a refusal, and the loading, error and not-found states as
 // the other routes do. Fictitious personas only; the hook is a fake.
 import type { Conversation, Message } from '@cousj/schemas';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import type { ReportOutcome, ReportSendStatus, ReportSubmission } from '../../safety';
 import type { ConversationQuery } from '../conversation-queries';
@@ -136,6 +136,10 @@ const MESSAGES: Message[] = [
     clientMsgId: null,
   },
 ];
+
+/** The bubble of a stored message, by its id. */
+const bubble = (id: number) =>
+  within(screen.getByTestId(`message-${String(id)}`)).getByRole('text', { name: /, \d\d:\d\d: / });
 
 function reads(over: Partial<Extract<ConversationQuery, { status: 'ready' }>> = {}): void {
   mockUseConversation.mockReturnValue({
@@ -415,12 +419,16 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
     await fireEvent.press(screen.getByRole('button', { name: 'Other' }));
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Also block Karim Haddad' }));
     await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
-    expect(mockReportHook.submit).toHaveBeenCalledWith(KARIM, {
-      category: 'other',
-      note: null,
-      alsoBlock: true,
-      includeConversation: true,
-    });
+    expect(mockReportHook.submit).toHaveBeenCalledWith(
+      KARIM,
+      {
+        category: 'other',
+        note: null,
+        alsoBlock: true,
+        includeConversation: true,
+      },
+      undefined,
+    );
     expect(await screen.findByText(text)).toBeOnTheScreen();
   });
 
@@ -520,7 +528,7 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
   it("a long press on the other member's message reports that message, over the chat (05 M42)", async () => {
     reads();
     await renderWithI18n(<ConversationRoute />);
-    await fireEvent(screen.getByRole('text', { name: /Perfect, see you tomorrow!/ }), 'longPress');
+    await fireEvent(bubble(1), 'longPress');
     expect(screen.getByRole('header', { name: 'Report Karim Haddad' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Inappropriate messages' }));
     await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
@@ -534,7 +542,7 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
   it('a later report from the menu is of the member again', async () => {
     reads();
     await renderWithI18n(<ConversationRoute />);
-    await fireEvent(screen.getByRole('text', { name: /Perfect, see you tomorrow!/ }), 'longPress');
+    await fireEvent(bubble(1), 'longPress');
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     await openReport();
     await fireEvent.press(screen.getByRole('button', { name: 'Other' }));
@@ -545,8 +553,8 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
   it('my own and a removed message cannot be reported', async () => {
     reads();
     await renderWithI18n(<ConversationRoute />);
-    for (const name of [/On my way/, /Message removed/]) {
-      expect(screen.getByRole('text', { name }).props.accessibilityActions).toBeUndefined();
+    for (const id of [2, 3]) {
+      expect(bubble(id).props.accessibilityActions).toBeUndefined();
     }
   });
 });
