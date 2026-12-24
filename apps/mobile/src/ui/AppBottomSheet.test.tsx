@@ -343,8 +343,13 @@ describe('AppBottomSheet and the iOS keyboard', () => {
     expect(snap.mock.calls).toEqual([[0]]);
   });
 
-  it('does not listen on Android, whose window resizes itself', async () => {
+  // Android has no "will" events, and its edge-to-edge window does not resize either.
+  it('goes back on Android too, on the "did" events', async () => {
     await open('android');
-    expect(heard.size).toBe(0);
+    await change(0);
+    await keyboard('keyboardDidShow');
+    await change(2);
+    await keyboard('keyboardDidHide');
+    expect(snap.mock.calls).toEqual([[0]]);
   });
 });

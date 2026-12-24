@@ -2,8 +2,8 @@
 // "Recent" group of at most three, "All campuses" by `sort`, the whole list one radio group, and the "No
 // campus matches" line. The rows are fictitious, so nothing here can come from a hard-coded campus.
 import { tokens } from '@cousj/design-tokens';
-import { fireEvent, screen, within } from '@testing-library/react-native';
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { Keyboard, StyleSheet, type ViewStyle } from 'react-native';
 import { useState } from 'react';
 import { renderWithI18n, visibleTexts } from '../test/render';
 import { expectTouchTarget, touchTarget } from '../test/touch-target';
@@ -321,5 +321,26 @@ describe('CampusPicker: Clear search, the full list one tap away (05 M22 States)
     await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.queryByText(/No campus matches/u)).toBeNull();
     expect(radios()).toEqual([NAMES.CXA, NAMES.CXB, NAMES.CXC, NAMES.CXD]);
+  });
+});
+
+describe('CampusPicker with the keyboard up (edge-to-edge: the window does not resize)', () => {
+  it('leaves room under the list so the last campus can be scrolled above the keyboard', async () => {
+    const heard = new Map<string, (event?: unknown) => void>();
+    const spy = jest.spyOn(Keyboard, 'addListener').mockImplementation(((
+      name: string,
+      run: () => void,
+    ) => {
+      heard.set(name, run);
+      return { remove: () => heard.delete(name) };
+    }) as never);
+    await renderWithI18n(<Picker />);
+    const root = () =>
+      StyleSheet.flatten(screen.getByTestId('campus-picker').props.style as ViewStyle);
+    await act(() => heard.get('keyboardDidShow')?.({ endCoordinates: { height: 300 } }));
+    expect(root()).toMatchObject({ paddingBottom: 300 });
+    await act(() => heard.get('keyboardDidHide')?.());
+    expect(root()?.paddingBottom ?? 0).toBe(0);
+    spy.mockRestore();
   });
 });
