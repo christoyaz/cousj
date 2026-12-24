@@ -102,10 +102,25 @@ describe('parseEditQuote', () => {
       'a campus time that is not the last stop',
       { ...answer, campus_eta_at: '2026-12-23T05:57:00.000Z' },
     ],
-    ['one stop', { ...answer, stops: [STOPS[0]] }],
+    [
+      'one stop',
+      {
+        ...answer,
+        arrival_at: at(0).eta_at,
+        campus_eta_at: at(0).eta_at,
+        stops: [STOPS[0]],
+      },
+    ],
     [
       'seven stops',
-      { ...answer, stops: [STOPS[0], ...Array.from({ length: 5 }, () => STOPS[1]), STOPS[2]] },
+      {
+        ...answer,
+        stops: [
+          STOPS[0],
+          ...Array.from({ length: 5 }, (_, i) => ({ ...STOPS[1], seq: i + 1 })),
+          { ...STOPS[2], seq: 6 },
+        ],
+      },
     ],
     ['the stops out of order', { ...answer, stops: [STOPS[0], { ...STOPS[1], seq: 2 }, STOPS[2]] }],
     [
@@ -138,9 +153,16 @@ describe('parseEditQuote', () => {
     ['a missing estimated flag', { ...answer, estimated: undefined }],
     [
       'a stop time that is not a time',
-      { ...answer, stops: [STOPS[0], { ...STOPS[1], eta_at: 'soon' }, STOPS[2]] },
+      { ...answer, stops: [STOPS[0], { ...STOPS[1], eta_at: '2026-12-23T05:40:00' }, STOPS[2]] },
     ],
-    ['a departure that is not a time', { ...answer, departure_at: 'x' }],
+    [
+      'a departure that is not a time',
+      {
+        ...answer,
+        departure_at: '2026-12-23T05:20:00',
+        stops: [{ ...STOPS[0], eta_at: '2026-12-23T05:20:00' }, STOPS[1], STOPS[2]],
+      },
+    ],
     ['a campus time that is not a time', { ...answer, campus_eta_at: 'x' }],
     ['a negative lateness', { ...answer, late_by_s: -1 }],
     ['a lateness that is not whole seconds', { ...answer, late_by_s: 181.5 }],

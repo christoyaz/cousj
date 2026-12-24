@@ -1,0 +1,123 @@
+// android-e2e.yml (design 09 §5.6; B21): the Maestro flows on an emulator in Actions, against the local stack on the
+// same runner. It holds no secret and no environment, and it is started by hand or called, never per pull request.
+// Running it is the only proof that the steps work; these tests hold what it may do.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { repoRoot } from '../checks/lib/repo.ts';
+
+interface Step {
+  name?: string;
+  'timeout-minutes'?: number;
+  uses?: string;
+  run?: string;
+  if?: string;
+  env?: Record<string, string>;
+  with?: Record<string, string | number | boolean>;
+}
+const text = readFileSync(join(repoRoot, '.github/workflows/android-e2e.yml'), 'utf8');
+const workflow = parse(text) as {
+  on: Record<string, { inputs?: Record<string, { default?: string }> } | null>;
+  permissions: Record<string, string>;
+  jobs: Record<string, { steps: Step[]; 'timeout-minutes': number; environment?: string }>;
+};
+const job = workflow.jobs['run'];
+const steps = job?.steps ?? [];
+const scripts = steps.map((s) => s.run ?? '').join('\n');
+
+describe('when it runs', () => {
+  it('is started by hand or called: no pull request, push or schedule until a run has passed', () => {
+    expect(Object.keys(workflow.on).sort()).toEqual(['workflow_call', 'workflow_dispatch']);
+    for (const trigger of Object.values(workflow.on))
+      expect(trigger?.inputs?.['suite']?.default).toBe('core');
+    expect(job?.['timeout-minutes']).toBeLessThanOrEqual(120);
+  });
+});
+
+describe('what it may touch', () => {
+  it('holds no secret and no environment, and only reads the repository', () => {
+    expect(workflow.permissions).toEqual({ contents: 'read' });
+    expect(job?.environment).toBeUndefined();
+    expect(text).not.toMatch(/secrets\.|secrets: inherit/);
+  });
+
+  it('uses only pinned or local actions, keeps no checkout token, and puts no expression in a script', () => {
+    for (const s of steps) {
+      if (s.uses !== undefined) expect(s.uses).toMatch(/^(\$\/|\.\/)|@[0-9a-f]{40}$/);
+      expect(s.run ?? '').not.toMatch(/\$\{\{/);
+    }
+    const checkout = steps.find((s) => s.uses?.startsWith('actions/checkout@'));
+    expect(checkout?.with?.['persist-credentials']).toBe(false);
+  });
+
+  it('talks to the stack on the runner only, never to staging', () => {
+    expect(text).not.toMatch(/duckdns|STAGING_|ssh /);
+  });
+});
+
+describe('the run', () => {
+  it('builds the development app, starts the stack, loads the demo data and runs the suite, in that order', () => {
+    const order = [
+      'assembleDebug',
+      'pnpm dev:up',
+      'pnpm demo:reset --target local',
+      'pnpm mobile:dev',
+      'adb install',
+      'node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 60 --out out',
+    ].map((part) => scripts.indexOf(part));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('names the AVD folder, gives up on a dead emulator, and warms the bundle before the flows', () => {
+    expect(scripts).toContain('ANDROID_AVD_HOME=');
+    expect(scripts).toContain('kill -0 "$emulator_pid"');
+    expect(scripts).toContain('launchAsset.url');
+  });
+
+  it('keeps the reports and videos whatever the flows did', () => {
+    const upload = steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
+    expect(upload?.if).toBe('always()');
+    expect(upload?.with?.['path']).toContain('out/');
+  });
+});
+
+describe('a failed run', () => {
+  const step = (name: string) => steps.find((s) => s.name === name);
+
+  it('ends soon after: every command of the log step has its own limit, and so has the step', () => {
+    const logs = step('Keep the logs');
+    expect(logs?.['timeout-minutes']).toBeLessThanOrEqual(5);
+    // `adb logcat` waits for a device for ever when the emulator was never made.
+    for (const line of (logs?.run ?? '').split('\n'))
+      if (/(adb"?|docker) logs/.test(line)) expect(line).toMatch(/timeout 30 /);
+    expect(logs?.run).toMatch(/timeout 30 "\$ANDROID_HOME\/platform-tools\/adb" logcat -d/);
+  });
+
+  it('keeps what the build printed among the uploaded files, and still fails when the build does', () => {
+    const build =
+      step("Build the development app (debug, the emulator's processor only)")?.run ?? '';
+    expect(build).toContain('set -euo pipefail');
+    expect(build).toContain('exec > >(tee "$GITHUB_WORKSPACE/out/logs/build.log") 2>&1');
+  });
+
+  it('tries the Gradle download again before building, since it comes from GitHub release files', () => {
+    const build =
+      step("Build the development app (debug, the emulator's processor only)")?.run ?? '';
+    const retry = build.indexOf(
+      'for wait in 30 60 90; do ./gradlew --version && break; sleep "$wait"; done',
+    );
+    expect(retry).toBeGreaterThan(0);
+    expect(retry).toBeLessThan(build.indexOf('assembleDebug'));
+  });
+
+  it("guards the dependency downloads against Maven Central's rate limit, as native-guard does", () => {
+    const build =
+      step("Build the development app (debug, the emulator's processor only)")?.run ?? '';
+    expect(build).toContain(
+      '--init-script "$GITHUB_WORKSPACE/tools/checks/gradle/maven-central-mirror.init.gradle"',
+    );
+    expect(build).toContain('-Dorg.gradle.internal.repository.max.tentatives=5');
+  });
+});

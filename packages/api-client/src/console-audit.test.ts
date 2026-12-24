@@ -1,7 +1,12 @@
 // The console's audit-trail call (B20; 06 §8.2, §10): admin_entity_audit under the caller's abort signal, settled as the
 // other reads are (the server's parsed error, a fault, or `unknown` on a malformed answer).
 import { describe, expect, it } from 'vitest';
-import { adminEntityAudit, type EntityAuditClient } from '../index.ts';
+import {
+  adminEntityAudit,
+  adminListAudit,
+  type AuditListClient,
+  type EntityAuditClient,
+} from '../index.ts';
 
 const ID = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
 const AT = '2026-12-21T16:12:33+00:00';
@@ -58,6 +63,44 @@ describe('adminEntityAudit', () => {
       Promise.resolve({ data: { rows: [] }, error: null, status: 200 }),
     );
     const result = await adminEntityAudit(client, 'report', ID, signal);
+    expect(result.error?.code).toBe('unknown');
+  });
+});
+
+describe('adminListAudit', () => {
+  function listClient(data: unknown) {
+    const calls: { name: string; args: unknown }[] = [];
+    const client: AuditListClient = {
+      rpc: (name, args) => ({
+        abortSignal: () => {
+          calls.push({ name, args });
+          return Promise.resolve({ data, error: null, status: 200 });
+        },
+      }),
+    };
+    return { client, calls };
+  }
+
+  it('sends the filter, the cursor and the page size', async () => {
+    const { client, calls } = listClient({ rows: [], next_cursor: null });
+    const cursor = { at: AT, id: 9 };
+    const result = await adminListAudit(
+      client,
+      { filter: { action: 'role.' }, cursor, limit: 25 },
+      signal,
+    );
+    expect(result).toEqual({ data: { rows: [], nextCursor: null }, error: null });
+    expect(calls).toEqual([
+      {
+        name: 'admin_list_audit',
+        args: { p_filter: { action: 'role.' }, p_cursor: cursor, p_limit: 25 },
+      },
+    ]);
+  });
+
+  it('settles a malformed answer as unknown', async () => {
+    const { client } = listClient([]);
+    const result = await adminListAudit(client, { filter: {}, cursor: null, limit: 50 }, signal);
     expect(result.error?.code).toBe('unknown');
   });
 });

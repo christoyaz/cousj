@@ -42,6 +42,33 @@ This keeps a request that was already on its way from writing a row for a member
 tables keep a member id with no foreign key). If they do not come back, the script says so and ends with an error:
 start them with `sudo docker compose --project-name cousj --env-file /opt/cousj/.env -f /opt/cousj/current/infra/compose/docker-compose.yml up -d --wait --no-recreate auth rest functions`, or run a deploy.
 
+## The staff password
+
+The demo data gives two personas a staff role in the console (`joseph.chahine`, admin; `lina.fares`, moderator),
+and every persona's password is public in the repository. So on staging these two accounts have a password of the
+host's own, `STAFF_PERSONA_PASSWORD` in `/opt/cousj/.env`:
+
+1. `sudo nano /opt/cousj/.env` and add, or fill, the line `STAFF_PERSONA_PASSWORD=` with a password you made for
+   this: 16 to 128 characters, letters, digits and `. _ ~ + = -` only. Keep it in the password manager.
+2. `sudo /opt/cousj/bin/demo-reset.sh` (or `... staff-password`, which changes the two passwords and nothing else).
+
+While the value is missing, is or holds the public password, or is shorter than 16 characters, `demo-reset.sh`
+refuses every mode and changes nothing, so it gives no staff role. A deploy goes on: its preflight warns when the value
+is empty, and refuses a value that is public or short.
+
+What the script does with it, on the realm that already exists (the import at start skips it): it disables the two
+accounts, restarts Keycloak (a sign-in in progress on staging has to start again; a password-change form opened with
+the public password ends), sets the password, removes any other sign-in method in the realm, ends their Keycloak
+sessions and enables them. If a step fails, the two accounts stay disabled: run it again. The member personas keep the
+public password.
+
+- **After the value is first set, run a full `reset`.** `staff-password` changes Keycloak only: a console session
+  opened earlier, and an authenticator enrolled for the console (both are the app's, not the realm's), stay until a
+  `reset` wipes them. So a full `reset` also means setting up the console's authenticator again.
+- **A new host, or a restore onto one,** imports the realm with the public password, and a restored database can hold
+  staff roles: run `demo-reset.sh staff-password` before the console is used (`backups.md`).
+- **Give no other persona a staff role on staging:** the other personas keep the public password.
+
 ## Steps
 
 1. Be on the host as an administrator, with a release deployed (`/opt/cousj/current` exists) whose files include
@@ -72,6 +99,12 @@ series make trips by the same job as production, and the holiday break of 24 Dec
 - `demo-reset runs on staging only`: the host's `APP_ENV` is not `staging`. Nothing was changed. Never edit it to get
   past this on a production host.
 - `a deploy is running`: wait for it; the script takes the deploy lock.
+- `STAFF_PERSONA_PASSWORD is ...`: see "The staff password". Nothing was changed.
+- A staff account refuses the right password: wrong tries, two in quick succession included, lock an account for a minute or
+  more, and anyone can try. Wait a few minutes.
+- `the staff accounts of Keycloak could not be prepared`: the line above says why. The database was not changed; run
+  it again. `the Keycloak admin sign-in failed` means the host's `KC_BOOTSTRAP_ADMIN_PASSWORD` is not the one the
+  admin account was made with, or that account is gone: tell the builder, and give no staff role meanwhile.
 - `the demo SQL could not be built`: the Node image is missing or cannot be pulled, or the release has no seed. Nothing
   was changed.
 - `demo wipe refused: app.env is ...`: the database itself does not say staging (`deploy.sh` sets it on every deploy).
@@ -88,7 +121,7 @@ series make trips by the same job as production, and the holiday break of 24 Dec
 - `... did not come back`: see "Sign-in and the API stop" above. The data itself is as the log says.
 - The live-location notice (`legal_documents`) is not in the seed, and `features.live_location` is off. Until the
   student's real notice is published and the flag is on, the demo drivers hold no live-location consent and live
-  sharing (DS-07) refuses; that is not a reset fault.
+  sharing (DS-07) refuses; that is not a reset fault. T0's past trip day then has no ended live session.
 
 ## Rollback
 
