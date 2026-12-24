@@ -118,7 +118,12 @@ declare
   v_sb public.series_bookings;
   v_ended uuid[] := '{}';
 begin
-  perform 1 from public.trip_series as s where s.driver_id = p_uid and s.status in ('active', 'paused') order by s.id for no key update;
+  -- B37 (§1.8 level 2): the member's own live series and every series where the member holds a live standing seat, in one ascending
+  -- pass, before any trip or user lock (the series' pause, resume and end take its seats and then a user lock).
+  perform 1 from public.trip_series as s
+  where (s.driver_id = p_uid and s.status in ('active', 'paused'))
+    or s.id in (select sb.series_id from public.series_bookings as sb where sb.passenger_id = p_uid and sb.status in ('active', 'paused'))
+  order by s.id for no key update of s;
   v_locked := array(select x from (select private.sanction_trips(p_uid, 'infinity') as x
     union select s.trip_id from private.sanction_seats(p_uid, 'infinity') as s) as y order by x);
   perform 1 from public.trips as t where t.id = any (v_locked) order by t.id for update;
