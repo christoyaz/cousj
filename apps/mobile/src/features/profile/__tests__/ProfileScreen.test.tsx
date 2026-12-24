@@ -137,3 +137,23 @@ describe('ProfileScreen (M15)', () => {
     }
   });
 });
+
+describe('ProfileScreen: "Your impact" under Your rides (S0-130, X3)', () => {
+  it('is not there, nor its group, with features.pricing off', async () => {
+    await renderWithI18n(<ProfileScreen {...MAYA} />);
+    expect(screen.queryByText('Your rides')).toBeNull();
+    expect(screen.queryByText('Your impact')).toBeNull();
+  });
+
+  it.each([
+    [{ co2G: 7_300 }, 'Your impact, About 7.3 kg CO₂ saved'],
+    [{ co2G: null }, 'Your impact, Not available yet'],
+    [{}, 'Your impact'],
+  ])('with %j reads "%s" and opens the page', async (impact, name) => {
+    const onOpen = jest.fn();
+    await renderWithI18n(<ProfileScreen {...MAYA} impact={impact} onOpen={onOpen} />);
+    expect(screen.getByText('Your rides')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name }));
+    expect(onOpen).toHaveBeenCalledWith('impact');
+  });
+});

@@ -1,0 +1,123 @@
+// M15b "Your impact" (05 M15b, 04 §8.1, §8.2): the member's figures, each an estimate, "Not available yet" when
+// there is none, the commute question and the way it is calculated. No all-of-USJ block: the server gives none.
+import { fireEvent, screen } from '@testing-library/react-native';
+import { renderWithI18n, visibleTexts } from '../../../test/render';
+import { expectTouchTarget } from '../../../test/touch-target';
+import { ImpactScreen, type ImpactScreenProps } from '../screens/ImpactScreen';
+
+const MINE = { rides: 3, onBoardM: 41_500, co2G: 7_300, litresMl: 3_100, moneyMinor: null };
+
+const props: ImpactScreenProps = {
+  state: { status: 'ready', mine: MINE, counterfactual: 'not_answered' },
+  saving: false,
+  saveError: null,
+  onAnswer: jest.fn(),
+  onRetry: jest.fn(),
+  onHelp: jest.fn(),
+};
+
+const ANSWERS = [
+  ['I drive alone', 'drive_alone'],
+  ['Someone drops me off', 'dropped_off'],
+  ['Bus, van or service', 'bus_taxi_service'],
+  ["I walk, bike or wouldn't travel", 'walk_other'],
+  ['Prefer not to say', 'not_answered'],
+] as const;
+
+beforeEach(() => jest.clearAllMocks());
+
+describe('ImpactScreen (M15b)', () => {
+  it('shows the four figures, rounded and said to be estimates, each read as one', async () => {
+    await renderWithI18n(<ImpactScreen {...props} />);
+    expect(screen.getByLabelText('Rides shared, 3')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Distance shared, about 42 km')).toBeOnTheScreen();
+    expect(screen.getByLabelText('CO₂ saved, about 7.3 kg')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Fuel shared, about 3.1 litres')).toBeOnTheScreen();
+    expect(screen.getByText(/estimates/u)).toBeOnTheScreen();
+    expect(screen.queryByText(/US\$/u)).toBeNull();
+    expect(screen.queryByText(/carbon neutral|zero emission|all of USJ|together/iu)).toBeNull();
+  });
+
+  it('shows money saved only when there is a figure', async () => {
+    await renderWithI18n(
+      <ImpactScreen
+        {...props}
+        state={{ status: 'ready', mine: { ...MINE, moneyMinor: 1_480 }, counterfactual: null }}
+      />,
+    );
+    expect(screen.getByLabelText('Money saved, about US$15')).toBeOnTheScreen();
+  });
+
+  it('with no figures says "Not available yet", never zeros, and still asks the question', async () => {
+    await renderWithI18n(
+      <ImpactScreen {...props} state={{ status: 'ready', mine: null, counterfactual: null }} />,
+    );
+    expect(screen.getByText('Not available yet')).toBeOnTheScreen();
+    expect(visibleTexts().join(' ')).not.toMatch(/\b0(\.0)? ?(km|kg|litres)?\b/u);
+    expect(screen.queryByText('Rides shared')).toBeNull();
+    expect(screen.getAllByRole('radio')).toHaveLength(5);
+  });
+
+  it('asks the question as optional, with the stored answer chosen', async () => {
+    await renderWithI18n(
+      <ImpactScreen
+        {...props}
+        state={{ status: 'ready', mine: MINE, counterfactual: 'dropped_off' }}
+      />,
+    );
+    expect(
+      screen.getByRole('header', { name: 'Without CoUSJ, how would you usually make this trip?' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText(/Optional/u)).toBeOnTheScreen();
+    for (const [name, value] of ANSWERS) {
+      const radio = screen.getByRole('radio', { name });
+      expectTouchTarget(radio);
+      expect(radio.props.accessibilityState).toMatchObject({ checked: value === 'dropped_off' });
+    }
+  });
+
+  it.each(ANSWERS)('"%s" sends %s', async (name, value) => {
+    await renderWithI18n(
+      <ImpactScreen {...props} state={{ status: 'ready', mine: MINE, counterfactual: null }} />,
+    );
+    await fireEvent.press(screen.getByRole('radio', { name }));
+    expect(props.onAnswer).toHaveBeenCalledWith(value);
+  });
+
+  it('pressing the chosen answer sends nothing; while saving the answers are disabled', async () => {
+    const view = await renderWithI18n(<ImpactScreen {...props} />);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Prefer not to say' }));
+    await view.unmount();
+    await renderWithI18n(<ImpactScreen {...props} saving />);
+    await fireEvent.press(screen.getByRole('radio', { name: 'I drive alone' }));
+    expect(props.onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('a failed save is said', async () => {
+    await renderWithI18n(<ImpactScreen {...props} saveError={{ code: 'network' }} />);
+    expect(screen.getByText('No connection. Check your network and try again.')).toBeOnTheScreen();
+  });
+
+  it('"How is this calculated?" opens the factors and their sources, and closes again', async () => {
+    await renderWithI18n(<ImpactScreen {...props} />);
+    const toggle = screen.getByRole('button', { name: 'How is this calculated?' });
+    expectTouchTarget(toggle);
+    expect(screen.queryByText(/2\.348 kg/u)).toBeNull();
+    await fireEvent.press(toggle);
+    expect(screen.getByText(/8\.0 litres per 100 km/u)).toBeOnTheScreen();
+    expect(screen.getByText(/2\.348 kg.*US Environmental Protection Agency/u)).toBeOnTheScreen();
+    await fireEvent.press(toggle);
+    expect(screen.queryByText(/2\.348 kg/u)).toBeNull();
+  });
+
+  it('loading shows the placeholder; an error has Try again and Get help', async () => {
+    const view = await renderWithI18n(<ImpactScreen {...props} state={{ status: 'loading' }} />);
+    expect(screen.queryByRole('radio')).toBeNull();
+    await view.unmount();
+    await renderWithI18n(<ImpactScreen {...props} state={{ status: 'error' }} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Get help' }));
+    expect(props.onRetry).toHaveBeenCalledTimes(1);
+    expect(props.onHelp).toHaveBeenCalledTimes(1);
+  });
+});
