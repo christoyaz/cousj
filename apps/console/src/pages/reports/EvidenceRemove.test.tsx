@@ -245,4 +245,18 @@ describe('removing a message from the evidence', () => {
     const list = await removeFromEvidence(2);
     await waitFor(() => expect(document.activeElement).toBe(list));
   });
+
+  it('keeps the keyboard on the conversation after a removal there', async () => {
+    setup();
+    const conversation = await openConversation();
+    const button = within(itemAt(conversation, 2)).getByRole('button', { name: 'Remove message' });
+    button.focus();
+    fireEvent.click(button);
+    await confirmWithReason(/^remove message$/i);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Full conversation' }),
+      ),
+    );
+  });
 });
