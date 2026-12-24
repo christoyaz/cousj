@@ -244,6 +244,10 @@ export function plan(
   let minutes: number | null = null;
   if (options.minutes !== undefined && options.minutes !== null) {
     if (options.profile !== 'staging') throw new Error('--minutes belongs to the staging profile');
+    if (options.scenario !== 'signed-in')
+      throw new Error(
+        '--minutes belongs to the signed-in scenario (the other scripts run 5 minutes)',
+      );
     if (!/^[1-5]$/.test(options.minutes))
       throw new Error('--minutes is a whole number from 1 to 5');
     minutes = Number(options.minutes);
