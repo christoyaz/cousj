@@ -60,7 +60,8 @@ export async function editQuote(
   const points: LngLat[] = stops.map((x) => x.point);
 
   // 04 §3.3.2: one route through the stops. Any OSRM answer that is not a route (down, unset, no road) gives the
-  // stored legs, with the straight line where one is missing: the trip already runs on these stops.
+  // stored legs, with the straight line where one is missing or where a removed stop leaves a gap (below): the trip
+  // already runs on these stops.
   let estimated = false;
   let legs: Leg[];
   let line: LngLat[];
@@ -74,7 +75,11 @@ export async function editQuote(
     estimated = true;
     line = points;
     legs = stops.slice(1).map((x, k): Leg => {
-      if (x.leg_distance_m !== null && x.leg_duration_s !== null)
+      // private.release_booking only marks a removed stop, so the live seqs may have a gap: the leg after it may have
+      // been measured from the removed stop, not from the live one before it, so it is not trusted: the straight line
+      // (04 §3.7). A committed edit keeps the gap but rewrites the legs, so this can undo a good leg while OSRM is down.
+      const measured = x.seq === stops[k]!.seq + 1;
+      if (measured && x.leg_distance_m !== null && x.leg_duration_s !== null)
         return { distanceM: x.leg_distance_m, durationS: x.leg_duration_s };
       return fallbackLeg(points[k]!, points[k + 1]!);
     });
