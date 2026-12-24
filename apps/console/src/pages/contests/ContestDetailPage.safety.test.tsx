@@ -131,7 +131,9 @@ function setup(
     router,
     store,
     /** Keeps the reads that follow waiting. */
-    hold: (until: Promise<void>) => (held = until),
+    hold: (until: Promise<void>) => {
+      held = until;
+    },
     reads: () => named('admin_get_dispute'),
     decisions: () => named('admin_resolve_dispute'),
   };
