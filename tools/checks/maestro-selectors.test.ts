@@ -17,6 +17,8 @@ const STRINGS = {
   'card.a11y': '{{line}}.',
   'route.line': '{{place}} to {{campus}}',
   'console.only': 'Audit log',
+  'seats.one': '{{count}} request',
+  'route.from': 'From {{campus}}',
 };
 
 const inputs = (flow: string, allow: Inputs['allow'] = []): Inputs => ({
@@ -79,6 +81,9 @@ describe('problems', () => {
     ["- tapOn: { id: 'requests' }", 'requests'],
     ["- tapOn: 'trip.*'", 'trip.*'],
     ["- tapOn: 'Audit log'", 'Audit log'],
+    ["- tapOn: 'Withdraw request'", 'Withdraw request'],
+    ["- tapOn: 'From your start'", 'From your start'],
+    ["- tapOn: '(Start trip|Gone words)'", 'Gone words'],
     ["- swipe: { from: { id: 'gone-zz' }, direction: LEFT }", 'gone-zz'],
     ["- tapOn: { containsDescendants: [{ id: 'gone-zz' }] }", 'gone-zz'],
   ])('refuses %s', (flow, value) => {
@@ -88,6 +93,16 @@ describe('problems', () => {
   it('checks a value a flow hands to another as its selector', () => {
     const flows = {
       'e2e/maestro/common/open.yaml': 'appId: x\n---\n- tapOn: { id: "${WAIT_ID}" }\n',
+      'e2e/maestro/a.yaml':
+        "appId: x\n---\n- runFlow: { file: common/open.yaml, env: { WAIT_ID: 'gone.id' } }\n",
+    };
+    expect(problems({ ...inputs(''), flows })).toEqual([expect.stringContaining('gone.id')]);
+  });
+
+  it('checks a value handed to a variable that has a default', () => {
+    const open = `- tapOn:\n    id: "\\\${typeof WAIT_ID !== 'undefined' && WAIT_ID || 'welcome.signIn'}"`;
+    const flows = {
+      'e2e/maestro/common/open.yaml': `appId: x\n---\n${open}\n`,
       'e2e/maestro/a.yaml':
         "appId: x\n---\n- runFlow: { file: common/open.yaml, env: { WAIT_ID: 'gone.id' } }\n",
     };
