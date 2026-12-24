@@ -1,5 +1,6 @@
 // A re-read that fails must not leave old values looking current (console states check of 24 Dec 2026, F2; design 06
 // §8.2).
+import { onlineManager } from '@tanstack/react-query';
 import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../api/query-client';
@@ -51,5 +52,22 @@ describe('settings, a re-read that fails', () => {
     broken = false;
     await comeBack();
     await waitFor(() => expect(screen.queryByText(t('console.settings.stale'))).toBeNull());
+  });
+
+  it('says it offline too, in a live region that was already there', async () => {
+    const { client } = fakeClient((call) =>
+      call.name === 'admin_whoami' ? ok(staffWhoami(['admin'])) : ok([row]),
+    );
+    renderPage(client, [{ path: '/rules', element: <RulesPage /> }], '/rules', createQueryClient());
+    await screen.findByRole('spinbutton', { name: KEY });
+    const region = screen.getByRole('status');
+    expect(region.textContent).toBe('');
+    onlineManager.setOnline(false);
+    try {
+      await comeBack();
+      await waitFor(() => expect(region.textContent).toBe(t('console.settings.stale')));
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

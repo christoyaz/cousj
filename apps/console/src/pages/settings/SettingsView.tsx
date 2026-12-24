@@ -111,7 +111,10 @@ export function SettingsView({
     body = (
       <>
         {/* The values stay on the page when a later read fails, so it says that they may be old. */}
-        {query.isError ? <p role="status">{t('console.settings.stale')}</p> : null}
+        {/* Always there, so that a screen reader hears the line arrive; a read paused offline says it too. */}
+        <p role="status" className={query.isError || query.isPaused ? undefined : 'sr-only'}>
+          {query.isError || query.isPaused ? t('console.settings.stale') : null}
+        </p>
         {saved ? (
           <p role="status" tabIndex={-1} ref={takeLostFocus}>
             {t('console.settings.saved')}
