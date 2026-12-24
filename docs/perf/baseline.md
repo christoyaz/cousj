@@ -9,7 +9,10 @@ Linux cloud machine with 4 CPU cores and Node 24. The sizes are in bytes and in 
 | ---------------------------------------------------------- | ----------- | ------------------ |
 | App JavaScript, Android Hermes bytecode (`staging` export) | 7,479,338 B | ≤ 6 MB: **over**   |
 | Console, first load (files `index.html` names, gzip)       | 267,901 B   | none in the design |
-| Console, all JavaScript and CSS (gzip)                     | 321,153 B   | none in the design |
+| Console, all JavaScript and CSS (gzip)                     | 804,987 B   | none in the design |
+
+The console's total was measured again on 24 December 2026 with the campus map preview (ADR 0025): the map library
+is a chunk read only on a campus page. The other sizes are those of `c2d5d9a`.
 
 `pnpm mobile:bundle` and `pnpm console:build` run `tools/checks/bundle-budget.ts`. It **fails** when a size is more
 than 10 % over the table above: accept the growth by changing `bundle-baseline.json`, with its date and commit, in the
@@ -54,6 +57,12 @@ bundle 36,743 B larger (7,752,825 B), because one import of Paper's index brough
 Expo's experimental tree shaking (`EXPO_UNSTABLE_TREE_SHAKING`) with the cut above gave **7,060,294 B** (about 0.4 MB
 less) in a trial. It is marked unstable and changes how every module is bundled, so it is tried only after the Android
 lane (`e2e-android` in Actions) has a working emulator run. Even with it and every stub above, the bundle would stay over 6 MB.
+
+### The student's decision (Thu 24 December 2026)
+
+The 6 MB limit stays as a warning and is reported as **missed**; no feature is removed for it. On `main` at
+`8f5ba7de`, with Paper's cut in, `pnpm mobile:bundle` gives **7,532,802 B: 1,532,802 B over**. Expo's tree shaking
+stays on a branch until a phone run.
 
 ## Console load time (measured once, not checked)
 
