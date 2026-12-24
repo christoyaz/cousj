@@ -7,6 +7,7 @@ import {
   readlinkSync,
   realpathSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -31,17 +32,29 @@ function real(path: string, depth = 0): string {
     return parent === absolute ? absolute : join(real(parent, depth + 1), basename(absolute));
   }
   if (status.isSymbolicLink()) {
-    return real(resolve(dirname(absolute), readlinkSync(absolute)), depth + 1);
+    return real(resolve(real(dirname(absolute), depth + 1), readlinkSync(absolute)), depth + 1);
   }
   return realpathSync(absolute);
 }
 
-export function isInsideRepository(path: string): boolean {
-  const rel = relative(real(repoRoot), real(path));
+function within(root: string, place: string): boolean {
+  const rel = relative(root, place);
   return (
     rel === '' ||
     (rel !== '..' && !rel.startsWith('../') && !rel.startsWith('..\\') && !isAbsolute(rel))
   );
+}
+
+/**
+ * True when the path, or the place a write to it lands, is inside the repository. A write moves a file onto the
+ * name, so a link that sits inside the repository counts as inside whatever it points at: the rename replaces the
+ * link itself.
+ */
+export function isInsideRepository(path: string): boolean {
+  const root = real(repoRoot);
+  const absolute = resolve(path);
+  const landing = join(real(dirname(absolute)), basename(absolute));
+  return within(root, real(path)) || within(root, landing);
 }
 
 export function assertOutsideRepository(path: string, what: string): string {
@@ -53,6 +66,11 @@ export function assertOutsideRepository(path: string, what: string): string {
 export function writePrivate(path: string, text: string): void {
   const temporary = join(dirname(path), `.${basename(path)}.${String(process.pid)}.tmp`);
   writeFileSync(temporary, text, { mode: 0o600, flag: 'wx' });
-  chmodSync(temporary, 0o600);
-  renameSync(temporary, path);
+  try {
+    chmodSync(temporary, 0o600);
+    renameSync(temporary, path);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
 }
