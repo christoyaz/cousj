@@ -2,9 +2,9 @@
 // sibling wins the shared strip, so the first row's real target is 30 + 6 = 36 dp (07 §9.1 2.5.8: 48 dp).
 import { screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { CharterScreen } from '../../features/onboarding/screens/CharterScreen';
-import { DriverAttestationScreen } from '../../features/onboarding/screens/DriverAttestationScreen';
-import { renderWithI18n } from '../../test/render';
+import { CharterScreen } from '../../../features/onboarding/screens/CharterScreen';
+import { DriverAttestationScreen } from '../../../features/onboarding/screens/DriverAttestationScreen';
+import { renderWithI18n } from '../../../test/render';
 
 type Node = ReturnType<typeof screen.getByRole>;
 
