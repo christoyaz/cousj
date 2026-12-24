@@ -1,8 +1,9 @@
-import { resetConnection } from '../../../lib/connection';
+import { resetConnection, setConnection } from '../../../lib/connection';
 // M13 wired to list_ride_requests (05 M13, §4.4; B33 Z2): the three boxes read under 10 s, a card opening its
 // request (M29), a failed read with Try again and Get help, a read again when the tab comes back into view, and
 // Withdraw on a request I sent. The Supabase client is a fake that answers as postgrest-js does; queried by role
 // and name. Fictitious personas only.
+import { router } from 'expo-router';
 import {
   act,
   cleanup,
@@ -128,5 +129,32 @@ describe('M13 states', () => {
       await Promise.resolve();
     });
     expect(screen.queryByText(/Too many/)).not.toBeNull();
+  });
+
+  it('shows only the offline strip when a re-read fails offline (05 §4.1 S-OFF)', async () => {
+    mockRespond = boxes({ sent: [sent] });
+    await Promise.resolve(renderRequests());
+    await screen.findByRole('button', { name: 'Withdraw' });
+    mockRespond = () =>
+      Promise.resolve({
+        data: null,
+        error: { code: 'PGRST301', message: 'x', details: null, hint: null },
+        status: 500,
+      });
+    setConnection({ offline: true });
+    await act(async () => {
+      router.push('/other');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      router.back();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mockCalls.length).toBe(6));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText(/You're offline/)).toBeOnTheScreen();
+    expect(screen.queryByText(/Couldn't refresh/)).toBeNull();
   });
 });
