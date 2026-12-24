@@ -2913,7 +2913,9 @@ echo "adduser $*" >> "${log}"; touch "${marks}/user-\${!#}"`,
   });
 
   it('keeps the reset key of demo-reset.sh allow-key when it runs again, and no other added line', () => {
-    const b = boot();
+    // An admin key of its own, so that the guard for it is tried apart from the guard for the deploy key.
+    const ADMIN_KEY = `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5${'A'.repeat(48)}`;
+    const b = boot({}, { adminKeys: `${ADMIN_KEY} ubuntu@laptop\n` });
     expect(b.run(good(b)).status).toBe(0);
     const authorized = join(b.prefix, 'home/deploy/.ssh/authorized_keys');
     const forced = readFileSync(authorized, 'utf8');
@@ -2923,6 +2925,8 @@ echo "adduser $*" >> "${log}"; touch "${marks}/user-\${!#}"`,
       `${reset.trimEnd()} extra`,
       // The deploy key on a reset line: its first line wins, so the reset key would deploy. Dropped.
       `command="sudo -n ${b.root}/bin/demo-reset.sh reset",restrict ${KEY}`,
+      // The admin key on a reset line: its private half would sign in as admin too. Dropped.
+      `command="sudo -n ${b.root}/bin/demo-reset.sh reset",restrict ${ADMIN_KEY}`,
       `command="sudo -n ${b.root}/bin/demo-reset.sh reset" ${KEY}`,
       `command="sudo -n ${b.root}/bin/demo-reset.sh reset",restrict,pty ${KEY}`,
       `command="id",restrict ${KEY}`,
