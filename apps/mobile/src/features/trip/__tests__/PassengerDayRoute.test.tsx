@@ -834,3 +834,43 @@ describe('TripDayRoute for a passenger: contesting the absent mark (M41, S0-116)
     expect(screen.queryByRole('button', { name: "Something's wrong?" })).not.toBeOnTheScreen();
   });
 });
+
+describe('TripDayRoute for a passenger: my mark or my result while the trip still runs (05 M39, M40, §6.8)', () => {
+  const MARK = { by: 'passenger', at: T('07:52'), contest_until: T('23:00'), status: 'pending' };
+  const underWay = (seat: Record<string, unknown>) => ({
+    trip_id: TRIP,
+    trip_status: 'in_progress',
+    arrived_at: null,
+    bookings: [{ booking_id: BOOKING, arrival: null, late: null, no_show: null, ...seat }],
+  });
+
+  it('tells a passenger marked absent, with the contest, without a notice and while the trip runs', async () => {
+    mockNow = at('07:55');
+    mockTrip = page({ status: 'in_progress' }, { status: 'no_show' });
+    serve({ get_trip_wrap_up: () => ok(underWay({ status: 'no_show', no_show: MARK })) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('header', { name: 'Marked as absent' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: "Something's wrong?" })).toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')[0]?.args).toEqual({ p_trip_id: TRIP });
+  });
+
+  it('shows my result once my seat is done, while the trip goes on for the others', async () => {
+    mockNow = at('08:20');
+    mockTrip = page({ status: 'in_progress' }, { status: 'completed', boardedAt: T('07:42') });
+    serve({
+      get_trip_wrap_up: () =>
+        ok(underWay({ status: 'completed', arrival: { at: T('08:19'), source: 'driver_tap' } })),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Dropped off')).toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')).toHaveLength(1);
+  });
+
+  it('opens nothing for a seat that is waiting or on board while the trip runs', async () => {
+    mockNow = at('07:55');
+    mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:42') });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('tripday.sheet');
+    expect(calls('get_trip_wrap_up')).toHaveLength(0);
+  });
+});
