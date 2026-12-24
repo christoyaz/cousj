@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(23);
+select plan(24);
 set local search_path = "$user", public, extensions;
 
 -- The golden cases (04 §8.3). (direct_m, s_p, L_cf, k, detour share m, driver L/100 km)
@@ -110,6 +110,11 @@ set session_replication_role = replica;
 update public.bookings set passenger_id = (select user_id from tests.personas where code = 'U-ACC')
 where id = 'a3300000-0000-4000-8000-000000000001';
 set session_replication_role = origin;
+
+-- The record is frozen on the job's own clock: the day it falls on is what publishes it (private.job_close_impact_steps).
+select pg_temp.arrived('ready', 20300);
+select private.job_complete_trips(now() - interval '5 minutes');
+select is((select created_at from public.impact_records), now() - interval '5 minutes', 'created_at is the job''s p_now');
 
 -- A failure in the figures never holds a trip back.
 select pg_temp.arrived('ready', 20300);
