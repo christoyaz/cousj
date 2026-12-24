@@ -4,7 +4,7 @@
 -- touched; a series deleted 30 days after it ends takes its seats with it (cascade, 02 §6.3.1; that job is B43's). The step joins
 -- the nightly job as its own block. private.job_pseudonymise_history is 20261222600000's but for the lines marked B37: the
 -- link to the standing seat comes off a booking with its member ids (the seat names the passenger), and the seat's link to the
--- request it was made from comes off with the request's ids. private.export_data is 20261222630000's with one key,
+-- request it was made from comes off with the request's ids. private.export_data is 20261224210000's (the home point) with one key,
 -- standing_seats (the passenger's own pickup; the driver's list has no passenger and no pickup, and leaves out a seat a block
 -- hides from them). private.job_privacy_retention is 20261222600000's with one block added.
 -- Locks: the seat step takes an ended seat and then, through the foreign key, that seat's bookings; a driver's account deletion
@@ -173,6 +173,10 @@ as $$
         'updated_at', pp.updated_at)
       from public.profiles as p join public.profile_private as pp on pp.user_id = p.id
       where p.id = p_uid),
+    -- 02 S0-124b: the member's own home point, or null.
+    'home_point', (select jsonb_build_object('lat', extensions.st_y(h.location::extensions.geometry),
+        'lng', extensions.st_x(h.location::extensions.geometry))
+      from private.home_points as h where h.user_id = p_uid),
     -- Staff roles the member holds (user_roles.role, granted_at); who granted them and why stay with the admins.
     'staff_roles', (
       select coalesce(jsonb_agg(jsonb_build_object('role', r.role, 'granted_at', r.granted_at)
