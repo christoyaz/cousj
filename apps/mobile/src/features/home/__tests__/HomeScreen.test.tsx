@@ -22,6 +22,10 @@ jest.mock('expo-router', () => ({
     replace: mockReplace,
     canGoBack: () => true,
   }),
+  // Home is in front.
+  useFocusEffect: (effect: () => void) => {
+    jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
+  },
 }));
 let mockQuery: HomeQuery = { status: 'loading' };
 let mockBell = 0;
