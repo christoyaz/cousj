@@ -16,6 +16,6 @@ A check names every demo scene that has no test (B21).
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                                                       | Recorded in full              |
-| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
-| Wed 23 Dec 2026 | B21 | Decided by Claude. `scene-coverage` runs as a unit test. It passes today with five scene parts listed as missing in the script itself; a new gap fails, and so does a listed part once it has a test. Tags alone prove no run. | 09 §4.12; `scene-coverage.ts` |
+| Date            | Id  | Decision                                                                                                                                                                                                                        | Recorded in full              |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Wed 23 Dec 2026 | B21 | Decided by Claude. `scene-coverage` runs as a unit test. It passes today with three scene parts listed as missing in the script itself; a new gap fails, and so does a listed part once it has a test. Tags alone prove no run. | 09 §4.12; `scene-coverage.ts` |

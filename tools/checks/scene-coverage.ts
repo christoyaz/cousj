@@ -15,8 +15,6 @@ const CONSOLE_SPECS: Record<string, string> = {
 
 export const KNOWN_MISSING: Record<string, string> = {
   'DS-04 app': 'requests-01 (accept) is not written',
-  'DS-08 app': 'safe-01 (report) is not written',
-  'DS-09 app': 'trips-01 to -03 are not written',
   'DS-10 app': 'day-01, day-05 and arr-02 are not written',
   'DS-12 app': 'no flow is tagged for the iPhone scene',
 };
