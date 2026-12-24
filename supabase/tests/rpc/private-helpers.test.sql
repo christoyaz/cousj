@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(689);
+select plan(698);
 
 select ok(not has_function_privilege('anon', 'private.end_user_sessions(uuid)', 'execute'), 'anon may not execute private.end_user_sessions(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.end_user_sessions(uuid)', 'execute'), 'authenticated may not execute private.end_user_sessions(uuid)');
@@ -551,6 +551,15 @@ select ok(not has_function_privilege('service_role', 'private.deletion_cancel_tr
 select ok(not has_function_privilege('anon', 'private.deletion_effects(uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.deletion_effects(uuid, timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.deletion_effects(uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.deletion_effects(uuid, timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.deletion_effects(uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.deletion_effects(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.deletion_held(uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.deletion_held(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.deletion_held(uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.deletion_held(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.deletion_held(uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.deletion_held(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.deletion_marks_open(uuid)', 'execute'), 'anon may not execute private.deletion_marks_open(uuid)');
+select ok(not has_function_privilege('authenticated', 'private.deletion_marks_open(uuid)', 'execute'), 'authenticated may not execute private.deletion_marks_open(uuid)');
+select ok(not has_function_privilege('service_role', 'private.deletion_marks_open(uuid)', 'execute'), 'service_role may not execute private.deletion_marks_open(uuid)');
+select ok(not has_function_privilege('anon', 'private.deletion_ready(uuid, timestamp with time zone)', 'execute'), 'anon may not execute private.deletion_ready(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.deletion_ready(uuid, timestamp with time zone)', 'execute'), 'authenticated may not execute private.deletion_ready(uuid, timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.deletion_ready(uuid, timestamp with time zone)', 'execute'), 'service_role may not execute private.deletion_ready(uuid, timestamp with time zone)');
 select ok(not has_function_privilege('anon', 'private.job_moderation_expiry(timestamp with time zone)', 'execute'), 'anon may not execute private.job_moderation_expiry(timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.job_moderation_expiry(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_moderation_expiry(timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.job_moderation_expiry(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_moderation_expiry(timestamp with time zone)');
