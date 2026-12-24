@@ -19,12 +19,15 @@ import { AppButton, AppIcon, AppText, ListRow } from '../../../ui';
 import { PageHeadline } from '../../onboarding';
 
 /**
- * The reason categories the S4-Blocked boards draw, by the code the server stores (02 `report_category`).
+ * The reason categories of a suspension or a ban, by the code the server stores (02 §6.7.3, S0-82).
  * A Map, so a name every object carries ("constructor") is no code.
  */
 const REASONS: ReadonlyMap<string, string> = new Map([
   ['unsafe_driving', tk('restricted.reason.unsafeDriving')],
   ['harassment', tk('restricted.reason.harassment')],
+  ['false_information', tk('restricted.reason.falseInformation')],
+  ['repeated_no_shows', tk('restricted.reason.noShows')],
+  ['other', tk('restricted.reason.other')],
 ]);
 
 interface RestrictedActions {

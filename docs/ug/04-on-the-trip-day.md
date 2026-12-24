@@ -47,7 +47,7 @@ Open the trip from **Trips**. While the driver's position is on the map, the scr
 3. At the pickup, use the quick replies, or **Message** the driver. Tapping the driver's row opens their person card.
 4. When you get in the car, tap **I'm on board**.
 5. If the driver has not come 15 minutes after the pickup time, **Driver didn't come** opens. Tap it to report it.
-6. At the campus, **I've arrived** closes your ride. The wrap-up shows your own result.
+6. At the campus, **I've arrived** closes your ride. If your driver never tapped **Start trip**, it works only when your pickup code was entered, and it closes your ride alone. The wrap-up shows your own result.
 
 ## 4.5 When something goes wrong
 

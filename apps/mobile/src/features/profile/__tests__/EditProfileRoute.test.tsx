@@ -5,8 +5,10 @@
 // line and the page stays; success goes back, M15 already holding the saved profile. The hooks are fakes.
 import type { Faculty } from '@cousj/api-client';
 import type { MyProfile } from '@cousj/schemas';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
+import { resetConnection, setConnection } from '../../../lib/connection';
+import type { CampusesQuery } from '../../campuses';
 import { putPinResult, takePinResult } from '../../../lib/pin-result';
 import type { AppError } from '../../../lib/errors';
 import type { FacultiesQuery } from '../profile-reads-queries';
@@ -24,6 +26,11 @@ const MAYA: MyProfile = {
   homeCampusId: CAMPUS,
   isDemo: false,
 };
+const OTHER_CAMPUS = 'a2800000-0000-4000-8000-000000000002';
+const CAMPUSES = [
+  { id: CAMPUS, name: 'Campus of Testing' },
+  { id: OTHER_CAMPUS, name: 'Campus of Fixtures' },
+];
 const FACULTIES: readonly Faculty[] = [
   { code: 'FTEST', name: 'Faculty of Testing', kind: 'faculty', campusId: null },
   { code: 'SFIX', name: 'School of Fixtures', kind: 'school', campusId: null },
@@ -54,12 +61,6 @@ jest.mock('../../pin', () => ({
   useMyHomePoint: () => ({ query: mockHome, busy: false, save: mockSaveHome }),
   setPinStart: (purpose: string, point: unknown) => mockSetPinStart(purpose, point),
 }));
-jest.mock('../../campuses', () => ({
-  useActiveCampuses: () => ({
-    query: { status: 'ready', campuses: [{ id: '5b000000-0000-4000-8000-0000000000c1' }] },
-  }),
-}));
-
 const mockRetryProfile = jest.fn();
 const mockRetryFaculties = jest.fn();
 let mockProfile: MyProfileState = { kind: 'ready', profile: MAYA };
@@ -73,6 +74,12 @@ jest.mock('../profile-reads-queries', () => ({
   useFaculties: () => ({ query: mockFaculties, retry: mockRetryFaculties }),
 }));
 
+const mockRetryCampuses = jest.fn();
+let mockCampuses: unknown = { status: 'ready', campuses: CAMPUSES };
+jest.mock('../../campuses', () => ({
+  useActiveCampuses: () => ({ query: mockCampuses as CampusesQuery, retry: mockRetryCampuses }),
+}));
+
 const save = jest.fn<Promise<MyProfile | null>, [unknown]>();
 
 beforeEach(() => {
@@ -81,12 +88,16 @@ beforeEach(() => {
   mockRouter.canGoBack.mockReturnValue(true);
   mockProfile = { kind: 'ready', profile: MAYA };
   mockFaculties = { status: 'ready', faculties: FACULTIES };
+  mockCampuses = { status: 'ready', campuses: CAMPUSES };
+  resetConnection();
   save.mockResolvedValue(MAYA);
   mockSave = { busy: false, error: null, save };
   mockHome = { status: 'loading' };
   mockSaveHome.mockResolvedValue(true);
 });
 
+// The page has two radio groups, the faculty's and the campus's.
+const facultyGroup = () => within(screen.getByLabelText('Faculty'));
 const saveButton = () => screen.getByRole('button', { name: 'Save' });
 
 describe('EditProfileRoute: M44', () => {
@@ -135,7 +146,7 @@ describe('EditProfileRoute: M44', () => {
   it('a member with no faculty stored opens the page with nothing checked and can choose one', async () => {
     mockProfile = { kind: 'ready', profile: { ...MAYA, faculty: null } };
     await renderWithI18n(<EditProfileRoute />);
-    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
+    expect(facultyGroup().queryByRole('radio', { checked: true })).toBeNull();
     expect(screen.getByRole('radio', { name: 'School of Fixtures' })).toBeOnTheScreen();
     expect(screen.getByTestId('profile-edit-faculty-SFIX')).toBeOnTheScreen();
   });
@@ -192,7 +203,7 @@ describe('EditProfileRoute: M44', () => {
   it('the faculties still loading or failed: no chip, Save disabled; Try again reads them again', async () => {
     mockFaculties = { status: 'loading' };
     await renderWithI18n(<EditProfileRoute />);
-    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByLabelText('Faculty')).toBeNull();
     expect(saveButton()).toBeDisabled();
     mockFaculties = { status: 'error', error: { code: 'network', params: {} }, retrying: false };
     await screen.unmount();
@@ -213,6 +224,49 @@ describe('EditProfileRoute: M44', () => {
     await renderWithI18n(<EditProfileRoute />);
     await fireEvent.press(screen.getByRole('button', { name: 'Get help' }));
     expect(mockRouter.push).toHaveBeenLastCalledWith('/help');
+  });
+
+  it('shows the campus as a required choice, and saves the new one with the same faculty', async () => {
+    await renderWithI18n(<EditProfileRoute />);
+    expect(screen.getByLabelText('Campus')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('radio', { name: 'Campus of Testing', checked: true }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Only you see your campus.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Campus of Fixtures' }));
+    await fireEvent.press(saveButton());
+    expect(save).toHaveBeenCalledWith({ facultyCode: 'FTEST', homeCampusId: OTHER_CAMPUS });
+  });
+
+  it('the campuses still loading or failed: no campus chip, Save waits; Try again reads them again', async () => {
+    mockCampuses = { status: 'loading' };
+    await renderWithI18n(<EditProfileRoute />);
+    expect(screen.queryByLabelText('Campus')).toBeNull();
+    await fireEvent.press(screen.getByRole('radio', { name: 'School of Fixtures' }));
+    expect(saveButton()).toBeDisabled();
+    mockCampuses = { status: 'error', error: { code: 'network', params: {} }, retrying: false };
+    await screen.unmount();
+    await renderWithI18n(<EditProfileRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(mockRetryCampuses).toHaveBeenCalledTimes(1);
+  });
+
+  it('offline: the strip shows and Save waits (05 S-OFF)', async () => {
+    setConnection({ offline: true });
+    await renderWithI18n(<EditProfileRoute />);
+    expect(screen.getByText("You're offline.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'School of Fixtures' }));
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it('says on each locked field that the USJ account holds it (a11y annotations M44)', async () => {
+    await renderWithI18n(<EditProfileRoute />);
+    for (const label of ['Full name, Maya Khoury', 'USJ e-mail, maya.khoury@net.demo.usj.test']) {
+      expect(screen.getByLabelText(label)).toHaveProp(
+        'accessibilityHint',
+        'Locked to your USJ account',
+      );
+    }
   });
 });
 
