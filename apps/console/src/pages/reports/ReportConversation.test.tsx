@@ -356,6 +356,7 @@ describe('the full conversation on the report page', () => {
     fireEvent.click(within(itemAt(list, 2)).getByRole('button', { name: 'Remove message' }));
     await confirmWithReason(/remove message/i);
     await waitFor(() => expect(named(calls, 'admin_get_report')).toHaveLength(reads + 1));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); // the new state has rendered
     expect(itemAt(list, 2).textContent).not.toContain('Removed');
   });
 
