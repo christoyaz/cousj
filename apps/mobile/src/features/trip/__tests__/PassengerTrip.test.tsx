@@ -803,4 +803,19 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
     expect(screen.queryByRole('button', { name: /^Departure moved/ })).toBeNull();
     expect(mockChangeRead).toHaveBeenCalledWith(REQUEST, 2, false);
   });
+
+  it('closes M27 and the driver card from their Close buttons', async () => {
+    searched();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('trip.request.submit')).toBeNull();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Maya Khoury, Verified, 2 seats left' }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText('Signed in with a USJ account')).toBeNull();
+  });
 });
