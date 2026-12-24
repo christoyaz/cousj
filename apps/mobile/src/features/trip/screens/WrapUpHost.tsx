@@ -35,6 +35,9 @@ const NO_CONTESTS: readonly TripContest[] = [];
 const REF_CONTEST = 'M41';
 const TITLE_TO = tk('wrapup.title.noTime');
 const TITLE_FROM = tk('wrapup.title.from.noTime');
+const TITLE_ABSENT = tk('wrapup.title.absent');
+const TITLE_DRIVER_MARK = tk('wrapup.title.driverMark');
+const TITLE_UNDER_WAY = tk('wrapup.title.underWay');
 
 export interface WrapUpHostProps {
   tripId: string;
@@ -47,11 +50,24 @@ export interface WrapUpHostProps {
   /** Done was pressed: the route keeps this, so a failed re-read of the trip does not open the sheet again. */
   closed: boolean;
   onDone: () => void;
+  /** A passenger marked absent reads and contests it while the trip is still under way (M41). */
+  absent?: boolean;
+  /**
+   * The viewer's own part is over, or marked, while the trip still runs for others (a passenger dropped off, a
+   * driver whose « Driver didn't come » waits for a contest): the sheet opens for it too, with the same result.
+   */
+  early?: boolean;
+  /** The seat is under review: who was marked is not known until the result is read, so the title stays neutral. */
+  review?: boolean;
 }
 
 /** The sheet opens for a trip that has arrived; a cancelled or lapsed trip has no wrap-up. */
 export const hasWrapUp = (status: string): boolean =>
   status === 'arrived' || status === 'completed';
+
+/** Whether the sheet is up for this trip: it has arrived, or it runs and the viewer's part is marked or over. */
+export const opensWrapUp = (status: string, underWay: boolean): boolean =>
+  hasWrapUp(status) || (underWay && status === 'in_progress');
 
 export function WrapUpHost({
   tripId,
@@ -61,9 +77,13 @@ export function WrapUpHost({
   campus,
   closed,
   onDone,
+  absent = false,
+  early = false,
+  review = false,
 }: WrapUpHostProps) {
   const { t } = useTranslation();
-  const over = hasWrapUp(status);
+  const underWay = (absent || early) && status === 'in_progress';
+  const over = hasWrapUp(status) || underWay;
   const { query, refetch } = useWrapUp(tripId, over ? status : null);
   const title = useRef<View>(null);
   const contestTitle = useRef<View>(null);
@@ -241,7 +261,15 @@ export function WrapUpHost({
         <WrapUpSheet
           view={view}
           query={query}
-          fallbackTitle={t(direction === 'to_campus' ? TITLE_TO : TITLE_FROM, { campus })}
+          fallbackTitle={
+            underWay && review
+              ? t(TITLE_UNDER_WAY)
+              : underWay && absent
+                ? t(TITLE_ABSENT)
+                : underWay && viewer === 'driver'
+                  ? t(TITLE_DRIVER_MARK)
+                  : t(direction === 'to_campus' ? TITLE_TO : TITLE_FROM, { campus })
+          }
           onRetry={refetch}
           onDone={onDone}
           viewer={viewer}
