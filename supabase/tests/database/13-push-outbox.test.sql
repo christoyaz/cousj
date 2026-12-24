@@ -411,6 +411,8 @@ select is((select jsonb_build_object('status', o.status, 'attempts', o.attempts,
   '{"status": "sent", "attempts": 2, "error": null}', 'the row is sent, as claim B delivered it');
 
 -- svc.push_receipts_due and svc.prune_push_token (03 §3.20 steps 4-5): tickets sent 15 to 30 minutes ago, once.
+-- The devices registered before these pushes were sent (this transaction registered them at now()).
+update public.push_tokens set last_seen_at = now() - interval '1 day';
 update private.notification_outbox set sent_at = now() - interval '20 minutes' where dedupe_key = 'b13:fifty:1';
 update private.notification_outbox set sent_at = now() - interval '70 minutes' where dedupe_key = 'b13:fifty:2';
 update private.notification_outbox set sent_at = now() - interval '5 minutes' where dedupe_key <> 'b13:fifty:1'
