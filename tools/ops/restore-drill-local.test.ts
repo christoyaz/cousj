@@ -109,6 +109,13 @@ describe('the local restore drill', () => {
     },
   );
 
+  it('says to reset the local database when the live replacement fails, as the saved copy goes with the folder', () => {
+    const failed = drill(fake({ fail: 'restore.sh' }));
+    expect(failed.lines.join('\n')).toContain('pnpm db:reset');
+    const earlier = drill(fake({ fail: 'backup.sh' }));
+    expect(earlier.lines.join('\n')).not.toContain('pnpm db:reset');
+  });
+
   it("applies the deploy's own pg_net statements, read from deploy.sh", () => {
     const sql = hostNetSql(read('infra/scripts/deploy.sh'));
     expect(sql).toContain('revoke usage on schema net from public, anon, authenticated');
