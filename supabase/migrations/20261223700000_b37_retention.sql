@@ -2,7 +2,7 @@
 -- private.job_retention_standing_seats: an ended seat's pickup point goes 30 days (720 hours) after it ended, the row 12 Beirut
 -- calendar months after (the bookings that named it lose the link: bookings.series_booking_id is set null); a live seat is never
 -- touched; a series deleted 30 days after it ends takes its seats with it (cascade, 02 §6.3.1; that job is B43's). The step joins
--- the nightly job as its own block. private.job_pseudonymise_history is 20261222600000's but for the two lines marked B37: the
+-- the nightly job as its own block. private.job_pseudonymise_history is 20261222600000's but for the lines marked B37: the
 -- link to the standing seat comes off a booking with its member ids (the seat names the passenger), and the seat's link to the
 -- request it was made from comes off with the request's ids. private.export_data is
 -- 20261223530000's with one key, standing_seats (the passenger's own pickup; the driver's list has no passenger and no pickup, and
@@ -71,12 +71,13 @@ begin
 
   update public.ride_requests as q set passenger_id = null, driver_id = null where q.trip_id = any (v_due);
   -- B37: the seat a weekly request made names the passenger, and the booking names the request: the link goes too (level 6
-  -- of 03 §1.8: the seats, then the bookings below).
+  -- of 03 §1.8: the seats, then the bookings below). A seat another transaction holds is left; the guard above brings the
+  -- trip back the next night.
   update public.series_bookings as sb set created_from_request_id = null
   where sb.id in (
     select x.id from public.series_bookings as x
     where x.created_from_request_id in (select q.id from public.ride_requests as q where q.trip_id = any (v_due))
-    order by x.id for update);
+    order by x.id for update skip locked);
   -- B37: a booking that renewed a standing seat names it, and the seat names the passenger: the link goes with the ids.
   update public.bookings as b set passenger_id = null, driver_id = null, series_booking_id = null
   where b.trip_id = any (v_due);
