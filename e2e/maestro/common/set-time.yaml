@@ -4,8 +4,8 @@
 # words, because Maestro cannot turn the iOS wheels to a chosen time. On Android the field opens the system time
 # dialog, which has a text-input mode: its toggle is named "Switch to text input mode…", and the hour and minute
 # boxes are typed into. TimeField passes no `design`, so @react-native-community/datetimepicker 9.1.0 draws the
-# framework's TimePickerDialog (DateTimePickerAndroid.android.js), not Material's. UNVERIFIED: never run; the box ids
-# (`input_hour`, `input_minute`) are taken from the Android sources, not from a device.
+# framework's TimePickerDialog (DateTimePickerAndroid.android.js), not Material's. UNVERIFIED: no run has confirmed a time
+# set this way; the box ids (`input_hour`, `input_minute`) are taken from the Android sources, not from a device.
 appId: app.cousj.dev
 ---
 - tapOn:
@@ -18,21 +18,27 @@ appId: app.cousj.dev
           visible: 'OK'
           timeout: 10000
       - tapOn: 'Switch to text input mode.*'
-      # The dialog's boxes (android.app.TimePickerDialog).
-      - runFlow:
-          when:
-            visible:
-              id: 'input_hour'
-          commands:
-            - tapOn:
-                id: 'input_hour'
-            - eraseText: 4
-            - inputText: '${HOUR}'
-            - tapOn:
-                id: 'input_minute'
-            - eraseText: 4
-            - inputText: '${MINUTE}'
+      # The dialog's boxes (android.app.TimePickerDialog). A run of 24 Dec published the clock's own time, not the one
+      # set; the cause is not proven. No step is skipped here, and the field is read back after OK.
+      - extendedWaitUntil:
+          visible:
+            id: 'input_hour'
+          timeout: 10000
+      - tapOn:
+          id: 'input_hour'
+      - eraseText: 4
+      - inputText: '${HOUR}'
+      - tapOn:
+          id: 'input_minute'
+      - eraseText: 4
+      - inputText: '${MINUTE}'
       - tapOn: 'OK'
+      # The field shows the time it took.
+      - extendedWaitUntil:
+          visible:
+            id: '${FIELD}'
+          timeout: 10000
+      - assertVisible: '.*${HOUR}:${MINUTE}.*'
 - runFlow:
     when:
       platform: iOS

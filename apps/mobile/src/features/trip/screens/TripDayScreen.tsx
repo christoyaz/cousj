@@ -28,6 +28,7 @@ import {
 import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { VerifiedBadge } from '../../../ui/VerifiedBadge';
+import { OfflineNotice } from '../../connection';
 import { driverDay, type DayStop } from '../trip-day-driver';
 import { AbsentSheet } from './AbsentSheet';
 import { CodeEntry } from './CodeEntry';
@@ -264,6 +265,7 @@ function TripDayView({
               gap: theme.space['2'],
             }}
           >
+            <OfflineNotice />
             {over !== undefined ? <StatusStrip kind="neutral" icon="time" text={t(over)} /> : null}
             {notice === null ? null : notice.kind === 'early' ? (
               <StatusStrip

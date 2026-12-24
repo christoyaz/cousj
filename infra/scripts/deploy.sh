@@ -754,6 +754,33 @@ psql_as supabase_admin -c "alter database postgres set log_min_messages = 'log'"
 ls -1t "$COUSJ_ROOT/backups/pre-deploy/"*.dump 2>/dev/null | tail -n +$((KEEP_DUMPS + 1)) | xargs -r rm -f
 log 'pre-deploy dump written'
 
+# B40, rule B8: private.banned_subjects holds hashes made with the Vault's ban_hash_key, and step "Vault entries"
+# below writes BAN_HASH_KEY there. A changed value would match no hash, so every banned person could sign up again.
+# Refused here, before any migration or Vault write, while a ban stands. A host with no ban list, no ban or no
+# Vault entry yet goes on (with a ban and no entry, writing the entry is the repair).
+ban_check_sets="$(secret_sets ban_key BAN_HASH_KEY "$(env_get BAN_HASH_KEY)")"
+ban_key_changed="$({
+  printf '%s\n' "$ban_check_sets"
+  cat <<'SQL'
+set log_min_error_statement = panic;
+set log_statement = none;
+set log_min_duration_statement = -1;
+set auto_explain.log_min_duration = -1;
+select to_regclass('private.banned_subjects') is not null as has_list \gset
+\if :has_list
+select exists (select 1 from private.banned_subjects) and exists (select 1 from vault.decrypted_secrets as s
+  where s.name = 'ban_hash_key' and s.decrypted_secret is distinct from :'ban_key');
+\else
+select false;
+\endif
+SQL
+} | psql_as supabase_admin -At)" || die 'could not check BAN_HASH_KEY against the ban list (psql failed: the log above says why)'
+case "$ban_key_changed" in
+  f) ;;
+  t) die 'BAN_HASH_KEY differs from the key of the standing bans: put the earlier value back in the environment file (a new key would let banned people sign up again)' ;;
+  *) die 'could not check BAN_HASH_KEY against the ban list (no answer)' ;;
+esac
+
 if [[ ",$(env_get COMPOSE_PROFILES)," == *,idp-dev,* ]]; then
   # Keycloak's own database and role in the stack's Postgres (01 §8.2), made once; the password follows
   # the environment file at every deploy.
@@ -803,6 +830,32 @@ if ! realtime_schema_ready; then
     sleep 2
   done
   log 'Realtime made its tables'
+fi
+
+# The same for Storage: b43_data_export_request inserts into storage.buckets, which only the Storage service's own
+# migrations make, and it starts with the rest of the stack in step 5. On a fresh database it is started first, and
+# the script waits for the columns that migration writes and for postgres's right to insert them (Storage grants it
+# later than it makes the columns, so a first start that stopped half way is started again). Storage v1.98.7 runs its
+# migrations before it listens, so a healthy container has made both: check that again when the image changes. Where
+# they exist (every later deploy), nothing is started.
+storage_wait="${COUSJ_STORAGE_WAIT_SECONDS:-300}"
+[[ "$storage_wait" =~ ^[0-9]{1,5}$ ]] || die 'COUSJ_STORAGE_WAIT_SECONDS must be a number of seconds'
+storage_schema_ready() {
+  local answer
+  answer="$(psql_as supabase_admin -At -c "select count(*) = 5 and coalesce(has_table_privilege('postgres', to_regclass('storage.buckets'), 'insert'), false) from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' and column_name in ('id', 'name', 'public', 'file_size_limit', 'allowed_mime_types')")" ||
+    die 'could not read the Storage tables from the database (psql failed: the log above says why)'
+  [[ "$answer" == t ]]
+}
+if ! storage_schema_ready; then
+  log 'Storage has not made its tables yet (a fresh database): starting it before the migrations'
+  compose "$release" up -d --wait storage || die 'Storage did not start'
+  storage_deadline=$((SECONDS + storage_wait))
+  until storage_schema_ready; do
+    ((SECONDS < storage_deadline)) ||
+      die "Storage did not create storage.buckets within ${storage_wait} s: read its log (docker logs supabase-storage)"
+    sleep 2
+  done
+  log 'Storage made its tables'
 fi
 
 # The migrations, in version order, each in its own transaction with its row in the CLI's own table, so
@@ -859,15 +912,28 @@ set log_min_error_statement = panic;
 set log_statement = none;
 set log_min_duration_statement = -1;
 set auto_explain.log_min_duration = -1;
+-- One transaction, with the ban list locked against new rows: the check before the migrations, made again, so a ban
+-- placed since then is not voided either.
+begin;
+lock table private.banned_subjects in share mode;
 create temporary table wanted (name text primary key, secret text not null);
 insert into wanted values
   ('internal_functions_url', :'fn_url'),
   ('internal_functions_secret', :'fn_secret'),
   ('ban_hash_key', :'ban_key');
+do $$
+begin
+  if exists (select 1 from private.banned_subjects) and exists (select 1 from vault.decrypted_secrets as s
+    join wanted as w using (name) where w.name = 'ban_hash_key' and s.decrypted_secret is distinct from w.secret) then
+    raise exception 'ban_key_changed_with_bans';
+  end if;
+end $$;
 select vault.update_secret(s.id, w.secret) from wanted w join vault.decrypted_secrets s using (name)
   where s.decrypted_secret is distinct from w.secret;
 select vault.create_secret(w.secret, w.name) from wanted w
   where not exists (select 1 from vault.secrets s where s.name = w.name);
+drop table wanted;
+commit;
 SQL
 } | psql_as supabase_admin -v fn_url='http://functions:9000'
 

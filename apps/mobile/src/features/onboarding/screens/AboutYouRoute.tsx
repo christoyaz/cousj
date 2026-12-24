@@ -4,7 +4,8 @@
 // member whose profile holds both skips the page at once (S0-124b). Continue saves both with update_my_profile
 // (useSaveMyProfile: the RPC writes both columns) and goes to the index; a refusal is a snackbar with its
 // sentence and the page stays. A list that cannot be read is S-ERR in its own group, a profile that cannot be
-// read S-ERR for the page; both have Try again. The server accepts the write only from a member who finished
+// read S-ERR for the page; both have Try again. With no faculty to choose from the page cannot be finished, so it
+// goes on to the index with nothing saved, by the rule Home asks with (home/about-you-required.ts). The server accepts the write only from a member who finished
 // "Before you start" (an active member), so this page comes after it and never before.
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -15,6 +16,7 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, ErrorState, Skeleton } from '../../../ui';
 import { useActiveCampuses } from '../../campuses';
+import { OfflineNotice } from '../../connection';
 import { useFaculties, useMyProfile, useSaveMyProfile, type MyProfile } from '../../profile';
 import { AboutYouScreen, type ChoiceGroup } from './AboutYouScreen';
 
@@ -33,7 +35,6 @@ function AboutYouForm({ profile }: { profile: MyProfile }) {
   const [campus, setCampus] = useState<string | undefined>(undefined);
   const [hidden, setHidden] = useState(false);
   const facultyCode = faculty ?? profile.faculty?.code ?? null;
-  const campusId = campus ?? profile.homeCampusId;
 
   const group = (
     read:
@@ -61,6 +62,12 @@ function AboutYouForm({ profile }: { profile: MyProfile }) {
 
   const fq = faculties.query;
   const cq = campuses.query;
+  // A home campus that has closed is not in the list, so none is chosen: the member picks an open one (S0-141).
+  const wantedCampus = campus ?? profile.homeCampusId;
+  const campusId =
+    cq.status === 'ready' && !cq.campuses.some(({ id }) => id === wantedCampus)
+      ? null
+      : wantedCampus;
   // A faculty the member holds that the list no longer shows (it closed; 02 §6.1.1 lets them keep it) is
   // listed so it stays checked.
   const keptFaculty =
@@ -69,6 +76,10 @@ function AboutYouForm({ profile }: { profile: MyProfile }) {
     !fq.faculties.some(({ code }) => code === profile.faculty?.code)
       ? [{ id: profile.faculty.code, name: profile.faculty.name }]
       : [];
+  const noFaculty = fq.status === 'ready' && fq.faculties.length === 0 && profile.faculty === null;
+  useEffect(() => {
+    if (noFaculty) router.replace('/');
+  }, [noFaculty, router]);
   const facultyGroup = group(
     fq.status === 'ready'
       ? {
@@ -152,6 +163,7 @@ export function AboutYouRoute() {
           paddingBottom: bottom + theme.space['4'],
         }}
       >
+        <OfflineNotice loaded={false} />
         <ErrorState
           text={t(message.key, message.params)}
           onRetry={() => profile.retry()}
@@ -170,6 +182,7 @@ export function AboutYouRoute() {
         paddingBottom: bottom + theme.space['4'],
       }}
     >
+      <OfflineNotice loaded={false} />
       <Skeleton screen={t('onboarding.aboutYou.title')} rows={3} testID="about-you-skeleton" />
     </View>
   );
