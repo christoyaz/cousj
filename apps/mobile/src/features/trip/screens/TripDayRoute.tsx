@@ -11,8 +11,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
-import { useAppTheme } from '../../../theme/theme';
-import { ErrorState } from '../../../ui';
+import { ErrorState, Skeleton } from '../../../ui';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { endLiveSharing } from '../../live/live-start';
 import { useLiveCar } from '../../live/useLiveCar';
@@ -24,6 +23,7 @@ import { useTripDayActions } from '../useTripDayActions';
 import { useTripTopic } from '../useTripTopic';
 import { usePassengerDayActions } from '../usePassengerDayActions';
 import { usePickupCode } from '../usePickupCode';
+import { DayStatePage } from './DayStatePage';
 import { PassengerDayScreen, type PassengerDayPage } from './PassengerDayScreen';
 import { TripDayScreen } from './TripDayScreen';
 import { hiddenFromAccessibility } from '../../../ui/state';
@@ -96,7 +96,6 @@ function PassengerDayRoute({
 }
 
 export function TripDayRoute() {
-  const theme = useAppTheme();
   const { t } = useTranslation();
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
@@ -123,12 +122,16 @@ export function TripDayRoute() {
   }, [overTrip]);
 
   if (query.status === 'loading') {
-    return <View style={{ flex: 1, backgroundColor: theme.colors.surface }} />;
+    return (
+      <DayStatePage onBack={() => router.back()} testID="tripday.loading">
+        <Skeleton screen={t('tripday.loading.screen')} rows={2} testID="tripday.loading" />
+      </DayStatePage>
+    );
   }
   if (query.status === 'error') {
     const failure = errorText(query.error, REF);
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+      <DayStatePage onBack={() => router.back()} testID="tripday.error">
         <ErrorState
           text={t(failure.key, failure.params)}
           onRetry={refetch}
@@ -136,7 +139,7 @@ export function TripDayRoute() {
           retrying={query.retrying}
           testID="tripday.error"
         />
-      </View>
+      </DayStatePage>
     );
   }
   // get_trip's passenger page is the booked passenger's (parsePassengerTrip).

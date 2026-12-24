@@ -11,8 +11,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-000000000000' }));
 jest.mock('../../../map', () => ({ RouteMap: () => null }));
 jest.mock('../../live/live-start', () => ({
-  beginLiveSharing: async () => null,
-  endLiveSharing: async () => undefined,
+  beginLiveSharing: () => Promise.resolve(null),
+  endLiveSharing: () => Promise.resolve(),
   liveSharingTripId: () => undefined,
   liveStopReason: () => undefined,
   liveEarlyArrival: () => false,
@@ -23,7 +23,7 @@ const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useLocalSearchParams: () => ({ tripId: '7a000000-0000-4000-8000-000000000001' }),
-  useRouter: () => ({ push: () => undefined, back: () => mockBack() }),
+  useRouter: () => ({ push: () => undefined, back: () => void mockBack() }),
   useIsFocused: () => true,
 }));
 jest.mock('../useTripDayActions', () => ({ useTripDayActions: () => ({ consent: null }) }));
@@ -53,6 +53,7 @@ describe.each([
     await renderWithI18n(<Route />);
     await act(async () => {
       jest.advanceTimersByTime(2000);
+      await Promise.resolve();
     });
     expect(screen.queryByLabelText(/^Loading/)).not.toBeNull();
   });
@@ -60,7 +61,7 @@ describe.each([
     mockQuery = failed;
     await renderWithI18n(<Route />);
     const back = screen.getByRole('button', { name: 'Back' });
-    fireEvent.press(back);
+    await fireEvent.press(back);
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });

@@ -13,6 +13,8 @@ Notes as built:
 - Residual (low): the stale line reads « Last position N s ago » also for a session that never sent a position, counted from when this phone first saw it, so a passenger who opens the day late sees a shorter silence than there was; the 45 s rule is the design's, only the wording is not exact.
 - The late line is announced to a screen reader when it first shows and when it moves by 2 min or more from the last announced time; smaller drifts add up (fault 15; 05 M36 A11y).
 
+- The trip day and its Navigate page show the loading placeholder after 300 ms, and a Back on the failed page (05 §4.1 S-LOAD and S-ERR; the states check of 24 Dec, rows 5 and 6): `DayStatePage` draws the Back over the `Skeleton` or the `ErrorState` of `TripDayRoute` and `NavigateRoute`, which have no stack header. Two new keys, `tripday.loading.screen` and `tripday.navigate.loading.screen`.
+
 Not in this part: fault 10 (the server refuses `get_trip_wrap_up` for a cancelled trip: its own database part), fault 11 (the result sheet's height: `step/b102-sheets-joined` wraps every sheet in a scroll view), fault 14 (the "Estimate without live traffic" label: low, with X2 off the only source is an estimate; needs the `src` of the live time carried to the screen).
 
 Open design questions (left as they are): S0-116 says the contest sheet has no clock deadline while M41 "Shows" and the code have one; a suspended member may contest by 03 §4.7 but `get_trip_wrap_up` refuses them (`assert_active_member`).
@@ -21,7 +23,7 @@ Open design questions (left as they are): S0-116 says the contest sheet has no c
 
 ### Fixed
 
-- Trip day: a mark and a result show while the trip still runs; quick replies and « I've arrived » wait for the network and keep to their order; no live line for a seat that may not watch; an offline strip; a live session without a position reads stale after 45 s; a decided contest no longer reads under review; the late line is read out only for changes of 2 min or more.
+- Trip day: a mark and a result show while the trip still runs; quick replies and « I've arrived » wait for the network and keep to their order; no live line for a seat that may not watch; an offline strip; a live session without a position reads stale after 45 s; the trip day and Navigate show a loading placeholder and a Back on a failed read; a decided contest no longer reads under review; the late line is read out only for changes of 2 min or more.
 
 ## AI-USAGE
 
