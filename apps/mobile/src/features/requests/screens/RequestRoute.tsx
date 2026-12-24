@@ -11,7 +11,7 @@ import { quoteInsert, quoteInviteForRequest } from '@cousj/api-client';
 import type { RideRequestDetail } from '@cousj/schemas';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { AccessibilityInfo, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { OfflineNoticeAtTop } from '../../connection';
 import type { AppError } from '../../../lib/errors';
@@ -19,6 +19,7 @@ import { errorText } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
 import { useAppTheme } from '../../../theme/theme';
 import { EmptyState, ErrorState } from '../../../ui';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import { useTrip } from '../../trip/useTrip';
 import { useRideRequest } from '../request-query';
 import { useAnswerRequest } from '../request-mutations';
@@ -124,6 +125,7 @@ export function RequestRoute() {
       : '';
   const { query: mapTrip, refetch: refetchTrip } = useTrip(mapTripId);
 
+  const invited = query.status === 'ready' && query.request.kind === 'invite';
   const accept = useCallback(
     async (input: AcceptWithQuote): Promise<AppError | null> => {
       if (answered.current || sending.current) return null;
@@ -138,6 +140,11 @@ export function RequestRoute() {
       if (result === null || answered.current) return null;
       if (!result.ok && !CLOSED_CODES.has(result.error.code)) return result.error;
       if (result.ok && result.outcome === 'accepted') {
+        // The page is left for the trip: say what happened (05 §14 4.1.3).
+        AccessibilityInfo.announceForAccessibilityWithOptions(
+          invited ? t('request.detail.accepted.invite') : t('request.detail.accepted'),
+          { queue: true },
+        );
         finish('left', () => router.replace(`/trip/${tripId}`));
       } else if (result.ok && result.outcome === 'invite_stale') {
         finish('stale');
@@ -146,7 +153,7 @@ export function RequestRoute() {
       }
       return null;
     },
-    [sendAccept, finish, router, tripId],
+    [sendAccept, finish, router, tripId, invited, t],
   );
 
   const onDecline = useCallback(() => {
@@ -162,15 +169,31 @@ export function RequestRoute() {
     });
   }, [sendDecline, finish, toRequests]);
 
+  // The closed state takes the page's place without a tap, so it is said (05 §14 4.1.3).
+  const noLongerPending =
+    query.status === 'ready' &&
+    toInviteToQuote(query.request) === null &&
+    toRequestToQuote(query.request) === null;
+  const isClosed =
+    outcome === 'closed' ||
+    outcome === 'stale' ||
+    query.status === 'notFound' ||
+    (outcome !== 'left' && noLongerPending);
+  const closedText =
+    outcome === 'stale' ? t('request.closed.invite.stale') : t('request.closed.text');
+  useAnnounce(isClosed ? closedText : null);
+
   const page = { flex: 1, backgroundColor: theme.colors.surface } as const;
   const closed = (
     <View style={{ ...page, justifyContent: 'center' }}>
-      <EmptyState
-        icon="status.info"
-        text={outcome === 'stale' ? t('request.closed.invite.stale') : t('request.closed.text')}
-        primary={{ label: t('request.closed.back'), onPress: toRequests }}
-        testID="request.closed"
-      />
+      <View accessibilityLiveRegion="polite">
+        <EmptyState
+          icon="status.info"
+          text={closedText}
+          primary={{ label: t('request.closed.back'), onPress: toRequests }}
+          testID="request.closed"
+        />
+      </View>
     </View>
   );
 
