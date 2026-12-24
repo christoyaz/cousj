@@ -10,6 +10,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
+import { ReadFailure } from '../../api/read-failure';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -21,7 +22,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LINK =
   'inline-flex min-h-12 items-center rounded-md text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring';
 
-class ReadFailed extends Error {}
+// A ReadFailure carries the server's code, so the route guard can see reauth_required and mfa_required.
+class ReadFailed extends ReadFailure {}
 
 const chip = (member: DisputeMember | null) =>
   member === null ? null : { id: member.id, displayName: member.display_name };
