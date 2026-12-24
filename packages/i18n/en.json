@@ -810,6 +810,7 @@
   "live.resume.text": "You're not sharing your position",
   "live.service.body": "Until you arrive (2 hours at most). Tap to open the trip.",
   "live.service.title": "Sharing your location with your passengers",
+  "live.passenger_notice": "The driver's position is shown to you only for this trip. Don't record or share it.",
   "person.actions.block": "Block",
   "person.actions.report": "Report",
   "person.drivesThisTrip": "Drives this trip every {{days}}",
