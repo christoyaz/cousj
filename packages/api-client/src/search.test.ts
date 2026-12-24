@@ -11,6 +11,7 @@ import {
   SEARCH_FUNCTION_TIMEOUT_MS,
   searchTrips,
   type RecentCampusesClient,
+  type SearchTimeWindowClient,
   type SearchTripsClient,
   type SearchTripsQuery,
 } from '../index.ts';
@@ -59,7 +60,9 @@ function rpcClient(answer: Answer) {
       return answer();
     },
   });
-  const client: SearchTripsClient & RecentCampusesClient = { rpc: call };
+  const client: SearchTripsClient & RecentCampusesClient & SearchTimeWindowClient = {
+    rpc: call,
+  };
   return { client, calls };
 }
 
