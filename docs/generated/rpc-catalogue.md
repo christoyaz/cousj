@@ -108,7 +108,7 @@ Functions: 88.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 36.
+Functions: 37.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -139,6 +139,7 @@ Functions: 36.
 | `admin_reopen_report` | none on the fixtures | `42501`: anon, svc; `forbidden`: U-SUS, MOD, MOD_aal1; `invalid_state`: ADM; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_report: `not_found`; the_admin_is_the_target: `self_action_forbidden`; the_admin_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; report_not_actioned_or_dismissed: `invalid_state` | `report.reopen` |
 | `admin_resolve_dispute` | none on the fixtures | `42501`: anon, svc; `forbidden`: U-SUS; `invalid_state`: MOD, ADM; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; bad_decision_state_marks_amount_or_missing_key: `invalid_input`; unknown_dispute: `not_found`; the_moderator_is_a_party: `self_action_forbidden`; dispute_not_open_or_booking_not_disputed: `invalid_state`; late_arrival_with_a_booking_state_or_marks_other_than_the_disputed_mark: `invalid_input`; same_key_other_arguments: `idempotency_key_reused` | `dispute.resolve` |
 | `admin_revoke_role` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `reauth_required`: ADM_stale_sso; `mfa_required`: ADM_aal1 | `forbidden` | the_last_active_admin: `last_admin`; self: `self_action_forbidden`; reason_outside_10_to_500: `reason_required`; role_not_held: `invalid_state` | `role.revoke` |
+| `admin_sanction_departed` | none on the fixtures | `42501`: anon, svc; `invalid_input`: MOD, ADM; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_ban_by_a_moderator: `forbidden`; a_ban_with_a_stale_sign_in: `reauth_required`; a_report_no_code_waits_for: `not_found` | `moderation.departed` |
 | `admin_search_users` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | mode_not_email_or_name: `invalid_input`; name_under_3_characters: `invalid_input`; email_not_an_address: `invalid_input`; the_31st_call_in_10_minutes: `rate_limited` | `user.search` |
 | `admin_session_start` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | `console.session_start` |
 | `admin_set_place_active` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_place: `not_found`; no_change: `invalid_input` | `place.deactivate` |

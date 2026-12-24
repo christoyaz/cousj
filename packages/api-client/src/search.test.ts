@@ -230,6 +230,59 @@ describe('searchTrips through the search-trips function', () => {
     expect(rpcCalls).toEqual([]);
   });
 
+  it("does not read the RPC after the function's own upstream_timeout (504): a burst's slow database is not asked twice", async () => {
+    const slow = new Response(
+      JSON.stringify({
+        code: 'PT504',
+        message: 'upstream_timeout',
+        details: null,
+        hint: 'errors.upstream_timeout',
+      }),
+      { status: 504 },
+    );
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: null, error: new Error('x'), response: slow }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.data).toBeNull();
+    expect(result.error).toMatchObject({
+      code: 'upstream_timeout',
+      hint: 'errors.upstream_timeout',
+    });
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it('does not take upstream_timeout for ours on any status but 504', async () => {
+    const other = new Response(JSON.stringify({ message: 'upstream_timeout', details: null }), {
+      status: 500,
+    });
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: null, error: new Error('x'), response: other }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+
+  it('still falls back on a 504 that is the platform gateway, not our function', async () => {
+    const gateway = new Response(
+      JSON.stringify({
+        code: 'IDLE_TIMEOUT',
+        message: 'Request idle timeout limit (150s) reached',
+      }),
+      { status: 504 },
+    );
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: null, error: new Error('x'), response: gateway }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+
   it('falls back on a refusal that is not one of ours (a gateway page, a platform 404)', async () => {
     const platform = new Response(JSON.stringify({ message: 'Requested function was not found' }), {
       status: 404,
