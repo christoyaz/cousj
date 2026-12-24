@@ -281,6 +281,9 @@ delete from public.bookings where passenger_id::text like 'b33a0000-%'
   or trip_id in (select t.id from public.trips as t where t.driver_id::text like 'b33a0000-%');
 delete from public.trip_stops where trip_id in (select t.id from public.trips as t where t.driver_id::text like 'b33a0000-%');
 delete from public.trips where driver_id::text like 'b33a0000-%';
+delete from public.trip_series_exceptions where series_id in
+  (select s.id from public.trip_series as s where s.driver_id::text like 'b33a0000-%');
+delete from public.trip_series where driver_id::text like 'b33a0000-%';
 set local session_replication_role = replica;
 delete from public.consents where user_id::text like 'b33a0000-%';
 delete from private.audit_log where actor_id::text like 'b33a0000-%';
@@ -714,5 +717,56 @@ end $c$;`);
         `select string_agg(ride_request_id::text, ',') from public.bookings where passenger_id = '${member(25)}';`,
       ),
     ).toBe(request(15));
+  });
+
+  // Issue #785 (03 §1.8): a run over two series holds the first while it waits for the second driver's lock, which
+  // a cancel of the first driver's weekly trip holds for its passenger; the cancel then needs KEY SHARE on the
+  // first series (its second update of the trip re-checks the foreign key). FOR UPDATE on the series refuses that.
+  it('a run over two series and a cancel of a weekly trip never deadlock', async () => {
+    const series = (n: number, driver: string): string => `
+insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
+  local_departure_time, local_latest_arrival_time, seats_total, starts_on)
+select '${id(4000 + n)}', '${driver}', c.id, 'to_campus', 'SRID=4326;POINT(35.6267 33.9817)', 'Kaslik',
+  '{1,2,3,4,5,6,7}', '19:30', '20:10', 3, (now() at time zone 'Asia/Beirut')::date
+from public.campuses as c where c.code = 'CST';`;
+    psql(
+      ownerSql.trip(60, member(46), 'to_campus', 3, '19:30') +
+        ownerSql.request(60, 60, member(47)) +
+        series(1, member(46)) +
+        series(2, member(47)) +
+        `update public.trips set series_id = '${id(4001)}' where id = '${trip(60)}';`,
+    );
+    const seat = open('r-accept');
+    await seat.begin(member(46));
+    expect(outcome(await seat.call(accept(request(60), quote(60))))).toBe('accepted');
+    await seat.commit();
+
+    // The booking's row is held so that the cancel stops after its passenger's lock.
+    const hold = open('r-hold');
+    await hold.beginOwner();
+    await hold.run(`select 1 from public.bookings where trip_id = '${trip(60)}' for update;`);
+    const cancel = open('r-cancel');
+    await cancel.begin(member(46));
+    const cancelled = cancel.call(`select public.cancel_trip('${trip(60)}')`);
+    expect(await waitingOnLock('r-cancel', cancelled)).toBe('Lock/transactionid');
+
+    const run = open('r-run');
+    await run.beginOwner();
+    const made = run.run(`select private.materialise_series('${id(4001)}', now());
+select private.materialise_series('${id(4002)}', now());`);
+    // The run commits as soon as it is done, so the cancel is never left waiting on it.
+    const runDone = made.then(
+      async () => {
+        await run.commit();
+        return 'made';
+      },
+      (error: unknown) => String(error),
+    );
+    expect(await waitingOnLock('r-run', made)).toBe('Lock/advisory');
+
+    await hold.commit();
+    const answer = await cancelled;
+    await cancel.commit();
+    expect([outcome(answer), await runDone]).toEqual(['ok', 'made']);
   });
 });
