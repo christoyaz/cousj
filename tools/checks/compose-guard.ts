@@ -112,17 +112,17 @@ function environmentNames(node: unknown): string[] {
 
 /** The variables of an `environment` map or `NAME=value` list that carry a plain value (no `${...}` substitution). */
 function environmentValues(node: unknown): Record<string, string> {
-  const out: Record<string, string> = {};
+  const out = new Map<string, string>();
   // A tag (`!reset`, `!override`) on the map or on a value makes Compose drop or replace it: not a plain value.
   const tagged = (item: unknown): boolean =>
     typeof item === 'object' && item !== null && 'tag' in item && item.tag !== undefined;
   // The last entry of a name wins in Compose: one with no plain value takes the earlier plain one away.
   const put = (name: string, value: string | null): void => {
     if (name === '') return;
-    if (value === null || value.includes('$')) delete out[name];
-    else out[name] = value;
+    if (value === null || value.includes('$')) out.delete(name);
+    else out.set(name, value);
   };
-  if (tagged(node)) return out;
+  if (tagged(node)) return {};
   if (isMap(node)) {
     for (const pair of node.items) {
       if (isScalar(pair.key) && isScalar(pair.value))
@@ -135,7 +135,7 @@ function environmentValues(node: unknown): Record<string, string> {
       else put(item, null);
     }
   }
-  return out;
+  return Object.fromEntries(out);
 }
 
 function commandReadable(node: unknown): boolean {
