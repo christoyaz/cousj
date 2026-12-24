@@ -180,7 +180,7 @@ select is(pg_temp.result_as('U-DRV', $$select public.report_arrival('a2800000-00
   to_jsonb(array['a3300000-0000-4000-8000-000000000001']), 'and the seat it completed');
 select is(pg_temp.run_as('U-DRV', $$select public.report_arrival('a2800000-0000-4000-8000-000000000001', null,
     'geofence', 'c6000000-0000-4000-8000-0000000000e9', now(), '{"dwell_s": 60}')$$), 'PT409:invalid_state',
-  'a second geofence (another key) on an arrived trip is refused (T-LATE-5 is part 2b)');
+  'a second geofence (another key) after a clean one is refused: not a higher priority (T-LATE-5, file 77)');
 
 -- 4. The dwell is capped by arrival.dwell_max_s; a half-late geofence marks the driver.
 select pg_temp.fresh(400);
