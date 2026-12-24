@@ -82,7 +82,15 @@ function Group({ title, hint, loadingScreen, group, locked, testID }: GroupProps
           <View
             accessibilityRole="radiogroup"
             accessibilityLabel={title}
-            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space['2'] }}
+            // The padding holds the chips' hitSlop: a view gives no touch outside itself.
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: theme.space['2'],
+              // Two rows' slops need 16 dp between them.
+              rowGap: theme.size.touchMin - theme.space['7'],
+              paddingVertical: theme.space['2'],
+            }}
           >
             {group.options.map((option) => (
               <ToggleChip
