@@ -92,7 +92,7 @@ jobs:
   # night, nothing on a night with no merge after a green nightly (the gate above).
   # `./`, not `$/`: actionlint 1.7.12 (tools/ci/versions.json) refuses `$/` in a reusable workflow call. zizmor's
   # self-repository finding is a false positive here: GitHub reads a called workflow from the caller's own commit,
-  # never from the runner's files, so no earlier step can swap it. The one ignore in .github (gate-wiring test).
+  # never from the runner's files, so no earlier step can swap it. One of the three ignores in .github (gate-wiring test).
   pr-suite:
     needs: gate
     # `!cancelled()`: a failed gate still lets this job start; its empty output is not 'false', so the suite runs.
@@ -106,8 +106,8 @@ jobs:
       actions: read
 
   # The Android flows (B21; design 09 §5.3, §5.6): the `core` flows on an emulator against the local stack on the
-  # runner, at most two hours, only on a night when main moved. Off until the variable ANDROID_NIGHTLY is `on`: set it
-  # once a run of android-e2e by hand has passed, since a red scheduled run on main stops the line. zizmor's
+  # runner, at most two hours, whenever the gate lets pr-suite run. Off until the variable ANDROID_NIGHTLY is `on`: set it
+  # once runs of android-e2e by hand have passed on API 34 and on API 36, since a red scheduled run on main stops the line. zizmor's
   # self-repository finding is the same false positive as on pr-suite.
   android-e2e:
     needs: gate

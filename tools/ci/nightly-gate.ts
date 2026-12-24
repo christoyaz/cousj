@@ -1,7 +1,8 @@
 // The nightly's gate before `pr-suite` (design 09 §5.3; the lighter option, Wed 9 Dec 2026). `pr-suite` calls
 // pr-checks.yml so `static`, `unit` and `db` run on main (about 20 minutes); on the schedule it runs only when main
 // moved since the last green run. The rule, over the earlier nightly runs on main, newest first (this run left out):
-// - a run whose suite failed, was cancelled, is still going, or that ended red without a green suite: run tonight;
+// - a run whose suite failed, was cancelled, is still going, or that ended red without a green suite, or whose
+//   Android job did not end in success or skipped: run tonight;
 // - a run whose `pr-suite / static`, `unit` and `db` all succeeded: skip only if it tested main's current commit;
 // - a green run that skipped the suite (a quiet night) proves nothing: look at the one before it;
 // - no earlier run: run.
@@ -37,10 +38,11 @@ const MAX_RUNS = 30;
 
 /** What one earlier run says about the suite: it passed, it did not (run tonight), or it did not run. */
 function suiteOf(run: EarlierRun): 'green' | 'not-green' | 'not-run' {
-  const suite = run.jobs.filter(
-    (job) => job.name === 'pr-suite' || job.name.startsWith('pr-suite / '),
-  );
-  const bad = suite.some(
+  const of = (call: string): RunJob[] =>
+    run.jobs.filter((job) => job.name === call || job.name.startsWith(`${call} / `));
+  const suite = of('pr-suite');
+  // A red Android run (B21) is tried again too; skipped is how it looks while it is switched off.
+  const bad = [...suite, ...of('android-e2e')].some(
     (job) =>
       job.status !== 'completed' || (job.conclusion !== 'success' && job.conclusion !== 'skipped'),
   );
