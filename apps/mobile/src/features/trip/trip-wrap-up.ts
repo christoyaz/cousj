@@ -6,6 +6,7 @@
 // their own seat, which carries no name.
 import type { TripWrapUp, WrapUpBooking } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
+import type { TripContest } from '@cousj/schemas';
 import { formatTime } from '../../lib/time';
 import { contestOffer, lateContestOffer, type ContestOffer } from './contest';
 
@@ -27,6 +28,8 @@ export interface WrapUpSeat {
   line: WrapUpLine;
   /** The contest (M41) the viewer may open on this seat now; null when none. */
   contest: ContestOffer | null;
+  /** The contest the viewer opened that is still under review on this seat, to take back; null when none. */
+  withdraw: { disputeId: string } | null;
 }
 
 export interface WrapUpView {
@@ -45,12 +48,18 @@ export interface WrapUpContext {
   contested?: readonly string[];
   /** The driver's late-arrival contest was sent from this phone and accepted: the mark reads as under review. */
   lateContested?: boolean;
+  /**
+   * The trip's open and withdrawn contests the viewer can read (getTripContests); not read yet or none: no withdrawal
+   * is offered, and a contest link stays (the server refuses a repeat).
+   */
+  contests?: readonly TripContest[];
 }
 
 const TITLE = tk('wrapup.title');
 const TITLE_FROM = tk('wrapup.title.from');
 const TITLE_NO_TIME = tk('wrapup.title.noTime');
 const TITLE_FROM_NO_TIME = tk('wrapup.title.from.noTime');
+const TITLE_ABSENT = tk('wrapup.title.absent');
 
 const DROPPED = tk('wrapup.seat.dropped');
 const ON_TIME = tk('wrapup.seat.onTime');
@@ -118,23 +127,96 @@ function seatLine(seat: WrapUpBooking, viewer: WrapUpViewer, lateContested: bool
   }
 }
 
+/** The withdrawal of the viewer's own contest on a seat that reads "under review"; the late-arrival one sits on one seat. */
+function withdrawOffer(
+  seat: WrapUpBooking,
+  review: boolean,
+  lateSeat: string | null,
+  viewer: WrapUpViewer,
+  contests: readonly TripContest[],
+): { disputeId: string } | null {
+  // A withdrawn contest is closed for good: the seat offers neither its withdrawal nor a new contest.
+  const own = (c: TripContest) =>
+    c.openedRole === viewer &&
+    c.subject !== 'other' &&
+    c.status === 'open' &&
+    !contests.some((x) => x.disputeId === c.disputeId && x.status === 'withdrawn');
+  const found = review
+    ? contests.find((c) => own(c) && c.bookingId === seat.bookingId && c.subject !== 'late_arrival')
+    : lateSeat === seat.bookingId
+      ? contests.find((c) => own(c) && c.bookingId === null && c.subject === 'late_arrival')
+      : undefined;
+  return found === undefined ? null : { disputeId: found.disputeId };
+}
+
 export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpView {
-  const { viewer, campus, direction, now, contested = [], lateContested = false } = context;
-  const lateOffer = lateContested ? null : lateContestOffer(wrapUp.bookings, viewer, now);
+  const {
+    viewer,
+    campus,
+    direction,
+    now,
+    contested = [],
+    lateContested = false,
+    contests = [],
+  } = context;
+  // One contest per mark, ever (the server refuses a second after a withdrawal): no contest link on such a mark.
+  const withdrawnIds = new Set(
+    contests.filter((c) => c.status === 'withdrawn').map((c) => c.disputeId),
+  );
+  const withdrawn = new Set(
+    contests
+      .filter((c) => c.status === 'withdrawn' && c.subject !== 'late_arrival')
+      .map((c) => c.bookingId),
+  );
+  // Another dispute still open on the seat (a system one after a conflicting report) keeps it under review.
+  const stillOpen = new Set(
+    contests
+      .filter((c) => c.status === 'open' && !withdrawnIds.has(c.disputeId))
+      .map((c) => c.bookingId),
+  );
+  const closed = (id: string) => withdrawn.has(id) && !stillOpen.has(id);
+  const lateWithdrawn = contests.some(
+    (c) => c.status === 'withdrawn' && c.subject === 'late_arrival',
+  );
+  // A withdrawn contest is over whatever else the phone remembers: "sent from this phone" no longer holds, and a
+  // result read before the withdrawal still says "under review", which the server no longer does (the mark is back
+  // as it was: the side that marked tells which status).
+  const sentHere = (id: string) => contested.includes(id) && !closed(id);
+  const lateSent = lateContested && !lateWithdrawn;
+  const seats = wrapUp.bookings.map((seat): WrapUpBooking => {
+    let out = seat;
+    if (out.status === 'disputed' && closed(out.bookingId)) {
+      out = { ...out, status: out.noShow?.by === 'driver' ? 'driver_no_show' : 'no_show' };
+    }
+    if (lateWithdrawn && out.late?.markStatus === 'disputed') {
+      out = { ...out, late: { ...out.late, markStatus: 'pending' } };
+    }
+    return out;
+  });
+  // The first seat whose late-arrival mark is under review carries the one withdrawal of the driver's late contest.
+  const lateSeat =
+    viewer === 'driver'
+      ? (seats.find((s) => s.late?.mark === true && s.late.markStatus === 'disputed')?.bookingId ??
+        null)
+      : null;
+  const lateOffer = lateSent || lateWithdrawn ? null : lateContestOffer(seats, viewer, now);
   const to = direction === 'to_campus';
   const time = wrapUp.arrivedAt === null ? null : formatTime(new Date(wrapUp.arrivedAt));
   // A trip from a campus ends at a passenger's drop-off, not at the campus: the title does not name it.
+  // Mid-trip only a passenger marked absent reads it: nothing has arrived.
   const title =
-    time === null
-      ? to
-        ? { key: TITLE_NO_TIME, params: { campus } }
-        : { key: TITLE_FROM_NO_TIME, params: {} }
-      : to
-        ? { key: TITLE, params: { campus, time } }
-        : { key: TITLE_FROM, params: { time } };
+    wrapUp.tripStatus === 'in_progress'
+      ? { key: TITLE_ABSENT, params: {} }
+      : time === null
+        ? to
+          ? { key: TITLE_NO_TIME, params: { campus } }
+          : { key: TITLE_FROM_NO_TIME, params: {} }
+        : to
+          ? { key: TITLE, params: { campus, time } }
+          : { key: TITLE_FROM, params: { time } };
   return {
     title,
-    seats: wrapUp.bookings.map((seat) => ({
+    seats: seats.map((seat) => ({
       bookingId: seat.bookingId,
       rider:
         viewer === 'driver' && seat.rider !== null
@@ -144,13 +226,15 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
             }
           : null,
       // A contest sent from this phone reads as under review at once, even if the read after it is slow or fails.
-      line: contested.includes(seat.bookingId)
+      line: sentHere(seat.bookingId)
         ? { key: REVIEW, tone: 'neutral' }
-        : seatLine(seat, viewer, lateContested),
-      contest: contested.includes(seat.bookingId)
-        ? null
-        : (contestOffer(seat, viewer, now) ??
-          (lateOffer?.bookingId === seat.bookingId ? lateOffer : null)),
+        : seatLine(seat, viewer, lateSent),
+      contest:
+        contested.includes(seat.bookingId) || withdrawn.has(seat.bookingId)
+          ? null
+          : (contestOffer(seat, viewer, now) ??
+            (lateOffer?.bookingId === seat.bookingId ? lateOffer : null)),
+      withdraw: withdrawOffer(seat, seat.status === 'disputed', lateSeat, viewer, contests),
     })),
   };
 }

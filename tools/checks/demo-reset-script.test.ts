@@ -29,6 +29,8 @@ const DOMAIN = 'cousj-staging.duckdns.org';
 const ISSUER = `https://idp.${DOMAIN}/realms/usj-dev`;
 // A fictitious value of the shape a secret has: it must never appear in a log, a command line or the SQL.
 const SECRET = 'fictitious-test-value-0123456789abcdef';
+// The host's private staff password, as fictitious: only the Keycloak step may read it, on its standard input.
+const STAFF_PASSWORD = 'fictitious-staff-value-0123456789';
 
 // The stub `docker`: logs every call; `run` plays the Node container by running the real seed generator with the
 // arguments the script gave it; `compose ... exec` plays psql by saving what it reads on standard input.
@@ -48,12 +50,24 @@ const DOCKER = [
   '  cat > "$STUB_STORAGE_INPUT"',
   '  exit "${STUB_STORAGE_STATUS:-0}"',
   'fi',
+  // First the script is written into the Keycloak container (tee), then run there with `set` or `check`.
+  'if [[ "$1" == compose && " $* " == *" exec -T keycloak tee "* ]]; then cat >/dev/null; exit 0; fi',
+  'if [[ "$1" == compose && " $* " == *" exec -T keycloak "* ]]; then',
+  '  cat > "$STUB_KEYCLOAK_INPUT"',
+  '  echo "docker KEYCLOAK-DONE ${*: -1}" >> "$STUB_LOG"',
+  '  exit "${STUB_KEYCLOAK_STATUS:-0}"',
+  'fi',
   'if [[ "$1" == compose && " $* " == *" exec "* ]]; then',
   '  cat > "$STUB_PSQL_INPUT"',
-  '  sleep "${STUB_PSQL_SLEEP:-0}"',
+  // A psql that takes a while is one process that the signal itself ends, with no shell in between. It must not be a bash
+  // that waits on `sleep`: bash can drop a SIGINT that arrives as that child starts, and then waits out the sleep.
+  '  [[ "${STUB_PSQL_SLEEP:-0}" == 0 ]] || exec "$STUB_NODE" "$(dirname "$0")/psql-stub.js"',
   '  exit "${STUB_PSQL_STATUS:-0}"',
   'fi',
   'if [[ "$1" == compose && " $* " == *" stop "* ]]; then exit "${STUB_STOP_STATUS:-0}"; fi',
+  'if [[ "$1" == compose && " $* " == *" restart keycloak"* ]]; then exit "${STUB_RESTART_STATUS:-0}"; fi',
+  // The wait for Keycloak after its restart has its own status: the STUB_UP_* settings are the API services'.
+  'if [[ "$1" == compose && " $* " == *" up "* && "${*: -1}" == keycloak ]]; then exit "${STUB_KEYCLOAK_UP_STATUS:-0}"; fi',
   'if [[ "$1" == compose && " $* " == *" up "* ]]; then',
   // Like the real docker compose, a start of a few seconds handles INT and TERM itself and stops at once.
   '  if [[ "${STUB_UP_SLEEP:-0}" != 0 ]]; then',
@@ -73,12 +87,19 @@ setTimeout(() => {
 }, Number(process.env.STUB_UP_SLEEP) * 1000);
 `;
 
+// The slow psql: it says that it runs only once it does, so a test that waits for that line signals a process that
+// is there to get the signal.
+const PSQL_STUB = `require('node:fs').appendFileSync(process.env.STUB_LOG, 'docker PSQL-RUNNING\\n');
+setTimeout(() => process.exit(Number(process.env.STUB_PSQL_STATUS || 0)), Number(process.env.STUB_PSQL_SLEEP) * 1000);
+`;
+
 interface Host {
   root: string;
   release: string;
   calls: () => string;
   psqlInput: () => string;
   storageInput: () => string;
+  keycloakInput: () => string;
   run: (args?: string[], env?: Record<string, string>) => { status: number | null; out: string };
 }
 
@@ -89,11 +110,14 @@ function host(values: Record<string, string> = {}, options: { release?: boolean 
   writeFileSync(join(stubs, 'docker'), `#!/usr/bin/env bash\n${DOCKER}\n`);
   chmodSync(join(stubs, 'docker'), 0o755);
   writeFileSync(join(stubs, 'up-stub.js'), UP_STUB);
+  writeFileSync(join(stubs, 'psql-stub.js'), PSQL_STUB);
   const env = {
     APP_ENV: 'staging',
     PUBLIC_BASE_DOMAIN: DOMAIN,
     KEYCLOAK_ISSUER_URL: ISSUER,
     POSTGRES_PASSWORD: SECRET,
+    COMPOSE_PROFILES: 'core,edge,idp-dev',
+    STAFF_PERSONA_PASSWORD: STAFF_PASSWORD,
     ...values,
   };
   writeFileSync(
@@ -119,17 +143,30 @@ function host(values: Record<string, string> = {}, options: { release?: boolean 
       join(release, 'infra/compose/images.lock'),
     );
     writeFileSync(join(release, 'infra/compose/docker-compose.yml'), 'services: {}\n');
+    // The rule for the staff password is the release's own preflight.sh, and the step inside Keycloak its own file.
+    mkdirSync(join(release, 'infra/scripts/lib'), { recursive: true });
+    mkdirSync(join(release, 'infra/keycloak'), { recursive: true });
+    for (const file of [
+      'infra/scripts/preflight.sh',
+      'infra/scripts/lib/common.sh',
+      'infra/keycloak/set-staff-password.sh',
+    ]) {
+      copyFileSync(join(repoRoot, file), join(release, file));
+      chmodSync(join(release, file), 0o755);
+    }
     symlinkSync(release, join(root, 'current'));
   }
   const log = join(root, 'calls.log');
   const psql = join(root, 'psql-input.sql');
   const storage = join(root, 'storage-input.js');
+  const keycloak = join(root, 'keycloak-input.txt');
   return {
     root,
     release,
     calls: () => (existsSync(log) ? readFileSync(log, 'utf8') : ''),
     psqlInput: () => (existsSync(psql) ? readFileSync(psql, 'utf8') : ''),
     storageInput: () => (existsSync(storage) ? readFileSync(storage, 'utf8') : ''),
+    keycloakInput: () => (existsSync(keycloak) ? readFileSync(keycloak, 'utf8') : ''),
     run: (args = [], extra = {}) => {
       const result = spawnSync('bash', [SCRIPT, ...args], {
         encoding: 'utf8',
@@ -140,6 +177,7 @@ function host(values: Record<string, string> = {}, options: { release?: boolean 
           STUB_LOG: log,
           STUB_PSQL_INPUT: psql,
           STUB_STORAGE_INPUT: storage,
+          STUB_KEYCLOAK_INPUT: keycloak,
           STUB_NODE: process.execPath,
           STUB_SEED: join(repoRoot, 'tools/seed/seed.ts'),
           ...extra,
@@ -208,7 +246,7 @@ describe('demo-reset.sh refuses what is not the staging host', () => {
     expect(run.out).not.toContain('fictitious-secret-123');
   });
 
-  it('takes only `reset` or `check`: no other word, option or second argument', () => {
+  it('takes only `reset`, `check` or `staff-password`: no other word, option or second argument', () => {
     for (const args of [
       ['logs'],
       ['--target', 'production'],
@@ -220,7 +258,7 @@ describe('demo-reset.sh refuses what is not the staging host', () => {
       const h = host();
       const run = h.run(args);
       expect(run.status, args.join(' ')).not.toBe(0);
-      expect(run.out).toMatch(/usage: demo-reset\.sh \[reset \| check\]/);
+      expect(run.out).toMatch(/usage: demo-reset\.sh \[reset \| check \| staff-password\]/);
       expect(h.calls()).toBe('');
     }
   });
@@ -286,6 +324,8 @@ describe('demo-reset.sh refuses what is not the staging host', () => {
       'tools/seed/demo-wipe.sql',
       'infra/compose/images.lock',
       'infra/compose/docker-compose.yml',
+      'infra/scripts/preflight.sh',
+      'infra/keycloak/set-staff-password.sh',
     ]) {
       const gone = host();
       spawnSync('rm', [join(gone.release, file)]);
@@ -342,7 +382,7 @@ describe('demo-reset.sh builds the SQL in a locked-down container and sends it a
     const exec = h
       .calls()
       .split('\n')
-      .find((line) => line.includes(' exec '));
+      .find((line) => line.includes(' exec -T db '));
     expect(exec).toContain(
       'exec -T db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres',
     );
@@ -510,8 +550,10 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
     expect(done()).toBe(true);
   }
 
-  // The stubs sleep (120 s) for longer than any test limit (60 s): a script that ignored the signal would wait out
-  // the sleep and fail the test by its limit, instead of passing after the sleep ended.
+  const psqlRuns = (h: Host) => () => h.calls().includes('docker PSQL-RUNNING');
+
+  // The stubs sleep (120 s) for longer than any test limit (60 s), so a signal that does not end the stub cannot
+  // pass by waiting for the sleep. A script that ignores the signals fails on the exit code.
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     for (const phase of ['in the transaction', 'while the services start'] as const) {
       it(`${signal} ${phase}: services started, no work folder`, async () => {
@@ -521,7 +563,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
           STUB_PSQL_SLEEP: during ? '120' : '0',
           STUB_UP_SLEEP: during ? '0' : '3',
         });
-        await until(() => steps(h).includes(during ? 'psql' : 'start'));
+        await until(during ? psqlRuns(h) : () => steps(h).includes('start'));
         process.kill(-(run.child.pid ?? 0), signal);
         const code = await run.exited;
         // A signal in the transaction ends the run (143) after the services start again; one during the final start
@@ -538,7 +580,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
   it('a reader that went away (closed pipe) does not stop the services from starting', async () => {
     const h = host();
     const run = launch(h, { STUB_PSQL_SLEEP: '2', STUB_UP_SLEEP: '1' });
-    await until(() => steps(h).includes('psql'));
+    await until(psqlRuns(h));
     run.child.stdout.destroy();
     run.child.stderr.destroy();
     await run.exited;
@@ -549,7 +591,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
   it('a hang-up with the output closed still starts the services (bash must not die of SIGPIPE first)', async () => {
     const h = host();
     const run = launch(h, { STUB_PSQL_SLEEP: '120', STUB_UP_SLEEP: '1' });
-    await until(() => steps(h).includes('psql'));
+    await until(psqlRuns(h));
     run.child.stdout.destroy();
     run.child.stderr.destroy();
     process.kill(-(run.child.pid ?? 0), 'SIGHUP');
@@ -563,7 +605,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
   it('two signals in a row still end in the start of the services', async () => {
     const h = host();
     const run = launch(h, { STUB_PSQL_SLEEP: '120', STUB_UP_SLEEP: '1' });
-    await until(() => steps(h).includes('psql'));
+    await until(psqlRuns(h));
     process.kill(-(run.child.pid ?? 0), 'SIGHUP');
     process.kill(-(run.child.pid ?? 0), 'SIGTERM');
     process.kill(-(run.child.pid ?? 0), 'SIGINT');
@@ -576,7 +618,7 @@ describe('demo-reset.sh stops the API and sign-in during a reset, and empties th
   it('a check that is interrupted does not claim an unknown outcome (nothing was stopped or committed)', async () => {
     const h = host();
     const run = launch(h, { STUB_PSQL_SLEEP: '120' }, ['check']);
-    await until(() => steps(h).includes('psql'));
+    await until(psqlRuns(h));
     process.kill(-(run.child.pid ?? 0), 'SIGTERM');
     const code = await run.exited;
     expect(code).toBe(143);
@@ -824,5 +866,115 @@ describe('demo-reset.sh in the repository', () => {
       .filter((line) => !/^\s*#/.test(line));
     expect(code.filter((line) => /\bset -x\b|xtrace|\bsource\b/.test(line))).toEqual([]);
     expect(code.join('\n')).not.toMatch(/-c ["']/);
+  });
+});
+
+// 08 §5.1, the B16 card: staging's console staff personas never keep the personas' public password.
+describe('demo-reset.sh gives no staff role while the staff password is public', () => {
+  it('refuses a missing, public or weak value in every mode, before Docker, and never prints it', () => {
+    for (const value of ['', 'cousj-demo', 'cousj-demo-but-much-longer', 'too-short-value']) {
+      for (const args of [[], ['check'], ['staff-password']]) {
+        const h = host({ STAFF_PERSONA_PASSWORD: value });
+        const run = h.run(args);
+        expect(run.status, `${value} ${args.join(' ')}`).not.toBe(0);
+        expect(run.out).toContain('STAFF_PERSONA_PASSWORD');
+        expect(run.out).toMatch(NOTHING_CHANGED);
+        if (value !== '' && value !== 'cousj-demo') expect(run.out).not.toContain(value);
+        expect(h.calls()).toBe('');
+      }
+    }
+  });
+
+  // A password-change form opened with the public password survives a new password: only a restart of Keycloak
+  // ends it, and the accounts are closed first so that nobody opens another one meanwhile.
+  const prepared = (calls: string[]): number[] =>
+    [
+      / KEYCLOAK-DONE disable$/,
+      / restart keycloak$/,
+      / up -d --wait --wait-timeout \d+ --no-recreate keycloak$/,
+      / KEYCLOAK-DONE set$/,
+    ].map((step) => calls.findIndex((line) => step.test(line)));
+
+  it('reset: closes the accounts, restarts Keycloak and sets the password before anything is stopped or wiped', () => {
+    const h = host();
+    const run = h.run();
+    expect(run.status, run.out).toBe(0);
+    const calls = h.calls().split('\n');
+    const steps = prepared(calls);
+    expect(steps.every((at) => at >= 0)).toBe(true);
+    expect(steps).toEqual([...steps].sort((x, y) => x - y));
+    expect(steps[3]).toBeLessThan(
+      calls.findIndex((line) => / stop auth rest functions/.test(line)),
+    );
+    expect(h.keycloakInput()).toBe(`${STAFF_PASSWORD}\n`);
+    expect(h.calls()).not.toContain(STAFF_PASSWORD);
+    expect(h.psqlInput()).not.toContain(STAFF_PASSWORD);
+    expect(run.out).not.toContain(STAFF_PASSWORD);
+  });
+
+  it('a Keycloak that does not restart, or does not come back, leaves the database alone', () => {
+    for (const env of [{ STUB_RESTART_STATUS: '1' }, { STUB_KEYCLOAK_UP_STATUS: '1' }]) {
+      const h = host();
+      const run = h.run([], env);
+      expect(run.status, JSON.stringify(env)).not.toBe(0);
+      expect(run.out).toMatch(/the database was not changed/);
+      expect(h.calls()).not.toMatch(/KEYCLOAK-DONE set| stop auth/);
+      expect(h.psqlInput()).toBe('');
+    }
+  });
+
+  it('check: asks Keycloak to look only, and sends it no password', () => {
+    const h = host();
+    const run = h.run(['check']);
+    expect(run.status, run.out).toBe(0);
+    expect(h.calls()).toContain('docker KEYCLOAK-DONE check');
+    expect(h.calls()).not.toMatch(/KEYCLOAK-DONE (disable|set)| restart /);
+    expect(h.keycloakInput()).toBe('');
+  });
+
+  it('a Keycloak step that fails stops the run: no service is stopped and nothing is wiped', () => {
+    for (const args of [[], ['check']]) {
+      const h = host();
+      const run = h.run(args, { STUB_KEYCLOAK_STATUS: '1' });
+      expect(run.status).not.toBe(0);
+      expect(run.out).toMatch(/the database was not changed/);
+      expect(run.out).not.toContain(STAFF_PASSWORD);
+      expect(h.calls()).not.toMatch(/ stop auth/);
+      expect(h.psqlInput()).toBe('');
+    }
+  });
+
+  it('staff-password: applies it and touches no data', () => {
+    const h = host();
+    const run = h.run(['staff-password']);
+    expect(run.status, run.out).toBe(0);
+    expect(prepared(h.calls().split('\n')).every((at) => at >= 0)).toBe(true);
+    expect(h.keycloakInput()).toBe(`${STAFF_PASSWORD}\n`);
+    expect(h.calls()).not.toMatch(/^docker run | stop | exec -T db | exec -T storage /m);
+    expect(h.psqlInput()).toBe('');
+  });
+
+  it('refuses a host that does not run the demo identity provider', () => {
+    const h = host({ COMPOSE_PROFILES: 'core,edge' });
+    const run = h.run();
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/idp-dev/);
+    expect(h.calls()).toBe('');
+  });
+
+  it('names every persona the demo data gives a staff role, and no other', () => {
+    const demo = JSON.parse(read('supabase/seed/demo.json')) as { roles: Record<string, string[]> };
+    const { personas } = JSON.parse(read('packages/test-fixtures/personas.json')) as {
+      personas: { username: string; code?: string }[];
+    };
+    const staff = personas
+      .filter((p) => p.code !== undefined && (demo.roles[p.code] ?? []).length > 0)
+      .map((p) => p.username)
+      .sort();
+    const listed = /^STAFF=\(([^)]*)\)$/m
+      .exec(read('infra/keycloak/set-staff-password.sh'))?.[1]
+      ?.split(' ')
+      .sort();
+    expect(listed).toEqual(staff);
   });
 });
