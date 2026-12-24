@@ -7,10 +7,10 @@ type Answer = { data: unknown; error: unknown; status: number };
 
 function tableClient(answer: Answer) {
   const calls: unknown[] = [];
-  const client: FeatureFlagClient = {
-    from: (table) => ({
-      select: (columns) => ({
-        eq: (column, value) => ({
+  const client = {
+    from: (table: string) => ({
+      select: (columns: string) => ({
+        eq: (column: string, value: string) => ({
           abortSignal: () => ({
             maybeSingle: () => {
               calls.push([table, columns, column, value]);
@@ -20,7 +20,7 @@ function tableClient(answer: Answer) {
         }),
       }),
     }),
-  };
+  } as unknown as FeatureFlagClient;
   return { client, calls };
 }
 

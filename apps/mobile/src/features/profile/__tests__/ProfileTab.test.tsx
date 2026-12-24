@@ -23,6 +23,9 @@ jest.mock('../queries', () => ({
   useMyProfile: (): MyProfileQuery => ({ state: mockState, retry: mockRetry }),
 }));
 
+let mockImpact: { co2G?: number | null } | null = null;
+jest.mock('../../impact/queries', () => ({ useImpactRow: () => mockImpact }));
+
 let mockSignOut = jest.fn<Promise<void>, []>();
 jest.mock('../../restricted', () => ({ signOutHere: () => mockSignOut() }));
 
@@ -47,6 +50,7 @@ const ROUTES = {
   'x/index': ProfileTab,
   'profile/edit': Stub,
   'profile/blocked': Stub,
+  'profile/impact': Stub,
   'profile/reports': Stub,
   privacy: Stub,
   settings: Stub,
@@ -66,6 +70,7 @@ beforeEach(() => {
   jest.replaceProperty(Platform, 'OS', 'android');
   mockSignOut = jest.fn(() => Promise.resolve());
   mockState = { kind: 'ready', profile: MAYA };
+  mockImpact = null;
 });
 afterEach(async () => {
   await cleanup();
@@ -188,5 +193,21 @@ describe('ProfileTab: Sign out (Q85)', () => {
       return Promise.resolve();
     });
     expect(rendered.getPathname()).toBe('/');
+  });
+});
+
+describe('ProfileTab: "Your impact" (S0-130, X3)', () => {
+  it('no row without features.pricing', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: /Your impact/u })).toBeNull();
+  });
+
+  it('with it, the row opens M15b', async () => {
+    mockImpact = { co2G: 7_300 };
+    const rendered = await open();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Your impact, About 7.3 kg CO₂ saved' }),
+    );
+    expect(rendered.getPathname()).toBe('/profile/impact');
   });
 });
