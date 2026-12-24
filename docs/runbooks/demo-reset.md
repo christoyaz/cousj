@@ -88,7 +88,7 @@ series make trips by the same job as production, and the holiday break of 24 Dec
 - `... did not come back`: see "Sign-in and the API stop" above. The data itself is as the log says.
 - The live-location notice (`legal_documents`) is not in the seed, and `features.live_location` is off. Until the
   student's real notice is published and the flag is on, the demo drivers hold no live-location consent and live
-  sharing (DS-07) refuses; that is not a reset fault.
+  sharing (DS-07) refuses; that is not a reset fault. T0's past trip day then has no ended live session.
 
 ## Rollback
 

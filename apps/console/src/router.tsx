@@ -23,9 +23,21 @@ export function createRoutes(appEnv: AppEnv): RouteObject[] {
           }),
         },
         {
+          path: 'audit',
+          lazy: async () => ({
+            Component: (await import('./pages/audit/AuditPage')).AuditPage,
+          }),
+        },
+        {
           path: 'campuses',
           lazy: async () => ({
             Component: (await import('./pages/campuses/CampusesPage')).CampusesPage,
+          }),
+        },
+        {
+          path: 'campuses/:id',
+          lazy: async () => ({
+            Component: (await import('./pages/campuses/CampusDetailPage')).CampusDetailPage,
           }),
         },
         {
@@ -112,6 +124,10 @@ export function createRoutes(appEnv: AppEnv): RouteObject[] {
       lazy: async () => ({
         Component: (await import('./pages/no-access/NoAccessPage')).NoAccessPage,
       }),
+    },
+    {
+      path: '/mfa',
+      lazy: async () => ({ Component: (await import('./pages/mfa/MfaPage')).MfaPage }),
     },
     {
       path: '/auth/callback',

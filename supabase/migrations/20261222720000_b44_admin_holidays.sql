@@ -20,58 +20,24 @@
 --   * admin_delete_holiday(p_id, p_reason): admin only. The holiday skips of that date go (unless another row still
 --     covers it) and the series make the date now if it is inside the horizon. Nothing cancelled is restored.
 -- Audit: calendar.create / calendar.update / calendar.cancel_day / calendar.delete.
--- The audit catalogue is replaced whole, as every step does: main's list (20261222250000) plus the four.
+-- The audit catalogue gains the four actions; it is never replaced, so no action that landed before is lost.
 -- Decided by Claude (decisions log): 06's signature (p_holiday jsonb) wins over 03 §4.12's flat one; the date and the
 -- campus of a row never change; one-off trips count as occurrences (03 §3.1, §3.2).
 
-create or replace function private.audit_catalogue() returns jsonb
-language sql immutable set search_path = ''
-as $$
-  select '{
-    "role.grant": {"fields": ["role"], "reason": true},
-    "role.revoke": {"fields": ["role"], "reason": true},
-    "role.bootstrap": {"fields": ["role"], "reason": true},
-    "consent.grant": {"fields": ["purpose"], "reason": false},
-    "consent.withdraw": {"fields": ["purpose"], "reason": false},
-    "trip.publish": {"fields": ["campus_id", "direction"], "reason": false},
-    "trip.edit": {"fields": ["edit_seq", "changed"], "reason": false},
-    "booking.create": {"fields": ["trip_id"], "reason": false},
-    "report.create": {"fields": ["target_kind"], "reason": false},
-    "block.system_cancel": {"fields": ["trip_id", "booking_id"], "reason": false},
-    "console.access_denied": {"fields": ["cause"], "reason": false},
-    "console.session_start": {"fields": [], "reason": false},
-    "user.search": {"fields": ["mode", "query_length", "result_ids"], "reason": false},
-    "user.view": {"fields": [], "reason": false},
-    "dispute.view": {"fields": ["subject"], "reason": false},
-    "dispute.resolve": {"fields": ["subject", "decision", "booking_status"], "reason": true},
-    "report.view": {"fields": [], "reason": false},
-    "report.assign": {"fields": ["status", "assigned_to"], "reason": false},
-    "report.dismiss": {"fields": ["status"], "reason": true},
-    "report.escalate": {"fields": ["status"], "reason": true},
-    "report.reopen": {"fields": ["status"], "reason": true},
-    "moderation.warn": {"fields": ["suggested", "reports"], "reason": true},
-    "moderation.suspend": {"fields": ["suggested", "ends_at", "trips_cancelled", "bookings_cancelled", "reports"],
-      "reason": true},
-    "moderation.ban": {"fields": ["suggested", "trips_cancelled", "bookings_cancelled", "reports"], "reason": true},
-    "moderation.lift": {"fields": ["lifts_action_id"], "reason": true},
-    "settings.update": {"fields": ["key", "old", "new", "version"], "reason": true},
-    "export.requested": {"fields": [], "reason": false},
-    "campus.create": {"fields": ["code", "name", "short_name", "aliases", "address", "active", "sort",
-      "reference_point_moved_m", "outline"], "reason": true},
-    "campus.update": {"fields": ["code", "name", "short_name", "aliases", "address", "active", "sort",
-      "reference_point_moved_m", "outline"], "reason": true},
-    "place.create": {"fields": ["name", "kind", "locality", "district", "campus"], "reason": true},
-    "place.update": {"fields": ["name", "locality", "district", "moved_m"], "reason": true},
-    "place.activate": {"fields": ["active"], "reason": true},
-    "place.deactivate": {"fields": ["active"], "reason": true},
-    "account.deletion_requested": {"fields": ["trips_cancelled", "seats_cancelled", "requests_cancelled"], "reason": false},
-    "calendar.create": {"fields": ["local_date", "campus", "name", "kind", "confirmed", "source_url", "note"],
-      "reason": true},
-    "calendar.update": {"fields": ["name", "kind", "confirmed", "source_url", "note"], "reason": true},
-    "calendar.cancel_day": {"fields": ["local_date", "campus", "trips_cancelled", "bookings_cancelled"], "reason": true},
-    "calendar.delete": {"fields": ["local_date", "campus", "name", "kind"], "reason": true}
-  }'::jsonb
-$$;
+-- Appended to whatever the function holds when this runs, as 20261222610000 does.
+do $migration$
+begin
+  execute format(
+    'create or replace function private.audit_catalogue() returns jsonb language sql immutable set search_path = %L as %L',
+    '', format('select %L::jsonb', (private.audit_catalogue() || '{
+      "calendar.create": {"fields": ["local_date", "campus", "name", "kind", "confirmed", "source_url", "note"],
+        "reason": true},
+      "calendar.update": {"fields": ["name", "kind", "confirmed", "source_url", "note"], "reason": true},
+      "calendar.cancel_day": {"fields": ["local_date", "campus", "trips_cancelled", "bookings_cancelled"], "reason": true},
+      "calendar.delete": {"fields": ["local_date", "campus", "name", "kind"], "reason": true}
+    }'::jsonb)::text));
+end;
+$migration$;
 
 create function private.holiday_json(p_row public.holidays) returns jsonb
 language sql stable set search_path = ''
@@ -373,9 +339,10 @@ begin
 
   v_apply := v_old.id is null or v_cancel;
   -- The series of the scope are held first, so that the hourly job (which passes over a locked series) and an edit of
-  -- a series make no trip of this date behind the save.
+  -- a series make no trip of this date behind the save. NO KEY UPDATE, so that a driver's cancel of a weekly trip,
+  -- which needs KEY SHARE on its series, does not deadlock with it.
   perform 1 from public.trip_series as s where v_row.campus_id is null or s.campus_id = v_row.campus_id
-    order by s.driver_id, s.id for update;
+    order by s.driver_id, s.id for no key update;
 
   if v_old.id is null then
     begin
@@ -473,7 +440,7 @@ begin
   -- Every series of the scope is held before the first driver's lock (a sanction holds a series and then waits for
   -- a passenger's lock).
   perform 1 from public.trip_series as s where v_old.campus_id is null or s.campus_id = v_old.campus_id
-    order by s.driver_id, s.id for update;
+    order by s.driver_id, s.id for no key update;
   for v_series in
     select s.id from public.trip_series as s
     where (v_old.campus_id is null or s.campus_id = v_old.campus_id)

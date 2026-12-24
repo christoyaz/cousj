@@ -112,12 +112,21 @@ export {
   type WhoamiClient,
 } from './src/console-staff.ts';
 // B20: the console's Audit trail block.
-export type { AuditActor, AuditEntry } from '@cousj/schemas';
-export { adminEntityAudit, type EntityAuditClient } from './src/console-audit.ts';
+export type { AuditActor, AuditCursor, AuditEntry, AuditList, AuditListRow } from '@cousj/schemas';
+export {
+  adminEntityAudit,
+  adminListAudit,
+  type AuditFilter,
+  type AuditListClient,
+  type EntityAuditClient,
+} from './src/console-audit.ts';
 // B40: the console's report reads.
 export type {
   ReportAction,
+  ConversationMessage,
+  RemovedMessage,
   ReportCategory,
+  ReportConversation,
   ReportDetail,
   ReportList,
   ReportListRow,
@@ -129,7 +138,9 @@ export {
   adminDismissReport,
   adminEscalateReport,
   adminGetReport,
+  adminGetReportConversation,
   adminListReports,
+  adminRemoveMessage,
   adminReopenReport,
   DEFAULT_REPORT_STATUSES,
   REPORT_CATEGORIES,
@@ -138,7 +149,9 @@ export {
   reportFilterArgs,
   type GetReportClient,
   type ListReportsClient,
+  type RemoveMessageRequest,
   type ReportActionClient,
+  type ReportConversationClient,
   type ReportFilter,
   type ReportListRequest,
 } from './src/console-reports.ts';
@@ -286,6 +299,9 @@ export type {
   ExportFile,
 } from '@cousj/schemas';
 export { CONSENT_LIST_PURPOSES } from '@cousj/schemas';
+
+// B38b: the driver's arrival times.
+export { etaLive, type EtaLiveClient, type EtaLiveInput } from './src/eta-live.ts';
 
 // B38a: the driver's end of the live: topic.
 export {

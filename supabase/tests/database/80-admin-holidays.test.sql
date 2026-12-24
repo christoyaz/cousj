@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(62);
+select plan(63);
 set local search_path = "$user", public, extensions;
 -- The fixtures below are written by hand as the owner, past the triggers; the calls run with them on again.
 set local session_replication_role = replica;
@@ -216,6 +216,11 @@ select is((select count(*)::int from public.trips where series_id = 'a2900000-00
   and occurrence_date = pg_temp.d(3)), 1, 'and the date is made now');
 select is((select a.action || ':' || a.entity from private.audit_log as a order by a.id desc limit 1), 'calendar.delete:holiday',
   'audited');
+
+-- The catalogue is appended to, never replaced: actions that landed before this step stay.
+select ok(private.audit_catalogue() ?& array['report.conversation_view', 'moderation.remove_message',
+  'account.deletion_requested', 'calendar.create', 'calendar.update', 'calendar.cancel_day', 'calendar.delete'],
+  'the audit catalogue keeps the actions of earlier steps beside the calendar ones');
 
 select * from finish();
 rollback;
