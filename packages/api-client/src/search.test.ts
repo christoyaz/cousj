@@ -128,7 +128,17 @@ describe('searchTrips through the search-trips function', () => {
     const result = await searchTrips(client, query, new AbortController().signal);
     expect(result.data?.map((r) => r.tripId)).toEqual([tripId]);
     expect(result.data?.[0]).not.toHaveProperty('detourS');
+    expect(result.estimated).toBe(true);
     expect(rpcCalls).toEqual([]);
+  });
+
+  it('says a refined answer is not an estimate', async () => {
+    const { client } = functionClient(
+      () => Promise.resolve({ data: { mode: 'refined', results: [refinedRow] }, error: null }),
+      ok([]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.estimated).toBeUndefined();
   });
 
   it.each([
@@ -172,6 +182,7 @@ describe('searchTrips through the search-trips function', () => {
     const { client, rpcCalls } = functionClient(invoke, ok([row]));
     const result = await searchTrips(client, query, new AbortController().signal);
     expect(result.error).toBeNull();
+    expect(result.estimated).toBe(true);
     expect(result.data?.map((r) => r.tripId)).toEqual([tripId]);
     expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
   });
@@ -358,6 +369,7 @@ describe('searchTrips', () => {
     ).toEqual({
       data: [],
       error: null,
+      estimated: true,
     });
   });
 
