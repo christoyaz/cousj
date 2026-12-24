@@ -19,6 +19,13 @@ jest.mock('@maplibre/maplibre-react-native', () => ({
   },
 }));
 
+const mockServicesEnabled = jest.fn<Promise<boolean>, []>();
+const mockEnableProvider = jest.fn<Promise<void>, []>();
+jest.mock('expo-location', () => ({
+  hasServicesEnabledAsync: () => mockServicesEnabled(),
+  enableNetworkProviderAsync: () => mockEnableProvider(),
+}));
+
 describe('platformLocationPorts', () => {
   afterEach(() => jest.restoreAllMocks());
 
@@ -58,6 +65,38 @@ describe('platformLocationPorts', () => {
     await platformLocationPorts.markAsked();
     await expect(platformLocationPorts.wasAsked()).resolves.toBe(true);
     expect(MAP_LOCATION_ASKED_KEY).toBe('map_location_asked');
+  });
+
+  describe('enableServices', () => {
+    beforeEach(() => {
+      mockEnableProvider.mockReset().mockResolvedValue();
+      mockServicesEnabled.mockReset().mockResolvedValue(false);
+    });
+
+    it('on Android with services off, shows the system prompt and says they are on', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      await expect(platformLocationPorts.enableServices?.()).resolves.toBe(true);
+      expect(mockEnableProvider).toHaveBeenCalled();
+    });
+
+    it('says no when the member refuses the prompt', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      mockEnableProvider.mockRejectedValue(new Error('denied'));
+      await expect(platformLocationPorts.enableServices?.()).resolves.toBe(false);
+    });
+
+    it('shows no prompt when services are on (no fix in time)', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      mockServicesEnabled.mockResolvedValue(true);
+      await expect(platformLocationPorts.enableServices?.()).resolves.toBe(false);
+      expect(mockEnableProvider).not.toHaveBeenCalled();
+    });
+
+    it('does nothing on iOS, which has no such prompt', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      await expect(platformLocationPorts.enableServices?.()).resolves.toBe(false);
+      expect(mockEnableProvider).not.toHaveBeenCalled();
+    });
   });
 
   describe('position', () => {
