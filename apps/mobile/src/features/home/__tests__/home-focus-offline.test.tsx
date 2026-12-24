@@ -53,4 +53,29 @@ describe('Home re-read on focus while offline', () => {
     expect(mockGetHome).toHaveBeenCalledTimes(2);
     expect(result.current).toMatchObject({ status: 'ready', home });
   });
+
+  it("moves the kept Home's clock on, so its day labels are those of now", async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] });
+    try {
+      jest.setSystemTime(new Date('2026-12-24T19:00:00+02:00'));
+      mockGetHome.mockResolvedValueOnce({ data: home, error: null });
+      const { result } = await renderHook(() => useHome());
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      jest.setSystemTime(new Date('2026-12-25T07:30:00+02:00'));
+      mockGetHome.mockResolvedValueOnce({
+        data: null,
+        error: { code: 'network', params: {}, hint: null, status: 0 },
+      });
+      await act(async () => {
+        mockFocusEffect?.();
+        await Promise.resolve();
+      });
+      expect(result.current).toMatchObject({ status: 'ready', home });
+      expect(result.current.status === 'ready' ? result.current.readAt.toISOString() : null).toBe(
+        new Date('2026-12-25T07:30:00+02:00').toISOString(),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

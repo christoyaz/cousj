@@ -1,12 +1,14 @@
 # b31-home-contest-window
 
-Home keeps the loaded next ride and attention line when a re-read on focus fails (05 M11, S0-88): only a first read that fails is the error page. The driver's absent sheet (M39) says the server's real contest window ("within 24 h", "within 3 min" in the demo) in place of a fixed "24 h", read once with the member's own table read of `app_settings` and left unsaid while it is not read (found in the screen-state and demo-walk audits of 24 Dec 2026).
+Home keeps the loaded next ride and attention line when a re-read on focus fails (05 M11, S0-88): a first read that fails is `error` and Home then draws the card at rest. The driver's absent sheet (M39) says the server's real contest window ("within 24 h", "within 3 min" in the demo) in place of a fixed "24 h", read once with the member's own table read of `app_settings` and left unsaid while it is not read (found in the screen-state and demo-walk audits of 24 Dec 2026).
+
+Known and not built here (05 M11 §4.1 S-ERR also asks for a "Couldn't refresh" strip with Try again after a failed re-read while online; Home draws only the offline notice, as it did for a return to the foreground; and 05 M39 still says a fixed 24 h, which the sheet now replaces with the setting).
 
 ## CHANGELOG
 
 ### Fixed
 
-- Mobile: Home keeps the loaded next ride and attention line when a re-read on focus fails (05 M11, S0-88); only a first read that fails is the error page.
+- Mobile: Home keeps the loaded next ride and attention line when a re-read on focus fails (05 M11, S0-88); a first read that fails is `error` and Home then draws the card at rest.
 - Mobile: the driver's absent sheet (M39) says the server's contest window ("within 24 h", "within 3 min" in the demo) in place of a fixed "24 h"; it claims no length while the setting is not read.
 
 ## AI-USAGE

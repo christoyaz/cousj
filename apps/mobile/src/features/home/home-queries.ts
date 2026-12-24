@@ -1,6 +1,6 @@
 // Home's read (05 M11 Reads, §7.2 ['home']; B30): get_home through @cousj/api-client, under the 10 s limit,
 // read again each time Home is focused and each time the app returns to the foreground with Home on top (a request
-// answered, a seat booked, a trip edited or started elsewhere shows on return). A failed read keeps nothing: Home then draws the card at rest, which needs no read (S0-88).
+// answered, a seat booked, a trip edited or started elsewhere shows on return). A failed first read keeps nothing: Home then draws the card at rest, which needs no read (S0-88); a failed re-read keeps what is shown.
 // useHomeBell is the bell's unread count (get_unread_counts, B25), read again on the same returns.
 import { getHome, type Home } from '@cousj/api-client';
 import { useFocusEffect } from 'expo-router';
@@ -43,9 +43,13 @@ export function useHome(): HomeQuery {
             if (!live || controller !== own) return;
             // A re-read that fails, on focus or on return to the foreground, leaves what Home already shows: the
             // member may be offline at the kerb, and the next focus or return reads again (05 M11 S0-88, §4.1
-            // S-ERR "with data loaded earlier, the data stays"). The first read that fails is the error page.
+            // S-ERR "with data loaded earlier, the data stays"). Its clock moves on, so "Today" and "Tomorrow" are
+            // those of now, not of the evening the data was read. A first read that fails is `error`; Home then
+            // draws the card at rest, which needs no read.
             setQuery((shown) =>
-              next.status === 'error' && shown.status === 'ready' ? shown : next,
+              next.status === 'error' && shown.status === 'ready'
+                ? { ...shown, readAt: new Date() }
+                : next,
             );
           });
       };

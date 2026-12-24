@@ -122,7 +122,7 @@ describe('useHome', () => {
       mockFocusEffect?.();
     });
     // The failed read on focus no longer drops the loaded next ride and the attention line: only a first read that
-    // fails is the error page (the test below).
+    // fails is `error` (the test below; Home then draws the card at rest).
     await waitFor(() => expect(mockGetHome).toHaveBeenCalledTimes(4));
     expect(result.current).toMatchObject({ status: 'ready', home });
   });

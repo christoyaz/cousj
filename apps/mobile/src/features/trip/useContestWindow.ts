@@ -2,7 +2,7 @@
 // the window the server will really apply, in place of a fixed "24 h" (the demo's settings make it 3 minutes). One table
 // read through @cousj/api-client's getContestWindow while `wanted`, under 05 §4.4's 10 s; a read left behind when the
 // screen goes is aborted and its answer dropped. A failed read leaves null (the sheet then says nothing of a length) and
-// is tried again the next time it is wanted.
+// is tried again when the screen is opened again (the day screen asks while it is open).
 import { getContestWindow } from '@cousj/api-client';
 import { useEffect, useState } from 'react';
 import { getSupabase } from '../../lib/supabase';
