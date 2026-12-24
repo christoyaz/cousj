@@ -119,9 +119,13 @@ series make trips by the same job as production, and the holiday break of 24 Dec
 - `interrupted: the outcome of a reset is unknown`: you pressed Ctrl-C (or the connection dropped) during the reset. The
   services were started again; the database may or may not have the new data. Run the reset again (safe to repeat).
 - `... did not come back`: see "Sign-in and the API stop" above. The data itself is as the log says.
-- The live-location notice (`legal_documents`) is not in the seed, and `features.live_location` is off. Until the
-  student's real notice is published and the flag is on, the demo drivers hold no live-location consent and live
-  sharing (DS-07) refuses; that is not a reset fault. T0's past trip day then has no ended live session.
+- The live-location notice (`legal_documents`) is not in the seed. The migration `20261223137000_b45_demo_legal_texts`
+  publishes it, with the charter and the privacy notice, where the database says `app.env` is `staging`; the reset keeps
+  the texts and records the demo drivers' consent at the newest notice (`features.live_location` is on since
+  `20261222100000_b38a_live_switch_on`). Demo data loaded before the notice was published holds no such consent, so
+  publishing (DS-02) asks for it first and live sharing (DS-07) refuses until the reset is run again. A brand-new database has no `app.env` while its first
+  migrations run, so it gets no texts and no consent until a later migration publishes them
+  (`private.publish_demo_legal_texts()`); T0's past trip day then has no ended live session.
 
 ## Rollback
 
