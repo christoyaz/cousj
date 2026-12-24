@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { useAuth, type MfaStart } from '../../auth/AuthProvider';
+import { SessionTimers } from '../../auth/SessionTimers';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
 
@@ -23,7 +24,7 @@ const PROBLEMS = {
 export function MfaPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { staff, beginMfa, verifyMfa, startStaffSession, endLocal } = useAuth();
+  const { staff, endReason, beginMfa, verifyMfa, startStaffSession, endLocal } = useAuth();
   const [begun, setBegun] = useState<Begun | 'loading' | 'unavailable'>('loading');
   const [code, setCode] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -32,6 +33,7 @@ export function MfaPage() {
   // and that moment is not a sign-out, so the page must neither redirect nor lose its failure message.
   const [accepted, setAccepted] = useState(false);
   const started = useRef(false);
+  const codeBox = useRef<HTMLInputElement>(null);
   const signedIn = staff !== null;
 
   useEffect(() => {
@@ -43,7 +45,10 @@ export function MfaPage() {
   }, [signedIn, beginMfa]);
 
   // A reload loses the in-memory session (06 §4.3): nobody is signed in, so start again.
-  if (!signedIn && !accepted) return <Navigate to="/login" replace />;
+  // The reason the last session ended with (a time-out on this very page, 06 §4.4) rides along, as the guard's does.
+  if (!signedIn && !accepted) {
+    return <Navigate to={endReason === null ? '/login' : `/login?reason=${endReason}`} replace />;
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -55,6 +60,8 @@ export function MfaPage() {
       setProblem(verified);
       setCode('');
       setBusy(false);
+      // The button that had the focus is off now: back to the box, for the next code (06 §8.3).
+      codeBox.current?.focus();
       return;
     }
     // The code is accepted: the key and the QR code leave the page, and the factor is now one to answer.
@@ -74,11 +81,15 @@ export function MfaPage() {
     setProblem('failed');
     setCode('');
     setBusy(false);
+    codeBox.current?.focus();
   }
 
   const shell = (children: React.ReactNode) => (
     <main className="grid min-h-screen place-items-center bg-background p-6 font-sans text-foreground">
       <title>{t('console.shell.productName')}</title>
+      {/* A running session sent here by an mfa_required read keeps its idle and 8-hour limits; for a sign-in that has
+          not started a session there is nothing to time (the component draws nothing). */}
+      <SessionTimers />
       <div className="grid w-full max-w-md gap-4">{children}</div>
     </main>
   );
@@ -131,6 +142,7 @@ export function MfaPage() {
           {t('console.mfa.code')}
         </label>
         <Input
+          ref={codeBox}
           id="mfa-code"
           value={code}
           inputMode="numeric"

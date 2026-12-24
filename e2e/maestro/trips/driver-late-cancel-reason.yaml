@@ -1,0 +1,73 @@
+# trips-03 (05 §19.2; demo scene DS-09): a driver cancelling late must give a reason, and the passenger then sees it.
+# One flow, two sides, chosen by TRIPS_SIDE (`maestro test -e TRIPS_SIDE=passenger`). Driver side (default persona
+# karim.haddad): the seed's TODAY trip (under two hours after `pnpm demo:reset --target local --today-in 220`), Cancel trip, the late strip, the
+# Cancel trip button does nothing until a reason is chosen, then Car problem and the cancellation. Passenger side
+# (MAESTRO_PERSONA_USERNAME=maya.khoury, after the driver's run): the inbox shows "Trip cancelled", and its trip page says
+# the trip is no longer available (the server answers not_found for a cancelled seat). Not covered: that the reason is
+# shown to the passenger (the screens do not show it), the reason's free text and the refund line (X6). A second run needs
+# a reset. Time: TODAY leaves 220 s after the reset, and Cancel trip goes at departure, so start the driver's run at once.
+# UNVERIFIED: never run on a device; the ids were checked against the code on 23 Dec.
+# Persona: the driver's side is karim.haddad (the default, also under `--suite trips`); the passenger's side is
+# maya.khoury, run on its own with -e TRIPS_SIDE=passenger. By hand, give CLEAR_CHROME=yes on an emulator
+# when the persona changes (common/sign-in.yaml).
+# Not in the `core` suite: it must reach Cancel trip within 220 s of the reset, which a slow emulator may miss.
+appId: app.cousj.dev
+tags:
+  - trips
+  - scene:DS-09
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- runFlow:
+    when:
+      true: ${!(typeof TRIPS_SIDE !== 'undefined' && TRIPS_SIDE == 'passenger')}
+    commands:
+      - runFlow:
+          file: ../common/open-trip.yaml
+          env:
+            TRIP_ID: 'd2300000-0000-4000-8000-000000000003'
+            WAIT_ID: 'trip.driver.sheet'
+      - extendedWaitUntil:
+          visible:
+            id: 'trip.driver.cancel'
+          timeout: 30000
+      - tapOn:
+          id: 'trip.driver.cancel'
+      - extendedWaitUntil:
+          visible:
+            id: 'trip.cancel.sheet'
+          timeout: 30000
+      - assertVisible: 'This counts as a late cancellation on your record.'
+      # No reason yet: the button stays off, and the sheet stays.
+      - tapOn:
+          id: 'trip.cancel.sheet-confirm'
+      - assertVisible:
+          id: 'trip.cancel.sheet'
+      - tapOn:
+          id: 'trip.cancel.reason.car_problem'
+      - takeScreenshot: trips-03-reason
+      - tapOn:
+          id: 'trip.cancel.sheet-confirm'
+      - extendedWaitUntil:
+          notVisible:
+            id: 'trip.cancel.sheet'
+          timeout: 30000
+      - assertNotVisible:
+          id: 'trip.cancel.refusal'
+- runFlow:
+    when:
+      true: ${typeof TRIPS_SIDE !== 'undefined' && TRIPS_SIDE == 'passenger'}
+    commands:
+      - tapOn:
+          id: 'home.bell'
+      - extendedWaitUntil:
+          visible: '.*Trip cancelled.*'
+          timeout: 30000
+      - takeScreenshot: trips-03-inbox
+      - tapOn: '.*Trip cancelled.*'
+      - extendedWaitUntil:
+          visible:
+            id: 'trip.unavailable'
+          timeout: 30000
+      - assertVisible: 'This trip is no longer available\.'
+      - takeScreenshot: trips-03-passenger

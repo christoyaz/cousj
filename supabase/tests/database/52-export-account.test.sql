@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(60);
+select plan(61);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -48,7 +48,7 @@ $$;
 -- The sections of 08 §20.10, as built on main: no more, no fewer.
 select is(pg_temp.keys(pg_temp.data('U-ACC')),
   array['account', 'arrival_events', 'attestations', 'blocks', 'bookings', 'consents', 'conversations', 'disputes',
-    'format', 'live_sessions', 'moderation_actions', 'notifications', 'pins', 'reliability_events', 'reports_filed',
+    'format', 'home_point', 'live_sessions', 'moderation_actions', 'notifications', 'pins', 'reliability_events', 'reports_filed',
     'requests', 'staff_access', 'staff_roles', 'trip_series', 'trips'],
   'the export has the sections of 08 §20.10 that exist, and nothing else');
 select is(private.export_data(pg_temp.uid('U-ACC')) ->> 'format', 'cousj-export/1', 'the format is versioned');
@@ -190,10 +190,16 @@ select is(pg_temp.keys(pg_temp.data('U-ACC') -> 'reports_filed' -> 0),
   array['at', 'category', 'closed_at', 'report_id', 'status', 'target_kind'],
   'a report filed shows its kind, category and status, never who it is about, the note, the evidence or the staff');
 
--- Moderation actions against the member: the target's columns of 02 §6.7.3, without the reason or the moderator.
+-- Moderation actions against the member: the target's columns of 02 §6.7.3 (the reason category included, S0-82),
+-- without the moderator's own reason or name.
 select is(pg_temp.keys(pg_temp.data('U-SUS') -> 'moderation_actions' -> 0),
-  array['action', 'at', 'content_kind', 'ends_at', 'starts_at', 'suspend_days', 'user_message'],
-  'an action against the member shows what the target sees, without the reason or the moderator');
+  array['action', 'at', 'content_kind', 'ends_at', 'reason_code', 'starts_at', 'suspend_days', 'user_message'],
+  'an action against the member shows what the target sees, without the moderator or their words');
+insert into public.moderation_actions (target_user_id, moderator_id, action, suspend_days, starts_at, ends_at, reason, reason_code)
+values (pg_temp.uid('U-SUS'), pg_temp.uid('ADM'), 'suspend', 7, now(), now() + interval '7 days',
+  'Fictitious note with a category.', 'harassment');
+select ok(private.export_data(pg_temp.uid('U-SUS')) -> 'moderation_actions' @> '[{"reason_code": "harassment"}]',
+  'the category the member was shown is in their export');
 select is(pg_temp.keys(pg_temp.data('U-CXL') -> 'reliability_events' -> 0),
   array['at', 'booking_id', 'contest_until', 'kind', 'lead_s', 'minutes_late', 'reason_text', 'resolved_at', 'role',
     'status', 'trip_id'], 'a mark shows what the subject sees, without who resolved it');

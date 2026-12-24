@@ -15,9 +15,11 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useConnection } from '../../../lib/connection';
 import { formatDate } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { ConfirmSheet, ErrorState, ListRow, Skeleton } from '../../../ui';
+import { AppText, ConfirmSheet, ErrorState, ListRow, Skeleton } from '../../../ui';
+import { OfflineNotice } from '../../connection/OfflineNotice';
 import { PrivacyBar } from '../components/PrivacyBar';
 
 export type ConsentsState =
@@ -84,6 +86,7 @@ export function ConsentsScreen({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
+  const { offline } = useConnection();
   const [asking, setAsking] = useState<Consent | null>(null);
   const title = t('privacy.consents.title');
   // The sheet closes once its withdrawal has run (busy back to null), whatever the answer.
@@ -163,6 +166,7 @@ export function ConsentsScreen({
         importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
       >
         <PrivacyBar title={title} onBack={onBack} testID="privacy-consents-bar" />
+        <OfflineNotice loaded={state.status === 'ready'} />
         {state.status === 'ready' ? (
           <ScrollView
             contentContainerStyle={{
@@ -213,11 +217,19 @@ export function ConsentsScreen({
         confirm={{
           label: sheet === null ? '' : t(sheet.confirm),
           destructive: true,
+          disabled: offline,
           busy: asking !== null && busy === asking.purpose,
           onPress: () => {
             if (asking !== null) onWithdraw(asking);
           },
         }}
+        content={
+          offline ? (
+            <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t('states.offline.short')}
+            </AppText>
+          ) : undefined
+        }
         cancelLabel={t('common.cancel')}
         onCancel={() => setAsking(null)}
         testID="privacy-consents-withdraw"

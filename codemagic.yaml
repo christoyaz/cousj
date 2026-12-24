@@ -4,8 +4,8 @@
 # screen and names every file with the commit SHA. Never started by a push: ios-sim.yml starts it through the
 # Codemagic builds API (tools/ci/codemagic-trigger.ts), or the student starts it by hand. 250 free macOS M2
 # minutes a month on the student's personal account (09 §5.10; Codemagic's pricing page, 500 when read on 21 Sep
-# 2026). No variable group yet: the e2e build reads no value until the app talks to staging (the `ios_lane`
-# group of 09 §5.5 comes with that step).
+# 2026). No variable group yet: the two EXPO_PUBLIC_* values below are placeholders until the app talks to
+# staging (the `ios_lane` group of 09 §5.5 comes with that step).
 workflows:
   ios-sim-lane:
     name: iOS simulator lane
@@ -17,6 +17,10 @@ workflows:
       vars:
         APP_ENV: e2e
         SUITE: ios-evidence
+        # Public build-time values, fictitious on purpose: the app refuses to start without them (lib/env.ts),
+        # and the first flow reaches no server.
+        EXPO_PUBLIC_SUPABASE_URL: https://api.example.test
+        EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_0000000000000000
     cache:
       cache_paths:
         - $HOME/Library/Caches/CocoaPods

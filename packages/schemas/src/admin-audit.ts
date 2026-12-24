@@ -36,3 +36,47 @@ export function parseEntityAudit(answer: unknown): AuditEntry[] | null {
   const parsed = z.array(entry).safeParse(answer);
   return parsed.success ? parsed.data : null;
 }
+
+// The console's Audit log list (C11, 06 §9.11): admin_list_audit's {rows, next_cursor}. Unlike the trail above, a row
+// keeps its diff (the detail sheet shows it, escaped). A withheld row (the reader is a party, 06 R-11, or the entry's
+// case was deleted after 12 months, so nobody can tell) has no actor, reason or diff, and is not the system's.
+const cursor = z.object({ at, id: z.number().int() });
+
+export type AuditCursor = z.infer<typeof cursor>;
+
+const listRow = z
+  .object({
+    id: z.number().int(),
+    at,
+    actor,
+    action: z.string().min(1),
+    entity: z.string(),
+    entity_id: z.string(),
+    reason: z.string().nullable(),
+    diff: z.record(z.string(), z.unknown()).nullable(),
+    withheld: z.boolean(),
+  })
+  .transform((value) => ({
+    id: value.id,
+    at: value.at,
+    actor: value.withheld ? ({ kind: 'withheld' } as const) : value.actor,
+    action: value.action,
+    entity: value.entity,
+    entityId: value.entity_id,
+    reason: value.reason,
+    diff: value.diff,
+  }));
+
+export type AuditListRow = z.infer<typeof listRow>;
+
+const list = z
+  .object({ rows: z.array(listRow), next_cursor: cursor.nullable() })
+  .transform((value) => ({ rows: value.rows, nextCursor: value.next_cursor }));
+
+export type AuditList = z.infer<typeof list>;
+
+/** One page of the audit log; null for a malformed answer. */
+export function parseAuditList(answer: unknown): AuditList | null {
+  const parsed = list.safeParse(answer);
+  return parsed.success ? parsed.data : null;
+}

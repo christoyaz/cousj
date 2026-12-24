@@ -1,11 +1,8 @@
-# ios-about (design 09 §5.5; B06): the iOS simulator lane's first flow. The e2e build (a release bundle, no
-# developer menu, 05 §18.1) opens on the About stub, where the app opens until the boot flow exists (B08), and
-# the stub shows the commit the build was made from. tools/ci/ios-sim-run.ts passes that commit as COMMIT (the
-# seven characters of app.config.ts `commit()`), records the screen and takes the screenshot after this flow.
-# UNCONFIRMED since 16 Dec 2026 (B06 review): main now sends a cleared, signed-out start to `/welcome`, and About is
-# behind sign-in (e2e/maestro/launch.yaml, issue #184), so this flow can fail on a clean install even when the build
-# works; the e2e profile on Codemagic also has no EXPO_PUBLIC_* values yet. The first real run settles it; the fix
-# (sign in as a persona, or assert the Welcome page) waits for that run and the student's choice of build values.
+# ios-about (design 09 §5.5; B06): the iOS simulator lane's first flow. A cleared e2e install has no session,
+# so it opens on the Welcome screen (05 §6.1), which needs no server: codemagic.yaml gives the build a
+# fictitious address. About is open to a signed-out visitor, so a link opens it and the screen shows the
+# commit the build was made from. tools/ci/ios-sim-run.ts passes that commit as COMMIT (the seven characters
+# of app.config.ts `commit()`), records the screen and takes the screenshot after this flow. Not run yet.
 appId: app.cousj.dev
 tags:
   - ios-evidence
@@ -13,8 +10,18 @@ tags:
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: 'About'
+    visible: 'Carpool with the USJ community'
     timeout: 60000
+- openLink: 'cousj-dev://settings/about'
+# iOS asks before it opens an app from a link.
+- runFlow:
+    when:
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'
+- extendedWaitUntil:
+    visible: 'About'
+    timeout: 30000
 - assertVisible: 'Commit'
 - assertVisible: '${COMMIT}'
 - assertVisible: 'e2e'

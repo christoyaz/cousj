@@ -22,6 +22,7 @@ import {
   ToggleChip,
 } from '../../../ui';
 import type { NavApp } from '../../trip';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 /** What the phone says about a permission; null while it is being read. */
 export type PhoneState = 'on' | 'off' | 'undetermined' | 'unknown';
@@ -177,9 +178,7 @@ export function SettingsScreen({
             gap: theme.space['3'],
           }}
         >
-          <AppText role="screenTitle" accessibilityRole="header">
-            {t('settings.navApp.title')}
-          </AppText>
+          <SheetTitle title={t('settings.navApp.title')} />
           <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
             {t('settings.navApp.note')}
           </AppText>

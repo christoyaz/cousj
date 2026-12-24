@@ -14,6 +14,7 @@ import { useAppTheme } from '../../../theme/theme';
 import { chatSections } from '../chat-rows';
 import { ChatsList, type ChatsListState } from '../components/ChatsList';
 import { useChats } from '../queries';
+import { OfflineNotice } from '../../connection';
 
 /** The code errors.unknown shows: the page's ID, the one reference this page has to give help. */
 const REF = 'M14';
@@ -61,10 +62,12 @@ export function ChatsScreen() {
           paddingBottom: theme.space['4'],
         }}
       >
+        <OfflineNotice loaded={query.status === 'ready'} />
         <ChatsList
           state={state}
           now={new Date()}
           onOpen={(id) => router.push(`/chat/${id}` as Href)}
+          onFindRide={() => router.push('/find')}
         />
       </ScrollView>
     </>

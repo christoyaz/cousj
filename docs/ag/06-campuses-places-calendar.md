@@ -2,23 +2,23 @@
 
 > Sources: 09 §9.2 (AG, chapter 06); 06 §9.7–§9.8; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/router.tsx`, migrations `c07_*`, `b23_holidays`, `b23_reference_rows`.
 
-**Draft status. The console has a read-only campus list, and no place or calendar page yet.** You can also see the **Campuses this week** table on the Overview.
+**Draft status. The console lists and edits campuses, and has no place or calendar page yet.** You can also see the **Campuses this week** table on the Overview.
 
 ## The campus list
 
-The page at `/campuses` (no sidebar entry yet; type the address) lists every campus, closed ones included: code, names, open or closed, trips in the next 7 days, active repeating trips, open passenger requests, open gates, and whether the area is an outline or a fallback circle. It shows counts only, and nothing on it can be changed. Like every console page it needs a staff sign-in (chapter 02).
+The page at `/campuses` (**Campuses** in the menu) lists every campus, closed ones included: code, names, open or closed, trips in the next 7 days, active repeating trips, open passenger requests, open gates, and whether the area is an outline or a fallback circle. It shows counts only. Each campus code opens the campus's page, where an administrator changes, opens or closes it, with a reason; **Add campus** creates one, closed at first. A move of more than 500 m also needs the typed word MOVE. A moderator only reads. Like every console page it needs a staff sign-in (chapter 02).
 
 ## What exists in the database
 
 - The 9 campuses and the 2026-27 holiday calendar are loaded by a migration (`b23_reference_rows`).
-- Server functions for campuses and places exist: reading for moderators; creating, changing, opening and closing for admins, each with a reason and an audit record. **Not built yet:** the screens that change them.
+- Server functions for campuses and places exist: reading for moderators; creating, changing, opening and closing for admins, each with a reason and an audit record. The console has the campus screens. **Not built yet:** the screens for places and gates.
 - A new campus is created closed.
 - The server refuses to close the last open campus, or a campus that still has future trips, repeating trips or open passenger requests.
 - Campus gates are places of the kind `campus_gate`. No places are loaded by default.
 
 ## Not built yet
 
-- Creating, changing, opening or closing a campus from the console, and the pages for gates and places.
+- The pages for gates and places.
 - Adding, changing or deleting a holiday or closure: there is no function and no page. A change today needs a database migration.
 
 Opening or closing a campus is meant to be configuration only, with no code: a campus entry, its gates and its holidays.

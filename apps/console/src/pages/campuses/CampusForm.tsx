@@ -6,7 +6,8 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/Button';
 import { Input, Textarea } from '../../components/ui/Field';
-import { checkDraft, type CampusDraft, type DraftField } from './draft';
+import { CampusMapPreview } from './CampusMapPreview';
+import { checkDraft, outlineOf, pointOf, type CampusDraft, type DraftField } from './draft';
 
 const LINE_FIELDS = [
   'code',
@@ -55,66 +56,69 @@ export function CampusForm({
     ) : null;
 
   return (
-    <div className="grid max-w-2xl gap-4">
-      {LINE_FIELDS.map((name) => (
-        <div key={name} className="grid gap-1">
-          <label className="grid gap-1 text-sm font-medium">
-            {t(`console.campuses.field.${name}`)}
-            <Input
-              value={draft[name]}
-              readOnly={!canEdit || (name === 'code' && campus !== null)}
-              onChange={(event) => set(name, event.target.value)}
-              autoComplete="off"
-              {...describe(name)}
-            />
-          </label>
-          {problem(name)}
-        </div>
-      ))}
-      {mappable ? (
-        <a
-          className="inline-flex min-h-12 items-center underline"
-          href={`https://www.openstreetmap.org/?mlat=${String(latitude)}&mlon=${String(longitude)}#map=18/${String(latitude)}/${String(longitude)}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t('console.campuses.viewOnMap')}
-        </a>
-      ) : null}
-      <div className="grid gap-1">
-        <label className="grid gap-1 text-sm font-medium">
-          {t('console.campuses.field.outline')}
-          <Textarea
-            value={draft.outline}
-            readOnly={!canEdit}
-            onChange={(event) => set('outline', event.target.value)}
-            spellCheck={false}
-            {...describe('outline')}
-          />
-        </label>
-        {problem('outline')}
-        <p className="text-sm text-muted-foreground">{t('console.campuses.outlineHint')}</p>
-        {canEdit ? (
-          <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-start gap-6">
+      <div className="grid max-w-2xl flex-1 basis-96 gap-4">
+        {LINE_FIELDS.map((name) => (
+          <div key={name} className="grid gap-1">
             <label className="grid gap-1 text-sm font-medium">
-              {t('console.campuses.upload')}
-              <input
-                type="file"
-                accept=".geojson,.json,application/geo+json,application/json"
-                className="min-h-12"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = '';
-                  if (file !== undefined) void file.text().then((text) => set('outline', text));
-                }}
+              {t(`console.campuses.field.${name}`)}
+              <Input
+                value={draft[name]}
+                readOnly={!canEdit || (name === 'code' && campus !== null)}
+                onChange={(event) => set(name, event.target.value)}
+                autoComplete="off"
+                {...describe(name)}
               />
             </label>
-            <Button variant="outline" onClick={() => set('outline', '')}>
-              {t('console.campuses.useCircle')}
-            </Button>
+            {problem(name)}
           </div>
+        ))}
+        {mappable ? (
+          <a
+            className="inline-flex min-h-12 items-center underline"
+            href={`https://www.openstreetmap.org/?mlat=${String(latitude)}&mlon=${String(longitude)}#map=18/${String(latitude)}/${String(longitude)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t('console.campuses.viewOnMap')}
+          </a>
         ) : null}
+        <div className="grid gap-1">
+          <label className="grid gap-1 text-sm font-medium">
+            {t('console.campuses.field.outline')}
+            <Textarea
+              value={draft.outline}
+              readOnly={!canEdit}
+              onChange={(event) => set('outline', event.target.value)}
+              spellCheck={false}
+              {...describe('outline')}
+            />
+          </label>
+          {problem('outline')}
+          <p className="text-sm text-muted-foreground">{t('console.campuses.outlineHint')}</p>
+          {canEdit ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="grid min-w-0 grid-cols-1 gap-1 text-sm font-medium">
+                {t('console.campuses.upload')}
+                <input
+                  type="file"
+                  accept=".geojson,.json,application/geo+json,application/json"
+                  className="min-h-12 w-full max-w-full"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (file !== undefined) void file.text().then((text) => set('outline', text));
+                  }}
+                />
+              </label>
+              <Button variant="outline" onClick={() => set('outline', '')}>
+                {t('console.campuses.useCircle')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       </div>
+      <CampusMapPreview point={pointOf(draft)} outline={outlineOf(draft.outline)} />
     </div>
   );
 }

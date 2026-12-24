@@ -289,3 +289,65 @@ export function parseReportAction(answer: unknown): ReportAction | null {
     assignedTo: v.assigned_to,
   };
 }
+
+// "View full conversation" (06 §9.3): the newest messages of the report's own thread, removed ones kept and marked.
+const conversation = z.object({
+  messages: z.array(
+    z.object({
+      // A bigint in the table: a JSON number here, kept as text.
+      id: z.number().int().transform(String),
+      sender: z.enum(['target', 'reporter', 'other', 'system']),
+      body: z.string(),
+      quick_reply_code: z.string().nullable(),
+      sent_at: at,
+      removed: z.boolean(),
+    }),
+  ),
+  truncated: z.boolean(),
+});
+
+export interface ConversationMessage {
+  id: string;
+  sender: 'target' | 'reporter' | 'other' | 'system';
+  body: string;
+  /** The code of a quick reply; null for typed text and system lines. */
+  quickReply: string | null;
+  sentAt: string;
+  removed: boolean;
+}
+
+export interface ReportConversation {
+  messages: ConversationMessage[];
+  /** The thread holds more messages than the server sends. */
+  truncated: boolean;
+}
+
+export function parseReportConversation(answer: unknown): ReportConversation | null {
+  const parsed = conversation.safeParse(answer);
+  if (!parsed.success) return null;
+  return {
+    messages: parsed.data.messages.map((m) => ({
+      id: m.id,
+      sender: m.sender,
+      body: m.body,
+      quickReply: m.quick_reply_code,
+      sentAt: m.sent_at,
+      removed: m.removed,
+    })),
+    truncated: parsed.data.truncated,
+  };
+}
+
+const removedMessage = z.object({ action_id: z.uuid(), message_id: z.number().int() });
+
+export interface RemovedMessage {
+  actionId: string;
+  messageId: string;
+}
+
+export function parseRemovedMessage(answer: unknown): RemovedMessage | null {
+  const parsed = removedMessage.safeParse(answer);
+  return parsed.success
+    ? { actionId: parsed.data.action_id, messageId: String(parsed.data.message_id) }
+    : null;
+}

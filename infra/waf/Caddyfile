@@ -1,0 +1,35 @@
+# The test WAF in front of the edge (design 01 §7.4, 08 §16.6). Plain HTTP: it is reached on loopback only.
+# coraza-caddy does not inspect WebSocket frames.
+{
+	auto_https off
+	admin off
+	order coraza_waf first
+	# Coraza's own log line for a match carries the whole URI, query string included: the audit log below is the
+	# only record of a match (08 §19.1: no token in a log).
+	log default {
+		output stderr
+		exclude http.handlers.waf
+	}
+}
+
+:8080 {
+	coraza_waf {
+		directives `
+			Include /etc/coraza/coraza.conf
+			SecRuleEngine {$WAF_ENGINE_MODE:DetectionOnly}
+			SecAction "id:900000,phase:1,pass,t:none,nolog,tag:'OWASP_CRS',setvar:tx.blocking_paranoia_level={$WAF_BLOCKING_PARANOIA:1}"
+			SecAction "id:900001,phase:1,pass,t:none,nolog,tag:'OWASP_CRS',setvar:tx.detection_paranoia_level=2"
+			Include /etc/coraza/crs/crs-setup.conf.example
+			Include /etc/coraza/cousj-exclusions.conf
+			Include /etc/coraza/crs/rules/*.conf
+		`
+	}
+	reverse_proxy edge:80
+
+	# The block page the sheet asks of a real WAF (01 §7.4): a JSON answer with a support ID, which the app and
+	# the console read as edge_blocked. The ID is the one Coraza logs the request under.
+	handle_errors 400 403 413 {
+		header Content-Type application/json
+		respond `{"code":"edge_blocked","support_id":"{http.transaction_id}"}` {err.status_code}
+	}
+}

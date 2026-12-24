@@ -1,0 +1,61 @@
+# notif-01 (05 §19.2; demo scene DS-09, the member's side): the bell on Home opens the inbox; a row opens the screen it
+# is about; and the inbox clears the bell's badge (S0-121: there is no "Mark all as read"). Run it signed in as the
+# passenger. Persona: maya.khoury (MAESTRO_PERSONA_USERNAME=maya.khoury), after trips-01's driver side and before its
+# passenger side, so that the inbox holds an unread "Trip changed" row (a trip.edited notice) that opens the trip with
+# its change sheet over it. By hand, give CLEAR_CHROME=yes on an
+# emulator when the persona changes (common/sign-in.yaml).
+# Not covered: the other types of the table (they have unit tests per type in packages/domain), the push that opens
+# the same screen (needs a device's notification tray). UNVERIFIED: never run on a device; the ids were checked
+# against the code on 23 Dec.
+# Not in the `core` suite: it needs trips-01's driver side first, and the Android lane resets the data before each flow.
+appId: app.cousj.dev
+tags:
+  - notifications
+  - scene:DS-09
+---
+- runFlow: ../common/start-dev-client.yaml
+# Signs in as this persona itself: the Android lane runs each flow with no persona given.
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: maya.khoury
+- extendedWaitUntil:
+    visible:
+      id: 'home.bell'
+    timeout: 30000
+# The badge must show first, or its absence at the end would prove nothing.
+- extendedWaitUntil:
+    visible:
+      id: 'home.bell.badge'
+    timeout: 30000
+- takeScreenshot: notif-01-badge
+- takeScreenshot: notif-01-home
+- tapOn:
+    id: 'home.bell'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.list'
+    timeout: 30000
+- takeScreenshot: notif-01-inbox
+# A trip.edited row opens the trip with M32 over it.
+- tapOn: '.*Trip changed.*'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.changes.sheet'
+    timeout: 30000
+- takeScreenshot: notif-01-trip
+# Back to Home (the sheet first, then the trip, then the inbox), where the unread badge is gone.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+      - pressKey: back
+      - pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'home.bell'
+    timeout: 30000
+- assertNotVisible:
+    id: 'home.bell.badge'
+- takeScreenshot: notif-01-cleared

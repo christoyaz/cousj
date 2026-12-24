@@ -208,7 +208,8 @@ const sum = (legs: Leg[], k: keyof Leg): number => legs.reduce((a, l) => a + l[k
  * request's quote and `invite` for a pin's (invite.ts: the stored quote names the pin, and the hash its own mode).
  * Each position is one OSRM
  * `route` through all its stops (03 §3.7 step 2 allows it), so every leg comes from one dataset; OSRM down gives
- * 04 §3.7's straight line for the two legs at the pin and the stored legs elsewhere (`estimated`).
+ * 04 §3.7's straight line for the two legs at the pin and the stored legs elsewhere (`estimated`). The detour is
+ * measured against the stops as they are now, not the stored totals: those still count a stop that has left.
  */
 export async function insertQuote(
   ctx: InsertContext,
@@ -223,11 +224,20 @@ export async function insertQuote(
   const points = stops.map((x) => x.point);
   const sequence = (at: number): LngLat[] => [...points.slice(0, at), pin, ...points.slice(at)];
   const positions = Array.from({ length: stops.length - 1 }, (_, i) => i + 1);
+  // The leg into stops[k] as stored, or the straight line: where one is missing, and where a removed stop leaves a gap
+  // in the seqs, since the stored leg then starts at that stop.
+  const keptLeg = (k: number): Leg => {
+    const x = stops[k]!;
+    if (x.seq === stops[k - 1]!.seq + 1 && x.leg_distance_m !== null && x.leg_duration_s !== null)
+      return { distanceM: x.leg_distance_m, durationS: x.leg_duration_s };
+    return fallbackLeg(points[k - 1]!, points[k]!);
+  };
 
   // 04 §3.3.2 steps 2 to 4: the snap check, then one route per position and the direct leg (step 6).
   let estimated = false;
   let candidates: Candidate[] = [];
   let directM: number | null = null;
+  let current: Leg[] | null = null;
   try {
     const snapM = await osrm.nearest(pin);
     if (snapM > s.max_snap_m) throw new QuoteError(400, 'pin_off_road', { field: 'pin' });
@@ -240,6 +250,12 @@ export async function insertQuote(
       });
     // Review round 1: awaited only after the positions, so a fault there must not leave this one unhandled.
     direct.catch(() => undefined);
+    // The route through the stops as they are. No road for it leaves the kept legs; down is down for all.
+    const through = osrm.route(points).catch((error: unknown) => {
+      if (error instanceof OsrmError && error.kind !== 'unavailable') return null;
+      throw error;
+    });
+    through.catch(() => undefined);
     const settled = await Promise.allSettled(positions.map((at) => osrm.route(sequence(at))));
     for (const [i, result] of settled.entries()) {
       if (result.status === 'fulfilled') {
@@ -252,6 +268,7 @@ export async function insertQuote(
     }
     if (candidates.length === 0) throw new QuoteError(400, 'pin_off_road', { field: 'pin' });
     directM = await direct;
+    current = (await through)?.legs ?? null;
   } catch (error) {
     if (error instanceof OsrmError && error.kind === 'no_route') {
       throw new QuoteError(400, 'pin_off_road', { field: 'pin' });
@@ -263,17 +280,8 @@ export async function insertQuote(
     candidates = positions.map((at) => {
       const seq = sequence(at);
       const legs = seq.slice(1).map((p, k): Leg => {
-        const from = seq[k]!;
-        const original = k + 1 > at ? k : k + 1; // the existing stop this leg ends at, when it is one
-        const stored = stops[original]!;
-        if (
-          k + 1 !== at &&
-          k !== at &&
-          stored.leg_distance_m !== null &&
-          stored.leg_duration_s !== null
-        )
-          return { distanceM: stored.leg_distance_m, durationS: stored.leg_duration_s };
-        return fallbackLeg(from, p);
+        if (k + 1 === at || k === at) return fallbackLeg(seq[k]!, p); // the two legs at the pin
+        return keptLeg(k + 1 > at ? k : k + 1); // the existing stop this leg ends at
       });
       return { at, legs, line: seq };
     });
@@ -321,14 +329,12 @@ export async function insertQuote(
     c.last < best.last || (c.last === best.last && c.maxShift < best.maxShift) ? c : best,
   );
 
-  // 03 §3.7 step 5: the detour against the trip's current free-flow totals, never below zero (the store's rule).
+  // 03 §3.7 step 5: the detour against the trip as it is now, never below zero (the store's rule).
   const distanceM = sum(win.legs, 'distanceM');
   const durationS = sum(win.legs, 'durationS');
-  const storedLegs = stops.slice(1);
-  const currentM =
-    ctx.route_distance_m ?? storedLegs.reduce((a, x) => a + (x.leg_distance_m ?? 0), 0);
-  const currentS =
-    ctx.route_duration_s ?? storedLegs.reduce((a, x) => a + (x.leg_duration_s ?? 0), 0);
+  // Both sides of the difference summed leg by leg from the same source: OSRM's two routes, or, with no route through
+  // the stops as they are, the stored and straight legs.
+  const now = current ?? stops.slice(1).map((_, k) => keptLeg(k + 1));
   const lastAt = win.arrivals[win.arrivals.length - 1]!;
   const campusEtaAt = toCampus ? lastAt.toISOString() : null;
   const latest =
@@ -383,8 +389,8 @@ export async function insertQuote(
     route_line: { type: 'LineString', coordinates: simplified },
     distance_m: distanceM,
     duration_s: durationS,
-    detour_m: Math.max(0, distanceM - currentM),
-    detour_s: Math.max(0, durationS - currentS),
+    detour_m: Math.max(0, distanceM - sum(now, 'distanceM')),
+    detour_s: Math.max(0, durationS - sum(now, 'durationS')),
     campus_eta_at: campusEtaAt,
     breaks_promise: breaksPromise,
     late_by_s: lateByS,

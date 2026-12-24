@@ -14,7 +14,8 @@ import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, ErrorState, StatusStrip } from '../../../ui';
 
 const LOGO_WIDTH = 200; // S0-75: "USJ's full logo (200 wide)"
-const LOGO_RATIO = 1024 / 408; // the picture's own width over its height
+// Both sides are set: with only a width, Yoga took the picture's own height and drew it about 1024 wide.
+const LOGO_HEIGHT = (LOGO_WIDTH * 408) / 1024;
 
 export type WelcomeState =
   | { kind: 'ready'; notice?: 'cancelled' | 'sessionExpired' }
@@ -84,7 +85,7 @@ export function WelcomeScreen({ state, onSignIn, onHelp }: WelcomeScreenProps) {
         accessible
         accessibilityRole="image"
         accessibilityLabel={t('common.usjLogo.a11y')}
-        style={{ width: LOGO_WIDTH, aspectRatio: LOGO_RATIO, alignSelf: 'center' }}
+        style={{ width: LOGO_WIDTH, height: LOGO_HEIGHT, alignSelf: 'center' }}
       />
       <Text
         accessibilityRole="header"

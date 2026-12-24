@@ -7,15 +7,24 @@
 // late line and the reason show.
 import type { DriverTrip } from '@cousj/api-client';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { errorText, type ErrorText } from '../../../lib/errors';
 import { driverTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
-import { useCancelTerms, useCancelTrip } from '../trip-writes';
+import { useTopOffset } from '../../../ui/RibbonFrame';
+import {
+  useBookingCancelTerms,
+  useCancelTerms,
+  useCancelTrip,
+  useRemovePassenger,
+} from '../trip-writes';
 import { DriverCancelSheet } from './DriverCancelSheet';
 import { DriverTripSheet } from './DriverTripSheet';
+import { opensTripDay } from '../../home/trip-day-entry';
+import { useNow } from '../useNow';
 
 const REF = 'M31';
 /** The refusal that means the terms shown are no longer the server's (cancel_trip, B36 part 1). */
@@ -26,18 +35,40 @@ export interface DriverTripPageProps {
   now: Date;
   /** Reads the trip again (after a cancel). */
   onChanged: () => void;
+  /** A refusal that says the page is out of date: it is read again, and nothing was saved. */
+  onClosed: () => void;
+  notice?: ReactNode;
 }
 
-export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
+export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: DriverTripPageProps) {
   const router = useRouter();
   const theme = useAppTheme();
+  const { top } = useSafeAreaInsets();
+  const ribbon = useTopOffset();
+  const { height: windowHeight } = useSafeAreaFrame();
+  // The page starts under the environment ribbon; the sheet may not grow under the status bar and the round Back (a touch
+  // target high) that floats over the page's top corner.
+  const maxHeight =
+    windowHeight - ribbon - top - theme.space['2'] - theme.size.touchMin - theme.space['2'];
   const { t } = useTranslation();
   const [cancelling, setCancelling] = useState(false);
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
   const [sheetHeight, setSheetHeight] = useState(0);
   const map = useMemo(() => driverTripMap(trip), [trip]);
+  // The page may stay open while T-60 passes: the clock ticks, and a newer render's `now` wins.
+  const clock = useNow();
+  const tripDayOpen = opensTripDay(
+    { side: 'driving', status: trip.status, tripStatus: trip.status, departsAt: trip.departureAt },
+    clock > now ? clock : now,
+  );
   const terms = useCancelTerms(trip.id, cancelling);
   const cancelTrip = useCancelTrip();
+  const [removing, setRemoving] = useState<{ bookingId: string; name: string } | null>(null);
+  const [removeRefusal, setRemoveRefusal] = useState<ErrorText | null>(null);
+  // The seat stays after the sheet closes, so the sheet keeps its wording while it slides out.
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const removeTerms = useBookingCancelTerms(removing?.bookingId ?? '', removeOpen);
+  const removePassenger = useRemovePassenger();
 
   const onConfirm = (reason: {
     reasonCode: Parameters<typeof cancelTrip.cancel>[0]['reasonCode'];
@@ -56,16 +87,53 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
         }
         setRefusal(errorText(result.error, REF));
         if (result.error.code === TERMS_CHANGED) terms.refetch();
+        // The trip moved on under the page (05 §4.4 `invalid_state`: refetch).
+        if (result.error.code === 'invalid_state') onClosed();
+      });
+  };
+
+  const onRemoveConfirm = (reason: {
+    reasonCode: Parameters<typeof removePassenger.remove>[0]['reasonCode'];
+    reasonText: string;
+  }) => {
+    if (removing === null || removeTerms.query.status !== 'ready') return;
+    setRemoveRefusal(null);
+    void removePassenger
+      .remove({
+        bookingId: removing.bookingId,
+        ...reason,
+        ackLate: removeTerms.query.terms.countsAsLate,
+      })
+      .then((result) => {
+        if (result === null) return;
+        if (result.ok) {
+          setRemoveOpen(false);
+          onChanged();
+          return;
+        }
+        setRemoveRefusal(errorText(result.error, REF));
+        if (result.error.code === TERMS_CHANGED) removeTerms.refetch();
+        if (result.error.code === 'invalid_state') onClosed();
       });
   };
 
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
-      <View onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}>
+      <View
+        testID="trip.driver.page.sheet"
+        style={{ flexShrink: 1, maxHeight }}
+        onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}
+      >
         <DriverTripSheet
           trip={trip}
           now={now}
+          notice={notice}
+          onTripDay={
+            tripDayOpen
+              ? () => router.push({ pathname: '/trip/[tripId]/day', params: { tripId: trip.id } })
+              : undefined
+          }
           onRequests={() => router.push('/requests')}
           onFindPassengers={() =>
             router.push({ pathname: '/trip/[tripId]/passengers', params: { tripId: trip.id } })
@@ -77,6 +145,14 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
             setRefusal(null);
             setCancelling(true);
           }}
+          onOpenRider={(userId) =>
+            router.push({ pathname: '/person/[userId]', params: { userId } })
+          }
+          onRemovePassenger={(seat) => {
+            setRemoveRefusal(null);
+            setRemoving(seat);
+            setRemoveOpen(true);
+          }}
         />
       </View>
       <DriverCancelSheet
@@ -87,6 +163,16 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
         onConfirm={onConfirm}
         onKeep={() => setCancelling(false)}
         onRetry={terms.refetch}
+      />
+      <DriverCancelSheet
+        visible={removeOpen}
+        passenger={removing?.name}
+        terms={removeTerms.query}
+        submitting={removePassenger.submitting}
+        error={removeRefusal === null ? undefined : t(removeRefusal.key, removeRefusal.params)}
+        onConfirm={onRemoveConfirm}
+        onKeep={() => setRemoveOpen(false)}
+        onRetry={removeTerms.refetch}
       />
     </View>
   );

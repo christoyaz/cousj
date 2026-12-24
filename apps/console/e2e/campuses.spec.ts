@@ -1,13 +1,14 @@
 // The Campuses list in a real browser (design 06 §9.7, §13.3): every campus in the server's order, closed ones
 // included, with its counts and no coordinate. The staff API is a stand-in (fake-campus-api.ts).
 import { en, expect, expectAccessible, test } from './fixtures';
+import { openSignedIn } from './rpc-stub';
 import { fakeCampusApi } from './fake-campus-api';
 
 const t = (key: string) => en(`console.campuses.${key}`);
 
 test('a moderator reads every campus, the closed one too, with its counts', async ({ page }) => {
   await fakeCampusApi(page, ['moderator']);
-  await page.goto('/campuses');
+  await openSignedIn(page, '/campuses');
   await expect(page.getByRole('heading', { level: 1, name: t('title') })).toBeVisible();
   const table = page.getByRole('table', { name: t('caption') });
   await expect(table.getByRole('columnheader')).toHaveText(
@@ -44,7 +45,7 @@ test('a moderator reads every campus, the closed one too, with its counts', asyn
 
 test('a caller the server refuses sees its sentence and no table', async ({ page }) => {
   await fakeCampusApi(page, null);
-  await page.goto('/campuses');
+  await openSignedIn(page, '/campuses');
   await expect(page.getByRole('alert')).toContainText(en('errors.forbidden'));
   await expect(page.getByRole('table', { name: t('caption') })).toHaveCount(0);
   await expectAccessible(page);

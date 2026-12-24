@@ -153,6 +153,36 @@
       "passenger": "zeina.rizk",
       "pickup": "Mansourieh",
       "note": "Dropping off near the church, if that suits you."
+    },
+    {
+      "trip": "U08",
+      "passenger": "christelle.saliba",
+      "pickup": "Bahsas"
+    },
+    {
+      "trip": "U12",
+      "passenger": "hiba.zein",
+      "pickup": "Beit Mery"
+    },
+    {
+      "trip": "U10",
+      "passenger": "fadi.salameh",
+      "pickup": "Zahle, Boulevard"
+    },
+    {
+      "trip": "U09",
+      "passenger": "aya.karam",
+      "pickup": "Saida, Elia square"
+    },
+    {
+      "trip": "U11",
+      "passenger": "joelle.hayek",
+      "pickup": "Chtaura"
+    },
+    {
+      "trip": "U05",
+      "passenger": "ali.fares",
+      "pickup": "Dora"
     }
   ],
   "chat": {

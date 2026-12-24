@@ -50,6 +50,11 @@ if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
   exit 1
 fi
 
+# Git hands a hook GIT_DIR and the like when the push comes from a linked worktree; they win over `-C` and the
+# working folder, so a test's `git commit` would land in this repository. The checks below run without them.
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
+
 # The fast checks that are not lint, typecheck or tests. CI stays the full gate.
 rest="pnpm docs:check && pnpm env:check && pnpm profile-guard && pnpm tokens:check && pnpm i18n:check && pnpm migrations-order"
 scope=full

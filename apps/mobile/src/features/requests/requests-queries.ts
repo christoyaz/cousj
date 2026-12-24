@@ -1,12 +1,13 @@
 // M13's read (05 M13 Reads, §4.4, §7.2; B33 Z2): list_ride_requests through @cousj/api-client for the three
-// boxes, To answer, Sent and History, in parallel under 05 §4.4's 10 s. The rows are mapped to the typed rows
+// boxes, To answer, Sent and History, and my own open request pins (list_my_passenger_requests, shown first
+// under Sent, S0-99), in parallel under 05 §4.4's 10 s. The rows are mapped to the typed rows
 // the screen takes (types.ts). A read left behind (the page gone) is aborted and its answer dropped; refetch()
 // reads again, and an error stays, retrying, until the new answer comes (07 ErrorState), as useMyTrips does. The
 // tab stays mounted, so it reads again each time it comes back into view (after a request, an accept or a
 // withdraw), keeping the shown rows until the new answer (05 §4.4 S-STALE: the screen never keeps an old answer
 // over a new one).
-import { listRideRequests, type RpcResult } from '@cousj/api-client';
-import type { RideRequestBox, RideRequestRow } from '@cousj/schemas';
+import { listMyPassengerRequests, listRideRequests, type RpcResult } from '@cousj/api-client';
+import type { MyPassengerRequest, RideRequestBox, RideRequestRow } from '@cousj/schemas';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSupabase } from '../../lib/supabase';
@@ -55,27 +56,37 @@ function outcomeOf(row: RideRequestRow): HistoryItem['outcome'] | null {
 
 /**
  * M13's state from the three boxes. A row whose other member the server hides has no name to show and is left
- * out. A To answer row carries no effect: the detour and the campus arrival come with the insert quote on M29.
+ * out. A To answer row carries no effect here: use-row-effects.ts asks each one's insert quote.
  */
 export function toRequestsState(
   boxes: RideRequestBoxes,
+  pins: readonly MyPassengerRequest[] = [],
 ): Extract<RequestsState, { status: 'ready' }> {
   const toAnswer: ToAnswerItem[] = [];
   for (const row of boxes.toAnswer) {
     if (row.otherMember !== null) {
       toAnswer.push({
-        kind: 'request',
+        kind: row.kind,
         id: row.id,
         otherMember: member(row.otherMember),
         trip: tripRef(row),
+        tripVersion: `${row.trip.routeVersion}:${row.trip.editSeq}:${row.trip.departureAt}`,
+        ...(row.trip.latestArrivalAt === null ? {} : { promiseAt: row.trip.latestArrivalAt }),
       });
     }
   }
-  const sent: SentItem[] = [];
+  const sent: SentItem[] = pins.map((pin) => ({
+    kind: 'rideRequest',
+    id: pin.id,
+    area: pin.pinLabel,
+    campus: pin.campus.shortName,
+    direction: pin.direction,
+    at: pin.neededAt,
+  }));
   for (const row of boxes.sent) {
     if (row.otherMember !== null) {
       sent.push({
-        kind: 'request',
+        kind: row.kind,
         id: row.id,
         otherMember: member(row.otherMember),
         trip: tripRef(row),
@@ -106,11 +117,20 @@ function settled(
   toAnswer: RpcResult<RideRequestRow[]>,
   sent: RpcResult<RideRequestRow[]>,
   history: RpcResult<RideRequestRow[]>,
+  pins: RpcResult<MyPassengerRequest[]>,
 ): RequestsState {
-  if (toAnswer.error !== null || sent.error !== null || history.error !== null) {
+  if (
+    toAnswer.error !== null ||
+    sent.error !== null ||
+    history.error !== null ||
+    pins.error !== null
+  ) {
     return { status: 'error' };
   }
-  return toRequestsState({ toAnswer: toAnswer.data, sent: sent.data, history: history.data });
+  return toRequestsState(
+    { toAnswer: toAnswer.data, sent: sent.data, history: history.data },
+    pins.data,
+  );
 }
 
 export function useRideRequests(): { state: RequestsState; refetch: () => void } {
@@ -123,9 +143,14 @@ export function useRideRequests(): { state: RequestsState; refetch: () => void }
     const timer = setTimeout(() => controller.abort(), RIDE_REQUESTS_TIMEOUT_MS);
     const client = getSupabase();
     const read = (box: RideRequestBox) => listRideRequests(client, box, controller.signal);
-    void Promise.all([read('to_answer'), read('sent'), read('history')])
+    void Promise.all([
+      read('to_answer'),
+      read('sent'),
+      read('history'),
+      listMyPassengerRequests(client, controller.signal),
+    ])
       .then(
-        ([toAnswer, sent, history]) => settled(toAnswer, sent, history),
+        ([toAnswer, sent, history, pins]) => settled(toAnswer, sent, history, pins),
         (): RequestsState => ({ status: 'error' }),
       )
       .then((next) => {

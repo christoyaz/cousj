@@ -4,9 +4,10 @@
 // (filled, a little wider); a late risk asks "Accept anyway?" first and sends ack_late_risk true. A pure
 // screen fed by typed props: no server call. Fictitious personas only.
 import { tokens } from '@cousj/design-tokens';
-import { fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
+import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { Pressable } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable } from 'react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import { RequestDetailScreen, type RequestDetail, type RequestDetailScreenProps } from '..';
@@ -274,5 +275,78 @@ describe('RequestDetailScreen: the name opens the person card (05 M29, DS-04, DS
     expect(
       screen.getByRole('header', { name: 'Karim Haddad, Verified, invites you' }),
     ).not.toHaveProp('accessibilityHint');
+  });
+});
+
+describe('offline (05 §4.1, S-OFF)', () => {
+  afterEach(() => resetConnection());
+
+  it('greys both answers and says why', async () => {
+    setConnection({ offline: true });
+    await renderWithI18n(<RequestDetailScreen {...props(MAYA)} />);
+    expect(button('Accept')).toBeDisabled();
+    expect(button('Decline')).toBeDisabled();
+    expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
+  });
+
+  it('greys « Accept anyway » when the network goes with the sheet open', async () => {
+    const p = props(NOUR);
+    await renderWithI18n(<RequestDetailScreen {...p} />);
+    await fireEvent.press(button('Accept'));
+    await act(() => setConnection({ offline: true }));
+    expect(button('Accept anyway')).toBeDisabled();
+    expect(button('Cancel')).not.toBeDisabled();
+    await fireEvent.press(button('Accept anyway'));
+    expect(p.onAccept).not.toHaveBeenCalled();
+  });
+
+  it('says nothing and answers while online', async () => {
+    await renderWithI18n(<RequestDetailScreen {...props(MAYA)} />);
+    expect(button('Accept')).not.toBeDisabled();
+    expect(screen.queryByText('This needs an internet connection.')).not.toBeOnTheScreen();
+  });
+});
+
+describe('M29: what appears without a tap is said on iOS too (05 §14 4.1.3)', () => {
+  const said: string[] = [];
+  beforeEach(() => {
+    said.length = 0;
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation((words) => void said.push(words));
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('says that the trip changed', async () => {
+    await renderWithI18n(<RequestDetailScreen {...props(MAYA)} stale />);
+    expect(said).toContain('This trip changed while you were looking. Here is the latest version.');
+  });
+
+  it('says why Accept was refused', async () => {
+    await renderWithI18n(
+      <RequestDetailScreen {...props(MAYA)} acceptError={{ code: 'rate_limited', params: {} }} />,
+    );
+    expect(said).toHaveLength(1);
+  });
+
+  it('says why the quote failed', async () => {
+    const { id, otherMember, trip, stopLabel } = MAYA;
+    await renderWithI18n(
+      <RequestDetailScreen
+        detail={{
+          kind: 'request',
+          id,
+          otherMember,
+          trip,
+          stopLabel,
+          promiseAt: '2026-10-12T04:55:00Z',
+          pending: { status: 'error', error: { code: 'rate_limited', params: {} } },
+        }}
+        onAccept={jest.fn()}
+        onDecline={jest.fn()}
+      />,
+    );
+    expect(said).toHaveLength(1);
   });
 });

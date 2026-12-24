@@ -183,3 +183,27 @@ describe('completeCallback (M03: the same URL may reach the callback route on An
     expect(auth.exchangeCodeForSession).not.toHaveBeenCalled();
   });
 });
+
+describe('the page gave up before the exchange started (05 §9.1’s 15 s)', () => {
+  it('never starts it afterwards', async () => {
+    jest.useFakeTimers();
+    try {
+      const { auth } = fakes();
+      let answer: () => void = () => undefined;
+      auth.getSession.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = () => resolve({ data: { session: null }, error: null });
+          }),
+      );
+      const done = completeCallback(auth, `${REDIRECT}?code=${CODE}`);
+      await jest.advanceTimersByTimeAsync(15_000);
+      await expect(done).resolves.toEqual({ kind: 'failed', error: { code: 'timeout' } });
+      answer();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(auth.exchangeCodeForSession).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});

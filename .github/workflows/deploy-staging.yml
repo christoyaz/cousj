@@ -80,6 +80,19 @@ jobs:
           umask 077
           printf '%s\n' "$STAGING_SSH_KEY" > "$dir/key"
           printf '%s\n' "$STAGING_KNOWN_HOSTS" > "$dir/known_hosts"
-          ssh -i "$dir/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$dir/known_hosts" -o BatchMode=yes -o ConnectTimeout=20 \
-            -o ServerAliveInterval=30 "deploy@$STAGING_HOST" "deploy $SHA"
+          send() {
+            ssh -i "$dir/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$dir/known_hosts" -o BatchMode=yes -o ConnectTimeout=20 \
+              -o ServerAliveInterval=30 "deploy@$STAGING_HOST" "deploy $SHA"
+          }
+          # The host refuses at once, having changed nothing, while another run holds its lock (a map or graph upload,
+          # route-data.yml and map-data.yml): only that refusal is tried again. A failed deploy is never run twice.
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            status=0
+            send 2>&1 | tee "$dir/reply" || status=$?
+            if ((status == 0)); then exit 0; fi
+            [[ "$(< "$dir/reply")" == *'another deploy is running'* ]] || exit "$status"
+            echo "the host is busy (attempt $attempt of 10)"
+            if ((attempt < 10)); then sleep 60; fi
+          done
+          exit 1

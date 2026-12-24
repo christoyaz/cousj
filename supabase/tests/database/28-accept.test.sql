@@ -620,17 +620,22 @@ select is(pg_temp.as_text('U-DRV', $s$select public.get_trip('a2800000-0000-4000
   'the driver still reads T9''s new line, through the spur, with get_trip');
 select is(pg_temp.requester_eta(), 'no estimated pickup, no route, requester',
   'after it, U-PIN gets no estimated pickup, which would be measured on the new line (waits for the student, doc item 19 (f))');
--- On T2 (version 1, no rider's stop, found with its line above): a removed pickup has no circle, so the trip leaves
--- search (fail closed); a version above 1 alone, with no rider's stop, keeps the whole line.
+-- On T2 (version 1, no rider's stop, found with its line above): a removed pickup leaves the route stale (as
+-- private.release_booking does), so search shows the straight line between T2's two ends; a version above 1 alone,
+-- with no rider's stop, keeps the whole line.
 insert into public.trip_stops (trip_id, seq, kind, owner_id, booking_id, point, label, planned_eta_at, promised_at, status)
 select t.id, 1, 'pickup', b.passenger_id, b.id, 'SRID=4326;POINT(35.6176 33.9708)', b.pickup_label,
   t.departure_at + interval '11 minutes', t.departure_at + interval '11 minutes', 'removed'
 from public.trips as t join public.bookings as b on b.id = 'a3300000-0000-4000-8000-000000000003'
 where t.id = 'a2800000-0000-4000-8000-000000000002';
-select is(pg_temp.searched('a2800000-0000-4000-8000-000000000002', st_y(m.p), st_x(m.p), '08:00'), 'not found',
-  'version 1 with a removed pickup: the trip leaves search')
-from public.trips as t cross join lateral (select st_lineinterpolatepoint(t.route_line::geometry, 0.5) as p) as m
+update public.trips set route_status = 'stale' where id = 'a2800000-0000-4000-8000-000000000002';
+select is(pg_temp.searched('a2800000-0000-4000-8000-000000000002', st_y(m.p), st_x(m.p), '08:00'),
+  'found, ' || st_asencodedpolyline(st_makeline(t.home_pin::geometry, c.location::geometry), 5),
+  'version 1 with a removed pickup: the trip stays in search, with the straight line between its ends')
+from public.trips as t join public.campuses as c on c.id = t.campus_id
+cross join lateral (select st_lineinterpolatepoint(st_makeline(t.home_pin::geometry, c.location::geometry), 0.5) as p) as m
 where t.id = 'a2800000-0000-4000-8000-000000000002';
+update public.trips set route_status = 'ready' where id = 'a2800000-0000-4000-8000-000000000002';
 delete from public.trip_stops where booking_id = 'a3300000-0000-4000-8000-000000000003';
 update public.trips set route_version = 2 where id = 'a2800000-0000-4000-8000-000000000002';
 select is(pg_temp.searched('a2800000-0000-4000-8000-000000000002', st_y(m.p), st_x(m.p), '08:00'),

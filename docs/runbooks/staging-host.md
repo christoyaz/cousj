@@ -74,11 +74,13 @@ unattended-upgrades`, then Docker Engine and the Compose plugin from Docker's ow
     values of `infra/compose/staging.plain.env`, fresh random secrets, and the Supabase key set (upstream's
     `utils/generate-keys.sh` and `utils/add-new-auth-keys.sh`, run in a scratch folder with the pinned node image and
     no network, then deleted). It prints no value, only
-    `filled N names; type these 7 by hand: DUCKDNS_TOKEN EXPO_ACCESS_TOKEN ACME_EMAIL RESTIC_REPOSITORY
-AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It refuses to overwrite an existing file (`--force` keeps the old one beside the
+    `filled N names; type these 8 by hand: DUCKDNS_TOKEN EXPO_ACCESS_TOKEN ACME_EMAIL STAFF_PERSONA_PASSWORD
+RESTIC_REPOSITORY AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It refuses to overwrite an existing file (`--force` keeps the old one beside the
     new one; new secrets would lock a running database out).
     - Then `sudo nano /opt/cousj/.env` and type the blank names: `DUCKDNS_TOKEN` (the new token of step 10),
-      `EXPO_ACCESS_TOKEN` (the push-send token from Expo), `ACME_EMAIL` (the project account address) and the four
+      `EXPO_ACCESS_TOKEN` (the push-send token from Expo), `ACME_EMAIL` (the project account address),
+      `STAFF_PERSONA_PASSWORD` (your own private password for the two demo staff accounts of the console:
+      `demo-reset.md`, "The staff password") and the four
       backup names (`docs/runbooks/backups.md`): `RESTIC_REPOSITORY` (`azure:cousj-backups:/staging`),
       `AZURE_ACCOUNT_NAME`, and one of `AZURE_ACCOUNT_SAS` (a container SAS, preferred) or `AZURE_ACCOUNT_KEY`
       (the fallback; leave the other one blank). `RESTIC_PASSWORD` is already filled: copy it to the password
@@ -122,7 +124,10 @@ AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It refuses to overwrite
     data of the failed run is kept (the stack is stopped, not removed), so the new run carries on from it. On a fresh
     database `deploy.sh` first starts Realtime alone when `realtime.messages`, `realtime.topic()` or
     `realtime.send(jsonb, text, text, boolean)` is missing, because only Realtime's own migrations create them, and
-    waits up to five minutes for all three before it applies ours (`COUSJ_REALTIME_WAIT_SECONDS` is a test and maintenance knob: the deploy key's `sudo` cannot set it, only an administrator can). A database error while it asks stops the deploy with its own message. It writes the Realtime
+    waits up to five minutes for all three before it applies ours (`COUSJ_REALTIME_WAIT_SECONDS` is a test and maintenance knob: the deploy key's `sudo` cannot set it, only an administrator can). A database error while it asks stops the deploy with its own message. It
+    does the same for Storage when the bucket table a migration writes is not ready for it (`COUSJ_STORAGE_WAIT_SECONDS`), and
+    for Auth when its session table is not there for the migrations to delete from (`COUSJ_AUTH_WAIT_SECONDS`).
+    It writes the Realtime
     tenant row (private channels only, the limits) after the last start of Realtime, since Realtime seeds that row
     again every time it starts, and installs a trigger (`cousj_tenant_guard` on `_realtime.tenants`) that puts the
     private-only flag and the limits back whenever Realtime seeds the row, so a restart outside a deploy (a crash,
@@ -159,13 +164,19 @@ console-rollback` swaps the live and previous console (again to go forward). The
     request and only a tar that holds exactly the files `pnpm tiles:build` writes for that date (the glyph ranges of
     the three fonts, the four sprite files, `lebanon-<date>.pmtiles` as PMTiles version 3; never `sources/`), at most
     256 MiB, with the digest asked for. Anything else is refused before the served folder changes. Caddy serves
-    `/opt/cousj/data/tiles/`; this archive, the one the previous run installed and the newest other one stay. A new archive reaches members only when the setting
-    `map.tiles_url` names it (`pmtiles://https://tiles.<domain>/lebanon-<date>.pmtiles`, printed at the end of the
-    run); the setting is changed in the console, not here. `/opt/cousj/mapdata.log` lists every run. By hand (an
+    `/opt/cousj/data/tiles/`; this archive, the one the previous run installed and the newest other one stay. The app draws no map until all
+    three of these settings are filled in; they are changed in the console, not here, and the run prints them:
+    - `map.tiles_url`: `pmtiles://https://tiles.<domain>/lebanon-<date>.pmtiles` (again after each new archive)
+    - `map.glyphs_url`: `https://tiles.<domain>/fonts` (once)
+    - `map.sprite_url`: `https://tiles.<domain>/sprites/ofm_f384/ofm` (once)
+
+    `map.tiles_source` stays `self`. `/opt/cousj/mapdata.log` lists every run. By hand (an
     administrator on the host, with the tar from `tar -cf tiles.tar -C .tiles lebanon-<date>.pmtiles fonts sprites`):
     `sudo /opt/cousj/bin/deploy.sh "mapdata tiles <date> $(sha256sum tiles.tar | cut -d' ' -f1)" < tiles.tar`.
     The sub-command exists from the first deploy of a commit that has it (step 14).
-    The routing graph goes the same way, as `mapdata graph <date> <sha256>` with the tar of what `pnpm osrm:build`
+    The workflow `route-data` builds the routing graph on the 4th of each month, or by hand (Actions → route-data →
+    Run workflow). Its summary gives the size on disk and in memory; it sends the graph only while the repository
+    variable `ROUTE_DATA_SEND` is `on`. By hand, the graph goes the same way, as `mapdata graph <date> <sha256>` with the tar of what `pnpm osrm:build`
     wrote: `tar -cf graph.tar -C .osrm/current $(ls .osrm/current)`, at most 1.5 GiB. It installs
     `/opt/cousj/data/osrm/<date>/`, points `current` at it, starts `osrm` and asks it for one route; if none comes, the
     previous graph is put back. From then on every deploy runs the routing service: nothing is added to `.env`.
@@ -193,6 +204,10 @@ the script (fictitious students of `packages/test-fixtures/personas.json`); the 
   FAIL line until step 11 is done: the environment file.
 - `sudo infra/scripts/preflight.sh` (from a checkout of the commit) prints `preflight: OK`, or the names of
   the variables to fix, never a value.
+- Before a commit that adds or changes sign-in rules lands, run them on the host, where nothing changes (put the
+  commit's full SHA for `<commit>`; the files go to a new temporary folder). It prints one PASS or FAIL line per rule
+  name, never a value (the sign-in rules only: the deploy's full preflight still runs); any FAIL would refuse or roll back the deploy:
+  `d=$(mktemp -d) && curl -fsSL https://codeload.github.com/christoyaz/cousj/tar.gz/<commit> | tar -xz -C "$d" --strip-components=1 && sudo bash "$d/infra/scripts/preflight.sh" signin-check`
 - After the first deploy (B16c): `sudo infra/scripts/host-audit.sh` prints `host-audit: OK`, and the deploy
   run's `smoke.sh` lines all read PASS.
 - After the first deploy of a commit with `infra/scripts/lib/host-install.sh`: `ls -l /opt/cousj/bin` shows a link
@@ -200,6 +215,17 @@ the script (fictitious students of `packages/test-fixtures/personas.json`); the 
   their scripts exist).
 - After the first map data run (step 16): `/opt/cousj/mapdata.log` has a line for it, and
   `curl -sI https://tiles.<domain>/lebanon-<date>.pmtiles` answers 200 with `accept-ranges: bytes`.
+
+- PostgREST keeps its database connections for up to 30 minutes (compose override, B101), and a session keeps the
+  `alter database ... set` values of its start (`app.staff_mfa_required`, `app.env`). `deploy.sh` restarts `rest` after the
+  stack is up; after a database restart outside a deploy, or a manual `alter database ... set`, run
+  `sudo docker compose --project-name cousj --env-file /opt/cousj/.env -f /opt/cousj/current/infra/compose/docker-compose.yml restart rest`.
+
+## Failed sign-ins
+
+Auth's own container log holds errors only, so a refused sign-in is not found there. Look in the database's log for
+the lines `cousj.auth.refused hook=... rule=...` (they carry a rule code, never a name) and in `auth.audit_log_entries`
+for the member's own events.
 
 ## Rollback
 

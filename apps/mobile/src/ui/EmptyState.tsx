@@ -26,6 +26,8 @@ export interface StateAction {
 interface StateFormProps {
   icon: AppIconName;
   text: string;
+  /** Set when the line must be said as it appears (a failure). */
+  live?: 'assertive';
   /** The line as a screen reader says it, when it differs from its words. */
   textA11y?: string;
   testID: string;
@@ -37,7 +39,7 @@ interface StateFormProps {
  * The form 07 §5.11's states share: the icon tile, the one line, then the actions. Not for screens: it is
  * the shared form of EmptyState, ErrorState and PermissionState only, and stays out of the barrel.
  */
-export function StateForm({ icon, text, textA11y, testID, children }: StateFormProps) {
+export function StateForm({ icon, text, textA11y, live, testID, children }: StateFormProps) {
   const theme = useAppTheme();
   return (
     <View testID={testID} style={{ alignItems: 'center', gap: theme.space['4'] }}>
@@ -45,6 +47,7 @@ export function StateForm({ icon, text, textA11y, testID, children }: StateFormP
       <AppText
         role="body"
         accessibilityLabel={textA11y}
+        accessibilityLiveRegion={live}
         style={{ color: theme.colors.onSurface, textAlign: 'center', maxWidth: LINE_MAX }}
       >
         {text}

@@ -28,6 +28,9 @@ const CALL_LIMIT_MS = 20_000;
 
 class DecisionFailed extends Error {}
 
+// Answers after which the decision may have been recorded all the same (edge_blocked: a gateway answered).
+const UNSURE = ['network', 'timeout', 'unknown', 'edge_blocked'];
+
 function Choice({
   name,
   value,
@@ -49,14 +52,21 @@ function Choice({
   );
 }
 
-export function DecidePanel({ d }: { d: DisputeDetail }) {
+export function DecidePanel({
+  d,
+  onDecided,
+  onChanged,
+}: {
+  d: DisputeDetail;
+  onDecided: () => void;
+  onChanged: () => void;
+}) {
   const { t } = useTranslation();
   const client = useConsoleClient();
   const queryClient = useQueryClient();
   const [decision, setDecision] = useState<DecisionValue | null>(null);
   const [end, setEnd] = useState<BookingEnd | null>(null);
   const [open, setOpen] = useState(false);
-  const [done, setDone] = useState(false);
   // True from the click to the answer: the mutation's own pending flag reaches the screen a tick later.
   const inFlight = useRef(false);
   // The reference of an unknown error is the start of the request id the console sent (design 06 ErrorMessage row).
@@ -70,6 +80,17 @@ export function DecidePanel({ d }: { d: DisputeDetail }) {
     ends.length === 1 ? (ends[0] ?? null) : end !== null && ends.includes(end) ? end : null;
   const ready = decision !== null && (late || chosenEnd !== null);
 
+  // Such an answer is owed a fresh read once the dialog is closed, never under it (06 §8.4).
+  const owed = useRef(false);
+  const closed = (next: boolean) => {
+    setOpen(next);
+    if (next || !owed.current) return;
+    owed.current = false;
+    // Nothing waits for the trail: a slow one must not hold the panel.
+    void queryClient.invalidateQueries({ queryKey: ['audit', 'dispute', d.id] });
+    void queryClient.invalidateQueries({ queryKey: ['contest', d.id] });
+    void queryClient.invalidateQueries({ queryKey: ['contests'] });
+  };
   const decide = useMutation({
     onMutate: (result: ReasonResult) => setReference(result.clientRequestId.slice(0, 8)),
     mutationFn: async (result: ReasonResult) => {
@@ -94,15 +115,21 @@ export function DecidePanel({ d }: { d: DisputeDetail }) {
     // The contest changed under the moderator (another decision, a mark moved): read it again, or every retry
     // would repeat the refusal from the marks it was opened with. The dialog and its text stay.
     onError: async (error) => {
+      // A later, definite refusal says nothing about an earlier lost answer: the read stays owed.
+      if (!(error instanceof DecisionFailed) || UNSURE.includes(error.message)) owed.current = true;
+      if (error instanceof DecisionFailed && error.message === 'invalid_state') onChanged();
       if (
         error instanceof DecisionFailed &&
         (error.message === 'invalid_state' || error.message === 'invalid_input')
-      )
+      ) {
+        void queryClient.invalidateQueries({ queryKey: ['audit', 'dispute', d.id] });
         await queryClient.invalidateQueries({ queryKey: ['contest', d.id] });
+      }
     },
     onSuccess: async () => {
-      setDone(true);
-      setOpen(false);
+      owed.current = false;
+      onDecided();
+      void queryClient.invalidateQueries({ queryKey: ['audit', 'dispute', d.id] });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['contest', d.id] }),
         queryClient.invalidateQueries({ queryKey: ['contests'] }),
@@ -112,9 +139,7 @@ export function DecidePanel({ d }: { d: DisputeDetail }) {
 
   const title = t('console.contests.decide.title');
   let body;
-  if (done) {
-    body = <p role="status">{t('console.contests.decide.done')}</p>;
-  } else if (decisions.length === 0 || (d.booking === null && !late)) {
+  if (decisions.length === 0 || (d.booking === null && !late)) {
     body = <p>{t('console.contests.decide.unsupported')}</p>;
   } else {
     const chosenLabel = decision === null ? null : contestLabel(t, 'decision', decision);
@@ -164,7 +189,7 @@ export function DecidePanel({ d }: { d: DisputeDetail }) {
         </Button>
         <ReasonDialog
           open={open}
-          onOpenChange={setOpen}
+          onOpenChange={closed}
           title={t('console.contests.decide.dialogTitle')}
           confirmLabel={
             chosenLabel === null

@@ -7,6 +7,7 @@
 // It is the three-height sheet of §4.9 (S0-66): the peek holds the title, the state strip and the trip card with its
 // driver row; the stop list is the half and full content; the action is pinned in the bar under it at every height.
 // The page draws the map behind it and hears the height the sheet rests at.
+import type { ReactNode } from 'react';
 import type { PassengerTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
@@ -17,6 +18,7 @@ import { formatTime } from '../../../lib/time';
 import {
   ActionBar,
   AppText,
+  ListRow,
   StatusStrip,
   StopList,
   TripCard,
@@ -43,6 +45,10 @@ export type TripDetailViewer =
       role: 'booked';
       status: SeatStatus;
       onCancel?: () => void;
+      /** Opens M36, the trip day; given from T-60 while the seat is live (05 M26 Actions). */
+      onTripDay?: () => void;
+      /** Opens the chat with the driver: the bar's action (S0-110). Null while the chat is being found. */
+      onMessage?: (() => void) | null;
       /**
        * The driver's change the passenger has not reviewed (05 M26 strip, S0-67; M32): the departure's old and new
        * times when it moved (null when only something else changed), and the strip's Review, which the page opens M32
@@ -66,6 +72,8 @@ export interface TripDetailSheetProps {
   stops?: ProspectStops;
   /** The height the sheet rests at, in dp, each time it changes: the page gives it to the map (§4.9). */
   onSheetHeight?: (height: number) => void;
+  /** The route's word about the page itself (05 §4.1 S-ERR), in the sheet's head. */
+  notice?: ReactNode;
 }
 
 export function TripDetailSheet({
@@ -75,6 +83,7 @@ export function TripDetailSheet({
   onDriverPress,
   stops,
   onSheetHeight,
+  notice,
 }: TripDetailSheetProps) {
   const theme = useAppTheme();
   const { bottom } = useSafeAreaInsets();
@@ -94,14 +103,18 @@ export function TripDetailSheet({
             loading: viewer.withdrawing ?? false,
             variant: 'tertiary' as const,
           }
-        : viewer.role === 'booked' && viewer.status === 'confirmed' && viewer.onCancel !== undefined
+        : viewer.role === 'booked' && viewer.onMessage !== undefined
           ? {
-              label: t('trip.actions.cancelSeat'),
-              onPress: viewer.onCancel,
-              variant: 'tertiary' as const,
+              label: t('tripday.message', { name: trip.driver.name }),
+              onPress: viewer.onMessage ?? (() => undefined),
+              disabled: viewer.onMessage === null,
             }
           : null;
+  // S0-110: Cancel my seat is a red row at the foot of the sheet, a confirmed seat only.
+  const cancel =
+    viewer.role === 'booked' && viewer.status === 'confirmed' ? viewer.onCancel : undefined;
   const change = viewer.role === 'booked' ? viewer.change : undefined;
+  const onTripDay = viewer.role === 'booked' ? viewer.onTripDay : undefined;
   // Nothing for a no-show or a dispute, whose words come with B39.
   const bookedStrip =
     viewer.role !== 'booked' || change !== undefined
@@ -129,6 +142,7 @@ export function TripDetailSheet({
         >
           {titleOf(tripDay(t, trip.departureAt, now))}
         </AppText>
+        {notice}
         {viewer.role === 'requested' ? (
           <StatusStrip kind="info" icon="time" text={t('trip.state.requestPending')} />
         ) : null}
@@ -157,6 +171,7 @@ export function TripDetailSheet({
   return (
     <AppBottomSheet
       testID="trip.sheet"
+      name={t('sheet.name.trip.a11y')}
       peek={peek}
       onIndexChange={(_index, height) => onSheetHeight?.(height)}
       bar={
@@ -175,6 +190,17 @@ export function TripDetailSheet({
         >
           <StopList stops={stops.entries} promise={stops.promise} />
         </View>
+      )}
+      {onTripDay === undefined ? null : (
+        <ListRow title={t('trip.actions.tripDay')} onPress={onTripDay} testID="trip.day" />
+      )}
+      {cancel === undefined ? null : (
+        <ListRow
+          title={t('trip.actions.cancelSeat')}
+          destructive
+          onPress={cancel}
+          testID="trip.cancelSeat"
+        />
       )}
     </AppBottomSheet>
   );

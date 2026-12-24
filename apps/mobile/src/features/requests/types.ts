@@ -27,10 +27,14 @@ export type ToAnswerItem =
       id: string;
       otherMember: OtherMember;
       trip: TripRef;
+      /** The driver's promise; a to-campus trip's only. */
+      promiseAt?: string;
+      /** What the trip looked like at the last read; a change means the quoted effect is out of date. */
+      tripVersion?: string;
       /**
        * The detour the stop adds, in whole minutes, and the new arrival at the campus with the stop. Both come
-       * from the insert quote (B15), which M29 asks for: the list's rows carry neither, so the card has no
-       * effect line until a caller has them (B33, Z2).
+       * from the insert quote (B15): the list's rows carry neither, so use-row-effects.ts asks it per request,
+       * and the card has no effect line until it answers.
        */
       extraMinutes?: number;
       campusEtaAt?: string;
@@ -42,12 +46,16 @@ export type ToAnswerItem =
       id: string;
       otherMember: OtherMember;
       trip: TripRef;
-      pickupFrom: string;
-      pickupTo: string;
-      arrivesBy: string;
+      /**
+       * The pickup range and the latest arrival, from the passenger's invite quote: the list's rows carry none, so
+       * the card has no pickup line until a caller has them (M29 asks for the quote).
+       */
+      pickupFrom?: string;
+      pickupTo?: string;
+      arrivesBy?: string;
     };
 
-/** What I sent: my ride request pin (S0-99) or a request to a driver (S0-107). */
+/** What I sent: my ride request pin (S0-99), a request to a driver (S0-107) or an invite to a passenger. */
 export type SentItem =
   | {
       kind: 'rideRequest';
@@ -60,7 +68,7 @@ export type SentItem =
       /** Arrive by (to the campus) or leave at (from it). */
       at: string;
     }
-  | { kind: 'request'; id: string; otherMember: OtherMember; trip: TripRef };
+  | { kind: 'request' | 'invite'; id: string; otherMember: OtherMember; trip: TripRef };
 
 /** A request or invite of the last 7 days that is closed. */
 export interface HistoryItem {

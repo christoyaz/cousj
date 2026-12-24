@@ -1,6 +1,7 @@
 // The Overview in a real browser (design 06 §9.2, §13.3): what needs attention, overdue first, the campuses table
 // and the campus filter, which stays out of the address (R-5). The staff API is a stand-in (fake-contests-api.ts).
 import { en, expect, expectAccessible, test } from './fixtures';
+import { openSignedIn } from './rpc-stub';
 import { CAMPUS, fakeContestsApi } from './fake-contests-api';
 
 const t = (key: string, count?: number) => {
@@ -10,7 +11,7 @@ const t = (key: string, count?: number) => {
 
 test('the moderator sees what needs them and narrows the campuses table', async ({ page }) => {
   const api = await fakeContestsApi(page);
-  await page.goto('/');
+  await openSignedIn(page, '/');
   await expect(page.getByRole('heading', { level: 1, name: t('title') })).toBeVisible();
   const needs = page.getByRole('list', { name: t('needs.title') }).getByRole('link');
   // Overdue first, then reports, then contests; a zero count has no row.

@@ -2,6 +2,7 @@
 // decides it with a reason; a late-arrival contest has no booking to end; no coordinate is drawn (R-8). The staff
 // API is a stand-in (fake-contests-api.ts).
 import { en, expect, expectAccessible, test } from './fixtures';
+import { openSignedIn } from './rpc-stub';
 import { fakeContestsApi, LATE, LINA, MAYA, NO_SHOW, NOTE, OMAR } from './fake-contests-api';
 
 const t = (key: string) => en(`console.contests.${key}`);
@@ -19,7 +20,7 @@ test('a moderator opens a contest from the queue and voids the mark with a reaso
   page,
 }) => {
   const api = await fakeContestsApi(page);
-  await page.goto('/contests');
+  await openSignedIn(page, '/contests');
   const table = page.getByRole('table', { name: t('caption') });
   await expect(table.getByRole('row')).toHaveCount(3); // the header and two open contests
   await expect(table.getByRole('row').nth(1)).toContainText(OMAR.display_name);
@@ -65,7 +66,7 @@ test('a moderator opens a contest from the queue and voids the mark with a reaso
 
 test('a late-arrival contest is decided without a booking state', async ({ page }) => {
   const api = await fakeContestsApi(page);
-  await page.goto(`/contests/${LATE}`);
+  await openSignedIn(page, `/contests/${LATE}`);
   await expect(page.getByText(MAYA.display_name).first()).toBeVisible();
   await page.getByRole('radio', { name: t('decision.uphold') }).check();
   await expect(page.getByRole('radio', { name: t('bookingEnd.completed') })).toHaveCount(0);

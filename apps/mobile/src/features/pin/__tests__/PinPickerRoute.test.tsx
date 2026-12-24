@@ -4,8 +4,10 @@ import type { Campus } from '@cousj/api-client';
 import type { Ref } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking } from 'react-native';
+import { AccessibilityInfo, Linking } from 'react-native';
+import { notePinConsent } from '../../../lib/pin-consent';
 import { takePinResult } from '../../../lib/pin-result';
+import { platformLocationPorts } from '../../../map/map-location-ports';
 import { setPinStart } from '../pin-start';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { PinPickerRoute } from '../screens/PinPickerRoute';
@@ -26,8 +28,18 @@ let mockRecentReads = 0;
 /** What list_places answers (the server's own shape, by name); a function for a late or failed read. */
 let mockPlaces: () => Promise<{ data: unknown; error: unknown }>;
 const mockPlaceReads: unknown[] = [];
+/** The caller's location_pin consent as list_my_consents gives it; 'unreadable' fails the read. */
+let mockConsent: 'granted' | 'withdrawn' | 'none' | 'unreadable';
+let mockConsentReads = 0;
 /** How many of the next consent calls fail. */
 const mockConsentFailures = { remaining: 0 };
+const mockGrantHangs = { on: false };
+// While `on`, each consent read waits to be released by the test.
+const mockGate: { on: boolean; release: (() => void)[] } = { on: false, release: [] };
+const mockHeld = <T,>(value: T): Promise<T> =>
+  mockGate.on
+    ? new Promise((resolve) => mockGate.release.push(() => resolve(value)))
+    : Promise.resolve(value);
 /** The phone's location, as the map's ports see it. */
 const mockLoc = {
   asked: true,
@@ -63,7 +75,7 @@ jest.mock('@maplibre/maplibre-react-native', () => {
       useImperativeHandle(ref, () => ({ easeTo: mockEaseTo, zoomTo: jest.fn() }));
       return <View />;
     },
-    UserLocation: () => <View />,
+    UserLocation: () => <View testID="user-location" />,
     LocationManager: { requestPermissions: jest.fn() },
   };
 });
@@ -86,16 +98,50 @@ jest.mock('../../../lib/supabase', () => ({
         mockPlaceReads.push(args);
         return { abortSignal: () => mockPlaces() };
       }
+      if (name === 'list_my_consents') {
+        mockConsentReads += 1;
+        const version = mockConsent === 'none' ? null : 'location_pin@v1';
+        return {
+          abortSignal: () =>
+            mockHeld(
+              mockConsent === 'unreadable'
+                ? { data: null, error: { message: 'Failed to fetch' }, status: 0 }
+                : {
+                    data: [
+                      {
+                        purpose: 'location_pin',
+                        state: mockConsent,
+                        version,
+                        at: version === null ? null : '2026-10-12T08:00:00+00:00',
+                        current_version: 'location_pin@v1',
+                        up_to_date: mockConsent === 'granted',
+                      },
+                    ],
+                    error: null,
+                  },
+            ),
+        };
+      }
       mockRpcs.push({ name, args });
       const failing = mockConsentFailures.remaining > 0;
       mockConsentFailures.remaining = Math.max(0, mockConsentFailures.remaining - 1);
       return {
-        abortSignal: () =>
-          Promise.resolve(
+        abortSignal: (signal: AbortSignal) => {
+          if (mockGrantHangs.on) {
+            return new Promise((resolve) => {
+              signal.addEventListener('abort', () =>
+                resolve({ data: null, error: { message: 'AbortError' } }),
+              );
+            });
+          }
+          // The server keeps a recorded grant: the next read answers it.
+          if (!failing) mockConsent = 'granted';
+          return Promise.resolve(
             failing
               ? { data: null, error: { message: 'Failed to fetch' } }
               : { data: { purpose: 'location_pin', action: 'grant', recorded: true }, error: null },
-          ),
+          );
+        },
       };
     },
     functions: {
@@ -183,6 +229,12 @@ beforeEach(() => {
   mockPlaces = () => Promise.resolve({ data: [], error: null });
   mockRecent = () => Promise.resolve({ data: [], error: null });
   mockConsentFailures.remaining = 0;
+  mockConsent = 'none';
+  mockConsentReads = 0;
+  mockGrantHangs.on = false;
+  mockGate.on = false;
+  mockGate.release.length = 0;
+  notePinConsent('allowed');
   Object.assign(mockLoc, {
     asked: true,
     granted: true,
@@ -270,6 +322,18 @@ describe('the sheet while it checks and when it is refused', () => {
 });
 
 describe('Confirm', () => {
+  it('checks a home point as a pickup, the server knowing no home purpose (02 S0-124b)', async () => {
+    await open({ purpose: 'home', direction: 'to_campus', campus: CAMPUS.id });
+    await wait(400);
+    await settle();
+    expect(nth(mockCalls, 0)).toMatchObject({
+      body: { purpose: 'pickup', direction: 'to_campus' },
+    });
+    expect(
+      screen.getByText(/^Only you see your home point\..*rather than your front door/),
+    ).toBeOnTheScreen();
+  });
+
   it('hands the snapped point, its place and the drive back for the purpose, then goes back', async () => {
     await open({ purpose: 'pickup', direction: 'to_campus', campus: CAMPUS.id });
     await wait(400);
@@ -361,6 +425,7 @@ describe('Use my location (05 §10.1; 08 L-2)', () => {
     await open();
     await settle();
     await settle();
+    await settle();
     expect(screen.getByTestId('map-location-explainer', HIDDEN)).toBeOnTheScreen();
     await press('Continue');
     expect(mockRpcs).toEqual([
@@ -439,6 +504,90 @@ describe('Use my location (05 §10.1; 08 L-2)', () => {
     const sent = JSON.stringify(mockCalls.map((c) => c.body));
     expect(sent).not.toContain('33.9,');
     expect(sent).not.toContain('accuracy');
+  });
+});
+
+// 08 §6: a withdrawn location_pin consent stays withdrawn until the member gives it again in the app.
+describe('Use my location after the consent was withdrawn', () => {
+  const SHEET_TITLE = 'Use your location again?';
+  const sheet = () => screen.queryByRole('header', { name: SHEET_TITLE });
+  const openPicker = async () => {
+    const position = jest.fn(() => Promise.resolve(mockLoc.position));
+    jest.spyOn(platformLocationPorts, 'position').mockImplementation(position);
+    await open();
+    await settle();
+    await settle();
+    await settle();
+    return position;
+  };
+
+  beforeEach(() => {
+    mockConsent = 'withdrawn';
+  });
+
+  it('asks nothing, draws no dot and records nothing when the picker opens', async () => {
+    Object.assign(mockLoc, { asked: false, granted: false });
+    const position = await openPicker();
+    expect(mockConsentReads).toBe(1);
+    expect(screen.queryByTestId('map-location-explainer', HIDDEN)).toBeNull();
+    expect(sheet()).toBeNull();
+    expect(position).not.toHaveBeenCalled();
+    expect(mockRpcs).toHaveLength(0);
+  });
+
+  it('asks again in the app at a press, and Not now reads and records nothing', async () => {
+    const position = await openPicker();
+    await press('Use my location');
+    expect(sheet()).toBeOnTheScreen();
+    expect(screen.getByText(/You turned this off in Privacy/)).toBeOnTheScreen();
+    await press('Not now');
+    expect(position).not.toHaveBeenCalled();
+    expect(mockEaseTo).not.toHaveBeenCalled();
+    expect(mockRpcs).toHaveLength(0);
+    expect(USE()).toBeEnabled();
+  });
+
+  it('records the grant once the member agrees, and only then reads the position', async () => {
+    const position = await openPicker();
+    await press('Use my location');
+    expect(position).not.toHaveBeenCalled();
+    await press('Agree');
+    expect(mockRpcs).toEqual([
+      {
+        name: 'record_consent',
+        args: { p_purpose: 'location_pin', p_text_version: 'location_pin@v1', p_action: 'grant' },
+      },
+    ]);
+    expect(position).toHaveBeenCalledTimes(1);
+    expect(mockEaseTo).toHaveBeenCalledWith({ center: [35.5, 33.9], duration: 300 });
+    await press('Use my location');
+    expect(sheet()).toBeNull();
+    expect(position).toHaveBeenCalledTimes(2);
+    expect(mockRpcs).toHaveLength(1);
+  });
+
+  it('reads no position when the grant cannot be recorded, and says why', async () => {
+    mockConsentFailures.remaining = 1;
+    const position = await openPicker();
+    await press('Use my location');
+    await press('Agree');
+    expect(position).not.toHaveBeenCalled();
+    expect(mockEaseTo).not.toHaveBeenCalled();
+    expect(screen.getByTestId('pin-consent-refusal', HIDDEN)).toBeOnTheScreen();
+    expect(USE()).toBeEnabled();
+  });
+
+  it('reads the consent again when it could not be read, and reads no position if that fails too', async () => {
+    mockConsent = 'unreadable';
+    const position = await openPicker();
+    await press('Use my location');
+    expect(mockConsentReads).toBe(2);
+    expect(position).not.toHaveBeenCalled();
+    expect(screen.getByTestId('pin-consent-refusal', HIDDEN)).toBeOnTheScreen();
+    expect(mockRpcs).toHaveLength(0);
+    mockConsent = 'granted';
+    await press('Use my location');
+    expect(position).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -707,5 +856,243 @@ describe('Common spots and Recent (05 M17)', () => {
     await settle();
     await settle();
     expect(visibleTexts().join(' ')).not.toMatch(/33\.9|35\.6/);
+  });
+});
+
+// A withdrawal learned while the picker is open, a slow or lost answer, and no connection (08 §6).
+describe('the consent while the picker is open', () => {
+  const dot = () => screen.queryByTestId('user-location', HIDDEN);
+  const spyPosition = () => {
+    const position = jest.fn(() => Promise.resolve(mockLoc.position));
+    jest.spyOn(platformLocationPorts, 'position').mockImplementation(position);
+    return position;
+  };
+  const openSettled = async () => {
+    await open();
+    await settle();
+    await settle();
+    await settle();
+  };
+
+  it('a withdrawal noted while it is open takes the dot away, and a press asks again', async () => {
+    mockConsent = 'granted';
+    const position = spyPosition();
+    await openSettled();
+    expect(dot()).not.toBeNull();
+    mockConsent = 'withdrawn';
+    await act(() => notePinConsent('withdrawn'));
+    expect(dot()).toBeNull();
+    position.mockClear();
+    mockRpcs.length = 0;
+    await press('Use my location');
+    expect(screen.getByRole('header', { name: 'Use your location again?' })).toBeOnTheScreen();
+    expect(position).not.toHaveBeenCalled();
+    expect(mockRpcs).toHaveLength(0);
+  });
+
+  it('a press reads the consent again, so a withdrawal made elsewhere is not overwritten', async () => {
+    mockConsent = 'granted';
+    const position = spyPosition();
+    await openSettled();
+    mockConsent = 'withdrawn';
+    position.mockClear();
+    mockRpcs.length = 0;
+    await press('Use my location');
+    expect(screen.getByRole('header', { name: 'Use your location again?' })).toBeOnTheScreen();
+    expect(dot()).toBeNull();
+    expect(position).not.toHaveBeenCalled();
+    expect(mockRpcs).toHaveLength(0);
+  });
+
+  it('a press before the first read answers keeps the explainer of a member who never withdrew', async () => {
+    Object.assign(mockLoc, { asked: false, granted: false });
+    const position = spyPosition();
+    mockGate.on = true;
+    await open();
+    await fireEvent.press(USE());
+    await settle();
+    await act(() => Promise.resolve(mockGate.release[0]?.()));
+    await settle();
+    await settle();
+    expect(screen.getByTestId('map-location-explainer', HIDDEN)).toBeOnTheScreen();
+    mockGate.on = false;
+    await act(() => Promise.resolve(mockGate.release[1]?.()));
+    await settle();
+    await settle();
+    expect(screen.getByTestId('map-location-explainer', HIDDEN)).toBeOnTheScreen();
+    await press('Continue');
+    expect(position).toHaveBeenCalled();
+  });
+
+  it('gives up on a grant that never answers after 10 s, and frees the sheet', async () => {
+    mockConsent = 'withdrawn';
+    const position = spyPosition();
+    await openSettled();
+    await press('Use my location');
+    mockGrantHangs.on = true;
+    await press('Agree');
+    await wait(10_000);
+    await settle();
+    await settle();
+    expect(screen.queryByRole('header', { name: 'Use your location again?' })).toBeNull();
+    expect(screen.getByTestId('pin-consent-refusal', HIDDEN)).toBeOnTheScreen();
+    expect(position).not.toHaveBeenCalled();
+    expect(USE()).toBeEnabled();
+  });
+
+  it('gives up on the record after a use too, so a later use records it', async () => {
+    spyPosition();
+    mockGrantHangs.on = true;
+    await openSettled();
+    await press('Use my location');
+    const sent = mockRpcs.length;
+    expect(sent).toBeGreaterThan(0);
+    await wait(10_000);
+    await settle();
+    await settle();
+    mockGrantHangs.on = false;
+    await press('Use my location');
+    expect(mockRpcs.length).toBeGreaterThan(sent);
+  });
+
+  it('closes a waiting explainer on a withdrawal, so nothing is read or recorded', async () => {
+    Object.assign(mockLoc, { asked: false, granted: false });
+    const position = spyPosition();
+    mockConsent = 'unreadable';
+    await openSettled();
+    mockConsent = 'granted';
+    await press('Use my location');
+    expect(screen.getByTestId('map-location-explainer', HIDDEN)).toBeOnTheScreen();
+    mockRpcs.length = 0;
+    mockConsent = 'withdrawn';
+    await act(() => notePinConsent('withdrawn'));
+    await settle();
+    expect(screen.queryByTestId('map-location-explainer', HIDDEN)).toBeNull();
+    expect(position).not.toHaveBeenCalled();
+    expect(mockRpcs).toHaveLength(0);
+    expect(USE()).toBeEnabled();
+  });
+
+  it('drops a fix that arrives after a withdrawal: no move, no grant', async () => {
+    mockConsent = 'granted';
+    let arrive: () => void = () => undefined;
+    const position = jest.fn(
+      () =>
+        new Promise<typeof mockLoc.position>((resolve) => {
+          arrive = () => resolve(mockLoc.position);
+        }),
+    );
+    jest.spyOn(platformLocationPorts, 'position').mockImplementation(position);
+    await openSettled();
+    mockRpcs.length = 0;
+    await press('Use my location');
+    expect(position).toHaveBeenCalled();
+    mockConsent = 'withdrawn';
+    await act(() => notePinConsent('withdrawn'));
+    mockEaseTo.mockClear();
+    await act(() => Promise.resolve(arrive()));
+    await settle();
+    expect(mockEaseTo).not.toHaveBeenCalled();
+    expect(mockRpcs).toHaveLength(0);
+    expect(USE()).toBeEnabled();
+  });
+
+  it('says there is no connection when the consent cannot be read for that', async () => {
+    mockConsent = 'unreadable';
+    spyPosition();
+    await openSettled();
+    await press('Use my location');
+    expect(
+      screen.getByText('No connection. Check your network and try again.', HIDDEN),
+    ).toBeOnTheScreen();
+  });
+});
+
+describe('M17, when the sheet opens at full (05 M17 States and Accept)', () => {
+  beforeEach(() => {
+    mockCampuses = { status: 'ready', campuses: [CAMPUS] };
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('with a screen reader on, so the lists are there without a drag', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    await open();
+    expect(await screen.findByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+  });
+
+  it('when the map cannot load: "Map unavailable" and the lists', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    await open();
+    await act(async () => {
+      await fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'didFailLoadingMap');
+    });
+    expect(screen.getByText('Map unavailable')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+  });
+
+  it('with no map, a row of the lists still sets the point that is checked and confirmed', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    mockPlaces = () =>
+      Promise.resolve({
+        data: [
+          {
+            id: '5a1c2f10-0000-4000-8000-000000000002',
+            name: 'Kaslik roundabout',
+            kind: 'landmark',
+            point: { lat: 33.9856, lng: 35.6211 },
+          },
+        ],
+        error: null,
+      });
+    await open();
+    await settle();
+    await settle();
+    await act(async () => {
+      await fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'didFailLoadingMap');
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Kaslik roundabout' }));
+    // No camera answers: nothing rests, and the check still runs for the row's point.
+    await wait(400);
+    expect(nth(mockCalls, mockCalls.length - 1).body).toMatchObject({
+      mode: 'pin',
+      point: { lat: 33.9856, lng: 35.6211 },
+    });
+  });
+
+  it('a map that fails while the location explainer is up does not paint over its buttons', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    Object.assign(mockLoc, { asked: false, granted: false });
+    await open();
+    await settle();
+    await settle();
+    await settle();
+    await act(async () => {
+      await fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'didFailLoadingMap');
+    });
+    const order = JSON.stringify(screen.toJSON());
+    expect(order.indexOf('"map-unavailable"')).toBeGreaterThan(-1);
+    expect(order.indexOf('"map-unavailable"')).toBeLessThan(
+      order.indexOf('"map-location-explainer"'),
+    );
+  });
+
+  it('with no map, "Use my location" still sets the point that is checked', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    Object.assign(mockLoc, { asked: true, granted: true });
+    mockLoc.position = { lat: 33.9, lng: 35.5, accuracyM: 5 };
+    await open();
+    await settle();
+    await settle();
+    await act(async () => {
+      await fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'didFailLoadingMap');
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Use my location' }));
+    await settle();
+    await settle();
+    await wait(400);
+    expect(nth(mockCalls, mockCalls.length - 1).body).toMatchObject({
+      mode: 'pin',
+      point: { lat: 33.9, lng: 35.5 },
+    });
   });
 });

@@ -8,7 +8,15 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { afterEach, describe, expect, it } from 'vitest';
 import { ConsoleClientProvider } from '../../api/client-context';
 import { consoleI18n } from '../../i18n';
-import { fakeClient, ok, refused, renderPage, type Answer, type Call } from '../reports/testing';
+import {
+  fakeClient,
+  ok,
+  refused,
+  renderPage,
+  staffWhoami,
+  type Answer,
+  type Call,
+} from '../reports/testing';
 
 const t = (key: string, options?: Record<string, unknown>) => consoleI18n.t(key, options);
 import { SanctionsPage } from '../sanctions/SanctionsPage';
@@ -50,6 +58,9 @@ function setup(answer: (call: Call) => Answer = () => ok(detail), path = `/users
   return { calls };
 }
 
+const asRole = (role: 'moderator' | 'admin') => (call: Call) =>
+  call.name === 'admin_whoami' ? ok(staffWhoami([role])) : ok(detail);
+
 afterEach(cleanup);
 
 const block = (name: string) => screen.findByRole('region', { name });
@@ -61,6 +72,31 @@ describe('UserDetailPage', () => {
     expect(calls.filter((c) => c.name === 'admin_get_user')).toEqual([
       { name: 'admin_get_user', args: { p_user_id: ID } },
     ]);
+  });
+
+  it('offers an admin "Manage roles" under the Decide panel, a link to the Staff page', async () => {
+    const { calls } = setup(asRole('admin'));
+    const link = await screen.findByRole('link', { name: 'Manage roles' });
+    expect(link.getAttribute('href')).toBe('/staff');
+    expect(calls.filter((c) => c.name === 'admin_get_user')).toHaveLength(1);
+  });
+
+  it('offers a moderator no "Manage roles"', async () => {
+    const { calls } = setup(asRole('moderator'));
+    await block('Identity');
+    await waitFor(() => expect(calls.some((c) => c.name === 'admin_whoami')).toBe(true));
+    await act(async () => {});
+    expect(screen.queryByRole('link', { name: 'Manage roles' })).toBeNull();
+  });
+
+  it('offers no "Manage roles" while the caller\'s role cannot be read', async () => {
+    const { calls } = setup((call) =>
+      call.name === 'admin_whoami' ? refused('forbidden', 403) : ok(detail),
+    );
+    await block('Identity');
+    await waitFor(() => expect(calls.some((c) => c.name === 'admin_whoami')).toBe(true));
+    await act(async () => {});
+    expect(screen.queryByRole('link', { name: 'Manage roles' })).toBeNull();
   });
 
   it('shows the identity: faculty, account state with the end of a suspension, since and last sign-in', async () => {
@@ -225,6 +261,7 @@ describe('UserDetailPage', () => {
       (call: Call): Answer => {
         const table: Record<string, (call: Call) => Answer> = {
           admin_get_user: () => ok(active),
+          admin_entity_audit: () => ok([]),
           admin_preview_sanction: () => ok(preview),
           ...over,
         };
@@ -280,6 +317,7 @@ describe('UserDetailPage', () => {
       });
       await screen.findByRole('heading', { level: 1, name: 'Maya 2' });
       expect(named(calls, 'admin_get_user')).toHaveLength(2);
+      await waitFor(() => expect(named(calls, 'admin_entity_audit')).toHaveLength(2));
     });
 
     it('lifts the standing suspension with the action id this read carries', async () => {
@@ -351,5 +389,28 @@ describe('UserDetailPage', () => {
       await screen.findByRole('alert');
       expect(screen.queryByRole('region', { name: 'Decide' })).toBeNull();
     });
+  });
+});
+
+describe('UserDetailPage audit trail (B20)', () => {
+  it("shows the member's own trail", async () => {
+    const { calls } = setup((call) =>
+      call.name === 'admin_entity_audit'
+        ? ok([
+            {
+              action: 'role.grant',
+              at: '2026-12-18T08:00:00+00:00',
+              actor: { user_id: ID, display_name: 'Joseph Chahine' },
+              diff: {},
+              reason: 'Moderation duty for the demo.',
+            },
+          ])
+        : ok(detail),
+    );
+    const trail = await block('Audit trail');
+    expect(await within(trail).findByText('Staff role granted')).toBeTruthy();
+    expect(calls.filter((c) => c.name === 'admin_entity_audit')).toEqual([
+      { name: 'admin_entity_audit', args: { p_entity: 'user', p_entity_id: ID } },
+    ]);
   });
 });
