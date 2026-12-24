@@ -1189,7 +1189,12 @@ describe("the live: topic, the passenger's own watcher (B38a part 2; 04 §5.5; 0
       watch.close();
     });
     await until(() => seen.join.includes('joined'), 'the watcher to join the session topic');
-    expect(seen.session[0]).toEqual({ status: 'active', sessionId });
+    // `expiresAt` is the row's own time limit: the phone infers "time limit" from it (05 M36), the reason is never read
+    expect(seen.session[0]).toEqual({
+      status: 'active',
+      sessionId,
+      expiresAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) as string,
+    });
     await driver.channel.send({ type: 'broadcast', event: 'pos', payload: sent });
     await until(() => seen.pos.length === 1, "the driver's position at the watcher");
     // the app's own parsed copy: the driver's fields, and no key of the server's
