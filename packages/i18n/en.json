@@ -873,6 +873,7 @@
   "home.attention.invites_other": "{{count}} invites",
   "home.attention.requests_one": "{{count}} request to answer",
   "home.attention.requests_other": "{{count}} requests to answer",
+  "home.attention.title": "Needs your attention",
   "home.attention.tripChanges_one": "{{count}} trip changed",
   "home.attention.tripChanges_other": "{{count}} trips changed",
   "home.howItWorks.step1.body": "Choose your campus to see the drivers already going there, or offer the trip you make.",
