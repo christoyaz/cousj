@@ -569,6 +569,9 @@ describe('staging.plain.env: the auth values committed for staging', () => {
     ['ADDITIONAL_REDIRECT_URLS', 'http://console.example.test/auth/callback'],
     ['SITE_URL', 'https://*.example.test'],
     ['SITE_URL', 'http://www.example.test'],
+    ['SITE_URL', 'https://www.example.test'],
+    ['ADDITIONAL_REDIRECT_URLS', 'https://console.example.test/auth/callback'],
+    ['ADDITIONAL_REDIRECT_URLS', 'cousj://auth/callback'],
     ['JWT_EXPIRY', '604800'],
     ['GOTRUE_SESSIONS_TIMEBOX', '87600h'],
   ])('refuses %s=%s', (name, value) => {
