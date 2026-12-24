@@ -10,6 +10,8 @@ The test "a driver's page does not [read on a signal]" of step ds03-break-fix wa
 row and is now "a driver's page does too".
 A re-read that gets no answer keeps the page shown (`keepOnFailure`), so a signal or a return to the front while the
 network is not back leaves the open page and the next trigger reads again.
+The read after the member's own write (cancel, withdraw: `onChanged`) is `reload`, which does not keep the old page:
+a lost answer shows the error and Try again, so the page never keeps actions the write already used.
 
 ## CHANGELOG
 

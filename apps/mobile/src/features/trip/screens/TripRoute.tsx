@@ -39,7 +39,7 @@ export function TripRoute() {
     sheet,
   } = useLocalSearchParams<{ tripId?: string; show?: string; sheet?: string }>();
   // A re-read that gets no answer (a signal, the return to the front, the network not back yet) keeps the page shown.
-  const { query, refetch } = useTrip(tripId, { keepOnFailure: true });
+  const { query, refetch, reload } = useTrip(tripId, { keepOnFailure: true });
   // Only the trip's driver and a booked passenger are let into the topic (08 §6.8); the first read says which.
   const relation = query.status === 'ready' ? query.trip.relation : null;
   useTripTopic(tripId, refetch, relation === 'driver' || relation === 'passenger');
@@ -69,12 +69,12 @@ export function TripRoute() {
   const page = query.status === 'ready' && query.trip.relation !== 'driver' ? query.trip : null;
   const view =
     query.status === 'ready' && query.trip.relation === 'driver' ? (
-      <DriverTripPage trip={query.trip} now={new Date()} onChanged={refetch} />
+      <DriverTripPage trip={query.trip} now={new Date()} onChanged={reload} />
     ) : (
       <PassengerTrip
         tripId={tripId}
         page={page}
-        onChanged={refetch}
+        onChanged={reload}
         showDriver={show === 'driver'}
         openChanges={sheet === 'changes'}
       />
