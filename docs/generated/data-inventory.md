@@ -9,11 +9,11 @@ intent: chapter 6 says which jobs run today.
 
 | Column | Purpose | Sensitivity | Source | Visible to | Legal basis | Retention | Retention job | On account deletion | Tag |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `instance_id` | the sign-in service's instance id, unused by us | X | system | system | membership | 30 days (08 §20.7) | private.job_retention_signin_log | kept until its 30 days pass | Core |
-| `id` | the entry | X | system | system | membership | 30 days (08 §20.7) | private.job_retention_signin_log | kept until its 30 days pass | Core |
-| `payload` | what happened at sign-in, as the sign-in service writes it: the action and the actor's user id, e-mail and provider | P | system | system | membership | 30 days (08 §20.7) | private.job_retention_signin_log | kept until its 30 days pass | Core |
-| `created_at` | when the entry was written; an entry with none is deleted at the next run | X | system | system | membership | 30 days (08 §20.7) | private.job_retention_signin_log | kept until its 30 days pass | Core |
-| `ip_address` | the client address of the sign-in event | P | system | system | membership | 30 days (08 §20.7) | private.job_retention_signin_log | kept until its 30 days pass | Core |
+| `instance_id` | the sign-in service's instance id, unused by us | X | system | system | membership | 30 days (08 §20.7) | private.job_retention_signin_log | the member's entries are deleted with the account (svc.delete_account, 08 §20.11); the rest go after 30 days | Core |
+| `id` | the entry | X | system | system | membership | 30 days (08 §20.7) | private.job_retention_signin_log | the member's entries are deleted with the account (svc.delete_account, 08 §20.11); the rest go after 30 days | Core |
+| `payload` | what happened at sign-in, as the sign-in service writes it: the action and the actor's user id, name, e-mail and provider | P | system | system | membership | 30 days (08 §20.7) | private.job_retention_signin_log | the member's entries are deleted with the account (svc.delete_account, 08 §20.11); the rest go after 30 days | Core |
+| `created_at` | when the entry was written; an entry with none is deleted at the next run | X | system | system | membership | 30 days (08 §20.7) | private.job_retention_signin_log | the member's entries are deleted with the account (svc.delete_account, 08 §20.11); the rest go after 30 days | Core |
+| `ip_address` | the client address of the sign-in event | P | system | system | membership | 30 days (08 §20.7) | private.job_retention_signin_log | the member's entries are deleted with the account (svc.delete_account, 08 §20.11); the rest go after 30 days | Core |
 
 ## `private.audit_log`
 

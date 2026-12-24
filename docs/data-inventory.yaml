@@ -6061,7 +6061,7 @@ entries:
     legal_basis: membership
     retention: 30 days (08 §20.7)
     retention_job: private.job_retention_signin_log
-    on_account_deletion: kept until its 30 days pass
+    on_account_deletion: "the member's entries are deleted with the account (svc.delete_account, 08 §20.11); the rest go after 30 days"
     tag: Core
   - table: auth.audit_log_entries
     column: id
@@ -6072,18 +6072,18 @@ entries:
     legal_basis: membership
     retention: 30 days (08 §20.7)
     retention_job: private.job_retention_signin_log
-    on_account_deletion: kept until its 30 days pass
+    on_account_deletion: "the member's entries are deleted with the account (svc.delete_account, 08 §20.11); the rest go after 30 days"
     tag: Core
   - table: auth.audit_log_entries
     column: payload
-    purpose: "what happened at sign-in, as the sign-in service writes it: the action and the actor's user id, e-mail and provider"
+    purpose: "what happened at sign-in, as the sign-in service writes it: the action and the actor's user id, name, e-mail and provider"
     sensitivity: P
     source: system
     visible_to: [system]
     legal_basis: membership
     retention: 30 days (08 §20.7)
     retention_job: private.job_retention_signin_log
-    on_account_deletion: kept until its 30 days pass
+    on_account_deletion: "the member's entries are deleted with the account (svc.delete_account, 08 §20.11); the rest go after 30 days"
     tag: Core
   - table: auth.audit_log_entries
     column: created_at
@@ -6094,7 +6094,7 @@ entries:
     legal_basis: membership
     retention: 30 days (08 §20.7)
     retention_job: private.job_retention_signin_log
-    on_account_deletion: kept until its 30 days pass
+    on_account_deletion: "the member's entries are deleted with the account (svc.delete_account, 08 §20.11); the rest go after 30 days"
     tag: Core
   - table: auth.audit_log_entries
     column: ip_address
@@ -6105,5 +6105,5 @@ entries:
     legal_basis: membership
     retention: 30 days (08 §20.7)
     retention_job: private.job_retention_signin_log
-    on_account_deletion: kept until its 30 days pass
+    on_account_deletion: "the member's entries are deleted with the account (svc.delete_account, 08 §20.11); the rest go after 30 days"
     tag: Core

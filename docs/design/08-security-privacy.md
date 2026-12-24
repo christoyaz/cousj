@@ -1496,6 +1496,7 @@ Date of birth; national ID; driving-licence or insurance documents or numbers (a
 | `private.job_retention_audit` | `audit_log` rows older than 12 months (except money actions), after writing a checkpoint hash |
 | `private.job_purge_counters` | rate-limit counters 48 h after their window ends (amended Fri 13 Nov 2026, B11b cross-check); idempotency keys after 7 days |
 | `private.job_retention_exports` *(as built Tue 22 Dec 2026, B43 part 7; 02 §10.1)* | export files and rows (§20.10): a ready export is expired at `expires_at`, its file removed by the hourly Edge Function `export-sweep`, its row deleted 30 days after `expires_at`; `session_sso` rows of ended sessions |
+| `private.job_retention_signin_log` *(Thu 24 Dec 2026, B43)* | the sign-in service's log (`auth.audit_log_entries`: names, e-mails, addresses) after 30 days (§20.14; 01 §14.1) |
 
 Tests T-RET-01..10: back-dated fixtures, run the job with `p_now`, assert counts; a held item survives; a job run twice changes nothing more.
 
