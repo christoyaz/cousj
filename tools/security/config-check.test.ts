@@ -535,6 +535,7 @@ describe('compose auth: the values of settings the check knows', () => {
     'GOTRUE_JWT_AUD: service_role',
     'GOTRUE_SITE_URL: https://other.example.test',
     'GOTRUE_JWT_SECRET: a-literal-in-a-public-repository',
+    'GOTRUE_JWT_SECRET: ${SUPABASE_PUBLISHABLE_KEY}',
     "GOTRUE_JWT_KEYS: '[literal]'",
     "GOTRUE_HOOK_SEND_EMAIL_ENABLED: 'true'",
     'GOTRUE_HOOK_AFTER_USER_CREATED_URI: https://other.example.test/h',
@@ -546,7 +547,7 @@ describe('compose auth: the values of settings the check knows', () => {
     'GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated',
     'GOTRUE_JWT_AUD: authenticated',
     'GOTRUE_SITE_URL: ${SITE_URL}',
-    'GOTRUE_JWT_SECRET: ${JWT_SECRET}',
+    'GOTRUE_JWT_SECRET: ${SIGNING_SECRET:?set it}',
     'GOTRUE_JWT_KEYS: ${JWT_KEYS:-}',
   ])('accepts %s', (line) => {
     expect(withOverride(line)).toEqual([]);
