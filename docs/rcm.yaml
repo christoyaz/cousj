@@ -286,9 +286,13 @@ rows:
     source: brief
     text: '« un mécanisme de …/modération… » — moderation'
     status: in-progress
-    # open: the 24 Dec moderation review close-out (B40); console sign-in and moderation on a host (B16c, student)
+    # CI: pr-checks 51555161556 (2026-12-24, merge queue, cbcec2af): static, unit, db and integration jobs green
+    # open: one console sign-in and one moderation decision on staging (student, B16c)
     steps: [B40] # index §8 reporting line: the console's reports and moderation
     evidence:
+      - supabase/tests/database/82-moderation-scope.test.sql
+      - supabase/tests/database/83-access-checks.test.sql
+      - supabase/tests/database/83-staff-session.test.sql
       - supabase/tests/database/51-moderation-tables.test.sql
       - supabase/tests/database/52-admin-report-reads.test.sql
       - supabase/tests/database/55-sanctions.test.sql
@@ -457,11 +461,13 @@ rows:
   - id: S-03
     source: brief
     text: "« …et contrôle des droits d'accès selon les rôles. » — access rights controlled by role"
-    status: in-progress
+    status: done
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: the 24 Dec access reviews close-out (B10, B40)
+    # CI: pr-checks 51555161556 (2026-12-24, merge queue, cbcec2af): static, unit, db and integration jobs green
     steps: [B09, B10, B11] # index §8 S2: B09–B11 and every schema step
     evidence:
+      - supabase/tests/database/83-access-checks.test.sql
+      - supabase/tests/database/83-staff-session.test.sql
       - security/rls-matrix.yaml
       - security/rpc-matrix.yaml
       - security/matrix-coverage.ts
@@ -546,11 +552,12 @@ rows:
   - id: S-10
     source: brief
     text: '« …historique des échanges… » — chat history protected'
-    status: in-progress
+    status: done
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: the 24 Dec moderation review close-out (B40)
+    # CI: pr-checks 51555161556 (2026-12-24, merge queue, cbcec2af): static, unit, db and integration jobs green
     steps: [B35] # index §8 S5; 08 BR-05.4
     evidence:
+      - supabase/tests/database/82-moderation-scope.test.sql
       - supabase/tests/rls/public.conversations.test.sql
       - supabase/tests/rls/public.messages.test.sql
       - supabase/tests/database/37-chat-reads.test.sql
