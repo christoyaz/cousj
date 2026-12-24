@@ -77,11 +77,14 @@ test.describe('the second factor', () => {
     });
     // The auth endpoints the code box uses: the member's factors (one verified authenticator), a challenge and the
     // check of the code. The right code is the only one the stand-in accepts.
-    const cors = {
+    // The answer to the browser's pre-flight echoes the headers it asks for (a bare `*` does not cover
+    // Authorization), as the shared stand-in does.
+    const corsOf = (route: import('@playwright/test').Route) => ({
       'access-control-allow-origin': '*',
-      'access-control-allow-headers': '*',
+      'access-control-allow-headers':
+        route.request().headers()['access-control-request-headers'] ?? '*',
       'access-control-allow-methods': 'GET, POST, OPTIONS',
-    };
+    });
     const answer = async (
       route: import('@playwright/test').Route,
       status: number,
@@ -89,14 +92,14 @@ test.describe('the second factor', () => {
     ) => {
       await route.fulfill({
         status,
-        headers: cors,
+        headers: corsOf(route),
         contentType: 'application/json',
         body: JSON.stringify(body),
       });
     };
     await page.route('**/auth/v1/user', async (route) => {
       if (route.request().method() === 'OPTIONS')
-        return route.fulfill({ status: 204, headers: cors });
+        return route.fulfill({ status: 204, headers: corsOf(route) });
       return answer(route, 200, {
         id: STAFF.user_id,
         aud: 'authenticated',
@@ -116,7 +119,7 @@ test.describe('the second factor', () => {
     });
     await page.route(`**/auth/v1/factors/${FACTOR}/challenge`, async (route) => {
       if (route.request().method() === 'OPTIONS')
-        return route.fulfill({ status: 204, headers: cors });
+        return route.fulfill({ status: 204, headers: corsOf(route) });
       return answer(route, 200, {
         id: 'stand-in-challenge',
         type: 'totp',
@@ -126,7 +129,7 @@ test.describe('the second factor', () => {
     const codes: string[] = [];
     await page.route(`**/auth/v1/factors/${FACTOR}/verify`, async (route) => {
       if (route.request().method() === 'OPTIONS')
-        return route.fulfill({ status: 204, headers: cors });
+        return route.fulfill({ status: 204, headers: corsOf(route) });
       const code = (route.request().postDataJSON() as { code: string }).code;
       codes.push(code);
       if (code !== RIGHT) {
@@ -196,9 +199,15 @@ test.describe('a session that ends', () => {
     await openSignedIn(page, '/');
     await expect(page.getByRole('banner')).toBeVisible();
 
-    await page.clock.fastForward('13:30');
+    // Quiet for 12:50: no warning yet. Past 13:00 the warning shows and the page is still signed in at 14:40.
+    await page.clock.fastForward('12:50');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.clock.fastForward('00:20');
     await expect(page.getByRole('dialog')).toBeVisible();
-    await page.clock.fastForward('02:00');
+    await page.clock.fastForward('01:30');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page).not.toHaveURL(/\/login/u);
+    await page.clock.fastForward('01:00');
     await expect(page).toHaveURL(/\/login\?reason=idle$/u);
     await expect(page.getByRole('status')).toHaveText(en('console.login.reason.idle'));
     await expect(page.getByRole('banner')).toHaveCount(0);
