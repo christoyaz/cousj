@@ -48,10 +48,12 @@ begin
       perform private.invalid_input(p_key, 'max_length');
     end if;
   elsif p_key in ('map.tiles_url', 'map.glyphs_url', 'map.sprite_url') then
-    -- The self-hosted tiles are one PMTiles archive (04 §4.1): only map.tiles_url may also read pmtiles://https://.
+    -- The self-hosted tiles are one PMTiles archive (04 §4.1): only map.tiles_url may also read
+    -- pmtiles://https://<host>[:port]/<path>.pmtiles, with no user, query or fragment.
     if v_text <> '' and not (char_length(v_text) <= 2048
-        and v_text ~ case p_key when 'map.tiles_url' then '^(pmtiles://)?https://[^[:space:]]+$' else '^https://[^[:space:]]+$' end
-        and v_text <> 'pmtiles://https://') then
+        and (v_text ~ '^https://[^[:space:]]+$'
+          or (p_key = 'map.tiles_url' and v_text ~
+            '^pmtiles://https://[A-Za-z0-9-]+([.][A-Za-z0-9-]+)*(:[0-9]{1,5})?/([A-Za-z0-9._-]+/)*[A-Za-z0-9_-][A-Za-z0-9._-]*[.]pmtiles$'))) then
       perform private.invalid_input(p_key, 'https');
     end if;
   elsif p_key = 'eta.tod_factors' then

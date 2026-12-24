@@ -11,3 +11,4 @@
 | Date            | Step | What was done                                                                           |
 | --------------- | ---- | --------------------------------------------------------------------------------------- |
 | Wed 23 Dec 2026 | B45  | Cloud thread (Claude Sonnet): the tiles address rule, test first; bug found by another. |
+| Thu 24 Dec 2026 | B45  | Cloud thread (Claude Sonnet): the archive address now needs a host and a .pmtiles path. |
