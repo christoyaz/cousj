@@ -272,6 +272,7 @@ packages/
 ```
 Root Stack  (app/_layout.tsx: providers, boot gate, notification-response and link listeners)
 ├─ auth/callback ............................ always reachable (completes SSO, §6.1)
+├─ auth/goodbye ............................. always reachable (after a scheduled deletion the member is already signed out; M61, B43)
 ├─ (public) ................................. always reachable: legal/[doc] · help · emergency (X5, modal)
 ├─ [guard: signedOut]          (auth)/welcome   (refused: retired, S0-74)
 ├─ [guard: updateRequired]     update-required
@@ -302,6 +303,7 @@ Presentation: **card** = push, **modal** = full-screen modal, **sheet** = `prese
 |---|---|---|---|
 | `_layout.tsx` | M01 Boot gate | — | Core |
 | `auth/callback.tsx` | M03 Auth callback | card | Core |
+| `auth/goodbye.tsx` | M61 Goodbye (*added Thu 24 Dec 2026, B43:* the page after a scheduled deletion; unguarded because the member is already signed out) | card | Core |
 | `auth/signed-out.tsx` | — (*added Sat 28 Nov 2026, B08b:* the way back from the test server's logout page; redirects to M02) | — | Core |
 | `(auth)/welcome.tsx` | M02 Welcome & sign-in | card | Core |
 | `(auth)/refused.tsx` | M04 Sign-in refused | card | Core *Retired Sun 11 Oct 2026 (S0-74): not built; a refused account lands on M02 with the error box.* |
