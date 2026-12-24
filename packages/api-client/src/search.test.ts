@@ -7,9 +7,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   getMyRecentCampuses,
+  getSearchTimeWindow,
   SEARCH_FUNCTION_TIMEOUT_MS,
   searchTrips,
   type RecentCampusesClient,
+  type SearchTimeWindowClient,
   type SearchTripsClient,
   type SearchTripsQuery,
 } from '../index.ts';
@@ -58,7 +60,9 @@ function rpcClient(answer: Answer) {
       return answer();
     },
   });
-  const client: SearchTripsClient & RecentCampusesClient = { rpc: call };
+  const client: SearchTripsClient & RecentCampusesClient & SearchTimeWindowClient = {
+    rpc: call,
+  };
   return { client, calls };
 }
 
@@ -543,4 +547,27 @@ describe('getMyRecentCampuses', () => {
       error: unknownError,
     });
   });
+});
+
+// 04 §2.5: the window search_trips searched, in minutes each side of the asked time.
+describe('getSearchTimeWindow', () => {
+  it('calls get_search_time_window and gives the minutes', async () => {
+    const { client, calls } = rpcClient(ok(45));
+    expect(await getSearchTimeWindow(client, new AbortController().signal)).toEqual({
+      data: 45,
+      error: null,
+    });
+    expect(calls.map(({ name }) => name)).toEqual(['get_search_time_window']);
+  });
+
+  it.each([0, -30, 1.5, '30', null])(
+    'gives the unknown error on an answer of %j',
+    async (value) => {
+      const { client } = rpcClient(ok(value));
+      expect(await getSearchTimeWindow(client, new AbortController().signal)).toEqual({
+        data: null,
+        error: unknownError,
+      });
+    },
+  );
 });

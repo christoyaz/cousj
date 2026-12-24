@@ -131,6 +131,9 @@ describe('adminApplySanction', () => {
       ...(calls[0]?.args as object),
       p_user_message: 'Please keep it civil.',
     });
+
+    await adminApplySanction(client, { ...input, reasonCode: 'harassment' }, signal);
+    expect(calls[2]?.args).toEqual({ ...(calls[0]?.args as object), p_reason_code: 'harassment' });
   });
 });
 

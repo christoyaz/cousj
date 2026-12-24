@@ -6,13 +6,17 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { OVERRIDE, UPSTREAM } from '../checks/compose-guard.ts';
 import { read, repoRoot } from '../checks/lib/repo.ts';
 import {
+  composeAuthEnv,
   databaseFindings,
+  deployedAuthFindings,
   deployedSqlFiles,
   localAuthFindings,
   parseToml,
   shadowConfigFindings,
+  stagingPlainFindings,
   staticFindings,
 } from './config-check.ts';
 
@@ -88,8 +92,10 @@ describe('deployedSqlFiles', () => {
   });
 });
 
-// B16a part 5: the Supabase Auth rules of 08 §5.3 on supabase/config.toml, which local and CI run (keycloak
-// only). The launcher reads the committed file on every pull request.
+// B16a part 5: the Supabase Auth rules of 08 §5.3 for the profiles the repository holds. Local and CI run
+// supabase/config.toml (keycloak only); staging and production run the compose auth service (upstream's
+// compose with our override on top), whose host .env preflight.sh checks and whose live settings smoke.sh
+// reads after each deploy.
 const LOCAL_TOML = `
 [auth]
 enabled = true
@@ -246,6 +252,176 @@ describe('localAuthFindings: supabase/config.toml, the local and CI profile (08 
   });
 });
 
+const UPSTREAM_AUTH = `services:
+  auth:
+    image: supabase/gotrue
+    environment:
+      GOTRUE_DISABLE_SIGNUP: \${DISABLE_SIGNUP}
+      GOTRUE_URI_ALLOW_LIST: \${ADDITIONAL_REDIRECT_URLS}
+      GOTRUE_JWT_EXP: \${JWT_EXPIRY}
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: \${ENABLE_EMAIL_SIGNUP}
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: \${ENABLE_ANONYMOUS_USERS}
+      GOTRUE_MAILER_AUTOCONFIRM: \${ENABLE_EMAIL_AUTOCONFIRM}
+      GOTRUE_EXTERNAL_PHONE_ENABLED: \${ENABLE_PHONE_SIGNUP}
+      GOTRUE_SMS_AUTOCONFIRM: \${ENABLE_PHONE_AUTOCONFIRM}
+  rest:
+    image: postgrest/postgrest
+`;
+const OVERRIDE_AUTH = `services:
+  auth:
+    environment:
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: 'false'
+      GOTRUE_EXTERNAL_PHONE_ENABLED: 'false'
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false'
+      GOTRUE_MAILER_AUTOCONFIRM: 'false'
+      GOTRUE_SMS_AUTOCONFIRM: 'false'
+      GOTRUE_EXTERNAL_KEYCLOAK_ENABLED: \${KEYCLOAK_ENABLED:-false}
+      GOTRUE_EXTERNAL_AZURE_ENABLED: \${AZURE_ENABLED:-false}
+      GOTRUE_EXTERNAL_KEYCLOAK_URL: \${KEYCLOAK_ISSUER_URL:-}
+      GOTRUE_EXTERNAL_AZURE_URL: \${AZURE_TENANT_URL:-}
+      GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED: 'true'
+      GOTRUE_HOOK_BEFORE_USER_CREATED_URI: pg-functions://postgres/private/hook_before_user_created
+      GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED: 'true'
+      GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI: pg-functions://postgres/private/hook_custom_access_token
+      GOTRUE_SESSIONS_TIMEBOX: \${GOTRUE_SESSIONS_TIMEBOX:?}
+`;
+
+describe('composeAuthEnv: the auth service environment as Compose merges it', () => {
+  it('takes upstream, then the override key by key', () => {
+    const env = composeAuthEnv(UPSTREAM_AUTH, OVERRIDE_AUTH);
+    expect(env['GOTRUE_DISABLE_SIGNUP']).toBe('${DISABLE_SIGNUP}');
+    expect(env['GOTRUE_EXTERNAL_EMAIL_ENABLED']).toBe('false');
+    expect(env['GOTRUE_EXTERNAL_KEYCLOAK_ENABLED']).toBe('${KEYCLOAK_ENABLED:-false}');
+  });
+
+  it('reads the list form of environment too', () => {
+    const env = composeAuthEnv(
+      'services:\n  auth:\n    environment:\n      - GOTRUE_A=1\n      - GOTRUE_B\n',
+      'services: {}\n',
+    );
+    expect(env).toEqual({ GOTRUE_A: '1', GOTRUE_B: '' });
+  });
+});
+
+const OTHER =
+  'compose auth: no env_file, extends, command, entrypoint, volumes, configs, secrets (they give Auth settings this check does not see)';
+
+describe('deployedAuthFindings: the staging and production auth service (08 §5.1, §5.3)', () => {
+  // Compose also reads a tagged merge key, and a plain one in a YAML 1.1 file.
+  it.each([
+    ['', '!!merge <<: *more'],
+    ['%YAML 1.1\n---\n', '<<: *more'],
+  ])('refuses the merge key %j %s', (header, key) => {
+    const override = `${header}x-more: &more\n  env_file: /opt/cousj/.env\n${OVERRIDE_AUTH.replace(
+      /^( +)environment:/m,
+      `$1${key}\n$1environment:`,
+    )}`;
+    expect(deployedAuthFindings(composeAuthEnv(UPSTREAM_AUTH, override))).toContain(OTHER);
+  });
+
+  // Targeted check (low 4): a merge key or an alias on the service brings keys in unseen.
+  it('refuses a merge key on the auth service', () => {
+    const override = `x-more: &more\n  env_file: /opt/cousj/.env\n${OVERRIDE_AUTH.replace(
+      /^( +)environment:/m,
+      '$1<<: *more\n$1environment:',
+    )}`;
+    expect(deployedAuthFindings(composeAuthEnv(UPSTREAM_AUTH, override))).toEqual([OTHER]);
+  });
+
+  // Second review (low 3): both put variables on Auth that the environment map does not show.
+  it('refuses env_file and extends on the auth service', () => {
+    for (const extra of [
+      'env_file: /opt/cousj/.env',
+      'extends: { file: other.yml, service: auth }',
+    ]) {
+      const override = OVERRIDE_AUTH.replace(/^( +)environment:/m, `$1${extra}\n$1environment:`);
+      expect(deployedAuthFindings(composeAuthEnv(UPSTREAM_AUTH, override))).toEqual([OTHER]);
+    }
+  });
+
+  it('passes the override as built', () => {
+    expect(deployedAuthFindings(composeAuthEnv(UPSTREAM_AUTH, OVERRIDE_AUTH))).toEqual([]);
+  });
+
+  it('refuses sign-up switches left to the .env, another provider, linking, SAML and a missing hook', () => {
+    const env = {
+      ...composeAuthEnv(UPSTREAM_AUTH, OVERRIDE_AUTH),
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: '${ENABLE_EMAIL_SIGNUP}',
+      GOTRUE_SMS_AUTOCONFIRM: 'true',
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: '${GOOGLE_ENABLED}',
+      GOTRUE_EXTERNAL_GITHUB_ENABLED: 'false',
+      GOTRUE_SECURITY_MANUAL_LINKING_ENABLED: 'true',
+      GOTRUE_SAML_ENABLED: '${SAML_ENABLED}',
+      GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI:
+        'pg-functions://postgres/public/custom_access_token_hook',
+    };
+    delete (env as Record<string, string>)['GOTRUE_SESSIONS_TIMEBOX'];
+    expect(deployedAuthFindings(env)).toEqual([
+      "compose auth: GOTRUE_EXTERNAL_EMAIL_ENABLED must be 'false' in the override (SSO only, whatever the .env says)",
+      "compose auth: GOTRUE_SMS_AUTOCONFIRM must be 'false' in the override (SSO only, whatever the .env says)",
+      'compose auth: GOTRUE_EXTERNAL_GOOGLE_ENABLED must not be set (staging and production sign in with keycloak or azure only)',
+      "compose auth: GOTRUE_SECURITY_MANUAL_LINKING_ENABLED must be absent or 'false' (one identity per member)",
+      "compose auth: GOTRUE_SAML_ENABLED must be absent or 'false' (SSO through the OIDC provider only)",
+      'compose auth: GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN must be on with pg-functions://postgres/private/hook_custom_access_token',
+      'compose auth: GOTRUE_SESSIONS_TIMEBOX must be set (the 30-day re-SSO)',
+    ]);
+  });
+
+  // Review round 1 (low 4): a merge key, an alias or a Compose tag in the environment is refused, not guessed.
+  it('refuses an auth environment it cannot merge plainly', () => {
+    const env = composeAuthEnv(
+      UPSTREAM_AUTH,
+      OVERRIDE_AUTH.replace('    environment:\n', '    environment: !override\n'),
+    );
+    expect(deployedAuthFindings(env)).toContain(
+      'compose auth: the environment must be a plain map (no !override, !reset, alias or merge key)',
+    );
+    const merged = composeAuthEnv(
+      UPSTREAM_AUTH,
+      OVERRIDE_AUTH.replace("      GOTRUE_SMS_AUTOCONFIRM: 'false'\n", '      <<: *defaults\n'),
+    );
+    expect(deployedAuthFindings(merged)).toContain(
+      'compose auth: the environment must be a plain map (no !override, !reset, alias or merge key)',
+    );
+  });
+
+  // Security review (low 3): a tag on one value (`!reset 'false'` drops the key in Compose) is refused too.
+  it('refuses a tagged value in the auth environment', () => {
+    const env = composeAuthEnv(
+      UPSTREAM_AUTH,
+      OVERRIDE_AUTH.replace(
+        "GOTRUE_EXTERNAL_EMAIL_ENABLED: 'false'",
+        "GOTRUE_EXTERNAL_EMAIL_ENABLED: !reset 'false'",
+      ),
+    );
+    expect(deployedAuthFindings(env)).toContain(
+      'compose auth: the environment must be a plain map (no !override, !reset, alias or merge key)',
+    );
+  });
+
+  // Security review (note): the auth service reads the .env names preflight.sh checks, not other values.
+  it('refuses an auth service cut off from the .env values', () => {
+    const env = {
+      ...composeAuthEnv(UPSTREAM_AUTH, OVERRIDE_AUTH),
+      GOTRUE_URI_ALLOW_LIST: 'cousj-staging://**',
+      GOTRUE_JWT_EXP: '86400',
+      GOTRUE_EXTERNAL_AZURE_ENABLED: '${AZURE_ENABLED:-true}',
+      GOTRUE_EXTERNAL_KEYCLOAK_ENABLED: 'true',
+    };
+    expect(deployedAuthFindings(env)).toEqual([
+      'compose auth: GOTRUE_EXTERNAL_KEYCLOAK_ENABLED must come from ${KEYCLOAK_ENABLED} (the .env holds the value)',
+      'compose auth: GOTRUE_EXTERNAL_AZURE_ENABLED must come from ${AZURE_ENABLED} (the .env holds the value)',
+      'compose auth: GOTRUE_URI_ALLOW_LIST must come from ${ADDITIONAL_REDIRECT_URLS} (the .env holds the value)',
+      'compose auth: GOTRUE_JWT_EXP must come from ${JWT_EXPIRY} (the .env holds the value)',
+    ]);
+  });
+
+  it('passes the committed compose files', () => {
+    expect(deployedAuthFindings(composeAuthEnv(read(UPSTREAM), read(OVERRIDE)))).toEqual([]);
+  });
+});
+
+// Review round 1: other keys and other forms that turn a way in on, or move where Auth looks, and passed.
 describe('config.toml: the newer keys and forms the CLI also reads', () => {
   const found = (from: string, to: string): string[] => {
     expect(LOCAL_TOML).toContain(from);
@@ -278,6 +454,35 @@ describe('config.toml: the newer keys and forms the CLI also reads', () => {
     (value) => {
       const line = LOCAL_TOML.split('\n').find((l) => l.startsWith('additional_redirect_urls'));
       expect(found(line ?? '-', `additional_redirect_urls = ${value}`)).not.toEqual([]);
+    },
+  );
+});
+
+describe('compose auth: nothing the check has not judged', () => {
+  const committed = (): Record<string, string> => composeAuthEnv(read(UPSTREAM), read(OVERRIDE));
+
+  it.each([
+    ['GOTRUE_EXTERNAL_ALLOWED_ID_TOKEN_ISSUERS', 'https://evil.test'],
+    ['GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED', 'false'],
+    ['GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL', '99999'],
+  ])('refuses the setting %s, which it does not know', (name, value) => {
+    expect(deployedAuthFindings({ ...committed(), [name]: value }).join('\n')).toContain(name);
+  });
+
+  it.each([
+    ['GOTRUE_EXTERNAL_KEYCLOAK_URL', 'https://evil.test/realms/x'],
+    ['GOTRUE_EXTERNAL_AZURE_URL', 'https://login.microsoftonline.com/common'],
+    ['GOTRUE_JWT_ADMIN_ROLES', 'authenticated'],
+    ['GOTRUE_SESSIONS_TIMEBOX', '${GOTRUE_SESSIONS_TIMEBOX:+87600h}'],
+  ])('refuses another value of %s', (name, value) => {
+    expect(deployedAuthFindings({ ...committed(), [name]: value }).join('\n')).toContain(name);
+  });
+
+  it.each(['command', 'entrypoint', 'volumes', 'configs', 'secrets'])(
+    'refuses %s on the auth service, which could give Auth a settings file',
+    (key) => {
+      const override = OVERRIDE_AUTH.replace(/^( +)environment:/m, `$1${key}: [x]\n$1environment:`);
+      expect(deployedAuthFindings(composeAuthEnv(UPSTREAM_AUTH, override))).not.toEqual([]);
     },
   );
 });
@@ -315,6 +520,75 @@ describe('config.toml: what else the CLI would read', () => {
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
+    },
+  );
+});
+
+describe('compose auth: the values of settings the check knows', () => {
+  const withOverride = (line: string): string[] => {
+    const override = OVERRIDE_AUTH.replace(/^( +)environment:\n/m, `$1environment:\n$1  ${line}\n`);
+    return deployedAuthFindings(composeAuthEnv(UPSTREAM_AUTH, override));
+  };
+
+  it.each([
+    'GOTRUE_JWT_DEFAULT_GROUP_NAME: service_role',
+    'GOTRUE_JWT_AUD: service_role',
+    'GOTRUE_SITE_URL: https://other.example.test',
+    'GOTRUE_JWT_SECRET: a-literal-in-a-public-repository',
+    'GOTRUE_JWT_SECRET: ${SUPABASE_PUBLISHABLE_KEY}',
+    "GOTRUE_JWT_KEYS: '[literal]'",
+    "GOTRUE_HOOK_SEND_EMAIL_ENABLED: 'true'",
+    'GOTRUE_HOOK_AFTER_USER_CREATED_URI: https://other.example.test/h',
+  ])('refuses %s', (line) => {
+    expect(withOverride(line)).toEqual([expect.stringContaining(line.split(':')[0] ?? '')]);
+  });
+
+  it.each([
+    'GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated',
+    'GOTRUE_JWT_AUD: authenticated',
+    'GOTRUE_SITE_URL: ${SITE_URL}',
+    'GOTRUE_JWT_SECRET: ${SIGNING_SECRET:?set it}',
+    'GOTRUE_JWT_KEYS: ${JWT_KEYS:-}',
+    'GOTRUE_LOG_LEVEL: error',
+  ])('accepts %s', (line) => {
+    expect(withOverride(line)).toEqual([]);
+  });
+});
+
+describe('staging.plain.env: the auth values committed for staging', () => {
+  const committed = (): string => read('infra/compose/staging.plain.env');
+
+  it('passes the committed file', () => {
+    expect(stagingPlainFindings(committed())).toEqual([]);
+  });
+
+  it.each([
+    ['ADDITIONAL_REDIRECT_URLS', 'cousj-staging://**'],
+    [
+      'ADDITIONAL_REDIRECT_URLS',
+      'https://console.example.test/auth/callback,https://*.example.test/x',
+    ],
+    ['ADDITIONAL_REDIRECT_URLS', 'http://console.example.test/auth/callback'],
+    ['SITE_URL', 'https://*.example.test'],
+    ['SITE_URL', 'http://www.example.test'],
+    ['SITE_URL', 'https://www.example.test'],
+    ['ADDITIONAL_REDIRECT_URLS', 'https://console.example.test/auth/callback'],
+    ['ADDITIONAL_REDIRECT_URLS', 'cousj://auth/callback'],
+    ['JWT_EXPIRY', '604800'],
+    ['GOTRUE_SESSIONS_TIMEBOX', '87600h'],
+  ])('refuses %s=%s', (name, value) => {
+    const line = new RegExp(`^${name}=.*$`, 'm');
+    expect(committed()).toMatch(line);
+    expect(stagingPlainFindings(committed().replace(line, `${name}=${value}`))).toEqual([
+      expect.stringContaining(name),
+    ]);
+  });
+
+  it.each(['ADDITIONAL_REDIRECT_URLS', 'SITE_URL', 'JWT_EXPIRY', 'GOTRUE_SESSIONS_TIMEBOX'])(
+    'refuses a file without %s',
+    (name) => {
+      const without = committed().replace(new RegExp(`^${name}=.*$`, 'm'), '');
+      expect(stagingPlainFindings(without)).toEqual([expect.stringContaining(name)]);
     },
   );
 });
