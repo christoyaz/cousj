@@ -142,25 +142,31 @@ export function completeCallback(auth: Auth, url: unknown): Promise<SignInResult
   return attempt;
 }
 
-/** The page's side of 05 §9.1's limit; lib/exchange-limit.ts aborts the request, so no late answer signs in. */
-
-/** The exchange, or `timeout` when it has not answered in time: the page is never busy for good. */
+/**
+ * The exchange, or `timeout` when it has not answered in time: the page is never busy for good. Once it has
+ * given up, no exchange starts, and lib/exchange-limit.ts aborts one already out, so no late answer signs in.
+ */
 async function exchangeWithinLimit(auth: Auth, code: string): Promise<SignInResult> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const page = new AbortController();
   const limit = new Promise<SignInResult>((resolve) => {
-    timer = setTimeout(() => resolve(failed('timeout')), EXCHANGE_TIMEOUT_MS);
+    timer = setTimeout(() => {
+      page.abort();
+      resolve(failed('timeout'));
+    }, EXCHANGE_TIMEOUT_MS);
   });
   try {
-    return await Promise.race([exchangeOnce(auth, code), limit]);
+    return await Promise.race([exchangeOnce(auth, code, page.signal), limit]);
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function exchangeOnce(auth: Auth, code: string): Promise<SignInResult> {
+async function exchangeOnce(auth: Auth, code: string, page: AbortSignal): Promise<SignInResult> {
   try {
     // A session already made for this attempt: a second exchange of the used code would only fail.
     if ((await auth.getSession()).data.session !== null) return { kind: 'signedIn' };
+    if (page.aborted) return failed('timeout');
     await exchangeCode(auth, code);
     return { kind: 'signedIn' };
   } catch (error) {
