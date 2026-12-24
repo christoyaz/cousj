@@ -3,7 +3,7 @@
 // `visible` would turn it into the whole-trip sheet for the length of the slide-out).
 import type { DriverTrip } from '@cousj/api-client';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { DriverTripPage } from '../screens/DriverTripPage';
 
@@ -103,7 +103,9 @@ describe('DriverTripPage sheets', () => {
       />,
     );
     // The test window is 320 x 640 with no insets; the round Back is 48 dp high, so the sheet may not pass 640 - 48.
-    const style = StyleSheet.flatten(screen.getByTestId('trip.driver.page.sheet').props.style);
+    const style = StyleSheet.flatten(
+      screen.getByTestId('trip.driver.page.sheet').props.style as ViewStyle,
+    );
     expect(style.maxHeight).toBeLessThanOrEqual(640 - 48);
     expect(style.maxHeight).toBeGreaterThan(300);
   });

@@ -9,6 +9,7 @@ import type { DriverTrip } from '@cousj/api-client';
 import { useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { errorText, type ErrorText } from '../../../lib/errors';
 import { driverTripMap, TripRouteMap } from '../../../map';
@@ -25,6 +26,8 @@ import { opensTripDay } from '../../home/trip-day-entry';
 import { useNow } from '../useNow';
 
 const REF = 'M31';
+/** The round Back button's height (the 48 dp touch target). */
+const BACK_SIZE = 48;
 /** The refusal that means the terms shown are no longer the server's (cancel_trip, B36 part 1). */
 const TERMS_CHANGED = 'late_fee_not_acknowledged';
 
@@ -41,6 +44,10 @@ export interface DriverTripPageProps {
 export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: DriverTripPageProps) {
   const router = useRouter();
   const theme = useAppTheme();
+  const { top } = useSafeAreaInsets();
+  const { height: windowHeight } = useSafeAreaFrame();
+  // The sheet may not grow under the status bar and the round Back (48 dp) that floats over the page's top corner.
+  const maxHeight = windowHeight - top - theme.space['2'] - BACK_SIZE - theme.space['2'];
   const { t } = useTranslation();
   const [cancelling, setCancelling] = useState(false);
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
@@ -112,7 +119,8 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
       <View
-        style={{ flexShrink: 1 }}
+        testID="trip.driver.page.sheet"
+        style={{ flexShrink: 1, maxHeight }}
         onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}
       >
         <DriverTripSheet
