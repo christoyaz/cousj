@@ -8,8 +8,8 @@ create temp table seeded as select * from public.faculties;
 select plan(4);
 set local search_path = "$user", public, extensions;
 
-select is((select count(*) from seeded), 33::bigint, 'the migrations alone give the 33 faculties and services');
-select is((select count(*) from seeded as s where s.active), 33::bigint, 'all open');
+select is((select count(*) from seeded), 39::bigint, 'the migrations alone give the 39 faculties and services');
+select is((select count(*) from seeded as s where s.active), 39::bigint, 'all open');
 
 insert into public.faculties select * from seeded;
 create function pg_temp.result_as(p_code text, p_sql text) returns jsonb

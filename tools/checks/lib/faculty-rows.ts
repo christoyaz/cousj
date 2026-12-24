@@ -33,11 +33,3 @@ export function hostedCodes(text: string): string[] {
     )
     .filter((item) => /^[A-Z][A-Za-z]{1,15}$/.test(item) && /[A-Z].*[A-Z]/.test(item));
 }
-
-/** The first campus, in the file's order, that lists the code. */
-export function firstHost(
-  campuses: readonly { code: string; faculties_hosted: string }[],
-  code: string,
-): string | undefined {
-  return campuses.find((c) => hostedCodes(c.faculties_hosted).includes(code))?.code;
-}

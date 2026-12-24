@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { facultyRows, firstHost, hostedCodes } from './lib/faculty-rows.ts';
+import { facultyRows, hostedCodes } from './lib/faculty-rows.ts';
 import { repoRoot } from './lib/repo.ts';
 
 const source = JSON.parse(readFileSync(join(repoRoot, 'docs/design/campuses.json'), 'utf8')) as {
@@ -15,11 +15,13 @@ const MIGRATION = 'supabase/migrations/20261223080000_b23_faculty_rows.sql';
 const sql = readFileSync(join(repoRoot, MIGRATION), 'utf8');
 const seed = facultyRows(sql);
 
+const upper = (codes: string[]): string[] => codes.map((code) => code.toUpperCase());
+
 describe('the faculty seed (02 §6.1.9, §14.1)', () => {
   it('seeds the faculties, schools, institutes and PSG services, each code once, in order', () => {
     // Every row the statement lists was read.
     expect(seed).toHaveLength(sql.split('\n').filter((line) => line.startsWith("  ('")).length);
-    expect(seed).toHaveLength(33);
+    expect(seed).toHaveLength(39);
     const kinds = new Set(seed.map((f) => f.kind));
     expect([...kinds].sort()).toEqual(['faculty', 'institute', 'school', 'service']);
     expect(new Set(seed.map((f) => f.code)).size).toBe(seed.length);
@@ -40,10 +42,26 @@ describe('the faculty seed (02 §6.1.9, §14.1)', () => {
       expect(f.campus, code).not.toBeNull();
       expect(source.campuses.map((c) => c.code)).toContain(f.campus);
       const campus = source.campuses.find((c) => c.code === f.campus);
-      expect(hostedCodes(campus?.faculties_hosted ?? '')).toContain(code);
-      expect(f.campus).toBe(firstHost(source.campuses, code));
+      expect(upper(hostedCodes(campus?.faculties_hosted ?? ''))).toContain(code);
+      expect(f.campus).toBe(
+        source.campuses.find((c) => upper(hostedCodes(c.faculties_hosted)).includes(code))?.code,
+      );
     },
   );
+
+  it('holds every teaching unit campuses.json lists, so nobody has to choose a wrong one', () => {
+    const listed = source.campuses.flatMap((c) => hostedCodes(c.faculties_hosted));
+    const codes = new Set(seed.map((f) => f.code));
+    // SHS is the doctoral school and CINIA a centre, not teaching units; USJ is the sports centre's name.
+    const units = listed.filter((code) => !['SHS', 'CINIA', 'USJ'].includes(code));
+    expect(units.filter((code) => !codes.has(code.toUpperCase()))).toEqual([]);
+  });
+
+  it('names INCI as the catalogue does (campuses.md: télécommunications et informatique)', () => {
+    expect(seed.find((f) => f.code === 'INCI')?.name).toBe(
+      'National Institute of Telecommunications and Computer Science',
+    );
+  });
 
   it('a PSG service names no campus', () => {
     const services = seed.filter((f) => f.kind === 'service');
