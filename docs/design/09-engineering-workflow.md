@@ -1095,6 +1095,10 @@ workflows:
       - apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app
 ```
 
+*As built (Thu 24 Dec 2026, B06): the signed-in suite (`ios-signed-in`: sign in, map, search, a trip page) is a second workflow, `ios-sim-signed-in`. Both workflows take the group `ios_lane`. It builds the staging app, not the e2e one, because staging allows that app's sign-in callback. Its first step stops the run, naming what is missing, while a variable is unset or wrong, `infra/compose/staging.plain.env` in the built branch does not allow the staging app's callback, or the server's health check fails (`tools/ci/ios-lane-env.ts`).*
+
+*As built (Thu 24 Dec 2026, B06): the rest of DS-12 is two more suites of the signed-in workflow, `ios-ds12-actions` (arrival on both sides, publish, search, chat) and `ios-ds12-sizes` (large text and the pin on iPhone 17, the core on the small device); the runner calls one flow at a time, each with its persona. On iPhone, publish and search go from the campus at the time the wheels show (`publish/ios-from-campus.yaml`, `find/ios-from-campus.yaml`).*
+
 `tools/ci/ios-sim-run.ts` boots iPhone 17 on iOS 26.5 and the small device (05 §17: iPhone SE 3rd generation created with `xcrun simctl create`, else iPhone 16e at the largest text size), installs the `.app`, records with `xcrun simctl io booted recordVideo`, runs the Maestro suite (CLI pinned, checksum-verified), injects the labelled simulated pushes with `xcrun simctl push` (without an Apple team the videos say "iOS Simulator – simulated notification", research 09 §5), and names every file with the commit SHA; the About screen footer shows the same SHA on camera. (The workspace and scheme names follow the display name that `expo prebuild` produces for the e2e profile [I, confirmed in B06].)
 
 - **Trigger:** `ios-sim.yml` calls the Codemagic builds API with the branch and workflow id, using `CODEMAGIC_API_TOKEN` (a repository secret the student creates) [I: the endpoint and payload are confirmed in B06]. Codemagic reports the build status on the commit [I].
@@ -1199,7 +1203,7 @@ The host and service secrets are 01 §6.3's inventory. CI holds only these:
 | `OPS_HEALTH_TOKEN` (same value) | environment `staging-probe` | `uptime-probe` (01 §14.4; amended Thu 17 Dec 2026, B17) |
 | `STAGING_SECRET_KEY` | environment `staging-e2e` | the ZAP API scan's OpenAPI fetch (08 §18.1) |
 | `CODEMAGIC_API_TOKEN`, `CODEMAGIC_APP_ID` (variable) | repository (*amended Wed 11 Nov 2026, B06: the token only in the environment `ios-lane`, never a repository secret, no reviewer, every branch, which the `trigger` job reads, 08 P1.8; the variable stays repository-wide*) | `ios-sim.yml` |
-| `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_IDP_END_SESSION_URL` (optional; none is secret) | the Codemagic app's variable group `ios_lane` (added Thu 24 Dec 2026, B06) | `codemagic.yaml` |
+| `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_IDP_END_SESSION_URL` (optional; none of these three is secret), and for the signed-in run `MAESTRO_PERSONA_PASSWORD` (a member persona) | the Codemagic app's variable group `ios_lane` (added Thu 24 Dec 2026, B06) | `codemagic.yaml` |
 | `EXPO_TOKEN` | environment `eas-build` (*amended Thu 24 Dec 2026*) | `eas-android-build.yml` (and `ios-fallback.yml` if written) |
 | `ANDROID_UPLOAD_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | environment `release` | `release.yml` |
 

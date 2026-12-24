@@ -1521,6 +1521,7 @@ export type Database = {
           status: Database['public']['Enums']['ride_request_status'];
           trip_id: string;
           updated_at: string;
+          weekly_weekday: number | null;
         };
         ComputedFields: never;
         Insert: {
@@ -1548,6 +1549,7 @@ export type Database = {
           status?: Database['public']['Enums']['ride_request_status'];
           trip_id: string;
           updated_at?: string;
+          weekly_weekday?: number | null;
         };
         Update: {
           booking_id?: string | null;
@@ -1574,6 +1576,7 @@ export type Database = {
           status?: Database['public']['Enums']['ride_request_status'];
           trip_id?: string;
           updated_at?: string;
+          weekly_weekday?: number | null;
         };
         Relationships: [
           {

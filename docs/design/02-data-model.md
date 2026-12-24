@@ -996,6 +996,7 @@ create policy passenger_requests_select on public.passenger_requests for select 
 | `closed_reason` | text | yes | null | e.g. `sibling_accepted`, `pin_matched`, `stale_invite`, `trip_cancelled`, `blocked`, `party_inactive` |
 | `expires_at` | timestamptz | no | — | `least(trips.departure_at − 15 min, created_at + 12 h)` (APP-CONCEPT; 03 DL-11); recomputed on a trip edit |
 | `invite_quote_id`, `latest_quote_id` | uuid | yes | null | no FK (quotes are purged daily) |
+| `weekly_weekday` | smallint | yes | null | *(as built Thu 24 Dec 2026, B37 part 2, round 2)* ISO weekday 1..7 of the occurrence's Beirut date when a `weekly` request was made; set only with `scope = 'weekly'` (CHECK); the accept refuses a weekly request whose occurrence has since moved to another day |
 | `detour_m`, `detour_s` | integer | yes | null | from the latest quote (shown to the driver) |
 | `pickup_eta_at`, `campus_eta_at` | timestamptz | yes | null | |
 | `breaks_promise` | boolean | no | false | |

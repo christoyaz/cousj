@@ -39,8 +39,9 @@ export function CancelledSeatPage({ seat }: { seat: CancelledSeat }) {
     seat.direction === 'to_campus'
       ? t('trip.cancelledSeat.to', line)
       : t('trip.cancelledSeat.from', line);
+  // No flex: the trip page centres it, under its offline strip.
   return (
-    <View style={{ flex: 1, justifyContent: 'center', backgroundColor: theme.colors.surface }}>
+    <View style={{ backgroundColor: theme.colors.surface }}>
       <EmptyState
         icon="status.info"
         text={`${status}\n${trip}`}

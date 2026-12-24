@@ -4,10 +4,11 @@
 # screen and names every file with the commit SHA. Never started by a push: ios-sim.yml starts it through the
 # Codemagic builds API (tools/ci/codemagic-trigger.ts), or the student starts it by hand. 250 free macOS M2
 # minutes a month on the student's personal account (09 §5.10; Codemagic's pricing page, 500 when read on 21 Sep
-# 2026). The app's public build-time values come from the variable group `ios_lane` (09 §5.5), which the student
-# creates in the Codemagic app and which must exist before any run: Codemagic refuses a workflow that names a
-# missing group. EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY are needed,
-# EXPO_PUBLIC_IDP_END_SESSION_URL is optional. None is a secret, and none is written here.
+# 2026). Two workflows, both on the variable group `ios_lane` (09 §5.5), which the student creates in the Codemagic
+# app and which must exist before any run: Codemagic refuses a workflow that names a missing group.
+# EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY are needed, EXPO_PUBLIC_IDP_END_SESSION_URL
+# is optional. None of these three is a secret, and none is written here. The About run builds the e2e profile and
+# needs no sign-in; the signed-in run builds the staging app and signs ad hoc.
 workflows:
   ios-sim-lane:
     name: iOS simulator lane
@@ -21,20 +22,22 @@ workflows:
       vars:
         APP_ENV: e2e
         SUITE: ios-evidence
-    cache:
+    cache: &ios_cache
       cache_paths:
         - $HOME/Library/Caches/CocoaPods
         - $CM_BUILD_DIR/apps/mobile/ios/Pods
         - $HOME/Library/pnpm/store
         - $HOME/.cache/cousj-tools
-    triggering:
+    triggering: &ios_never
       events: []
     scripts:
-      - name: Assert Xcode 26.6 (ADR 0003)
+      - &assert_xcode
+        name: Assert Xcode 26.6 (ADR 0003)
         script: node tools/ci/ios-sim-run.ts --check-xcode 26.6
       # The app refuses to start on a missing or wrong value (lib/env.ts), which would show only after the
       # whole build. These are its rules again. No value is printed; a secret key is never built into the app.
-      - name: Check the values of the ios_lane group
+      - &check_values
+        name: Check the values of the ios_lane group
         script: |
           : "${EXPO_PUBLIC_SUPABASE_URL:?not set: add it to the variable group ios_lane in Codemagic}"
           : "${EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?not set: add it to the variable group ios_lane in Codemagic}"
@@ -59,14 +62,16 @@ workflows:
           esac
       # With a server that refuses or does not answer, the app shows "We can't reach CoUSJ" and the first flow
       # fails after the whole build: asked here first (the question infra/scripts/smoke.sh asks).
-      - name: Check that staging answers with these values
+      - &check_staging
+        name: Check that staging answers with these values
         script: |
           curl -fs --max-time 20 -o /dev/null -X POST "$EXPO_PUBLIC_SUPABASE_URL/rest/v1/rpc/get_public_config" \
             -H "apikey: $EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" -H 'content-type: application/json' -d '{}' || {
             echo "ios_lane: the server did not answer with these values. Check both in the variable group ios_lane, and that staging is up." >&2
             exit 1
           }
-      - name: Install
+      - &install
+        name: Install
         script: corepack enable && pnpm install --frozen-lockfile
       - name: Prebuild the e2e profile
         script: GIT_COMMIT="$CM_COMMIT" node tools/expo.ts e2e prebuild -p ios --clean
@@ -87,4 +92,55 @@ workflows:
       - out/ios/*.png
       - out/ios/*.json
       - out/junit-*.xml
+      - apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app
+  # The signed-in suite (DS-12): sign in, map, search and a trip page against staging, so it takes the secure group
+  # `ios_lane` (EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY, and MAESTRO_PERSONA_PASSWORD of a
+  # member persona, never a staff one). It sets none of them here. A workflow of its own, for the staging profile and
+  # the ad hoc signing; codemagic-trigger.ts picks it for the suite `ios-signed-in`. Before a run: reset the demo data.
+  # The suites `ios-ds12-actions` and `ios-ds12-sizes` (the rest of DS-12) use it too: tools/ci/ios-sim-run.ts RUNS
+  # names their simulators and flows. `ios-ds12-actions` films the arrival on the seed's trip of today, so reset the
+  # demo data about 20 minutes after starting it, not before. Not run yet.
+  ios-sim-signed-in:
+    name: iOS simulator lane, signed in
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      groups: [ios_lane]
+      xcode: 26.6
+      node: 24
+      vars:
+        APP_ENV: staging
+        SUITE: ios-signed-in
+    cache: *ios_cache
+    triggering: *ios_never
+    scripts:
+      - name: Check the ios_lane variables
+        script: node tools/ci/ios-lane-env.ts
+      - *assert_xcode
+      - *check_values
+      - *check_staging
+      - *install
+      # The staging app (app.cousj.staging, cousj-staging://): staging allows its sign-in callback already.
+      - name: Prebuild the staging profile
+        script: GIT_COMMIT="$CM_COMMIT" node tools/expo.ts staging prebuild -p ios --clean
+      # Signed ad hoc (no Apple account): the Keychain, which holds the sign-in's key, refuses an unsigned app.
+      - name: Build for the simulator
+        script: |
+          cd apps/mobile/ios
+          GIT_COMMIT="$CM_COMMIT" xcodebuild -workspace CoUSJStaging.xcworkspace -scheme CoUSJStaging -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES
+      # One simulator until a first green run: the small one doubles the test minutes.
+      - name: Privacy manifest, boot, install, test, record
+        script: >-
+          node tools/ci/ios-sim-run.ts --app apps/mobile/ios/build/Build/Products/Release-iphonesimulator
+          --suite "$SUITE" --variant staging --devices "iPhone 17" --record --junit out/junit.xml
+    # With the screenshots the flows take, for a person to read. Only the pictures: Maestro's logs beside them may
+    # hold the typed password.
+    artifacts:
+      - out/ios/*.mp4
+      - out/ios/*.png
+      - out/ios/*.json
+      - out/junit-*.xml
+      - out/ios/debug/**/*.png
       - apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app

@@ -506,6 +506,7 @@ erDiagram
     bool breaks_promise
     uuid passenger_request_id FK "nullable"
     uuid invite_quote_id "nullable"
+    int2 weekly_weekday "nullable"
   }
   public_series_bookings {
     uuid id PK
