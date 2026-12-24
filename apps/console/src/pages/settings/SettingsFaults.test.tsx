@@ -1,6 +1,6 @@
 // The settings pages under failed re-reads and another admin's saves (console deep check of 24 Dec 2026, rows 7, 9,
 // 10, 11 and 28; design 06 §8.2, §11).
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createQueryClient } from '../../api/query-client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { consoleI18n } from '../../i18n';
@@ -114,7 +114,8 @@ describe('settings, part of an open review is overtaken', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     const told = screen.getByRole('alert');
     expect(told.textContent).toBe(t('console.settings.conflict', { key: KEY }));
-    expect(document.activeElement).not.toBe(document.body);
+    // The focus moves a tick after the line appears (takeLostFocus), so it is waited for, not read at once.
+    await waitFor(() => expect(document.activeElement).toBe(told));
   });
 
   it('says nothing about a key typed and then put back', async () => {
@@ -219,8 +220,7 @@ describe('settings, after a save', () => {
     giveReason();
     confirmSave();
     const line = await screen.findByText(t('console.settings.saved'));
-    await pause();
-    expect(document.activeElement).toBe(line);
+    await waitFor(() => expect(document.activeElement).toBe(line));
   });
 });
 
