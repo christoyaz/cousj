@@ -26,7 +26,7 @@ begin
     -- Review round 1 (Opus): the drivers' advisory locks are taken in ascending driver id (03 §1.8), as
     -- accept_ride_request takes its two, so the job and an accept never wait on each other in a cycle.
     order by s.driver_id, s.id
-    for update skip locked
+    for no key update skip locked
   loop
     begin
       if v_series.status = 'paused' then
