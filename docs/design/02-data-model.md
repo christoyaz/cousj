@@ -848,7 +848,7 @@ create policy trip_series_select on public.trip_series for select to authenticat
 create policy trips_select on public.trips for select to authenticated using (
   driver_id = (select auth.uid()) or private.rls_trip_linked(id));
 ```
-- **Grants:** `select` on every column **except** `cap_total_minor` and `energy_cost_lbp` (the hidden ceiling and its input; admins read them through `admin_preview_seat_share`). *Amended Thu 24 Dec 2026 (decisions log): nor `cancel_reason_code`; members get a cancel's reason from the list RPCs, which word it for the reader.*
+- **Grants:** `select` on every column **except** `cap_total_minor` and `energy_cost_lbp` (the hidden ceiling and its input; admins read them through `admin_preview_seat_share`). *Amended Thu 24 Dec 2026 (decisions log): nor `cancel_reason_code`; a driver gets their own trip's reason from `list_my_trips`, and a rider the booking's.*
 - *As built Tue 1 Dec 2026 (B33 part 2b review round 1; decisions log): interim, fail closed; waits for the student (doc item 19 (f)):* `route_line` is not granted either, since after an accept it runs through every rider's exact pickup (08 V-4, V-9); the driver reads it through `get_trip`, a requester gets none.
 - **Retention:** `home_pin` and `route_line` nulled 30 days after the trip ends (labels and distances kept for statistics); after 12 months `driver_id` is set null (pseudonymised) and the row stays for Impact USJ.
 - **Inventory:** the offer, matching, history, Impact USJ · **L** (home-side pin, route) + **M** (the driver) · the car and its requesters; strangers through the capped search · membership.
