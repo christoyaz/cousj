@@ -140,6 +140,21 @@ describe('RequestSeatSheet on a weekly trip (05 M27, S0-90; B37)', () => {
     expect(onSubmit).toHaveBeenLastCalledWith({ note: '', weekly: true });
   });
 
+  it('starts on when the search asked for every week', async () => {
+    const onSubmit = jest.fn();
+    await renderWithI18n(sheet({ onSubmit, weeklyOn: 'Monday', weeklyPreset: true }));
+    expect(everyMonday()).toBeChecked();
+    await fireEvent.press(submit());
+    expect(onSubmit).toHaveBeenLastCalledWith({ note: '', weekly: true });
+  });
+
+  it('sends one day on a one-off trip, whatever the search asked', async () => {
+    const onSubmit = jest.fn();
+    await renderWithI18n(sheet({ onSubmit, weeklyPreset: true }));
+    await fireEvent.press(submit());
+    expect(onSubmit).toHaveBeenLastCalledWith({ note: '' });
+  });
+
   it('cannot be switched while the request is sent', async () => {
     await renderWithI18n(sheet({ weeklyOn: 'Monday', submitting: true }));
     expect(everyMonday()).toBeDisabled();
