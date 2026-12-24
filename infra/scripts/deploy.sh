@@ -858,6 +858,29 @@ if ! storage_schema_ready; then
   log 'Storage made its tables'
 fi
 
+# The same for Auth: b40_end_sessions makes a `language sql` function over auth.sessions, which Postgres checks as
+# it creates it, and only Auth's own migrations make that table. Auth runs its migrations before it listens, so a
+# healthy container has made it. Where it exists (every later deploy), nothing is started.
+auth_wait="${COUSJ_AUTH_WAIT_SECONDS:-300}"
+[[ "$auth_wait" =~ ^[0-9]{1,5}$ ]] || die 'COUSJ_AUTH_WAIT_SECONDS must be a number of seconds'
+auth_schema_ready() {
+  local answer
+  answer="$(psql_as supabase_admin -At -c "select coalesce(has_table_privilege('postgres', to_regclass('auth.sessions'), 'delete'), false)")" ||
+    die 'could not read the Auth tables from the database (psql failed: the log above says why)'
+  [[ "$answer" == t ]]
+}
+if ! auth_schema_ready; then
+  log 'Auth has not made its tables yet (a fresh database): starting it before the migrations'
+  compose "$release" up -d --wait auth || die 'Auth did not start'
+  auth_deadline=$((SECONDS + auth_wait))
+  until auth_schema_ready; do
+    ((SECONDS < auth_deadline)) ||
+      die "Auth did not create auth.sessions within ${auth_wait} s: read its log (docker logs supabase-auth)"
+    sleep 2
+  done
+  log 'Auth made its tables'
+fi
+
 # The migrations, in version order, each in its own transaction with its row in the CLI's own table, so
 # the Supabase CLI reads the same history (01 §5.4.5; ADR 0017 says why not `supabase db push` here).
 psql_as postgres <<'SQL'
