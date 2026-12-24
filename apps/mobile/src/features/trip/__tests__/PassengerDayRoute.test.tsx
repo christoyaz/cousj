@@ -856,6 +856,36 @@ describe('TripDayRoute for a passenger: my mark or my result while the trip stil
     expect(calls('get_trip_wrap_up')[0]?.args).toEqual({ p_trip_id: TRIP });
   });
 
+  // The driver interrupted the trip (status cancelled): a seat marked absent keeps its contest (03 §4.7, B38 fault 10).
+  const interrupted = (seat: Record<string, unknown>) => ({
+    ...underWay(seat),
+    trip_status: 'cancelled',
+  });
+
+  it('opens the wrap-up for a seat marked absent on an interrupted trip, hides the day behind it, Done shows the day', async () => {
+    mockNow = at('07:55');
+    mockTrip = page({ status: 'cancelled' }, { status: 'no_show' });
+    serve({ get_trip_wrap_up: () => ok(interrupted({ status: 'no_show', no_show: MARK })) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('header', { name: 'Marked as absent' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: "Something's wrong?" })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Maya Khoury/ })).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('button', { name: /^Maya Khoury/ })).toBeOnTheScreen();
+  });
+
+  it.each(['disputed', 'completed'])(
+    'opens no wrap-up on an interrupted trip for a seat that reads %s, and leaves the day readable',
+    async (status) => {
+      mockNow = at('07:55');
+      mockTrip = page({ status: 'cancelled' }, { status });
+      serve({ get_trip_wrap_up: () => ok(interrupted({ status })) });
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByRole('button', { name: /^Maya Khoury/ })).toBeOnTheScreen();
+      expect(calls('get_trip_wrap_up')).toHaveLength(0);
+    },
+  );
+
   it('shows my result once my seat is done, while the trip goes on for the others', async () => {
     mockNow = at('08:20');
     mockTrip = page({ status: 'in_progress' }, { status: 'completed', boardedAt: T('07:42') });
