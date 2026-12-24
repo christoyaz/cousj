@@ -232,6 +232,32 @@ if [[ "$idp" == on ]]; then
   done
 fi
 
+# The console's own origin (B18c; 06 §6.2). deploy.sh installs this release's console after this test, so what answers
+# here is this release's Caddy site over the files already live. Before a first deploy there are none, and Caddy's
+# 404 carries none of the headers, so there is nothing to judge.
+if [[ -f "$(env_get COUSJ_DATA_DIR)/console/index.html" ]]; then
+  console_page="$(settled "console.$domain" /)"
+  console_head="$(sed '/^\r\{0,1\}$/q' <<<"$console_page")"
+  console_csp="$(grep -i '^content-security-policy:' <<<"$console_head")"
+  if [[ "$(status_of "$console_head")" == 200 ]]; then
+    pass 'the console serves its page'
+  else
+    fail 'the console does not answer 200'
+  fi
+  if has_header "$console_head" strict-transport-security; then
+    pass 'the console sends HSTS'
+  else
+    fail 'the console sends no HSTS header'
+  fi
+  if [[ "$console_csp" == *"frame-ancestors 'none'"* && "$console_csp" != *unsafe-* ]]; then
+    pass 'the console CSP allows no unsafe source and no framing'
+  else
+    fail 'the console has no CSP, or one that allows an unsafe source or framing'
+  fi
+else
+  printf 'SKIP the console has no files yet (a first deploy): not checked\n'
+fi
+
 if [[ "$failures" -gt 0 ]]; then
   printf 'smoke: %d check(s) failed\n' "$failures"
   exit 1
