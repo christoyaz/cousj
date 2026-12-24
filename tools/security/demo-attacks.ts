@@ -1,7 +1,8 @@
 // The refused attempts of design 08 §25.7 (B50), shown on our own LOCAL stack: each sends what an attacker would
 // send and prints the refusal. An attempt counts only when the answer is the refusal expected and its control works
 // (so a wrong address is not read as a refusal). The same run is archived in security/reports/<date>/demo-attacks.txt.
-// Fictitious personas only; no token, key or account id is printed; what it plants it removes.
+// Fictitious personas only; no token, key or account id is printed. The trip, seat and live session it plants are
+// removed at the end, on Ctrl-C, and at the next run's start; the personas' accounts and sign-ins stay.
 // Usage: bash security/demo-attacks.sh (after pnpm dev:up and pnpm db:reset)
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -94,33 +95,36 @@ export const ATTACKS: Attack[] = [
       const attempt = await ports.rest('PATCH', `trips?id=eq.${tripId}`, passenger.jwt, {
         status: 'cancelled',
       });
+      const read = await ports.rest('GET', `trips?select=id&id=eq.${tripId}`, passenger.jwt);
       const now = ports.sql(`select status from public.trips where id = '${tripId}';`);
       return {
         refused: denied(attempt) && now === 'in_progress',
-        proven: now !== '',
+        proven: read.status === 200 && read.rows === 1,
         seen: `${said(attempt)}; the trip is still ${now}`,
       };
     },
   },
   {
     id: 'role',
-    title: 'Give oneself the admin role',
-    run: async ({ ports, outsider }) => {
+    title: 'Give the admin role to oneself or a friend',
+    run: async ({ ports, passenger, outsider }) => {
       const insert = await ports.rest('POST', 'user_roles', outsider.jwt, {
         user_id: outsider.uid,
         role: 'admin',
       });
+      // For another member, so that the only thing in the way is the staff check.
       const call = await ports.rest('POST', 'rpc/admin_grant_role', outsider.jwt, {
-        p_user_id: outsider.uid,
+        p_user_id: passenger.uid,
         p_role: 'admin',
         p_reason: 'attack script',
       });
       const held = ports.sql(
-        `select count(*) from public.user_roles where user_id = '${outsider.uid}';`,
+        `select count(*) from public.user_roles where user_id in ('${outsider.uid}', '${passenger.uid}');`,
       );
       return {
-        refused: denied(insert) && call.status >= 400 && call.hint !== '' && held === '0',
-        proven: held !== '',
+        refused:
+          denied(insert) && call.status === 403 && call.hint === 'errors.forbidden' && held === '0',
+        proven: true,
         seen: `insert: ${said(insert)}; admin_grant_role: ${said(call)}`,
       };
     },
@@ -146,15 +150,19 @@ export const ATTACKS: Attack[] = [
     id: 'arrival',
     title: 'Send a position inside an arrival event',
     run: async ({ ports, driver, tripId }) => {
-      const attempt = await ports.rest('POST', 'rpc/report_arrival', driver.jwt, {
-        p_trip_id: tripId,
-        p_booking_ids: null,
-        p_source: 'driver_tap',
-        p_client_event_id: randomUUID(),
-        p_client_ts: new Date().toISOString(),
-        // A fictitious point on the sea off Beirut.
-        p_evidence: { lat: 33.9, lng: 35.4 },
-      });
+      const send = (trip: string, evidence: Record<string, number>) =>
+        ports.rest('POST', 'rpc/report_arrival', driver.jwt, {
+          p_trip_id: trip,
+          p_booking_ids: null,
+          p_source: 'driver_tap',
+          p_client_event_id: randomUUID(),
+          p_client_ts: new Date().toISOString(),
+          p_evidence: evidence,
+        });
+      // A fictitious point on the sea off Beirut.
+      const attempt = await send(tripId, { lat: 33.9, lng: 35.4 });
+      // The same call without it, for a trip that does not exist: it gets as far as looking for the trip.
+      const control = await send(randomUUID(), {});
       const kept = ports.sql(
         `select count(*) from public.arrival_events where trip_id = '${tripId}';`,
       );
@@ -162,18 +170,18 @@ export const ATTACKS: Attack[] = [
         refused:
           attempt.status === 400 &&
           attempt.hint === 'errors.invalid_input' &&
-          attempt.details.includes('evidence') &&
+          attempt.details.includes('"evidence"') &&
           kept === '0',
-        proven: kept !== '',
+        proven: control.hint === 'errors.not_found',
         seen: `${said(attempt)}; arrival events kept: ${kept}`,
       };
     },
   },
   {
     id: 'price',
-    title: 'Choose the price of a seat',
+    title: 'Send a price with a seat request',
     run: async ({ ports, outsider }) => {
-      // A trip that does not exist: the control reaches the function and writes nothing.
+      // A trip that does not exist, so that nothing is written: the price is refused before the trip is looked for.
       const body = {
         p_trip_id: randomUUID(),
         p_pickup_lat: 33.98,
@@ -181,41 +189,71 @@ export const ATTACKS: Attack[] = [
         p_pickup_label: 'Kaslik',
       };
       const path = 'rpc/create_ride_request';
-      const attempt = await ports.rest('POST', path, outsider.jwt, { ...body, p_price_minor: 1 });
+      const attempt = await ports.rest('POST', path, outsider.jwt, {
+        ...body,
+        p_expected_price_minor: 1,
+      });
       const control = await ports.rest('POST', path, outsider.jwt, body);
       return {
-        refused: attempt.status === 404 && attempt.code === 'PGRST202',
+        refused:
+          attempt.status === 400 &&
+          attempt.hint === 'errors.invalid_input' &&
+          attempt.details.includes('expected_price_minor'),
         proven: control.hint === 'errors.not_found',
-        seen: `${said(attempt)} (no function takes a price)`,
+        seen: `${said(attempt)} expected_price_minor`,
       };
     },
   },
 ];
 
 const UUID = /^[0-9a-f-]{36}$/;
+// The planted rows have fixed ids, so a run that was killed is cleared by the next one.
+const TRIP = '00000000-0000-4000-8000-00000000a771';
+const BOOKING = '00000000-0000-4000-8000-00000000a772';
+const SESSION = '00000000-0000-4000-8000-00000000a773';
+
+/**
+ * Removes the planted rows. An attempt that got through may have left rows that refuse deletion (arrival events are
+ * append-only), so the owner sets the triggers aside for those, in one transaction.
+ */
+const CLEAR = `begin;
+  set local session_replication_role = replica;
+  delete from public.arrival_events where trip_id = '${TRIP}';
+  delete from public.reliability_events where trip_id = '${TRIP}';
+  delete from public.disputes where trip_id = '${TRIP}';
+  set local session_replication_role = origin;
+  delete from public.live_sessions where id = '${SESSION}';
+  delete from public.bookings where id = '${BOOKING}';
+  delete from public.trips where id = '${TRIP}';
+  commit;`;
 
 /** A trip of the driver that is under way, the passenger's seat on it and its live session; returns the undo. */
 function plant(world: World): () => void {
-  const { ports, driver, passenger, outsider, tripId, sessionId } = world;
-  const bookingId = randomUUID();
+  const { ports, driver, passenger, outsider } = world;
   const ids = [driver, passenger, outsider].map((who) => `'${who.uid}'`).join(', ');
+  ports.sql(CLEAR);
   const flag = ports.sql(
     `select value from public.app_settings where key = 'features.live_location';`,
+  );
+  const staff = ports.sql(
+    `select count(*) from public.user_roles where user_id in ('${outsider.uid}', '${passenger.uid}');`,
   );
   let onboarded: string[] = [];
   const undo = () => {
     const reset = onboarded.map((id) => `'${id}'`).join(', ');
     ports.sql(
       [
+        CLEAR,
         flag === ''
           ? ''
           : `update public.app_settings set value = '${flag}'::jsonb where key = 'features.live_location';`,
         reset === ''
           ? ''
           : `update public.profile_private set onboarded_at = null where user_id in (${reset});`,
-        `delete from public.live_sessions where id = '${sessionId}';`,
-        `delete from public.bookings where id = '${bookingId}';`,
-        `delete from public.trips where id = '${tripId}';`,
+        // A role an attempt won is taken back.
+        staff === '0'
+          ? `delete from public.user_roles where user_id in ('${outsider.uid}', '${passenger.uid}');`
+          : '',
       ].join('\n'),
     );
   };
@@ -232,21 +270,21 @@ function plant(world: World): () => void {
     ports.sql(
       `insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label,
          departure_at, latest_arrival_at, window_end_at, seats_total)
-       select '${tripId}', d.day, '${driver.uid}', c.id, 'to_campus', 'SRID=4326;POINT(35.6267 33.9817)', 'Kaslik',
+       select '${TRIP}', d.day, '${driver.uid}', c.id, 'to_campus', 'SRID=4326;POINT(35.6267 33.9817)', 'Kaslik',
          (d.day + time '06:00') at time zone 'Asia/Beirut', (d.day + time '06:40') at time zone 'Asia/Beirut',
          (d.day + time '07:10') at time zone 'Asia/Beirut', 3
        from public.campuses as c, (select (now() at time zone 'Asia/Beirut')::date + 40 as day) as d
        where c.code = 'CST';
        insert into public.bookings (id, trip_id, passenger_id, driver_id, status, pickup_label, window_start_at,
          window_end_at, edit_seq_seen)
-       select '${bookingId}', t.id, '${passenger.uid}', t.driver_id, 'confirmed', 'Kaslik', t.departure_at,
+       select '${BOOKING}', t.id, '${passenger.uid}', t.driver_id, 'confirmed', 'Kaslik', t.departure_at,
          t.window_end_at, 1
-       from public.trips as t where t.id = '${tripId}';
+       from public.trips as t where t.id = '${TRIP}';
        update public.trips set status = 'in_progress', started_at = now(), driver_started_at = now()
-         where id = '${tripId}';
+         where id = '${TRIP}';
        update public.app_settings set value = 'true'::jsonb where key = 'features.live_location';
        insert into public.live_sessions (id, trip_id, driver_id, consent_version, started_at, expires_at)
-       values ('${sessionId}', '${tripId}', '${driver.uid}', 'live_location@v2', now(), now() + interval '2 hours');`,
+       values ('${SESSION}', '${TRIP}', '${driver.uid}', 'live_location@v2', now(), now() + interval '2 hours');`,
     );
   } catch (error) {
     undo();
@@ -254,6 +292,12 @@ function plant(world: World): () => void {
   }
   return undo;
 }
+
+/** An error's first line, without any id in it. */
+export const short = (error: unknown): string =>
+  (error instanceof Error ? error.message : String(error))
+    .split('\n')[0]
+    ?.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '<id>') ?? '';
 
 export interface Outcome {
   id: string;
@@ -263,16 +307,21 @@ export interface Outcome {
 }
 
 /** Every attempt, in the design's order. The run is good only when each one that can run was refused and proven. */
-export async function attackRun(ports: Ports): Promise<{ ok: boolean; outcomes: Outcome[] }> {
+export async function attackRun(
+  ports: Ports,
+  planted: (undo: () => void) => void = () => undefined,
+): Promise<Run> {
   const world: World = {
     ports,
     driver: await ports.signIn('karim.haddad'),
     passenger: await ports.signIn('maya.khoury'),
     outsider: await ports.signIn('rami.kassab'),
-    tripId: randomUUID(),
-    sessionId: randomUUID(),
+    tripId: TRIP,
+    sessionId: SESSION,
   };
   const undo = plant(world);
+  planted(undo);
+  let cleanup: string | undefined;
   const outcomes: Outcome[] = [];
   try {
     for (const { id, title, run } of ATTACKS) {
@@ -290,21 +339,30 @@ export async function attackRun(ports: Ports): Promise<{ ok: boolean; outcomes: 
         const verdict = !proven ? 'NOT PROVEN' : refused ? 'refused' : 'NOT REFUSED';
         outcomes.push({ id, title, verdict, seen });
       } catch (error) {
-        const why = error instanceof Error ? error.message : String(error);
-        outcomes.push({ id, title, verdict: 'NOT PROVEN', seen: `could not run: ${why}` });
+        outcomes.push({ id, title, verdict: 'NOT PROVEN', seen: `could not run: ${short(error)}` });
       }
     }
   } finally {
-    undo();
+    try {
+      undo();
+    } catch (error) {
+      cleanup = short(error);
+    }
   }
-  const ok = outcomes.every((o) => o.verdict === 'refused' || o.verdict === 'NOT BUILT');
-  return { ok, outcomes };
+  const ok =
+    cleanup === undefined &&
+    outcomes.every((o) => o.verdict === 'refused' || o.verdict === 'NOT BUILT');
+  return { ok, outcomes, ...(cleanup === undefined ? {} : { cleanup }) };
 }
 
-export function report(
-  run: { ok: boolean; outcomes: Outcome[] },
-  at: { day: string; commit: string },
-): string {
+export interface Run {
+  ok: boolean;
+  outcomes: Outcome[];
+  /** Why the planted rows could not be removed. */
+  cleanup?: string;
+}
+
+export function report(run: Run, at: { day: string; commit: string }): string {
   return [
     `Attack script (design 08 §25.7), local stack, ${at.day}`,
     'Command: bash security/demo-attacks.sh',
@@ -312,6 +370,7 @@ export function report(
     '',
     ...run.outcomes.map((o) => `${o.verdict.padEnd(12)}${o.title}\n${' '.repeat(12)}${o.seen}`),
     '',
+    ...(run.cleanup === undefined ? [] : [`CLEAN-UP FAILED (run pnpm db:reset): ${run.cleanup}`]),
     run.ok
       ? 'Every attempt that can run was refused.'
       : 'FAILED: an attempt was not refused, or its refusal is not proven.',
@@ -358,7 +417,13 @@ async function main(): Promise<void> {
   const { API } = await import('../pentest/lib/sign-in.ts');
   const { createClient } = await import('@cousj/api-client');
   const clients: { removeAllChannels: () => Promise<unknown> }[] = [];
-  const run = await attackRun({
+  let undo: (() => void) | undefined;
+  for (const signal of ['SIGINT', 'SIGTERM'] as const)
+    process.once(signal, () => {
+      undo?.();
+      process.exit(130);
+    });
+  const ports: Ports = {
     signIn,
     sql: psql,
     rest: async (method, path, bearer, body) => {
@@ -402,14 +467,27 @@ async function main(): Promise<void> {
         });
       });
     },
-  });
+  };
+  let run: Run;
+  try {
+    run = await attackRun(ports, (planted) => {
+      undo = planted;
+    });
+  } catch (error) {
+    console.error(`demo-attacks: could not start: ${short(error)}`);
+    process.exit(2);
+  }
   await Promise.all(clients.map((client) => client.removeAllChannels()));
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], {
     cwd: repoRoot,
     encoding: 'utf8',
   }).trim();
+  const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: repoRoot, encoding: 'utf8' });
   const day = localDay(new Date());
-  const text = report(run, { day, commit });
+  const text = report(run, {
+    day,
+    commit: dirty.trim() === '' ? commit : `${commit}, with uncommitted changes`,
+  });
   const folder = join(repoRoot, 'security/reports', day);
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, 'demo-attacks.txt'), text);
