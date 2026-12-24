@@ -1,7 +1,7 @@
 # chat-01 (05 §19.2; demo scene DS-05): a booked member opens the chat of the trip from the Chats tab, sees the other
 # member's full name in the header, sends a text, and the text shows as plain words even when it holds markup. Quick replies
 # show only on trip day, from one hour before departure until arrival (S0-120): with QUICK_REPLIES=shown (the run on a trip
-# day, soon after `pnpm demo:reset`: the seed's TODAY trip leaves minutes after it, and chips stop at arrival; sending there moves that chat
+# day, soon after `pnpm demo:reset --target local --today-in 220`: the seed's TODAY trip leaves minutes after it, and chips stop at arrival; sending there moves that chat
 # to the top, so a second run needs a reset) the flow sends one and reads it back; without it (DS-05's state, days before) it asserts that no chip is there.
 # Run it signed in as the passenger: MAESTRO_PERSONA_USERNAME=maya.khoury. OTHER_NAME and QUICK_REPLIES are given with
 # `maestro test -e NAME=value` (`pnpm e2e:android` passes none). OTHER_NAME is the other member ("Karim Haddad").
@@ -15,6 +15,7 @@ tags:
   - chat
   - core
   - scene:DS-05
+  - scene:DS-12
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml

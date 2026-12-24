@@ -928,6 +928,27 @@ alter database postgres set app.auth_allowed_tids = :'tids';
 alter database postgres set app.auth_allowed_email_domains = :'domains';
 SQL
 
+# The provider the app and the console open (01 §6.2: auth.provider). It is seeded keycloak, which production refuses,
+# so no administrator could sign in to change it: preflight holds AUTH_PROVIDER to azure there. Production only:
+# staging keeps what is saved.
+if [[ "$app_env" == production ]]; then
+  psql_as supabase_admin -v provider="$(env_get AUTH_PROVIDER)" <<'SQL'
+update public.app_settings set value = to_jsonb(:'provider'::text)
+  where key = 'auth.provider' and value is distinct from to_jsonb(:'provider'::text);
+SQL
+fi
+
+# The demo's legal texts (B43). Their migrations publish only where app.env says staging or local, and on a new host
+# every migration ran above, before it was set: so they are asked again here, in a new session that reads it, each in
+# its own transaction (two notices must not share a publication time). They publish nothing in production, and nothing
+# that is already there: the first texts only where there is no charter and no notice at all, so that this never puts a
+# first version over a later one.
+psql_as postgres <<'SQL'
+select private.publish_demo_legal_texts()
+  where not exists (select 1 from public.legal_documents as d where d.kind in ('charter', 'privacy_notice'));
+select private.publish_demo_privacy_v2();
+SQL
+
 # The Vault entries Postgres needs (01 §6.3; 08 §13.3): the internal functions' address and secret for
 # pg_net callers, and the ban-hash key. Created once, updated when the environment file changes.
 vault_sets="$(secret_sets fn_secret INTERNAL_FUNCTIONS_SECRET "$(env_get INTERNAL_FUNCTIONS_SECRET)" \

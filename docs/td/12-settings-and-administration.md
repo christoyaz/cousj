@@ -54,7 +54,7 @@ TODO(docs): link the generated settings reference once its generator exists (B10
 | Rules        | `/rules`    | admin edits, moderator reads | cancellation, no-show, late-arrival, contest, request, invitation and matching rules ([`groups.ts`](../../apps/console/src/pages/settings/groups.ts)) |
 | App settings | `/settings` | admin only                   | everything else                                                                                                                                       |
 
-Other administration pages built today: overview, reports, contests, members and their sanctions, staff roles, campuses ([`router.tsx`](../../apps/console/src/router.tsx)). The console's sign-in, route guard and Sign out are built; a sign-in was run on a local stack only (step B19, `apps/console/e2e-stack/`): see [chapter 07](07-identity-and-access.md#console-sign-in).
+Other administration pages built today: overview, reports, contests, members and their sanctions, staff roles, campuses ([`router.tsx`](../../apps/console/src/router.tsx)). The console's sign-in, route guard and Sign out are built; a sign-in runs on a local stack and in CI, on no host yet (step B19, `apps/console/e2e-stack/`): see [chapter 07](07-identity-and-access.md#console-sign-in).
 
 On both settings pages, typed values survive another admin's save of another setting, a save is not asked for twice and each field shows its bounds (`SettingsFaults.test.tsx`).
 

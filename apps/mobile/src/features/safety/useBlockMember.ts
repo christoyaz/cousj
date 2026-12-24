@@ -5,6 +5,8 @@
 import { blockUser } from '@cousj/api-client';
 import { useCallback, useState } from 'react';
 import type { AppError } from '../../lib/errors';
+// From its own file for the same reason as useWrite below.
+import { forgetFind } from '../find/session';
 import { getSupabase } from '../../lib/supabase';
 // The write hook and the error shape of the request writes. Read from their own file, not the trip feature's index:
 // the index reaches the chat, which reaches this feature, and a cycle of barrels loads half-built modules.
@@ -50,6 +52,8 @@ export function useBlockMember(): {
         setFailed(true);
         return 'failed';
       }
+      // 05 P8: the client hides cached rows too; a search row names no driver id, so all of them go.
+      forgetFind();
       return 'blocked';
     },
     [run],

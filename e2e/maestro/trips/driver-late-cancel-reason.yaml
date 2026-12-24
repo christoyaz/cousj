@@ -1,6 +1,6 @@
 # trips-03 (05 §19.2; demo scene DS-09): a driver cancelling late must give a reason, and the passenger then sees it.
 # One flow, two sides, chosen by TRIPS_SIDE (`maestro test -e TRIPS_SIDE=passenger`). Driver side (default persona
-# karim.haddad): the seed's TODAY trip (under two hours after `pnpm demo:reset`), Cancel trip, the late strip, the
+# karim.haddad): the seed's TODAY trip (under two hours after `pnpm demo:reset --target local --today-in 220`), Cancel trip, the late strip, the
 # Cancel trip button does nothing until a reason is chosen, then Car problem and the cancellation. Passenger side
 # (MAESTRO_PERSONA_USERNAME=maya.khoury, after the driver's run): the inbox shows "Trip cancelled", and its trip page says
 # the trip is no longer available (the server answers not_found for a cancelled seat). Not covered: that the reason is
