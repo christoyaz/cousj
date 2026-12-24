@@ -258,6 +258,38 @@ services:
     expect(run(auth('environment: { GOTRUE_LOG_LEVEL: ${LEVEL:-warn} }'))).toEqual([refused]);
   });
 
+  it('does not take a level Compose would drop or replace for the one it sees (Auth log level, round 2)', () => {
+    const auth = (body: string): Map<string, Service> =>
+      services(`
+services:
+  auth:
+    image: ${pin('supabase/postgres:17')}
+    profiles: [core]
+    ${body}
+`);
+    const run = (ours: Map<string, Service>): string[] =>
+      checkStack(upstream, new Map([...good, ...ours]), lock, dockerfiles);
+    const refused = 'auth: GOTRUE_LOG_LEVEL is not warn or error (01 §12, 08 §19)';
+    // A tag on the value or on the map: Compose removes or replaces it.
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: !reset warn }'))).toEqual([refused]);
+    expect(run(auth('environment: !reset { GOTRUE_LOG_LEVEL: warn }'))).toEqual([refused]);
+    expect(run(auth('environment: !override { GOTRUE_LOG_LEVEL: warn }'))).toEqual([refused]);
+    // The same name twice in a list: the last one wins, and a last one with no plain value is not warn.
+    expect(
+      run(auth("environment: ['GOTRUE_LOG_LEVEL=warn', 'GOTRUE_LOG_LEVEL=${LEVEL:-info}']")),
+    ).toEqual([refused]);
+    expect(run(auth("environment: ['GOTRUE_LOG_LEVEL=warn', 'GOTRUE_LOG_LEVEL']"))).toEqual([
+      refused,
+    ]);
+    expect(run(auth("environment: ['GOTRUE_LOG_LEVEL=info', 'GOTRUE_LOG_LEVEL=warn']"))).toEqual(
+      [],
+    );
+    // A command or an entrypoint could set the level itself before Auth starts.
+    expect(
+      run(auth('environment: { GOTRUE_LOG_LEVEL: warn }\n    entrypoint: [sh, -c, "exec auth"]')),
+    ).toEqual(['auth: an entrypoint on Auth could set its log level (01 §12, 08 §19)']);
+  });
+
   it('refuses a db that does not switch parameter logging off (01 §14.1, AR-7)', () => {
     const withCommand = (command: string): Map<string, Service> =>
       services(`
