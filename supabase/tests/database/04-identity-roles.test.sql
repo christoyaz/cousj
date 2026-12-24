@@ -90,6 +90,8 @@ insert into private.session_sso (session_id, user_id, sso_at) values
   ('5e090000-0000-4000-8000-000000000001', 'b0900000-0000-4000-8000-000000000001', now()),
   ('5e090000-0000-4000-8000-000000000011', 'b0900000-0000-4000-8000-000000000001', now() - interval '11 minutes'),
   ('5e090000-0000-4000-8000-000000000002', 'b0900000-0000-4000-8000-000000000002', now());
+-- This file owns its faculty list: the reference seed's rows (B23 part b2) go first, in this transaction.
+delete from public.faculties;
 insert into public.faculties (code, name, kind, sort) values ('FTEST', 'Faculty of Testing', 'faculty', 1);
 
 -- Structure: the six tables, RLS on every one, the policies, the keys.
