@@ -50,6 +50,24 @@ describe('the point', () => {
   });
 });
 
+describe('the home point (02 S0-124b)', () => {
+  const home = { label: 'Zouk Mosbeh', lat: 33.95123456, lng: 35.62 };
+
+  it('fills an empty point, rounded as any point is', () => {
+    const form = publishFormReducer(initialPublishForm(NOW, 'cst'), {
+      type: 'prefill',
+      place: home,
+    });
+    expect(form.place).toEqual({ label: 'Zouk Mosbeh', lat: 33.95123, lng: 35.62 });
+  });
+
+  it('never replaces a point the member chose', () => {
+    expect(publishFormReducer(filled(), { type: 'prefill', place: home }).place).toEqual(
+      filled().place,
+    );
+  });
+});
+
 describe('initialPublishForm', () => {
   it('starts to the campus before noon, today, with 3 seats and no point or time', () => {
     expect(initialPublishForm(NOW, 'cst')).toEqual({

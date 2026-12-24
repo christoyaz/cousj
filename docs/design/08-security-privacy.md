@@ -1438,6 +1438,7 @@ The law has no breach-notification duty, no DPO duty and no explicit transfer ru
 | `profiles.verified_at` (02; the Verified mark, S0-35, stored once since S0-38) | one instant: when the member's first ride, or first drive with at least one completed booking, reached `completed`; no trip id, place or co-rider | Trust inside rides | members in a ride context: the yes/no only (`verified`); the member: the yes/no in the app and the date in their own export (§20.10) [I]; staff: the date, on the audited member detail (06 §9.5); the column is not granted to `authenticated` | account lifetime: set once, never cleared, and not pseudonymised at 12 months, since it holds no trip link (§20.7) | deleted with the profile |
 | `profile_private` | preferences (notifications, `accept_invites`, hint dismissed) | App settings | self | account lifetime | deleted |
 | `user_roles` | privilege | Moderation and admin | self; admins | while granted | deleted |
+| `home_points` (private; as built Thu 24 Dec 2026, S0-124b) | one point, the member's home, if they save one | to pre-fill their start or pickup point | the member only | until removed or account deletion is asked | deleted when deletion is asked |
 | `attestations` | 18+ and licence/insurance attestations with text version and time | Eligibility | self | account lifetime | deleted |
 | `consents` | purpose, version, granted/withdrawn times | Proof of consent | self; admins | account lifetime + 12 months | pseudonymised proof of withdrawal kept 12 months |
 | `vehicles` (X1) | model, colour, plate | Recognition at pickup; price (X3) | ride context (plate masked until acceptance) | until removed | deleted |
@@ -1503,6 +1504,8 @@ This schedule goes to USJ's RSSI as CoUSJ's row in USJ's « Calendrier de conser
 
 ### 20.8 Consent, attestation and notice texts (English; i18n keys; versioned)
 Each text has a version id (`<key>@v1`); a new version re-asks. Consents are stored in `consents(user_id, purpose, version, granted_at, withdrawn_at)`.
+
+*As built Thu 24 Dec 2026 (B43):* `privacy@v2` of the demo (staging and local) adds the home point, how long it is kept and what a lock-screen notification shows. Its migration does not re-ask: members stay onboarded and their consent record keeps the version they accepted, because the published notice says the app does not yet ask again. A publish by an admin still re-asks (06 §12).
 
 *Amended Sat 28 Nov 2026 (B24; the student's answer Q84 (d)): the first texts are charter version 1 and privacy notice version 1, stored as `charter@v1` and `privacy@v1` (02 §6.1.8's `legal_documents.version`); the `terms@v1` and `privacy@v2` ids in the table below are replaced by them. The current version of the charter, the privacy notice, the live-location notice and the wallet terms is their newest published `legal_documents` row; `age_18_plus@v1`, `driver_licence_insurance@v1`, `location_pin@v1` and `notifications@v1` are constants in the database (`private.attestation_version`, `private.consent_version`). A grant must name the current version; a withdrawal records the version of the grant it closes.*
 

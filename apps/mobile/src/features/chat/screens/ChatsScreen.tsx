@@ -67,6 +67,7 @@ export function ChatsScreen() {
           state={state}
           now={new Date()}
           onOpen={(id) => router.push(`/chat/${id}` as Href)}
+          onFindRide={() => router.push('/find')}
         />
       </ScrollView>
     </>

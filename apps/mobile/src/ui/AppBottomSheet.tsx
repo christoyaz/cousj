@@ -27,6 +27,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
+import { useTopOffset } from './RibbonFrame';
 import { hiddenFromAccessibility } from './state';
 
 export type SheetIndex = 0 | 1 | 2;
@@ -57,7 +58,7 @@ const FIRST_BAR = 104;
 const FIRST_PEEK = 56;
 
 export interface SnapInput {
-  /** The window's height. */
+  /** The window's height, less the ribbon's head. */
   screen: number;
   /** The status bar's height (the safe area's top inset). */
   insetTop: number;
@@ -121,7 +122,8 @@ export function AppBottomSheet({
 }: AppBottomSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { height: screen } = useWindowDimensions();
+  const { height: window } = useWindowDimensions();
+  const screen = window - useTopOffset(); // the ribbon's head is above the sheet's page
   const insets = useSafeAreaInsets();
   const sheet = useRef<BottomSheet>(null);
   const [index, setIndex] = useState<SheetIndex>(initialIndex);

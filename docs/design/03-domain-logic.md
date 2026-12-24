@@ -354,14 +354,18 @@ Edits allowed per state are in §3.8. Nothing may change a trip in `arrived`, `c
 
 A new occurrence appears **as soon as its departure is within 7 days** (APP-CONCEPT "up to 7 days ahead"). The job runs hourly, so each occurrence appears at most one hour after it enters the horizon, which is how "repeating trips create next week's occurrences automatically".
 
+*(As built Wed 23 Dec 2026, B29: each series runs in its own block, and the run's `job_runs.error` names the first 20 failures as `<series>: <SQLSTATE>`, then `+N more`, so it always fits the column's 1000 characters. `auto-close` (per trip) and `moderation-expiry` (per member, SQLSTATE only) are cut the same way.)*
+
 **Materialisation algorithm** (`private.job_materialise_series(p_now)`, hourly, plus inline at SE-1 and SE-3):
+
+*As built (Thu 24 Dec 2026, issue #785): `materialise_series` itself locks the series row `FOR NO KEY UPDATE`, so its own lock never blocks a driver's cancel (`FOR KEY SHARE`). The hourly job's cursor takes `FOR NO KEY UPDATE SKIP LOCKED` for the same reason.*
 ```sql
 for s in select * from public.trip_series
           where status = 'active'
              or (status = 'paused' and paused_until is not null
                  and paused_until <= (p_now at time zone tz)::date)   -- SE-3 on the fly
           order by id
-          for update skip locked loop
+          for no key update skip locked loop
   v_last := null;
   if s.status = 'paused' then                                          -- SE-3: the pause date has passed
     update public.trip_series set status = 'active', paused_until = null where id = s.id;
@@ -498,6 +502,8 @@ end loop;
 | SB-2 | `active` → `paused` | series paused (SE-2) · suspension of either member | No renewals |
 | SB-3 | `paused` → `active` | series resumed · suspension lifted | Renewals resume at the next materialisation |
 | SB-4 | `active`/`paused` → `ended` | `end_series_booking` (passenger or driver, always free) · `cancel_booking(scope = 'weekly')` · `remove_passenger(scope = 'weekly')` · series ended · block · ban · deletion · 2 consecutive unfunded renewals | Future renewals stop. Already-materialised bookings are **not** touched (they follow the normal cancel rules if someone cancels them). `series_booking.ended` (push to the other side) |
+
+*As built Thu 24 Dec 2026 (B37 part 4a; decisions log):* `end_series_booking(p_series_booking_id)` returns `{series_booking_id, status, ended_at, ended_reason}` (`ended_by_passenger` or `ended_by_driver`); a stranger, an unknown id and a block between the two are `not_found`; ending an ended seat answers with the first ending and writes and sends nothing; the other side gets `series_booking.ended`. `get_series_booking(p_series_booking_id)` returns the seat (`id`, `status`, `weekday`, `as`, `pickup_label`, `pickup_offset_s`, `ended_at`, `ended_reason`), its `series` (campus, direction, `local_departure_time`, `tz`, status, `paused_until`, `ends_on`), the other `member` (full name and `verified`) and `upcoming`, the seat's own next booked weeks (confirmed or boarded, trip not finished, at most 8, by `bookings.series_booking_id`).
 
 **Renewal step** (`private.renew_series_bookings(trip, p_now)`, inside the materialisation transaction, DL-8), for each `active` standing booking of the series whose weekday matches:
 1. Take the passenger's advisory lock (§1.8 level 4).
@@ -1239,6 +1245,7 @@ return private.idem_finish(v_uid, p_client_request_id,
 | `mark_notifications_read` | `p_ids uuid[]` (null = all) | own rows | `read_at = now()` |
 
 - **Notes as built (B35 part 2b, Tue 15 Dec 2026):** `mark_conversation_read` returns `{ read_at }`, moves the marker to the message's time and never back, and answers `not_found` for a thread the caller cannot read or a message of another thread; a suspended member may call it (a read). `list_conversations()` and `list_messages(p_conversation_id, p_before, p_after, p_limit)` are the reads of 05 M14 and M42; a removed message (`hidden_at`) comes with `removed: true` and no body.
+- *As built, noted Thu 24 Dec 2026 (B35):* `list_conversations`, `list_messages` and `mark_conversation_read` admit any onboarded member whose account is `active` or `suspended` without the other checks of `assert_active_member`, so a member whose account deletion is scheduled can still read their own threads and move their read marker; §3.18 refuses only what starts something.
 
 #### `submit_rating` (client RPC, X4)
 - **Inputs:** `p_booking_id`, `p_stars smallint` (1–5), `p_tags text[]` (≤ 4, from the ratee's list, §3.14), `p_client_request_id`.
@@ -1339,7 +1346,7 @@ The tools: the lock order (§1.8), row locks (`SELECT … FOR UPDATE`), per-user
 | RC-13 | The release job vs a contest | The contest locks the hold `FOR UPDATE`; the job takes rows `FOR UPDATE SKIP LOCKED` and re-checks `status = 'scheduled'` and "no open dispute" after the lock | T-DSP-2 |
 | RC-14 | The release job overlapping itself | pg_cron runs one instance per job and queues the next [V]; `SKIP LOCKED`; journal key `settle:<hold_id>` | T-JOB-2 |
 | RC-15 | « Arrived », « Absent », "driver didn't come" and a cancel on the same booking | The booking row lock plus the state guards; a conflicting claim opens a dispute (BK-13) instead of overwriting | T-NS-5, T-NS-6 |
-| RC-16 | Materialisation running twice, or two job runs overlapping | One instance per job; `unique (series_id, occurrence_date)` with `ON CONFLICT DO NOTHING`; the series row `FOR UPDATE SKIP LOCKED` | T-SE-2 |
+| RC-16 | Materialisation running twice, or two job runs overlapping | One instance per job; `unique (series_id, occurrence_date)` with `ON CONFLICT DO NOTHING`; the series row `FOR NO KEY UPDATE SKIP LOCKED` | T-SE-2 |
 | RC-17 | A new occurrence requested before the standing passengers are renewed | Renewal runs in the materialisation transaction; the occurrence is invisible to others until commit (DL-8) | T-SB-1 |
 | RC-18 | Account deletion vs an incoming accept or invite | Deletion takes the member's advisory lock and sets `account_status = 'deleting'`; every RPC re-checks `is_active_member` after its own advisory lock | T-DEL-4 |
 | RC-19 | The kill switch vs an accept in flight | The accept holds the `wallet.enabled` row `FOR SHARE`; the kill switch needs `FOR UPDATE`, so it waits, then returns the new hold too | T-W-11 |

@@ -26,6 +26,7 @@ import { looksLikePhoneNumber } from '../phone-tip';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, ChatComposer, QuickReplies, StatusStrip } from '../../../ui';
+import { useTopOffset } from '../../../ui/RibbonFrame';
 import { ChatHeader, type ChatTrip } from '../components/ChatHeader';
 import { MessageThread, type ChatMessage } from '../components/MessageThread';
 import { quickReplyKey, quickReplySet, type QuickReplyCode, type RideSide } from '../quick-replies';
@@ -97,6 +98,7 @@ export function ConversationScreen({
   older = 'none',
   onLoadOlder,
 }: ConversationScreenProps) {
+  const topOffset = useTopOffset();
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
@@ -116,6 +118,7 @@ export function ConversationScreen({
   return (
     <KeyboardAvoidingView
       behavior="padding"
+      keyboardVerticalOffset={topOffset}
       style={{ flex: 1, backgroundColor: theme.colors.surface }}
       testID="conversation-screen"
     >
