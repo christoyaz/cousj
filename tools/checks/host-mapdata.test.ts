@@ -201,7 +201,7 @@ describe('deploy.sh mapdata: a good tiles set', () => {
     // script prints each one, as tools/tiles/build.ts writes them.
     const settings = settingsFor('https://tiles.cousj-staging.duckdns.org', DATE);
     for (const key of ['map.tiles_url', 'map.glyphs_url', 'map.sprite_url'])
-      expect(out).toMatch(new RegExp(`${key} = ${settings[key]?.replaceAll('.', '\\.')}\n`));
+      expect(out).toMatch(new RegExp(`${key} = ${String(settings[key]).replaceAll('.', '\\.')}\n`));
     expect(out).not.toContain(SECRET);
     expect(readFileSync(join(h.root, 'mapdata.log'), 'utf8')).toMatch(
       new RegExp(`^\\S+ tiles ${DATE} ${sha256(archive)} ${String(archive.length)}\\n$`),
