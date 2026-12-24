@@ -183,6 +183,34 @@ describe('useSearchTrips when the search-trips function answers 500 {"message":"
     expect(rpcCalls).toHaveLength(1);
   });
 
+  it("shows the function's own upstream_timeout (504) and reads nothing more: a burst is not doubled", async () => {
+    const { result } = await renderHook(() => useSearchTrips(search));
+    await advance(2_300);
+    await act(() => {
+      invoked[0]?.settle({
+        data: null,
+        error: new Error('FunctionsHttpError'),
+        response: new Response(
+          JSON.stringify({
+            code: 'PT504',
+            message: 'upstream_timeout',
+            details: null,
+            hint: 'errors.upstream_timeout',
+          }),
+          { status: 504 },
+        ),
+      });
+    });
+    expect(rpcCalls).toHaveLength(0);
+    expect(result.current.query).toMatchObject({
+      status: 'error',
+      error: { code: 'upstream_timeout' },
+    });
+    await advance(60_000);
+    expect(invoked).toHaveLength(1);
+    expect(rpcCalls).toHaveLength(0);
+  });
+
   it('does not read the RPC again when the function itself passes the limit through (429)', async () => {
     const { result } = await renderHook(() => useSearchTrips(search));
     await act(() => {
