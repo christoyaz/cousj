@@ -9,7 +9,7 @@
 // the same refresh as the trip day's), so a booking, a cancel or an edit shows without a pull, for the driver and
 // a booked passenger only: nobody else is let into the topic (08 §6.8), so a requester joins none. With
 // `sheet=wrapUp` (a notice's tap) the wrap-up (M40, with the contest) opens over a finished trip, or over a trip
-// under way for the passenger marked absent on it.
+// under way for the passenger marked absent on it, or over an interrupted trip on which a seat had completed.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -90,7 +90,11 @@ export function TripRoute() {
       driverMarked &&
       !trip.seats.some((s) => s.status === 'driver_no_show'));
   if (sheet !== 'wrapUp' || trip === null) return view;
-  if (!opensWrapUp(trip.status, absent || driverMarked)) return view;
+  const completedSeat =
+    trip.relation === 'passenger'
+      ? trip.myBooking.status === 'completed'
+      : trip.seats.some((seat) => seat.status === 'completed');
+  if (!opensWrapUp(trip.status, absent || driverMarked, completedSeat)) return view;
   const closed = closedFor === tripId;
   return (
     <>
@@ -107,6 +111,7 @@ export function TripRoute() {
         absent={absent}
         early={driverMarked}
         review={review}
+        completedSeat={completedSeat}
         onDone={() => setClosedFor(tripId)}
       />
     </>
