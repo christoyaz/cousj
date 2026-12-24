@@ -68,3 +68,4 @@ export * from './src/admin-reference.ts';
 export * from './src/admin-staff.ts';
 export * from './src/admin-users.ts';
 export * from './src/emergency.ts';
+export * from './src/impact.ts';
