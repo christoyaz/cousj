@@ -266,6 +266,28 @@ describe('TripDayRoute for a booked passenger', () => {
       expect(screen.getByText('On the way · live')).toBeOnTheScreen();
     });
 
+    it('tells the passenger the live position is for this trip only (08 L-10)', async () => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = liveTimes('07:47', '08:20');
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('On the way · live')).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          "The driver's position is shown to you only for this trip. Don't record or share it.",
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows no such notice once there is no position to show (08 L-10)', async () => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = { line: { kind: 'ended' }, marker: null };
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('Sharing ended')).toBeOnTheScreen();
+      expect(screen.queryByText(/only for this trip/)).not.toBeOnTheScreen();
+    });
+
     /** My trip with a second rider picked up at a place of the same name, earlier on the route. */
     const twins = (theirs: string) => {
       const trip = page({ status: 'in_progress' });
