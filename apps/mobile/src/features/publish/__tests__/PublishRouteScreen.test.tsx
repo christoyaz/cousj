@@ -39,14 +39,22 @@ const CAMPUSES: CampusOption[] = [
 const PLACE = 'Zouk Mosbeh, main road';
 const handlers = { onPressPlace: jest.fn(), onBack: jest.fn(), onNext: jest.fn() };
 
-function Screen({ initial, drive = 22 * 60 }: { initial: PublishForm; drive?: number | null }) {
+function Screen({
+  initial,
+  drive = 22 * 60,
+  now = NOW,
+}: {
+  initial: PublishForm;
+  drive?: number | null;
+  now?: Date;
+}) {
   const [form, dispatch] = useReducer(publishFormReducer, initial);
   return (
     <PublishRouteScreen
       form={form}
       dispatch={dispatch}
       campuses={CAMPUSES}
-      now={NOW}
+      now={now}
       rules={RULES}
       usualDurationS={drive ?? undefined}
       {...handlers}
@@ -201,6 +209,15 @@ describe('PublishRouteScreen (M16)', () => {
   // Review (cloud lane, Tue 8 Dec 2026): with the keyboard up after a search, a tap on a campus row picks it.
   // React Native's default ("never") spends the first tap on closing the keyboard; RNTL has no keyboard, so
   // the prop itself is checked.
+  it('suggests no time when every time of the last day is past the horizon', async () => {
+    // Mon 12 Oct, 03:00 in Beirut: 7 × 24 h on is before the 05:00 window opens.
+    const early = new Date('2026-10-12T00:00:00Z');
+    const form = toCampus({ day: '2026-10-19', direction: 'from_campus', leaveAt: '08:00' });
+    await renderWithI18n(<Screen initial={form} now={early} />);
+    expect(screen.getByText('This day is too far ahead. Choose an earlier one.')).toBeOnTheScreen();
+    expect(screen.queryByText(/03:00 or earlier/)).toBeNull();
+  });
+
   it('lets one tap pick a campus while the search keyboard is up', async () => {
     await renderWithI18n(<Screen initial={toCampus()} />);
     await fireEvent.press(
