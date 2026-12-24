@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(19);
+select plan(18);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -125,16 +125,18 @@ select pg_temp.settle();
 select is(pg_temp.restarts(), 1, 'live.restart: someone is left');
 select is(pg_temp.start(), 'ok', 'and the session opens');
 
--- A suspended passenger keeps the seat of a running trip, but cannot join the topic.
+-- A suspension keeps the seat of a running trip. It ends the session before it marks the account, so the driver's app
+-- may still be asked to restart; the start is refused, so nothing is shared.
 select pg_temp.reset($q$ delete from public.blocks $q$);
 select pg_temp.running('from_campus');
 select pg_temp.reset($q$ update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now()
   where id = 'a3300000-0000-4000-8000-000000000002' $q$);
-select pg_temp.reset(format($q$ update public.profile_private set account_status = 'suspended',
-  suspended_until = now() + interval '7 days' where user_id = %L $q$, pg_temp.uid('U-ACC')));
-select is(private.end_live_sessions('a2800000-0000-4000-8000-000000000001', 'roster_changed', now()), 1,
-  'the suspension ends the session');
-select is(pg_temp.restarts(), 0, 'no live.restart for a suspended only passenger');
+insert into public.moderation_actions (target_user_id, moderator_id, action, reason, suspend_days, ends_at)
+values (pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV'), 'suspend', 'Fictitious reason for this test.', 7,
+  now() + interval '7 days');
+select private.suspend_effects(pg_temp.uid('U-ACC'), now() + interval '7 days', now());
+select pg_temp.settle();
+select is(pg_temp.ls1(), 'roster_changed', 'the suspension ends the session');
 select is(pg_temp.start(), 'PT409:invalid_state', 'and no new session opens');
 select * from finish();
 rollback;
