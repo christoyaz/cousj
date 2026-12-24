@@ -62,8 +62,8 @@ end;
 $$;
 revoke all on function private.job_retention_reliability(timestamptz) from public, anon, authenticated, service_role;
 
--- From 20261225317000's text; only the new blocks are added.
--- replaces: private.job_privacy_retention 20261225317000
+-- From 20261225336000's text; only the new blocks are added.
+-- replaces: private.job_privacy_retention 20261225336000
 create or replace function private.job_privacy_retention(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -136,6 +136,12 @@ begin
     v_error := concat_ws('; ', v_error, 'retention_history: ' || sqlstate);
   end;
   begin
+    v_step := private.job_retention_standing_seats(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_standing_seats: ' || sqlstate);
+  end;
+  begin
     v_step := private.job_purge_counters(p_now);
     v_rows := v_rows + v_step;
   exception when others then
@@ -150,7 +156,7 @@ revoke all on function private.job_privacy_retention(timestamptz) from public, a
 
 -- A contest is now deleted too, so the audit page leaves its rows out: 20261224217000's text with that condition
 -- added; nothing else changes. Grants and comment stay.
--- replaces: public.admin_list_audit 20261224217000
+-- replaces: public.admin_list_audit 20261225335300
 CREATE OR REPLACE FUNCTION public.admin_list_audit(p_filter jsonb DEFAULT '{}'::jsonb, p_cursor jsonb DEFAULT NULL::jsonb, p_limit integer DEFAULT 25)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -244,7 +250,8 @@ begin
     select a.id, a.at, a.actor_id, a.action, a.entity, a.entity_id, a.reason, a.diff, w.withheld
     from private.audit_log as a
     cross join lateral (
-      select a.actor_id is distinct from v_actor and a.entity = 'user' and (
+      select a.actor_id is distinct from v_actor and (
+        (a.entity = 'user' and (
         (a.action like 'moderation.%' and (
           a.entity_id = v_actor::text
           or exists (select 1 from closed as c
@@ -269,6 +276,26 @@ begin
             and not exists (select 1 from public.moderation_actions as m
                             where m.action = 'ban' and m.target_user_id::text = a.entity_id
                               and m.moderator_id = a.actor_id and m.starts_at = a.at))))
+        ))
+        -- A safety cancel, for an admin who drove, rode, asked to ride or reported in any trip it took: one action
+        -- has a row per trip, all with the same actor, time and reason.
+        or (a.action = 'trip.security_cancel' and (
+          exists (select 1 from private.audit_log as s
+                  left join public.trips as t on t.id::text = s.entity_id
+                  where s.action = a.action and s.actor_id = a.actor_id and s.at = a.at
+                    -- A trip gone or pseudonymised names nobody, so nobody can be ruled out.
+                    and (t.driver_id is null
+                      or private.is_report_party(v_actor, null, null, t.id)
+                      or exists (select 1 from public.ride_requests as q
+                                 where q.trip_id = t.id and q.passenger_id = v_actor)
+                      or exists (select 1 from public.series_bookings as w
+                                 where w.series_id = t.series_id and w.passenger_id = v_actor)
+                      or exists (select 1 from public.reports as k
+                                 where k.trip_id = t.id and v_actor in (k.reporter_id, k.target_user_id))))
+          or exists (select 1 from closed as c
+                     where c.action = 'security_cancel' and c.moderator_id = a.actor_id and c.starts_at = a.at)
+          or not exists (select 1 from public.moderation_actions as m
+                         where m.action = 'security_cancel' and m.moderator_id = a.actor_id and m.starts_at = a.at)))
       ) as withheld
     ) as w
     where a.at >= v_from::timestamp at time zone 'Asia/Beirut'

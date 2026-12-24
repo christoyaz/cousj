@@ -93,7 +93,7 @@ $$;
 revoke all on function private.job_retention_trip_events(timestamptz) from public, anon, authenticated, service_role;
 
 -- From 20261224217000's text; only the new blocks are added.
--- replaces: private.job_privacy_retention 20261224217000
+-- replaces: private.job_privacy_retention 20261225333000
 create or replace function private.job_privacy_retention(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -152,6 +152,12 @@ begin
     v_rows := v_rows + v_step;
   exception when others then
     v_error := concat_ws('; ', v_error, 'retention_history: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_standing_seats(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_standing_seats: ' || sqlstate);
   end;
   begin
     v_step := private.job_purge_counters(p_now);
