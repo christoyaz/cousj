@@ -15,7 +15,8 @@ rules:
         - '*.test.ts'
         # The project's own API client: refuses every other origin (project-fetch.test.ts).
         - /supabase/functions/_shared/project-fetch.ts
-    # Every way to name the global, called or handed on. A test seam's type goes in an interface (as the
+    # The usual ways to name the global, called or handed on (not a chain through another name such as
+    # `const g = globalThis; g.fetch`, which review keeps out). A test seam's type goes in an interface (as the
     # functions do): `typeof fetch` written elsewhere matches too.
     pattern-either:
       - pattern: fetch
@@ -23,5 +24,7 @@ rules:
       - pattern: self.fetch
       - pattern: window.fetch
       - pattern: globalThis["fetch"]
-      - pattern: 'function $G({fetch: $F = fetch}) { ... }'
+      # A destructured default (`{ fetch: send = fetch }`), typed or not, in a parameter or a declaration.
+      - pattern-regex: '[{,]\s*(\w+\s*:\s*)?\w+\s*=\s*((globalThis|self|window)\.)?fetch\b(?!\s*\()'
+      - pattern: self["fetch"]
       - pattern: 'const {fetch: $F, ...} = globalThis;'
