@@ -400,7 +400,7 @@ const KNOWN_SETTINGS = new Set([
 ]);
 /** Judged by their own rule below, so not reported twice. */
 const JUDGED =
-  /^GOTRUE_(EXTERNAL_\w+_ENABLED|SECURITY_MANUAL_LINKING_ENABLED|SAML_ENABLED|OAUTH_SERVER_ENABLED|PASSKEY_ENABLED|HOOK_\w+)$/;
+  /^GOTRUE_(EXTERNAL_\w+_ENABLED|SECURITY_MANUAL_LINKING_ENABLED|SAML_ENABLED|OAUTH_SERVER_ENABLED|PASSKEY_ENABLED|HOOK_(BEFORE_USER_CREATED|CUSTOM_ACCESS_TOKEN)_(ENABLED|URI))$/;
 /** The providers staging and production may turn on, from the .env that preflight.sh checks (08 §5.1). */
 const DEPLOYED_PROVIDERS = ['KEYCLOAK', 'AZURE'];
 
@@ -428,6 +428,23 @@ export function deployedAuthFindings(env: Record<string, string>): string[] {
     findings.push(
       `${where}: GOTRUE_JWT_ADMIN_ROLES must be service_role (it opens Auth's admin API)`,
     );
+  }
+  // A new member's token takes these: any other value could hand every member a role above their own.
+  for (const name of ['GOTRUE_JWT_DEFAULT_GROUP_NAME', 'GOTRUE_JWT_AUD']) {
+    if (name in env && env[name] !== 'authenticated') {
+      findings.push(`${where}: ${name} must be authenticated`);
+    }
+  }
+  // A literal here would override the .env: a site URL is a redirect permission, and a key in a public
+  // repository lets anyone sign tokens.
+  for (const [name, source] of [
+    ['GOTRUE_SITE_URL', 'SITE_URL'],
+    ['GOTRUE_JWT_SECRET', 'JWT_SECRET'],
+    ['GOTRUE_JWT_KEYS', 'JWT_KEYS'],
+  ] as const) {
+    if (name in env && !new RegExp(`^\\$\\{${source}(:-|:\\?[^}]*)?\\}$`).test(env[name] ?? '')) {
+      findings.push(`${where}: ${name} must come from \${${source}} (the .env holds the value)`);
+    }
   }
   for (const name of PINNED_OFF) {
     if (env[name] !== 'false') {
@@ -471,11 +488,35 @@ export function deployedAuthFindings(env: Record<string, string>): string[] {
     ['GOTRUE_JWT_EXP', 'JWT_EXPIRY'],
   ] as const) {
     if (!new RegExp(`^\\$\\{${source}(:-false|:-|:\\?[^}]*)?\\}$`).test(env[name] ?? '')) {
-      findings.push(`${where}: ${name} must come from \${${source}} (preflight checks it)`);
+      findings.push(`${where}: ${name} must come from \${${source}} (the .env holds the value)`);
     }
   }
   if (!/^\$\{GOTRUE_SESSIONS_TIMEBOX(:\?[^}]*)?\}$/.test(env['GOTRUE_SESSIONS_TIMEBOX'] ?? '')) {
     findings.push(`${where}: GOTRUE_SESSIONS_TIMEBOX must be set (the 30-day re-SSO)`);
   }
   return findings;
+}
+
+/** An exact redirect entry: one of our app schemes or an https address, with no glob. */
+const exactEntry = (entry: string): boolean =>
+  /^(cousj[a-z-]*|https):\/\//.test(entry) && !GLOB.test(entry);
+
+/** The auth values staging.plain.env commits; env-assemble.sh copies them into the host's .env. */
+const PLAIN_AUTH: [string, (value: string) => boolean, string][] = [
+  ['SITE_URL', (v) => /^https:\/\/[a-z0-9.-]+$/.test(v), 'an https address with no path'],
+  [
+    'ADDITIONAL_REDIRECT_URLS',
+    (v) => v.split(',').every(exactEntry),
+    'exact entries (no wildcard)',
+  ],
+  ['JWT_EXPIRY', (v) => v === '3600', '3600'],
+  ['GOTRUE_SESSIONS_TIMEBOX', (v) => v === '720h', '720h'],
+];
+
+export function stagingPlainFindings(text: string): string[] {
+  const where = 'infra/compose/staging.plain.env';
+  return PLAIN_AUTH.flatMap(([name, ok, rule]) => {
+    const value = new RegExp(`^${name}=(.*)$`, 'm').exec(text)?.[1];
+    return value !== undefined && ok(value.trim()) ? [] : [`${where}: ${name} must be ${rule}`];
+  });
 }

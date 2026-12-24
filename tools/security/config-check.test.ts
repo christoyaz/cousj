@@ -400,7 +400,7 @@ describe('deployedAuthFindings: the staging and production auth service (08 §5.
   });
 
   // Security review (note): the auth service reads the .env names preflight.sh checks, not other values.
-  it('refuses an auth service cut off from the .env values preflight checks', () => {
+  it('refuses an auth service cut off from the .env values', () => {
     const env = {
       ...composeAuthEnv(UPSTREAM_AUTH, OVERRIDE_AUTH),
       GOTRUE_URI_ALLOW_LIST: 'cousj-staging://**',
@@ -409,10 +409,10 @@ describe('deployedAuthFindings: the staging and production auth service (08 §5.
       GOTRUE_EXTERNAL_KEYCLOAK_ENABLED: 'true',
     };
     expect(deployedAuthFindings(env)).toEqual([
-      'compose auth: GOTRUE_EXTERNAL_KEYCLOAK_ENABLED must come from ${KEYCLOAK_ENABLED} (preflight checks it)',
-      'compose auth: GOTRUE_EXTERNAL_AZURE_ENABLED must come from ${AZURE_ENABLED} (preflight checks it)',
-      'compose auth: GOTRUE_URI_ALLOW_LIST must come from ${ADDITIONAL_REDIRECT_URLS} (preflight checks it)',
-      'compose auth: GOTRUE_JWT_EXP must come from ${JWT_EXPIRY} (preflight checks it)',
+      'compose auth: GOTRUE_EXTERNAL_KEYCLOAK_ENABLED must come from ${KEYCLOAK_ENABLED} (the .env holds the value)',
+      'compose auth: GOTRUE_EXTERNAL_AZURE_ENABLED must come from ${AZURE_ENABLED} (the .env holds the value)',
+      'compose auth: GOTRUE_URI_ALLOW_LIST must come from ${ADDITIONAL_REDIRECT_URLS} (the .env holds the value)',
+      'compose auth: GOTRUE_JWT_EXP must come from ${JWT_EXPIRY} (the .env holds the value)',
     ]);
   });
 

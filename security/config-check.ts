@@ -15,6 +15,7 @@ import {
   deployedSqlFiles,
   localAuthFindings,
   shadowConfigFindings,
+  stagingPlainFindings,
   staticFindings,
 } from '../tools/security/config-check.ts';
 
@@ -25,8 +26,9 @@ function main(argv: string[]): number {
     ...shadowConfigFindings(),
     ...localAuthFindings(read('supabase/config.toml')),
     ...deployedAuthFindings(composeAuthEnv(read(UPSTREAM), read(OVERRIDE))),
+    ...stagingPlainFindings(read('infra/compose/staging.plain.env')),
   ];
-  let checked = `${String(files.length)} migration and seed files, the auth settings of config.toml and compose`;
+  let checked = `${String(files.length)} migration and seed files, the auth settings of config.toml, compose and staging.plain.env`;
   if (argv.includes('--db')) {
     const state = psqlJson(STATE_SQL) as { schemas: string[]; extensions: string[] };
     findings.push(...databaseFindings(state));
