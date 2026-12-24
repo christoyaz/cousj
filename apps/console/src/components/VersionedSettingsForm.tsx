@@ -98,8 +98,10 @@ export function VersionedSettingsForm({
                 .filter((row) => row.group === group)
                 .map((row) => (
                   <div key={row.key} className="flex flex-wrap gap-2">
-                    <dt className="font-medium">{row.key}</dt>
-                    <dd className="font-mono text-muted-foreground">{showValue(row.value)}</dd>
+                    <dt className="font-medium wrap-anywhere">{row.key}</dt>
+                    <dd className="font-mono wrap-anywhere text-muted-foreground">
+                      {showValue(row.value)}
+                    </dd>
                   </div>
                 ))}
             </dl>
@@ -120,7 +122,7 @@ export function VersionedSettingsForm({
       {lost
         .filter((key) => key !== toldKey)
         .map((key) => (
-          <p key={key} role="alert" tabIndex={-1} ref={takeLostFocus}>
+          <p key={key} role="alert" tabIndex={-1} ref={takeLostFocus} className="wrap-anywhere">
             {t('console.settings.conflict', { key })}
           </p>
         ))}
@@ -166,8 +168,8 @@ export function VersionedSettingsForm({
             <ul className="grid gap-1">
               {edits.map(({ row, parsed }) => (
                 <li key={row.key} className="flex flex-wrap gap-2">
-                  <span className="font-medium">{row.key}</span>
-                  <span className="font-mono">
+                  <span className="font-medium wrap-anywhere">{row.key}</span>
+                  <span className="font-mono wrap-anywhere">
                     {t('console.settings.diff', {
                       old: showValue(row.value),
                       new: parsed.issue === null ? showValue(parsed.value) : '',
@@ -321,14 +323,14 @@ function SettingField({
       {isSwitch ? (
         <label
           htmlFor={id}
-          className="flex min-h-12 w-fit cursor-pointer items-center gap-3 font-medium"
+          className="flex min-h-12 w-fit cursor-pointer items-center gap-3 font-medium wrap-anywhere"
         >
           {control}
           {row.key}
         </label>
       ) : (
         <>
-          <label htmlFor={id} className="font-medium">
+          <label htmlFor={id} className="font-medium wrap-anywhere">
             {row.key}
           </label>
           {control}

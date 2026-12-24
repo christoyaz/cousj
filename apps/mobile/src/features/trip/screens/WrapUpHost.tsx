@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import type { ContestReasonCode, TripContest } from '@cousj/schemas';
 import { errorText, type ErrorText } from '../../../lib/errors';
 import { MandatorySheet } from '../../../ui';
+import { useTopOffset } from '../../../ui/RibbonFrame';
 import type { ContestOffer } from '../contest';
 import { wrapUpView, type WrapUpViewer } from '../trip-wrap-up';
 import { useNow } from '../useNow';
@@ -59,15 +60,20 @@ export interface WrapUpHostProps {
   early?: boolean;
   /** The seat is under review: who was marked is not known until the result is read, so the title stays neutral. */
   review?: boolean;
+  /** A seat the viewer can read completed (their own, or for the driver a rider's): see hasWrapUp. */
+  completedSeat?: boolean;
 }
 
-/** The sheet opens for a trip that has arrived; a cancelled or lapsed trip has no wrap-up. */
-export const hasWrapUp = (status: string): boolean =>
-  status === 'arrived' || status === 'completed';
+/**
+ * The sheet opens for a trip that has arrived, and for a cancelled one on which a seat had completed (interrupted
+ * mid-way, TR-7: get_trip_wrap_up answers that seat's two parties); any other cancelled or a lapsed trip has none.
+ */
+export const hasWrapUp = (status: string, completedSeat = false): boolean =>
+  status === 'arrived' || status === 'completed' || (status === 'cancelled' && completedSeat);
 
 /** Whether the sheet is up for this trip: it has arrived, or it runs and the viewer's part is marked or over. */
-export const opensWrapUp = (status: string, underWay: boolean): boolean =>
-  hasWrapUp(status) || (underWay && status === 'in_progress');
+export const opensWrapUp = (status: string, underWay: boolean, completedSeat = false): boolean =>
+  hasWrapUp(status, completedSeat) || (underWay && status === 'in_progress');
 
 export function WrapUpHost({
   tripId,
@@ -80,11 +86,19 @@ export function WrapUpHost({
   absent = false,
   early = false,
   review = false,
+  completedSeat = false,
 }: WrapUpHostProps) {
   const { t } = useTranslation();
   const underWay = (absent || early) && status === 'in_progress';
-  const over = hasWrapUp(status) || underWay;
+  const over = hasWrapUp(status, completedSeat) || underWay;
   const { query, refetch } = useWrapUp(tripId, over ? status : null);
+  // get_trip does not say why a trip was cancelled, and only an interrupted one has a result: a refusal closes the
+  // sheet, which has nothing to show.
+  const noResult =
+    status === 'cancelled' && query.status === 'error' && query.error.code === 'invalid_state';
+  useEffect(() => {
+    if (noResult && !closed) onDone();
+  }, [noResult, closed, onDone]);
   const title = useRef<View>(null);
   const contestTitle = useRef<View>(null);
   const focusTitle = useCallback(() => {
@@ -199,7 +213,9 @@ export function WrapUpHost({
   // tail (Send, Close) is clipped on a small phone or at a large text size, and this sheet has no other way out.
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const contestMaxHeight = window.height - insets.top - insets.bottom - 2 * tokens.layout.gutter;
+  const head = useTopOffset(); // the ribbon's head, status bar included, is above the sheet's page
+  const contestMaxHeight =
+    window.height - head - insets.top - insets.bottom - 2 * tokens.layout.gutter;
   const onContest = useCallback((chosen: ContestOffer) => {
     setRefusal(null);
     setContesting(chosen);
@@ -268,7 +284,10 @@ export function WrapUpHost({
                 ? t(TITLE_ABSENT)
                 : underWay && viewer === 'driver'
                   ? t(TITLE_DRIVER_MARK)
-                  : t(direction === 'to_campus' ? TITLE_TO : TITLE_FROM, { campus })
+                  : // an interrupted trip never claims an arrival
+                    t(direction === 'to_campus' && status !== 'cancelled' ? TITLE_TO : TITLE_FROM, {
+                      campus,
+                    })
           }
           onRetry={refetch}
           onDone={onDone}

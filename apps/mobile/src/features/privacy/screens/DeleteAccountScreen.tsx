@@ -86,7 +86,8 @@ export function DeleteAccountScreen({
 
   let body: ReactElement;
   if (state.status === 'ready') {
-    const matches = typed.trim().toLowerCase() === state.email.trim().toLowerCase();
+    const account = state.email.trim().toLowerCase();
+    const matches = account !== '' && typed.trim().toLowerCase() === account;
     body = (
       <ScrollView
         keyboardShouldPersistTaps="handled"

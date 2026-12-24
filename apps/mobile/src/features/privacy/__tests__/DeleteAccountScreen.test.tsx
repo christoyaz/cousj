@@ -71,6 +71,15 @@ describe('DeleteAccountScreen (M61)', () => {
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
+  it('never enables Delete when the account has no e-mail to match, whatever is typed', async () => {
+    await renderWithI18n(
+      <DeleteAccountScreen
+        {...props({ state: { status: 'ready', email: '  ', blockers: [] }, typed: '   ' })}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Delete my account' })).toBeDisabled();
+  });
+
   it('lists what still runs, and does not let it block the button', async () => {
     const p = props({
       typed: 'maya.k@usj.test',
