@@ -1,6 +1,6 @@
 # Runbook: the nightly log search, `log-scan.sh` (B17, PT-LOG-01)
 
-- **What it does:** searches the last 24 hours of staging's logs (every container of the stack and Caddy's access
+- **What it does:** searches the last 26 hours (a day, and room for a late start) of staging's logs (every container of the stack and Caddy's access
   log) for the values the database holds (e-mail addresses, names, longer messages and notes) and for test e-mail
   addresses, tokens and keys, Lebanese phone numbers and coordinates. It prints counts only, never a line of a log.
 - **Sources:** design 08 §19.2; 09 §5.3 and §5.7; `infra/scripts/log-scan.sh`; `.github/workflows/nightly.yml`.
@@ -8,12 +8,15 @@
 
 ## Once, to turn the nightly job on
 
-Do this after a deploy that shows `/opt/cousj/bin/log-scan.sh` (`ls -l /opt/cousj/bin/log-scan.sh`; the script is
-installed by the second deploy after it lands).
+**Before you start:** the sign-in service's log level change of B50 must be on `main` and deployed. Without it the
+search goes red after any sign-in, and rightly so.
 
-1. On your PC, make a key used for nothing else: `ssh-keygen -t ed25519 -f cousj-log-scan -N '' -C cousj-log-scan`.
-2. On the host, add one line to `/home/deploy/.ssh/authorized_keys`, with the public key of step 1:
-   `command="sudo -n /opt/cousj/bin/log-scan.sh",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 <public key>`
+Do this once `/opt/cousj/bin/log-scan.sh` exists (`ls -l /opt/cousj/bin/log-scan.sh`): the second deploy after the
+script lands installs it, and it must be a deploy of a newer commit, not the same one again.
+
+1. On your PC, in Git Bash, make a key used for nothing else: `ssh-keygen -t ed25519 -f cousj-log-scan -N '' -C cousj-log-scan`.
+2. On the host, add one line to `/home/deploy/.ssh/authorized_keys`, ending with the whole content of `cousj-log-scan.pub`:
+   `restrict,command="sudo -n /opt/cousj/bin/log-scan.sh" <content of cousj-log-scan.pub>`
 3. On the host, `sudo visudo -f /etc/sudoers.d/cousj-log-scan` and add:
    `deploy ALL=(root) NOPASSWD: /opt/cousj/bin/log-scan.sh ""`
 4. In GitHub, make the environment `staging-e2e` (deployment branch `main` only, no reviewer) with the secrets
@@ -29,11 +32,11 @@ installed by the second deploy after it lands).
 
 ## When it is red
 
-- `<log>: <kind>: N line(s)`: read that log on the host (`sudo docker logs --since 24h <container>`, or
+- `<log>: <kind>: N line(s)`: read that log on the host (`sudo docker logs --since 26h <container>`, or
   `<COUSJ_DATA_DIR>/caddy/logs/access.log`), find the line, and fix what writes it. A red nightly on `main` stops the
   line (CLAUDE.md). Do not paste the line into the repository, an issue or a pull request.
 - `no access log line`, `no container`, `no seeded value`, `could not be read`: the search did not run. It is not a
-  pass.
+  pass. A deploy that runs at the same moment can cause it: run the job once more.
 
 ## What it does not cover yet
 

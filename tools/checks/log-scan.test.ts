@@ -118,7 +118,7 @@ describe('log-scan.sh: clean logs pass', () => {
     expect(run.out).toMatch(/0 hits/);
     expect(run.status).toBe(0);
     expect(readFileSync(join(run.stubs, 'calls.log'), 'utf8')).toContain(
-      'logs --since 24h cousj-auth-1',
+      'logs --since 26h cousj-auth-1',
     );
   });
 });
@@ -185,11 +185,12 @@ describe('log-scan.sh: what it searches for', () => {
     const sql = readdirSync(dir).map((file) => read(`supabase/migrations/${file}`));
     const written = new Set<string>();
     for (const text of sql) {
+      // A holiday's note is the administrator's configuration, not a person's.
       for (const table of text.matchAll(/create table (public\.\w+) \(([\s\S]*?)\n\);/g)) {
         for (const column of (table[2] ?? '').matchAll(
           /^\s+(note|notes|body|reason_text|cancel_reason_text|resolution_reason)\s+text\b/gm,
         )) {
-          written.add(`${table[1] ?? ''} ${column[1] ?? ''}`);
+          if (table[1] !== 'public.holidays') written.add([table[1], column[1]].join(' '));
         }
       }
     }
