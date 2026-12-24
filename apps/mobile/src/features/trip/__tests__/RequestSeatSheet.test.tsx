@@ -33,6 +33,10 @@ describe('RequestSeatSheet (05 M27)', () => {
   it("opens with its title as a header, then the driver's full name, the day and the campus", async () => {
     await renderWithI18n(sheet());
     expect(screen.getByRole('header', { name: 'Request a seat' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Request a seat' })).toHaveProp(
+      'testID',
+      'sheet-title',
+    );
     expect(screen.getByText('Karim Haddad · Mon 12 Oct · To CST Mar Roukoz')).toBeOnTheScreen();
   });
 

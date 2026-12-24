@@ -33,6 +33,10 @@ describe('PersonCardScreen (M35)', () => {
   it('names the member in full as the sheet header', async () => {
     await renderWithI18n(<PersonCardScreen {...KARIM} />);
     expect(screen.getByRole('header', { name: 'Karim Haddad' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Karim Haddad' })).toHaveProp(
+      'testID',
+      'sheet-title',
+    );
   });
 
   it('verified: "Verified" and "Has completed a trip on CoUSJ"', async () => {

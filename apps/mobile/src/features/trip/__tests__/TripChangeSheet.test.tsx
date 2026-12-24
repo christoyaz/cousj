@@ -56,6 +56,10 @@ describe('TripChangeSheet (M32)', () => {
     expect(
       screen.getByRole('header', { name: "Karim Haddad changed Monday's trip" }),
     ).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: "Karim Haddad changed Monday's trip" })).toHaveProp(
+      'testID',
+      'sheet-title',
+    );
     expect(screen.getByLabelText('Departure, was 07:25, now 07:35')).toBeOnTheScreen();
     expect(screen.getByLabelText('At CST Mar Roukoz by, was 08:05, now 08:15')).toBeOnTheScreen();
     expect(screen.getByLabelText(/^Pickup, now 07:47/)).toBeOnTheScreen();

@@ -24,6 +24,10 @@ describe('PostRequestSheet (05 M24)', () => {
   it('opens with its title as a header and the trip: the point to the campus, the day and arrive by', async () => {
     await renderWithI18n(sheet());
     expect(screen.getByRole('header', { name: 'Post my request' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Post my request' })).toHaveProp(
+      'testID',
+      'sheet-title',
+    );
     expect(screen.getByText('Jal el Dib, main road to CST Mar Roukoz')).toBeOnTheScreen();
     expect(screen.getByText('Mon 28 Dec, arrive by 07:55')).toBeOnTheScreen();
   });
