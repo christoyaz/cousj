@@ -55,6 +55,11 @@ export function BanControl({
     queryFn: async ({ signal }) =>
       unwrap(await adminPreviewSanction(client, userId, 'ban', signal)),
   });
+  // Released when the write is answered, not through mutate(): opening the dialog again resets the mutation and
+  // would drop that callback while the member is still being read.
+  const release = () => {
+    inFlight.current = false;
+  };
   const apply = useMutation({
     onMutate: (result: ReasonResult) => setReference(result.clientRequestId.slice(0, 8)),
     mutationFn: async (result: ReasonResult) => {
@@ -74,21 +79,21 @@ export function BanControl({
       return answer.data;
     },
     onSuccess: async (data) => {
+      release();
       readAfter.succeeded();
       setOpen(false);
       onDone(data);
       await refreshMember(queryClient);
     },
-    onError: readAfter.failed,
+    onError: (error) => {
+      release();
+      readAfter.failed(error);
+    },
   });
   const confirm = (result: ReasonResult) => {
     if (inFlight.current) return;
     inFlight.current = true;
-    apply.mutate(result, {
-      onSettled: () => {
-        inFlight.current = false;
-      },
-    });
+    apply.mutate(result);
   };
 
   const title = t('console.sanctions.ban.title');
