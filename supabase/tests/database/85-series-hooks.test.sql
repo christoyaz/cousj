@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(27);
+select plan(24);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -211,39 +211,17 @@ select is((select count(*) from public.notifications as n where n.user_id = pg_t
   1::bigint, 'and tells the passenger');
 rollback to savepoint rpc_end;
 
--- A block between the pair (block_user, either side).
-savepoint block_by_passenger;
+-- A block between the pair: block_user does not touch the standing seat (it needs no seat lock beside its user locks, which
+-- deadlocked with the materialiser); the policy hides the seat from both while the block stands, and the renewal ends it.
+savepoint block_leaves_seat;
 select pg_temp.callk('U-ACC', format($f$select public.block_user(%L)$f$, pg_temp.uid('U-DRV')));
-select is(pg_temp.sb(), 'ended:party_inactive:true', 'a block by the passenger ends the standing seat');
-select is((select count(*) from public.notifications as n where n.type = 'series_booking.ended'), 0::bigint,
-  'with no notice (it would show the block)');
-rollback to savepoint block_by_passenger;
--- The reason stays neutral: after an unblock the passenger's policy shows the row again, and it must not say "blocked".
-savepoint block_then_unblock;
-select pg_temp.callk('U-DRV', format($f$select public.block_user(%L)$f$, pg_temp.uid('U-ACC')));
-select pg_temp.callk('U-DRV', format($f$select public.unblock_user(%L)$f$, pg_temp.uid('U-ACC')));
-select is(pg_temp.call('U-ACC', $$select to_jsonb((select sb.ended_reason from public.series_bookings as sb
-    where sb.id = 'a3700000-0000-4000-8000-000000000001'))$$) #>> '{ok}', 'party_inactive',
-  'after an unblock the passenger reads a neutral reason, not "blocked"');
-rollback to savepoint block_then_unblock;
-savepoint block_by_driver;
-select pg_temp.callk('U-DRV', format($f$select public.block_user(%L)$f$, pg_temp.uid('U-ACC')));
-select is(pg_temp.sb(), 'ended:party_inactive:true', 'a block by the driver ends it too');
-select is((select count(*) from public.notifications as n where n.type = 'series_booking.ended'), 0::bigint,
-  'and the blocked passenger is not told (that would show the block)');
-rollback to savepoint block_by_driver;
-savepoint block_paused;
-update public.series_bookings set status = 'paused' where id = 'a3700000-0000-4000-8000-000000000001';
-select pg_temp.callk('U-ACC', format($f$select public.block_user(%L)$f$, pg_temp.uid('U-DRV')));
-select is(pg_temp.sb(), 'ended:party_inactive:true', 'a paused one ends too');
-rollback to savepoint block_paused;
-savepoint block_other;
-insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
-values ('a2900000-0000-4000-8000-000000000001', pg_temp.uid('U-CXL'), pg_temp.uid('U-DRV'), 2, 'Other', 60);
-select pg_temp.callk('U-ACC', format($f$select public.block_user(%L)$f$, pg_temp.uid('U-DRV')));
-select is((select sb.status::text from public.series_bookings as sb where sb.passenger_id = pg_temp.uid('U-CXL') and sb.weekday = 2), 'active',
-  'a block ends only the standing seats of that pair');
-rollback to savepoint block_other;
+select is(pg_temp.sb(), 'active:-:false', 'a block leaves the standing seat as it is');
+select is((select count(*) from public.notifications as n where n.type = 'series_booking.ended'), 0::bigint, 'with no notice');
+select is(pg_temp.call('U-ACC', $$select to_jsonb((select count(*) from public.series_bookings))$$) #>> '{ok}', '0',
+  'and the blocker no longer reads it');
+select is(pg_temp.call('U-DRV', $$select to_jsonb((select count(*) from public.series_bookings where passenger_id is not null))$$) #>> '{ok}', '1',
+  'while the driver still reads the other passenger''s seat on the series (only that pair is hidden)');
+rollback to savepoint block_leaves_seat;
 
 select * from finish();
 rollback;
