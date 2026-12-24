@@ -40,7 +40,12 @@ function sets(codes: readonly string[]): { mask: number; codes: string[] }[] {
   return all.filter((set) => set.codes.length >= 2);
 }
 
-export function clusterText(codes: readonly string[], words: ClusterWords): readonly unknown[] {
+export function clusterText(
+  codes: readonly string[],
+  words: ClusterWords,
+): readonly unknown[] | string {
+  // Under two campuses nothing clusters, and MapLibre rejects a `match` with no arm.
+  if (codes.length < 2) return '';
   const counts = codes.map((_, i) => i + 1).filter((count) => count > NAMED);
   const beyond =
     counts.length === 0
