@@ -89,15 +89,24 @@ const closedRow = {
   active: false,
 };
 
-/** A different answer for every campus and period, so that the page cannot show one for another. */
+/** An answer like the server's: the period and campus asked for, so the page cannot show one for another. */
 function byCall({ args }: Call): Answer {
-  const { p_from, p_campus_id } = args as { p_from: string; p_campus_id?: string };
-  const published = p_campus_id === CLOSED ? 11 : p_campus_id === CSM ? 22 : 500;
+  const { p_from, p_to, p_campus_id } = args as {
+    p_from: string;
+    p_to: string;
+    p_campus_id?: string;
+  };
+  const count = p_campus_id === CLOSED ? 11 : p_campus_id === CSM ? 22 : 500;
+  // The closed campus has trips in periods that begin before 18 December only.
+  const open = p_from < '2026-12-18' ? [row, closedRow] : [row];
   return ok(
     stats({
-      trips: { published, completed: 0, cancelled_by_driver: 0, cancelled_late: 0 },
-      // The closed campus has trips in the last 30 days only.
-      by_campus: p_from === '2026-11-25' ? [row, closedRow] : [row],
+      from: p_from,
+      to: p_to,
+      campus_id: p_campus_id ?? null,
+      trips: { published: count, completed: 0, cancelled_by_driver: 0, cancelled_late: 0 },
+      by_campus:
+        p_campus_id === undefined ? open : open.filter((item) => item.campus_id === p_campus_id),
     }),
   );
 }
@@ -126,9 +135,55 @@ describe('StatsPage', () => {
     await vi.waitFor(() => {
       expect(published()).toBe('22');
     });
+    // A filtered answer lists one campus; the filter still offers the others.
+    pick('Period', 'month');
+    await screen.findByRole('option', { name: 'Old Campus (closed)' });
+    await vi.waitFor(() => {
+      expect(published()).toBe('22');
+    });
     pick('Campus', '');
     await vi.waitFor(() => {
       expect(published()).toBe('500');
+    });
+  });
+
+  it('marks a closed campus in the table', async () => {
+    setup(() => ok(stats({ by_campus: [row, closedRow] })));
+    const campuses = await screen.findByRole('table', { name: 'By campus' });
+    expect(within(campuses).getByRole('row', { name: /^Old Campus \(closed\)/ })).toBeDefined();
+  });
+
+  it('reads again when either end date changes, and refuses reversed dates', async () => {
+    const { calls } = setup(byCall);
+    await screen.findByRole('table', { name: 'Trips' });
+    pick('Period', 'custom');
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-20' } });
+    await screen.findByText('From 18 Dec 2026 to 20 Dec 2026');
+    expect(calls.at(-1)?.args).toEqual({ p_from: '2026-12-18', p_to: '2026-12-20' });
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-21' } });
+    expect(screen.getByRole('alert')).toBeDefined();
+    expect(calls.map((call) => (call.args as { p_from: string }).p_from)).not.toContain(
+      '2026-12-21',
+    );
+  });
+
+  it('shows the dates the answer covers, not the ones asked for', async () => {
+    setup(() => ok(stats({ from: '2026-10-01', to: '2026-10-02' })));
+    expect(await screen.findByText('From 1 Oct 2026 to 2 Oct 2026')).toBeDefined();
+  });
+
+  it('says a median of no first action is none for every campus, and kept back for one', async () => {
+    const reports = { opened: 3, closed: 0, median_first_action_h: null };
+    setup(({ args }) => {
+      const campus = (args as { p_campus_id?: string }).p_campus_id ?? null;
+      return ok(stats({ campus_id: campus, reports }));
+    });
+    const median = () => value(screen.getByRole('table', { name: 'Reports' }), 'Median time');
+    await screen.findByRole('table', { name: 'Reports' });
+    expect(median()).toBe('None in the period');
+    pick('Campus', CSM);
+    await vi.waitFor(() => {
+      expect(median()).toBe('Not shown');
     });
   });
 

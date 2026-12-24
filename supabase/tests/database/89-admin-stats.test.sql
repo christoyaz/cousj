@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(45);
+select plan(46);
 set local search_path = "$user", public, extensions;
 set local session_replication_role = replica;
 
@@ -252,6 +252,14 @@ select is(pg_temp.stats('2031-04-01', '2031-04-30', 'CST') -> 'reports',
   '{"opened": 5, "closed": 0, "median_first_action_h": 1.0}'::jsonb, 'a campus with 5 reports shows its median');
 select is(pg_temp.stats('2031-04-01', '2031-04-30', 'CSM') -> 'seats',
   '{"offered": "<5", "booked": 0, "fill_rate": null}'::jsonb, 'no rate either when only the seats offered are few');
+
+-- May: the closed fixture campus had a trip, so it has a row, after the open ones.
+update public.trips set departure_at = '2031-05-05 08:00+03', latest_arrival_at = '2031-05-05 09:00+03',
+  planned_arrival_at = '2031-05-05 09:00+03', window_end_at = '2031-05-05 09:00+03', campus_id = pg_temp.campus('FXTC')
+where id = 'b9500000-0000-4000-8000-000000000007';
+select is((pg_temp.stats('2031-05-01', '2031-05-31') #> '{by_campus,-1}') - '{campus_id,short_name}'::text[]
+    - '{active_members,active_drivers,completed,cancelled_by_driver,cancelled_late,seats_offered,seats_booked,requests_created,reports_opened}'::text[],
+  '{"code": "FXTC", "active": false, "published": "<5"}'::jsonb, 'a closed campus with a trip comes last, marked closed');
 
 -- The role split on its own: what a reader could work out from the total is never left on the page.
 select is(private.role_split(v.counts::jsonb), v.shown::jsonb, v.what)

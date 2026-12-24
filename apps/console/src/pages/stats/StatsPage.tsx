@@ -263,7 +263,8 @@ function Numbers({ stats }: { stats: AdminStats }) {
           [
             t('console.stats.reports.median'),
             reports.median_first_action_h === null
-              ? reports.opened === 0
+              ? // For every campus the server gives no median only when no report has had a first action.
+                stats.campus_id === null || reports.opened === 0
                 ? t('console.stats.none')
                 : spelled(null)
               : t('console.stats.hours', { value: reports.median_first_action_h }),
@@ -292,7 +293,9 @@ function Numbers({ stats }: { stats: AdminStats }) {
             {stats.by_campus.map((row) => (
               <tr key={row.campus_id} className="border-b border-border">
                 <th scope="row" className="p-2 text-start font-normal">
-                  {row.short_name}
+                  {row.active
+                    ? row.short_name
+                    : t('console.campus.closed', { name: row.short_name })}
                 </th>
                 {CAMPUS_COLUMNS.map((column) => (
                   <td key={column} className="p-2 text-end">
