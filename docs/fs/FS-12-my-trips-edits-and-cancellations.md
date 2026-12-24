@@ -19,7 +19,8 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- Lists: active member.
+- Edit or cancel a trip: the caller is its driver. Cancel a seat: the caller is its passenger.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +28,17 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Tests cited below: `database/`, `hooks/` and `rpc/` are under `supabase/tests/`, `functions/` under `supabase/`; other `*/__tests__/` paths are under `apps/mobile/src/features/`.
+
+My trips (`list_my_trips`, `get_home`): driving and riding entries, with pending requests and a "changed" marker. The Home card shows the next one. (`database/37-my-trips.test.sql`, `database/38-home.test.sql`, `trips/__tests__/trip-items.test.ts`)
+
+Edit a trip (M30, `EditTripRoute`): seats and note while `scheduled` or `boarding` (in `boarding` seats can only go up). The database also accepts new times and a new pin while `scheduled`, with a new route quote, but the app cannot send them yet (B36). Booked passengers may then cancel free until departure; they see the change and choose "Keep my seat" (`acknowledge_trip_change`) or cancel. (`database/38-trip-edits.test.sql`, `database/39-trip-edit-quotes.test.sql`, `trip/__tests__/EditTripRoute.test.tsx`, `trip/__tests__/TripChangeSheet.test.tsx`)
+
+Cancel a trip (M31): the preview says whether it is late (`get_cancel_terms`); `cancel_trip` cancels the seats and pending requests and tells those people. (`database/36-cancel.test.sql`, `trip/__tests__/DriverCancelSheet.test.tsx`)
+
+Cancel a seat: the passenger calls `cancel_booking`; the driver is told and the seat is freed. (`database/36-cancel.test.sql`, `trip/__tests__/PassengerCancelSheet.test.tsx`)
+
+The driver ends a running trip from the trip day with Interrupt trip (`interrupt_trip`; [FS-14](FS-14-trip-day.md), `InterruptTrip.test.tsx`). Not in the app: the RPC `remove_passenger` (driver removes a passenger) exists, but no screen uses it. Weekly and whole-series scopes are refused. (`database/36-cancel.test.sql`, `database/38-trip-edits.test.sql` for the refused scopes; no screen: no test)
 
 <!-- /hand:flows -->
 
@@ -35,7 +46,16 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | `app_settings` key and default |
+| --- | --- |
+| Driver cancel is late inside 12 h of departure with a booked seat; reason required | `cancel.driver_late_before` = 12 h, `cancel.driver_reason_max_chars` = 140 (`database/36-cancel.test.sql`) |
+| Passenger cancel is late inside 2 h of departure, unless the trip was edited or a grace period applies | `cancel.passenger_late_before` = 2 h, `cancel.grace_after_accept_min` = 0 (`database/36-cancel.test.sql`) |
+| A late cancel must be confirmed, and is recorded as a reliability event | (`database/36-cancel.test.sql`) |
+| Edited departure at least 15 min ahead | `trip.min_lead` = 15 min (`database/39-trip-edit-quotes.test.sql`) |
+| Edits per driver per day | `limits.trip_edits_per_day` = 20 (`database/38-trip-edits.test.sql`) |
+| Edits refused if another device saved first | `p_expected_edit_seq` (`database/38-trip-edits.test.sql`) |
+
+Window, horizon, promise and pin rules of FS-04 also apply to edits. A late cancel moves no money (no wallet). The list covers at most 31 days, goes back 30 days, and keeps a cancelled future entry for 24 hours. `cancel.passenger_late_fee_pct` (50) is for the wallet extra and has no effect. (`database/39-trip-edit-quotes.test.sql`, `database/37-my-trips.test.sql`; `cancel.passenger_late_fee_pct` having no effect: no test)
 
 <!-- /hand:rules -->
 
@@ -43,7 +63,7 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Trip states are in FS-04 and booking states in FS-09. Cancelling ends them as `cancelled` (trip), `cancelled_by_driver` or `cancelled_by_passenger` (booking). A block, a sanction or a contest decision ends a booking as `cancelled_by_system`.
 
 <!-- /hand:states -->
 
@@ -59,6 +79,17 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `invalid_input` | bad patch, scope, range (over 31 days), reason or note (`database/36-cancel.test.sql`, `database/38-trip-edits.test.sql`, `database/37-my-trips.test.sql`) |
+| `invalid_state` | the trip or booking no longer allows it (`database/36-cancel.test.sql`, `database/38-trip-edits.test.sql`) |
+| `version_conflict` | the trip was edited elsewhere (`database/38-trip-edits.test.sql`) |
+| `late_fee_not_acknowledged` | a late cancel without confirmation (`database/36-cancel.test.sql`) |
+| `late_risk_not_acknowledged`, `promise_impossible`, `horizon_exceeded`, `pin_out_of_area`, `booking_conflict` | an edit breaks a rule (`database/39-trip-edit-quotes.test.sql`) |
+| `quote_expired`, `route_changed` | take a new quote (`database/39-trip-edit-quotes.test.sql`) |
+| `rate_limited` | edit or quote limit (`database/38-trip-edits.test.sql`) |
+| `not_found`, `account_inactive`, `driver_attestation_required`, `idempotency_key_reused` | as elsewhere (`database/36-cancel.test.sql`, `database/38-trip-edits.test.sql`, `rpc/update_trip.test.sql`) |
+
+Sources: `supabase/migrations/20261216001000_b36_cancel.sql` to `20261216005000_b36_trip_edit_quotes.sql`, `20261222130000_b36_edit_quote.sql`; tests `supabase/tests/database/36-cancel.test.sql`, `37-my-trips.test.sql`, `38-trip-edits.test.sql`.
 
 <!-- /hand:errors -->

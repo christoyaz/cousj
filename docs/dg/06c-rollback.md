@@ -1,6 +1,6 @@
 # 06c · Rollback
 
-> Sources: design 09 §6.2 (items 2, 3 and 6) and §6.4; design 01 §5.4.5, §13.3; `infra/scripts/deploy.sh` (the `on_exit` rollback, `console-rollback`, the pre-deploy dump), `restore.sh`, `smoke.sh`; `docs/runbooks/backups.md`; chapters 06a, 06b, 07 and 09. Written at: B52 (core draft), B108 (final; the DG rehearsal runs one 06c rollback).
+> Sources: design 09 §6.2 (items 2, 3 and 6) and §6.4; design 01 §5.4.5, §13.3; `infra/scripts/deploy.sh` (the `on_exit` rollback, `console-rollback`, the pre-deploy dump), `restore.sh`, `smoke.sh`; `docs/runbooks/backups.md`; chapters 06a, 06b, 07 and 09. Written at: B52 (core draft), B108 (final; the DG rehearsal runs one 06c rollback). Updated Wed 23 Dec 2026 against `main`.
 
 **Draft status.** This chapter follows the scripts as merged. Nothing here has been run on a host by the author: a line marked UNVERIFIED has no run behind it, and one marked NOT BUILT describes something the design asks for that the repository does not contain. The DG rehearsal (B108) is what proves the chapter.
 
@@ -80,9 +80,9 @@ If a step fails halfway, the database is gone or partial and the services are st
 
 A rollback can leave the app talking to a backend that is older than the build in a member's hand. The design gives two public settings for that (design 09 §6.2 item 6, §6.4; chapter 06b): `app.min_version` (the oldest build that may continue; below it the app shows "Update required") and `app.maintenance` (the app shows the maintenance screen). The app reads both at start-up, and it reads them again at every start: a member who already has the app open is not interrupted until the next start.
 
-- **How a value is changed: NOT BUILT.** The audited `admin_update_settings` function and the console settings page (step B45) are not in the repository, so there is no tested way to raise `app.min_version` or to switch `app.maintenance` on during a rollback. Editing `app_settings` by hand in the database is not a supported route (design 09 §6.2 item 6; it bypasses the audit row). Until B45 lands, a rollback cannot lean on either setting; an incident that needs the maintenance screen is a case for an exception recorded in the incident report (chapter 13).
+- **How a value is changed.** On the console's App settings page, through the audited `admin_update_settings` (step B45, built): an administrator with MFA and a written reason. **It has not been used from a browser on a host:** no console sign-in has been run there (chapter 07, UNVERIFIED). Editing `app_settings` by hand in the database is not a supported route (design 09 §6.2 item 6; it bypasses the audit row). Until it is, a rollback cannot lean on either setting; an incident that needs the maintenance screen is a case for an exception recorded in the incident report (chapter 13).
 - **What the app does without an answer.** A signed-in member whose phone is online but cannot read the settings sees "try again", not the app. **A phone that is offline and holds a saved account state opens the app without checking `app.min_version` or `app.maintenance` at all**: neither setting reaches an offline phone. A build whose version is not plain numbers counts as too old. Both come from the start-up logic of the mobile app (`boot-machine.ts`), tested by unit tests; no device run is claimed here.
-- **After a rollback** that went back to code the current builds do not understand, the way to keep members out of a bad state is `app.min_version` (to force the update) or `app.maintenance`, once the route exists. Until then, keep releases additive so a rollback never needs them.
+- **After a rollback** that went back to code the current builds do not understand, the way to keep members out of a bad state is `app.min_version` (to force the update) or `app.maintenance`, once staff can sign in to the console. Until then, keep releases additive so a rollback never needs them.
 
 ## Verification
 

@@ -1,8 +1,8 @@
 # 10 · Monitoring and alerting
 
-> Sources: design 01 §14 (observability), §13 (backups); `supabase/functions/ops-health/`, `tools/ci/uptime-probe.ts`, `.github/workflows/uptime-probe.yml`, `infra/scripts/smoke.sh`, `host-audit.sh`, `backup.sh`; the runbook `docs/runbooks/uptime-probe.md`. Written at: B52 (core draft), B100 (ADD-DOC-MAINT), B108 (final).
+> Sources: design 01 §14 (observability), §13 (backups); `supabase/functions/ops-health/`, `tools/ci/uptime-probe.ts`, `.github/workflows/uptime-probe.yml`, `infra/scripts/smoke.sh`, `host-audit.sh`, `backup.sh`; the runbook `docs/runbooks/uptime-probe.md`. Written at: B52 (core draft), B100 (ADD-DOC-MAINT), B108 (final). Updated Wed 23 Dec 2026 against `main`.
 
-**Draft status.** This chapter describes the monitoring as it exists for **staging**: the keyless health address, the health function `ops-health`, the smoke test that runs after each deploy, the watchdog probe on GitHub, and the logs. Three parts of the design are **not built yet** and are marked: the checks of `ops-health` that read the backups and the disk, the REST and Realtime monitors of the probe, and error tracking (the project runs none). No alert has been seen to arrive on a real inbox; each such line says UNVERIFIED. For a production host STI may use the same pieces, or its own monitoring, as long as the health addresses below are watched.
+**Draft status.** This chapter describes the monitoring as it exists for **staging**: the keyless health address, the health function `ops-health`, the smoke test that runs after each deploy, the watchdog probe on GitHub, and the logs. Parts of the design that are **not built yet** are marked: the routing check of `ops-health` (in the code, but `null` while the routing service is off), the REST and Realtime monitors of the probe, and error tracking (the project runs none). No alert has been seen to arrive on a real inbox; each such line says UNVERIFIED. For a production host STI may use the same pieces, or its own monitoring, as long as the health addresses below are watched.
 
 ## What is watched, and by what
 
@@ -13,7 +13,7 @@
 | `ops-health`           | The stack's inside: database, push queue lag, scheduled jobs                    | Partly (see "The `ops-health` function")                                    |
 | The watchdog probe     | The same checks, from outside, every two hours, and the certificates' end dates | Yes (GitHub Actions workflow `uptime-probe`)                                |
 | The host's own audit   | The host matches chapter 02 (ports, logs, files, users)                         | Yes (`host-audit.sh`; run by hand)                                          |
-| Backup freshness       | The nightly backup ran                                                          | By hand today (see chapter 09)                                              |
+| Backup freshness       | The nightly backup ran                                                          | Yes, through `ops-health` (red past 26 hours; see below)                    |
 | Error tracking         | Crashes of the app, the console and the functions                               | **No.** The project runs no error-tracking server (decision of 15 Dec 2026) |
 
 There is no error-tracking server, so a crash of the app is seen only when a tester reports it. If USJ wants one, it is a new component with its own cost and privacy review; design 01 §14.3 describes the one the first design chose (GlitchTip) and the scrubbing rules any such tool would need.
@@ -96,7 +96,7 @@ To read a service's log on the host: `docker compose … logs <service>` from th
 | When                            | What                                                                                                    | See                             |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | After every deploy              | The smoke test output is green (the deploy workflow shows it)                                           | Chapter 06a, 06b                |
-| Daily                           | Failed `uptime-probe` runs; the time in `/opt/cousj/backups/backup_ok` (until `ops-health` reads it)    | This chapter, chapter 09        |
+| Daily                           | Failed `uptime-probe` runs; the time in `/opt/cousj/backups/backup_ok` if `ops-health` is not probed    | This chapter, chapter 09        |
 | Weekly                          | `restic check` (the Sunday job does a 5 % sample); disk use of the host; a look at `ops-health` by hand | Chapter 09, chapter 15          |
 | Monthly                         | The restore drill; the certificates' dates; `host-audit.sh` after any change of the host                | Chapter 09, chapter 02          |
 | After a change of name or token | Redo the probe's settings (`STAGING_PUBLIC_DOMAIN`, `OPS_HEALTH_TOKEN`)                                 | `docs/runbooks/uptime-probe.md` |
@@ -113,7 +113,7 @@ Read `ops-health` by hand with the token typed from the password manager. Keep t
 
 ## Degradation (what members see)
 
-Design 01 §14.6 lists the intended behaviour. The cases that matter for an operator: when push is down, notifications still appear in the app's inbox and pushes retry; when the routing service is down, distances are labelled "estimated" and publishing still works; when sign-in is down, existing sessions keep working and sign-in shows a plain message; a missed backup shows nothing to members. What alerts today: sign-in down always does (the probe always reads the identity provider's discovery document); push stuck does when `ops-health` is in `STAGING_PROBES` (outbox lag); a routing outage and a missed backup have **no alert yet**, because `ops-health` does not check them.
+Design 01 §14.6 lists the intended behaviour. The cases that matter for an operator: when push is down, notifications still appear in the app's inbox and pushes retry; when the routing service is down, distances are labelled "estimated" and publishing still works; when sign-in is down, existing sessions keep working and sign-in shows a plain message; a missed backup shows nothing to members. What alerts today: sign-in down always does (the probe always reads the identity provider's discovery document); push stuck, a stale job, a missed backup (older than 26 hours) and a disk above 80 % do when `ops-health` is in `STAGING_PROBES`; a routing outage has **no alert yet**, because no routing service is deployed to check.
 
 ## Rollback
 
