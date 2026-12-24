@@ -26,7 +26,7 @@ import { putPinResult, takePinResult } from '../../../lib/pin-result';
 import { renderWithI18n } from '../../../test/render';
 import { initialPublishForm, type PublishForm } from '../form';
 import { PublishDraftProvider, usePublishDraft } from '../PublishDraftProvider';
-import type { PublishQuoter } from '../quote';
+import { QUOTE_DEBOUNCE_MS, type PublishQuoter } from '../quote';
 import { PublishDoneRoute } from '../screens/PublishDoneRoute';
 import { PublishReviewRoute } from '../screens/PublishReviewRoute';
 import { PublishRouteRoute } from '../screens/PublishRouteRoute';
@@ -210,6 +210,12 @@ function renderIn(page: ReactNode, initialForm?: PublishForm) {
 
 const sent = () => mockCalls.map(({ name, args }) => ({ name, args }));
 
+// The hook asks its quote after 500 ms of quiet. A test that needs that ask moves Jest's clock, never waits for it:
+// `waitFor` on the real clock fails on a slow runner, since after a stall its time limit ends on the answer of its
+// last look, taken before the ask (PR 841, 24 Dec).
+const passQuoteWait = () => act(() => jest.advanceTimersByTimeAsync(QUOTE_DEBOUNCE_MS));
+afterEach(() => jest.useRealTimers());
+
 beforeEach(() => {
   mockKeys = [];
   mockRetryCampuses.mockClear();
@@ -306,8 +312,12 @@ describe('M16 wired', () => {
   });
 
   it('asks a quote for the campus, the direction, the point and the departure', async () => {
+    jest.useFakeTimers();
     await renderIn(<PublishRouteRoute />, filled());
-    await waitFor(() => expect(quoter).toHaveBeenCalledTimes(1), { timeout: 2000 });
+    await act(() => jest.advanceTimersByTimeAsync(QUOTE_DEBOUNCE_MS - 1));
+    expect(quoter).not.toHaveBeenCalled();
+    await act(() => jest.advanceTimersByTimeAsync(1));
+    expect(quoter).toHaveBeenCalledTimes(1);
     expect(quoter.mock.calls[0]?.[0]).toEqual({
       campusId: mockCampus.id,
       direction: 'to_campus',
@@ -317,10 +327,10 @@ describe('M16 wired', () => {
   });
 
   it('goes to M19 with Next', async () => {
+    jest.useFakeTimers();
     await renderIn(<PublishRouteRoute />, filled());
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled(), {
-      timeout: 2000,
-    });
+    await passQuoteWait();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
     await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
     expect(mockPush).toHaveBeenCalledWith('/publish/seats');
   });
@@ -347,23 +357,23 @@ describe('M20 wired', () => {
       },
       error: null,
     });
+    jest.useFakeTimers();
     await renderIn(<PublishReviewRoute />, filled());
-    await waitFor(() =>
-      expect(mockMap).toHaveBeenLastCalledWith({
-        data: {
-          parts: [
-            [
-              { lat: 38.5, lng: -120.2 },
-              { lat: 40.7, lng: -120.95 },
-              { lat: 43.252, lng: -126.453 },
-            ],
+    await passQuoteWait();
+    expect(mockMap).toHaveBeenLastCalledWith({
+      data: {
+        parts: [
+          [
+            { lat: 38.5, lng: -120.2 },
+            { lat: 40.7, lng: -120.95 },
+            { lat: 43.252, lng: -126.453 },
           ],
-          departure: { lat: 33.97512, lng: 35.61234 },
-          stops: [],
-          campus: { at: { lat: 33.98, lng: 35.62 }, code: mockCampus.code },
-        },
-      }),
-    );
+        ],
+        departure: { lat: 33.97512, lng: 35.61234 },
+        stops: [],
+        campus: { at: { lat: 33.98, lng: 35.62 }, code: mockCampus.code },
+      },
+    });
   });
 
   it('keeps the map up while Publish asks a new quote for an expired one', async () => {
@@ -375,19 +385,20 @@ describe('M20 wired', () => {
     });
     // The second ask never answers while the test looks: the quote state is loading, as it is in a slow re-ask.
     quoter.mockImplementationOnce(() => new Promise(() => undefined));
+    jest.useFakeTimers();
     await renderIn(<PublishReviewRoute />, filled());
-    await waitFor(() => expect(screen.getByTestId('m20-map')).toBeOnTheScreen());
+    await passQuoteWait();
+    expect(screen.getByTestId('m20-map')).toBeOnTheScreen();
     await fireEvent.press(publish());
-    await waitFor(() => expect(quoter).toHaveBeenCalledTimes(2));
+    expect(quoter).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('m20-map')).toBeOnTheScreen();
   });
 
   it('leaves the map out while the quote has no route', async () => {
+    jest.useFakeTimers();
     await renderIn(<PublishReviewRoute />, filled());
-    await waitFor(() => expect(quoter).toHaveBeenCalled());
-    await act(async () => {
-      await Promise.resolve();
-    });
+    await passQuoteWait();
+    expect(quoter).toHaveBeenCalled();
     expect(screen.queryByTestId('m20-map')).toBeNull();
   });
 
@@ -401,11 +412,10 @@ describe('M20 wired', () => {
       },
       error: null,
     });
+    jest.useFakeTimers();
     await renderIn(<PublishReviewRoute />, filled());
-    await waitFor(() => expect(quoter).toHaveBeenCalled());
-    await act(async () => {
-      await Promise.resolve();
-    });
+    await passQuoteWait();
+    expect(quoter).toHaveBeenCalled();
     expect(screen.queryByTestId('m20-map')).toBeNull();
   });
 
