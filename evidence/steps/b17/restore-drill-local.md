@@ -1,13 +1,13 @@
 # B17: restore drill on the local stack
 
-Thu 24 Dec 2026, cloud session, local Supabase stack, code at 75355b0 (main 770b9b7, 171 migrations), restic 0.19.1 (the image
+Thu 24 Dec 2026, cloud session, local Supabase stack, code at a9ed22a (main 770b9b7, 171 migrations), restic 0.19.1 (the image
 pinned in `infra/compose/images.lock`), a repository in a temporary folder, fictitious data. Command:
 `pnpm db:reset`, then `pnpm drill:restore -- --replace-local-database`. It ended with exit status 0. The lines it
 printed for the snapshot, the scripts' own drill and its checks:
 
 ```text
-snapshot 91dfd7b3 saved
-PASS the latest snapshot restored into restore_drill_20261224001509
+snapshot 4ed43c8c saved
+PASS the latest snapshot restored into restore_drill_20261224002600
 PASS the applied migrations match the manifest (171|20261222650000)
 PASS 81 tables checked against the manifest
 PASS pg_net is closed to anon and authenticated
@@ -22,8 +22,8 @@ PASS pg_net is closed to members
 PASS Realtime accepts private channels only
 PASS the audit chain holds over its 2 rows
 PASS the unsent push came back with the restore, as it was in the backup
-PASS the runbook’s statement left no push to send again
 PASS expired data came back with the restore, as it was in the backup
+PASS the runbook’s statements left no push to send again, also after the next tick
 PASS the retention job removed it again
 PASS every step of the retention job ran (none)
 drill:restore: OK
