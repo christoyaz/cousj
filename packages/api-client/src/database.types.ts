@@ -2293,6 +2293,8 @@ export type Database = {
         Args: { p_cursor?: Json; p_filter?: Json; p_limit?: number };
         Returns: Json;
       };
+      admin_list_faculties: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_legal_documents: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_places: {
         Args: { p_campus_id?: string; p_kind?: Database['public']['Enums']['place_kind'] };
         Returns: Json;
@@ -2305,6 +2307,16 @@ export type Database = {
       admin_list_staff: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_overview: { Args: { p_campus_id?: string }; Returns: Json };
       admin_preview_sanction: { Args: { p_action: string; p_user_id: string }; Returns: Json };
+      admin_publish_legal_document: {
+        Args: {
+          p_body_md: string;
+          p_kind: string;
+          p_reason: string;
+          p_title: string;
+          p_version: string;
+        };
+        Returns: Json;
+      };
       admin_remove_message: {
         Args: {
           p_client_request_id?: string;
@@ -2348,6 +2360,7 @@ export type Database = {
         Args: { p_campus: Json; p_expected_updated_at: string; p_reason: string };
         Returns: Json;
       };
+      admin_upsert_faculty: { Args: { p_faculty: Json; p_reason: string }; Returns: Json };
       admin_upsert_place: {
         Args: { p_expected_updated_at: string; p_place: Json; p_reason: string };
         Returns: Json;
@@ -2457,6 +2470,17 @@ export type Database = {
         Returns: Json;
       };
       delete_vehicle: { Args: { p_id: string }; Returns: Json };
+      end_trip_series: {
+        Args: {
+          p_ack_late?: boolean;
+          p_cancel_materialised?: boolean;
+          p_client_request_id?: string;
+          p_reason_code?: Database['public']['Enums']['cancel_reason'];
+          p_reason_text?: string;
+          p_series_id: string;
+        };
+        Returns: Json;
+      };
       get_block_effects: { Args: { p_user_id: string }; Returns: Json };
       get_cancel_terms: {
         Args: { p_booking_id?: string; p_scope?: string; p_trip_id?: string };
@@ -2517,6 +2541,18 @@ export type Database = {
           p_note: string;
           p_reason_code: string;
           p_subject: string;
+        };
+        Returns: Json;
+      };
+      pause_trip_series: {
+        Args: {
+          p_ack_late?: boolean;
+          p_cancel_materialised?: boolean;
+          p_client_request_id?: string;
+          p_reason_code?: Database['public']['Enums']['cancel_reason'];
+          p_reason_text?: string;
+          p_series_id: string;
+          p_until?: string;
         };
         Returns: Json;
       };
@@ -2582,6 +2618,10 @@ export type Database = {
       };
       request_account_deletion: { Args: Record<PropertyKey, never>; Returns: Json };
       request_data_export: { Args: Record<PropertyKey, never>; Returns: Json };
+      resume_trip_series: {
+        Args: { p_client_request_id?: string; p_series_id: string };
+        Returns: Json;
+      };
       search_passenger_requests: { Args: { p_trip_id: string }; Returns: Json };
       search_trips: {
         Args: {

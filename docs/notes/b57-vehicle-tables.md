@@ -19,7 +19,7 @@ Extra X1, part 1 of B57: the car tables (database only; `features.vehicles` stay
 
 | Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                 | Recorded in full                  |
 | --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
-| Thu 24 Dec 2026 | B57 | Decided by Claude: X3's five `vehicles` columns are left to X3 (each is nullable or has a default). The member's export gains their cars with the plate (08 §20.10; PT-PRIV-01 refuses a member table it does not read). The 12-month pseudonymisation also takes `vehicle_id` off a trip, since a car names its driver. | `20261223030000_b57_vehicles.sql` |
+| Thu 24 Dec 2026 | B57 | Decided by Claude: X3's five `vehicles` columns are left to X3 (each is nullable or has a default). The member's export gains their cars with the plate (08 §20.10; PT-PRIV-01 refuses a member table it does not read). The 12-month pseudonymisation also takes `vehicle_id` off a trip, since a car names its driver. | `20261223590000_b57_vehicles.sql` |
 
 ## steps-status
 

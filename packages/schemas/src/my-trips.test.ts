@@ -226,9 +226,12 @@ describe('parseTripChange', () => {
     expect(parseTripChange(later)?.fields).toHaveLength(3);
   });
 
+  it('reads a change whose merged fields all came back to their old value as an empty list', () => {
+    expect(parseTripChange({ ...change, fields: [] })?.fields).toEqual([]);
+  });
+
   it('refuses a malformed change', () => {
     expect(parseTripChange({})).toBeUndefined();
-    expect(parseTripChange({ ...change, fields: [] })).toBeUndefined();
     const bad = { ...change, fields: [{ name: 'seats_total', old: 3, new: 'two' }] };
     expect(parseTripChange(bad)).toBeUndefined();
     const raw = { ...change, fields: [{ name: 'departure_at', old: null, new: 'tomorrow' }] };
