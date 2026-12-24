@@ -24,6 +24,7 @@ const mockRouter = {
   canGoBack: jest.fn(() => true),
   replace: jest.fn(),
   push: jest.fn(),
+  dismissTo: jest.fn(),
 };
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
@@ -195,5 +196,22 @@ describe('ReportRoute: what it will not report', () => {
     await renderWithI18n(<ReportRoute />);
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(mockRetry).toHaveBeenCalledTimes(1);
+  });
+
+  // Back would land on the card of the member just blocked (M68's case), so this leaves as M63 does.
+  it('goes Home, not back, once the report also blocked the member', async () => {
+    mockSubmit.mockResolvedValue('sent_blocked');
+    await fileReport();
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('goes back when the block failed: the card is still theirs to see', async () => {
+    mockSubmit.mockResolvedValue('sent_block_failed');
+    await fileReport();
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    expect(mockRouter.back).toHaveBeenCalled();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
   });
 });
