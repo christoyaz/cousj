@@ -1,10 +1,10 @@
 # 07 · Run the console
 
-> Sources: design 06 §3 (stack), §4 (sign-in, MFA), §6.2 (the Caddy headers), §7.1 to §7.3 (environments, build, CI) and §9 (pages); the root `package.json` scripts `console:dev`, `console:build` and `e2e:console`; `apps/console/package.json`, `vite.config.ts`, `.env.example`, `public/config.js`, `src/router.tsx`, `src/config.ts`, `src/boot/PublicConfigGate.tsx`; `infra/caddy/console-local.Caddyfile` and `sites/console.caddy`; `tools/e2e-console.ts`; `supabase/seed/demo.json`; `supabase/config.toml`, on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete). Updated Wed 23 Dec 2026 against `main`, with the sign-in pages.
+> Sources: design 06 §3 (stack), §4 (sign-in, MFA), §6.2 (the Caddy headers), §7.1 to §7.3 (environments, build, CI) and §9 (pages); the root `package.json` scripts `console:dev`, `console:build` and `e2e:console`; `apps/console/package.json`, `vite.config.ts`, `.env.example`, `public/config.js`, `src/router.tsx`, `src/config.ts`, `src/boot/PublicConfigGate.tsx`; `infra/caddy/console-local.Caddyfile` and `sites/console.caddy`; `tools/e2e-console.ts`; `supabase/seed/demo.json`; `supabase/config.toml`, on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete). Updated Thu 24 Dec 2026 against `main`, with the second-factor page, Sign out and the local sign-in steps of section 7.5.
 
 **Draft status.** Written from the code and the scripts; `pnpm console:dev`, `pnpm console:build`, the console tests and `pnpm e2e:console` were then run on a Linux cloud machine on Wed 23 Dec 2026, with a headless Chromium ([the Linux transcript](transcript-linux-cloud-2026-12-23.md)). Statements that still depend on a run say UNVERIFIED; what the code does not do yet says NOT BUILT.
 
-**What you can do with the console today, in one paragraph.** You can build it, start it, open it in a browser and see the sign-in page `/login`; every staff page sends a signed-out visitor there. You **cannot get signed in on the local stack** yet (section 7.5): authenticator codes are off locally and the return address is not allowed. The pages behind the shell read staff-only data through `admin_*` calls and open only to a signed-in staff member.
+**What you can do with the console today, in one paragraph.** You can build it, start it, open it in a browser, and sign in on the local stack with a demo staff account and a second factor (section 7.5). Every staff page sends a signed-out visitor to `/login`. The pages behind the shell read staff-only data through `admin_*` calls and open only to a signed-in staff member.
 
 ## 7.1 What the console is
 
@@ -74,17 +74,21 @@ Two things to know before you try it:
 
 No script keeps the Caddy-served console running for you to browse: the test removes it when it ends (NOT BUILT; a person who wants to click through the production headers needs a staging host, deployment guide chapter 07).
 
-## 7.5 Signing in: not finished
+## 7.5 Signing in
 
 Design 06 §4 describes the flow: `/login` with one button ("Sign in with your USJ account"), the redirect through the identity provider (Keycloak locally), `/auth/callback`, then `admin_whoami()` decides between the console, `/no-access` and `/mfa`. All four pages are built. The session lives in memory only (`consoleAuthStorage`); only the PKCE verifier uses `sessionStorage`. A signed-out visitor who asks for a staff page is sent to `/login` (`RequireStaff.test.tsx`).
 
-What is already prepared on the database side:
+**Before the first sign-in.** The committed `supabase/config.toml` allows it: its `additional_redirect_urls` holds the console's two local return addresses (`http://localhost:5173/auth/callback` and `http://localhost:8088/auth/callback`, design 06 §4.1) and authenticator codes are on (`[auth.mfa.totp]`). A stack that was already running when you pulled that change reads it only after `pnpm dev:down` and `pnpm dev:up`.
 
-- The demo data gives two **staff** accounts, both fictitious (`supabase/seed/demo.json`, `packages/test-fixtures/personas.json`): `lina.fares@demo.usj.test`, a **moderator**, and `joseph.chahine@demo.usj.test`, an **administrator**. They exist only after `pnpm demo:reset --target local` (chapter 05). Their password in the local Keycloak realm is the one all demo personas share, `cousj-demo`, which is fictitious and works only against your own stack (`tools/keycloak/realm.ts`).
-- **MFA.** Staff calls need a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`; a missing setting counts as on (design 06 §4.5). The `/mfa` page enrols or asks for a code, but authenticator codes are off locally (`[auth.mfa.totp]`), so a local staff member could not pass it today.
-- **The redirect allow-list.** Design 06 §4.1 says the local stack's allow-list must gain `http://localhost:5173/auth/callback` and `http://localhost:8088/auth/callback`. `supabase/config.toml`'s `additional_redirect_urls` holds only `https://127.0.0.1:3000` and the app's `cousj-dev://auth/callback` today, so the sign-in page's return address is not accepted locally and the browser does not come back to the console: in the run of Wed 23 Dec 2026 the Keycloak form accepted the persona, and the browser was then sent to `http://127.0.0.1:3000`, where nothing listens. It is a change to the sign-in configuration and belongs to step B19.
+**Sign in.**
 
-When the rest of the sign-in lands, this section is rewritten with the real steps; until then, treat the console as something you can build, serve and test, not something you can use.
+1. The demo data must be loaded (`pnpm demo:reset --target local`, chapter 05). It gives two **staff** accounts, both fictitious (`supabase/seed/demo.json`): `lina.fares`, a **moderator**, and `joseph.chahine`, an **administrator**. Their password in the local Keycloak realm is the one all demo personas share, `cousj-demo`, which works only against your own stack.
+2. Start the console (section 7.3) and open `http://localhost:5173/login`. The terminal must show port 5173: if it is taken, Vite picks another, and the allowed return address no longer matches. Press the button and sign in on the Keycloak page.
+3. The first time, the console shows a QR code and a key: add either to an authenticator app, then type its 6-digit code. Later sign-ins ask for a code only. Staff calls need this second factor unless the database setting `app.staff_mfa_required` is `off`; a missing setting counts as on (design 06 §4.5).
+
+`pnpm demo:reset` removes the authenticator you enrolled, so after a reset you set it up again. **Sign out** ends the console's session; with `VITE_IDP_END_SESSION_URLS` empty, as here, Keycloak's own session stays open in that browser.
+
+Run on a Linux cloud machine on Thu 24 Dec 2026 with these two settings changed by hand, before they were committed: `lina.fares` signed in, set up the second factor (the code computed by a script, not an authenticator app) and reached the console in a headless Chromium. `joseph.chahine` and Sign out were not tried.
 
 ## 7.6 Check it
 
