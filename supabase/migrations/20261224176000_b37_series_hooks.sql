@@ -10,9 +10,9 @@
 -- the seat from both members (the series_bookings policy and rls_series_member), and the renewal (a later part) skips the
 -- seat of a blocked pair, silently, and the seat stays (hidden by its policy) until the block is lifted.
 -- Not here: suspension and ban of a member (their own threads' functions), the renewal, the fill, retention, the export.
--- private.end_standing_seat is part 4a's. Also here, because the trigger makes it matter (a series' pause, resume and end take
+-- private.end_standing_seat is part 4a's. Also here, because the trigger makes it matter (a series' resume and the job take
 -- its seats and then a user lock): account deletion takes the series of the member's own live standing seats first, with its own
--- (§1.8 level 1), in private.deletion_effects (part 1b's text) and in svc.delete_account (20261223480000's text), each with only
+-- (§1.8 level 2), in private.deletion_effects (part 1b's text) and in svc.delete_account (20261223480000's text), each with only
 -- that lock changed. Whoever lands after another migration re-creating job_materialise_series, deletion_effects or
 -- svc.delete_account rebuilds from the first one's text.
 
@@ -22,12 +22,12 @@ as $$
 declare
   v_id uuid;
 begin
-  -- The series row is held by the caller (FOR NO KEY UPDATE, §1.8 level 1), which serialises every writer of this series'
+  -- The series row is held by the caller (FOR NO KEY UPDATE, §1.8 level 2), which serialises every writer of this series'
   -- seats (pause, resume, end, accept, a weekly cancel, the job, the deletion of its driver). The seats are locked in one
   -- ascending pass before any is written. No user lock is taken here: callers take theirs in their own order (the pair's
   -- locks in a block, the driver's in the materialiser), and a lock taken late here deadlocked with them (review round 1).
   perform 1 from public.series_bookings as sb
-  where sb.series_id = new.id and sb.status in ('active', 'paused') order by sb.id for update of sb;
+  where sb.series_id = new.id and sb.status in ('active', 'paused') order by sb.id for no key update of sb;
   if new.status = 'paused' then
     update public.series_bookings as sb set status = 'paused' where sb.series_id = new.id and sb.status = 'active';
   elsif new.status = 'active' and old.status = 'paused' then
@@ -51,7 +51,7 @@ revoke all on function private.trip_series_standing_seats() from public, anon, a
 create trigger trip_series_standing_seats after update of status on public.trip_series
   for each row when (old.status is distinct from new.status) execute function private.trip_series_standing_seats();
 
--- 03 §1.8 level 1, review round 2: the end-date step of the hourly job updated every due series in one statement, in scan order, so
+-- 03 §1.8 level 2, review round 2: the end-date step of the hourly job updated every due series in one statement, in scan order, so
 -- two due series of a driver could be locked in the opposite order to a deletion that locks a member's series ascending
 -- (the new trigger locks each series' seats after it). Each due series is now locked, ascending, one at a time (a series held
 -- by someone else is left for the next hour, as the run's own loop below already does with `skip locked`), and ended on its own,
@@ -120,7 +120,7 @@ declare
   v_sb public.series_bookings;
   v_other uuid;
 begin
-  -- B37 (§1.8 level 1): the member's own live series and every series where the member holds a live standing seat, in one ascending
+  -- B37 (§1.8 level 2): the member's own live series and every series where the member holds a live standing seat, in one ascending
   -- pass, before any trip or user lock (the series' pause, resume and end take its seats and then a user lock).
   perform 1 from public.trip_series as s
   where (s.driver_id = p_uid and s.status in ('active', 'paused'))
@@ -242,8 +242,8 @@ begin
   -- blockers once more (a contest opened, or a trip started, before the locks were held), and a refusal rolls the effects back.
   -- 03 §1.8: the series, then every trip of theirs that is not over (those the effects end, and the arrived ones the SET NULL of the
   -- delete will touch), in ascending order, before the member's own rows are locked; the effects take the same locks again.
-  -- B37 (§1.8 level 1): the series of the member's own live standing seats too, in the same ascending pass (the series' pause, resume
-  -- and end take its seats and then a user lock, so a deletion holding a user lock and then waiting for a seat could deadlock with it).
+  -- B37 (§1.8 level 2): the series of the member's own live standing seats too, in the same ascending pass (the series' resume
+  -- and the hourly job take its seats and then a user lock, so a deletion holding a user lock and then waiting for a seat could deadlock with it).
   perform 1 from public.trip_series as s
   where (s.driver_id = p_user_id and s.status in ('active', 'paused'))
     or s.id in (select sb.series_id from public.series_bookings as sb where sb.passenger_id = p_user_id and sb.status in ('active', 'paused'))
