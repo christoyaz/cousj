@@ -113,18 +113,26 @@ function environmentNames(node: unknown): string[] {
 /** The variables of an `environment` map or `NAME=value` list that carry a plain value (no `${...}` substitution). */
 function environmentValues(node: unknown): Record<string, string> {
   const out: Record<string, string> = {};
-  const put = (name: string, value: string): void => {
-    if (name !== '' && !value.includes('$')) out[name] = value;
+  // A tag (`!reset`, `!override`) on the map or on a value makes Compose drop or replace it: not a plain value.
+  const tagged = (item: unknown): boolean =>
+    typeof item === 'object' && item !== null && 'tag' in item && item.tag !== undefined;
+  // The last entry of a name wins in Compose: one with no plain value takes the earlier plain one away.
+  const put = (name: string, value: string | null): void => {
+    if (name === '') return;
+    if (value === null || value.includes('$')) delete out[name];
+    else out[name] = value;
   };
+  if (tagged(node)) return out;
   if (isMap(node)) {
     for (const pair of node.items) {
       if (isScalar(pair.key) && isScalar(pair.value))
-        put(String(pair.key.value), String(pair.value.value));
+        put(String(pair.key.value), tagged(pair.value) ? null : String(pair.value.value));
     }
   } else {
     for (const item of strings(node)) {
       const at = item.indexOf('=');
       if (at > 0) put(item.slice(0, at), item.slice(at + 1));
+      else put(item, null);
     }
   }
   return out;
@@ -546,6 +554,9 @@ export function checkStack(
       !AUTH_LOG_LEVELS.includes(ours.envValues?.['GOTRUE_LOG_LEVEL'] ?? '')
     ) {
       findings.push(`${name}: GOTRUE_LOG_LEVEL is not warn or error (01 §12, 08 §19)`);
+    }
+    if (name === AUTH_SERVICE && (up?.entrypoint === true || ours.entrypoint)) {
+      findings.push(`${name}: an entrypoint on Auth could set its log level (01 §12, 08 §19)`);
     }
     findings.push(...healthFindings(name, up?.healthcheck, ours.healthcheck));
     const ports = [...(ours.portsReplaced ? [] : (up?.ports ?? [])), ...ours.ports];
