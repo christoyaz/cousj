@@ -118,6 +118,11 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
       errorText({ code: 'edge_blocked', params: { supportId: '1234567890' } }, REF).key,
       errorText({ code: 'unknown', params: {} }, REF).key,
       errorText({ code: 'invalid_input', params: { rule: 'community_rules' } }, REF).key,
+      errorText({ code: 'invalid_state', params: { reason: 'read_only' } }, REF).key,
+      errorText(
+        { code: 'rate_limited', params: { limit: 'request.max_pending_per_passenger' } },
+        REF,
+      ).key,
     ]);
     const keys = Object.keys(catalogue).filter((key) => key.startsWith('errors.'));
     expect(keys.length).toBeGreaterThan(0);

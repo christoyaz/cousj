@@ -90,6 +90,8 @@ const EDGE_BLOCKED_NO_ID = tk('errors.edge_blocked.no_id');
 const HORIZON_MIN_LEAD = tk('errors.horizon_exceeded.min_lead');
 const PROMISE_DRIVE = tk('errors.promise_impossible.drive');
 const COMMUNITY_RULES = tk('errors.invalid_input.community_rules');
+const PENDING_REQUESTS = tk('errors.rate_limited.pending_requests');
+const CHAT_READ_ONLY = tk('errors.invalid_state.read_only');
 
 export type ErrorKey =
   | typeof UNKNOWN
@@ -97,6 +99,8 @@ export type ErrorKey =
   | typeof HORIZON_MIN_LEAD
   | typeof PROMISE_DRIVE
   | typeof COMMUNITY_RULES
+  | typeof PENDING_REQUESTS
+  | typeof CHAT_READ_ONLY
   | (typeof KEYS)[keyof typeof KEYS];
 
 export interface ErrorText {
@@ -124,6 +128,8 @@ export const ERROR_PARAMS: Record<ErrorKey, readonly string[]> = {
   [KEYS.edge_blocked]: ['supportId'],
   [EDGE_BLOCKED_NO_ID]: NONE,
   [COMMUNITY_RULES]: NONE,
+  [PENDING_REQUESTS]: NONE,
+  [CHAT_READ_ONLY]: NONE,
   [PROMISE_DRIVE]: ['minutes', 'earliest'],
   [HORIZON_MIN_LEAD]: ['minutes', 'earliest'],
   [UNKNOWN]: ['ref'],
@@ -177,6 +183,12 @@ export function errorText(error: AppError, ref: string): ErrorText {
   }
   if (error.code === 'invalid_input' && params['rule'] === 'community_rules') {
     return { key: COMMUNITY_RULES, params: {} };
+  }
+  if (error.code === 'rate_limited' && params['limit'] === 'request.max_pending_per_passenger') {
+    return { key: PENDING_REQUESTS, params: {} };
+  }
+  if (error.code === 'invalid_state' && params['reason'] === 'read_only') {
+    return { key: CHAT_READ_ONLY, params: {} };
   }
   if (error.code === 'promise_impossible') {
     const given = minutesAndEarliest(params);
