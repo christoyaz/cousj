@@ -33,7 +33,7 @@ Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name 
 
 <!-- hand:flows -->
 
-Built in the database, with the campus pages in the console: the list (`/campuses`: code, names, open or closed, the four counts and whether the area is an outline or a circle; `CampusesPage.test.tsx`) and one campus (`/campuses/:id`, `CampusDetailPage.test.tsx`). On the campus page an admin adds a campus (created closed), edits it, uploads a GeoJSON outline or chooses a circle, and opens or closes it, each with a reason; moving the point more than 500 m needs the word MOVE; a moderator reads only.
+Built in the database, with the campus pages in the console: the list (`/campuses`: code, names, open or closed, the four counts and whether the area is an outline or a circle; `CampusesPage.test.tsx`) and one campus (`/campuses/:id`, `CampusDetailPage.test.tsx`). On the campus page an admin adds a campus (created closed), edits it, uploads a GeoJSON outline or chooses a circle, and opens or closes it, each with a reason; moving the point more than 500 m needs the word MOVE; a moderator reads only. A second tab on the campus page, "Gates and pickup points", lists the campus's gates; an admin adds and edits one, and closes or opens it, each with a reason (`GatesPanel.test.tsx`).
 
 1. List campuses with counts of trips in 7 days, active series, open pins and gates (`admin_list_campuses`). (`77-admin-list-campuses`)
 2. Create a campus (always closed), edit it, open or close it (`admin_upsert_campus`). (`78-admin-upsert-campus`)
@@ -41,12 +41,12 @@ Built in the database, with the campus pages in the console: the list (`/campuse
 
 Not built yet:
 
-- The places part of C07 and page C08 (calendar): no console page (B44) (no test).
+- Page C08 (calendar): no console page (B44) (no test).
 - Any staff function to add, confirm or edit holidays (B44). (no test)
 - The `trip.holiday_prompt` notification is in the catalogue and nothing emits it. Repeating trips do skip holidays when they are created from a series (`private.is_holiday`). (no test)
 - The mobile app watches a 300 m circle for arrival, not the campus outline ([FS-14](FS-14-trip-day.md)). (`arrival-target.test.ts`)
 
-TODO(docs): the C07 places flows and the C08 page flows, B44.
+TODO(docs): the C08 page flows, B44.
 
 <!-- /hand:flows -->
 

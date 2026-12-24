@@ -34,9 +34,9 @@ The first time you sign in, one page comes before the app: **Before you start**.
 - **I'm 18 or older**
 - **I accept the terms and conditions**
 
-**Continue** stays off until both are ticked. You can also **Sign out** from this page. This page is shown once; the app keeps your answer.
+**Continue** stays off until both are ticked. You can also **Sign out** from this page. This page is shown once, unless a new version of the texts is published; the app keeps your answer.
 
-After it comes **About you**, where you choose your campus and faculty. Only you see your campus. You must choose both to continue on this page; the faculty is optional afterwards, in your profile (**Profile**, **Edit profile**, "None"); it is shown only on your person card, to people you ride with. If your profile already holds both, the page is skipped.
+After it comes **About you**, where you choose your campus and faculty. Only you see your campus. You must choose both to continue on this page. You can change the faculty later (**Profile**, **Edit profile**, **Faculty**), but the app no longer offers "None". It is shown only on your person card, to people you ride with. If your profile already holds both, the page is skipped.
 
 Then Home opens with a short sheet, **How CoUSJ works** (find or offer, request or invite, ride together). Tap **Got it** to close it.
 
@@ -57,6 +57,6 @@ When you publish (after "Before you drive", if it came up), a sheet asks for you
 
 ## 1.5 Moving around
 
-Five tabs sit at the bottom: **Home**, **Trips**, **Requests**, **Chats**, **Profile**. A small number on a tab means something needs you: requests to answer, trips to review, unread chats. The bell on Home opens your notifications.
+Five tabs sit at the bottom: **Home**, **Trips**, **Requests**, **Chats**, **Profile**. A small number on a tab means something needs you: requests to answer, trips to review, unread chats. The bell on Home and on **Trips** opens your notifications.
 
 Next: [02 · As a passenger](02-as-a-passenger.md) or [03 · As a driver](03-as-a-driver.md).
