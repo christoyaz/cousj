@@ -74,6 +74,15 @@ Nobody is an administrator until the host's owner makes one. The steps are in ch
 
 When the pages arrive, the rules are the ones for the rest of the repository: a page is in the repository, reviewed, and shipped by a release; none is edited on the host. The pages hold no personal data and no script from a third party.
 
+## The map files and the routing graph
+
+They are not part of a release. They arrive over the same SSH deploy key, through two commands of `deploy.sh` that the key's forced command accepts, each with one tar on standard input:
+
+- the request `mapdata tiles <yyyymmdd> <sha256 of the tar>` installs the map archive, fonts and sprites under the data folder's `tiles` folder;
+- the request `mapdata graph <yyyymmdd> <sha256 of the tar>` installs the routing graph; if a release is deployed without the routing service it refuses with "deploy first (nothing was changed)", and on a host with no release yet it installs the graph and routing starts with the first deployment.
+
+Both take the deployment lock (`another deploy is running` means wait and send again), check the environment file, and refuse before changing anything unless the tar is within the size limit, matches the digest, holds only the exact expected names (regular files; for the map files also their folders), and is complete. The same date with other bytes is refused: send a new date. The `map-data` workflow builds and sends the map files while the variable `STAGING_DEPLOY` is `on`; `route-data` builds the graph under the same variable and sends it only while `ROUTE_DATA_SEND` is also `on` (chapter 15). A host's owner sending by hand gives the request as **one quoted argument**, with the tar on standard input: `ssh deploy@<host> "mapdata tiles <yyyymmdd> <sha256>" < tiles.tar`, or as the administrator `sudo /opt/cousj/bin/deploy.sh "mapdata tiles <yyyymmdd> <sha256>" < tiles.tar` (the same for `graph`).
+
 ## Checks
 
 - [ ] `https://console.<domain>` answers the console's page over HTTPS with the headers above (`curl -sSI` shows `content-security-policy` and `strict-transport-security`); `https://console.<domain>/config.js` answers with the host's public values and no secret.

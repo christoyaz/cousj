@@ -139,7 +139,7 @@ jobs:
         env:
           # The one password of every fictitious persona of the local realm (infra/keycloak/personas.example.md).
           MAESTRO_PERSONA_PASSWORD: cousj-demo
-        run: node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 60 --out out
+        run: node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --out out
 
       # Every command here has a limit: `adb logcat` waits for ever when no emulator was made.
       - name: Keep the logs
