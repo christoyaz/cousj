@@ -38,6 +38,7 @@ describe('savedRideLines', () => {
   it('says a to-campus ride by its latest time, from the place', () => {
     expect(savedRideLines(ride, 'CST Mar Roukoz', t)).toEqual({
       title: 'To CST Mar Roukoz, by 07:55',
+      spoken: 'To CST Mar Roukoz, by 07:55',
       detail: 'From Gemmayzeh · Mondays',
     });
   });
@@ -57,7 +58,8 @@ describe('savedRideLines', () => {
         t,
       ),
     ).toEqual({
-      title: 'From CSM Medical Sciences, 17:00 – 18:30',
+      title: 'From CSM Medical Sciences, 17:00\u2009\u2060\u2013\u2009\u206018:30',
+      spoken: 'From CSM Medical Sciences, between 17:00 and 18:30',
       detail: 'To Jal el Dib · Mon to Thu',
     });
   });

@@ -22,6 +22,8 @@ export const SAVED_RIDES_MAX = 5;
 export interface SavedRideRow {
   id: string;
   title: string;
+  /** The title as a screen reader says it. */
+  spoken: string;
   detail: string;
 }
 
@@ -108,7 +110,11 @@ export function SavedRidesScreen({
             >
               <IconTile name="bookmark" inRow />
               <View style={{ flex: 1 }}>
-                <AppText role="body" style={{ color: theme.colors.onSurface }}>
+                <AppText
+                  role="body"
+                  accessibilityLabel={ride.spoken}
+                  style={{ color: theme.colors.onSurface }}
+                >
                   {ride.title}
                 </AppText>
                 <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -117,7 +123,10 @@ export function SavedRidesScreen({
               </View>
               <AppIconButton
                 icon="delete"
-                accessibilityLabel={t('find.saved.delete.a11y', { ride: ride.title })}
+                accessibilityLabel={t('find.saved.delete.a11y', {
+                  ride: ride.spoken,
+                  detail: ride.detail,
+                })}
                 onPress={() => onDelete(ride.id)}
                 disabled={deletingIds.includes(ride.id)}
                 testID={`saved-ride-delete-${ride.id}`}

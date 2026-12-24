@@ -71,7 +71,7 @@ describe('SavedRidesRoute (M69)', () => {
     mockDelete.mockResolvedValue(ok({ id: 's1' }));
     await open();
     const button = screen.getByRole('button', {
-      name: 'Delete saved ride: To CST Mar Roukoz, by 07:55',
+      name: 'Delete saved ride: To CST Mar Roukoz, by 07:55, From Gemmayzeh · Mondays',
     });
     expectTouchTarget(button);
     await fireEvent.press(button);
@@ -87,7 +87,7 @@ describe('SavedRidesRoute (M69)', () => {
       error: { code: 'not_found', params: {}, hint: 'errors.not_found' },
     });
     await open();
-    await fireEvent.press(screen.getByRole('button', { name: /by 07:55$/u }));
+    await fireEvent.press(screen.getByRole('button', { name: /by 07:55, From/u }));
     await act(async () => {});
     expect(screen.queryByText('To CST Mar Roukoz, by 07:55')).toBeNull();
   });
@@ -95,10 +95,82 @@ describe('SavedRidesRoute (M69)', () => {
   it('a failed delete keeps the row and says so', async () => {
     mockDelete.mockResolvedValue(failed);
     await open();
-    await fireEvent.press(screen.getByRole('button', { name: /by 07:55$/u }));
+    await fireEvent.press(screen.getByRole('button', { name: /by 07:55, From/u }));
     await act(async () => {});
     expect(screen.getByText('To CST Mar Roukoz, by 07:55')).toBeOnTheScreen();
     expect(screen.getByText("Couldn't delete it. Try again.")).toBeOnTheScreen();
+  });
+
+  it('two rides with the same first line have their own Delete names', async () => {
+    mockList.mockResolvedValue(
+      ok([ride('s1'), ride('s2', { pointLabel: 'Jal el Dib', weekdays: 4 })]),
+    );
+    await open();
+    for (const detail of ['From Gemmayzeh · Mondays', 'From Jal el Dib · Wednesdays']) {
+      expect(
+        screen.getByRole('button', {
+          name: `Delete saved ride: To CST Mar Roukoz, by 07:55, ${detail}`,
+        }),
+      ).toBeOnTheScreen();
+    }
+  });
+
+  it('a from-campus window is read aloud as between two times', async () => {
+    mockList.mockResolvedValue(
+      ok([ride('s2', { direction: 'from_campus', windowStart: '17:00', windowEnd: '18:30' })]),
+    );
+    await open();
+    expect(screen.getByLabelText('From CST Mar Roukoz, between 17:00 and 18:30')).toBeOnTheScreen();
+  });
+
+  it('a second press while a delete runs sends nothing', async () => {
+    mockDelete.mockReturnValue(new Promise(() => {}));
+    await open();
+    const button = screen.getByRole('button', { name: /by 07:55, From/u });
+    await fireEvent.press(button);
+    expect(button).toBeDisabled();
+    await fireEvent.press(button);
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('a read and a delete that hear nothing for 10 s are given up', async () => {
+    jest.useFakeTimers();
+    await open();
+    const [, readSignal] = mockList.mock.calls[0] ?? [];
+    mockDelete.mockReturnValue(new Promise(() => {}));
+    await fireEvent.press(screen.getByRole('button', { name: /by 07:55, From/u }));
+    const signal = mockDelete.mock.calls[0]?.[2];
+    expect(signal?.aborted).toBe(false);
+    await act(async () => {
+      jest.advanceTimersByTime(10_000);
+    });
+    expect(signal?.aborted).toBe(true);
+    // The read had already answered: its timer was cleared, so it was never aborted.
+    expect(readSignal?.aborted).toBe(false);
+    jest.useRealTimers();
+  });
+
+  it('a read that hears nothing is aborted at 10 s', async () => {
+    jest.useFakeTimers();
+    mockList.mockReturnValue(new Promise(() => {}));
+    await open();
+    const signal = mockList.mock.calls[0]?.[1];
+    await act(async () => {
+      jest.advanceTimersByTime(9_999);
+    });
+    expect(signal?.aborted).toBe(false);
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(signal?.aborted).toBe(true);
+    jest.useRealTimers();
+  });
+
+  it('Get help under the error opens help', async () => {
+    mockList.mockResolvedValue(failed);
+    await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Get help' }));
+    expect(mockPush).toHaveBeenCalledWith('/help');
   });
 
   it('with none saved, says how to save one', async () => {
@@ -118,7 +190,7 @@ describe('SavedRidesRoute (M69)', () => {
     expect(screen.getByText('2 of 5 saved')).toBeOnTheScreen();
   });
 
-  it('a failed campuses read is the error state too, and Try again reads both', async () => {
+  it('a failed campuses read is the error state too, and Try again reads it again', async () => {
     mockCampuses.mockResolvedValueOnce(failed);
     await open();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));

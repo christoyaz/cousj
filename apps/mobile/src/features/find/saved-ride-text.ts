@@ -30,12 +30,16 @@ export function savedRideLines(
   ride: SavedSearch,
   campus: string,
   t: TFunction,
-): { title: string; detail: string } {
+): { title: string; spoken: string; detail: string } {
   const to = ride.direction === 'to_campus';
+  const window = { campus, from: ride.windowStart, to: ride.windowEnd };
+  const title = to
+    ? t(tk('find.saved.toCampus'), { campus, time: ride.windowEnd })
+    : t(tk('find.saved.fromCampus'), window);
   return {
-    title: to
-      ? t(tk('find.saved.toCampus'), { campus, time: ride.windowEnd })
-      : t(tk('find.saved.fromCampus'), { campus, from: ride.windowStart, to: ride.windowEnd }),
+    title,
+    // 05 §4.3: a range is read "between 07:30 and 08:30".
+    spoken: to ? title : t(tk('find.saved.fromCampus.a11y'), window),
     detail: t(to ? tk('find.saved.pickup') : tk('find.saved.dropoff'), {
       place: ride.pointLabel,
       days: savedRideDays(ride.weekdays, t),
