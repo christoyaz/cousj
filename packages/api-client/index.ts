@@ -433,6 +433,23 @@ export {
   type TripPatch,
   type UpdateTripInput,
 } from './src/my-trips.ts';
+// B37 part 4: the weekly seat (M34) and the weekly cancel.
+export type {
+  SeriesBooking,
+  SeriesBookingEnded,
+  SeriesBookingMember,
+  SeriesBookingStatus,
+  SeriesBookingWeek,
+  WeeklyBookingCancelled,
+  WeeklyCancelTerms,
+} from '@cousj/schemas';
+export {
+  cancelWeeklyBooking,
+  endSeriesBooking,
+  getSeriesBooking,
+  getWeeklyCancelTerms,
+  type SeriesBookingsClient,
+} from './src/series-bookings.ts';
 // B30: Home's read.
 export type { DrivingOccurrence, Home, HomeOccurrence, RidingOccurrence } from '@cousj/schemas';
 export { getHome, type HomeClient } from './src/home.ts';
