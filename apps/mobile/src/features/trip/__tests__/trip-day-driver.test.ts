@@ -254,6 +254,16 @@ describe('driverDay: the two buttons of the next stop', () => {
     expect(day.next?.code).toBe(true);
   });
 
+  it('from the campus, a seat that reported the driver does not hold the campus for the others', () => {
+    // report_driver_no_show releases the booking: to a campus the seat leaves with its stop, from one its seat stays
+    const gone = seat(1, { status: 'driver_no_show' });
+    const there = seat(2, { atPickupAt: T('17:28') });
+    const day = driverDay(fromCampus([gone, there]), at('17:40'));
+    expect(day.next?.bookingId).toBe(there.bookingId);
+    expect(day.next?.code).toBe(true);
+    expect(driverDay(fromCampus([gone]), at('17:40')).next?.stop.label).toBe('Dbayeh');
+  });
+
   it('from the campus, an absent seat is left behind', () => {
     const day = driverDay(fromCampus([seat(1, { status: 'no_show' })]), at('17:40'));
     expect(day.next?.stop.label).toBe('Dbayeh');

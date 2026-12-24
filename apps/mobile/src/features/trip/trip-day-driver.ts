@@ -117,7 +117,8 @@ export function driverDay(
   const seatsAt = (seq: number) =>
     fromCampus
       ? seq === originSeq
-        ? trip.seats
+        ? // a seat that reported the driver was released: it leaves with its stop to a campus, here it is only left out
+          trip.seats.filter((s) => s.status !== 'driver_no_show')
         : []
       : trip.seats.filter((s) => s.pickupSeq === seq);
   // At a stop shared by two seats, the one not reached yet comes first.
