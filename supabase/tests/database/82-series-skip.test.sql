@@ -92,7 +92,7 @@ where b.id = 'a8200000-0000-4000-8000-0000000000b1';
 update public.bookings as b set pickup_stop_id = s.id
 from public.trip_stops as s where s.booking_id = b.id and b.id = 'a8200000-0000-4000-8000-0000000000b1';
 
-create function pg_temp.skip(p_date date, p_args text default '') returns text
+create function pg_temp.skip_call(p_date date, p_args text default '') returns text
 language sql immutable as $$
   select format('select public.skip_series_date(''a8200000-0000-4000-8000-000000000001'', %L%s)', p_date, p_args)
 $$;
@@ -125,26 +125,26 @@ language sql immutable as $$
 $$;
 
 -- Skip.
-select is(pg_temp.out(pg_temp.call('U-ACC', pg_temp.skip(pg_temp.day(20)))), 'not_found', 'another member''s series');
-select is(pg_temp.call('U-DRV', pg_temp.skip(pg_temp.day(-1))) -> 'detail' ->> 'field', 'local_date', 'a past date');
-select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip(pg_temp.day(400)))), 'invalid_input', 'a date over a year ahead');
-select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip(pg_temp.day(20)), p_setup =>
+select is(pg_temp.out(pg_temp.call('U-ACC', pg_temp.skip_call(pg_temp.day(20)))), 'not_found', 'another member''s series');
+select is(pg_temp.call('U-DRV', pg_temp.skip_call(pg_temp.day(-1))) -> 'detail' ->> 'field', 'local_date', 'a past date');
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip_call(pg_temp.day(400)))), 'invalid_input', 'a date over a year ahead');
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip_call(pg_temp.day(20)), p_setup =>
   $x$update public.trip_series set weekdays = array[(extract(isodow from (now() at time zone 'Asia/Beirut')::date + 21))::smallint]
     where id = 'a8200000-0000-4000-8000-000000000001'$x$)), 'invalid_input', 'a date on a day the series does not run');
-create temp table r as select pg_temp.call('U-DRV', pg_temp.skip(pg_temp.day(20)), pg_temp.at(pg_temp.day(20))) as v;
+create temp table r as select pg_temp.call('U-DRV', pg_temp.skip_call(pg_temp.day(20)), pg_temp.at(pg_temp.day(20))) as v;
 select is((select v -> 'probe' -> 'kinds' from r), '["skip"]'::jsonb, 'a date not yet made gets a skip');
 select is((select v -> 'ok' ->> 'cancelled_trip_id' from r), null, 'and cancels nothing');
-select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip(pg_temp.first()))), 'late_fee_not_acknowledged',
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip_call(pg_temp.first()))), 'late_fee_not_acknowledged',
   'a late date with a passenger needs the ack');
 drop table r;
 create temp table r as select pg_temp.call('U-DRV',
-  pg_temp.skip(pg_temp.first(), $x$, p_ack_late => true, p_reason_code => 'illness'$x$), pg_temp.at(pg_temp.first())) as v;
+  pg_temp.skip_call(pg_temp.first(), $x$, p_ack_late => true, p_reason_code => 'illness'$x$), pg_temp.at(pg_temp.first())) as v;
 select is((select v -> 'probe' from r), '{"kinds": ["skip"], "trips": ["cancelled"], "marks": 1}'::jsonb,
   'acknowledged: the trip is cancelled, marked late and the date skipped');
 select is((select v -> 'ok' ->> 'refunded_bookings' from r), '1', 'its seat is given back');
-select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip(pg_temp.day(20)), p_setup => pg_temp.skipped(pg_temp.day(20)))),
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip_call(pg_temp.day(20)), p_setup => pg_temp.skipped(pg_temp.day(20)))),
   'ok', 'skipping a skipped date changes nothing');
-select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip(pg_temp.day(20)), p_setup =>
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip_call(pg_temp.day(20)), p_setup =>
   $x$update public.trip_series set status = 'ended', ended_at = now() where id = 'a8200000-0000-4000-8000-000000000001'$x$)),
   'invalid_state', 'an ended series takes no skip');
 
@@ -184,7 +184,7 @@ select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(3)), p_s
      values (%L, 'live_location', 'withdraw', 'live_location@v2', now() + interval '1 second')$x$, pg_temp.uid('U-DRV')))),
   'live_consent_required', 'nor one who withdrew the live-location consent');
 select is(pg_temp.out(pg_temp.call('U-ACC', pg_temp.restore(pg_temp.day(3)))), 'not_found', 'another member''s series');
-select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip(pg_temp.day(20), $x$, p_reason_code => 'moderation'$x$))),
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip_call(pg_temp.day(20), $x$, p_reason_code => 'moderation'$x$))),
   'invalid_input', 'a reason code outside the driver''s list');
 select is(pg_temp.out(pg_temp.call('U-DRV', $x$select public.skip_series_date('a8200000-0000-4000-8000-000000000001', null)$x$)),
   'invalid_input', 'no date');
@@ -202,12 +202,12 @@ language sql immutable as $$
 $$;
 drop table r;
 create temp table r as select pg_temp.call('U-DRV', pg_temp.twice(
-  pg_temp.keyed(pg_temp.skip(pg_temp.first(), $x$, p_ack_late => true, p_reason_code => 'illness'$x$)),
-  pg_temp.keyed(pg_temp.skip(pg_temp.first(), $x$, p_ack_late => true, p_reason_code => 'illness'$x$)))) as v;
+  pg_temp.keyed(pg_temp.skip_call(pg_temp.first(), $x$, p_ack_late => true, p_reason_code => 'illness'$x$)),
+  pg_temp.keyed(pg_temp.skip_call(pg_temp.first(), $x$, p_ack_late => true, p_reason_code => 'illness'$x$)))) as v;
 select ok((select v -> 'ok' -> 'b' = v -> 'ok' -> 'a' and v -> 'ok' -> 'a' ->> 'cancelled_trip_id' is not null from r),
   'a retried skip of a made date answers the same, the cancelled trip included');
-select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.twice(pg_temp.keyed(pg_temp.skip(pg_temp.day(20))),
-  pg_temp.keyed(pg_temp.skip(pg_temp.day(21)))))), 'idempotency_key_reused', 'the same key for another date (skip)');
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.twice(pg_temp.keyed(pg_temp.skip_call(pg_temp.day(20))),
+  pg_temp.keyed(pg_temp.skip_call(pg_temp.day(21)))))), 'idempotency_key_reused', 'the same key for another date (skip)');
 drop table r;
 create temp table r as select pg_temp.call('U-DRV', pg_temp.twice(pg_temp.keyed(pg_temp.restore(pg_temp.day(3))),
   pg_temp.keyed(pg_temp.restore(pg_temp.day(3)))), p_setup => pg_temp.skipped(pg_temp.day(3))) as v;
@@ -237,18 +237,18 @@ create temp table r as select pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(
 select is((select jsonb_build_object('trip_id', v -> 'ok' -> 'trip_id', 'kinds', v -> 'probe' -> 'kinds') from r),
   '{"trip_id": null, "kinds": ["conflict_skip"]}'::jsonb, 'an overlapped date is answered with no trip');
 
--- A date that has left, and a paused series. T is taken off the series so that today has no trip; a series leaves
--- between 05:00 and 22:59, so before 05:00 no departed time exists today.
+-- A date that has left, and a paused series. T is taken off the series so that today has no trip. A series leaves
+-- between 05:00 and 22:59, so the CHECK is dropped here (rolled back with the file) and today leaves at midnight: the
+-- departed time exists at any hour the file runs.
 create function pg_temp.left() returns text
 language sql immutable as $$
   select $x$update public.trips set series_id = null where id = 'a8200000-0000-4000-8000-000000000011';
-    update public.trip_series set local_departure_time = '05:00', local_latest_arrival_time = '05:40'
+    alter table public.trip_series drop constraint trip_series_departure_chk;
+    update public.trip_series set local_departure_time = '00:00', local_latest_arrival_time = '00:40'
       where id = 'a8200000-0000-4000-8000-000000000001';$x$
 $$;
-select case when (now() at time zone 'Asia/Beirut')::time > '05:00' then
-  is(pg_temp.call('U-DRV', pg_temp.skip(pg_temp.day(0)), p_setup => pg_temp.left()) -> 'detail' ->> 'rule', 'past',
-    'today after its departure cannot be skipped')
-  else skip('no departure has left yet today', 1) end;
+select is(pg_temp.call('U-DRV', pg_temp.skip_call(pg_temp.day(0)), p_setup => pg_temp.left()) -> 'detail' ->> 'rule', 'past',
+  'today after its departure cannot be skipped');
 -- With a publish lead of two days, tomorrow is already too close.
 select is(pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(1)), p_setup => pg_temp.skipped(pg_temp.day(1))
   || $x$update public.app_settings set value = '2880' where key = 'trip.publish_min_lead';$x$) -> 'detail' ->> 'rule',
@@ -257,7 +257,7 @@ create function pg_temp.paused() returns text
 language sql immutable as $$
   select $x$update public.trip_series set status = 'paused' where id = 'a8200000-0000-4000-8000-000000000001';$x$
 $$;
-select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip(pg_temp.day(20)), p_setup => pg_temp.paused())), 'ok',
+select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.skip_call(pg_temp.day(20)), p_setup => pg_temp.paused())), 'ok',
   'a paused series takes a skip');
 drop table r;
 create temp table r as select pg_temp.call('U-DRV', pg_temp.restore(pg_temp.day(3)), pg_temp.at(pg_temp.day(3)),
