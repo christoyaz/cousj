@@ -1,7 +1,9 @@
 // M12 My trips (05 M12, §3.3; B25, B28, B36 part 4b): the large title, then the list read from list_my_trips
 // (useMyTrips): the chips All · Driving · Riding, Upcoming and Past, each row opening its trip (M26). With no
 // trip at all, 07 §5.11's Upcoming empty line, with Find a ride (M22 "Where to?", B30) and Offer a ride (M16,
-// B28) under it (05 M12 States). A failed read is an ErrorState with Try again.
+// B28) under it (05 M12 States); an empty Upcoming under the chips says the same (TripsList). A failed read is an
+// ErrorState with Try again; over rows already loaded it is the "Couldn't refresh." strip above the list.
+import { tokens } from '@cousj/design-tokens';
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -28,6 +30,7 @@ export function TripsScreen() {
 
   if (
     query.status === 'ready' &&
+    !query.refreshFailed &&
     filter === 'all' &&
     query.upcoming.length === 0 &&
     query.past.length === 0
@@ -59,6 +62,11 @@ export function TripsScreen() {
         }}
       >
         <OfflineNotice loaded={query.status === 'ready'} />
+        {query.status === 'ready' && query.refreshFailed ? (
+          <View style={{ paddingHorizontal: tokens.layout.gutter }}>
+            <ErrorState loaded onRetry={refetch} retrying={query.retrying} testID="trips.stale" />
+          </View>
+        ) : null}
         {query.status === 'error' && failure !== null ? (
           <ErrorState
             text={t(failure.key, failure.params)}
@@ -75,6 +83,8 @@ export function TripsScreen() {
             past={query.status === 'ready' ? query.past : []}
             now={new Date()}
             loading={query.status === 'loading'}
+            onFindRide={() => router.push('/find')}
+            onOfferRide={() => router.push('/publish')}
             onOpenTrip={(tripId) => router.push({ pathname: '/trip/[tripId]', params: { tripId } })}
           />
         )}
