@@ -193,7 +193,7 @@ function seriesProblems(now: Date): string[] {
 }
 
 describe('the demo seed on the local database', () => {
-  it('loads the 40 members and the 33 trips with their stops', () => {
+  it('loads the 40 members and the 35 trips with their stops', () => {
     expect(
       seeded(`select json_build_object(
         'users', (select count(*) from auth.users),
@@ -201,7 +201,7 @@ describe('the demo seed on the local database', () => {
         'profiles', (select count(*) from public.profiles where is_demo),
         'links', (select count(*) from private.identity_links),
         'roles', (select count(*) from public.user_roles),
-        -- the 33 one-off trips (22, and the 11 of B104's density); the series' own occurrences (IE2) depend on the day of the reset and are counted below
+        -- the 35 one-off trips (22, and the 13 of B104's density); the series' own occurrences (IE2) depend on the day of the reset and are counted below
         'trips', (select count(*) from public.trips where series_id is null),
         'stops', (select count(*) from public.trip_stops as s join public.trips as t on t.id = s.trip_id
                   where t.series_id is null),
@@ -212,8 +212,8 @@ describe('the demo seed on the local database', () => {
       profiles: 40,
       links: 40,
       roles: 2,
-      trips: 33,
-      stops: 84,
+      trips: 35,
+      stops: 88,
       blocks: 2,
     });
   });

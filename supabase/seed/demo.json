@@ -750,7 +750,7 @@
       "start": "Hazmieh",
       "via": ["Furn el Chebbak"],
       "status": "completed",
-      "passengers": ["joseph.chahine"]
+      "passengers": ["marc.saliba"]
     },
     {
       "key": "D12",
@@ -775,6 +775,34 @@
       ],
       "status": "completed",
       "passengers": ["nour.salameh"]
+    },
+    {
+      "key": "F07",
+      "id": "d2300000-0000-4000-8000-000000000034",
+      "driver": "marc.saliba",
+      "campus": "CIS",
+      "direction": "from_campus",
+      "day": 3,
+      "time": "17:00",
+      "seats": 3,
+      "start": "Hazmieh",
+      "via": ["Furn el Chebbak"],
+      "status": "scheduled",
+      "passengers": []
+    },
+    {
+      "key": "F08",
+      "id": "d2300000-0000-4000-8000-000000000035",
+      "driver": "lara.awad",
+      "campus": "CLS",
+      "direction": "from_campus",
+      "day": 2,
+      "time": "16:30",
+      "seats": 2,
+      "start": "Saida, Elia square",
+      "via": [],
+      "status": "scheduled",
+      "passengers": []
     }
   ]
 }
