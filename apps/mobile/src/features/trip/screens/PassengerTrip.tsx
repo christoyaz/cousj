@@ -26,12 +26,14 @@ import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '..
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
 import { useChats } from '../../chat';
+import { opensTripDay } from '../../home/trip-day-entry';
 import { prospectTrip, type Prospect } from '../../find';
 import { PersonCardScreen, usePersonCard } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
 import { changeRows } from '../trip-change';
 import { useBookingCancelTerms, useCancelBooking } from '../trip-writes';
 import { useCancelledSeat } from '../useCancelledSeat';
+import { useNow } from '../useNow';
 import { useKeepSeat, useTripChange, type ChangeQuery } from '../useTripChange';
 import { CancelledSeatPage } from './CancelledSeatPage';
 import { PassengerCancelSheet } from './PassengerCancelSheet';
@@ -314,7 +316,7 @@ export function PassengerTrip({
   page,
   onChanged,
   onClosed,
-  now = new Date(),
+  now: givenNow,
   showDriver = false,
   openChanges = false,
   notice,
@@ -325,6 +327,9 @@ export function PassengerTrip({
   const { bottom } = useSafeAreaInsets();
   const router = useRouter();
   const [chat, setChat] = useState<FoundChat>(null);
+  // Ticks, so a page left open shows the trip day's action as T-60 passes.
+  const clock = useNow();
+  const now = givenNow ?? clock;
   const requestSeat = useRequestSeat();
   const withdrawRequest = useWithdrawRequest();
   const [card, setCard] = useState(showDriver);
@@ -378,6 +383,17 @@ export function PassengerTrip({
   // M32: the driver's change the passenger has not reviewed, on a confirmed seat only (get_trip's `changed`).
   const booked = page?.relation === 'passenger' ? page : null;
   const changed = booked !== null && booked.myBooking.changed && shown?.seat === 'confirmed';
+  const tripDayOpen =
+    booked !== null &&
+    opensTripDay(
+      {
+        side: 'riding',
+        status: booked.myBooking.status,
+        tripStatus: booked.status,
+        departsAt: booked.departureAt,
+      },
+      now,
+    );
   const tripChange = useTripChange(bookingId ?? '', booked?.editSeq ?? 0, changed);
   const keepSeat = useKeepSeat();
   // The page was opened from a notice (`openChanges`): M32 opens once, when the page first shows, and only for a seat
@@ -463,6 +479,8 @@ export function PassengerTrip({
         }
         setCancelError(errorText(result.error, REF_CANCEL));
         if (result.error.code === TERMS_CHANGED) cancelTerms.refetch();
+        // The seat or the trip moved on under the page (05 §4.4 `invalid_state`: refetch).
+        if (result.error.code === 'invalid_state') onClosed();
       });
   };
 
@@ -547,6 +565,12 @@ export function PassengerTrip({
                       pathname: '/chat/[conversationId]',
                       params: { conversationId: chat.id },
                     }),
+          ...(tripDayOpen
+            ? {
+                onTripDay: () =>
+                  router.push({ pathname: '/trip/[tripId]/day', params: { tripId } }),
+              }
+            : {}),
           onCancel: () => {
             setCancelError(null);
             setCancelling(true);
