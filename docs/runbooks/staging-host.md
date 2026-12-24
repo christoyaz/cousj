@@ -163,9 +163,13 @@ console-rollback` swaps the live and previous console (again to go forward). The
     request and only a tar that holds exactly the files `pnpm tiles:build` writes for that date (the glyph ranges of
     the three fonts, the four sprite files, `lebanon-<date>.pmtiles` as PMTiles version 3; never `sources/`), at most
     256 MiB, with the digest asked for. Anything else is refused before the served folder changes. Caddy serves
-    `/opt/cousj/data/tiles/`; this archive, the one the previous run installed and the newest other one stay. A new archive reaches members only when the setting
-    `map.tiles_url` names it (`pmtiles://https://tiles.<domain>/lebanon-<date>.pmtiles`, printed at the end of the
-    run); the setting is changed in the console, not here. `/opt/cousj/mapdata.log` lists every run. By hand (an
+    `/opt/cousj/data/tiles/`; this archive, the one the previous run installed and the newest other one stay. The app draws no map until all
+    three of these settings are filled in; they are changed in the console, not here, and the run prints them:
+    - `map.tiles_url`: `pmtiles://https://tiles.<domain>/lebanon-<date>.pmtiles` (again after each new archive)
+    - `map.glyphs_url`: `https://tiles.<domain>/fonts` (once)
+    - `map.sprite_url`: `https://tiles.<domain>/sprites/ofm_f384/ofm` (once)
+
+    `map.tiles_source` stays `self`. `/opt/cousj/mapdata.log` lists every run. By hand (an
     administrator on the host, with the tar from `tar -cf tiles.tar -C .tiles lebanon-<date>.pmtiles fonts sprites`):
     `sudo /opt/cousj/bin/deploy.sh "mapdata tiles <date> $(sha256sum tiles.tar | cut -d' ' -f1)" < tiles.tar`.
     The sub-command exists from the first deploy of a commit that has it (step 14).
