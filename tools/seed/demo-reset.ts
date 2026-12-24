@@ -150,7 +150,7 @@ async function main(): Promise<void> {
       stdio: ['pipe', 'ignore', 'inherit'],
     },
   );
-  console.log('demo:reset: the demo legal texts are published');
+  console.log('demo:reset: the demo charter and privacy notice are published');
   const now = new Date(Date.now() - agoMin * 60_000);
   // The local database's container only (tools/security/db.ts), one transaction, stopped after 2 min.
   execFileSync(
