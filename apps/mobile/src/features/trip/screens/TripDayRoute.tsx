@@ -87,6 +87,7 @@ function PassengerDayRoute({
         campus={trip.campus.shortName}
         absent={absent}
         early={early}
+        review={trip.myBooking.status === 'disputed'}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
       />

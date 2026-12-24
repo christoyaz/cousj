@@ -37,6 +37,7 @@ const TITLE_TO = tk('wrapup.title.noTime');
 const TITLE_FROM = tk('wrapup.title.from.noTime');
 const TITLE_ABSENT = tk('wrapup.title.absent');
 const TITLE_DRIVER_MARK = tk('wrapup.title.driverMark');
+const TITLE_UNDER_WAY = tk('wrapup.title.underWay');
 
 export interface WrapUpHostProps {
   tripId: string;
@@ -56,6 +57,8 @@ export interface WrapUpHostProps {
    * driver whose « Driver didn't come » waits for a contest): the sheet opens for it too, with the same result.
    */
   early?: boolean;
+  /** The seat is under review: who was marked is not known until the result is read, so the title stays neutral. */
+  review?: boolean;
 }
 
 /** The sheet opens for a trip that has arrived; a cancelled or lapsed trip has no wrap-up. */
@@ -76,6 +79,7 @@ export function WrapUpHost({
   onDone,
   absent = false,
   early = false,
+  review = false,
 }: WrapUpHostProps) {
   const { t } = useTranslation();
   const underWay = (absent || early) && status === 'in_progress';
@@ -258,11 +262,13 @@ export function WrapUpHost({
           view={view}
           query={query}
           fallbackTitle={
-            underWay && absent
-              ? t(TITLE_ABSENT)
-              : underWay && viewer === 'driver'
-                ? t(TITLE_DRIVER_MARK)
-                : t(direction === 'to_campus' ? TITLE_TO : TITLE_FROM, { campus })
+            underWay && review
+              ? t(TITLE_UNDER_WAY)
+              : underWay && absent
+                ? t(TITLE_ABSENT)
+                : underWay && viewer === 'driver'
+                  ? t(TITLE_DRIVER_MARK)
+                  : t(direction === 'to_campus' ? TITLE_TO : TITLE_FROM, { campus })
           }
           onRetry={refetch}
           onDone={onDone}

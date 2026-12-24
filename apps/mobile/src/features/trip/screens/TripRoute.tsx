@@ -83,6 +83,12 @@ export function TripRoute() {
   const driverMarked =
     trip?.relation === 'driver' &&
     trip.seats.some((seat) => seat.status === 'driver_no_show' || seat.status === 'disputed');
+  // Under review, who was marked is known only from the result: the title waits for it.
+  const review =
+    (trip?.relation === 'passenger' && trip.myBooking.status === 'disputed') ||
+    (trip?.relation === 'driver' &&
+      driverMarked &&
+      !trip.seats.some((s) => s.status === 'driver_no_show'));
   if (sheet !== 'wrapUp' || trip === null) return view;
   if (!opensWrapUp(trip.status, absent || driverMarked)) return view;
   const closed = closedFor === tripId;
@@ -100,6 +106,7 @@ export function TripRoute() {
         closed={closed}
         absent={absent}
         early={driverMarked}
+        review={review}
         onDone={() => setClosedFor(tripId)}
       />
     </>

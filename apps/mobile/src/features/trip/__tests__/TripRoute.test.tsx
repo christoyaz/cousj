@@ -356,6 +356,24 @@ describe('TripRoute (M26 wired)', () => {
     await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('get_trip_wrap_up'));
   });
 
+  it('does not say « Marked as absent » while the result loads for a seat under review: who was marked is not known yet', async () => {
+    mockRespond = (call) =>
+      call.name === 'get_trip_wrap_up'
+        ? Promise.resolve(raised('internal', 500))
+        : Promise.resolve(
+            ok({
+              ...passengerPage,
+              status: 'in_progress',
+              my_booking: { ...passengerPage.my_booking, status: 'disputed' },
+            }),
+          );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    expect(
+      await screen.findByRole('header', { name: 'The trip is still under way' }),
+    ).toBeOnTheScreen();
+  });
+
   it('opens it for the driver too, and Done closes it', async () => {
     mockRespond = (call) =>
       Promise.resolve(
