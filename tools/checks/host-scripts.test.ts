@@ -703,6 +703,61 @@ describe('preflight.sh (01 §5.4.4)', () => {
     }
   });
 
+  // Second review (lows 1 and 4): GoTrue also redirects anywhere on SITE_URL's host; deploy.sh reads the raw lists.
+  it('refuses a SITE_URL off this domain and a list with spaces or empty entries', () => {
+    const { status, out } = host(
+      stagingEnv({
+        SITE_URL: 'https://www.example.test',
+        AUTH_ALLOWED_EMAIL_DOMAINS: 'demo.usj.test,,net.demo.usj.test',
+      }),
+    ).run('preflight.sh');
+    expect(status).toBe(1);
+    expect(out).toContain('SITE_URL must be https://www.<PUBLIC_BASE_DOMAIN>');
+    expect(out).toContain(
+      'AUTH_ALLOWED_EMAIL_DOMAINS must be a comma-separated list without spaces or empty entries',
+    );
+  });
+
+  // The student runs this on the host before the rules land: rule names only, and nothing changes.
+  describe('preflight.sh signin-check', () => {
+    const RULES = [
+      'app-env',
+      'list-format',
+      'providers',
+      'provider-switches',
+      'tenants',
+      'azure-tenant-url',
+      'email-domains',
+      'redirect-urls',
+      'site-url',
+      'token-lifetime',
+      'session-timebox',
+      'live-settings',
+    ];
+
+    it('prints PASS for every rule and no value', () => {
+      const { status, out } = host(stagingEnv(), { curl: healthyCurl() }).run('preflight.sh', [
+        'signin-check',
+      ]);
+      expect(out.trim().split('\n')).toEqual(RULES.map((rule) => `PASS ${rule}`));
+      expect(status).toBe(0);
+    });
+
+    it('marks only the rules that fail, whatever else is wrong with the file', () => {
+      const { status, out } = host(
+        stagingEnv({ JWT_EXPIRY: '86400', AZURE_ENABLED: 'yes', OPENAI_API_KEY: SECRET }),
+        { curl: healthyCurl().replace('"azure":false', '"azure":false,"google":true') },
+      ).run('preflight.sh', ['signin-check']);
+      expect(status).toBe(1);
+      const failed = ['provider-switches', 'token-lifetime', 'live-settings'];
+      expect(out.trim().split('\n')).toEqual(
+        RULES.map((rule) => `${failed.includes(rule) ? 'FAIL' : 'PASS'} ${rule}`),
+      );
+      expect(out).not.toContain(SECRET);
+      expect(out).not.toContain('86400');
+    });
+  });
+
   // Review round 1 (lows 1 and 2): staging allows the realm's tenant and, with Entra, the directory's only;
   // the redirect list holds this environment's app scheme.
   it('refuses a third staging tenant and a redirect list without the app scheme', () => {
