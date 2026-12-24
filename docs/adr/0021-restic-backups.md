@@ -27,7 +27,7 @@
    script log. The Docker daemon holds them in the container's environment while it runs (root can read them there,
    and in the file).
 3. **What a backup holds.** `pg_dump -Fc --create` of `postgres`, `pg_dumpall --globals-only` (roles; their password
-   hashes make the repository's encryption the only protection), a manifest, and `data/storage`. The manifest has the
+   hashes make the repository's encryption the only protection), a manifest, and `data/storage` without the `exports` bucket (amended Wed 23 Dec 2026: an export file is deleted after 24 hours, 01 §11, and a snapshot lives about 28 days). The manifest has the
    migration count and newest version, and for each of our, Auth's and Storage's tables the lowest and highest row
    count seen while the dump ran (counted before and after it).
 4. **Order and retention.** Dump, verify with `pg_restore --list`, manifest, `restic backup`, then 7 daily and 4 weekly

@@ -1,7 +1,8 @@
 // C03 Report detail (design 06 §9.3 Detail): one report with its header and the reporter's text, the evidence
 // snapshot as filed (the trip with stop labels, the captured messages, the request note), the reported member's
 // history and the related reports. The read is audited as report.view by the server. Take and Release sit in the header
-// and the Decide panel in the right-hand column (S0-136); both live in ReportActions.tsx. The Audit trail block (B20)
+// and the Decide panel in the right-hand column (S0-136); both live in ReportActions.tsx. The attached conversation and
+// its message removal follow the evidence (ReportConversation.tsx). The Audit trail block (B20)
 // closes the left column. Warn and Suspend sit below
 // the Decide panel (ReportSanction.tsx). Everything a member
 // wrote (the note, a trip note, a message, a request note) is drawn as plain text, never as markup (06 §2), and no
@@ -19,8 +20,9 @@ import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { StatusBadge } from '../../components/StatusBadge';
 import { UserChip } from '../../components/UserChip';
-import { REPORT_STATUS_TONE } from './labels';
+import { REPORT_STATUS_TONE, words } from './labels';
 import { DecidePanel, TakeRelease } from './ReportActions';
+import { ReportConversationPanel } from './ReportConversation';
 import { ReportSanction } from './ReportSanction';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -143,6 +145,7 @@ function Detail({ d, now }: { d: ReportDetail; now: Date }) {
             )}
           </Section>
           <Evidence d={d} now={now} />
+          {d.hasConversation ? <ReportConversationPanel d={d} /> : null}
           <History d={d} now={now} />
           {d.related.length === 0 ? null : (
             <Section title={t('console.reports.detail.related')}>
@@ -218,7 +221,8 @@ function Evidence({ d, now }: { d: ReportDetail; now: Date }) {
               <span className="text-sm text-muted-foreground">
                 {t(`console.reports.sender.${m.sender}`)} <DateTime at={m.sentAt} />
               </span>
-              <span className="whitespace-pre-wrap">{m.body}</span>
+              {/* The snapshot keeps no quick-reply code, only the body, which for a quick reply is its code. */}
+              <span className="whitespace-pre-wrap">{words(t, m.body, m.body)}</span>
             </li>
           ))}
         </ul>
