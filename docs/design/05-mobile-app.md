@@ -974,6 +974,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **A11y** the destructive button repeats the consequence in its label ("Cancel my seat, 50 % goes to the driver").
 - **Accept** the sheet never computes terms locally; a late driver cancellation without a reason is impossible.
 - **As built Wed 23 Dec 2026 (B36, `remove_passenger`; decisions log)** the driver's trip page (M26) gives each confirmed passenger a red row "Remove {{name}}" (full name, scheduled or boarding trips only; 05 drew none) that opens this same sheet for that booking: "Remove {{name}}?", "{{name}} will be told.", the late line and the reason when `get_cancel_terms(booking_id)` asks for them, then "Remove passenger" over "Keep passenger". One occurrence only; the weekly scope waits for B29.
+- **As built Thu 24 Dec 2026 (B36, S0-110; decisions log)** the driver's trip page (M26) lists each rider under the "Passengers" header as a person row (full name, the Verified mark only when true) that opens that member's card (M35, `/person/[userId]`); a confirmed rider's red Remove row sits right under it. Earlier the page named no rider, so no card could be opened.
 
 #### M32 · Review the driver's changes · Core
 - **Amended (S0-111, Thu 15 Oct 2026)** a sheet over the trip (no page, the route `changes.tsx` not built): old values struck through → new ones, Keep my seat / Cancel for free.

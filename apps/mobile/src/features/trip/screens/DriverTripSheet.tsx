@@ -11,13 +11,15 @@
 // scheduled or boarding (B36, 03 §4.2 remove_passenger: 05 draws no such row, decisions log); it hands the booking
 // and the full name to `onRemovePassenger`.
 import type { ReactNode } from 'react';
+// Each rider of a seat is a PersonRow under the passengers' header (S0-110: the full name, the Verified mark only when true,
+// a button to the person card M35 through `onOpenRider`, plain text without it); the Remove row sits under its rider.
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppText, ListRow, SectionHeader, StatusStrip } from '../../../ui';
+import { AppText, ListRow, PersonRow, SectionHeader, StatusStrip } from '../../../ui';
 import { tripDay } from '../trip-day';
 
 export interface DriverTripSheetProps {
@@ -36,6 +38,8 @@ export interface DriverTripSheetProps {
   onCancel?: () => void;
   /** The route's word about the page itself (05 §4.1 S-ERR), in the sheet's head. */
   notice?: ReactNode;
+  /** Opens the person card (M35) of one rider; without it the rider's name is plain text. */
+  onOpenRider?: (userId: string) => void;
   /** Opens M31's sheet for one passenger. */
   onRemovePassenger?: (seat: { bookingId: string; name: string }) => void;
 }
@@ -52,6 +56,7 @@ export function DriverTripSheet({
   onEdit,
   onCancel,
   notice,
+  onOpenRider,
   onRemovePassenger,
 }: DriverTripSheetProps) {
   const theme = useAppTheme();
@@ -118,22 +123,32 @@ export function DriverTripSheet({
         }
         testID="trip.driver.passengers"
       />
-      {onRemovePassenger !== undefined && CANCELLABLE.has(trip.status)
-        ? trip.seats.map((seat) => {
-            if (seat.status !== 'confirmed' || seat.rider === null || seat.rider === undefined)
-              return null;
-            const name = `${seat.rider.firstName} ${seat.rider.lastName}`;
-            return (
+      {trip.seats.map((seat) => {
+        // Every seat the read model gives (it holds no cancelled booking) with the rider it names.
+        if (seat.rider === null || seat.rider === undefined) return null;
+        const rider = seat.rider;
+        const name = `${rider.firstName} ${rider.lastName}`;
+        return (
+          <View key={seat.bookingId}>
+            <PersonRow
+              name={name}
+              verified={rider.verified}
+              onPress={onOpenRider === undefined ? undefined : () => onOpenRider(rider.id)}
+              testID={`trip.driver.rider.${seat.bookingId}`}
+            />
+            {onRemovePassenger !== undefined &&
+            seat.status === 'confirmed' &&
+            CANCELLABLE.has(trip.status) ? (
               <ListRow
-                key={seat.bookingId}
                 title={t('trip.driver.seat.remove', { name })}
                 destructive
                 onPress={() => onRemovePassenger({ bookingId: seat.bookingId, name })}
                 testID={`trip.driver.seat.${seat.bookingId}`}
               />
-            );
-          })
-        : null}
+            ) : null}
+          </View>
+        );
+      })}
       {onFindPassengers !== undefined && trip.status === 'scheduled' && trip.seatsLeft > 0 ? (
         <ListRow
           title={t('trip.driver.findPassengers')}
