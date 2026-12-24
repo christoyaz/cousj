@@ -1,4 +1,4 @@
--- B47 (08 §23): a suspension or a ban can commit while the member's own publish, request or pin call waits for the
+-- B47: a suspension or a ban can commit while the member's own publish, request or pin call waits for the
 -- member's lock. The call passed private.assert_active_member before that, so the insert checks again, with a new
 -- snapshot. A trigger, so a later re-creation of a call cannot drop it. Only the signed-in member's own rows are
 -- checked: a job (no auth.uid()) and a write about another member are left to their callers' checks.

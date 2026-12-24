@@ -717,7 +717,7 @@ end $c$;`);
     ).toBe(request(15));
   });
 
-  // B47 (08 §23): a ban that commits while the member's own call waits. The call passed its account check before the
+  // B47: a ban that commits while the member's own call waits. The call passed its account check before the
   // ban, so only a check made after the wait can refuse it.
   async function banThen(
     uid: string,
