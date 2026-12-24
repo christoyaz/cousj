@@ -7,6 +7,7 @@ import type { DriverTrip } from '@cousj/api-client';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { ErrorState } from '../../../ui';
@@ -48,13 +49,14 @@ function DriverPins({
 export function FindPassengersRoute() {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { top } = useSafeAreaInsets();
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
   const { query, refetch } = useTrip(tripId);
 
   if (query.status === 'loading') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+      <View style={{ flex: 1, backgroundColor: theme.colors.surface, paddingTop: top }}>
         <OfflineNotice loaded={false} />
       </View>
     );
@@ -62,7 +64,7 @@ export function FindPassengersRoute() {
   if (query.status === 'error') {
     const failure = errorText(query.error, REF);
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+      <View style={{ flex: 1, backgroundColor: theme.colors.surface, paddingTop: top }}>
         <OfflineNotice loaded={false} />
         <ErrorState
           text={t(failure.key, failure.params)}

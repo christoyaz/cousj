@@ -140,7 +140,7 @@ export function FindRoute() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <FindTopBar onBack={onBack} />
-      <OfflineNotice />
+      <OfflineNotice loaded={campuses.status === 'ready'} />
       <View style={{ flex: 1 }}>{body}</View>
     </View>
   );

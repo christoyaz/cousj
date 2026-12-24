@@ -13,6 +13,7 @@ import type { AppIconName } from '@cousj/design-tokens/icons';
 import { tokens } from '@cousj/design-tokens';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useAppTheme } from '../../../theme/theme';
 import { errorText, type AppError } from '../../../lib/errors';
@@ -110,6 +111,7 @@ export function RequestDetailScreen({
 }: RequestDetailScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { top } = useSafeAreaInsets();
   const { offline } = useConnection();
   const [confirming, setConfirming] = useState(false);
   // The sheet closes when the accept it sent has its answer (busy goes from 'accept' to nothing).
@@ -207,7 +209,10 @@ export function RequestDetailScreen({
             gap: theme.space['3'],
           }}
         >
-          <OfflineNotice />
+          {/* With no map above it, the strip is the first thing under the status bar. */}
+          <View style={{ paddingTop: map === undefined || map === null ? top : 0 }}>
+            <OfflineNotice />
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
             <Avatar name={otherMember.name} />
             <View style={{ flex: 1, gap: theme.space['1'] }}>
