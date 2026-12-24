@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(21);
+select plan(22);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -152,6 +152,8 @@ select is(pg_temp.out(pg_temp.weekly('U-PIN')), 'booking_conflict', 'a live stan
 select is(pg_temp.out(pg_temp.weekly('U-PIN', 'occurrence')), 'ok', 'an occurrence request is not stopped by it');
 update public.series_bookings set status = 'paused' where passenger_id = pg_temp.uid('U-PIN');
 select is(pg_temp.out(pg_temp.weekly('U-PIN')), 'booking_conflict', 'a paused standing seat holds the weekday too');
+select private.end_standing_seat(sb.id, 'ended_by_passenger', now(), false) from public.series_bookings as sb where sb.passenger_id = pg_temp.uid('U-PIN');
+select is(pg_temp.out(pg_temp.weekly('U-PIN')), 'ok', 'a seat that has ended no longer holds the weekday: the member may ask again');
 rollback to savepoint has_seat;
 savepoint others_seat;
 insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
