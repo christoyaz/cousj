@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(30);
+select plan(40);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -104,7 +104,7 @@ select is((select n.ctx ->> 'trip_id' from public.notifications as n where n.use
   and n.type = 'saved_search.match'), 'a2800000-0000-4000-8000-000000000001', 'naming the trip');
 select is((select o.generic_key from private.notification_outbox as o where o.recipient_id = pg_temp.uid('U-PIN')
   and o.event_type = 'saved_search.match'), 'push.trip_update', 'and a generic push');
-select is((select count(*)::int from private.rate_limit_counters as c where c.action = 'search_trips'), 0,
+select is((select count(*)::int from private.rate_limit_counters as c where c.action like 'search_trips@%'), 0,
   'the job spends none of the member''s searches');
 select is(private.job_saved_search_match(now()), 0, 'the same trip never twice');
 select ok((select s.last_match_at is not null from public.saved_searches as s where s.member_id = pg_temp.uid('U-PIN')),
@@ -126,6 +126,54 @@ select is(private.job_saved_search_match(now()), 0, 'another weekday: no alert')
 rollback to savepoint clean;
 update public.saved_searches set member_id = pg_temp.uid('U-DRV');
 select is(private.job_saved_search_match(now()), 0, 'the driver''s own trip: no alert');
+rollback to savepoint clean;
+
+update public.saved_searches set last_match_at = now() where member_id = pg_temp.uid('U-PIN');
+select is(private.job_saved_search_match(now()), 0, 'already told today: no second alert that day');
+rollback to savepoint clean;
+update public.saved_searches set window_start = '00:00', window_end = '00:30';
+select is(private.job_saved_search_match(now()), 0, 'outside the time window: no alert');
+rollback to savepoint clean;
+update public.saved_searches set member_id = pg_temp.uid('U-SUS');
+select is(private.job_saved_search_match(now()), 0, 'a suspended member is told nothing');
+rollback to savepoint clean;
+-- A search the member could not make now is no match, not a failed run.
+update public.app_settings set value = '{"start": "22:00", "end": "22:59"}' where key = 'trip.local_time_window';
+select is(private.job_saved_search_match(now()), 0, 'a refusal of search is no alert');
+select is((select count(*)::int from private.job_runs as j where j.job = 'saved-search-match' and j.error is not null),
+  0, 'and no error in the run');
+rollback to savepoint clean;
+-- A member with no searches left is still told, and their counter stays as it was.
+insert into private.rate_limit_counters (action, subject, window_start, hits)
+select 'search_trips@600', pg_temp.uid('U-PIN')::text, to_timestamp(floor(extract(epoch from now()) / 600) * 600),
+  100000;
+select is(private.job_saved_search_match(now()), 1, 'used-up searches do not stop the alert');
+select is((select c.hits from private.rate_limit_counters as c where c.action = 'search_trips@600'
+  and c.subject = pg_temp.uid('U-PIN')::text), 100000, 'and the counter is left as it was');
+rollback to savepoint clean;
+-- A second alert for a trip already told, on a later day, is not sent.
+select private.job_saved_search_match(now());
+update public.saved_searches set last_match_at = now() - interval '2 days';
+select is(private.job_saved_search_match(now()), 0, 'a trip once told is never told again');
+rollback to savepoint clean;
+-- One saved ride that cannot be told does not stop the next one.
+update public.saved_searches set id = 'a9100000-0000-4000-8000-000000000000' where member_id = pg_temp.uid('U-PIN');
+insert into public.saved_searches (id, member_id, campus_id, direction, pin, point_label, weekdays, window_start,
+  window_end, created_at)
+select 'a9100000-0000-4000-8000-0000000000fe', pg_temp.uid('U-UNR'), s.campus_id, s.direction, s.pin, s.point_label,
+  s.weekdays, s.window_start, s.window_end, s.created_at
+from public.saved_searches as s where s.member_id = pg_temp.uid('U-PIN');
+create function pg_temp.refuse() returns trigger language plpgsql as $$
+begin
+  raise exception 'planted';
+end;
+$$;
+create trigger b91_planted before insert on public.notifications for each row
+  when (new.dedupe_key like 'saved_search.match:a9100000-0000-4000-8000-000000000000:%')
+  execute function pg_temp.refuse();
+select is(private.job_saved_search_match(now()), 1, 'the next member is still told');
+select is((select j.error from private.job_runs as j where j.job = 'saved-search-match' and j.error is not null),
+  'tell: P0001', 'and the run notes the failure by its code');
 rollback to savepoint clean;
 
 -- Each of those refusals was the only thing changed: without it the same trip matches.

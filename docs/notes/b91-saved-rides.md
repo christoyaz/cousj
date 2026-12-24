@@ -18,6 +18,8 @@ B91, database part (X7): saved rides behind `features.saved_searches`, off.
 
 | Date            | Id  | Decision                                                                                                                                                                                                             | Recorded in full |
 | --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B91 | Decided by Claude: a saved ride's weekday and time window are read on the latest arrival (to a campus) or the departure (from one), the instant search itself matches, instead of the departure in both directions.  |                  |
+| Thu 24 Dec 2026 | B91 | Owed to the B97 gate, decided by Claude: the matching job's work per run has no overall cap (at most 20 searches per saved ride); it is measured, and capped if needed, before the flag is turned on.                |                  |
 | Thu 24 Dec 2026 | B91 | Decided by Claude: saved rides are matched by their own job every 5 minutes, which runs `search_trips` as the member and undoes its counters, rather than a second copy of search's rules or work inside publishing. |                  |
 
 ## steps-status

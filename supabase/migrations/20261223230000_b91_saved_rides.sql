@@ -168,7 +168,10 @@ comment on function public.delete_saved_search(uuid) is 'B91: removes one of the
 -- Review-log X7-2: a trip made since the ride was saved (and in the last day) that search_trips itself would show
 -- the member at its own time is told once, at most one a day per saved ride. The search runs as the member, so every
 -- rule of 03 §4.4 is the one search applies; its block is then undone by an error, so none of the member's searches
--- are spent.
+-- are spent, and a member who has used their searches up is still told (their counters are cleared inside that
+-- block only). p_now drives the dedupe day and how new a trip is; search_trips reads now(), as it does for members.
+-- A refusal search would give the member (a PT4xx) is no match; anything else is noted in the run by its SQLSTATE,
+-- and one saved ride's failure never stops the others.
 create function private.job_saved_search_match(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -190,6 +193,7 @@ begin
     select r.id, r.member_id, r.campus_id, r.direction, r.weekdays, r.window_start, r.window_end, r.created_at,
       extensions.st_y(r.pin::extensions.geometry) as lat, extensions.st_x(r.pin::extensions.geometry) as lng, r.pin
     from public.saved_searches as r
+    join public.campuses as c on c.id = r.campus_id and c.active
     where private.is_active_member(r.member_id)
       and (r.last_match_at is null
         or (r.last_match_at at time zone 'Asia/Beirut')::date < (p_now at time zone 'Asia/Beirut')::date)
@@ -205,9 +209,18 @@ begin
           and x.created_at >= greatest(s.created_at, p_now - interval '24 hours')
           and x.departure_at > p_now and x.departure_at <= private.publish_horizon_end(p_now)
           and x.seats_booked < x.seats_total and x.driver_id <> s.member_id
+          -- What search would leave out anyway goes before the limit, so it cannot crowd a good trip out.
+          and x.departure_at
+            > p_now + make_interval(mins => (private.setting('request.expiry_before_departure') #>> '{}')::integer)
+          and not (x.driver_id = any (private.block_set(s.member_id)))
+          and private.is_active_member(x.driver_id)
+          and not exists (select 1 from public.ride_requests as q
+            where q.trip_id = x.id and q.passenger_id = s.member_id
+              and (q.status = 'accepted' or (q.status = 'pending' and q.expires_at > p_now)))
           and extensions.st_dwithin(x.route_line, s.pin, (private.setting('match.corridor_radius_m') #>> '{}')::integer)
       ) as n
-      where (s.weekdays & (1 << (extract(isodow from n.wall)::integer - 1))) <> 0
+      where n.wall at time zone 'Asia/Beirut' <= private.publish_horizon_end(p_now)
+        and (s.weekdays & (1 << (extract(isodow from n.wall)::integer - 1))) <> 0
         and n.wall::time between s.window_start and s.window_end
         and not exists (select 1 from public.notifications as o
           where o.dedupe_key = 'saved_search.match:' || s.id::text || ':' || n.id::text)
@@ -215,25 +228,33 @@ begin
       limit 20
     loop
       v_hit := null;
+      v_state := null;
       begin
         perform set_config('request.jwt.claim.sub', '', true);
         perform set_config('request.jwt.claims',
           jsonb_build_object('sub', s.member_id, 'role', 'authenticated')::text, true);
+        delete from private.rate_limit_counters as l
+        where l.subject = s.member_id::text and l.action like 'search_trips@%';
         v_hit := public.search_trips(s.direction::text, s.campus_id, s.lat, s.lng, t.wall::date,
           date_trunc('minute', t.wall)::time) @> jsonb_build_array(jsonb_build_object('trip_id', t.id));
-        -- Undoes the search's rate-limit counters and the claims; v_hit keeps its value.
+        -- Undoes the counters and the claims; v_hit keeps its value.
         perform private.invalid_input('saved_search', 'undo');
       exception when others then
         get stacked diagnostics v_state = returned_sqlstate;
       end;
-      if v_hit is null then
+      if v_hit is null and v_state not like 'PT4%' then
         v_error := 'search: ' || v_state;
       elsif v_hit then
-        perform private.emit('saved_search.match', s.member_id,
-          jsonb_build_object('trip_id', t.id, 'saved_search_id', s.id),
-          'saved_search.match:' || s.id::text || ':' || t.id::text, p_now);
-        update public.saved_searches set last_match_at = p_now where id = s.id;
-        v_rows := v_rows + 1;
+        begin
+          perform private.emit('saved_search.match', s.member_id,
+            jsonb_build_object('trip_id', t.id, 'saved_search_id', s.id),
+            'saved_search.match:' || s.id::text || ':' || t.id::text, p_now);
+          update public.saved_searches set last_match_at = p_now where id = s.id;
+          v_rows := v_rows + 1;
+        exception when others then
+          get stacked diagnostics v_state = returned_sqlstate;
+          v_error := 'tell: ' || v_state;
+        end;
         exit;
       end if;
     end loop;
