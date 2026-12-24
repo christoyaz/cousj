@@ -9,6 +9,7 @@ The faults of the first-run pages' deep check of Thu 24 Dec 2026, and the bell o
 - A refused account always reads "This account can't use CoUSJ." on the sign-in page, also after a restart during sign-in; "Signing you in…" shows as soon as the browser closes.
 - "Before you start" draws the legal texts' headings, bullets and bold; Continue and Sign out stay busy until they are done, and Sign out is there when the terms cannot be read.
 - "About you" no longer blocks a member when there is no faculty to choose; "Before you drive" has a back button; Trips has the notifications bell.
+- The USJ logo on the sign-in and launch pages is drawn at its design width instead of about 1024 wide.
 
 ## AI-USAGE
 
