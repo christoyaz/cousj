@@ -38,7 +38,7 @@ Two files are the source of truth for who may do what:
 
 `security/rls-gen.ts` turns them into pgTAP tests (`supabase/tests/rls/`, `supabase/tests/rpc/`). CI fails if the generated tests are stale, if they fail, or if a table or function is missing from the matrices (`security/matrix-coverage.ts`). A canary run gives one test table a wrong policy and must fail. Splinter lints run in the same job.
 
-A catalogue of the functions of the matrix (83 member, 32 console and 19 server functions) is generated in [docs/generated/rpc-catalogue.md](../generated/rpc-catalogue.md) (`tools/docs/rpc.ts`); it shows what each test persona is expected to get, not a run’s results. The design also asks for a rendered copy of both matrices and their results in this chapter. That is **not built**, and no result figures are pasted here.
+A catalogue of the functions of the matrix (83 member, 36 console and 19 server functions) is generated in [docs/generated/rpc-catalogue.md](../generated/rpc-catalogue.md) (`tools/docs/rpc.ts`); it shows what each test persona is expected to get, not a run’s results. The design also asks for a rendered copy of both matrices and their results in this chapter. That is **not built**, and no result figures are pasted here.
 
 Attack tests on top of the matrices are listed in [`security/pt-coverage.yaml`](../../security/pt-coverage.yaml) ([chapter 16](16-security-testing-and-evidence.md)).
 

@@ -34,7 +34,7 @@ The first time you sign in, one page comes before the app: **Before you start**.
 - **I'm 18 or older**
 - **I accept the terms and conditions**
 
-**Continue** stays off until both are ticked. You can also **Sign out** from this page. This page is shown once; the app keeps your answer.
+**Continue** stays off until both are ticked. You can also **Sign out** from this page. This page is shown once, unless a new version of the texts is published; the app keeps your answer.
 
 After it comes **About you**, where you choose your campus and faculty. Only you see your campus. You must choose both to continue on this page. You can change the faculty later (**Profile**, **Edit profile**, **Faculty**), but the app no longer offers "None". It is shown only on your person card, to people you ride with. If your profile already holds both, the page is skipped.
 

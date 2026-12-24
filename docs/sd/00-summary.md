@@ -8,7 +8,7 @@
 
 CoUSJ is a closed carpool app for the USJ community, built for the USJ student competition. It has an Expo mobile app (`apps/mobile`), a staff web console (`apps/console`) and a self-hosted Supabase backend (`supabase/`, `infra/`). Every account and record in development, tests and demonstrations is fictitious.
 
-| Item       | State on main at 48c5b2c                                                                                                              |
+| Item       | State on main at a48181a                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Release    | None. This is a draft against `main`, not against a tagged version                                                                    |
 | Local, CI  | Built: Supabase stack with Keycloak standing in for USJ's Microsoft sign-in                                                           |
