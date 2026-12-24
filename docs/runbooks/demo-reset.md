@@ -19,7 +19,7 @@
   realm of Keycloak is not touched, so a demo persona signs in again; whether GoTrue then reuses the seeded account
   is design 02 §14.2's open spike S-SEED-1, UNVERIFIED until a first staging sign-in.
 - **Kept:** the campuses, the holiday calendar, the settings rows (feature flags, the map URL: whatever an admin set in
-  the console), the faculties, the published legal texts, the places, the job log and the route cache.
+  the console), the faculties, the published legal texts, the places, the car models, the job log and the route cache.
   A setting's "changed by" pointer at a deleted member is cleared; its value stays.
 - **Set by the seed, overwriting what was there:** `profile` (to `demo`) and the demo time windows:
   `trip.publish_min_lead`, `trip.min_lead`, `trip.auto_close_after`, `trip.arrival_reminder_after`,

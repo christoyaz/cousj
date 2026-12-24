@@ -68,6 +68,7 @@ begin
           m.make, m.model, m.model_year_from desc, m.id) as rank
       from public.vehicle_models as m
       where m.active
+        and not m.is_category_default
         and (p_year is null or p_year between m.model_year_from and m.model_year_to)
         and (private.search_key(m.make, m.model) like v_like escape '\'
           or v_key operator(extensions.<%) private.search_key(m.make, m.model))

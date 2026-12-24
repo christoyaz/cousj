@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(99);
+select plan(100);
 set local search_path = "$user", public, extensions;
 
 -- One call as a persona: the answer as jsonb, or {"error": "<sqlstate>:<message>", "detail": {...}}.
@@ -96,6 +96,8 @@ select is(pg_temp.run('U-ACC', 'public.search_vehicle_models(''ze\phyr'', null)'
 select is(pg_temp.bad('U-ACC', 'public.search_vehicle_models('' z '', null)'), 'q min_length', 'under 2 characters');
 select is(pg_temp.bad('U-ACC', 'public.search_vehicle_models(null, null)'), 'q min_length', 'no text');
 select is(pg_temp.bad('U-ACC', 'public.search_vehicle_models(repeat(''a'', 61), null)'), 'q max_length', 'too long');
+select is(pg_temp.run('U-ACC', 'public.search_vehicle_models(''other'', null)'), '[]'::jsonb,
+  'the category rows are not search results: the picker offers them as categories');
 insert into public.vehicle_models (slug, make, model, model_year_from, model_year_to, powertrain, fuel_grade, category,
   consumption_source, source_cycle, l_per_100km, dataset_version, licence_note)
 select 't-many-' || n, 'Manymake', 'Model ' || n, 2015, 2020, 'ice', 'ron95', 'compact', 'epa', 'epa_label', 6,

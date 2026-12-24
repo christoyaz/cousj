@@ -2,7 +2,7 @@
 -- upsert_vehicle(p_fallback_category) points a car at. The figures are the design's own; fictitious rows only
 -- elsewhere. Everything rolls back.
 begin;
-select plan(5);
+select plan(4);
 set local search_path = "$user", public, extensions;
 
 select results_eq(
@@ -26,8 +26,6 @@ select is((select count(*)::integer from public.vehicle_models
   'no make, every accepted year, active');
 select is((select count(distinct slug)::integer from public.vehicle_models where slug like 'category-%'), 8,
   'stable slugs');
-select is((select count(*)::integer from public.vehicle_models where not is_category_default), 0,
-  'no model is seeded: the real seed waits for its sources (review-log X1-14)');
 
 select * from finish();
 rollback;
