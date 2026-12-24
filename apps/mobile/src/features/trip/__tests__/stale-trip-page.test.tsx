@@ -259,6 +259,45 @@ it('DS-04: the booked passenger keeps the page open; a notice comes (trip change
   expect(mockCalls.filter((call) => call.name === 'get_trip')).toHaveLength(before + 1);
 });
 
+const lost: Answer = {
+  data: null,
+  error: { message: 'TypeError: Network request failed' },
+  status: 0,
+};
+
+it.each(['signal', 'return to the front'])(
+  'a read that gets no answer (%s) keeps the open page, and the next trigger reads again',
+  async (trigger) => {
+    const listeners: ((state: string) => void)[] = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _type: string,
+      listener: (state: string) => void,
+    ) => {
+      listeners.push(listener);
+      return { remove: jest.fn() };
+    }) as never);
+    const fire = () =>
+      act(() => {
+        if (trigger === 'signal') return signalNotification();
+        for (const listener of listeners) listener('background');
+        for (const listener of listeners) listener('active');
+        return undefined;
+      });
+    await renderWithI18n(<TripRoute />);
+    await screen.findByRole('button', { name: 'Edit trip' });
+    mockRespond = () => Promise.resolve(lost);
+    await fire();
+    await settle();
+    expect(screen.getByRole('button', { name: 'Edit trip' })).toBeOnTheScreen();
+    const before = mockCalls.filter((call) => call.name === 'get_trip').length;
+    mockRespond = () => Promise.resolve(ok({ ...driverPage, pending_requests_count: 2 }));
+    await fire();
+    await settle();
+    expect(mockCalls.filter((call) => call.name === 'get_trip')).toHaveLength(before + 1);
+    expect(screen.getByRole('button', { name: /2 requests waiting/ })).toBeOnTheScreen();
+  },
+);
+
 it('control: the same answers opened after the decision show the decided mark', async () => {
   mockParams = { tripId: TRIP, sheet: 'wrapUp' };
   mockRespond = over('no_show');
