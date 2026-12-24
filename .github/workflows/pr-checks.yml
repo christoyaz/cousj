@@ -251,8 +251,8 @@ jobs:
   # The database job (design 09 §5.2; B03a): the Supabase CLI stack, every migration, pgTAP, the SQL lint and
   # splinter. B10 added the config check, the generated persona matrix and its coverage check; B11c the data
   # inventory check, the types drift and the ERD check; B13b the pinned Deno and the Edge Functions' Deno tests.
-  # C3 (Fri 27 Nov 2026) folded the canary in from its own job. Thu 24 Dec 2026 (landing speed): the suites that
-  # sign personas in through Keycloak moved to the integration job, which runs beside this one, so each starts a
+  # C3 (Fri 27 Nov 2026) folded the identity provider tests in from their own job. Thu 24 Dec 2026 (landing speed):
+  # the integration suite and the canary moved to the integration job, which runs beside this one, so each starts a
   # stack of its own; no third job may (tools/ci/gate-wiring.test.ts pins which check runs where).
   db:
     if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false && (github.event.action != 'edited' || github.event.changes.base != null))
@@ -320,11 +320,12 @@ jobs:
       - name: splinter (design 09 §4.14)
         run: pnpm db:advisors
 
-      # The canary (design 08 §7.5, 09 §4.3; B10), folded in from its own job (C3): a test-only migration gives
-      # private.canary a wrong policy, and the step passes only when the pgTAP run then fails on the canary's file
-      # alone. canary.ts drops the table afterwards. pnpm verify runs it on the same database, after the main run.
-      - name: The pgTAP run must fail on the wrong policy (the canary)
-        run: node tools/security/canary.ts
+      - name: Keycloak, realm usj-dev, for the sign-in tests (B07, B08a)
+        run: docker compose -f infra/compose/docker-compose.dev.yml up -d --wait keycloak
+
+      # The identity provider tests (design 01 §8.2; B07, B08a, B09). pnpm verify runs them last, on the same stack.
+      - name: Claim and sign-in tests (pnpm idp:test)
+        run: pnpm idp:test
 
       # The console's Playwright run (design 06 §13.3, 09 §5.2; B18b part 3c), on the stack above: the built console
       # behind the pinned Caddy, axe and the CSP listener. Chromium on a pull request or a merge group, all three
@@ -358,9 +359,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
 
-      - name: GoTrue logs
+      - name: Keycloak and GoTrue logs
         if: failure() || cancelled()
-        run: docker logs supabase_auth_cousj
+        run: |
+          docker compose -f infra/compose/docker-compose.dev.yml logs keycloak
+          docker logs supabase_auth_cousj
 
       # Issue #100: the stack runs without vector and logflare, so a failed job kept no Realtime log to read.
       # cancelled() too: a job that reaches timeout-minutes is cancelled, not failed (round 2 of the review).
@@ -370,7 +373,7 @@ jobs:
 
   # The integration job (design 09 §4.4, §5.2): a stack of its own, Keycloak, then the integration suite (B12, the
   # push rail end to end included, B13b: it serves the functions itself, with a generated test secret) and the
-  # identity provider tests (B07, B08a, B09), which use the same Keycloak.
+  # canary, on the database that suite wrote to.
   integration:
     if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false && (github.event.action != 'edited' || github.event.changes.base != null))
     runs-on: ubuntu-latest
@@ -401,19 +404,18 @@ jobs:
       - name: Migrations from scratch
         run: pnpm db:reset
 
-      - name: Migrations from scratch
-        run: pnpm db:reset
-
       - name: Keycloak, realm usj-dev, for the integration suite's sign-ins (B12)
         run: docker compose -f infra/compose/docker-compose.dev.yml up -d --wait keycloak
 
       - name: Integration suite, the Realtime topic harness (design 09 §4.4; B12)
         run: pnpm int:test
 
-      # The identity provider tests (design 01 §8.2; B07, B08a, B09). Keycloak is already up for the integration
-      # suite. pnpm verify runs them last, on the same stack.
-      - name: Claim and sign-in tests (pnpm idp:test)
-        run: pnpm idp:test
+      # The canary (design 08 §7.5, 09 §4.3; B10), folded in from its own job (C3): a test-only migration gives
+      # private.canary a wrong policy, and the step passes only when the pgTAP run then fails on the canary's file
+      # alone. canary.ts drops the table afterwards. pnpm verify runs it on the same database, after the integration suite, and so does this job: its pgTAP
+      # run also proves the other files pass on a database that suite wrote to.
+      - name: The pgTAP run must fail on the wrong policy (the canary)
+        run: node tools/security/canary.ts
 
       - name: Keycloak and GoTrue logs
         if: failure() || cancelled()

@@ -2672,13 +2672,20 @@ describe('the database jobs: db and integration run every check the one db job r
 
   // Round 1 of the review: a second reset between two checks changes the database the next one sees, and a setup
   // step that cannot fail lets the checks run on whatever is there.
-  it.each(jobs)('%s runs each setup step once, before its first check, and it can fail', (job) => {
+  it.each(jobs)('%s runs each setup step once, in time, and it can fail', (job) => {
     const steps = stepsOf(job);
-    const first = steps.findIndex((step) => CHECKS[job]?.includes(step.run ?? ''));
-    for (const command of [...setup, keycloak]) {
+    const where = (wanted: (run: string) => boolean): number =>
+      steps.findIndex((step) => wanted(step.run ?? ''));
+    // The stack and its reset before any check; Keycloak before the first suite that signs in through it.
+    const firstCheck = where((run) => CHECKS[job]?.includes(run) ?? false);
+    const firstSignIn = where((run) => run === 'pnpm int:test' || run === 'pnpm idp:test');
+    for (const [command, before] of [
+      ...setup.map((run) => [run, firstCheck] as const),
+      [keycloak, firstSignIn] as const,
+    ]) {
       const at = steps.flatMap((step, index) => (step.run === command ? [index] : []));
       expect(at, command).toHaveLength(1);
-      expect(at[0], command).toBeLessThan(first);
+      expect(at[0], command).toBeLessThan(before);
       expect(steps[at[0] ?? -1], command).not.toHaveProperty('if');
       expect(steps[at[0] ?? -1], command).not.toHaveProperty('continue-on-error');
     }
