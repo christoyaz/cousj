@@ -24,6 +24,8 @@ export interface DriverTripSheetProps {
   now: Date;
   /** Opens the requests waiting (the Requests tab). */
   onRequests: () => void;
+  /** Opens M36, the trip day; given from T-60 while the trip is live (05 M26 Actions). */
+  onTripDay?: () => void;
   /** Opens M28, Find passengers. */
   onFindPassengers?: () => void;
   /** Opens M30, Edit trip. */
@@ -41,6 +43,7 @@ export function DriverTripSheet({
   trip,
   now,
   onRequests,
+  onTripDay,
   onFindPassengers,
   onEdit,
   onCancel,
@@ -124,6 +127,9 @@ export function DriverTripSheet({
           testID="trip.driver.requests"
         />
       ) : null}
+      {onTripDay === undefined ? null : (
+        <ListRow title={t('trip.actions.tripDay')} onPress={onTripDay} testID="trip.driver.day" />
+      )}
       {onEdit !== undefined && EDITABLE.has(trip.status) ? (
         <ListRow title={t('trip.driver.edit')} onPress={onEdit} testID="trip.driver.edit" />
       ) : null}

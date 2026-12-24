@@ -45,7 +45,12 @@ export interface SearchResult {
 
 export type SearchResultsState =
   | { status: 'loading' }
-  | { status: 'ready'; results: readonly SearchResult[] }
+  | {
+      status: 'ready';
+      results: readonly SearchResult[];
+      /** The server could not refine: its order rests on estimated detours (04 §2.9). */
+      estimated?: boolean;
+    }
   | {
       status: 'error';
       /** The mapped message (05 §4.4), already translated. */
@@ -171,6 +176,11 @@ export function SearchResultsScreen({
       {best !== undefined ? (
         <>
           {heading}
+          {state.status === 'ready' && state.estimated === true ? (
+            <AppText role="caption" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t('find.results.detourEstimated')}
+            </AppText>
+          ) : null}
           {card(best, 0)}
         </>
       ) : (

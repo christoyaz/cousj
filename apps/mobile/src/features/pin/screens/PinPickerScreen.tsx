@@ -4,8 +4,8 @@
 // needed (WCAG 2.5.7), and + and − zoom it. The sheet (AppBottomSheet) shows at peek the place and the drive
 // time, read as one sentence ("Selected point: near Kaslik, 22 minutes to CST"); the privacy tip (open the
 // first 3 times with Got it, then an "About this point" row, which the route counts); a refused point at the
-// top; "Use my location". "Confirm this point" is the bar's. The map is hidden from screen readers, whose
-// path is Use my location, the place, then Confirm. No coordinate is ever shown. The route (B27 part 2) owns
+// top; "Use my location", first of the tools. "Confirm this point" is the bar's. The map is hidden from
+// screen readers, whose path is Use my location, the place, then Confirm. No coordinate is ever shown. The route (B27 part 2) owns
 // the point check, the location flow and the hand-back; this screen only draws what it is given.
 // Pin centre: the pin sits at the map's own centre, so the point under it is the camera's centre with no
 // padding to reconcile; at half and full height the sheet covers it while the member uses the lists.
@@ -402,6 +402,25 @@ export function PinPickerScreen({
           ) : locationNotice === 'servicesOff' ? (
             <StatusStrip kind="warning" text={t('pin.location.servicesOff')} />
           ) : null}
+          {/* First of the tools (05 M17), so the first-time tip and the lists never push it off screen. */}
+          <AppButton
+            label={t('pin.useMyLocation')}
+            icon="locate"
+            variant="secondary"
+            onPress={() => {
+              const locate = () =>
+                void map.current?.locate().then((outcome) => {
+                  // With no map no camera moves to the position: the point is set directly, as for a row.
+                  if (mapFailed && outcome.kind === 'found') onCenterChange?.(outcome.point);
+                  onLocated?.(outcome);
+                });
+              const allowed = onUseMyLocation();
+              if (allowed instanceof Promise) void allowed.then((yes) => yes && locate());
+              else if (allowed !== false) locate();
+            }}
+            disabled={locating}
+            testID="pin-use-my-location"
+          />
           {tip === 'open' ? (
             <View
               style={{
@@ -430,24 +449,6 @@ export function PinPickerScreen({
             spots={recent}
             onPick={onPickSpot}
             testID="pin-recent"
-          />
-          <AppButton
-            label={t('pin.useMyLocation')}
-            icon="locate"
-            variant="secondary"
-            onPress={() => {
-              const locate = () =>
-                void map.current?.locate().then((outcome) => {
-                  // With no map no camera moves to the position: the point is set directly, as for a row.
-                  if (mapFailed && outcome.kind === 'found') onCenterChange?.(outcome.point);
-                  onLocated?.(outcome);
-                });
-              const allowed = onUseMyLocation();
-              if (allowed instanceof Promise) void allowed.then((yes) => yes && locate());
-              else if (allowed !== false) locate();
-            }}
-            disabled={locating}
-            testID="pin-use-my-location"
           />
         </View>
       </AppBottomSheet>

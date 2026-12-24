@@ -11,6 +11,7 @@ import {
   getMyRecentCampuses,
   getMyRecentPins,
   searchTrips,
+  type SearchTripsResult,
   type RecentCampus,
   type RpcResult,
   type SearchTrip,
@@ -26,7 +27,7 @@ export const SEARCH_READ_TIMEOUT_MS = 10_000;
 export type SearchTripsState =
   | { status: 'loading' }
   | { status: 'error'; error: AppError; retrying: boolean }
-  | { status: 'ready'; trips: readonly SearchTrip[] };
+  | { status: 'ready'; trips: readonly SearchTrip[]; estimated?: true };
 
 export type RecentCampusesQuery =
   | { status: 'loading' }
@@ -65,9 +66,9 @@ function retrying<Q extends { status: string }>(query: Q): Q {
   return query.status === 'error' ? { ...query, retrying: true } : query;
 }
 
-function tripsState(result: RpcResult<readonly SearchTrip[]>): SearchTripsState {
+function tripsState(result: SearchTripsResult): SearchTripsState {
   return result.error === null
-    ? { status: 'ready', trips: result.data }
+    ? { status: 'ready', trips: result.data, ...(result.estimated && { estimated: true }) }
     : { status: 'error', error: result.error, retrying: false };
 }
 

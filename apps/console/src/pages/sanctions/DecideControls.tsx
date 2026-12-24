@@ -20,6 +20,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
@@ -306,7 +307,7 @@ export function DecideControls({
             {impact}
             <p>{t('console.sanctions.dialog.informed')}</p>
             {apply.error === null ? null : (
-              <ErrorMessage code={failure(apply.error)} reference={reference} />
+              <DialogRefusal code={failure(apply.error)} reference={reference} />
             )}
           </div>
         }
@@ -332,7 +333,7 @@ export function DecideControls({
                 : t('console.sanctions.lift.summary')}
             </p>
             {lift.error === null ? null : (
-              <ErrorMessage code={failure(lift.error)} reference={reference} />
+              <DialogRefusal code={failure(lift.error)} reference={reference} />
             )}
           </div>
         }
