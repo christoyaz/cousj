@@ -754,6 +754,33 @@ psql_as supabase_admin -c "alter database postgres set log_min_messages = 'log'"
 ls -1t "$COUSJ_ROOT/backups/pre-deploy/"*.dump 2>/dev/null | tail -n +$((KEEP_DUMPS + 1)) | xargs -r rm -f
 log 'pre-deploy dump written'
 
+# B40, rule B8: private.banned_subjects holds hashes made with the Vault's ban_hash_key, and step "Vault entries"
+# below writes BAN_HASH_KEY there. A changed value would match no hash, so every banned person could sign up again.
+# Refused here, before any migration or Vault write, while a ban stands. A host with no ban list, no ban or no
+# Vault entry yet goes on (with a ban and no entry, writing the entry is the repair).
+ban_check_sets="$(secret_sets ban_key BAN_HASH_KEY "$(env_get BAN_HASH_KEY)")"
+ban_key_changed="$({
+  printf '%s\n' "$ban_check_sets"
+  cat <<'SQL'
+set log_min_error_statement = panic;
+set log_statement = none;
+set log_min_duration_statement = -1;
+set auto_explain.log_min_duration = -1;
+select to_regclass('private.banned_subjects') is not null as has_list \gset
+\if :has_list
+select exists (select 1 from private.banned_subjects) and exists (select 1 from vault.decrypted_secrets as s
+  where s.name = 'ban_hash_key' and s.decrypted_secret is distinct from :'ban_key');
+\else
+select false;
+\endif
+SQL
+} | psql_as supabase_admin -At)" || die 'could not check BAN_HASH_KEY against the ban list (psql failed: the log above says why)'
+case "$ban_key_changed" in
+  f) ;;
+  t) die 'BAN_HASH_KEY differs from the key of the standing bans: put the earlier value back in the environment file (a new key would let banned people sign up again)' ;;
+  *) die 'could not check BAN_HASH_KEY against the ban list (no answer)' ;;
+esac
+
 if [[ ",$(env_get COMPOSE_PROFILES)," == *,idp-dev,* ]]; then
   # Keycloak's own database and role in the stack's Postgres (01 §8.2), made once; the password follows
   # the environment file at every deploy.
@@ -859,15 +886,28 @@ set log_min_error_statement = panic;
 set log_statement = none;
 set log_min_duration_statement = -1;
 set auto_explain.log_min_duration = -1;
+-- One transaction, with the ban list locked against new rows: the check before the migrations, made again, so a ban
+-- placed since then is not voided either.
+begin;
+lock table private.banned_subjects in share mode;
 create temporary table wanted (name text primary key, secret text not null);
 insert into wanted values
   ('internal_functions_url', :'fn_url'),
   ('internal_functions_secret', :'fn_secret'),
   ('ban_hash_key', :'ban_key');
+do $$
+begin
+  if exists (select 1 from private.banned_subjects) and exists (select 1 from vault.decrypted_secrets as s
+    join wanted as w using (name) where w.name = 'ban_hash_key' and s.decrypted_secret is distinct from w.secret) then
+    raise exception 'ban_key_changed_with_bans';
+  end if;
+end $$;
 select vault.update_secret(s.id, w.secret) from wanted w join vault.decrypted_secrets s using (name)
   where s.decrypted_secret is distinct from w.secret;
 select vault.create_secret(w.secret, w.name) from wanted w
   where not exists (select 1 from vault.secrets s where s.name = w.name);
+drop table wanted;
+commit;
 SQL
 } | psql_as supabase_admin -v fn_url='http://functions:9000'
 

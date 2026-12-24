@@ -7,7 +7,12 @@
 // Without a session only get_public_config() is read: the sign-in button needs its provider; when that read
 // finds no network, it is M02 with S-OFF.
 import { getMyAccountState, type AccountStateClient } from '@cousj/api-client';
-import { readAccountStateCache, writeAccountStateCache, type CacheStore } from './account-cache';
+import {
+  clearAccountStateCache,
+  readAccountStateCache,
+  writeAccountStateCache,
+  type CacheStore,
+} from './account-cache';
 import { decideBoot, type AccountSnapshot, type BootInput, type BootState } from './boot-machine';
 import {
   BOOT_TIMEOUT_MS,
@@ -32,17 +37,21 @@ export interface BootRun {
 
 type AccountRead = { account: AccountSnapshot | null; offline: boolean };
 
+// Counts the boots that found no session. An account read that started before one must not write its answer back.
+let sessionsEnded = 0;
+
 async function readAccount(
   client: AccountStateClient,
   cache: CacheStore | undefined,
   now: () => Date,
 ): Promise<AccountRead> {
+  const endedBefore = sessionsEnded;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), BOOT_TIMEOUT_MS);
   try {
     const { data, error } = await getMyAccountState(client, controller.signal);
     if (data !== null) {
-      await writeAccountStateCache(data, now(), cache);
+      if (endedBefore === sessionsEnded) await writeAccountStateCache(data, now(), cache);
       return { account: { status: data.status, onboarded: data.onboarded }, offline: false };
     }
     if (error.code === 'network')
@@ -81,6 +90,12 @@ async function readConfigNoting(
 export async function runBoot(run: BootRun): Promise<BootState> {
   const { client, session, build, cache } = run;
   const now = run.now ?? (() => new Date());
+  // No session: whatever is cached belongs to someone who is signed out (05 §6.1 step 5, every way out of a
+  // session), so the next member on this phone never enters on it.
+  if (session === 'none' || session === 'expired') {
+    sessionsEnded += 1;
+    await clearAccountStateCache(cache);
+  }
   if (!run.online) {
     const account = session === 'present' ? await readAccountStateCache(cache) : null;
     return decideBoot({ session, online: false, config: null, account, build });
