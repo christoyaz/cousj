@@ -7,7 +7,7 @@ The database job of pr-checks.yml is two jobs that run side by side, so that a p
 ### Changed
 
 - CI: the database checks run as two jobs side by side, `db` and `integration`, both required by `ci-ok`.
-- CI: the system packages Playwright installs are cached, so a slow package mirror does not slow the `db` job.
+- CI: the system packages Playwright installs are cached, so a slow package mirror slows the `db` job less.
 
 ## AI-USAGE
 
