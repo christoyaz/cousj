@@ -4,9 +4,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   deleteVehicle,
+  getTripVehicle,
   listMyVehicles,
   searchVehicleModels,
   upsertVehicle,
+  type TripVehicleClient,
   type VehicleClient,
 } from '../index.ts';
 
@@ -29,7 +31,7 @@ const row = {
 
 function rpcClient(data: unknown, error: unknown = null, status = 200) {
   const sent: { name: string; args: unknown }[] = [];
-  const client: VehicleClient = {
+  const client: VehicleClient & TripVehicleClient = {
     rpc: (name: string, args?: unknown) => ({
       abortSignal: () => {
         sent.push({ name, args });
@@ -136,5 +138,29 @@ describe('deleteVehicle', () => {
   it('takes another car’s id as malformed', async () => {
     const { client } = rpcClient({ id: OTHER });
     expect(await deleteVehicle(client, ID, signal)).toEqual({ data: null, error: MALFORMED });
+  });
+});
+
+describe('getTripVehicle', () => {
+  const car = { make: 'Zephyrine', model: 'Moulin', colour: 'grey', plate: 'X123' };
+
+  it('asks for the trip and reads the car, its plate only when the server gives it', async () => {
+    const { client, sent } = rpcClient(car);
+    expect(await getTripVehicle(client, ID, signal)).toEqual({ data: { car }, error: null });
+    expect(sent).toEqual([{ name: 'get_trip_vehicle', args: { p_trip_id: ID } }]);
+    const hidden = rpcClient({ ...car, plate: null });
+    expect((await getTripVehicle(hidden.client, ID, signal)).data).toEqual({
+      car: { ...car, plate: null },
+    });
+  });
+
+  it('reads a trip with no car as none, and a malformed answer as unknown', async () => {
+    expect(await getTripVehicle(rpcClient(null).client, ID, signal)).toEqual({
+      data: { car: null },
+      error: null,
+    });
+    expect((await getTripVehicle(rpcClient({ make: 'x' }).client, ID, signal)).error).toEqual(
+      MALFORMED,
+    );
   });
 });

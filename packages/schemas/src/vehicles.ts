@@ -128,3 +128,26 @@ export function parseVehicleModels(answer: unknown): VehicleModelOption[] | null
     yearTo: m.model_year_to,
   }));
 }
+
+const tripVehicle = z
+  .object({
+    make: text,
+    model: text,
+    colour: z.enum(VEHICLE_COLOURS),
+    plate: z.string().regex(VEHICLE_PLATE).nullable(),
+  })
+  .nullable();
+
+/** A trip's car as its people see it (X1-2): the plate only to those the server gives it to. */
+export interface TripVehicle {
+  make: string;
+  model: string;
+  colour: VehicleColour;
+  plate: string | null;
+}
+
+/** `{ car: null }` for a trip with no car; null for a malformed answer. */
+export function parseTripVehicle(answer: unknown): { car: TripVehicle | null } | null {
+  const parsed = tripVehicle.safeParse(answer);
+  return parsed.success ? { car: parsed.data } : null;
+}

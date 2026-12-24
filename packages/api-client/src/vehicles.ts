@@ -1,12 +1,14 @@
-// B57's typed car calls (03 §4 Cars; 05 M46, M47; 09 §2.6): searchVehicleModels, listMyVehicles, upsertVehicle and
-// deleteVehicle. Each is one call under the caller's abort signal, parsed with @cousj/schemas and settled as the
+// B57's typed car calls (03 §4 Cars; 05 M26, M46, M47; 09 §2.6): searchVehicleModels, listMyVehicles,
+// upsertVehicle, deleteVehicle and getTripVehicle. Each is one call under the caller's abort signal, parsed with @cousj/schemas and settled as the
 // first run's reads are. A key (`clientRequestId`) is the caller's: one per tap of Save. With the extra off every
 // call answers invalid_input (vehicles, not_available). No plate, text or id is logged.
 import {
   parseMyVehicles,
   parseSavedVehicle,
+  parseTripVehicle,
   parseVehicleDeleted,
   parseVehicleModels,
+  type TripVehicle,
   type Vehicle,
   type VehicleCategory,
   type VehicleColour,
@@ -16,6 +18,14 @@ import type { Database } from './database.types.ts';
 import { settle, type Pending, type RpcResult } from './first-run-reads.ts';
 
 type Functions = Database['public']['Functions'];
+
+/** The part of a client getTripVehicle uses. */
+export interface TripVehicleClient {
+  rpc(
+    name: 'get_trip_vehicle',
+    args: Functions['get_trip_vehicle']['Args'],
+  ): { abortSignal(signal: AbortSignal): Pending };
+}
 
 /** The part of a client the four calls use; a SupabaseClient typed with the generated Database has it. */
 export interface VehicleClient {
@@ -104,4 +114,14 @@ export async function deleteVehicle(
     const deleted = parseVehicleDeleted(data);
     return deleted?.id === id ? deleted : null;
   });
+}
+
+/** A trip's car, for its driver and the members linked to it (X1-2). */
+export async function getTripVehicle(
+  client: TripVehicleClient,
+  tripId: string,
+  signal: AbortSignal,
+): Promise<RpcResult<{ car: TripVehicle | null }>> {
+  const answer = await client.rpc('get_trip_vehicle', { p_trip_id: tripId }).abortSignal(signal);
+  return settle(answer, signal, parseTripVehicle);
 }

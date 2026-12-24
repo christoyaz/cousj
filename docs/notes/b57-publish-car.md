@@ -4,7 +4,8 @@
 
 ### Added
 
-- A ride can be published with one of your cars (B57, behind `features.vehicles`, off).
+- A ride can be published with one of your cars, and its page shows the car (B57, behind `features.vehicles`,
+  off).
 
 ## AI-USAGE
 
@@ -18,3 +19,4 @@
 | --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
 | Thu 24 Dec 2026 | B57 | Decided by Claude: a series' trips take the series' car by a before-insert trigger, so the series job is not rewritten; an archived, unknown or another member's car is one refusal (`not_found`). Changing a ride's car comes later.                                                                        | review-log X1-7  |
 | Thu 24 Dec 2026 | B57 | Decided by Claude: M19 never holds Next for the car list, so on a slow or failed read a ride goes without a car; showing the car on M20, and a race test of publish against delete_vehicle, follow in a later part. A retry of a publish sent without a car stays without it, though M19 then shows the car. | review-log X1-7  |
+| Thu 24 Dec 2026 | B57 | Decided by Claude: the trip page reads the car with its own call and shows nothing when the read fails; the car on the person card (M35) and the peek (M36) follows later.                                                                                                                                   | review-log X1-11 |

@@ -5,3 +5,4 @@ export { useMyVehicles } from './useMyVehicles';
 export { carName } from './car';
 export { CATEGORY_KEYS, COLOUR_KEYS } from './keys';
 export type { Vehicle as CarOnM19 } from '@cousj/schemas';
+export { TripCar } from './components/TripCar';

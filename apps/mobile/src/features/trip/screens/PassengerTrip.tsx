@@ -35,6 +35,7 @@ import { NotificationsPromptHost } from '../../notifications/NotificationsPrompt
 import { RequestSeatSheet, type RequestStop } from './RequestSeatSheet';
 import { TripChangeSheet } from './TripChangeSheet';
 import { prospectStops, type ProspectStops } from '../prospect-stops';
+import { TripCar } from '../../vehicles';
 import { TripDetailSheet, type TripDetailSheetProps } from './TripDetailSheet';
 
 /** The error reference of M27's and M26's refusals (05 §4.4). */
@@ -540,6 +541,7 @@ export function PassengerTrip({
         viewer={viewer}
         now={now}
         onDriverPress={() => setCard(true)}
+        car={<TripCar tripId={tripId} />}
         stops={shown.stops ?? undefined}
         onSheetHeight={setSheetHeight}
       />

@@ -1528,6 +1528,7 @@
   "vehicles.row.title": "{{car}} {{year}}",
   "vehicles.row.default": "{{colour}} · {{plate}} · Default",
   "vehicles.title": "My cars",
+  "vehicles.trip.car": "{{colour}} {{car}}",
   "vehicles.error": "Couldn't load your cars.",
   "vehicles.empty": "No car yet.",
   "vehicles.add": "Add a car",
