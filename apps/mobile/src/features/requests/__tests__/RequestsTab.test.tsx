@@ -429,7 +429,8 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
 
   it('reads again when the app comes back to the foreground (05 §8)', async () => {
     const listeners: ((state: AppStateStatus) => void)[] = [];
-    const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+    // Not restored: the preset's own mock would come back answering nothing.
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
       listeners.push(listener);
       return { remove: jest.fn() };
     });
@@ -442,7 +443,6 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
       await Promise.resolve();
     });
     expect(await screen.findByRole('button', { name: /Maya Khoury/ })).toBeOnTheScreen();
-    spy.mockRestore();
   });
 
   it('keeps the rows shown when a later read fails (05 §4.1)', async () => {

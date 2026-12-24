@@ -9,6 +9,7 @@ import { listRideRequests, type RpcResult } from '@cousj/api-client';
 import type { RideRequestBox, RideRequestRow } from '@cousj/schemas';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadAgain } from '../../lib/app-active';
 import { getSupabase } from '../../lib/supabase';
 import { beginTabRead, publishTabCount } from '../../lib/tab-count-store';
 import type {
@@ -21,6 +22,7 @@ import type {
 } from './types';
 
 export const RIDE_REQUESTS_TIMEOUT_MS = 10_000;
+const EXPIRY_MARGIN_MS = 1_000;
 
 export interface RideRequestBoxes {
   toAnswer: readonly RideRequestRow[];
@@ -123,24 +125,40 @@ export function useRideRequests(): { state: RequestsState; refetch: () => void }
     const ticket = beginTabRead();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), RIDE_REQUESTS_TIMEOUT_MS);
+    let expiry: ReturnType<typeof setTimeout> | undefined;
     const client = getSupabase();
     const read = (box: RideRequestBox) => listRideRequests(client, box, controller.signal);
     void Promise.all([read('to_answer'), read('sent'), read('history')])
       .then(
-        ([toAnswer, sent, history]) => settled(toAnswer, sent, history),
+        ([toAnswer, sent, history]) => {
+          // 05 M13 Accept: a request leaves at its expiry without a reload. The server judges the expiry, so
+          // the boxes are only read again then.
+          const waits = [...(toAnswer.data ?? []), ...(sent.data ?? [])]
+            .map((row) => Date.parse(row.expiresAt) - Date.now())
+            .filter((ms) => ms > 0);
+          if (live && waits.length > 0) {
+            expiry = setTimeout(
+              () => setAttempt((count) => count + 1),
+              Math.min(...waits) + EXPIRY_MARGIN_MS,
+            );
+          }
+          return settled(toAnswer, sent, history);
+        },
         (): RequestsState => ({ status: 'error' }),
       )
       .then((next) => {
         if (live) {
           // The Requests badge follows the To answer list on screen; a failed read leaves it as it was.
           if (next.status === 'ready') publishTabCount('requests', next.toAnswer.length, ticket);
-          setState(next);
+          // A failed read leaves rows already shown as they are (05 §4.1).
+          setState((last) => (next.status === 'error' && last.status === 'ready' ? last : next));
         }
       })
       .finally(() => clearTimeout(timer));
     return () => {
       live = false;
       clearTimeout(timer);
+      clearTimeout(expiry);
       controller.abort();
     };
   }, [attempt]);
@@ -156,5 +174,6 @@ export function useRideRequests(): { state: RequestsState; refetch: () => void }
       focused.current = true;
     }, []),
   );
+  useReadAgain(refetch);
   return { state, refetch };
 }
