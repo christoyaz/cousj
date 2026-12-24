@@ -107,6 +107,9 @@ export interface BootProviderProps {
 export function BootProvider({ children, client, cache }: BootProviderProps) {
   const [state, setState] = useState<BootState | null>(null);
   const latest = useRef(0);
+  /** The newest run that is not quiet, and the newest run whose state is up. */
+  const latestLoud = useRef(0);
+  const shown = useRef(0);
   const source = useRef<BootSessionClient | undefined>(client);
   /**
    * The first getSession() has answered; before it, SIGNED_OUT is auth-js dropping a stored session and
@@ -119,6 +122,7 @@ export function BootProvider({ children, client, cache }: BootProviderProps) {
     async (quiet?: boolean) => {
       latest.current += 1;
       const id = latest.current;
+      if (!quiet) latestLoud.current = id;
       source.current ??= getSupabase();
       const boot = source.current;
       let next: BootState;
@@ -150,8 +154,11 @@ export function BootProvider({ children, client, cache }: BootProviderProps) {
       } catch {
         next = { kind: 'unreachable' };
       }
-      if (id !== latest.current) return null;
+      // A newer run supersedes this one, but a quiet run only once it has a state to show: one that cannot reach
+      // the server says nothing, and the run under way (a SIGNED_OUT's) must still land.
+      if (id < latestLoud.current || id < shown.current) return null;
       if (quiet && next.kind === 'unreachable') return null;
+      shown.current = id;
       setState(next);
       return next;
     },

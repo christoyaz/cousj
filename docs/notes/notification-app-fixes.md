@@ -6,7 +6,7 @@ Six faults in how the app takes notifications, found by the notification screens
 
 ### Fixed
 
-- B25: a suspension or ban reaches the open app; a push is listed while the app is open; turning notifications on in
+- B25: a suspension or ban reaches the open app, also after the connection was lost; a push is listed while the app is open; turning notifications on in
   the phone's settings registers the phone; the bell is read again on return and after the inbox's mark; a push tap
   expires after 10 minutes of waiting for the sign-in.
 

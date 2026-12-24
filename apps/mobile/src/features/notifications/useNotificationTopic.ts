@@ -4,7 +4,8 @@
 // joined is never replayed, and one sent before Realtime streams can be lost, so the join reads the inbox again
 // (the student's decision, 16 Nov 2026, issue #100). The bell and an open inbox do the reading. The channel is
 // shared with the driver's live.restart listener (@cousj/api-client user-topic.ts). No row, name or text rides on the
-// event, and none is kept here. An account.changed is handed to the shell, which runs the boot gate again.
+// event, and none is kept here. An account.changed is handed to the shell, which runs the boot gate again; so is
+// each rejoin after a loss.
 // Nothing joins for a signed-out phone, and a phone without a socket joins nothing.
 import { subscribeNotifications } from '@cousj/api-client';
 import { useEffect } from 'react';
@@ -22,6 +23,7 @@ export function useNotificationTopic({
     if (!active) return undefined;
     let live = true;
     let topic: { unsubscribe(): void } | null = null;
+    let joined = false;
     void getSupabase()
       .auth.getSession()
       .then(({ data }) => {
@@ -29,7 +31,12 @@ export function useNotificationTopic({
         if (!live || userId === undefined) return;
         topic = subscribeNotifications(getSupabase(), userId, {
           onCreated: signalNotification,
-          onJoined: signalNotification,
+          onJoined: () => {
+            signalNotification();
+            // An account.changed sent while the topic was lost is never replayed: a rejoin asks again.
+            if (joined) onAccountChanged?.();
+            joined = true;
+          },
           onAccountChanged,
         });
       })
