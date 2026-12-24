@@ -1,6 +1,8 @@
 # b16c-storage-before-migrations
 
-A fresh host could not install: a migration writes a Storage table before Storage had made it (B16c).
+A fresh host could not install: a migration writes a Storage table before Storage had made it (B16c). The fresh
+install that proved the fix ran in a cloud VM with no systemd, so the systemd timers were not tested on the empty
+server.
 
 ## CHANGELOG
 
