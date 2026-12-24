@@ -37,7 +37,7 @@ export function EmergencyRoute() {
     const timer = setTimeout(() => controller.abort(), EMERGENCY_TIMEOUT_MS);
     try {
       const card = await getTripShareCard(getSupabase(), id, controller.signal);
-      if (!card.ok) setFailed(true);
+      if (card.error !== null) setFailed(true);
       // A dismissed or refused share sheet leaves the screen as it is.
       else await Share.share({ message: shareText(card.data, t) }).catch(() => undefined);
     } catch {

@@ -68,7 +68,7 @@ describe('EmergencyRoute (05 M50)', () => {
 
   it('shares the trip through the share sheet', async () => {
     mockParams = { tripId: 't1' };
-    mockCard.mockResolvedValue({ ok: true, data: card });
+    mockCard.mockResolvedValue({ data: card, error: null });
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
     await renderWithI18n(<EmergencyRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Share trip details' }));
@@ -79,7 +79,7 @@ describe('EmergencyRoute (05 M50)', () => {
 
   it('says so when the card cannot be read', async () => {
     mockParams = { tripId: 't1' };
-    mockCard.mockResolvedValue({ ok: false, error: { code: 'unknown' } });
+    mockCard.mockResolvedValue({ data: null, error: { code: 'unknown' } });
     await renderWithI18n(<EmergencyRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Share trip details' }));
     expect(
