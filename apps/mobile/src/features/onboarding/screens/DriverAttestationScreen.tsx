@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppIcon, AppIconButton, AppText, AttestationItem } from '../../../ui';
+import { OfflineNotice } from '../../connection';
 import { PageHeadline } from '../components/PageHeadline';
 
 export interface DriverAttestationScreenProps {
@@ -82,8 +83,9 @@ export function DriverAttestationScreen({
             {t('profile.driver.intro')}
           </AppText>
         </View>
+        <OfflineNotice loaded={false} />
         {/* The padding holds the rows' hitSlop: Android gives a view no touch outside its parent. */}
-        <View style={{ paddingVertical: theme.space['2'] }}>
+        <View style={{ paddingVertical: theme.space['2'], gap: theme.space['3'] }}>
           <AttestationItem
             dense
             label={t('profile.driver.licence')}

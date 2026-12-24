@@ -374,6 +374,19 @@ describe('CharterRoute: M06 reads its texts (05 M06, §6.1)', () => {
     expect(sent()).toEqual([{ name: 'confirm_age_18', args: { p_is_adult: true } }]);
   });
 
+  it('no text awaits but 18+ is missing: the box still holds the terms the member is asked to accept', async () => {
+    mockRespond = served([], false);
+    await renderWithI18n(<CharterRoute />);
+    await page();
+    expect(screen.getByText('Fixture charter v1')).toBeOnTheScreen();
+    expect(screen.getByText('Fixture privacy notice v1')).toBeOnTheScreen();
+    expect(sent()).toEqual([
+      { name: 'get_my_account_state', args: undefined },
+      { name: 'get_legal_document', args: { p_kind: 'charter' } },
+      { name: 'get_legal_document', args: { p_kind: 'privacy_notice' } },
+    ]);
+  });
+
   it('stays when texts await though 18+ is already confirmed', async () => {
     mockRespond = served(BOTH, true);
     await renderWithI18n(<CharterRoute />);

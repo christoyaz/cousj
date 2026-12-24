@@ -1,7 +1,7 @@
 // ModalSheet: a screen's own content in a modal sheet. Drawn while visible; back closes it, except while busy.
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { BackHandler, Pressable, Text } from 'react-native';
+import { BackHandler, Pressable, Text, Keyboard } from 'react-native';
 import { renderWithI18n } from '../test/render';
 import { ModalSheet } from './ModalSheet';
 
@@ -57,5 +57,24 @@ describe('ModalSheet', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Busy' }));
     await act(() => back.press?.());
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ModalSheet over the keyboard (B06)', () => {
+  it('puts the keyboard away when it opens, and leaves it alone while closed', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await renderWithI18n(
+      <ModalSheet visible={false} onDismiss={jest.fn()}>
+        <Text>{INSIDE}</Text>
+      </ModalSheet>,
+    );
+    expect(dismiss).not.toHaveBeenCalled();
+    await renderWithI18n(
+      <ModalSheet visible onDismiss={jest.fn()}>
+        <Text>{INSIDE}</Text>
+      </ModalSheet>,
+    );
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    dismiss.mockRestore();
   });
 });
