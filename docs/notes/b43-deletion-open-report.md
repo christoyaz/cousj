@@ -10,10 +10,17 @@ waits for nothing else; `public.admin_sanction_departed(report, action, reason)`
 30-day suspension, ban by an admin with a fresh sign-in), because `admin_apply_sanction` needs the member's profile. Audit action
 `moderation.departed`.
 
+Review (Opus round 1) changed the design to an explicit `kind` on the code (`ban` or `kept`): a ban decided on a report becomes kind
+`ban` and no second report can delete or shorten it; a ban already on file takes the open reports' ids and, if it is lifted while one is
+open, becomes a kept code (trigger `private.keep_code_for_open_reports`); a staff member's open reports are escalated at the deletion
+(06 R-11: the role goes with the account), so only an admin decides them; the member's profile row is locked first, so a report filed at
+that moment waits and finds the member gone.
+
 Known limits, said here and not hidden: a ban decided this way has no moderation action row (a row needs a target member), so it cannot
-be lifted by `admin_lift_sanction` (it has no end in the design either); a report reopened after the code is gone does not bring it back;
-the console has no control for `admin_sanction_departed` yet (owed to the console thread); the expiry of the codes with a date is done by
-the hourly deletion job (part 6).
+be lifted by `admin_lift_sanction`, and the design gives a ban's code no end either (an admin's mistake needs a migration: tell the
+student); a decision on such a report cannot be corrected (a reopened report finds its code gone, or its suspension end stays); a report
+reopened after the code is gone does not bring it back; the console has no control for `admin_sanction_departed` yet (owed to the console
+thread); the privacy notice text is the student's and is not changed here; the expiry of codes with a date is the hourly job's (part 6).
 
 Red output: `/mnt/project-files/lanes/B43-deletion/part-5b/red-5c.txt`.
 

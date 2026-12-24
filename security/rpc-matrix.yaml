@@ -400,7 +400,8 @@ rpcs:
     others: forbidden
     rules:
       reason_outside_10_to_500: reason_required
-      a_ban_by_a_moderator_or_with_a_stale_sign_in: forbidden
+      a_ban_by_a_moderator: forbidden
+      a_ban_with_a_stale_sign_in: reauth_required
       a_report_no_code_waits_for: not_found
     audit: moderation.departed
   admin_dismiss_report: # in_review (or escalated, admin) to dismissed; the reporter is told
@@ -2353,6 +2354,7 @@ private:
     - private.deletion_effects(uuid, timestamp with time zone) # B43: what a scheduled deletion ends at once (trips, seats, requests, pins, series)
     - private.deletion_held(uuid, timestamp with time zone) # B43: a running suspension or an open report holds a requested deletion back
     - private.release_report_code() # B43 part 5c: trigger function, a closed report leaves the kept codes that wait for it
+    - private.keep_code_for_open_reports() # B43 part 5c: trigger function, a ban lifted while a report is open becomes a kept code
     - private.deletion_marks_open(uuid) # B43: a mark involving the member is still open to contest (the member waits for it)
     - private.deletion_ready(uuid, timestamp with time zone) # B43: a requested deletion can complete (no trip running; before day 10 no open dispute)
     - private.job_moderation_expiry(timestamp with time zone) # 03 §6 moderation-expiry

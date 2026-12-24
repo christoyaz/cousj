@@ -10,7 +10,12 @@
 --    sanction can follow a deletion: admin_apply_sanction needs the member's profile.
 
 alter table private.banned_subjects add column report_ids uuid[] not null default '{}';
-comment on column private.banned_subjects.report_ids is 'the open reports a code kept after an account deletion waits for (released when each is closed, B43)';
+comment on column private.banned_subjects.report_ids is 'the open reports about the identity at an account deletion (released when each is closed, B43)';
+-- ban: a ban's code (kept while the ban stands, B40); kept: a code kept after an account deletion for a suspension or for open
+-- reports, which goes when it waits for nothing any more. The rows part 5b wrote (a suspension's end) are kept codes.
+alter table private.banned_subjects add column kind text not null default 'ban' constraint banned_subjects_kind_chk check (kind in ('ban', 'kept'));
+comment on column private.banned_subjects.kind is 'ban: kept while the ban stands; kept: a code kept after an account deletion, removed when its suspension has ended and its reports are closed (B43)';
+update private.banned_subjects set kind = 'kept' where until is not null;
 
 do $migration$
 begin
@@ -138,8 +143,20 @@ begin
   -- date `until`), and a report's id in `report_ids` goes when that report is closed (trigger on reports); a sanction decided on
   -- the report afterwards sets the end (admin_sanction_departed). The open reports are locked first, so one closing at this moment
   -- either is counted here or sees the code and releases it.
+  -- The member's row first: a report filed about them at this moment needs a key share on it, so it waits, then finds the member gone.
+  perform 1 from public.profiles as p where p.id = p_user_id for update;
   perform 1 from public.reports as r where r.target_user_id = p_user_id and r.status in ('open', 'in_review', 'escalated')
     order by r.id for update;
+  -- 06 R-11: a report about a staff member is decided by an admin. The role goes with the account, so the report is escalated
+  -- first (it then stays an admin's: admin_dismiss_report and admin_sanction_departed refuse a moderator on an escalated report).
+  if exists (select 1 from public.user_roles as ur where ur.user_id = p_user_id) then
+    update public.reports as r set status = 'in_review' where r.target_user_id = p_user_id and r.status = 'open';
+    for v_id in select r.id from public.reports as r where r.target_user_id = p_user_id and r.status = 'in_review' order by r.id loop
+      update public.reports as r set status = 'escalated' where r.id = v_id;
+      perform private.audit(null, 'report.escalate', 'report', v_id::text, jsonb_build_object('status', jsonb_build_array('in_review', 'escalated')),
+        'Escalated when the staff member''s account was deleted.');
+    end loop;
+  end if;
   if (exists (select 1 from public.profile_private as pp where pp.user_id = p_user_id and pp.account_status = 'suspended'
         and pp.suspended_until > p_now)
       or exists (select 1 from public.reports as r where r.target_user_id = p_user_id and r.status in ('open', 'in_review', 'escalated')))
@@ -148,18 +165,21 @@ begin
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('reason', 'identity_missing')::text, hint = 'errors.invalid_state';
   end if;
-  insert into private.banned_subjects (subject_hash, action_id, until, report_ids)
+  insert into private.banned_subjects (subject_hash, action_id, until, report_ids, kind)
   select private.subject_hash(l.tid, l.oid),
     coalesce((select m.id from public.moderation_actions as m where m.target_user_id = p_user_id and m.action = 'suspend'
       order by m.created_at desc limit 1), gen_random_uuid()),
     case when pp.account_status = 'suspended' and pp.suspended_until > p_now then pp.suspended_until end,
     coalesce((select array_agg(r.id order by r.id) from public.reports as r
-      where r.target_user_id = p_user_id and r.status in ('open', 'in_review', 'escalated')), '{}')
+      where r.target_user_id = p_user_id and r.status in ('open', 'in_review', 'escalated')), '{}'),
+    'kept'
   from public.profile_private as pp join private.identity_links as l on l.user_id = pp.user_id
   where pp.user_id = p_user_id
     and ((pp.account_status = 'suspended' and pp.suspended_until > p_now)
       or exists (select 1 from public.reports as r where r.target_user_id = p_user_id and r.status in ('open', 'in_review', 'escalated')))
-  on conflict (subject_hash) do nothing;
+  -- A ban already on file stays a ban; it takes the open reports' ids, so lifting it later cannot free the member while one is open.
+  on conflict (subject_hash) do update set report_ids = (select coalesce(array_agg(distinct x order by x), '{}')
+    from unnest(private.banned_subjects.report_ids || excluded.report_ids) as x);
 
   perform private.audit(null, 'account.deleted', 'user', p_user_id::text, v_effects);
   delete from public.profiles as p where p.id = p_user_id;
@@ -176,8 +196,7 @@ grant execute on function svc.delete_account(uuid, timestamptz) to service_role;
 comment on function svc.delete_account(uuid, timestamptz) is
   'B43, 03 §3.18: completes a requested account deletion in one transaction (ends what is ahead, purges, withdraws consents, keeps a one-way code for a suspension or a report still open, deletes the profile and the sign-in account, audits).';
 
--- A closed report releases its place in a kept code; a code that waited for nothing else goes (a ban's row has no report ids, so
--- it is never touched).
+-- A closed report releases its place in a code; a kept code that waits for nothing else goes (a ban's code never does).
 create function private.release_report_code() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
@@ -187,7 +206,7 @@ begin
   for v_hash in select b.subject_hash from private.banned_subjects as b where new.id = any (b.report_ids)
     order by b.subject_hash for update loop
     update private.banned_subjects as b set report_ids = array_remove(b.report_ids, new.id) where b.subject_hash = v_hash;
-    delete from private.banned_subjects as b where b.subject_hash = v_hash and b.report_ids = '{}' and b.until is null;
+    delete from private.banned_subjects as b where b.subject_hash = v_hash and b.kind = 'kept' and b.report_ids = '{}' and b.until is null;
   end loop;
   return null;
 end;
@@ -198,6 +217,22 @@ comment on function private.release_report_code() is
 create trigger reports_release_code after update of status on public.reports
   for each row when (new.status in ('actioned', 'dismissed') and old.status not in ('actioned', 'dismissed'))
   execute function private.release_report_code();
+
+-- Lifting a ban (admin_lift_sanction deletes its row) while a report about the same identity is still open: the code stays, kept for
+-- that report (else the member could return as a fresh account before the matter is over).
+create function private.keep_code_for_open_reports() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  update private.banned_subjects as b set kind = 'kept', until = null where b.subject_hash = old.subject_hash;
+  return null;
+end;
+$$;
+revoke all on function private.keep_code_for_open_reports() from public, anon, authenticated, service_role;
+comment on function private.keep_code_for_open_reports() is
+  'B43 part 5c: trigger function; a ban code with reports still open is turned into a kept code instead of being deleted.';
+create trigger banned_subjects_keep_for_reports before delete on private.banned_subjects
+  for each row when (old.kind = 'ban' and old.report_ids <> '{}') execute function private.keep_code_for_open_reports();
 
 -- The decision on a report about a member whose account is gone (06 §9.3): the code kept for it takes the sanction's end.
 create function public.admin_sanction_departed(p_report_id uuid, p_action text, p_reason text) returns jsonb
@@ -243,11 +278,12 @@ begin
   for v_hash in select b.subject_hash from private.banned_subjects as b where p_report_id = any (b.report_ids)
     order by b.subject_hash for update loop
     if v_ban then
-      -- The code stays as a ban's does (no end: the design gives none); the report's id leaves it, so closing the report keeps it.
-      update private.banned_subjects as b set report_ids = array_remove(b.report_ids, p_report_id), until = null where b.subject_hash = v_hash;
+      -- The code becomes a ban's (no end: the design gives none); the other open reports' ids stay and leave as each closes, and none of
+      -- them can end the ban: only a ban's own lift does.
+      update private.banned_subjects as b set kind = 'ban', until = null where b.subject_hash = v_hash;
     elsif v_days > 0 then
       -- The code stays until the suspension ends (or a later end it already had); closing the report releases the report's id only.
-      update private.banned_subjects as b set until = greatest(coalesce(b.until, v_until), v_until) where b.subject_hash = v_hash;
+      update private.banned_subjects as b set until = greatest(coalesce(b.until, v_until), v_until) where b.subject_hash = v_hash and b.kind = 'kept';
     end if;
   end loop;
   v_audit := private.audit(v_actor, 'moderation.departed', 'report', p_report_id::text,

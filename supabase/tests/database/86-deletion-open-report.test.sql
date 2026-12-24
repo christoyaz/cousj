@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(36);
+select plan(51);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -145,19 +145,113 @@ select is((select count(*) from private.banned_subjects as b where b.subject_has
 rollback to savepoint c8;
 
 savepoint c9;
--- 9. A ban already on file stays exactly as it is, whatever happens to the report.
+-- 9. A ban already on file stays a ban and takes the open report's id; closing the report does not remove it.
 insert into private.banned_subjects (subject_hash, action_id) values ((select h from code), gen_random_uuid());
 do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
-select is((select b.report_ids from private.banned_subjects as b where b.subject_hash = (select h from code)), '{}'::uuid[], 'a ban''s code waits for no report');
+select is((select b.kind || ':' || b.report_ids::text from private.banned_subjects as b where b.subject_hash = (select h from code)),
+  'ban:{a3900000-0000-4000-8000-000000000001}', 'a ban''s code stays a ban and notes the open report');
 select pg_temp.dismiss('a3900000-0000-4000-8000-000000000001');
-select is((select count(*) from private.banned_subjects as b where b.subject_hash = (select h from code)), 1::bigint, 'and closing the report does not remove it');
+select is((select b.kind || ':' || b.report_ids::text from private.banned_subjects as b where b.subject_hash = (select h from code)),
+  'ban:{}', 'closing the report does not remove it');
 rollback to savepoint c9;
+
+savepoint c9b;
+-- 9b. The ban is lifted while the report is open: the code stays, kept for the report, and goes when it is closed.
+insert into private.banned_subjects (subject_hash, action_id) values ((select h from code), 'a4000000-0000-4000-8000-0000000000b1');
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+delete from private.banned_subjects where action_id = 'a4000000-0000-4000-8000-0000000000b1';
+select is((select b.kind from private.banned_subjects as b where b.subject_hash = (select h from code)), 'kept', 'a lifted ban leaves a kept code while a report is open');
+select pg_temp.dismiss('a3900000-0000-4000-8000-000000000001');
+select is((select count(*) from private.banned_subjects as b where b.subject_hash = (select h from code)), 0::bigint, 'and it goes with the report');
+rollback to savepoint c9b;
 
 savepoint c10;
 -- 10. No identity on file: the member waits (no code could be kept).
 select pg_temp.flip($q$ delete from private.identity_links where user_id = pg_temp.uid('U-DRV') $q$);
 select is(pg_temp.depart(format('select svc.delete_account(%L, now())', pg_temp.uid('U-DRV'))), 'PT409:invalid_state', 'an open report and no identity: the deletion waits');
 rollback to savepoint c10;
+
+savepoint c11;
+-- 11. A ban decided on one report is not undone by another report: it is a ban, whatever happens to the second.
+select pg_temp.flip($q$ insert into public.reports (id, reporter_id, target_kind, target_user_id, trip_id, booking_id, conversation_id, category,
+    source, note, evidence, status, assigned_to)
+  select 'a3900000-0000-4000-8000-000000000002', r.reporter_id, r.target_kind, r.target_user_id, r.trip_id, r.booking_id, r.conversation_id,
+    r.category, r.source, r.note, r.evidence, 'in_review', r.assigned_to from public.reports as r where r.id = 'a3900000-0000-4000-8000-000000000001' $q$);
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
+select pg_temp.dismiss('a3900000-0000-4000-8000-000000000002');
+select is((select b.kind || ':' || coalesce(b.until::text, 'none') from private.banned_subjects as b where b.subject_hash = (select h from code)), 'ban:none',
+  'dismissing the other report leaves the ban');
+rollback to savepoint c11;
+
+savepoint c11b;
+select pg_temp.flip($q$ insert into public.reports (id, reporter_id, target_kind, target_user_id, trip_id, booking_id, conversation_id, category,
+    source, note, evidence, status, assigned_to)
+  select 'a3900000-0000-4000-8000-000000000002', r.reporter_id, r.target_kind, r.target_user_id, r.trip_id, r.booking_id, r.conversation_id,
+    r.category, r.source, r.note, r.evidence, 'in_review', r.assigned_to from public.reports as r where r.id = 'a3900000-0000-4000-8000-000000000001' $q$);
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
+select pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000002', 'suspend_7d');
+select is((select b.kind || ':' || coalesce(b.until::text, 'none') from private.banned_subjects as b where b.subject_hash = (select h from code)), 'ban:none',
+  'a moderator''s suspension on the other report does not give the ban an end');
+select pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000002', 'warn');
+rollback to savepoint c11b;
+
+savepoint c12;
+-- 12. Every open state counts at the deletion; an escalated report is an admin's.
+select pg_temp.flip($q$ update public.reports set status = 'open' where id = 'a3900000-0000-4000-8000-000000000001' $q$);
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select is((select cardinality(b.report_ids) from private.banned_subjects as b where b.subject_hash = (select h from code)), 1, 'an open (untaken) report keeps the code');
+rollback to savepoint c12;
+savepoint c12b;
+select pg_temp.flip($q$ update public.reports set status = 'escalated' where id = 'a3900000-0000-4000-8000-000000000001' $q$);
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select is((select cardinality(b.report_ids) from private.banned_subjects as b where b.subject_hash = (select h from code)), 1, 'an escalated report keeps the code');
+select is(pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000001', 'warn') ->> 'state', 'PT403', 'a moderator may not decide an escalated report');
+select is(pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'warn') ->> 'action', 'warn', 'an admin may');
+rollback to savepoint c12b;
+
+savepoint c13;
+-- 13. The reporter may not decide their own report; a report no code waits for is not found; a longer suspension is not shortened;
+-- a ban takes the end away; the reporter is told.
+select pg_temp.flip($q$ update public.reports set reporter_id = pg_temp.uid('MOD') where id = 'a3900000-0000-4000-8000-000000000001' $q$);
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select is(pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000001', 'warn') ->> 'message', 'involved_party', 'a party to the report is refused');
+rollback to savepoint c13;
+savepoint c13b;
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+delete from private.banned_subjects;
+select is(pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000001', 'warn') ->> 'state', 'PT404', 'a report no code waits for is not found');
+rollback to savepoint c13b;
+savepoint c13c;
+select pg_temp.flip($q$ update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '20 days'
+  where user_id = pg_temp.uid('U-DRV') $q$);
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000001', 'suspend_7d');
+select is((select count(*) from private.banned_subjects as b where b.subject_hash = (select h from code) and b.until > now() + interval '19 days'), 1::bigint,
+  'a shorter suspension does not shorten the longer one already kept');
+rollback to savepoint c13c;
+savepoint c13d;
+select pg_temp.flip($q$ update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '20 days'
+  where user_id = pg_temp.uid('U-DRV') $q$);
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
+select is((select b.until from private.banned_subjects as b where b.subject_hash = (select h from code)), null, 'a ban takes the end date away');
+rollback to savepoint c13d;
+savepoint c13e;
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000001', 'suspend_7d');
+select is((select count(*) from public.notifications as n where n.user_id = pg_temp.uid('U-ACC') and n.type = 'report.closed'), 1::bigint, 'the reporter is told');
+rollback to savepoint c13e;
+
+savepoint c14;
+-- 14. A report about a staff member is an admin's (06 R-11): the role goes with the account, so the report is escalated first.
+insert into public.user_roles (user_id, role, granted_by, reason)
+select pg_temp.uid('U-DRV'), 'moderator'::public.staff_role, pg_temp.uid('ADM'), 'moderation duty for the test';
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select is((select r.status::text from public.reports as r where r.id = 'a3900000-0000-4000-8000-000000000001'), 'escalated', 'their open report is escalated at the deletion');
+select is(pg_temp.dismiss('a3900000-0000-4000-8000-000000000001') ->> 'state', 'PT403', 'a moderator cannot dismiss it');
+rollback to savepoint c14;
 
 select is((select p.prosecdef from pg_proc as p where p.oid = 'private.release_report_code()'::regprocedure), true, 'the release trigger function is a definer');
 select is((select count(*) from pg_trigger as t where t.tgrelid = 'public.reports'::regclass and t.tgname = 'reports_release_code'), 1::bigint,
