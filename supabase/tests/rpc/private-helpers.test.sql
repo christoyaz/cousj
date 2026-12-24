@@ -50,6 +50,15 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.months_before(timestamp with time zone, integer)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.months_before(timestamp with time zone, integer)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.months_before(timestamp with time zone, integer)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.home_point_json(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.home_point_json(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.home_point_json(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.drop_home_point()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.drop_home_point()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.drop_home_point()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.drop_draft_quotes(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.drop_draft_quotes(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.drop_draft_quotes(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.is_clean_text(text, integer)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.is_clean_text(text, integer)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.is_clean_text(text, integer)', false);

@@ -443,6 +443,11 @@ insert into public.consents (user_id, purpose, action, text_version)
 select p.user_id, 'live_location', 'grant', 'live_location@v2' from tests.personas as p where p.code = 'U-DRV';
 -- B15 part 4a (02 §6.2.4): one cached route, the Kaslik corner to CST, as svc.store_route writes it. Nobody but
 -- the server reads it.
+-- 02 S0-124b: U-PAST's home point (a fictitious place), the one row the home-point reads are denied.
+insert into private.home_points (user_id, location)
+select p.user_id, extensions.st_setsrid(extensions.st_makepoint(35.62, 33.98), 4326)::extensions.geography
+from tests.personas as p where p.code = 'U-PAST';
+
 insert into private.route_cache (key, route_line, distance_m, duration_s, legs, source)
 select repeat('e', 64),
   extensions.st_makeline(extensions.st_geomfromtext('POINT(35.6267 33.9817)', 4326), c.location::extensions.geometry)::extensions.geography,

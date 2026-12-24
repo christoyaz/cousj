@@ -402,6 +402,8 @@ Every screen spec in §5 refers to these by code; a screen only lists its own sp
 | **S-FLAG** | The extra's feature flag is off | The entry point is not rendered at all (no "coming soon" teasers in production; staging shows them only in the developer menu) |
 | **S-STALE** | Server returns `route_changed`, `quote_expired`, `price_changed` or `version_conflict` | Sheet "This trip changed while you were looking. Here is the latest version." → refetch → the user re-confirms |
 
+*(As built Thu 24 Dec 2026, B36, DS-09 walk: a read that fails without an error card to tap, so the page shows "nothing" for it (Home's campus points, Help's support address, the pin picker's common spots and recent points, a cancelled seat's row on the trip page), is read again twice, a few seconds apart (`lib/retry-read.ts`), as the pickup code already was; after that it stays as it was. A read with an error card and Try again needs none of this.)*
+
 ### 4.2 Data display and privacy rules (P-rules)
 
 The server shapes every read model so that these rules hold without client filtering; the client rules below are for display and are covered by tests, but **the client is never the control** (research 05 §6.3).

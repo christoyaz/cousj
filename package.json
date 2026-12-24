@@ -45,6 +45,7 @@
     "docs:fold": "node tools/docs/gen.ts --fold",
     "docs:adopt": "node tools/docs/notes.ts --adopt",
     "docs:check": "node tools/docs/check.ts",
+    "docs:screenshots": "node tools/seed/demo-reset.ts --target local && node tools/e2e-console.ts --config playwright.screenshots.config.ts",
     "docs:pdf": "node tools/docs/pdf.ts",
     "rcm-check": "node tools/checks/rcm-check.ts",
     "verify:fast": "pnpm lint && pnpm typecheck && pnpm test && pnpm docs:check && pnpm env:check && pnpm profile-guard && pnpm compose-guard && pnpm tokens:check && pnpm i18n:check && pnpm migrations-order",
