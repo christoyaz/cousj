@@ -72,6 +72,8 @@ interface Shown {
   driver: { name: string; verified: boolean };
   /** "Monday" or "Mon · Wed · Fri": the weekdays the driver makes this trip, for the person card (B29); null for a one-off. */
   weeklyDays: string | null;
+  /** This trip's weekday, "Monday", when it repeats weekly (M27's "Every Monday"). */
+  weeklyOn?: string;
   /** The request sheet's stop, for a prospect only. */
   stop: RequestStop | null;
   /** The pending request's id, for a requester only. */
@@ -94,6 +96,10 @@ function movedDeparture(query: ChangeQuery): { old: Date; new: Date } | null {
     : { old: departure.old, new: departure.new };
 }
 
+/** The weekly seat is for the trip's own day, not every day the driver makes. */
+const weeklyOnOf = (weeklyDays: string | null, departureAt: string) =>
+  weeklyDays === null ? undefined : formatWeekday(new Date(departureAt), 'long');
+
 function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown | null {
   if (page.driver === null) return null;
   const driver = {
@@ -101,6 +107,7 @@ function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown 
     verified: page.driver.verified,
   };
   const weeklyDays = formatWeekdays(page.seriesWeekdays);
+  const weeklyOn = weeklyOnOf(weeklyDays, page.departureAt);
   const base = {
     campus: { shortName: page.campus.shortName, code: page.campus.code },
     driver,
@@ -130,6 +137,7 @@ function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown 
         trip,
         driver,
         weeklyDays,
+        weeklyOn,
         stop: null,
         requestId: null,
         bookingId: page.myBooking.id,
@@ -141,6 +149,7 @@ function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown 
         trip,
         driver,
         weeklyDays,
+        weeklyOn,
         stop: null,
         requestId: page.myRequest.id,
         bookingId: null,
@@ -193,6 +202,7 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
       trip: { ...base, direction: 'from_campus', departsAt: new Date(row.departureAt) },
       driver,
       weeklyDays: formatWeekdays(row.seriesWeekdays),
+      weeklyOn: weeklyOnOf(formatWeekdays(row.seriesWeekdays), row.departureAt),
       stop: { direction: 'from_campus', label: place.label },
       requestId: null,
       bookingId: null,
@@ -212,6 +222,7 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
     },
     driver,
     weeklyDays: formatWeekdays(row.seriesWeekdays),
+    weeklyOn: weeklyOnOf(formatWeekdays(row.seriesWeekdays), row.departureAt),
     stop: {
       direction: 'to_campus',
       label: place.label,
@@ -459,9 +470,7 @@ export function PassengerTrip({
             campus={shown.trip.campus}
             stop={shown.stop}
             now={now}
-            weeklyOn={
-              shown.weeklyDays === null ? undefined : formatWeekday(shown.trip.departureAt, 'long')
-            }
+            weeklyOn={shown.weeklyOn}
             onSubmit={onSubmit}
             submitting={requestSeat.submitting}
             error={requestError === null ? undefined : t(requestError.key, requestError.params)}
