@@ -278,6 +278,49 @@ rpcs:
       ADM_aal1: mfa_required
       svc: '42501'
     others: forbidden
+  admin_list_holidays: # 06 §9.8: the calendar rows; moderator or admin, MFA
+    call: 'public.admin_list_holidays(null)'
+    allow: [MOD, ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden # a suspended member holds no staff power (02 §5.2)
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+  admin_upsert_holiday: # 06 §9.8: add or change a calendar row; admin only, MFA, a reason
+    call: "public.admin_upsert_holiday(jsonb_build_object('local_date', current_date + 3000, 'name', 'Matrix closure', 'kind', 'closure'), false, 'matrix check of the holiday save', false)"
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden # a moderator reads the calendar, never saves (06 §9.8)
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_day_before_today_in_beirut: past_date
+      a_second_row_of_a_date_and_scope: duplicate_holiday
+      keys_date_name_kind_campus_or_no_change: invalid_input
+  admin_delete_holiday: # 06 §9.8: delete a calendar row; admin only, MFA, a reason
+    call: "public.admin_delete_holiday((select id from public.holidays where name = 'Matrix fixture day' limit 1), 'matrix check of the holiday delete')"
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_day_before_today_in_beirut: past_date
+      an_unknown_row: not_found
   admin_upsert_place: # 06 §9.7: create a place or save the keys given; admin only, MFA, a reason
     call: 'public.admin_upsert_place(''{"kind":"landmark","name":"Matrix landmark","locality":"Kaslik","district":"Kesrouan","location":{"type":"Point","coordinates":[35.62,33.98]}}''::jsonb, null, ''matrix check of the place save'')'
     allow: [ADM]
@@ -469,6 +512,25 @@ rpcs:
       a_ban_with_a_stale_sign_in: reauth_required
       a_report_no_code_waits_for: not_found
     audit: moderation.departed
+  admin_security_cancel: # 06 §9.3: a moderator cancels a trip, or a series' coming trips, for safety
+    call: "public.admin_security_cancel('a2800000-0000-4000-8000-000000000001', 'occurrence', 'matrix check of the safety cancel')"
+    allow: [MOD, ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      unknown_scope_or_series_scope_without_a_series_or_long_message: invalid_input
+      unknown_trip_or_report: not_found
+      the_moderator_drives_the_trip: self_action_forbidden
+      the_moderator_rides_or_asked_to_ride_reported_the_driver_or_trip_or_rode_with_the_driver_lately: involved_party
+      a_moderator_on_a_staff_drivers_trip_or_an_escalated_report: forbidden
+      trip_started_or_cancelled_or_report_not_taken: invalid_state
+    audit: trip.security_cancel
   admin_dismiss_report: # in_review (or escalated, admin) to dismissed; the reporter is told
     call: "public.admin_dismiss_report('a3900000-0000-4000-8000-000000000001', 'matrix check of the dismissal')"
     allow: [MOD, ADM]
@@ -1077,6 +1139,22 @@ rpcs:
       trip_not_scheduled: invalid_state
       pin_not_matching_the_trip: invalid_input # no_match, T-CAMP-5
       trip_full: trip_full # the owner: seat_unavailable, as accept answers
+      more_than_limits_quotes_per_min_a_minute: rate_limited # shared with begin_trip_quote
+  begin_pin_refine: # B32 part 5a; 04 §2.6: trip-quote's pin-refine mode calls it with the driver's own token
+    call: public.begin_pin_refine('a2800000-0000-4000-8000-000000000001', array['a3200000-0000-4000-8000-000000000002']::uuid[])
+    # The trip's driver, for its own scheduled trip and one to ten distinct ids; anyone else is not_found.
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive # 03 §1.2: an active member (onboarding_incomplete)
+      U-SUS: account_inactive # 02 §12.1
+      U-BAN: account_inactive # 02 §12.1
+      svc: '42501'
+    others: not_found
+    rules: # proven by supabase/tests/database/83-refine-pins-context.test.sql
+      not_the_trips_driver_or_unknown_trip: not_found
+      trip_not_scheduled: invalid_state
+      no_ids_more_than_ten_a_repeat_or_a_null: invalid_input
       more_than_limits_quotes_per_min_a_minute: rate_limited # shared with begin_trip_quote
   begin_invite_quote_for_request: # B32 part 4; 03 §4.3: the passenger's form, from the invite's own request id
     call: public.begin_invite_quote_for_request('a3100000-0000-4000-8000-000000000002')
@@ -1824,6 +1902,35 @@ rpcs:
       already_ended: invalid_state
       late_occurrence_without_the_ack: late_fee_not_acknowledged
       same_key_other_arguments: idempotency_key_reused
+  # B29 series management part b (03 §4.2; drafted by Claude): the series' own driver. Skip takes S1's next weekday
+  # over a week ahead; the rules are 82-series-skip.test.sql's.
+  skip_series_date:
+    call: >-
+      public.skip_series_date('a2900000-0000-4000-8000-000000000001', (select d::date from generate_series(current_date + 8, current_date + 14, interval '1 day') d where extract(isodow from d) < 6 limit 1))
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      not_a_date_the_series_runs: invalid_input
+      late_occurrence_without_the_ack: late_fee_not_acknowledged
+      same_key_other_arguments: idempotency_key_reused
+  restore_series_date:
+    call:
+      >- # yesterday: past every ownership check, then a date the series no longer runs on, on any day
+      public.restore_series_date('a2900000-0000-4000-8000-000000000001', current_date - 1)
+    allow: []
+    deny:
+      U-DRV: invalid_input # the owner reaches the date checks
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      not_skipped: invalid_input
+      its_trip_was_cancelled: invalid_state
+      cannot_drive: driver_attestation_required
+      same_key_other_arguments: idempotency_key_reused
   get_cancel_terms: # 03 §4.6 (read; 05 M31): the booking's passenger or driver, or the trip's driver
     call: "public.get_cancel_terms('a3300000-0000-4000-8000-000000000001')"
     allow: [U-ACC, U-DRV] # B1's passenger (cancel_booking's terms) and T1's driver (remove_passenger's)
@@ -2234,6 +2341,19 @@ rpcs:
       campus_missing_or_closed: not_found
       direction_or_pin_out_of_range: invalid_input
       more_than_ten_trip_ids_or_no_list: invalid_input
+  svc.refine_pins_context: # B32 part 5a; 04 §2.6: trip-quote's pin-refine read with the service key
+    call: >-
+      svc.refine_pins_context(:U-DRV, 'a2800000-0000-4000-8000-000000000001',
+      array['a3200000-0000-4000-8000-000000000002']::uuid[])
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules: # proven by supabase/tests/database/83-refine-pins-context.test.sql
+      caller_not_an_active_member: account_inactive
+      caller_does_not_drive_the_trip_or_unknown_trip: not_found
+      trip_not_scheduled: invalid_state
+      no_list_or_more_than_ten_ids: invalid_input
   svc.invite_quote_context: # B32 part 4; 03 §4.3: trip-quote's invite read with the service key
     call: svc.invite_quote_context('a2800000-0000-4000-8000-000000000001', 'a3200000-0000-4000-8000-000000000002')
     allow: [svc]
@@ -2293,6 +2413,7 @@ private:
     - private.forbid_update_delete()
     - private.check_transition(text, text, text)
     - private.schema_ok(jsonb)
+    - private.production_guard(boolean) # B23, 02 §14.6: the deploy checks on the host
     - private.value_matches(jsonb, jsonb)
     - private.validate_setting(text, jsonb)
     - private.audit_catalogue()
@@ -2343,8 +2464,11 @@ private:
     - private.end_standing_seat(uuid, text, timestamp with time zone, boolean)
     - private.trip_series_standing_seats() # B37 part 3a, 03 SB-2..SB-4: the trigger that moves the standing seats with their series
     - private.tell_seat_ended(uuid, uuid)
+    - private.create_series_booking(uuid, uuid) # B37 part 2, 03 SB-1: the standing seat an accepted weekly request makes
+    - private.job_retention_standing_seats(timestamp with time zone) # B37 part 3c: the standing seat's pickup and row retention
     # B37 part 1b, 03 §3.18: the trigger function that deletes a deleted passenger's standing seats before the profile goes.
     - private.delete_member_seats()
+    - private.clear_member_route_quotes()
     - private.refix_conversations(uuid)
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
@@ -2451,6 +2575,7 @@ private:
     # pg_cron (owner)"): the bulk cancel of a series' trips and the caller's own series under lock.
     - private.cancel_series_trips(uuid, uuid, date, cancel_reason, text, boolean, timestamp with time zone)
     - private.lock_own_series(uuid, uuid, series_status[])
+    - private.check_series_date(trip_series, date, timestamp with time zone) # part b
     - private.check_driver_reason(cancel_reason, text, boolean)
     - private.check_cancel_scope(text)
     - private.booking_rule(bookings, text)
@@ -2548,6 +2673,7 @@ private:
     - private.deletion_due_at(timestamp with time zone) # B43: a scheduled deletion's latest completion, request plus ten days
     - private.deletion_earliest_at(timestamp with time zone) # B43: a scheduled deletion's earliest completion, request plus seven days
     - private.refuse_scheduled_deletion() # B43: trigger, refuses a new trip, seat, request or pin for a scheduled member
+    - private.refuse_inactive_author() # B47: trigger, refuses the signed-in author's own new trip, series, request or pin once suspended or banned
     - private.running_trips(uuid) # B43: the trips a scheduled deletion keeps (in progress, or boarding with someone on board)
     - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each
     - private.deletion_cancel_trip(uuid, timestamp with time zone) # TR-5 for a deletion: the trip, its seats and requests
@@ -2561,6 +2687,9 @@ private:
     - private.job_moderation_expiry(timestamp with time zone) # 03 §6 moderation-expiry
     - private.sanction_involved(uuid, uuid, timestamp with time zone) # 06 §5.3: a report filed or a trip shared with the target
     - private.sanction_notify(text, uuid, jsonb, text) # a notice sent as the system's own (no acting member)
+    - private.security_cancel_notify(text, uuid, jsonb, text) # DL-17: one push per safety cancel
+    - private.trip_notice_ctx(text, jsonb) # B36: private.emit's fill of a trip notice's ctx (campus, departure, driver)
+    - private.scrub_driver_name() # B36: trigger, a deleted driver's name leaves other members' notices
     - private.is_dispute_party(uuid, uuid, uuid, uuid) # audit L2, 06 R-11: the contester, the other side, the driver or a passenger of the trip
     - private.report_context(uuid, uuid)
     - private.report_conversation_member(uuid, uuid)
@@ -2585,6 +2714,11 @@ private:
     # and the two GeoJSON parsers admin_upsert_campus uses.
     - private.campus_json(campuses)
     - private.place_json(places, text)
+    # B44 (06 §9.8, 03 §3.2): the calendar row builder and the helpers a saved holiday uses on the day's trips.
+    - private.holiday_json(holidays)
+    - private.holiday_trips(date, uuid, timestamp with time zone)
+    - private.holiday_notify(text, uuid, jsonb, text, uuid)
+    - private.holiday_apply_trip(uuid, boolean, uuid, uuid, timestamp with time zone)
     - private.campus_diff_value(jsonb)
     - private.campus_point(jsonb)
     - private.campus_outline(jsonb)

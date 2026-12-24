@@ -181,6 +181,7 @@ const detail = z.object({
   updated_at: at,
   closed_at: at.nullable(),
   has_conversation: z.boolean(),
+  trip_id: z.uuid().nullable().optional(),
   evidence: z.unknown(),
   target_history: z.object({
     account_status: z.string().nullable(),
@@ -212,6 +213,8 @@ export interface ReportDetail extends ReportRow {
   updatedAt: string;
   closedAt: string | null;
   hasConversation: boolean;
+  /** The trip the report names, if any. */
+  tripId: string | null;
   /** The snapshot as filed, or null when it is not schema 1. */
   evidence: ReportEvidence | null;
   targetHistory: {
@@ -240,6 +243,7 @@ export function parseReportDetail(answer: unknown): ReportDetail | null {
     updatedAt: v.updated_at,
     closedAt: v.closed_at,
     hasConversation: v.has_conversation,
+    tripId: v.trip_id ?? null,
     evidence: readEvidence(v.evidence),
     targetHistory: {
       accountStatus: v.target_history.account_status,
@@ -355,4 +359,31 @@ export function parseRemovedMessage(answer: unknown): RemovedMessage | null {
   return parsed.success
     ? { actionId: parsed.data.action_id, messageId: String(parsed.data.message_id) }
     : null;
+}
+
+const securityCancel = z.object({
+  action_id: z.uuid(),
+  trips_cancelled: z.number().int().nonnegative(),
+  bookings_cancelled: z.number().int().nonnegative(),
+  requests_cancelled: z.number().int().nonnegative(),
+});
+
+/** What admin_security_cancel answers: how much it cancelled. */
+export interface SecurityCancel {
+  actionId: string;
+  tripsCancelled: number;
+  bookingsCancelled: number;
+  requestsCancelled: number;
+}
+
+export function parseSecurityCancel(answer: unknown): SecurityCancel | null {
+  const parsed = securityCancel.safeParse(answer);
+  if (!parsed.success) return null;
+  const v = parsed.data;
+  return {
+    actionId: v.action_id,
+    tripsCancelled: v.trips_cancelled,
+    bookingsCancelled: v.bookings_cancelled,
+    requestsCancelled: v.requests_cancelled,
+  };
 }

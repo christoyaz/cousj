@@ -87,6 +87,20 @@ describe('inboxText: a sentence for every catalogue event (B34)', () => {
     expect(inboxText(t, 'moderation.warned', ctx, codes).description).toBeUndefined();
   });
 
+  it('shows what the moderator wrote under a trip cancelled for safety (06 §9.3)', () => {
+    const ctx: NotificationCtx = {
+      campus_id: CAMPUS,
+      direction: 'from_campus',
+      departure_at: '2026-10-12T14:30:00Z',
+    };
+    const written = { ...ctx, user_message: 'Please do not travel.' };
+    expect(inboxText(t, 'trip.security_cancelled', written, codes)).toMatchObject({
+      description: 'Mon 12 Oct · from CST',
+      message: 'Please do not travel.',
+    });
+    expect(inboxText(t, 'trip.security_cancelled', ctx, codes).message).toBeUndefined();
+  });
+
   it('keeps the names where the ctx has them, and drops them where it does not', () => {
     expect(inboxText(t, 'request.created', { member_name: 'Maya Khoury' }, codes).title).toBe(
       'Maya Khoury asks for a seat',
@@ -135,6 +149,52 @@ describe('inboxText: a sentence for every catalogue event (B34)', () => {
     };
     expect(inboxText(t, 'reminder.t15', passenger, codes).description).toBe(
       'Leaves CST 17:30 with Karim Haddad',
+    );
+  });
+
+  it('names the driver and the day on a cancelled or re-routed trip', () => {
+    const ctx: NotificationCtx = {
+      campus_id: CAMPUS,
+      direction: 'to_campus',
+      departure_at: '2026-10-12T04:30:00Z',
+      driver_name: 'Karim Haddad',
+    };
+    expect(inboxText(t, 'trip.cancelled', ctx, codes)).toMatchObject({
+      title: "Karim Haddad cancelled Monday's trip",
+      description: 'Mon 12 Oct · to CST',
+    });
+    expect(inboxText(t, 'trip.route_changed', ctx, codes)).toMatchObject({
+      title: "Karim Haddad changed Monday's route",
+      description: 'Mon 12 Oct · to CST',
+    });
+    const nameless: NotificationCtx = { ...ctx, driver_name: '' };
+    expect(inboxText(t, 'trip.cancelled', nameless, codes).title).toBe('Trip cancelled');
+    expect(inboxText(t, 'trip.route_changed', nameless, codes).title).toBe('Route changed');
+  });
+
+  it("shows the driver's cancel reason: their words first, else the reason they picked", () => {
+    const ctx: NotificationCtx = {
+      campus_id: CAMPUS,
+      direction: 'to_campus',
+      departure_at: '2026-10-12T04:30:00Z',
+      late: true,
+      reason_code: 'car_problem',
+    };
+    const words = { ...ctx, reason_text: 'The car would not start' };
+    expect(inboxText(t, 'trip.cancelled', words, codes).description).toBe(
+      'The car would not start · Mon 12 Oct · to CST',
+    );
+    expect(inboxText(t, 'trip.cancelled', ctx, codes).description).toBe(
+      'Car problem · Mon 12 Oct · to CST',
+    );
+    // "Other" alone says nothing, and a code the app does not know is not shown.
+    for (const reason_code of ['other', 'something_new']) {
+      expect(inboxText(t, 'trip.cancelled', { ...ctx, reason_code }, codes).description).toBe(
+        'Mon 12 Oct · to CST',
+      );
+    }
+    expect(inboxText(t, 'trip.cancelled', { reason_text: 'Flat tyre' }, codes).description).toBe(
+      'Flat tyre',
     );
   });
 
