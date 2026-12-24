@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(39);
+select plan(43);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -158,6 +158,23 @@ insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-ACC'),
 select is(pg_temp.msg(pg_temp.call('U-DRV', pg_temp.rp('weekly'))), 'not_found',
   'a blocked driver learns nothing of the seat: not_found, not not_weekly');
 rollback to savepoint blockedrm;
+savepoint rmunlinked;
+update public.bookings set series_booking_id = null where id = pg_temp.b1();
+select is(pg_temp.call('U-DRV', pg_temp.rp('weekly')) #>> '{detail,rule}', 'not_weekly',
+  'a weekly removal of a booking with no live seat is refused with not_weekly');
+rollback to savepoint rmunlinked;
+-- the same key reused with another scope is refused
+select is(pg_temp.msg(pg_temp.call('U-ACC', format(
+  'select jsonb_build_array(public.cancel_booking(%L, %L, false, %L), public.cancel_booking(%L, %L, false, %L))',
+  pg_temp.b1(), 'weekly', '4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8b', pg_temp.b1(), 'occurrence', '4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8b'))),
+  'idempotency_key_reused', 'a key used for a weekly cancel cannot be reused for another scope');
+-- a weekly removal replayed with the same key answers the same and tells the passenger once
+create temp table rp2 as select pg_temp.call('U-DRV', format(
+  'select jsonb_build_array(public.remove_passenger(%L, %L, %L, null, true, %L), public.remove_passenger(%L, %L, %L, null, true, %L))',
+  pg_temp.b1(), 'weekly', 'other', '4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8d', pg_temp.b1(), 'weekly', 'other', '4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8d'),
+  pg_temp.probe()) as r;
+select is((select r #> '{ok,0}' from rp2), (select r #> '{ok,1}' from rp2), 'a weekly removal replayed with the same key answers the same');
+select is((select r #> '{probe,told}' from rp2), jsonb_build_array(pg_temp.uid('U-ACC')), 'and tells the passenger once');
 
 -- 5. get_cancel_terms
 select is(pg_temp.call('U-ACC', format('select public.get_cancel_terms(%L, null, %L)', pg_temp.b1(), 'weekly')) #> '{ok,weekly}',
