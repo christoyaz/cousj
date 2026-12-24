@@ -71,6 +71,8 @@ A test WAF (Coraza with the OWASP rule set) runs locally only, as its own Compos
 
 There is no over-the-air update and no Expo Go.
 
+The workflow [`eas-android-build`](../../.github/workflows/eas-android-build.yml) starts one Android build in Expo (profile `development`, `e2e` or `staging`) from main, by hand, in the protected environment `eas-build`, where the Expo token is kept ([ADR 0029](../adr/0029-eas-cli-in-actions.md), `tools/ci/eas-build.test.ts`). The repository records no run of it.
+
 ## Guards
 
 | Check (`tools/checks`)                | Fails when                                                                |

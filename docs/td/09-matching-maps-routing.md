@@ -73,6 +73,6 @@ CoUSJ builds no turn-by-turn navigation. `apps/mobile/src/features/trip/navigate
 | Waze                    | the next stop only                                                                          |
 | Other map app (Android) | the next stop, as a `geo:` link                                                             |
 
-Only coordinates (5 decimals) leave the phone, never a label or a name. The stops come from `get_navigation_stops`, for the driver only. The preferred app is remembered on the phone.
+Only coordinates (5 decimals) leave the phone, never a label or a name (`features/trip/__tests__/navigate.test.ts`). The stops come from `get_navigation_stops`, for the driver only. The preferred app is remembered on the phone.
 
 TODO(docs): OSRM sizing, golden route results and the first run on a host, B15.

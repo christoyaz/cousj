@@ -48,10 +48,10 @@ No error-tracking server is run and no error-reporting SDK ships (decision of 15
 
 | Signal                                         | What it does                                                                                                                                                                                                           |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ops-health` (`supabase/functions/ops-health`) | token-protected; database, routing, push outbox, failed or stale jobs, backup age, disk use. It never returns member data                                                                                              |
+| `ops-health` (`supabase/functions/ops-health`) | token-protected; database, routing, push outbox, failed or stale jobs, backup age, disk use. It never returns member data (`health.test.ts`)                                                                           |
 | `uptime-probe`                                 | a GitHub Actions workflow, every two hours, checks the public hosts and certificates; a failed run is the alert ([runbook](../runbooks/uptime-probe.md)). No record shows that it has been switched on and has alerted |
-| Logs                                           | Docker logs rotate at 10 MB × 5 files per service; Caddy's access log masks addresses, drops query strings and credentials, and is kept 14 days at most (`infra/caddy/Caddyfile.tmpl`)                                 |
-| Audit log                                      | a chained, append-only table; `private.verify_audit_chain()` checks it                                                                                                                                                 |
+| Logs                                           | Docker logs rotate at 10 MB × 5 files per service; Caddy's access log masks addresses, drops query strings and credentials, and is kept 14 days at most (`infra/caddy/Caddyfile.tmpl`, `caddyfile.test.ts`)            |
+| Audit log                                      | a chained, append-only table; `private.verify_audit_chain()` checks it (`02-audit-log.test.sql`)                                                                                                                       |
 
 The logging rules (what a log line may contain) are in design 01 §14.1 and §14.2. Full detail: [deployment guide, chapter 10](../dg/10-monitoring-and-alerting.md).
 

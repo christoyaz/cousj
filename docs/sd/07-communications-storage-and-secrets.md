@@ -46,7 +46,7 @@ TODO(docs): the WAF claim, after the lane runs against the real stack and in blo
 | Item                                                      | Where                                                                                                                                                                                                                      |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Session                                                   | AES-256-GCM ciphertext in AsyncStorage; the key in Keychain or Keystore, this device only, when unlocked. Identity-provider tokens are removed before storage (`apps/mobile/src/lib/large-secure-store.ts`, `supabase.ts`) |
-| Account state (status, onboarded, driver attested, time)  | Plain AsyncStorage (`features/boot/account-cache.ts`). Sign-out does not clear it yet.                                                                                                                                     |
+| Account state (status, onboarded, driver attested, time)  | Plain AsyncStorage (`features/boot/account-cache.ts`).                                                                                                                                                                     |
 | Preferences (navigation app, pin tip, map-location asked) | Plain AsyncStorage; no personal content                                                                                                                                                                                    |
 | Live positions                                            | Not stored                                                                                                                                                                                                                 |
 | Android backup                                            | Off (`allowBackup: false`)                                                                                                                                                                                                 |
@@ -74,9 +74,10 @@ Rules: no secret in the repository or in the app. The app holds only the publish
 | `STAFF_PERSONA_PASSWORD` (the two fictitious staff accounts of the test identity provider)                        | Host environment file; set on the accounts by `infra/scripts/demo-reset.sh`               |
 | `DUCKDNS_TOKEN`, `RESTIC_PASSWORD`, `AZURE_ACCOUNT_SAS` or `AZURE_ACCOUNT_KEY`                                    | Host environment file                                                                     |
 | `STAGING_SSH_KEY`, `STAGING_HOST`, `STAGING_KNOWN_HOSTS`, `LAND_APP_PRIVATE_KEY`, `CODEMAGIC_API_TOKEN`           | GitHub secrets                                                                            |
+| `EXPO_TOKEN` (starts an Android build)                                                                            | GitHub environment `eas-build` (`tools/ci/eas-build.test.ts`)                             |
 | Android signing key                                                                                               | Managed by Expo's build service ([runbook](../runbooks/eas-keystores.md))                 |
 
-The deploy key can only ask the host to run a forced command for a commit of `main` (ADR 0020).
+The deploy key runs one forced command on the host, which accepts only a commit of `main` or one of a few fixed requests (console rollback, test push, map data) (ADR 0020; `infra/scripts/deploy.sh`, `tools/checks/host-scripts.test.ts`).
 
 **Rotation:** the runbook RB-03 is not written (B100). The design's periods and handover owners are 08 §17.1; rotate everything at once if CI may be compromised (08 §17.2).
 

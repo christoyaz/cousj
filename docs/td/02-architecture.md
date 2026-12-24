@@ -77,14 +77,14 @@ Local development uses plain HTTP on the developer's machine and network. Only t
 
 The threat model is in the [security dossier](../sd/03-threat-model.md); the boundaries come from [design 08 §3](../design/08-security-privacy.md).
 
-| Boundary                      | What is trusted                                | How it is enforced                                                                                                                 |
-| ----------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Phone and browser             | Nothing they send                              | RLS on reads; every state change is a `SECURITY DEFINER` RPC with a caller check; no client INSERT, UPDATE or DELETE               |
-| Internet → host               | Only Caddy's ports 80 and 443 (and SSH by key) | Every other published port binds `127.0.0.1` (`tools/checks/compose-guard.ts`)                                                     |
-| Members → `svc` and `private` | No access                                      | `svc` is for the service role; `private` is not exposed by REST                                                                    |
-| Realtime                      | Private channels only                          | Policies on `realtime.messages` for `user:`, `trip:`, `conversation:` and `live:` topics; a trigger keeps `private_only` on        |
-| Identity provider             | Authentication, not authorisation              | Authorisation reads `auth.uid()` and role tables, never e-mail or `user_metadata` (the sign-up hook is the one recorded exception) |
-| Third parties                 | Minimal data                                   | See the matrix above                                                                                                               |
+| Boundary                      | What is trusted                                | How it is enforced                                                                                                                                               |
+| ----------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phone and browser             | Nothing they send                              | RLS on reads; every state change is a `SECURITY DEFINER` RPC with a caller check; no client INSERT, UPDATE or DELETE (pgTAP in `supabase/tests/rls/` and `rpc/`) |
+| Internet → host               | Only Caddy's ports 80 and 443 (and SSH by key) | Every other published port binds `127.0.0.1` (`tools/checks/compose-guard.ts`, `compose-guard.test.ts`; SSH settings: `host-scripts.test.ts`)                    |
+| Members → `svc` and `private` | No access                                      | `svc` is for the service role; `private` is not exposed by REST                                                                                                  |
+| Realtime                      | Private channels only                          | Policies on `realtime.messages` for `user:`, `trip:`, `conversation:` and `live:` topics; a trigger keeps `private_only` on (`host-scripts.test.ts`)             |
+| Identity provider             | Authentication, not authorisation              | Authorisation reads `auth.uid()` and role tables, never e-mail or `user_metadata` (the sign-up hook is the one recorded exception; `supabase/tests/hooks/`)      |
+| Third parties                 | Minimal data                                   | See the matrix above                                                                                                                                             |
 
 Live positions are Realtime client broadcasts on a per-session `live:` topic. No table stores a position.
 

@@ -36,7 +36,7 @@ All set `verify_jwt = false` in `supabase/config.toml`, so each checks its calle
 | `export-sweep`    | the database, signed header                                                     | removes export files that no longer belong to a ready export                                                                                                                                       |
 | `ops-health`      | a probe with `x-ops-token`                                                      | 200 or 503 with health checks; no member data                                                                                                                                                      |
 
-`x-internal-auth` is `v1:<unix time>:<HMAC-SHA256>` over the function name and the time (`private.call_function`, `supabase/functions/_shared/internal-auth.ts`), so the shared secret is never sent.
+`x-internal-auth` is `v1:<unix time>:<HMAC-SHA256>` over the function name and the time (`private.call_function`, `supabase/functions/_shared/internal-auth.ts`), so the shared secret is never sent (`internal-auth.test.ts`).
 
 Not built yet:
 
@@ -51,4 +51,4 @@ An RPC error carries an SQLSTATE `PTxxx` (PostgREST turns it into the HTTP statu
 
 - Writes that must not run twice take a client-made id. `private.idem_begin` and `idem_finish` store a SHA-256 of the arguments and the first answer; the same key with other arguments is `idempotency_key_reused`.
 - Rate limits are counted in SQL by `private.rl_hit` (table `private.rate_limit_counters`) and answer `rate_limited` with `retry_after_s`. Daily windows follow the Beirut day. Limits are `limits.*` rows of `app_settings`.
-- The reverse proxy adds per-address limits for auth, realtime and the API (`infra/caddy/Caddyfile.tmpl`).
+- The reverse proxy adds per-address limits for auth, realtime and the API (`infra/caddy/Caddyfile.tmpl`, `tools/checks/caddyfile.test.ts`).

@@ -44,7 +44,7 @@ The boot state machine (`features/boot/boot-machine.ts`) chooses signed out, unr
 
 ### Device data and permissions
 
-On the phone: the encrypted session, the account-state cache, the chosen navigation app and a few hint counters. Android backup is off (`app.config.ts`). Location is foreground only; a trip's live sharing runs as a foreground task ([ADR 0019](../adr/0019-live-location-task.md)). Notifications are asked for on the device and the token is registered with `register_push_token`.
+On the phone: the encrypted session, the account-state cache, the chosen navigation app and a few hint counters. Android backup is off (`app.config.ts`, `tools/checks/native-guard.test.ts`). Location is foreground only; a trip's live sharing runs as a foreground task ([ADR 0019](../adr/0019-live-location-task.md); background modes are refused by `native-guard.test.ts`). Notifications are asked for on the device and the token is registered with `register_push_token`.
 
 ### Build profiles
 
@@ -70,7 +70,7 @@ Tests: component tests with React Native Testing Library, and Maestro flows in `
 
 ## Console
 
-A static single-page app (`apps/console/`): React, Vite, react-router, TanStack Query, one lazy chunk per page. It reads and writes only through `admin_*` functions and public reads; it never writes a table. It is built on the host from the same commit and served by Caddy on its own origin with security headers ([ADR 0023](../adr/0023-console-build-on-host.md), `infra/caddy/`). No member coordinate is shown.
+A static single-page app (`apps/console/`): React, Vite, react-router, TanStack Query, one lazy chunk per page. It reads and writes only through `admin_*` functions and public reads; it never writes a table. It is built on the host from the same commit and served by Caddy on its own origin with security headers ([ADR 0023](../adr/0023-console-build-on-host.md), `infra/caddy/`, `console-site.test.ts`, `caddyfile.test.ts`). No member coordinate is shown (`apps/console/e2e/moderation.spec.ts` and `contests.spec.ts`, against a stand-in API).
 
 | Route                                         | Page                                                                                                |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -86,6 +86,6 @@ A static single-page app (`apps/console/`): React, Vite, react-router, TanStack 
 
 `/login`, `/auth/callback`, `/no-access` and `/mfa` sit outside the shell ([chapter 07](07-identity-and-access.md#console-sign-in)).
 
-The shell pages are behind a route guard, with Sign out in the top bar and session timers ([chapter 07](07-identity-and-access.md#console-sign-in)). Not built yet: the test-mode banner in the shell; the gates tab and map preview of a campus, and the places page (step B44: the `admin_*` calls for places exist). See [chapter 07](07-identity-and-access.md).
+The shell pages are behind a route guard, with Sign out in the top bar and session timers ([chapter 07](07-identity-and-access.md#console-sign-in)). A page that fails to load shows a Reload button inside the shell (`router.chunk.test.tsx`), each page names itself in the window title and a sidebar count that failed to load is marked unknown (`Shell.test.tsx`). The settings pages keep typed values when another admin saves a different setting and show a failed role read as an error (`SettingsFaults.test.tsx`). Not built yet: the test-mode banner in the shell; the gates tab and map preview of a campus, and the places page (step B44: the `admin_*` calls for places exist). See [chapter 07](07-identity-and-access.md).
 
 Tests: Vitest component tests, and Playwright with axe against a fake staff API (`apps/console/e2e/`), run in CI.

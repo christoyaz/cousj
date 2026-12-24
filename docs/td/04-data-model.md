@@ -80,7 +80,7 @@ The rest are in `supabase/migrations` and, as TypeScript unions, in `packages/ap
 
 ## Access rules
 
-Every table has row level security. The expected cell for each persona, table and operation is in `security/rls-matrix.yaml`, and each function's callers are in `security/rpc-matrix.yaml`; pgTAP tests are generated from them (`pnpm rls:gen`, `pnpm db:test`).
+Every table has row level security. The expected cell for each persona, table and operation is in `security/rls-matrix.yaml`, and each function's callers are in `security/rpc-matrix.yaml`; pgTAP tests are generated from them (`pnpm rls:gen`, `pnpm db:test`; `supabase/tests/rls/`, `supabase/tests/rpc/`).
 
 ## Retention
 
