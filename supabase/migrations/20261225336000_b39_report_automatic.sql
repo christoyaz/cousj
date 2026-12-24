@@ -2,7 +2,7 @@
 -- The two report reads now say so (`automatic`), so the console never shows it as filed by a deleted member.
 -- Only that key is new in each function; the grants and comments are restated as they were.
 -- replaces: public.admin_list_reports 20261217225000
--- replaces: public.admin_get_report 20261224217000
+-- replaces: public.admin_get_report 20261225328000
 
 create or replace function public.admin_list_reports(
   p_filter jsonb default '{}'::jsonb,
@@ -162,7 +162,7 @@ begin
     perform private.not_found('report_id');
   end if;
   perform private.audit(v_actor, 'report.view', 'report', v_report.id::text);
-  return jsonb_build_object(
+  return (jsonb_build_object(
     'id', v_report.id, 'target_kind', v_report.target_kind, 'category', v_report.category, 'source', v_report.source,
     'status', v_report.status, 'escalated', v_report.status = 'escalated', 'note', v_report.note,
     -- 06 R-11: not when the decision that closed it also closed a report the reader is a party to, unless they took it.
@@ -210,10 +210,17 @@ begin
             where x.target_user_id = v_report.target_user_id and x.id <> v_report.id
               and x.status in ('open', 'in_review', 'escalated')
               and not private.is_report_party(v_actor, x.reporter_id, x.target_user_id, x.trip_id)
-            order by x.created_at limit 20) as o), '[]'::jsonb));
+            order by x.created_at limit 20) as o), '[]'::jsonb)))
+    -- B43 part 5d: a report with no target id (the member's account is gone) also says where the one-way code stands, so the console offers
+    -- the decision (a code waits for it) or the lift (a ban decided on this report is in force). A report about a member who is here
+    -- keeps the shape it had.
+    || case when v_report.target_user_id is null then jsonb_build_object('departed', jsonb_build_object(
+      'code_waiting', exists (select 1 from private.banned_subjects as b where v_report.id = any (b.report_ids)),
+      'ban_in_force', exists (select 1 from private.banned_subjects as b where v_report.id = any (b.decided_report_ids) and b.kind = 'ban')))
+      else '{}'::jsonb end;
 end;
 $function$;
 revoke all on function public.admin_get_report(uuid) from public, anon, service_role;
 grant execute on function public.admin_get_report(uuid) to authenticated;
 comment on function public.admin_get_report(uuid) is
-  'One report with its frozen evidence snapshot and the target''s history (06 §9.3): moderator or admin with MFA; every call is audited report.view; a party to the report gets not_found; the reason of a decision that also closed a report the reader is a party to is null.';
+  'One report with its frozen evidence snapshot and the target''s history (06 §9.3): moderator or admin with MFA; every call is audited report.view; a party to the report gets not_found; the reason of a decision that also closed a report the reader is a party to is null; departed (B43 part 5d) says where a deleted member''s code stands.';
