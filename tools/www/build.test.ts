@@ -114,7 +114,7 @@ describe('www/ holds exactly the public pages', () => {
 
   it.each(PAGES)('$path names the version it was made from, for the deploy to compare', (page) => {
     // deploy.sh reads this line and installs the pages only while the database's latest published version of
-    // each text is the one named here, so a text published later on the console is never shown stale.
+    // each text is the one named here, so what is live stays when the database holds a newer text.
     const text = published.get(page.kind);
     const html = readFileSync(join(WWW, page.path), 'utf8');
     expect(text?.version).toMatch(/^[a-z0-9_]+@v[0-9]+$/);

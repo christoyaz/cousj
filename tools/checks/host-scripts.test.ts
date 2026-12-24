@@ -3112,7 +3112,7 @@ describe(
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
             // The deploy's question for the latest published privacy notice and charter (B43): the lines in
             // $COUSJ_ROOT/legal-versions, or nothing.
-            'if [[ "$*" == *"from public.legal_documents"* ]]; then cat "$COUSJ_ROOT/legal-versions" 2>/dev/null; exit 0; fi',
+            'if [[ "$*" == *"from public.legal_documents"* ]]; then [[ -e "$COUSJ_ROOT/legal-fails" ]] && exit 1; cat "$COUSJ_ROOT/legal-versions" 2>/dev/null; exit 0; fi',
             'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
             ...BAN_GUARD_STUB,
             'exit 0',
@@ -3288,6 +3288,10 @@ describe(
     it.each([
       ['a newer privacy notice is published', ['charter charter@v1', 'privacy_notice privacy@v2']],
       ['a newer charter is published', ['charter charter@v2', 'privacy_notice privacy@v1']],
+      [
+        'the version only starts like the one shown',
+        ['charter charter@v1', 'privacy_notice privacy@v10'],
+      ],
       ['the database has no published text', []],
       ['only one of the two texts is published', ['charter charter@v1']],
     ])('leaves the public pages as they are when %s, and the deploy goes on', (_name, lines) => {
@@ -3304,6 +3308,52 @@ describe(
         '<p>home A</p>\n',
       );
       expect(index(c.live)).toBe('<html>B</html>\n');
+    });
+
+    it('stops, and puts the previous release back, when the database cannot be asked', () => {
+      const c = consoleHost();
+      published(c, CURRENT);
+      const a = c.repo.commit('A', wwwFiles('A'));
+      expect(c.deploy(a).status).toBe(0);
+      writeFileSync(join(c.h.root, 'legal-fails'), '');
+      const b = c.repo.commit('B', wwwFiles('B'));
+      const run = c.deploy(b);
+      expect(run.status).toBe(1);
+      expect(run.out).toContain('the published texts could not be read from the database');
+      expect(run.out).toContain(`rolling back to ${a}`);
+      expect(readFileSync(join(dirname(c.live), 'www', 'index.html'), 'utf8')).toBe(
+        '<p>home A</p>\n',
+      );
+    });
+
+    it('puts the old pages back itself when they cannot be installed, and says so', () => {
+      const c = consoleHost();
+      published(c, CURRENT);
+      const a = c.repo.commit('A', wwwFiles('A'));
+      expect(c.deploy(a).status).toBe(0);
+      const b = c.repo.commit('B', wwwFiles('B'));
+      // A cp that fails once when it fills the live www folder.
+      const stub = join(c.h.bin, 'cp');
+      writeFileSync(
+        stub,
+        [
+          '#!/usr/bin/env bash',
+          'last="${*: -1}"',
+          'if [[ "$last" == */data/www/ && "$1" == -a && ! -e "$COUSJ_ROOT/cp-failed" ]]; then',
+          '  : > "$COUSJ_ROOT/cp-failed"; exit 1',
+          'fi',
+          'exec /bin/cp "$@"',
+        ].join('\n'),
+      );
+      chmodSync(stub, 0o755);
+      const run = c.deploy(b);
+      expect(run.status).toBe(1);
+      expect(run.out).toContain(
+        'the public pages could not be installed; the previous ones are back',
+      );
+      expect(readFileSync(join(dirname(c.live), 'www', 'index.html'), 'utf8')).toBe(
+        '<p>home A</p>\n',
+      );
     });
 
     it('installs nothing in production, and says so', () => {
@@ -3333,7 +3383,7 @@ describe(
     });
 
     it.each([
-      ['a page that is not one of the four', { 'www/delete-account/index.html': '<p>x</p>\n' }],
+      ['a page that is not one of the three', { 'www/delete-account/index.html': '<p>x</p>\n' }],
       ['a stray file next to them', { 'www/privacy/notes.txt': 'x\n' }],
       ['a link', { 'www/site.css': { symlink: 'index.html' } }],
     ] as [string, Record<string, ReleaseFile>][])(

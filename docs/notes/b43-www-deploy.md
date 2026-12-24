@@ -2,7 +2,7 @@
 
 ### Added
 
-- B43: the public pages reach the host. After the smoke test, `deploy.sh` copies the release's `www/` into Caddy's www folder on staging, keeps the previous pages for a rollback and puts them back when the deploy fails later. It copies nothing in production, nothing for a release without `www/`, and nothing when the database's latest published privacy notice or charter is not the version a page names (each page now carries a `cousj-legal-version` line, written by `pnpm www:gen`). A release whose `www/` holds a file other than the four pages and the style sheet, or a link, is refused. The www site sends a strict content policy: nothing may load but its own style sheet.
+- B43: the public pages reach the host. After the smoke test, `deploy.sh` copies the release's `www/` into Caddy's www folder on staging, keeps the previous pages for a rollback and puts them back when the deploy fails later. It copies nothing in production, nothing for a release without `www/`, and nothing when the database's latest published privacy notice or charter is not the version a page names (each page now carries a `cousj-legal-version` line, written by `pnpm www:gen`). A release whose `www/` holds a file other than the three pages and the style sheet, or a link, is refused. The www site sends a strict content policy: nothing may load but its own style sheet.
 
 ## AI-USAGE
 

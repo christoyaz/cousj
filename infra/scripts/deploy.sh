@@ -15,7 +15,7 @@
 # Steps: fetch the commit and refuse it unless it is on main → preflight.sh → check its host files → build its console
 # → a pre-deploy dump → the
 # database (Keycloak's own database and role, the migrations, the settings, the Vault entries, the Realtime
-# tenant, pg_net closed to members) → the functions → `up -d --wait` → smoke.sh → its host files and console installed → the `current` link.
+# tenant, pg_net closed to members) → the functions → `up -d --wait` → smoke.sh → its host files, console and (on staging) public pages installed → the `current` link.
 # Once the database is touched, any failure (a step, a refused value, the smoke test) puts the previous
 # release back and fails the run; a first deploy that fails stops the stack, its data kept (01 §5.4.5:
 # migrations are forward-only, so a rollback never needs a down-migration; a bad one is fixed forward or
@@ -541,7 +541,8 @@ rollback_console() {
 # The pages are made from the migrations' published texts (pnpm www:gen), and each text's page names the version it
 # shows. The demo texts are staging's own: production is given none, so nothing is copied there. Before a copy the
 # database is asked for the latest published version of the two texts, and pages that show an older one are not
-# installed (a text published on the console after the pages were made would otherwise be shown stale). The list
+# installed, and what is live stays (a text published on the console after the pages were made is not new in the
+# migrations: the pages follow only once a migration carries the same version and words). The list
 # below is the whole of www/ (tools/checks/host-scripts.test.ts holds it to the folder): the account-deletion page is
 # not in it, and a file outside it refuses the deploy.
 WWW_FILES=(charter/index.html index.html privacy/index.html site.css)
@@ -554,10 +555,11 @@ www_stage() {
     log "public pages: not installed (APP_ENV=$app_env)"
     return 1
   fi
-  if [[ ! -d "$src" ]]; then
+  if [[ ! -d "$src" && ! -L "$src" ]]; then
     log 'public pages: this release has none'
     return 1
   fi
+  [[ ! -L "$src" ]] || die 'the public pages folder is a link'
   [[ -z "$(find "$src" -mindepth 1 ! -type f ! -type d -print -quit)" ]] ||
     die 'the public pages folder holds something that is neither a file nor a folder'
   got="$(cd "$src" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)"
@@ -574,11 +576,11 @@ www_stage() {
       return 1
     fi
   done
-  rm -rf "$incoming"
-  mkdir -p "$incoming"
+  rm -rf "$incoming" || die 'the staged public pages of an earlier deploy could not be removed'
+  mkdir -p "$incoming" || die 'the public pages could not be staged'
   cp -a "$src/." "$incoming/" || die 'the public pages could not be copied'
   chown -R 0:0 "$incoming" 2>/dev/null || true
-  chmod -R u+rwX,go+rX,go-w,a-s,a-t "$incoming"
+  chmod -R u+rwX,go+rX,go-w,a-s,a-t "$incoming" || die 'the staged public pages could not be given their modes'
 }
 
 # www_swap: the live folder's contents go to www-previous, the staged pages take their place. Caddy mounts the folder
@@ -595,8 +597,12 @@ www_swap() {
     rm -rf "$prev.new"
     die 'the public pages could not be installed; the previous ones are back'
   fi
-  rm -rf "$prev"
-  mv -T "$prev.new" "$prev"
+  rm -rf "$prev" || true
+  if ! mv -T "$prev.new" "$prev"; then
+    find "$live" -mindepth 1 -delete || true
+    cp -a "$prev.new/." "$live/" || die "the previous public pages could not be kept or put back: copy $prev.new/. to $live/ by hand"
+    die 'the previous public pages could not be kept; they are back'
+  fi
 }
 
 # --- 1. The release: only a commit of main, fetched by its full sha over HTTPS (the repository is public) ---
