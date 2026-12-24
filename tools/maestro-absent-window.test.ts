@@ -12,7 +12,7 @@ describe('e2e/maestro/tripday/absent.yaml', () => {
       settings: { 'contest.window': number };
     };
     expect(read('e2e/maestro/tripday/absent.yaml')).toContain(
-      `can contest within ${seed.settings['contest.window']} min\\.`,
+      `can contest within ${String(seed.settings['contest.window'])} min\\.`,
     );
   });
 });
