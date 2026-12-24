@@ -26,8 +26,16 @@ import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '..
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
 import { useChats } from '../../chat';
+import { OfflineNotice } from '../../connection';
 import { opensTripDay } from '../../home/trip-day-entry';
-import { prospectTrip, type Prospect } from '../../find';
+import {
+  forgetProspect,
+  heldProspect,
+  holdProspect,
+  releaseProspect,
+  prospectTrip,
+  type Prospect,
+} from '../../find';
 import { PersonCardScreen, usePersonCard } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
 import { changeRows } from '../trip-change';
@@ -70,6 +78,8 @@ export interface PassengerTripProps {
   notice?: ReactNode;
   /** A write on this page worked and no read has answered since. */
   unreadWrite?: boolean;
+  /** get_trip has answered since the last write here. */
+  readSinceWrite?: boolean;
   /** The clock, for "Today" and "Tomorrow"; the current time when left out. */
   now?: Date;
   /** Opens the driver's card at once (M23's driver row). */
@@ -321,6 +331,7 @@ export function PassengerTrip({
   openChanges = false,
   notice,
   unreadWrite = false,
+  readSinceWrite = false,
 }: PassengerTripProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -353,11 +364,31 @@ export function PassengerTrip({
   const [askedChanges, setAskedChanges] = useState(false);
   const [keepError, setKeepError] = useState<ErrorText | null>(null);
 
-  const prospect = page === null ? prospectTrip(tripId) : null;
+  // A request sent here has its row set aside; only this page draws from it, and only until a read answers.
+  if (sent !== null && (page !== null || readSinceWrite)) setSent(null);
+  // A page that itself showed the pending request still draws the row once the request goes: it may have been
+  // withdrawn elsewhere. A page opened afterwards does not.
+  const [sawRequest, setSawRequest] = useState(false);
+  if (page?.relation === 'requester' && !sawRequest) setSawRequest(true);
+  const prospect =
+    page !== null
+      ? null
+      : (prospectTrip(tripId) ?? (sent !== null || sawRequest ? heldProspect(tripId) : null));
   // A seat the driver cancelled (get_trip no longer finds it): the member's own Trips row says so and why, and it
   // wins over the trip the search remembers.
   const cancelledSeat = useCancelledSeat(tripId, now, page === null && cancelledHere !== tripId);
   const unnamedArea = t('trip.stops.area.unnamed');
+  // With a seat, the search row is over: once the seat is gone the trip is unavailable, not offered again.
+  const seated = page?.relation === 'passenger';
+  useEffect(() => {
+    if (seated) forgetProspect(tripId);
+  }, [seated, tripId]);
+  // With a request seen or sent here the row is set aside: if the request disappears (a cancel, a removal), no page
+  // opened afterwards offers "Request a seat" again. A withdrawal on this page puts it back.
+  const requesting = page?.relation === 'requester' || sent !== null;
+  useEffect(() => {
+    if (requesting) holdProspect(tripId);
+  }, [requesting, tripId]);
   const shown =
     page !== null
       ? fromPage(page, unnamedArea)
@@ -450,9 +481,10 @@ export function PassengerTrip({
         backgroundColor: theme.colors.surface,
       }}
     >
-      {notice === undefined ? null : (
-        <View style={{ paddingHorizontal: theme.space['4'] }}>{notice}</View>
-      )}
+      <View style={{ paddingHorizontal: theme.space['4'] }}>
+        {notice}
+        <OfflineNotice loaded />
+      </View>
       {body}
       {snackbarAt(bottom)}
     </View>
@@ -463,7 +495,12 @@ export function PassengerTrip({
   if (shown === null) {
     return stateOnly(
       cancelledSeat.status === 'loading' ? null : (
-        <EmptyState icon="status.info" text={t('trip.unavailable')} testID="trip.unavailable" />
+        <EmptyState
+          icon="status.info"
+          text={t('trip.unavailable')}
+          primary={{ label: t('notFound.goHome'), onPress: () => router.dismissTo('/') }}
+          testID="trip.unavailable"
+        />
       ),
     );
   }
@@ -530,6 +567,14 @@ export function PassengerTrip({
         onClosed();
         return;
       }
+      // Gone (05 §4.4 `not_found` → M68): the row M23 showed is out of date, so the sheet closes and it goes.
+      if (result.error.code === 'not_found') {
+        setAsking(false);
+        setRefusal(refused);
+        forgetProspect(tripId);
+        onClosed();
+        return;
+      }
       setRequestError(refused);
     });
   };
@@ -542,6 +587,7 @@ export function PassengerTrip({
     void withdrawRequest.withdraw(requestId).then((result) => {
       if (result === null) return;
       if (result.ok) {
+        releaseProspect(tripId);
         setSent(null);
         onChanged();
         return;
