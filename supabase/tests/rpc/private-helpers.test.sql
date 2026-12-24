@@ -398,6 +398,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.lock_own_series(uuid, uuid, series_status[])', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.lock_own_series(uuid, uuid, series_status[])', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.lock_own_series(uuid, uuid, series_status[])', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.check_series_date(trip_series, date, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.check_series_date(trip_series, date, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.check_series_date(trip_series, date, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.check_driver_reason(cancel_reason, text, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.check_driver_reason(cancel_reason, text, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.check_driver_reason(cancel_reason, text, boolean)', false);
