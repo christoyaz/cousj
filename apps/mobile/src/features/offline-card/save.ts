@@ -10,13 +10,7 @@ import {
 } from '@cousj/api-client';
 import { getSupabase } from '../../lib/supabase';
 import { bookedSoon, driverCard, riderCard, type OfflineCard } from './card';
-import {
-  clearCount,
-  clearOfflineCards,
-  readOfflineCards,
-  writeOfflineCards,
-  type CardStore,
-} from './card-store';
+import { clearCount, clearOfflineCards, updateOfflineCards, type CardStore } from './card-store';
 
 const TIMEOUT_MS = 10_000;
 
@@ -25,48 +19,82 @@ export interface SavePorts {
   owner(): Promise<string | null>;
   /** The flag, or null when it could not be asked. */
   enabled(): Promise<boolean | null>;
-  /** The trip's page for a driver or a booked passenger, or null. */
-  trip(tripId: string): Promise<DriverTrip | PassengerTrip | null>;
+  /** The trip's page for a driver or a booked passenger; 'gone' when the server says so; null when not read. */
+  trip(tripId: string): Promise<DriverTrip | PassengerTrip | 'gone' | null>;
   store?: CardStore;
+}
+
+type Side = OfflineCard['side'];
+
+// Saves are numbered as they start: a side keeps what the newest finished save read, never an older one's.
+let saves = 0;
+const written: Record<Side, number> = { riding: 0, driving: 0 };
+
+/** The card of a row whose page could not be read: the old one, with the times the list gave. */
+function carried(row: MyTrip, old: OfflineCard): OfflineCard {
+  const times = { departsAt: row.departsAt, latestArrivalAt: row.latestArrivalAt };
+  if (row.side !== 'riding' || old.side !== 'riding') return { ...old, ...times };
+  return {
+    ...old,
+    ...times,
+    pickupAt: row.pickupEtaAt ?? old.pickupAt,
+    promisedAt: row.promisedPickupAt ?? old.promisedAt,
+  };
 }
 
 /** `sides` is what `rows` was read for: the cards of a side that was not read stay. */
 export async function saveOfflineCards(
   rows: readonly MyTrip[],
-  sides: 'all' | 'driving' | 'riding',
+  sides: 'all' | Side,
   now: Date,
   ports: SavePorts = productionPorts,
 ): Promise<void> {
   try {
     const clears = clearCount();
+    const mine = ++saves;
+    const read: Side[] = sides === 'all' ? ['riding', 'driving'] : [sides];
     const owner = await ports.owner();
     if (owner === null) return;
     const on = await ports.enabled();
     if (on === null) return;
     if (!on) {
+      for (const side of read) written[side] = mine;
       await clearOfflineCards(ports.store);
       return;
     }
     const made = await Promise.all(
       bookedSoon(rows, now).map(async (row) => {
         const trip = await ports.trip(row.tripId).catch(() => null);
-        if (row.side === 'riding' && trip?.relation === 'passenger')
-          return riderCard(row, trip, now);
-        if (row.side === 'driving' && trip?.relation === 'driver')
-          return driverCard(row, trip, now);
-        return row;
+        if (trip === 'gone') return null;
+        if (row.side === 'riding' && trip?.relation === 'passenger') {
+          return { row, card: riderCard(row, trip, now) };
+        }
+        if (row.side === 'driving' && trip?.relation === 'driver') {
+          return { row, card: driverCard(row, trip, now) };
+        }
+        return { row, card: null };
       }),
     );
-    const held = await readOfflineCards(owner, now, ports.store);
-    const cards: OfflineCard[] = sides === 'all' ? [] : held.filter((card) => card.side !== sides);
-    for (const item of made) {
-      if ('savedAt' in item) cards.push(item);
-      else cards.push(...held.filter((c) => c.tripId === item.tripId && c.side === item.side));
-    }
-    // A sign-out or another member while it was reading: nothing of this is written.
-    if (clearCount() !== clears || (await ports.owner()) !== owner) return;
-    cards.sort((a, b) => Date.parse(a.departsAt) - Date.parse(b.departsAt));
-    await writeOfflineCards(owner, cards, ports.store);
+    await updateOfflineCards(
+      owner,
+      now,
+      async (held) => {
+        // A sign-out or another member while it was reading: nothing of this is written.
+        if ((await ports.owner()) !== owner || clearCount() !== clears) return null;
+        const fresh = read.filter((side) => written[side] < mine);
+        if (fresh.length === 0) return null;
+        const cards = held.filter((card) => !fresh.includes(card.side));
+        for (const item of made) {
+          if (item === null || !fresh.includes(item.row.side)) continue;
+          const old = held.find((c) => c.tripId === item.row.tripId && c.side === item.row.side);
+          if (item.card !== null) cards.push(item.card);
+          else if (old !== undefined) cards.push(carried(item.row, old));
+        }
+        for (const side of fresh) written[side] = mine;
+        return cards.sort((a, b) => Date.parse(a.departsAt) - Date.parse(b.departsAt));
+      },
+      ports.store,
+    );
   } catch {
     // The next read tries again.
   }
@@ -90,7 +118,8 @@ const productionPorts: SavePorts = {
     const call = new AbortController();
     const timer = setTimeout(() => call.abort(), TIMEOUT_MS);
     try {
-      const { data } = await getTrip(getSupabase(), tripId, call.signal);
+      const { data, error } = await getTrip(getSupabase(), tripId, call.signal);
+      if (error?.code === 'not_found') return 'gone';
       return data === null || data.relation === 'requester' ? null : data;
     } finally {
       clearTimeout(timer);

@@ -1,2 +1,2 @@
-export { clearOfflineCards } from './card-store';
+export { clearOfflineCards, pruneOfflineCards } from './card-store';
 export { saveOfflineCards } from './save';

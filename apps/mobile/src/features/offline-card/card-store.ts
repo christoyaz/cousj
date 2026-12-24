@@ -68,3 +68,36 @@ export function clearOfflineCards(store: CardStore = defaultStore()): Promise<vo
   // A removal that fails is not reported: the owner check above keeps the cards from another member.
   return inTurn(() => store.removeItem(OFFLINE_CARDS_KEY));
 }
+
+/**
+ * Reads `owner`'s cards and writes what `change` makes of them as one turn, so no other write or clear comes
+ * between. `change` answers null to leave them as they are.
+ */
+export function updateOfflineCards(
+  owner: string,
+  now: Date,
+  change: (held: OfflineCard[]) => Promise<OfflineCard[] | null>,
+  store: CardStore = defaultStore(),
+): Promise<void> {
+  return inTurn(async () => {
+    const next = await change(await readOfflineCards(owner, now, store));
+    if (next === null) return;
+    if (next.length === 0) await store.removeItem(OFFLINE_CARDS_KEY);
+    else await store.setItem(OFFLINE_CARDS_KEY, JSON.stringify({ v: 1, owner, cards: next }));
+  });
+}
+
+/** Deletes the cards that are past, and a value that is no cards (05 §9.3: gone 24 h after the trip). */
+export function pruneOfflineCards(now: Date, store: CardStore = defaultStore()): Promise<void> {
+  return inTurn(async () => {
+    const raw = await store.getItem(OFFLINE_CARDS_KEY);
+    if (raw === null) return;
+    const parsed = held.safeParse(JSON.parse(raw));
+    if (!parsed.success) return;
+    const { owner, cards } = parsed.data;
+    const due = cards.filter((card) => now.getTime() - Date.parse(card.departsAt) <= CARD_HOURS_MS);
+    if (due.length === cards.length) return;
+    if (due.length === 0) await store.removeItem(OFFLINE_CARDS_KEY);
+    else await store.setItem(OFFLINE_CARDS_KEY, JSON.stringify({ v: 1, owner, cards: due }));
+  });
+}

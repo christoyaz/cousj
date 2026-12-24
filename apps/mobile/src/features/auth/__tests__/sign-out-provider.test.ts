@@ -23,6 +23,8 @@ jest.mock('expo-constants', () => ({
     },
   },
 }));
+const mockClearCards = jest.fn(() => Promise.resolve());
+jest.mock('../../offline-card', () => ({ clearOfflineCards: () => mockClearCards() }));
 jest.mock('../../../lib/export-file', () => ({
   removeExportCopy: () => mockRemoveExport() as unknown,
 }));
@@ -77,6 +79,12 @@ describe('the app’s Sign out and the sign-in server’s own session', () => {
     mockRemoveExport.mockClear();
     await signOutOnThisPhone();
     expect(mockRemoveExport).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes the offline trip cards (05 §9.3, B96)', async () => {
+    mockClearCards.mockClear();
+    await signOutOnThisPhone();
+    expect(mockClearCards).toHaveBeenCalledTimes(1);
   });
 
   it('on the test server: the phone signs out, then Keycloak’s logout page opens with the way back', async () => {

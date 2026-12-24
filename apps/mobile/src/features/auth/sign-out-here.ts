@@ -98,7 +98,6 @@ export async function signOutOnThisPhone(
   // The push token goes while the session still holds it (B25): best effort under 3 s.
   await clean(() => ports.unregisterPush(), STEP_WAIT_MS);
   await clean(() => Promise.resolve(ports.removeExport()), STEP_WAIT_MS);
-  await clean(() => ports.clearOfflineCards(), STEP_WAIT_MS);
   const token = await liveAccessToken(ports.store, ports.storageKey, now());
   // Twice at most: a refresh that was already writing when the first removal ran can put its session back.
   for (let pass = 0; pass < 2; pass += 1) {
@@ -108,6 +107,8 @@ export async function signOutOnThisPhone(
       break; // a store that cannot be written: auth-js is still told below, the next boot reads what is left
     }
   }
+  // Once no session is stored: a save that starts from here on finds nobody (05 §9.3).
+  await clean(() => ports.clearOfflineCards(), STEP_WAIT_MS);
   // Nothing is stored now, so this needs no network; it makes auth-js emit SIGNED_OUT.
   await clean(() => ports.auth.signOut({ scope: 'local' }), EMIT_WAIT_MS);
   if (token !== undefined) {

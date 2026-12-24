@@ -102,7 +102,7 @@ async function setup(options: { expired: boolean; online: boolean; hangLogout?: 
       order.push('export');
     }),
     clearOfflineCards: jest.fn(() => {
-      order.push('offline');
+      order.push(`offline, ${store.map.size} stored`);
       return Promise.resolve();
     }),
     auth: client.auth,
@@ -145,6 +145,8 @@ describe('signOutOnThisPhone', () => {
     expect(order[0]).toBe('endSharing');
     // A data export still in the cache goes with the member who asked for it (05 M60).
     expect(order).toContain('export');
+    // The cards go after the session, so no save that starts later finds a member (B96).
+    expect(order).toContain('offline, 0 stored');
   });
 
   it('with a valid sign-in and no network: the same, the session is gone on this phone', async () => {

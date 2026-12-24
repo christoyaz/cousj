@@ -1,8 +1,13 @@
 // B96 (05 §9.3): on each successful read of the member's trips the booked ones of the next 24 h are kept, only
 // while features.offline_card is on. A side that was not read keeps its cards; a trip whose page cannot be read
 // keeps its old card; a sign-out during the save leaves nothing.
-import type { MyTrip, PassengerTrip } from '@cousj/api-client';
-import { clearOfflineCards, readOfflineCards, writeOfflineCards } from '../card-store';
+import type { DriverTrip, MyTrip, PassengerTrip } from '@cousj/api-client';
+import {
+  clearOfflineCards,
+  pruneOfflineCards,
+  readOfflineCards,
+  writeOfflineCards,
+} from '../card-store';
 import { saveOfflineCards, type SavePorts } from '../save';
 
 jest.mock('../../../lib/large-secure-store', () => ({ LargeSecureStore: class {} }));
@@ -140,6 +145,79 @@ describe('saveOfflineCards', () => {
     await Promise.resolve();
     release();
     await Promise.all([writing, clearing]);
+    expect(held.size).toBe(0);
+  });
+
+  it('a clear while it asks who is signed in, at the very end, is not undone', async () => {
+    const { ports, store, held } = setup();
+    let asked = 0;
+    ports.owner = () => {
+      asked += 1;
+      if (asked > 1) void clearOfflineCards(store);
+      return Promise.resolve('u1');
+    };
+    await saveOfflineCards([row('a')], 'all', NOW, ports);
+    expect(held.size).toBe(0);
+  });
+
+  it('an older save that finishes late does not bring a cancelled trip back', async () => {
+    const { ports, saved } = setup();
+    let release = () => {};
+    const slow: SavePorts = {
+      ...ports,
+      trip: (id) =>
+        new Promise((resolve) => {
+          release = () => resolve(page(id));
+        }),
+    };
+    const older = saveOfflineCards([row('a')], 'all', NOW, slow);
+    await new Promise((resolve) => setImmediate(resolve));
+    await saveOfflineCards([], 'all', NOW, ports);
+    release();
+    await older;
+    expect(await saved()).toEqual([]);
+  });
+
+  it('two sides saved at once both stay', async () => {
+    const driver = { relation: 'driver', seats: [], stops: [] } as unknown as DriverTrip;
+    const drive = { ...row('d'), side: 'driving', status: 'scheduled', passengers: 1 } as MyTrip;
+    const { ports, saved } = setup({
+      trip: (id) => Promise.resolve(id === 'd' ? driver : page(id)),
+    });
+    await Promise.all([
+      saveOfflineCards([row('a')], 'riding', NOW, ports),
+      saveOfflineCards([drive], 'driving', NOW, ports),
+    ]);
+    expect((await saved()).sort()).toEqual(['a', 'd']);
+  });
+
+  it('a failed page takes the new times from the list, and a trip that is gone loses its card', async () => {
+    let answer: 'ok' | 'fail' | 'gone' = 'ok';
+    const { ports, store, saved } = setup({
+      trip: (id) => Promise.resolve(answer === 'ok' ? page(id) : answer === 'gone' ? 'gone' : null),
+    });
+    await saveOfflineCards([row('a')], 'all', NOW, ports);
+    answer = 'fail';
+    const moved = {
+      ...row('a'),
+      departsAt: '2026-12-21T06:00:00+00:00',
+      pickupEtaAt: '2026-12-21T06:10:00+00:00',
+    } as MyTrip;
+    await saveOfflineCards([moved], 'all', NOW, ports);
+    expect((await readOfflineCards('u1', NOW, store))[0]).toMatchObject({
+      departsAt: '2026-12-21T06:00:00+00:00',
+      pickupAt: '2026-12-21T06:10:00+00:00',
+      pickupLabel: 'a',
+    });
+    answer = 'gone';
+    await saveOfflineCards([row('a')], 'all', NOW, ports);
+    expect(await saved()).toEqual([]);
+  });
+
+  it('pruning deletes what is past, not only hides it', async () => {
+    const { ports, store, held } = setup();
+    await saveOfflineCards([row('a')], 'all', NOW, ports);
+    await pruneOfflineCards(new Date('2026-12-22T05:21:00Z'), store);
     expect(held.size).toBe(0);
   });
 });
