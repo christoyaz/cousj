@@ -31,7 +31,7 @@ Design: [08 §18](../design/08-security-privacy.md) and [09](../design/09-engine
 
 Nightly (`nightly.yml`): gitleaks over the whole history, osv-scanner, zizmor, and the pull-request suite when `main` moved. Weekly (`weekly.yml`): docs PDFs and an iOS simulator run.
 
-No Android end-to-end run is part of CI; the Maestro flows in `e2e/maestro/` run by hand.
+No Android end-to-end run is part of the merge gate. A workflow started by hand runs the Maestro flows of `e2e/maestro/` on an emulator (`.github/workflows/android-e2e.yml`); no passing run is recorded here. The local test WAF (`pnpm waf:test`) is also run by hand.
 
 ## Pipeline and supply-chain hardening
 
@@ -58,7 +58,7 @@ Exceptions are recorded in `osv-scanner.toml` with an expiry of at most 30 days,
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | SBOM                                  | Tool chosen (`pnpm sbom`, [ADR 0004](../adr/0004-sbom-tool.md)); no release workflow generates it. A lockfile SBOM does not list the app's native libraries |
 | Trivy, ZAP, testssl, MobSF            | Not built (B50)                                                                                                                                             |
-| WAF test lane                         | Not built (B50a); see [Annex I](annex-i-waf-integration-summary.md)                                                                                         |
+| WAF test lane                         | Local lane built, not in CI; weekly job and staging names not built (B50a); see [Annex I](annex-i-waf-integration-summary.md)                               |
 | k6 load test                          | Not built (B101)                                                                                                                                            |
 | OpenSSF Scorecard                     | Not built                                                                                                                                                   |
 | Release workflow with manual approval | Not built                                                                                                                                                   |

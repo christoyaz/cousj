@@ -26,20 +26,20 @@ Tests: `tools/checks/caddyfile.test.ts`, `console-site.test.ts`, and the Playwri
 
 ## WAF compatibility and USJ's security mechanisms
 
-**Compatibility with a WAF is not yet shown.** The test WAF lane (OWASP CRS), its exclusion file, PT-WAF-01..06, PT-EDGE-01 and PT-WS-01 are not built (B50a, B99). USJ's WAF product is unknown; "F5" is an inference (08 §16.6), and compatibility with it can only be claimed after STI tests it.
+**Compatibility with USJ’s WAF is not yet shown.** A first, local part of the test WAF lane is built (B50a part 1): Caddy with Coraza and the OWASP CRS 4.25.3 in front of the edge configuration, with a stand-in for the API, run by hand with `pnpm waf:test` (`infra/waf/`, `tools/waf/lane.int.test.ts`, [ADR 0026](../adr/0026-test-waf.md)). It blocks at paranoia level 1 when set to block (the default only logs), and its scoped exclusions for free-text fields are in `infra/waf/cousj-exclusions.conf`. The ADR records a run on a cloud machine; the lane is not part of CI. Not built or not shown: the `waf-*` staging names, the app and console suites through the WAF, WebSocket frames (PT-WAF-05, PT-WS-01) and PT-EDGE-01 against a server. USJ’s WAF product is unknown; "F5" is an inference (08 §16.6), and compatibility with it can only be claimed after STI tests it.
 
 Already in place: the edge can trust a named front proxy for the client address (`TRUSTED_PROXY_CIDRS`); the app turns a block page or other non-JSON answer into the error `edge_blocked` (`apps/mobile/src/features/pin/pin-check.ts` and others); no server rule depends on a WAF.
 
-| USJ mechanism                         | How CoUSJ is designed to fit (08 §16.6)                           | State                                                         |
-| ------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------- |
-| WAF                                   | Narrow, recorded exclusions; no JavaScript challenge on API hosts | Lane not built; [Annex I](annex-i-waf-integration-summary.md) |
-| Reverse proxy and HARICA certificates | `files` or `http` TLS mode, trusted proxy list                    | Modes configured; not tried with STI                          |
-| Entra ID policies (MFA)               | Sign-in only through USJ's tenant                                 | Not tried: a test identity provider stands in                 |
-| Egress firewall                       | A short list of outbound hosts (01 §5.5)                          | Checklist owed (DG)                                           |
-| SIEM                                  | Logs without personal data                                        | Forwarding not built                                          |
-| Backup and data-protection policies   | [Chapter 6](06-personal-data-protection.md)                       | No DPO approval is recorded                                   |
+| USJ mechanism                         | How CoUSJ is designed to fit (08 §16.6)                           | State                                                          |
+| ------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------- |
+| WAF                                   | Narrow, recorded exclusions; no JavaScript challenge on API hosts | Local lane only; [Annex I](annex-i-waf-integration-summary.md) |
+| Reverse proxy and HARICA certificates | `files` or `http` TLS mode, trusted proxy list                    | Modes configured; not tried with STI                           |
+| Entra ID policies (MFA)               | Sign-in only through USJ's tenant                                 | Not tried: a test identity provider stands in                  |
+| Egress firewall                       | A short list of outbound hosts (01 §5.5)                          | Checklist owed (DG)                                            |
+| SIEM                                  | Logs without personal data                                        | Forwarding not built                                           |
+| Backup and data-protection policies   | [Chapter 6](06-personal-data-protection.md)                       | No DPO approval is recorded                                    |
 
-TODO(docs): the WAF lane's result and claim, with the CRS version, paranoia level and exclusions (B50a, B99).
+TODO(docs): the WAF claim, after the lane runs against the real stack and in blocking mode (B50a, B99).
 
 ## Storage on the device
 
@@ -59,7 +59,7 @@ Not inspected on a device or emulator file system (PT-MOB-03, B99). iOS behaviou
 - Data sits in Postgres and the Storage files on the host. Export files are in a private bucket. Encryption at rest of the host disk is the host provider's or STI's; the project configures none.
 - `infra/scripts/backup.sh` dumps the database and the storage folder into a **restic repository (encrypted)** in Azure Blob storage, keeps 7 daily and 4 weekly snapshots, and checks a sample weekly; `restore.sh` and `restore-drill.sh` restore it (ADR 0021, [runbook](../runbooks/backups.md)). The data export files are left out of the copy, so no snapshot taken after the release with this change is deployed holds them; older snapshots may hold export files until retention drops them (about 28 days).
 - Each deploy also writes a database dump to the host's own disk (owner-only file, the last 5 kept; `infra/scripts/deploy.sh`). The project does not encrypt these dumps.
-- No backup or restore run on a host is recorded in the repository.
+- A restore drill on the local stack is recorded (`pnpm drill:restore`, `evidence/steps/b17/restore-drill-local.md`): database only, fictitious data. No backup or restore run on a host, and no restore of the storage files, is recorded in the repository.
 
 ## Secrets
 
@@ -71,6 +71,7 @@ Rules: no secret in the repository or in the app. The app holds only the publish
 | `INTERNAL_FUNCTIONS_SECRET`, `BAN_HASH_KEY`, `OPS_HEALTH_TOKEN`                                                   | Host environment file (the first two also in the database Vault; the last also in GitHub) |
 | `KEYCLOAK_SECRET`, `KC_BOOTSTRAP_ADMIN_PASSWORD` (test identity provider); `AZURE_SECRET` (Entra, when used)      | Host environment file                                                                     |
 | `EXPO_ACCESS_TOKEN`; Firebase file and FCM key                                                                    | Host; Expo's credential store ([runbook](../runbooks/push-credentials.md))                |
+| `STAFF_PERSONA_PASSWORD` (the two fictitious staff accounts of the test identity provider)                        | Host environment file; set on the accounts by `infra/scripts/demo-reset.sh`               |
 | `DUCKDNS_TOKEN`, `RESTIC_PASSWORD`, `AZURE_ACCOUNT_SAS` or `AZURE_ACCOUNT_KEY`                                    | Host environment file                                                                     |
 | `STAGING_SSH_KEY`, `STAGING_HOST`, `STAGING_KNOWN_HOSTS`, `LAND_APP_PRIVATE_KEY`, `CODEMAGIC_API_TOKEN`           | GitHub secrets                                                                            |
 | Android signing key                                                                                               | Managed by Expo's build service ([runbook](../runbooks/eas-keystores.md))                 |

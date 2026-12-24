@@ -20,6 +20,7 @@ Versions: [`infra/compose/images.lock`](../../infra/compose/images.lock). Licenc
 | Keycloak 26.8.2                                                                              | stands in for USJ's Microsoft sign-in (local, CI, staging only)                                                       | Apache-2.0                                                           | replaced by Entra ID in production                   |
 | restic 0.19.1                                                                                | encrypted backups                                                                                                     | BSD-2-Clause                                                         | open                                                 |
 | OSRM, Planetiler, PMTiles                                                                    | routing (compose profile off until a host has a graph, [ADR 0024](../adr/0024-routing-engine-image.md)) and map tiles | BSD-2-Clause, Apache-2.0, BSD-3-Clause                               | open                                                 |
+| `coraza-caddy` 2.6.2 (OWASP Coraza) and OWASP Core Rule Set 4.25.3                           | local test WAF only, not deployed ([ADR 0026](../adr/0026-test-waf.md))                                               | Apache-2.0                                                           | dropped without effect on the service                |
 
 The vendored Supabase compose is Apache-2.0 (`infra/supabase-docker/VERSION`). GlitchTip and Sentry are not used.
 

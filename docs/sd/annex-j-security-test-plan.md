@@ -29,6 +29,7 @@ Persona-by-persona authorisation requests over HTTP; scanners (Semgrep, gitleaks
 | ------------------ | --------------------------------------------------- | ------------------------- |
 | Local stack and CI | authorisation, database, function and console tests | available                 |
 | Staging host       | dynamic scans, TLS, load                            | deployed; scans not built |
+| Local test WAF     | WAF request shapes, against a stand-in API          | built (`pnpm waf:test`)   |
 | `waf-*` hostnames  | WAF cases                                           | **not built** (B50a)      |
 
 ## Roles
@@ -60,13 +61,14 @@ Features frozen; deployed build identified by commit; `ci-ok` green; personas se
 
 Partial coverage only, not a substitute for running the catalogue.
 
-| Cases                           | Covered by                                                                                        |
-| ------------------------------- | ------------------------------------------------------------------------------------------------- |
-| PT-AUTHZ, PT-BOLA, PT-BFLA      | the RLS and RPC matrix tests                                                                      |
-| PT-RT                           | `tools/realtime/user-topic.int.test.ts`                                                           |
-| PT-LIVE-01 to 04, 06            | database and Realtime tests, `native-guard`, the location lint rule (`packages/config/eslint.js`) |
-| PT-CONF                         | database configuration check, Splinter                                                            |
-| PT-SC (part)                    | dependency audit and secret scan in CI; no SBOM                                                   |
-| PT-EDGE-01 (configuration only) | `tools/checks/caddyfile.test.ts`; not run against a server                                        |
+| Cases                                     | Covered by                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| PT-AUTHZ                                  | the RLS and RPC matrix tests                                                                      |
+| PT-AUTH, SESS, BOLA, BOPLA, BFLA, RT, VIS | per case, with what stays partial or not built: `security/pt-coverage.yaml`                       |
+| PT-WAF (part), PT-LOG-01 (WAF logs only)  | `tools/waf/lane.int.test.ts`, local, stand-in API                                                 |
+| PT-LIVE-01 to 04, 06                      | database and Realtime tests, `native-guard`, the location lint rule (`packages/config/eslint.js`) |
+| PT-CONF                                   | database configuration check, Splinter                                                            |
+| PT-SC (part)                              | dependency audit and secret scan in CI; no SBOM                                                   |
+| PT-EDGE-01 (configuration only)           | `tools/checks/caddyfile.test.ts`; not run against a server                                        |
 
-Not covered by any run: PT-LOG-01, PT-MOB, PT-NET, PT-WAF, PT-XSS as a test pass, PT-DL on a device.
+Not covered: PT-LOG-01 over the whole stack, PT-MOB, PT-NET, PT-WAF against the real stack, PT-XSS as a test pass, PT-DL on a device.

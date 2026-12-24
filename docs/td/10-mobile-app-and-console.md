@@ -38,6 +38,7 @@ The boot state machine (`features/boot/boot-machine.ts`) chooses signed out, unr
 - There is no saved data cache: screens show what they loaded while open.
 - The app knows when the server cannot be reached: a request got no answer, and a health check 3 s later got none either (`lib/connection.ts`, `connection.test.ts`, `connection-session.test.ts`). While it is offline, a strip (`features/connection/OfflineNotice.tsx`, `offline-screens.test.tsx`) shows on Home, Trips, Requests, Chats, a chat and Profile, with the time of the last answer from the server where the screen has loaded data. Not built yet: the strip on the trip screens and the inbox, reading a screen again when the network returns, and disabling server actions while offline (step B47).
 - A chat message that could not be sent waits and is retried with the same id while the screen is open. It is lost if the screen closes.
+- On the trip day, the arrival taps (Arrived, I've arrived, Absent, Driver didn't come) that get no answer wait in memory and are sent when the network is back, retried every 10 s (`features/trip/tap-queue.ts`, `useTripDayActions.test.tsx`). The queue is not kept when the app closes.
 - Publishing, requests, accepts, cancellations, reports and blocks are never queued.
 - The durable offline trip card and queue belong to extra X7 (not built).
 
@@ -65,7 +66,7 @@ Design 05 §16 sets the targets, measured on release builds. **No device measure
 
 CI builds the Android bundle (`pnpm mobile:bundle` in `.github/workflows/pr-checks.yml`); `tools/checks/bundle-budget.ts` then compares its size with the baseline (`docs/perf/baseline.md`).
 
-Tests: component tests with React Native Testing Library, and Maestro flows in `e2e/maestro/` run by `pnpm e2e:android` on a phone or emulator. No workflow runs the Android flows; the iOS lane is wired for one flow (`e2e/maestro/ios-about.yaml`), with no recorded result.
+Tests: component tests with React Native Testing Library, and Maestro flows in `e2e/maestro/` run by `pnpm e2e:android` on a phone or emulator. The workflow `android-e2e.yml` runs them on an emulator against a local stack, started by hand or called by another workflow, without map tiles or a routing graph; no passing run is recorded. The iOS lane is wired for one flow (`e2e/maestro/ios-about.yaml`), with no recorded result.
 
 ## Console
 
@@ -85,6 +86,6 @@ A static single-page app (`apps/console/`): React, Vite, react-router, TanStack 
 
 `/login`, `/auth/callback`, `/no-access` and `/mfa` sit outside the shell ([chapter 07](07-identity-and-access.md#console-sign-in)).
 
-Not built yet: sign-out and the test-mode banner in the shell (step B19); the gates tab and map preview of a campus, and the places page (step B44: the `admin_*` calls for places exist). See [chapter 07](07-identity-and-access.md).
+The shell pages are behind a route guard, with Sign out in the top bar and session timers ([chapter 07](07-identity-and-access.md#console-sign-in)). Not built yet: the test-mode banner in the shell; the gates tab and map preview of a campus, and the places page (step B44: the `admin_*` calls for places exist). See [chapter 07](07-identity-and-access.md).
 
 Tests: Vitest component tests, and Playwright with axe against a fake staff API (`apps/console/e2e/`), run in CI.

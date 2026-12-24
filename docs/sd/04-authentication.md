@@ -59,7 +59,7 @@ Tests: `supabase/tests/hooks/`, `tools/keycloak/hooks.int.test.ts`. The allow-li
 3. The callback is read for `code` or `error` only (`packages/schemas/src/auth-callback.ts`); a wrong verifier is refused.
 4. A refused account gets one generic message with no reason.
 
-Redirect addresses are exact values with a different scheme per build. Claimed HTTPS links on a USJ domain are a production step that is not built. The console uses the same PKCE flow (`apps/console/src/auth/AuthProvider.tsx`), with a `/login` page and an `/auth/callback` page that takes the code out of the address bar, exchanges it once and clears the verifiers whatever happens (tests beside the pages in `apps/console/src/pages/`). `/no-access` and the second-factor page `/mfa` are built (component tests only, step B19).
+Redirect addresses are exact values with a different scheme per build. Claimed HTTPS links on a USJ domain are a production step that is not built. The console uses the same PKCE flow (`apps/console/src/auth/AuthProvider.tsx`), with a `/login` page and an `/auth/callback` page that takes the code out of the address bar, exchanges it once and clears the verifiers whatever happens (tests beside the pages in `apps/console/src/pages/`). `/no-access` and the second-factor page `/mfa` are built, and the other pages open only to a started staff session (`apps/console/src/auth/RequireStaff.tsx`); the top bar’s Sign out ends the tab’s session and then opens the provider’s end-session address when one is configured (`components/SignOut.test.tsx`). These are component and stand-in browser tests (step B19); no sign-in against a running stack is recorded.
 
 ## Tokens on the device
 
@@ -79,9 +79,9 @@ These are proven by unit tests. No inspection of a real device is recorded.
 | Refresh token          | Local stack: rotated, 10-second reuse window (`supabase/config.toml`). Staging files set neither value, so the Auth service's defaults apply (not verified)             |
 | Absolute session       | 30 days: the token hook, plus the Auth time-box on the deployed stack                                                                                                   |
 | Staff calls            | A sign-in in that session within 8 hours, checked by the server (`private.require_staff`)                                                                               |
-| Console idle timeout   | **Not built** (designed: 15 minutes)                                                                                                                                    |
+| Console time-outs      | Sign-out after 15 minutes without a click or key (warning at 13) and 8 hours after the staff session starts (`SessionTimers.tsx`, component tests)                      |
 | Sign out               | Ends the session on this phone, stops position sharing, unregisters the push token and asks the server to end that session, on a best-effort basis (`sign-out-here.ts`) |
-| Sign out everywhere    | **Not built**                                                                                                                                                           |
+| Sign out everywhere    | **Not built**, by decision (decisions log, 24 Dec 2026). The Auth service’s global sign-out is exercised by `tools/pentest/sess/pt-sess.int.test.ts`                    |
 | End on suspension, ban | **Not built**: the account is refused by the functions, but its sessions are not ended                                                                                  |
 
 **Shared phones.** On the test server, Sign out also opens Keycloak's logout page after the phone has signed out, and the person confirms it there (B47; tested, not yet seen on a device). With no network, or if the page is left without confirming, and with Microsoft Entra, the provider's session stays in the phone's browser. Sign out should not be relied on to protect a shared phone.
@@ -107,4 +107,4 @@ When USJ disables an account, the identity provider refuses the next sign-in; th
 | E-mail changed                       | Account keyed on tenant and object id                              |
 | New app registration in production   | Would lock members out: keep the client id, rotate only the secret |
 
-TODO(docs): console timeouts, B19; MFA tried against a running stack; a real Entra sign-in once STI registers the app.
+TODO(docs): MFA tried against a running stack; a real Entra sign-in once STI registers the app.

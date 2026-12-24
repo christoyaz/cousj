@@ -30,7 +30,7 @@ While sharing, the driver's phone asks the `eta-live` function every 60 s or 500
 
 ## Arrival detection and evidence
 
-For trips to a campus, the driver's phone looks for arrival in the fixes it already reads while sharing: a 300 m circle round the campus point, with a 60 s stop or continued movement (`features/live/arrival-detector.ts`). No operating-system geofence is used. The driver can always tap « Arrivé »; an early detection asks the driver to confirm. Campus outlines and offline queueing are not built.
+For trips to a campus, the driver's phone looks for arrival in the fixes it already reads while sharing: a 300 m circle round the campus point, with a 60 s stop or continued movement (`features/live/arrival-detector.ts`). No operating-system geofence is used. The driver can always tap « Arrivé »; an early detection asks the driver to confirm. Campus outlines are not built. Arrival and absence taps made without network wait in memory and are sent when it is back (`features/trip/tap-queue.ts`, `__tests__/useTripDayActions.test.tsx`; not tried on a phone). A queue that survives closing the app is not built (extra 7).
 
 Only the event is sent, never the position. A database check accepts only these evidence keys (08 §12.3): distance and accuracy buckets, dwell seconds, mocked-position, jump and live-sharing flags, app version. A coordinate cannot be stored there.
 

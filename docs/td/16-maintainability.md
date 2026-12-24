@@ -74,7 +74,7 @@ A generated notification catalogue (design 09 §9.3) is not built yet.
 2. Write the pgTAP test and see it fail.
 3. Add `supabase/migrations/<YYYYMMDDHHMMSS>_<step>_<slug>.sql`. Migrations are forward-only, expand then contract, and never edited after merge.
 4. Add each new column to `docs/data-inventory.yaml`.
-5. Run `pnpm db:reset`, `pnpm db:test`, `pnpm db:types`, `node tools/docs/erd.ts`.
+5. Run `pnpm db:reset`, `pnpm db:test`, `pnpm db:types`, `node tools/docs/erd.ts`, `pnpm docs:gen` (the generated RPC catalogue and data inventory).
 6. `pnpm db:ready` renames the file after the newest version on main and lists what to regenerate.
 
 A function is `SECURITY DEFINER` with `set search_path = ''`, schema-qualified names, a caller check, and explicit grants.

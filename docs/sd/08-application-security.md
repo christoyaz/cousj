@@ -51,7 +51,7 @@ TODO(docs): the SQL-injection test results (B99).
 
 ## Authentication of the Edge Functions
 
-The gateway's token check is off for the functions (ADR 0017), so each checks its caller: member functions pass the member's token to PostgREST, which verifies it, before acting; scheduled functions require an HMAC-signed header (`_shared/internal-auth.ts`); `ops-health` requires a token.
+The gateway's token check is off for the functions (ADR 0017), so each checks its caller: member functions pass the member's token to PostgREST, which verifies it, before acting; `search-trips` holds no service key and searches with the member’s own token (`supabase/functions/search-trips/`, tests beside it); scheduled functions require an HMAC-signed header (`_shared/internal-auth.ts`); `ops-health` requires a token.
 
 ## Rate limits
 
