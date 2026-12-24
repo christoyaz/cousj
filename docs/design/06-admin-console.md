@@ -185,6 +185,7 @@ packages/api-client/          # typed wrappers; admin.* lives in src/admin/
    - `mfa.required` and `aal` = `aal1` → `/mfa` (enrol if `enrolled` is false, else challenge).
    - otherwise → `admin.sessionStart()` (audit `console.session_start`) → `/`. There is no deep-link restore after sign-in in v1: the IdP redirect is a full page load, and keeping the target would need storage or a URL parameter.
 6. Any RPC error `mfa_required` later (for example after a factor was removed) → `/mfa`.
+   - As built (B20): while a dialog shows `mfa_required` or `reauth_required`, the console stays on it (no redirect, the page keeps its rows) so the typed reason is not lost. The server still refuses every call, and the idle and 8-hour timers (§4.4) still apply.
 
 ### 4.3 Token storage (R-5)
 ```ts
