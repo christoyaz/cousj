@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar } from '../../../ui';
+import { OfflineNotice } from '../../connection/OfflineNotice';
 import { ListPageFrame } from '../components/ListPageFrame';
 import { useBlockedMembers, type UnblockOutcome } from '../useBlockedMembers';
 import { BlockedMembersScreen } from './BlockedMembersScreen';
@@ -47,6 +48,7 @@ export function BlockedMembersRoute() {
   return (
     <ListPageFrame title={t('profile.row.blocked')} onBack={goBack} testID="profile-blocked">
       <View style={{ flex: 1 }}>
+        <OfflineNotice loaded={blocked.state.status === 'ready'} />
         <BlockedMembersScreen
           state={blocked.state}
           unblockingIds={blocked.unblockingIds}
