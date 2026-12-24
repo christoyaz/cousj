@@ -4,7 +4,7 @@
 // with no result the EmptyState line naming the window and the campus; a failed search the ErrorState; and
 // Post my request in the bar in every state. Fed by props; the people, campus and times are fictitious.
 import BottomSheet from '@gorhom/bottom-sheet';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
 import { renderWithI18n } from '../../../test/render';
@@ -333,4 +333,12 @@ describe('SearchResultsScreen, the three heights (05 §4.9, S0-66, S0-94; M23)',
       (StyleSheet.flatten(strip.props.style as object) as { height: number }).height,
     ).toBeGreaterThan(0);
   });
+});
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await show();
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Rides, (half|full) height$/));
 });

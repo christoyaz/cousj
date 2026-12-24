@@ -1,7 +1,7 @@
 // M36 Trip day, the driver's view (B38 part 1c): the route reads get_trip and shows the next stop at the peek,
 // the other stops at half and the ActionBar below; every tap sends one fresh event id. The Supabase client is a fake.
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
-import { BackHandler, Dimensions } from 'react-native';
+import { AccessibilityInfo, BackHandler, Dimensions } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { TripDayRoute } from '../screens/TripDayRoute';
@@ -1544,4 +1544,13 @@ describe('TripDayRoute: interrupting a running trip (03 TR-7; B38 leftovers)', (
     expect(calls('interrupt_trip')[0]?.args).toMatchObject({ p_trip_id: TRIP, p_reason: 'other' });
     await waitFor(() => expect(calls('get_trip').length).toBeGreaterThan(1));
   });
+});
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await renderWithI18n(<TripDayRoute />);
+  expect(await screen.findByText('Jdeideh bridge')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Trip day, (half|full) height$/));
 });

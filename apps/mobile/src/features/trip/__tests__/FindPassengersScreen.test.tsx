@@ -4,7 +4,7 @@
 import type { DriverTrip, PassengerPin } from '@cousj/api-client';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
-import { Pressable } from 'react-native';
+import { AccessibilityInfo, Pressable } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import {
   FindPassengersScreen,
@@ -361,4 +361,12 @@ describe('M28 without matches', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
+});
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await renderWithI18n(<FindPassengersScreen {...props(ready([MAYA, ELIE, NOUR]))} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Passengers, (half|full) height$/));
 });
