@@ -8,15 +8,15 @@ This chapter covers what a member can do about another member, what staff can do
 
 ## Status in brief
 
-| Area                                                 | State on `main`                                                                                                                                                                                                       |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Report, block, charter, chat term filter             | Built (database and app)                                                                                                                                                                                              |
-| Staff report queue, triage, warn, suspend, ban, lift | Built (database and console pages). The console has sign-in, callback and no-access pages; the MFA page is **not built** (B19), so with the second factor required staff cannot yet use a deployed console end to end |
-| Contests (no-show and late-arrival marks)            | Built                                                                                                                                                                                                                 |
-| Ratings (X4)                                         | **Not built**                                                                                                                                                                                                         |
-| Urgence screen (X5)                                  | **Not built**; `features.urgence` is off                                                                                                                                                                              |
-| Escalation to USJ's harassment procedure             | **Not built** and not written; an in-console "escalate" only moves a report to administrators                                                                                                                         |
-| Retention of reports, sanctions and chats            | **Not built** (B43)                                                                                                                                                                                                   |
+| Area                                                 | State on `main`                                                                                                                                                                                                      |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Report, block, charter, chat term filter             | Built (database and app)                                                                                                                                                                                             |
+| Staff report queue, triage, warn, suspend, ban, lift | Built (database and console pages). The console has sign-in, callback, no-access and MFA pages (component tests); a sign-in from a browser was run on a local stack only, not in CI (B19, `apps/console/e2e-stack/`) |
+| Contests (no-show and late-arrival marks)            | Built                                                                                                                                                                                                                |
+| Ratings (X4)                                         | **Not built**                                                                                                                                                                                                        |
+| Urgence screen (X5)                                  | **Not built**; `features.urgence` is off                                                                                                                                                                             |
+| Escalation to USJ's harassment procedure             | **Not built** and not written; an in-console "escalate" only moves a report to administrators                                                                                                                        |
+| Retention of reports, sanctions and chats            | Chats: built (30 days after the trip unless held). Reports and sanctions: **not built** (B43)                                                                                                                        |
 
 None of this has a device or staging run recorded here; the proofs are database, component and console tests.
 
@@ -48,14 +48,15 @@ None of this has a device or staging run recorded here; the proofs are database,
 
 **Limits of the ban, as built:**
 
-- The account status is refused by the database functions, but the member's sessions are not revoked; the access token runs to its expiry (3600 s). Revocation is not built (08 §5.9).
-- A keyed hash of the banned identity is stored (`private.banned_subjects`; key in Supabase Vault; no key, no ban). The sign-up hook does **not yet** check it (rule B8, not built).
-- Staff have no function to remove a message or a photo, or to read a conversation beyond a report's snapshot.
+- The account status is refused by the database functions, and a suspension or a ban ends the member's sessions (an access token already issued lives up to an hour, 3600 s; 08 §5.8).
+- A keyed hash of the banned identity is stored (`private.banned_subjects`; key in Supabase Vault; no key, no ban). The sign-up hook refuses that identity a new account, and the token hook checks again before first provisioning (rule B8; `supabase/tests/hooks/`, `tools/keycloak/hooks.int.test.ts`).
+- Staff can read the conversation attached to a report (`admin_get_report_conversation`: the newest 500 messages, with a reason, at most 20 calls an hour, never by a party to the report, audited as `report.conversation_view`) and remove one member message of it (`admin_remove_message`: the report must be in review, or escalated for an administrator; only an administrator when the reported member or the author is staff; with a reason, audited). A removed message is hidden from both members in the app; its text stays in its author's own data export, and readable by staff, until the conversation is deleted (`supabase/migrations/20261222630000_b40_report_conversation.sql`; `81-report-conversation.test.sql`). The console's report page calls both (`apps/console/src/pages/reports/ReportConversation.tsx`). There is no function to remove a photo.
 - Appeals go to `support.contact_email`, which is **empty by default** and must be set before real use.
 
 ## Contests and marks
 
 - A marked member can contest a no-show mark, and a driver a late-arrival mark, within `contest.window` (24 h), once per mark, with a reason from a fixed list and a note of at most 500 characters (`open_contest`). There is no separate weekly limit on contests, which 08 §14 plans.
+- The member who opened a contest can withdraw it from the trip's wrap-up while it is open (`withdraw_contest`; `features/trip/useWithdrawContest.ts`, `WrapUpWithdraw.test.tsx`).
 - Evidence is server-side: timestamps and coarse distance and accuracy buckets. No coordinate is stored in an arrival event (a database check refuses one).
 - A moderator or administrator who is not a party decides, with a reason, audited as `dispute.resolve`; the parties are told. No money is involved.
 - A contest on a booking holds that booking's conversation; the hold ends with the contest unless a report also names it.

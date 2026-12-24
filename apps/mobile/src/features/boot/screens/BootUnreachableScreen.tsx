@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import logo from '../../../../assets/brand/splash-usj.png';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppText } from '../../../ui';
+import { AppButton, AppText, useAnnounce } from '../../../ui';
 
 const LOGO_WIDTH = 160; // S0-82: "USJ's full logo in the middle (160)"
 // Both sides are set, as on M10: Image puts the picture's own size under the style otherwise.
@@ -29,6 +29,8 @@ export function BootUnreachableScreen({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
+  const message = t('boot.unreachable.message');
+  useAnnounce(message, { interrupt: true });
   return (
     <ScrollView
       testID="boot.unreachable"
@@ -59,10 +61,10 @@ export function BootUnreachableScreen({
         />
         <AppText
           role="body"
-          accessibilityLiveRegion="polite"
+          accessibilityLiveRegion="assertive"
           style={{ color: theme.colors.onSurface, textAlign: 'center' }}
         >
-          {t('boot.unreachable.message')}
+          {message}
         </AppText>
         <View style={{ alignSelf: 'stretch' }}>
           <AppButton

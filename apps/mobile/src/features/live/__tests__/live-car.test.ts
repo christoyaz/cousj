@@ -6,6 +6,8 @@ import type { LivePos } from '@cousj/schemas';
 import {
   ENDED_AFTER_MS,
   INITIAL_LIVE_CAR,
+  LIMIT_SLACK_MS,
+  POLL_ACTIVE_MS,
   NOT_SHARED_AFTER_MS,
   STALE_AFTER_MS,
   acquireLiveCar,
@@ -38,6 +40,7 @@ const STARTING: LivePos = {
 const ACTIVE = { status: 'active' } as const;
 const NONE = { status: 'none' } as const;
 const T0 = 1_000_000;
+const LATER = new Date(T0 + 7_200_000).toISOString();
 
 describe('liveCarView', () => {
   it('shows "live" and no car before anything is known', () => {
@@ -76,9 +79,18 @@ describe('liveCarView', () => {
     });
   });
 
-  it('never says "last position" before any position arrived, however long the session is silent', () => {
+  // 04 §5.7: no message for 45 s is stale, also when none ever came (the coordinator's decision of 24 Dec 2026: the design wins)
+  it('reads stale after 45 s without a position, also when none ever arrived', () => {
     const state = withSession(INITIAL_LIVE_CAR, ACTIVE, T0);
-    expect(liveCarView(state, T0 + 600_000).line).toEqual({ kind: 'live' });
+    expect(liveCarView(state, T0 + 44_999).line).toEqual({ kind: 'live' });
+    expect(liveCarView(state, T0 + 45_000).line).toEqual({ kind: 'stale', elapsedMs: 45_000 });
+    expect(liveCarView(state, T0 + 600_000).line).toEqual({ kind: 'stale', elapsedMs: 600_000 });
+    expect(liveCarView(state, T0 + 600_000).marker).toBeNull();
+  });
+
+  it('counts the silence from the first position once one came, not from the session', () => {
+    const state = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0 + 100_000);
+    expect(liveCarView(state, T0 + 120_000).line).toEqual({ kind: 'live' });
   });
 
   // the thresholds are the design's own numbers (04 §5.7: 45 s; a roster change's restart takes up to 15 s), pinned here
@@ -101,7 +113,9 @@ describe('liveCarView', () => {
   it('a session that comes back after a roster change cancels the end, with a fresh car to come', () => {
     const live = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0);
     const back = withSession(withSession(live, NONE, T0 + 5000), ACTIVE, T0 + 8000);
-    expect(liveCarView(back, T0 + 60_000)).toEqual({ marker: null, line: { kind: 'live' } });
+    expect(liveCarView(back, T0 + 20_000)).toEqual({ marker: null, line: { kind: 'live' } });
+    // no position for 45 s after it came back reads stale, as for any session (04 §5.7)
+    expect(liveCarView(back, T0 + 60_000).line).toEqual({ kind: 'stale', elapsedMs: 52_000 });
     const moving = withPos(back, POS, T0 + 9000);
     expect(liveCarView(moving, T0 + 9500).marker).toEqual({ lat: 33.9, lng: 35.4, stale: false });
   });
@@ -123,6 +137,123 @@ describe('liveCarView', () => {
   it('keeps the car across a roster change (a new session read as active again)', () => {
     const live = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), POS, T0);
     expect(withSession(live, ACTIVE, T0 + 1000)).toBe(live);
+  });
+});
+
+describe('the time-limit end (05 M36: "Sharing ended (time limit)", read from the session\'s expires_at)', () => {
+  // The phone cannot read why a session ended (08 §8.2: a passenger reads it only while active, and live.ended is
+  // generic on purpose), so the line is inferred: the session was gone at or after the expires_at the phone last read.
+  const EXPIRES = T0 + 2 * 60 * 60 * 1000;
+  const withLimit = (at: string | number) =>
+    ({ status: 'active', expiresAt: new Date(at).toISOString() }) as const;
+  // `lastActive`: when this phone last read the session as still active (default: just before it was found gone)
+  const goneAt = (when: number, session = withLimit(EXPIRES), lastActive = when - 30_000) =>
+    withSession(withSession(INITIAL_LIVE_CAR, session, T0), NONE, when, lastActive);
+  const lineAfterWait = (state: LiveCarState) =>
+    liveCarView(state, (state.noneSince ?? 0) + ENDED_AFTER_MS).line;
+
+  it('reads "time limit" once a session that ran to its expires_at is gone', () => {
+    expect(lineAfterWait(goneAt(EXPIRES + 20_000))).toEqual({ kind: 'endedLimit' });
+  });
+
+  it('keeps "live" for the first seconds: a restart is no end, limit or not', () => {
+    const state = goneAt(EXPIRES + 20_000);
+    expect(liveCarView(state, (state.noneSince ?? 0) + ENDED_AFTER_MS - 1).line).toEqual({
+      kind: 'live',
+    });
+  });
+
+  it('reads the plain "Sharing ended" for a session that ended well before its expires_at (a block, an interrupt)', () => {
+    expect(lineAfterWait(goneAt(EXPIRES - 10 * 60_000))).toEqual({ kind: 'ended' });
+    expect(lineAfterWait(goneAt(T0 + 5_000))).toEqual({ kind: 'ended' });
+  });
+
+  it('allows a small slack for a phone clock a little behind the server', () => {
+    expect(lineAfterWait(goneAt(EXPIRES - LIMIT_SLACK_MS + 1))).toEqual({ kind: 'endedLimit' });
+    expect(lineAfterWait(goneAt(EXPIRES - LIMIT_SLACK_MS - 60_000))).toEqual({ kind: 'ended' });
+  });
+
+  it('pins the boundary: found gone exactly LIMIT_SLACK_MS before expires_at still reads "time limit"', () => {
+    expect(lineAfterWait(goneAt(EXPIRES - LIMIT_SLACK_MS))).toEqual({ kind: 'endedLimit' });
+  });
+
+  it('reads the plain line when the phone last saw the session active long before its expires_at', () => {
+    // the passenger blocked at minute 10, the phone asleep, the first empty read after the limit: no proof of a cap
+    const state = goneAt(EXPIRES + 10 * 60_000, withLimit(EXPIRES), T0 + 5 * 60_000);
+    expect(lineAfterWait(state)).toEqual({ kind: 'ended' });
+  });
+
+  it('reads "time limit" when the last active read was within a poll and the slack of expires_at', () => {
+    const state = goneAt(EXPIRES + 40_000, withLimit(EXPIRES), EXPIRES - POLL_ACTIVE_MS);
+    expect(lineAfterWait(state)).toEqual({ kind: 'endedLimit' });
+    const early = goneAt(
+      EXPIRES + 40_000,
+      withLimit(EXPIRES),
+      EXPIRES - POLL_ACTIVE_MS - LIMIT_SLACK_MS - 1,
+    );
+    expect(lineAfterWait(early)).toEqual({ kind: 'ended' });
+  });
+
+  it('reads the plain line when no expires_at was ever read', () => {
+    expect(lineAfterWait(goneAt(EXPIRES + 20_000, ACTIVE as never))).toEqual({ kind: 'ended' });
+  });
+
+  it('follows a restarted session: the new expires_at counts, not the old one', () => {
+    const first = withSession(INITIAL_LIVE_CAR, withLimit(T0 + 30 * 60_000), T0);
+    const restarted = withSession(first, withLimit(EXPIRES), T0 + 60_000);
+    expect(restarted).not.toBe(first);
+    // gone after the first session's expiry but long before the second's: an early end
+    const gone = withSession(restarted, NONE, T0 + 31 * 60_000);
+    expect(lineAfterWait(gone)).toEqual({ kind: 'ended' });
+  });
+
+  it('notes when the session was last read active, from the read that found it', () => {
+    expect(withSession(INITIAL_LIVE_CAR, withLimit(EXPIRES), T0).activeSeenMs).toBe(T0);
+  });
+
+  it('keeps the same object for a read of the same session', () => {
+    const live = withSession(INITIAL_LIVE_CAR, withLimit(EXPIRES), T0);
+    expect(withSession(live, withLimit(EXPIRES), T0 + 1000)).toBe(live);
+  });
+
+  it('keeps counting the silence from the first read when a restarted session shows up with no position', () => {
+    const first = withSession(INITIAL_LIVE_CAR, withLimit(EXPIRES), T0);
+    const restarted = withSession(first, withLimit(EXPIRES + 60_000), T0 + 30_000);
+    expect(liveCarView(restarted, T0 + STALE_AFTER_MS).line).toEqual({
+      kind: 'stale',
+      elapsedMs: STALE_AFTER_MS,
+    });
+  });
+
+  it('never reads "time limit" for a trip that has no session ever seen', () => {
+    const none = withSession(INITIAL_LIVE_CAR, NONE, T0);
+    expect(liveCarView(none, T0 + NOT_SHARED_AFTER_MS).line).toEqual({ kind: 'notShared' });
+  });
+});
+
+describe('the live arrival times (04 §5.6.1)', () => {
+  const eta = { stops: [{ seq: 1, s: 120 }], campus_s: 900, src: 'pace' as const };
+  const seen = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), { ...POS, eta }, T0);
+  const times = { stops: [{ seq: 1, at: T0 + 120_000 }], campusAt: T0 + 900_000 };
+
+  it('counts each time from when the position arrived, also while the car is still masked', () => {
+    expect(liveCarView(seen, T0 + 5000).eta).toEqual(times);
+    const masked = withPos(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), { ...STARTING, eta }, T0);
+    expect(liveCarView(masked, T0).eta).toEqual(times);
+  });
+
+  it('keeps the last times over a position without any, and over the gap of a restart', () => {
+    const empty = { ...POS, eta: { stops: [], src: 'model' as const } };
+    expect(liveCarView(withPos(seen, empty, T0 + 5000), T0 + 5000).eta).toEqual(times);
+    expect(liveCarView(withSession(seen, NONE, T0 + 5000), T0 + 6000).eta).toEqual(times);
+  });
+
+  it('has none before a position, and none once sharing ended', () => {
+    expect(liveCarView(withSession(INITIAL_LIVE_CAR, ACTIVE, T0), T0).eta).toBeUndefined();
+    const gone = withSession(seen, NONE, T0 + 5000);
+    expect(liveCarView(gone, T0 + 3_600_000).eta).toBeUndefined();
+    const again = withSession(gone, ACTIVE, T0 + 3_600_000);
+    expect(liveCarView(again, T0 + 3_600_000).eta).toBeUndefined();
   });
 });
 
@@ -191,12 +322,27 @@ describe('the shared watcher', () => {
     const handle = acquireLiveCar('trip-1');
     const seen: LiveCarState[] = [];
     handle.subscribe((s) => seen.push(s));
-    made[0]?.handlers.onSession({ status: 'active', sessionId: 's' });
+    made[0]?.handlers.onSession({ status: 'active', sessionId: 's', expiresAt: LATER });
     clock = T0 + 7000;
     made[0]?.handlers.onPos(POS);
     expect(seen).toHaveLength(2);
     expect(handle.state().car).toEqual({ lat: 33.9, lng: 35.4, at: T0 + 7000 });
     expect(handle.state().session).toBe('active');
+    handle.release();
+  });
+
+  it('keeps the expires_at the watcher read, so a session gone after it reads "time limit"', () => {
+    const handle = acquireLiveCar('trip-1');
+    const expiresAt = new Date(T0 + 3_600_000).toISOString();
+    made[0]?.handlers.onSession({ status: 'active', sessionId: 's', expiresAt });
+    // the minute read keeps finding it active up to the limit
+    clock = T0 + 3_560_000;
+    made[0]?.handlers.onSession({ status: 'active', sessionId: 's', expiresAt });
+    clock = T0 + 3_605_000;
+    made[0]?.handlers.onSession({ status: 'none' });
+    expect(liveCarView(handle.state(), clock + ENDED_AFTER_MS).line).toEqual({
+      kind: 'endedLimit',
+    });
     handle.release();
   });
 
@@ -212,7 +358,7 @@ describe('the shared watcher', () => {
 
   it('reads a lost session again fast, from the time it was lost, however long the watcher ran', () => {
     const handle = acquireLiveCar('trip-1');
-    made[0]?.handlers.onSession({ status: 'active', sessionId: 's' });
+    made[0]?.handlers.onSession({ status: 'active', sessionId: 's', expiresAt: LATER });
     // five minutes of a live session
     clock = T0 + 300_000;
     jest.advanceTimersByTime(300_000);
@@ -247,7 +393,7 @@ describe('the shared watcher', () => {
 
   it('reads only once a minute while a session shows, and stops for good on release', () => {
     const handle = acquireLiveCar('trip-1');
-    made[0]?.handlers.onSession({ status: 'active', sessionId: 's' });
+    made[0]?.handlers.onSession({ status: 'active', sessionId: 's', expiresAt: LATER });
     jest.advanceTimersByTime(59_999);
     expect(made[0]?.refresh).not.toHaveBeenCalled();
     clock += 60_000;
