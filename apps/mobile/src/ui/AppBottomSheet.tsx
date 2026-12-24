@@ -58,7 +58,7 @@ const FIRST_BAR = 104;
 const FIRST_PEEK = 56;
 
 export interface SnapInput {
-  /** The window's height. */
+  /** The window's height, less the ribbon's head. */
   screen: number;
   /** The status bar's height (the safe area's top inset). */
   insetTop: number;
