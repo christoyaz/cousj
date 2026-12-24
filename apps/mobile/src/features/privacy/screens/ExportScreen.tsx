@@ -9,9 +9,11 @@ import type { ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useConnection } from '../../../lib/connection';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppProgress, AppText, ErrorState, Skeleton, useAnnounce } from '../../../ui';
+import { OfflineNotice } from '../../connection/OfflineNotice';
 import { PrivacyBar } from '../components/PrivacyBar';
 
 export type ExportState =
@@ -49,6 +51,7 @@ export function ExportScreen({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
+  const { offline } = useConnection();
   const title = t('privacy.export.title');
   const when = (iso: string) => {
     const at = new Date(iso);
@@ -150,13 +153,14 @@ export function ExportScreen({
             label={t('privacy.export.save')}
             icon="export"
             loading={opening}
+            disabled={offline}
             onPress={onSave}
             testID="privacy-export-save"
           />
         ) : (
           <AppButton
             label={t('privacy.export.request')}
-            disabled={waiting}
+            disabled={waiting || offline}
             onPress={onRequest}
             testID="privacy-export-request"
           />
@@ -190,6 +194,7 @@ export function ExportScreen({
   return (
     <View testID="privacy-export" style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <PrivacyBar title={title} onBack={onBack} testID="privacy-export-bar" />
+      <OfflineNotice loaded={state.status === 'ready'} />
       {body}
     </View>
   );

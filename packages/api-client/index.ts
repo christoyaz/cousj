@@ -259,11 +259,14 @@ export {
 } from './src/my-passenger-requests.ts';
 export type { PinQuotePlace } from '@cousj/schemas';
 export {
+  quoteEdit,
   quoteInsert,
   quoteInvite,
   quoteInviteForRequest,
   quotePin,
   quotePublish,
+  type EditQuote,
+  type EditQuoteInput,
   type InsertQuote,
   type InviteQuote,
   type InviteQuoteInput,
