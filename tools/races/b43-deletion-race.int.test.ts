@@ -22,7 +22,10 @@ class Session {
   private err = '';
   private waiting: ((text: string) => void) | null = null;
 
-  constructor(readonly name: string) {
+  readonly name: string;
+
+  constructor(name: string) {
+    this.name = name;
     this.proc = spawn('docker', [
       'exec',
       '-i',
