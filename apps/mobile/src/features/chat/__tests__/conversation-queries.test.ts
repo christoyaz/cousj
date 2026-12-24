@@ -518,4 +518,12 @@ describe('useConversation while the app is away (05 §8)', () => {
     await go('active');
     expect(mockList.calls).toHaveLength(reads + 1);
   });
+
+  it('reads again after a first read the app came back during', async () => {
+    await renderHook(() => useConversation(ID, true));
+    await go('background');
+    await go('active');
+    await answer(mockList.calls[0], page([msg(1)]));
+    expect(mockList.calls).toHaveLength(2);
+  });
 });
