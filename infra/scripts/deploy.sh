@@ -832,6 +832,29 @@ if ! realtime_schema_ready; then
   log 'Realtime made its tables'
 fi
 
+# The same for Storage: b43_data_export_request inserts into storage.buckets, which only the Storage service's own
+# migrations make, and it starts with the rest of the stack in step 5. On a fresh database it is started first, and
+# the script waits for the columns that migration writes. Where they exist (every later deploy), nothing changes.
+storage_wait="${COUSJ_STORAGE_WAIT_SECONDS:-300}"
+[[ "$storage_wait" =~ ^[0-9]{1,5}$ ]] || die 'COUSJ_STORAGE_WAIT_SECONDS must be a number of seconds'
+storage_schema_ready() {
+  local answer
+  answer="$(psql_as supabase_admin -At -c "select count(*) = 5 from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' and column_name in ('id', 'name', 'public', 'file_size_limit', 'allowed_mime_types')")" ||
+    die 'could not read the Storage tables from the database (psql failed: the log above says why)'
+  [[ "$answer" == t ]]
+}
+if ! storage_schema_ready; then
+  log 'Storage has not made its tables yet (a fresh database): starting it before the migrations'
+  compose "$release" up -d --wait storage || die 'Storage did not start'
+  storage_deadline=$((SECONDS + storage_wait))
+  until storage_schema_ready; do
+    ((SECONDS < storage_deadline)) ||
+      die "Storage did not create storage.buckets within ${storage_wait} s: read its log (docker logs supabase-storage)"
+    sleep 2
+  done
+  log 'Storage made its tables'
+fi
+
 # The migrations, in version order, each in its own transaction with its row in the CLI's own table, so
 # the Supabase CLI reads the same history (01 §5.4.5; ADR 0017 says why not `supabase db push` here).
 psql_as postgres <<'SQL'
