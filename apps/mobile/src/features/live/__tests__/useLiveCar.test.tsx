@@ -8,6 +8,7 @@ import { AppState } from 'react-native';
 import { setLiveCarDeps } from '../live-car';
 import { useLiveCar } from '../useLiveCar';
 
+const EXP = '2026-12-18T10:00:00.000Z';
 const POS: LivePos = {
   v: 2,
   seq: 1,
@@ -69,7 +70,7 @@ describe('useLiveCar', () => {
     const { result } = await renderHook(() => useLiveCar('trip-1', true, 'a'));
     expect(result.current).toEqual({ marker: null, line: { kind: 'live' } });
     await act(() => {
-      handlers?.onSession({ status: 'active', sessionId: 's' });
+      handlers?.onSession({ status: 'active', sessionId: 's', expiresAt: EXP });
       handlers?.onPos(POS);
     });
     expect(result.current).toEqual({
@@ -81,7 +82,7 @@ describe('useLiveCar', () => {
   it('counts the silence up on its own clock, from the time the position arrived', async () => {
     const { result } = await renderHook(() => useLiveCar('trip-1', true, 'a'));
     await act(() => {
-      handlers?.onSession({ status: 'active', sessionId: 's' });
+      handlers?.onSession({ status: 'active', sessionId: 's', expiresAt: EXP });
       handlers?.onPos(POS);
     });
     await act(() => {
@@ -118,7 +119,7 @@ describe('useLiveCar', () => {
   it('takes the clock again when the app comes back, so an old car never draws fresh', async () => {
     const { result } = await renderHook(() => useLiveCar('trip-1', true, 'a'));
     await act(() => {
-      handlers?.onSession({ status: 'active', sessionId: 's' });
+      handlers?.onSession({ status: 'active', sessionId: 's', expiresAt: EXP });
       handlers?.onPos(POS);
     });
     // the phone slept for ten minutes: the 5 s clock did not tick
@@ -136,7 +137,7 @@ describe('useLiveCar', () => {
       { initialProps: { on: true } },
     );
     await act(() => {
-      handlers?.onSession({ status: 'active', sessionId: 's' });
+      handlers?.onSession({ status: 'active', sessionId: 's', expiresAt: EXP });
       handlers?.onPos(POS);
     });
     await rerender({ on: false });
