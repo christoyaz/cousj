@@ -2562,6 +2562,8 @@ private:
     - private.job_moderation_expiry(timestamp with time zone) # 03 §6 moderation-expiry
     - private.sanction_involved(uuid, uuid, timestamp with time zone) # 06 §5.3: a report filed or a trip shared with the target
     - private.sanction_notify(text, uuid, jsonb, text) # a notice sent as the system's own (no acting member)
+    - private.trip_notice_ctx(text, jsonb) # B36: private.emit's fill of a trip notice's ctx (campus, departure, driver)
+    - private.scrub_driver_name() # B36: trigger, a deleted driver's name leaves other members' notices
     - private.is_dispute_party(uuid, uuid, uuid, uuid) # audit L2, 06 R-11: the contester, the other side, the driver or a passenger of the trip
     - private.report_context(uuid, uuid)
     - private.report_conversation_member(uuid, uuid)
