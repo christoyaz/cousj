@@ -6,7 +6,7 @@ A field in a bottom sheet on iPhone (B06, a reading of the app for iOS-only faul
 
 ### Fixed
 
-- B06: on iPhone, a bottom sheet now rises above the keyboard when a field in it is focused (the seat request and ride request notes, a report, a contest and the pickup code).
+- B06: on iPhone, a bottom sheet now rises above the keyboard when a field in it is focused (the seat request and ride request notes, a report, a contest, the pickup code, the driver's cancel reason and the interrupt note).
 
 ## AI-USAGE
 
