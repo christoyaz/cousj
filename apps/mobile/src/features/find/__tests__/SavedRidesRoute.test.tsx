@@ -121,9 +121,15 @@ describe('SavedRidesRoute (M69)', () => {
     );
     await open();
     expect(screen.getByLabelText('From CST Mar Roukoz, between 17:00 and 18:30')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: 'Delete saved ride: From CST Mar Roukoz, between 17:00 and 18:30, To Gemmayzeh · Mondays',
+      }),
+    ).toBeOnTheScreen();
   });
 
   it('a second press while a delete runs sends nothing', async () => {
+    jest.useFakeTimers();
     mockDelete.mockReturnValue(new Promise(() => {}));
     await open();
     const button = screen.getByRole('button', { name: /by 07:55, From/u });
@@ -131,6 +137,7 @@ describe('SavedRidesRoute (M69)', () => {
     expect(button).toBeDisabled();
     await fireEvent.press(button);
     expect(mockDelete).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
   });
 
   it('a read and a delete that hear nothing for 10 s are given up', async () => {
