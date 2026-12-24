@@ -300,7 +300,7 @@ describe('useTripDayActions', () => {
       });
       await waitFor(() =>
         expect(result.current.notice).toEqual(
-          expect.objectContaining({ key: 'errors.invalid_state' }),
+          expect.objectContaining({ key: 'tripday.alreadyRecorded' }),
         ),
       );
       await act(() => {

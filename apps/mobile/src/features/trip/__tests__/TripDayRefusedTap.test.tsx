@@ -1,8 +1,7 @@
 // M36 Trip day, the driver's view (B38 part 1c): the route reads get_trip and shows the next stop at the peek,
 // the other stops at half and the ActionBar below; every tap sends one fresh event id. The Supabase client is a fake.
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
-import { BackHandler, Dimensions } from 'react-native';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { TripDayRoute } from '../screens/TripDayRoute';
 
@@ -17,7 +16,6 @@ let mockKeys = 0;
 let mockNow = new Date('2026-12-18T07:00:00+02:00');
 // A modal sheet that says it is closed only when the test lets its closing animation end.
 let mockHoldDismiss = false;
-let mockFinishDismiss: (() => void) | undefined;
 function MockBottomSheetModal({
   ref,
   children,
@@ -30,8 +28,7 @@ function MockBottomSheetModal({
   useImperativeHandle(ref, () => ({
     present: jest.fn(),
     dismiss: () => {
-      if (mockHoldDismiss) mockFinishDismiss = onDismiss;
-      else onDismiss?.();
+      if (!mockHoldDismiss) onDismiss?.();
     },
   }));
   return createElement(Fragment, null, children);
@@ -79,12 +76,10 @@ jest.mock('../../legal', () => ({
 }));
 jest.mock('../useNow', () => ({ useNow: () => mockNow }));
 // The live refresh joins trip:<id> (useTripTopic.test.tsx); here the test fires its callback.
-let mockTopicChanged: (() => void) | undefined;
 const mockTopicTrip = jest.fn<undefined, [string]>();
 jest.mock('../useTripTopic', () => ({
-  useTripTopic: (tripId: string, onChanged: () => void) => {
+  useTripTopic: (tripId: string) => {
     mockTopicTrip(tripId);
-    mockTopicChanged = onChanged;
   },
 }));
 const mockMapStops = jest.fn<undefined, [number]>();
@@ -108,7 +103,7 @@ jest.mock('../../../lib/supabase', () => ({
     }),
   }),
 }));
-let mockFocused = true;
+const mockFocused = true;
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useIsFocused: () => mockFocused,
@@ -217,7 +212,6 @@ function serve(answers: Record<string, () => Answer> = {}) {
 
 beforeEach(() => {
   mockCalls.length = 0;
-  mockTopicChanged = undefined;
   mockTopicTrip.mockClear();
   mockPush.mockClear();
   mockBack.mockClear();
@@ -228,7 +222,6 @@ beforeEach(() => {
   mockStop = undefined;
   mockNow = new Date('2026-12-18T07:00:00+02:00');
   mockHoldDismiss = false;
-  mockFinishDismiss = undefined;
   current = page();
   serve();
 });

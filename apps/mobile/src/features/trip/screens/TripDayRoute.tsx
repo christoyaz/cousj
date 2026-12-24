@@ -8,7 +8,7 @@
 // trip has arrived the wrap-up (M40) opens over it, for either (WrapUpHost).
 import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { ErrorState, Skeleton } from '../../../ui';
@@ -122,6 +122,14 @@ export function TripDayRoute() {
   useEffect(() => {
     if (notStarted && now !== openedAt.current) refetch();
   }, [notStarted, now, refetch]);
+  // Back from the background with the day still open: the clock, the driver or a cancel may have changed the trip
+  // while the phone was away and the topic's messages do not arrive then, so the day reads the trip again.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refetch();
+    });
+    return () => subscription.remove();
+  }, [refetch]);
   // The trip is over (arrived, completed, cancelled): sharing ends with it (04 §5.7), whichever screen started it.
   const overTrip =
     query.status === 'ready' &&

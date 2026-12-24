@@ -1398,6 +1398,7 @@
   "tripday.interrupt.keep": "Keep driving",
   "tripday.loading.screen": "the trip day",
   "tripday.navigate": "Navigate",
+  "tripday.alreadyRecorded": "This was already recorded.",
   "tripday.arrived": "Arrived",
   "tripday.noSeat": "Start trip opens once a passenger has a seat on this trip.",
   "tripday.campus.to": "{{campus}} · about {{time}}, promise {{promise}}",

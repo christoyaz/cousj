@@ -3,6 +3,7 @@
 // that still reads the trip as not started reads it again at every tick of the clock (05 M36).
 import type { DriverTrip, TripStop } from '@cousj/api-client';
 import { act } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { TripDayRoute } from '../screens/TripDayRoute';
 
@@ -39,6 +40,19 @@ jest.mock('../useTripDayActions', () => ({
   }),
 }));
 jest.mock('../useTripTopic', () => ({ useTripTopic: () => undefined }));
+jest.mock('../screens/PassengerDayScreen', () => ({ PassengerDayScreen: () => null }));
+jest.mock('../screens/WrapUpHost', () => ({
+  hasWrapUp: () => false,
+  opensWrapUp: () => false,
+  WrapUpHost: () => null,
+}));
+jest.mock('../usePassengerDayActions', () => ({ usePassengerDayActions: () => ({ busy: false }) }));
+jest.mock('../usePickupCode', () => ({ usePickupCode: () => null }));
+jest.mock('../trip-day-passenger', () => ({
+  passengerDay: () => ({ code: null, status: 'waiting' }),
+}));
+jest.mock('../../live/useLiveCar', () => ({ useLiveCar: () => null }));
+let mockRelation: 'driver' | 'passenger' = 'driver';
 const mockRefetch = jest.fn();
 let mockStatus: DriverTrip['status'] = 'boarding';
 jest.mock('../useTrip', () => {
@@ -66,8 +80,15 @@ const stop = (seq: number, kind: TripStop['kind'], label: string, etaAt: string)
   status: 'pending',
 });
 function mockTrip(): DriverTrip {
+  return Object.assign(driverTrip(), {
+    myBooking: { id: '00000000-0000-4000-8000-000000000001', status: 'confirmed' },
+  });
+}
+function driverTrip(): DriverTrip {
+  // the passenger's day reads the same fields
+  const relation = mockRelation as 'driver';
   return {
-    relation: 'driver',
+    relation,
     id: '6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f',
     status: mockStatus,
     isFull: false,
@@ -120,6 +141,7 @@ describe('the open trip day around the departure', () => {
     jest.useFakeTimers({ now: START });
     mockRefetch.mockClear();
     mockStatus = 'boarding';
+    mockRelation = 'driver';
   });
   afterEach(() => jest.useRealTimers());
 
@@ -151,5 +173,30 @@ describe('the open trip day around the departure', () => {
       await Promise.resolve();
     });
     expect(mockRefetch).not.toHaveBeenCalled();
+  });
+
+  it("reads again for the passenger's day too", async () => {
+    mockRelation = 'passenger';
+    await renderWithI18n(<TripDayRoute />);
+    await act(async () => {
+      jest.advanceTimersByTime(60_000);
+      await Promise.resolve();
+    });
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads again when the app comes back from the background', async () => {
+    let change: ((status: AppStateStatus) => void) | undefined;
+    const subscription = { remove: jest.fn() };
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+      change = listener;
+      return subscription;
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(mockRefetch).not.toHaveBeenCalled();
+    await act(() => change?.('background'));
+    expect(mockRefetch).not.toHaveBeenCalled();
+    await act(() => change?.('active'));
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 });
