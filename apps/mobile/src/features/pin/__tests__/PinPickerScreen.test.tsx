@@ -92,6 +92,15 @@ describe('the pin and the tip', () => {
     },
   );
 
+  it('warns, for the home point too, that others see the point of a trip that uses it', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose: 'home' })} />);
+    expect(
+      screen.getByText(
+        'Only you see your home point. It fills in your pickup or start point: choose a nearby corner or landmark rather than your front door, because others see the point of a trip or request that uses it.',
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it('after the first opens, the tip is an "About this point" row that opens it again', async () => {
     const onOpenTip = jest.fn();
     await renderWithI18n(<PinPickerScreen {...props({ tip: 'row', onOpenTip })} />);

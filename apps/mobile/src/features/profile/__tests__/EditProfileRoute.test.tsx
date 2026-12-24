@@ -7,7 +7,7 @@ import type { Faculty } from '@cousj/api-client';
 import type { MyProfile } from '@cousj/schemas';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
-import { putPinResult } from '../../../lib/pin-result';
+import { putPinResult, takePinResult } from '../../../lib/pin-result';
 import type { AppError } from '../../../lib/errors';
 import type { FacultiesQuery } from '../profile-reads-queries';
 import type { MyProfileQuery, MyProfileState, SaveMyProfile } from '../queries';
@@ -39,11 +39,14 @@ jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => mockRouter,
   // There is no navigator here: a focus is the page being drawn.
-  useFocusEffect: (effect: () => void) =>
-    jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]),
+  useFocusEffect: (effect: () => void) => {
+    mockFocus = effect;
+    jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
+  },
 }));
 
 // The home point (02 S0-124b) and the campus its picker checks it against.
+let mockFocus: (() => void) | null = null;
 const mockSaveHome = jest.fn<Promise<boolean>, [unknown]>();
 const mockSetPinStart = jest.fn<undefined, [string, unknown]>();
 let mockHome: unknown = { status: 'loading' };
@@ -221,11 +224,21 @@ describe('EditProfileRoute: the home point (02 S0-124b)', () => {
     });
   });
 
-  it('saves the point the picker hands back', async () => {
+  it('saves the point the picker this page opened hands back', async () => {
+    mockHome = { status: 'ready', home: null };
+    await renderWithI18n(<EditProfileRoute />);
+    await fireEvent.press(screen.getByTestId('profile-edit-home'));
+    putPinResult('home', { ...home, label: 'Kaslik' });
+    await act(() => mockFocus?.());
+    expect(mockSaveHome).toHaveBeenCalledWith(home);
+  });
+
+  it('never saves a point left behind from before this page opened the picker (another account’s)', async () => {
     mockHome = { status: 'ready', home: null };
     putPinResult('home', { ...home, label: 'Kaslik' });
     await renderWithI18n(<EditProfileRoute />);
-    expect(mockSaveHome).toHaveBeenCalledWith(home);
+    expect(mockSaveHome).not.toHaveBeenCalled();
+    expect(takePinResult('home')).toBeNull();
   });
 
   it('shows a saved point, opens the picker on it, and removes it', async () => {

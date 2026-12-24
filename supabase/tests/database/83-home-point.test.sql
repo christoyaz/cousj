@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(20);
+select plan(21);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.run_as(p_code text, p_sql text) returns text
@@ -90,6 +90,12 @@ select is((select count(*) from private.home_points where user_id = pg_temp.uid(
   'and the home point is gone');
 select is((select count(*) from private.home_points where user_id = pg_temp.uid('U-DRV')), 1::bigint,
   'nobody else''s');
+-- A member with a scheduled deletion may still be finishing a trip, and passes the caller check: the table itself
+-- takes no new point for them.
+select throws_ok(
+  format($q$insert into private.home_points (user_id, location)
+    values (%L, 'SRID=4326;POINT(35.55 33.85)')$q$, pg_temp.uid('U-ACC')),
+  'PT403', 'account_inactive', 'no home point is stored again once deletion is asked');
 
 select * from finish();
 rollback;
