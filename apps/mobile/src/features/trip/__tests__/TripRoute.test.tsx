@@ -866,6 +866,23 @@ describe('TripRoute when a later read gets no answer', () => {
     expect(screen.queryByText('Your change is saved.')).toBeNull();
   });
 
+  it('a driver cancel refused as out of date, then no answer, claims nothing was saved', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(ok(call.name === 'get_trip' ? driverPage : cancelTerms));
+    await renderWithI18n(<TripRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Cancel trip' }));
+    const confirm = await screen.findByRole('button', { name: /^Cancel trip: / });
+    mockRespond = (call) =>
+      Promise.resolve(
+        call.name === 'cancel_trip'
+          ? raised('invalid_state', 409, { state: 'in_progress' })
+          : noAnswer,
+      );
+    await fireEvent.press(confirm);
+    expect(await screen.findByText("Couldn't refresh.")).toBeOnTheScreen();
+    expect(screen.queryByText('Your change is saved.')).toBeNull();
+  });
+
   // A prospect's get_trip is not_found: the page shown is the find session's.
   const unknown = raised('not_found', 404, { field: 'trip_id' });
   const noticeText = () =>
