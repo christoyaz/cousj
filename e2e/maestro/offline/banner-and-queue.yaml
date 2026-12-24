@@ -1,0 +1,60 @@
+# off-01 (05 §19.2), the chat part only: in airplane mode a message stays "Sending", and it is delivered once the
+# network is back. Run it signed in as MAESTRO_PERSONA_USERNAME=maya.khoury after `pnpm demo:reset` (Maya's chats
+# with Karim Haddad). Android only (setAirplaneMode). Airplane mode must cut the path to the local stack: a phone or
+# emulator that reaches it over the USB or adb loopback would stay online, and the "Sending" check would fail. So
+# COUSJ_LAN_IP (the PC's private address, tools/dev/lan-env.ts) is REQUIRED: start the stack and the app with it.
+# Left out: the offline notice the chat screen now shows, and the disabled actions with their reason line. Not in the
+# `core` suite: the Android lane reaches the stack over adb, where airplane mode cuts nothing. The "Reconnecting…" line is checked as optional: how fast the socket notices the
+# loss is not known.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - offline
+onFlowComplete:
+  - setAirplaneMode: disabled
+---
+- runFlow: ../common/start-dev-client.yaml
+# Signs in as this persona itself: the Android lane runs each flow with no persona given.
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: maya.khoury
+- tapOn: 'Chats.*'
+- extendedWaitUntil:
+    visible:
+      id: 'chats'
+    timeout: 30000
+- tapOn:
+    text: '.*Karim Haddad.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'chat-composer-field'
+    timeout: 30000
+- setAirplaneMode: enabled
+- tapOn:
+    id: 'chat-composer-field'
+- inputText: 'Sent while offline'
+- tapOn:
+    id: 'chat-composer-send'
+- extendedWaitUntil:
+    visible: '.*Sent while offline, Sending'
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: 'chat-reconnecting'
+    timeout: 30000
+    optional: true
+# "Sending" shows for a moment online too: after 30 s more it must still be there.
+- extendedWaitUntil:
+    visible: '.*Sent while offline, (Sent|Read)'
+    timeout: 30000
+    optional: true
+- assertVisible: '.*Sent while offline, Sending'
+- takeScreenshot: off-01-queued
+- setAirplaneMode: disabled
+# The queued send is retried every 10 s.
+- extendedWaitUntil:
+    visible: '.*Sent while offline, (Sent|Read)'
+    timeout: 90000
+- takeScreenshot: off-01-delivered

@@ -592,6 +592,69 @@ describe('preflight.sh (01 §5.4.4)', () => {
  * A fictitious certificate and key in `dir`, as STI would supply them (never a real one, never committed):
  * a self-signed EC pair whose names are `names`, valid for `days`, the key readable by its owner only.
  */
+// 08 §5.1, the B16 card: the console staff personas' password on staging is the host's own.
+describe('preflight.sh: the staff personas have a private password', () => {
+  const NAME = 'STAFF_PERSONA_PASSWORD';
+  const GOOD = 'fictitious-staff-value-0123456789';
+  // undefined: the host's file has no such line at all, which is its state before the value is typed.
+  const run = (value: string | undefined, args: string[] = []) => {
+    const env = stagingEnv(value === undefined ? {} : { [NAME]: value });
+    const file =
+      value === undefined
+        ? Object.fromEntries(Object.entries(env).filter(([name]) => name !== NAME))
+        : env;
+    return host(file).run('preflight.sh', args);
+  };
+
+  it('takes a private value', () => {
+    for (const args of [[], ['staff-password']]) {
+      const { status, out } = run(GOOD, args);
+      expect(status, out).toBe(0);
+      expect(out).toContain('preflight: OK');
+      expect(out).not.toContain(NAME);
+      expect(out).not.toContain(GOOD);
+    }
+  });
+
+  it('refuses the public password, a value that holds it, a short one or odd characters, unprinted', () => {
+    for (const value of [
+      'cousj-demo',
+      'my-cousj-demo-password-2027',
+      'My-Cousj-Demo-password-2027',
+      'fifteen-chars-x',
+      'a-value-with-a!sign-in-it',
+      'a'.repeat(129),
+    ]) {
+      for (const args of [[], ['staff-password']]) {
+        const { status, out } = run(value, args);
+        expect(status, value).not.toBe(0);
+        expect(out).toContain(NAME);
+        if (value !== 'cousj-demo') expect(out).not.toContain(value);
+      }
+    }
+  });
+
+  it('a missing value: a deploy goes on with a warning, and the staff check refuses', () => {
+    for (const value of [undefined, '']) {
+      const deploy = run(value);
+      expect(deploy.status, deploy.out).toBe(0);
+      expect(deploy.out).toContain('preflight: OK');
+      expect(deploy.out).toMatch(/warning: STAFF_PERSONA_PASSWORD is empty/);
+      const strict = run(value, ['staff-password']);
+      expect(strict.status).not.toBe(0);
+      expect(strict.out).toContain('STAFF_PERSONA_PASSWORD is empty');
+    }
+  });
+
+  it('takes no other argument', () => {
+    for (const args of [['other'], ['staff-password', 'x']]) {
+      const { status, out } = run(GOOD, args);
+      expect(status).not.toBe(0);
+      expect(out).toContain('usage: preflight.sh [staff-password]');
+    }
+  });
+});
+
 function makeCert(dir: string, names: string[], days = 30): void {
   mkdirSync(dir, { recursive: true });
   const key = join(dir, 'privkey.pem');
