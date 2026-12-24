@@ -6651,7 +6651,7 @@ entries:
     purpose: 'the admin who wrote the version (accountability); null for the seed'
     sensitivity: P
     source: admin
-    visible_to: [members, admins]
+    visible_to: [admins]
     legal_basis: legal
     retention: 'indefinite; set null when the account goes'
     retention_job: svc.delete_account (deleting the profile sets it to null through the profiles foreign key)
@@ -6662,7 +6662,7 @@ entries:
     purpose: 'why the version was written (accountability)'
     sensitivity: R
     source: admin
-    visible_to: [members, admins]
+    visible_to: [admins]
     legal_basis: legal
     retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
     retention_job: none

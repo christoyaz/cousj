@@ -552,8 +552,8 @@ intent: chapter 6 says which jobs run today.
 | `counterfactual_l_per_100km` | the consumption of the car a rider would have driven (Impact USJ) | R | admin | members, admins | membership | indefinite: bookings refer to the version (02 §6.11.6) | none | not_personal | X3 |
 | `co2_kg_per_l_petrol` | the CO2 of a litre of petrol (Impact USJ) | R | admin | members, admins | membership | indefinite: bookings refer to the version (02 §6.11.6) | none | not_personal | X3 |
 | `co2_kg_per_l_diesel` | the CO2 of a litre of diesel (Impact USJ) | R | admin | members, admins | membership | indefinite: bookings refer to the version (02 §6.11.6) | none | not_personal | X3 |
-| `created_by` | the admin who wrote the version (accountability); null for the seed | P | admin | members, admins | legal | indefinite; set null when the account goes | svc.delete_account (deleting the profile sets it to null through the profiles foreign key) | set_null | X3 |
-| `reason` | why the version was written (accountability) | R | admin | members, admins | legal | indefinite: bookings refer to the version (02 §6.11.6) | none | not_personal | X3 |
+| `created_by` | the admin who wrote the version (accountability); null for the seed | P | admin | admins | legal | indefinite; set null when the account goes | svc.delete_account (deleting the profile sets it to null through the profiles foreign key) | set_null | X3 |
+| `reason` | why the version was written (accountability) | R | admin | admins | legal | indefinite: bookings refer to the version (02 §6.11.6) | none | not_personal | X3 |
 | `created_at` | when the row was written | R | system | members, admins | membership | indefinite: bookings refer to the version (02 §6.11.6) | none | not_personal | X3 |
 
 ## `public.profile_private`

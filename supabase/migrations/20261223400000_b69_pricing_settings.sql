@@ -112,17 +112,18 @@ create trigger pricing_settings_append_only before update or delete on public.pr
 create trigger pricing_settings_no_truncate before truncate on public.pricing_settings
   for each statement execute function private.pricing_settings_append_only();
 
--- 02 §6.11.6 and §6.14: every version, without the hidden cap (APP-CONCEPT §2 "Legal ceiling").
+-- 02 §6.11.6 and §6.14: every version, without the hidden cap (APP-CONCEPT §2 "Legal ceiling"), the admin who wrote it
+-- and the reason they typed (both kept for the console).
 alter table public.pricing_settings enable row level security;
 create policy pricing_settings_select on public.pricing_settings for select to authenticated using (true);
 revoke all on public.pricing_settings from public, anon, authenticated, service_role;
 grant select (version, effective_from, driver_weight, min_seat_minor, rounding_step_minor, peak_factor, peak_windows,
   peak_region, rw_factor_epa, rw_factor_wltp, rw_factor_nedc, review_default_l_per_100km, fuel_grade_default,
   electricity_tier_default, frozen_fuel_price_id, counterfactual_l_per_100km, co2_kg_per_l_petrol, co2_kg_per_l_diesel,
-  created_by, reason, created_at) on public.pricing_settings to authenticated;
+  created_at) on public.pricing_settings to authenticated;
 
 -- Version 1: the defaults above (04 §7.7.4), the region of 04 §7.1 (lng 35.44 to 35.75, lat 33.75 to 34.07) and the
--- full cost of 04 §7.3. Members can read the reason, so it does not mention the cap.
+-- full cost of 04 §7.3. The reason does not mention the cap.
 insert into public.pricing_settings (peak_region, full_cost_usd_per_km, full_cost_source, reason) values
   (extensions.st_geogfromtext('POLYGON((35.44 33.75, 35.75 33.75, 35.75 34.07, 35.44 34.07, 35.44 33.75))'), 0.4616,
    'BOFiP BOI-BAREME-000001, 3 CV, 5,001–20,000 km band at 12,000 km a year = 0.4048 €/km × ECB 1.1403 (25 Sep 2026)',

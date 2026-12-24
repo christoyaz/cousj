@@ -69,7 +69,7 @@ select is((select full_cost_source from public.pricing_settings),
 select ok((select effective_from <= now() and effective_from = created_at from public.pricing_settings),
   'version 1 is in force from the moment it is written');
 select ok((select reason !~* '0\.46|bar[eè]me|ceiling|full cost' from public.pricing_settings),
-  'the reason, which members can read, says nothing of the hidden cap (APP-CONCEPT §2)');
+  'the seeded reason says nothing of the hidden cap (APP-CONCEPT §2)');
 
 -- 2. The defaults of a new version are the design's, except the region: null, everywhere (02 §6.11.6). Its number is not
 -- always 2: an identity value taken by a rolled-back insert is not given again.

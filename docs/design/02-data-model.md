@@ -1619,9 +1619,9 @@ create policy fuel_prices_select on public.fuel_prices for select to authenticat
 | `created_at` | timestamptz | no | now() | |
 
 - **RLS:** SELECT all rows. No DML (`admin_publish_pricing_settings`, admin, a new version each time; append-only trigger).
-- **Grants:** `select` on every column **except** `full_cost_usd_per_km` and `full_cost_source` (the "hidden cap", APP-CONCEPT §2; admins read them through `admin_get_pricing_settings`).
+- **Grants:** `select` on every column **except** `full_cost_usd_per_km` and `full_cost_source` (the "hidden cap", APP-CONCEPT §2) and `created_by` and `reason` (who wrote a version and why are for the console only, decided Thu 24 Dec 2026); admins read the four through `admin_get_pricing_settings`.
 - **Retention / inventory:** indefinite · **R**.
-- *As built Thu 24 Dec 2026 (B69 part 2; decisions log):* version 1 is seeded with section 04 §7.7.4's values and section 04 §7.1's `peak_region` (lng 35.44–35.75, lat 33.75–34.07); the column's default stays null. A window is `{days, start, end}` (ISO days, `HH:MM`, Beirut time). The five columns without a bound above must be over 0 and not NaN, and `full_cost_source` is clean text of at most 500 characters. `private.pricing_settings_append_only()` refuses every change except `created_by` becoming null, which its foreign key needs. Members can read `reason` and `created_by`, so a reason never states the hidden cap. The bucket `fuel-snapshots` exists (section 01 §11).
+- *As built Thu 24 Dec 2026 (B69 part 2; decisions log):* version 1 is seeded with section 04 §7.7.4's values and section 04 §7.1's `peak_region` (lng 35.44–35.75, lat 33.75–34.07); the column's default stays null. A window is `{days, start, end}` (ISO days, `HH:MM`, Beirut time). The five columns without a bound above must be over 0 and not NaN, and `full_cost_source` is clean text of at most 500 characters. `private.pricing_settings_append_only()` refuses every change except `created_by` becoming null, which its foreign key needs. The seeded reason does not state the hidden cap. The bucket `fuel-snapshots` exists (section 01 §11).
 
 #### 6.11.7 `impact_records` (public, X3, new; section 04)
 **Purpose:** the Impact USJ figures, frozen once per completed booking at TR-8, so the dashboard never shifts when datasets change (section 04 §8.1).

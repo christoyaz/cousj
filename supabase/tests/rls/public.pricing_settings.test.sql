@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(113);
+select plan(145);
 
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.pricing_settings'::regclass), 'RLS is enabled on public.pricing_settings');
 select tests.check_select('anon', 'public.pricing_settings', 'true', false, 'anon reads no row of public.pricing_settings');
@@ -69,6 +69,38 @@ select matches(tests.call_as('U-BAN', $$select full_cost_source from public.pric
 select matches(tests.call_as('MOD', $$select full_cost_source from public.pricing_settings where false$$), '^42501:', 'MOD may not select public.pricing_settings.full_cost_source');
 select matches(tests.call_as('ADM', $$select full_cost_source from public.pricing_settings where false$$), '^42501:', 'ADM may not select public.pricing_settings.full_cost_source');
 select matches(tests.call_as('svc', $$select full_cost_source from public.pricing_settings where false$$), '^42501:', 'svc may not select public.pricing_settings.full_cost_source');
+select matches(tests.call_as('anon', $$select created_by from public.pricing_settings where false$$), '^42501:', 'anon may not select public.pricing_settings.created_by');
+select matches(tests.call_as('U-DRV', $$select created_by from public.pricing_settings where false$$), '^42501:', 'U-DRV may not select public.pricing_settings.created_by');
+select matches(tests.call_as('U-ACC', $$select created_by from public.pricing_settings where false$$), '^42501:', 'U-ACC may not select public.pricing_settings.created_by');
+select matches(tests.call_as('U-REQ', $$select created_by from public.pricing_settings where false$$), '^42501:', 'U-REQ may not select public.pricing_settings.created_by');
+select matches(tests.call_as('U-INV', $$select created_by from public.pricing_settings where false$$), '^42501:', 'U-INV may not select public.pricing_settings.created_by');
+select matches(tests.call_as('U-PIN', $$select created_by from public.pricing_settings where false$$), '^42501:', 'U-PIN may not select public.pricing_settings.created_by');
+select matches(tests.call_as('U-UNR', $$select created_by from public.pricing_settings where false$$), '^42501:', 'U-UNR may not select public.pricing_settings.created_by');
+select matches(tests.call_as('U-BLK', $$select created_by from public.pricing_settings where false$$), '^42501:', 'U-BLK may not select public.pricing_settings.created_by');
+select matches(tests.call_as('U-SUS', $$select created_by from public.pricing_settings where false$$), '^42501:', 'U-SUS may not select public.pricing_settings.created_by');
+select matches(tests.call_as('U-PAST', $$select created_by from public.pricing_settings where false$$), '^42501:', 'U-PAST may not select public.pricing_settings.created_by');
+select matches(tests.call_as('U-CXL', $$select created_by from public.pricing_settings where false$$), '^42501:', 'U-CXL may not select public.pricing_settings.created_by');
+select matches(tests.call_as('U-NEW', $$select created_by from public.pricing_settings where false$$), '^42501:', 'U-NEW may not select public.pricing_settings.created_by');
+select matches(tests.call_as('U-BAN', $$select created_by from public.pricing_settings where false$$), '^42501:', 'U-BAN may not select public.pricing_settings.created_by');
+select matches(tests.call_as('MOD', $$select created_by from public.pricing_settings where false$$), '^42501:', 'MOD may not select public.pricing_settings.created_by');
+select matches(tests.call_as('ADM', $$select created_by from public.pricing_settings where false$$), '^42501:', 'ADM may not select public.pricing_settings.created_by');
+select matches(tests.call_as('svc', $$select created_by from public.pricing_settings where false$$), '^42501:', 'svc may not select public.pricing_settings.created_by');
+select matches(tests.call_as('anon', $$select reason from public.pricing_settings where false$$), '^42501:', 'anon may not select public.pricing_settings.reason');
+select matches(tests.call_as('U-DRV', $$select reason from public.pricing_settings where false$$), '^42501:', 'U-DRV may not select public.pricing_settings.reason');
+select matches(tests.call_as('U-ACC', $$select reason from public.pricing_settings where false$$), '^42501:', 'U-ACC may not select public.pricing_settings.reason');
+select matches(tests.call_as('U-REQ', $$select reason from public.pricing_settings where false$$), '^42501:', 'U-REQ may not select public.pricing_settings.reason');
+select matches(tests.call_as('U-INV', $$select reason from public.pricing_settings where false$$), '^42501:', 'U-INV may not select public.pricing_settings.reason');
+select matches(tests.call_as('U-PIN', $$select reason from public.pricing_settings where false$$), '^42501:', 'U-PIN may not select public.pricing_settings.reason');
+select matches(tests.call_as('U-UNR', $$select reason from public.pricing_settings where false$$), '^42501:', 'U-UNR may not select public.pricing_settings.reason');
+select matches(tests.call_as('U-BLK', $$select reason from public.pricing_settings where false$$), '^42501:', 'U-BLK may not select public.pricing_settings.reason');
+select matches(tests.call_as('U-SUS', $$select reason from public.pricing_settings where false$$), '^42501:', 'U-SUS may not select public.pricing_settings.reason');
+select matches(tests.call_as('U-PAST', $$select reason from public.pricing_settings where false$$), '^42501:', 'U-PAST may not select public.pricing_settings.reason');
+select matches(tests.call_as('U-CXL', $$select reason from public.pricing_settings where false$$), '^42501:', 'U-CXL may not select public.pricing_settings.reason');
+select matches(tests.call_as('U-NEW', $$select reason from public.pricing_settings where false$$), '^42501:', 'U-NEW may not select public.pricing_settings.reason');
+select matches(tests.call_as('U-BAN', $$select reason from public.pricing_settings where false$$), '^42501:', 'U-BAN may not select public.pricing_settings.reason');
+select matches(tests.call_as('MOD', $$select reason from public.pricing_settings where false$$), '^42501:', 'MOD may not select public.pricing_settings.reason');
+select matches(tests.call_as('ADM', $$select reason from public.pricing_settings where false$$), '^42501:', 'ADM may not select public.pricing_settings.reason');
+select matches(tests.call_as('svc', $$select reason from public.pricing_settings where false$$), '^42501:', 'svc may not select public.pricing_settings.reason');
 select ok(tests.no_write_privilege('public.pricing_settings'), 'anon, authenticated and service_role hold no write privilege on public.pricing_settings, truncate and column grants included (02 DM-1)');
 select matches(tests.call_as('anon', tests.write_sql('insert', 'public.pricing_settings')), '^42501:', 'anon may not insert on public.pricing_settings');
 select matches(tests.call_as('U-DRV', tests.write_sql('insert', 'public.pricing_settings')), '^42501:', 'U-DRV may not insert on public.pricing_settings');
