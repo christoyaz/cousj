@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 97.
+Functions: 98.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -50,6 +50,7 @@ Functions: 97.
 | `get_my_account_state` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive` | — |
 | `get_my_home_point` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `get_my_profile` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive` | — |
+| `get_my_rating_summary` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `get_my_recent_campuses` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | — | — |
 | `get_my_recent_pins` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | — | — |
 | `get_navigation_stops` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | a_trip_that_has_arrived_completed_or_was_cancelled: `invalid_state`; a_stop_of_a_seat_that_boarded_cancelled_or_was_absent_or_a_stop_with_no_point: `ok` | — |

@@ -1342,6 +1342,7 @@ create policy moderation_actions_select on public.moderation_actions for select 
 
 - **Keys/indexes:** `unique nulls not distinct (kind, user_id, trip_id, booking_id)`; `(user_id, kind, created_at desc) where status = 'confirmed'` (card counts over `reliability.window`, 12 months).
 - **Counting rule** (`get_reliability_counts(user_id)`): drivers count distinct `trip_id` per kind (three passengers reporting one missed trip = 1 no-show); passengers count rows; only `confirmed` rows count.
+- *As built Thu 24 Dec 2026 (B76 part 1):* the rule is `private.reliability_counts(user_id, p_now)`, which no member can call; the caller's own counts come from `get_my_rating_summary()` (X4) and another member's will come inside the read models that show them. There is no `get_reliability_counts` RPC.
 - **RLS:** SELECT own rows. Others see only the counts. No DML (cancel, absent, no-show and arrival functions; `admin_resolve_dispute`; the contest-window job).
 ```sql
 create policy reliability_events_select on public.reliability_events for select to authenticated using (

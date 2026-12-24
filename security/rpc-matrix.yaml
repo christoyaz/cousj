@@ -1704,6 +1704,16 @@ rpcs:
       U-SUS: account_inactive
       U-BAN: account_inactive
     others: not_found
+  get_my_rating_summary: # B76 part 1, 05 M49: the caller's own summary
+    call: 'public.get_my_rating_summary()'
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: not_found
   # B38 part 2c (03 §3.1 TR-6..TR-8, §3.5 BK-6, §3.9, §4.7; drafted by Claude from 03 §4.7's callers): the arrival
   # taps and the interrupt. T1 departs tomorrow and is scheduled, so its driver gets the time guard (report_arrival)
   # or the state guard (interrupt_trip), and B1's passenger the time guard (confirm_arrival). The rules rows are proven
