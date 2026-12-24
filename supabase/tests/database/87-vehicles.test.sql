@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(60);
+select plan(62);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.columns_of(p_table regclass) returns text[]
@@ -160,6 +160,23 @@ select ok(not has_any_column_privilege('anon', 'public.vehicles', 'select')
   and not has_any_column_privilege('anon', 'public.vehicle_models', 'select'), 'anon reads neither table');
 select ok(has_table_privilege('authenticated', 'public.vehicle_models', 'select'), 'members read the model list');
 select ok(has_column_privilege('authenticated', 'public.trips', 'vehicle_id', 'select'), 'trips.vehicle_id is granted');
+
+-- 02 §12.2's V1 row also gives U-INV (a pending invite) and U-PAST (a completed seat) the car. The shared personas hold
+-- neither link yet, so the matrix shows them reading nothing; with the links they read it.
+insert into public.ride_requests (id, kind, trip_id, passenger_id, driver_id, scope, pickup_point, pickup_label,
+  status, expires_at, passenger_request_id)
+select 'a5700000-0000-4000-8000-0000000000e1', 'invite', t.id, p.user_id, t.driver_id, 'occurrence',
+  'SRID=4326;POINT(35.6176 33.9708)', 'Jounieh highway exit', 'pending', t.departure_at - interval '15 minutes',
+  'a3200000-0000-4000-8000-000000000001'
+from public.trips as t, tests.personas as p
+where t.id = 'a2800000-0000-4000-8000-000000000001' and p.code = 'U-INV';
+select is(pg_temp.sees_v1('U-INV'), '1', 'a member with a pending invite reads the car');
+insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at,
+  confirmed_at, edit_seq_seen)
+select t.id, p.user_id, t.driver_id, 'completed', 'Jounieh highway exit', t.departure_at, t.window_end_at, now(),
+  t.edit_seq from public.trips as t, tests.personas as p
+where t.id = 'a2800000-0000-4000-8000-000000000001' and p.code = 'U-PAST';
+select is(pg_temp.sees_v1('U-PAST'), '1', 'a past passenger reads the car');
 
 -- 8. A suspended owner's car goes dark; its owner still reads it (X1-2).
 select is(pg_temp.sees_v1('U-ACC'), '1', 'a confirmed passenger reads the car');
