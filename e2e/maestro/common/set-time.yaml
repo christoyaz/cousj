@@ -18,21 +18,27 @@ appId: app.cousj.dev
           visible: 'OK'
           timeout: 10000
       - tapOn: 'Switch to text input mode.*'
-      # The dialog's boxes (android.app.TimePickerDialog).
-      - runFlow:
-          when:
-            visible:
-              id: 'input_hour'
-          commands:
-            - tapOn:
-                id: 'input_hour'
-            - eraseText: 4
-            - inputText: '${HOUR}'
-            - tapOn:
-                id: 'input_minute'
-            - eraseText: 4
-            - inputText: '${MINUTE}'
+      # The dialog's boxes (android.app.TimePickerDialog). Waited for, not asked for once: a run of 24 Dec typed nothing
+      # and OK kept the clock's own time.
+      - extendedWaitUntil:
+          visible:
+            id: 'input_hour'
+          timeout: 10000
+      - tapOn:
+          id: 'input_hour'
+      - eraseText: 4
+      - inputText: '${HOUR}'
+      - tapOn:
+          id: 'input_minute'
+      - eraseText: 4
+      - inputText: '${MINUTE}'
       - tapOn: 'OK'
+      # The field shows the time it took.
+      - extendedWaitUntil:
+          visible:
+            id: '${FIELD}'
+          timeout: 10000
+      - assertVisible: '.*${HOUR}:${MINUTE}.*'
 - runFlow:
     when:
       platform: iOS

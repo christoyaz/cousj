@@ -81,6 +81,10 @@ tags:
       MINUTE: '30'
 - assertNotVisible: 'With \d+ min of driving.*'
 # "Every week": the switch's own line names the weekday, and the review says so.
+- scrollUntilVisible:
+    element:
+      id: 'publish-repeat'
+    direction: DOWN
 - tapOn:
     id: 'publish-repeat'
 - assertVisible: 'Every .* · holidays are skipped'
@@ -104,8 +108,14 @@ tags:
 - extendedWaitUntil:
     visible: 'Your trip is published'
     timeout: 60000
-- assertVisible: '.*then every .*'
-# The first publish may ask about notifications (a sheet over the page): "Not now" closes it.
+# With every date of the next seven days a holiday (24 Dec to 3 Jan), no trip is made yet and the line names no date.
+- assertVisible: '.*then every .*|Every .* · To .*'
+# A first publish on a fresh app may open the notifications sheet over the page: "Not now" closes it.
+- extendedWaitUntil:
+    visible:
+      id: 'notifications-prompt'
+    timeout: 10000
+    optional: true
 - runFlow:
     when:
       visible:
