@@ -1,7 +1,7 @@
 // M40's view model (05 M40, S0-116, B38c): the title from the server's arrival instant and the line for each seat.
 import type { TripWrapUp, WrapUpBooking } from '@cousj/api-client';
 import type { TripContest } from '@cousj/schemas';
-import { wrapUpView } from '../trip-wrap-up';
+import { driverSeatMarked, passengerSeatMarked, wrapUpView } from '../trip-wrap-up';
 
 const NOW = new Date('2026-12-18T08:25:00+02:00');
 const seat = (over: Partial<WrapUpBooking> = {}): WrapUpBooking => ({
@@ -579,5 +579,41 @@ describe('wrapUpView while the trip is still under way (05 M39, M40)', () => {
     expect(underWay([ahead, aboard, reported], 'driver').seats.map((s) => s.bookingId)).toEqual([
       'a0000000-0000-4000-8000-000000000003',
     ]);
+  });
+});
+
+describe('an interrupted trip (cancelled)', () => {
+  const interrupted = (viewer: 'driver' | 'passenger') =>
+    wrapUpView(
+      wrapUp(
+        [
+          seat({
+            status: 'no_show',
+            arrival: null,
+            noShow: {
+              by: 'passenger',
+              at: '2026-12-18T07:30:00+02:00',
+              contestUntil: '2026-12-19T07:30:00+02:00',
+              status: 'pending',
+            },
+          }),
+        ],
+        { tripStatus: 'cancelled', arrivedAt: null },
+      ),
+      { viewer, campus: 'CST', direction: 'to_campus', now: NOW },
+    );
+
+  it('titles a marked passenger\'s sheet as the mid-trip one, never "Arrived"', () => {
+    expect(interrupted('passenger').title).toEqual({ key: 'wrapup.title.absent', params: {} });
+  });
+
+  it('knows a mark only where the page can be sure of it', () => {
+    expect(passengerSeatMarked('in_progress', 'disputed')).toBe(true);
+    expect(passengerSeatMarked('cancelled', 'disputed')).toBe(false);
+    expect(passengerSeatMarked('cancelled', 'no_show')).toBe(true);
+    expect(passengerSeatMarked('cancelled', 'cancelled_by_driver')).toBe(false);
+    expect(driverSeatMarked('in_progress', 'disputed')).toBe(true);
+    expect(driverSeatMarked('cancelled', 'disputed')).toBe(false);
+    expect(driverSeatMarked('cancelled', 'driver_no_show')).toBe(true);
   });
 });

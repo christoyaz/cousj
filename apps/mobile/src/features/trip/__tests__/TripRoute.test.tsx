@@ -338,6 +338,103 @@ describe('TripRoute (M26 wired)', () => {
     expect(mockCalls.map(({ name }) => name)).not.toContain('get_trip_wrap_up');
   });
 
+  // An interrupted trip (status cancelled) still gives a seat that carries a no-show mark its contest (03 §4.7, B38
+  // fault 10): the server answers that wrap-up only for such seats, so the page asks only for those it can tell.
+  const interruptedWrapUp = (seat: Record<string, unknown>) => ({
+    trip_id: TRIP,
+    trip_status: 'cancelled',
+    arrived_at: null,
+    bookings: [seat],
+  });
+  const noShowMark = (by: 'passenger' | 'driver') => ({
+    by,
+    at: '2030-01-01T05:00:00Z',
+    contest_until: '2030-01-02T05:00:00Z',
+    status: 'pending',
+  });
+
+  it('opens it for a passenger marked absent after the driver interrupted the trip, with the contest', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(
+        ok(
+          call.name === 'get_trip'
+            ? {
+                ...passengerPage,
+                status: 'cancelled',
+                my_booking: { ...passengerPage.my_booking, status: 'no_show' },
+              }
+            : call.name === 'get_trip_wrap_up'
+              ? interruptedWrapUp({
+                  booking_id: passengerPage.my_booking.id,
+                  status: 'no_show',
+                  arrival: null,
+                  late: null,
+                  no_show: noShowMark('passenger'),
+                })
+              : null,
+        ),
+      );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    expect(await screen.findByRole('header', { name: 'Marked as absent' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: "Something's wrong?" })).toBeOnTheScreen();
+  });
+
+  it("opens it for the driver whose « Driver didn't come » waits for a contest, on an interrupted trip", async () => {
+    const driverNoShow = {
+      booking_id: REQUEST,
+      status: 'driver_no_show',
+      pickup_seq: 1,
+      at_pickup_at: null,
+      boarded_at: null,
+      here_opens_at: '2026-12-16T05:20:00+00:00',
+      absent_opens_at: '2026-12-16T05:36:00+00:00',
+      rider: { id: DRIVER, first_name: 'Jad', last_name: 'Tannous', verified: true },
+    };
+    mockRespond = (call) =>
+      Promise.resolve(
+        ok(
+          call.name === 'get_trip'
+            ? { ...driverPage, status: 'cancelled', seats: [driverNoShow] }
+            : call.name === 'get_trip_wrap_up'
+              ? interruptedWrapUp({
+                  booking_id: REQUEST,
+                  status: 'driver_no_show',
+                  arrival: null,
+                  late: null,
+                  no_show: noShowMark('driver'),
+                  rider: driverNoShow.rider,
+                })
+              : null,
+        ),
+      );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    expect(await screen.findByRole('button', { name: /^Contest the mark/ })).toBeOnTheScreen();
+  });
+
+  it.each(['cancelled_by_driver', 'completed', 'disputed', 'confirmed'])(
+    'opens no wrap-up on an interrupted trip for a seat that reads %s (no mark the page can be sure of)',
+    async (seat) => {
+      mockRespond = (call) =>
+        Promise.resolve(
+          ok(
+            call.name === 'get_trip'
+              ? {
+                  ...passengerPage,
+                  status: 'cancelled',
+                  my_booking: { ...passengerPage.my_booking, status: seat },
+                }
+              : null,
+          ),
+        );
+      mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('get_trip'));
+      expect(mockCalls.map(({ name }) => name)).not.toContain('get_trip_wrap_up');
+    },
+  );
+
   it('keeps it mid-trip once contested: the seat reads disputed', async () => {
     mockRespond = (call) =>
       Promise.resolve(
