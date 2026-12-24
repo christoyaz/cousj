@@ -58,10 +58,10 @@ These are design targets (design 01 §13.3). The measured times replace them her
 Always restore into something new first, and look before you replace.
 
 1. **A look inside.** `sudo /opt/cousj/current/infra/scripts/restore.sh latest` (or a snapshot id) makes a scratch database and tells you its name. Check what you need, then drop it.
-2. **Replace the live database** (a disaster, or a bad migration that the pre-deploy dump cannot fix): `restore.sh <snapshot> --live`, type the phrase it shows, then run `deploy.sh <sha of the current release>` to start everything. The script saves the live database to `/opt/cousj/backups/pre-restore/` first, and refuses while a deploy runs.
-3. **The storage files.** `restore.sh <snapshot> --storage` unpacks them beside the live folder. With `--live` and its typed phrase it swaps the folder in and keeps the old one until you remove it. Do the database first, then the storage, from the same snapshot.
-4. **The roles file.** It is copied aside (mode 0600) and never applied: applying its password hashes could lock the services out of the database. Apply a single statement by hand only if a role is really missing.
-5. **A rebuilt host.** Follow chapter 02 and chapter 03, deploy once (chapter 06a), then restore the database and the storage.
+2. **Replace the live database** (a disaster, or a bad migration that the pre-deploy dump cannot fix): `restore.sh <snapshot> --live`, type the phrase it shows. **Before** `deploy.sh`, run the SQL block of `docs/runbooks/backups.md` ("Old data comes back with a restore"): it runs the retention job and every job that can queue a push, then cancels every unsent push, so that old pushes are not sent again after the deploy. Only then run `deploy.sh <sha of the current release>` to start everything. The script saves the live database to `/opt/cousj/backups/pre-restore/` first, and refuses while a deploy runs.
+3. **The storage files.** `restore.sh <snapshot> --storage` unpacks them beside the live folder. With `--live` and its typed phrase it swaps the folder in and keeps the old one until you remove it. Do the database first, then the storage, from the same snapshot. If `--storage --live` fails and the message says `data/storage is MISSING`, move the saved folder back with `mv -T /opt/cousj/data/storage.pre-restore-<time> /opt/cousj/data/storage` **before** any `deploy.sh`, which would otherwise create an empty storage folder. The script also refuses, before it changes anything, a live `data/storage` that is a mount point (with `--live`), too little space or too few inodes, and a snapshot with a set-user-ID, set-group-ID or world-writable file. Older snapshots may hold data export files: delete any `exports` folder in the restored storage (`storage/*/*/exports`), so expired exports do not come back.
+4. **The roles file.** `restore.sh <snapshot> --storage` copies it to `/opt/cousj/backups/restored-globals-<time>.sql` (a database restore alone does not copy it); it is mode 0600 and never applied: applying its password hashes could lock the services out of the database. Apply a single statement by hand only if a role is really missing.
+5. **A rebuilt host.** Follow chapter 02 and chapter 03 (the new environment file must hold the same backup repository, the same Azure credentials and the same `RESTIC_PASSWORD` as the old one, or the snapshots cannot be read), deploy once (chapter 06a), then restore the database and the storage. **On staging, between the deploy and the restore,** run `sudo /opt/cousj/bin/demo-reset.sh staff-password`: the new Keycloak has the public password on the staff accounts, and the restored database gives them their roles back (the runbook, "A rebuilt host", says what to do if it was not run first).
 
 If a `--live` restore fails, its message says which state it left: the database untouched (run `deploy.sh` to start the services again), or gone or partly restored (the copy from before is under `pre-restore/`; the runbook has the exact recovery commands).
 
@@ -73,7 +73,7 @@ Re-run the account deletions newer than the backup: list the `account.deleted` e
 
 - `sudo cat /opt/cousj/backups/backup_ok` shows last night's time.
 - `journalctl -u cousj-backup --since yesterday` shows a failed run's reason and holds no secret.
-- The monthly drill ends with `drill: OK`, and its duration is recorded.
+- The monthly drill ends with `drill: OK`, and its duration is recorded in `/opt/cousj/backups/drill_ok`.
 
 ## When it fails
 
@@ -83,6 +83,6 @@ Re-run the account deletions newer than the backup: list the `account.deleted` e
 
 ## Rollback
 
-- Stop backups: `sudo systemctl disable --now cousj-backup.timer`. Nothing else changes.
+- Stop backups: `sudo systemctl disable --now cousj-backup.timer`. Nothing else changes. The next deployment installs the host's units again and runs `systemctl enable --now` on every one of them, so it switches the timer back on: disable it again after each deployment for as long as backups must stay off.
 - Replace the credential: make a new one at the target, put it in `/opt/cousj/.env`, run `backup.sh`, then revoke the old one.
 - Start a new repository (for a new password): empty the container and run `backup.sh`; the first run creates the repository.

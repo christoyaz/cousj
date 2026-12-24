@@ -24,3 +24,15 @@ ships is MIT.
   (`docs/runbooks/eas-keystores.md`) must exist before the first run.
 - `npm audit` on the lockfile, 24 Dec 2026: 3 high (`tar`, `ws`, eas-cli through them), 15 moderate, 2 low. The job only
   talks to Expo and packs this repository; the lockfile is checked again at each milestone dependency pass.
+- Amended Thu 24 Dec 2026: the lockfile's `package.json` overrides four packages under `eas-cli` to fixed versions:
+  `tar` 8.0.2 (a major version; `eas-cli` uses only `create`, `list` and `extract`, and packs the same entries with
+  it as with 7.5.22), `ws` 8.23.0, `node-forge` 1.4.4 and `semver` 7.8.6 (7.x only). `npm audit` then reports 1 low
+  and 14 moderate, no high. Left as they are: `glob`, `minimatch`, `ts-deepmerge`, `uuid` and `diff`, whose fixes are
+  major versions under libraries that pin them, and whose input here is this repository's own files and settings.
+  `tools/ci/eas-build.test.ts` holds floors for those four (and, since the line below, `uuid`). The overrides go when an `eas-cli` release carries the fixes
+  (28.5.0 does not).
+- Amended again the same day: `glob` 14.0.6, `minimatch` 11.0.10 (both for what was 9 or newer), `uuid` 11.1.1 and
+  `diff` 8.0.3 are overridden too, and `tools/ci/osv.ts` scans this lockfile, so a new advisory in it turns CI red.
+  One advisory is excepted by id in `tools/ci/eas-cli/osv-scanner.toml`, until 22 Jan 2027: `ts-deepmerge` 6.2.0
+  (GHSA-87mf-gv2c-c62c), since 8.0.0 breaks a call in `eas new`, which the build never runs. A real build with these
+  versions is still unproven: the first run of the workflow is that proof.

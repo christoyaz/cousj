@@ -2180,6 +2180,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_sanction_departed: {
+        Args: { p_action: string; p_reason: string; p_report_id: string };
+        Returns: Json;
+      };
       admin_search_users: { Args: { p_mode: string; p_query: string }; Returns: Json };
       admin_session_start: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_set_place_active: {

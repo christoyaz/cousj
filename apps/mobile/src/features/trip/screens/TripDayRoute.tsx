@@ -7,8 +7,8 @@
 // topic (useTripTopic) reads the trip again when it changes, for the driver's day and the passenger's alike. Once the
 // trip has arrived the wrap-up (M40) opens over it, for either (WrapUpHost).
 import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { ErrorState, Skeleton } from '../../../ui';
@@ -112,6 +112,26 @@ export function TripDayRoute() {
   const now = useNow();
   const actions = useTripDayActions(tripId, refetch);
   useTripTopic(tripId, refetch);
+  // The clock starts a trip at its departure and says so on the trip topic. A message that is late or lost must not
+  // leave the open day on « Start trip » with no « Arrived »: past the departure, a day that still reads the trip as
+  // not started reads it again at each tick of the clock (every 30 s, until the trip reads as started).
+  const notStarted =
+    query.status === 'ready' &&
+    (query.trip.status === 'scheduled' || query.trip.status === 'boarding') &&
+    now.getTime() >= Date.parse(query.trip.departureAt);
+  // (The read the screen made when it opened counts: only a later tick reads again.)
+  const openedAt = useRef(now);
+  useEffect(() => {
+    if (notStarted && now !== openedAt.current) refetch();
+  }, [notStarted, now, refetch]);
+  // Back from the background with the day still open: the clock, the driver or a cancel may have changed the trip
+  // while the phone was away and the topic's messages do not arrive then, so the day reads the trip again.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refetch();
+    });
+    return () => subscription.remove();
+  }, [refetch]);
   // The trip is over (arrived, completed, cancelled): sharing ends with it (04 §5.7), whichever screen started it.
   const overTrip =
     query.status === 'ready' &&

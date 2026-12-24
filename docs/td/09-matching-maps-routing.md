@@ -47,7 +47,9 @@ Live ETAs (step B38b): the `eta-live` function returns the drive time and stop k
 
 Ranking is by estimated detour, then time difference, then departure. The detour is an estimate from the straight distance to the visible route (`2 × distance × 1.4 / 8.33` seconds), not a routed insertion.
 
-Not built yet (step B30): the routed refinement (`trip-quote` mode `refine`) with detour buckets and `match.max_detour_s`. A routed insertion is computed only when the driver quotes one request (`trip-quote` mode `insert`, `insert.ts`).
+The app searches through the `search-trips` Edge Function and reads the RPC itself if the function cannot answer (`packages/api-client/src/search.ts`). The function runs `search_trips` with the member's token, asks `trip-quote` to refine the first ten rows, and ranks by the detour in whole buckets, then time difference, departure and trip id (`supabase/functions/search-trips/rank.ts`, `rank.test.ts`). A candidate missing from a refined answer is dropped, and rows past the first ten keep their order. If the refine gives nothing usable, the rows come back as `search_trips` gave them (`estimates_only`).
+
+Not built yet (step B30): the served refine mode. The calculation exists (`trip-quote/refine.ts`, `refine.test.ts`), but `trip-quote` does not serve it yet, so every search is `estimates_only` today. The "Detour estimated" caption is not built either. A routed insertion is computed when the driver quotes one request (`trip-quote` mode `insert`, `insert.ts`). No timing of the function on a host is recorded.
 
 ## What a searcher sees
 
@@ -71,6 +73,6 @@ CoUSJ builds no turn-by-turn navigation. `apps/mobile/src/features/trip/navigate
 | Waze                    | the next stop only                                                                          |
 | Other map app (Android) | the next stop, as a `geo:` link                                                             |
 
-Only coordinates (5 decimals) leave the phone, never a label or a name. The stops come from `get_navigation_stops`, for the driver only. The preferred app is remembered on the phone.
+Only coordinates (5 decimals) leave the phone, never a label or a name (`features/trip/__tests__/navigate.test.ts`). The stops come from `get_navigation_stops`, for the driver only. The preferred app is remembered on the phone.
 
 TODO(docs): OSRM sizing, golden route results and the first run on a host, B15.
