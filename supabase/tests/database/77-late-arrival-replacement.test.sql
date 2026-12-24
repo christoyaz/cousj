@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(80);
+select plan(90);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects: 'ok', or '<SQLSTATE>:<message>' with nothing kept.
@@ -331,6 +331,25 @@ select is(pg_temp.tapat(interval '60 seconds'), 'ok', 'control');
 select pg_temp.aged(interval '15 minutes 1 second');
 select is(pg_temp.raise_geo(), 'PT409:invalid_state', 'at 15:01: refused');
 select is(pg_temp.figures() || ' ' || pg_temp.mark(), 'on_time:290:290 none', 'and nothing changed');
+
+-- 16. A replacing geofence needs a device time the server believes (§3.9, arrival.client_ts_trust_s): without one only
+-- the receipt is left, which would raise the figure of a measured trip.
+create function pg_temp.raise_ago(p_ago interval) returns text
+language sql as $$ select pg_temp.geo('{"dist_bucket": "le150", "acc_bucket": "le20", "dwell_s": 0, "mocked_seen": false, "teleport_seen": false, "live_share": true}', p_ago) $$;
+select pg_temp.fresh(350);
+select is(pg_temp.tapat(interval '60 seconds'), 'ok', 'control: on time by the tap');
+select is(pg_temp.raise_ago(interval '121 seconds'), 'PT409:invalid_state', 'a stale geofence does not replace');
+select is(pg_temp.figures() || ' ' || pg_temp.mark() || ' ' || pg_temp.trip_events(), 'on_time:290:290 none 1',
+  'the figures stay, no mark, nothing stored');
+select is(pg_temp.raise_ago(null), 'PT409:invalid_state', 'nor one with no device time');
+select is(pg_temp.figures() || ' ' || pg_temp.mark() || ' ' || pg_temp.trip_events(), 'on_time:290:290 none 1',
+  'the figures stay, no mark, nothing stored');
+select pg_temp.fresh(400);
+select is(pg_temp.tapat(interval '100 seconds'), 'ok', 'control: on time by the tap');
+select is(pg_temp.figures(), 'on_time:300:300', 'control');
+select is(pg_temp.raise_ago(interval '75 seconds'), 'ok', 'a geofence 75 s old still replaces');
+select is(pg_temp.figures() || ' ' || pg_temp.mark(), 'half:325:325 pending:6', 'and raises the figure');
+select is(pg_temp.trip_events(), 2, 'stored');
 
 select * from finish();
 rollback;

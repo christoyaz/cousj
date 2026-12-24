@@ -237,8 +237,11 @@ begin
         and not exists (select 1 from public.arrival_events as e
           where e.trip_id = v.id and e.booking_id is null and e.kind = 'arrived' and e.source = 'geofence'
             and not (e.flags && array['too_early', 'far', 'mocked', 'teleport']::public.arrival_flag[])))
+    -- It also carries a device time the server believes: without one the receipt would read as the arrival (§3.9).
     and (p_source <> 'geofence' or v_evidence ->> 'dist_bucket' = 'le150'
-      and v_evidence ->> 'acc_bucket' in ('le20', 'le50') and v_evidence ?& array['mocked_seen', 'teleport_seen']),
+      and v_evidence ->> 'acc_bucket' in ('le20', 'le50') and v_evidence ?& array['mocked_seen', 'teleport_seen']
+      and p_client_ts is not null and p_client_ts >= v_now - pg_catalog.make_interval(
+        secs => (private.setting('arrival.client_ts_trust_s') #>> '{}')::integer)),
     false);
   if v.status <> 'in_progress' and not v_replaces then
     raise exception using errcode = 'PT409', message = 'invalid_state',
