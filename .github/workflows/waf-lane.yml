@@ -1,0 +1,80 @@
+# waf-lane (design 01 §7.4, 09 §5.4, 08 §16.6; B50a): every week, the test WAF's own cases (pnpm waf:test), then
+# the integration and sign-in suites sent through it to a local Supabase stack, and a report of what it would have
+# blocked, kept as an artefact (tools/ci/waf-report.ts). Detection mode until B99. It also runs on a pull request
+# that changes it. It holds no secret: the stack is the local one, with its public development keys and fictitious
+# personas. Not covered: the phone app and the console in a browser, which wait for the waf-* staging names.
+name: waf-lane
+
+on:
+  schedule:
+    - cron: '17 13 * * 6' # Saturday 13:17 UTC, after compose-smoke and away from the nightly and the backups
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/waf-lane.yml
+      - tools/ci/waf-report.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: waf-lane-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  waf-lane:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      WAF_BLOCKING_PARANOIA: '2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Keep the stack's ports free
+        run: |
+          set -euo pipefail
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
+      - uses: $/.github/actions/setup-pnpm
+
+      - name: Supabase local stack (design 01 §5.2.2)
+        env:
+          KEYCLOAK_ISSUER_URL: http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev
+          GOTRUE_CALLBACK_URL: http://api.127.0.0.1.sslip.io:54321/auth/v1/callback
+        run: pnpm exec supabase start -x vector,logflare,studio
+
+      - name: Migrations from scratch
+        run: pnpm db:reset
+
+      - name: Keycloak, realm usj-dev
+        run: docker compose -f infra/compose/docker-compose.dev.yml up -d --wait keycloak
+
+      - name: The WAF lane's own cases (PT-WAF)
+        run: pnpm waf:test
+
+      - name: The lane in front of the local stack
+        run: docker compose -f infra/waf/docker-compose.waf.yml -f infra/waf/docker-compose.stack.yml --profile waf up -d --build --wait
+
+      - name: The integration suite through the lane
+        run: SUPABASE_API_URL=http://127.0.0.1:18090 pnpm int:test
+
+      - name: The sign-in suite through the lane
+        run: SUPABASE_API_URL=http://127.0.0.1:18090 pnpm idp:test
+
+      - name: What the WAF would have blocked
+        if: always()
+        run: |
+          curl -sS -o /dev/null 'http://127.0.0.1:18090/rest/v1/rpc/get_public_config?p_token=%3Cscript%3Ealert(1)%3C%2Fscript%3E'
+          curl -fsS -o /dev/null http://127.0.0.1:18090/healthz
+          node tools/ci/waf-report.ts
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: waf-lane
+          path: dist/waf-report/
+          if-no-files-found: warn
+          retention-days: 30

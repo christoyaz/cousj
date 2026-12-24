@@ -1,5 +1,6 @@
 // The WAF lane's own run (`pnpm waf:test`): it builds and starts infra/waf's containers, so it is not part of the
-// unit or integration suites. The weekly job that runs it comes in a later part of B50a.
+// unit or integration suites. The weekly job waf-lane.yml runs it
+// (B50a).
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
