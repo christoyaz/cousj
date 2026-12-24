@@ -122,4 +122,39 @@ describe('ChatBubble (07 §5.8)', () => {
       color: sys.onSurfaceVariant,
     });
   });
+
+  it('offers "Report message" by long press and by accessibility action when it can be reported (05 M42)', async () => {
+    const onReport = jest.fn();
+    await renderWithI18n(
+      <ChatBubble
+        text="Perfect, see you tomorrow!"
+        author="Karim Haddad"
+        time="18:31"
+        mine={false}
+        onReport={onReport}
+      />,
+    );
+    const bubble = screen.getByRole('text', { name: THEIRS });
+    expect(bubble.props.accessibilityActions).toEqual([
+      { name: 'report', label: 'Report message' },
+    ]);
+    expect(bubble).toHaveStyle({ minHeight: tokens.size.touchMin });
+    await fireEvent(bubble, 'longPress');
+    await fireEvent(bubble, 'accessibilityAction', { nativeEvent: { actionName: 'report' } });
+    expect(onReport).toHaveBeenCalledTimes(2);
+    await fireEvent(bubble, 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+    expect(onReport).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers no report action otherwise', async () => {
+    await renderWithI18n(
+      <ChatBubble
+        text="Perfect, see you tomorrow!"
+        author="Karim Haddad"
+        time="18:31"
+        mine={false}
+      />,
+    );
+    expect(screen.getByRole('text', { name: THEIRS }).props.accessibilityActions).toBeUndefined();
+  });
 });
