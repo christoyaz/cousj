@@ -107,7 +107,7 @@ function setup(
   } as unknown as ConsoleClient;
   const router = createMemoryRouter(
     [
-      { path: '/contests', element: <p>queue</p> },
+      { path: '/contests', element: <p /> },
       { path: '/contests/:id', element: <ContestDetailPage /> },
     ],
     { initialEntries: [`/contests/${B}`] },
@@ -179,7 +179,7 @@ describe('one contest never carries over to another', () => {
     fireEvent.click(confirm());
     await act(() => router.navigate(-2));
     await screen.findByText('note of contest 2');
-    await act(async () => answer(answerFor(A)));
+    act(() => answer(answerFor(A)));
     await settle();
     expect(screen.queryByText(t('console.contests.decide.done'))).toBeNull();
   });
@@ -222,7 +222,7 @@ describe('after a decision', () => {
     const { reads } = setup();
     await screen.findByText('note of contest 2');
     for (let i = 0; i < 3; i += 1) {
-      await act(async () => {
+      act(() => {
         window.dispatchEvent(new Event('visibilitychange'));
       });
       await settle();
