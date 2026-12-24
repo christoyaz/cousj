@@ -3,7 +3,7 @@
 // policy and a grant that let every member read it), runs `supabase test db`, and passes only when that run
 // fails on supabase/tests/rls/private.canary.test.sql and on no other file, with at least one persona read
 // check among its failures. It then drops private.canary, so the main run that follows is the normal one.
-// Local stack and CI only (the db job of pr-checks.yml).
+// Local stack and CI only (the integration job of pr-checks.yml).
 // Usage: node tools/security/canary.ts   (after pnpm db:reset)
 import { spawnSync } from 'node:child_process';
 import { read } from '../checks/lib/repo.ts';

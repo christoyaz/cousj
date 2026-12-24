@@ -244,10 +244,10 @@ language sql volatile as $$
   select pg_temp.run(p_code, 'public.get_trip_vehicle(''a2800000-0000-4000-8000-000000000001'')')
 $$;
 select is(pg_temp.trip_car('U-ACC'),
-  '{"make": "Fixture", "model": "Hatch", "colour": "grey", "plate": "X100001"}'::jsonb, 'a confirmed passenger');
+  '{"make": "Fixture", "model": "Hatch", "category": "small_city", "colour": "grey", "plate": "X100001"}'::jsonb, 'a confirmed passenger');
 select is(pg_temp.trip_car('U-DRV') ->> 'plate', 'X100001', 'the driver');
 select is(pg_temp.trip_car('U-REQ'),
-  '{"make": "Fixture", "model": "Hatch", "colour": "grey", "plate": null}'::jsonb, 'a pending requester: no plate');
+  '{"make": "Fixture", "model": "Hatch", "category": "small_city", "colour": "grey", "plate": null}'::jsonb, 'a pending requester: no plate');
 select is(pg_temp.trip_car('U-CXL') ->> 'plate', null, 'a cancelled seat: no plate');
 select is(pg_temp.trip_car('U-UNR') ->> 'error', 'PT404:not_found', 'a member not linked to the trip');
 select is(pg_temp.err('U-ACC', 'public.get_trip_vehicle(''a2800000-0000-4000-8000-0000000000ff'')'), 'PT404:not_found',

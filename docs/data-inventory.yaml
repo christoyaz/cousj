@@ -3963,7 +3963,8 @@ entries:
     purpose: "the cancellation's reason code, the driver's chip or the system's (B36, 03 §4.2)"
     sensitivity: M
     source: member
-    visible_to: [self (the driver), 'linked members (B31, B33)']
+    visible_to:
+      [self (the driver), 'its passengers, through list_my_trips, when the driver cancels']
     legal_basis: membership
     retention: 'with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3)'
     retention_job: none
