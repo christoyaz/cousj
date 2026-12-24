@@ -2,13 +2,16 @@
 // creates or uses schema `tests` or installs a test extension; with --db, also when the local database has
 // either (run right after `supabase db reset`, it is a staging-style database). The check and its tests are
 // tools/security/config-check.ts and its test file. B16a part 5: it also fails on a Supabase Auth setting
-// outside 08 §5.3 in supabase/config.toml (local and CI); the host's .env is preflight.sh's and the live
-// settings smoke.sh's.
+// outside 08 §5.3 in supabase/config.toml (local and CI) or the compose auth service (staging and
+// production); the host's .env is preflight.sh's and the live settings smoke.sh's.
+import { OVERRIDE, UPSTREAM } from '../tools/checks/compose-guard.ts';
 import { read } from '../tools/checks/lib/repo.ts';
 import { psqlJson } from '../tools/security/db.ts';
 import {
   STATE_SQL,
+  composeAuthEnv,
   databaseFindings,
+  deployedAuthFindings,
   deployedSqlFiles,
   localAuthFindings,
   staticFindings,
@@ -16,8 +19,12 @@ import {
 
 function main(argv: string[]): number {
   const files = deployedSqlFiles();
-  const findings = [...staticFindings(files), ...localAuthFindings(read('supabase/config.toml'))];
-  let checked = `${String(files.length)} migration and seed files, the auth settings of config.toml`;
+  const findings = [
+    ...staticFindings(files),
+    ...localAuthFindings(read('supabase/config.toml')),
+    ...deployedAuthFindings(composeAuthEnv(read(UPSTREAM), read(OVERRIDE))),
+  ];
+  let checked = `${String(files.length)} migration and seed files, the auth settings of config.toml and compose`;
   if (argv.includes('--db')) {
     const state = psqlJson(STATE_SQL) as { schemas: string[]; extensions: string[] };
     findings.push(...databaseFindings(state));
