@@ -124,6 +124,33 @@ describe('replacesViolations: a re-created function names the newest text', () =
     expect(check(first, [V2, quoted])).toEqual([missing(V2, 'private.f', V1)]);
   });
 
+  it('counts a fixed text of a do block that holds a percent sign, or does not start with the statement', () => {
+    const run = (text: string): string => `do $m$ begin execute $q$ ${text} $q$; end $m$;`;
+    const fn =
+      "create or replace function private.f(p int) returns int language sql as $b$ select 1 where 'a' like 'a%' $b$";
+    for (const text of [fn, `-- the copy\n${fn}`, `drop view if exists public.v; ${fn}`]) {
+      expect(check(first, [V2, run(text)])).toEqual([missing(V2, 'private.f', V1)]);
+    }
+  });
+
+  it('reads past a dollar tag with accented letters', () => {
+    const sql = `select $é$ it's $é$;\n${create('private.f')}`;
+    expect(check(first, [V2, sql])).toEqual([missing(V2, 'private.f', V1)]);
+  });
+
+  it('refuses a file it cannot read to the end, rather than miss the rest of it', () => {
+    for (const open of ["select 'x", 'select $q$ x', 'select "x', '/* x']) {
+      expect(check([V1, open])).toEqual([
+        `${at(V1)}: a comment, a string, a quoted name or a dollar quote is not closed`,
+      ]);
+    }
+  });
+
+  it('asks nothing for a function of the session’s own schema', () => {
+    const temp = create('pg_temp.h');
+    expect(check([V1, temp], [V2, temp])).toEqual([]);
+  });
+
   it('refuses a line it cannot read, and one for a function the migration does not copy', () => {
     expect(check([V1, '-- replaces: private.f\n'])).toEqual([
       `${at(V1)}: cannot read "-- replaces: private.f" (the format is "-- replaces: <schema.name> <14-digit version>")`,
