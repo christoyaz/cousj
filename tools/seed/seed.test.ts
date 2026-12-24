@@ -602,13 +602,10 @@ describe("today's trip and the live demo (DS-07; the reset runs 10 to 15 minutes
     expect(departsAfterS + Math.max(300, 0.5 * durationS)).toBeGreaterThan(15 * 60 + 235);
   });
 
-  it('keeps its promise when started then on a route at 1.8 times the estimate (04 §3.4)', () => {
-    const { durationS, departureAt, latestArrivalAt } = todayOf();
+  it('keeps its promise when started then on the slowest estimate, 37 min (demo script §8.1 (3))', () => {
+    const { departureAt, latestArrivalAt } = todayOf();
     const startedS = now.getTime() / 1000 + 15 * 60 + 185;
-    expect(latestArrivalAt).not.toBeNull();
-    expect(Date.parse(latestArrivalAt ?? departureAt) / 1000).toBeGreaterThan(
-      startedS + 1.8 * durationS,
-    );
+    expect(Date.parse(latestArrivalAt ?? departureAt) / 1000).toBeGreaterThan(startedS + 37 * 60);
   });
 
   it('takes another departure for the phone flows, which run right after the reset', () => {
