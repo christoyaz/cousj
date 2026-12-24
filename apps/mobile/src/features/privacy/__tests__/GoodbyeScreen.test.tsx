@@ -11,7 +11,9 @@ describe('GoodbyeScreen', () => {
     await renderWithI18n(<GoodbyeScreen due="2027-01-03T09:00:00+00:00" onDone={onDone} />);
     expect(screen.getByRole('header', { name: 'Your account is being deleted' })).toBeOnTheScreen();
     expect(
-      screen.getByText(/You are signed out\. Your account is deleted by Sun 3 Jan/u),
+      screen.getByText(
+        /You are signed out\. Your account is deleted by Sun 3 Jan.*, or later if a trip, a seat under a disagreement or a late arrival or no-show that can still be contested is not over yet\. It is never deleted before the seventh day\.$/u,
+      ),
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(onDone).toHaveBeenCalledTimes(1);
