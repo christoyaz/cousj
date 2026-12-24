@@ -203,10 +203,12 @@ export function usePublishFlow(deps: PublishFlowDeps): {
     [limited, send, set],
   );
 
-  // Neither stops a call that runs: its outcome leads on (review round 1).
+  // Neither stops a call that runs: its outcome leads on (review round 1). Not now answers M38 only, so one
+  // that comes after the sheet has gone leaves a published or refused publish as it is.
   const notNow = useCallback(() => {
-    if (!busy.current) set({ step: 'idle' });
-  }, [set]);
+    if (!busy.current && alive.current)
+      setState((now) => (now.step === 'consent' ? { step: 'idle' } : now));
+  }, []);
   const reset = useCallback(() => {
     if (!busy.current) set({ step: 'idle' });
   }, [set]);

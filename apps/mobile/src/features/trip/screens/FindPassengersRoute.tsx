@@ -5,16 +5,14 @@
 // the trip page when there is no history (a deep link).
 import type { DriverTrip } from '@cousj/api-client';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
-import { useAppTheme } from '../../../theme/theme';
-import { ErrorState } from '../../../ui';
+import { ErrorState, Skeleton } from '../../../ui';
 import { useInviteAction } from '../useInviteAction';
 import { usePassengerPins } from '../usePassengerPins';
 import { useTrip } from '../useTrip';
+import { DayStatePage } from './DayStatePage';
 import { FindPassengersScreen } from './FindPassengersScreen';
-import { OfflineNoticeAtTop } from '../../connection';
 
 const REF = 'M28';
 
@@ -46,24 +44,28 @@ function DriverPins({
 }
 
 export function FindPassengersRoute() {
-  const theme = useAppTheme();
   const { t } = useTranslation();
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
   const { query, refetch } = useTrip(tripId);
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace(`/trip/${tripId}`));
 
+  // The trip read first: a placeholder after 300 ms (05 §4.1 S-LOAD) or its failure (S-ERR), each with a way out.
   if (query.status === 'loading') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
-        <OfflineNoticeAtTop loaded={false} />
-      </View>
+      <DayStatePage onBack={goBack} offlineNotice testID="find-passengers.loading">
+        <Skeleton
+          screen={t('trip.passengers.loading.screen')}
+          rows={2}
+          testID="find-passengers.loading"
+        />
+      </DayStatePage>
     );
   }
   if (query.status === 'error') {
     const failure = errorText(query.error, REF);
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
-        <OfflineNoticeAtTop loaded={false} />
+      <DayStatePage onBack={goBack} offlineNotice testID="find-passengers.trip-error">
         <ErrorState
           text={t(failure.key, failure.params)}
           onRetry={refetch}
@@ -71,7 +73,7 @@ export function FindPassengersRoute() {
           retrying={query.retrying}
           testID="find-passengers.trip-error"
         />
-      </View>
+      </DayStatePage>
     );
   }
   if (
@@ -81,11 +83,5 @@ export function FindPassengersRoute() {
   ) {
     return <Redirect href={`/trip/${tripId}`} />;
   }
-  return (
-    <DriverPins
-      trip={query.trip}
-      onBack={() => (router.canGoBack() ? router.back() : router.replace(`/trip/${tripId}`))}
-      onHelp={() => router.push('/help')}
-    />
-  );
+  return <DriverPins trip={query.trip} onBack={goBack} onHelp={() => router.push('/help')} />;
 }
