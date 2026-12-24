@@ -82,16 +82,21 @@ const KEYS = {
 
 /**
  * Where one code covers several cases, a case has its own sentence, `errors.<code>.<case>`: for a server
- * code the case is the detail's `reason` or `rule` (03 §1.3), and each such sentence comes with the screen
+ * code the case is the detail's `reason`, `rule` or `limit` (03 §1.3), and each such sentence comes with the screen
  * that words it (05 §4.4); until then every case of a code reads as the code's sentence. The cases today: the
  * app's own, a blocked answer that gave no support ID, and M16's `horizon_exceeded` with `rule = 'min_lead'`
  * (S0-101), and send_message's refusal of a line against the community rules, `rule = 'community_rules'`
- * (03 §4.8 as built, B35 part 2c; worded by M42, part 3c).
+ * (03 §4.8 as built, B35 part 2c; worded by M42, part 3c), send_message's `reason = 'read_only'` and the
+ * request's pending cap, `limit = 'request.max_pending_per_passenger'` (05 §4.4), and publish's clash with a
+ * trip the caller drives, `clash = 'drive'` (a clash with a seat keeps the code's sentence).
  */
 const EDGE_BLOCKED_NO_ID = tk('errors.edge_blocked.no_id');
 const HORIZON_MIN_LEAD = tk('errors.horizon_exceeded.min_lead');
 const PROMISE_DRIVE = tk('errors.promise_impossible.drive');
 const COMMUNITY_RULES = tk('errors.invalid_input.community_rules');
+const PENDING_REQUESTS = tk('errors.rate_limited.pending_requests');
+const CHAT_READ_ONLY = tk('errors.invalid_state.read_only');
+const CLASH_DRIVE = tk('errors.booking_conflict.drive');
 
 export type ErrorKey =
   | typeof UNKNOWN
@@ -99,6 +104,9 @@ export type ErrorKey =
   | typeof HORIZON_MIN_LEAD
   | typeof PROMISE_DRIVE
   | typeof COMMUNITY_RULES
+  | typeof PENDING_REQUESTS
+  | typeof CHAT_READ_ONLY
+  | typeof CLASH_DRIVE
   | (typeof KEYS)[keyof typeof KEYS];
 
 export interface ErrorText {
@@ -127,6 +135,9 @@ export const ERROR_PARAMS: Record<ErrorKey, readonly string[]> = {
   [KEYS.limit_reached]: ['max'],
   [EDGE_BLOCKED_NO_ID]: NONE,
   [COMMUNITY_RULES]: NONE,
+  [PENDING_REQUESTS]: NONE,
+  [CHAT_READ_ONLY]: NONE,
+  [CLASH_DRIVE]: ['time'],
   [PROMISE_DRIVE]: ['minutes', 'earliest'],
   [HORIZON_MIN_LEAD]: ['minutes', 'earliest'],
   [UNKNOWN]: ['ref'],
@@ -180,6 +191,16 @@ export function errorText(error: AppError, ref: string): ErrorText {
   }
   if (error.code === 'invalid_input' && params['rule'] === 'community_rules') {
     return { key: COMMUNITY_RULES, params: {} };
+  }
+  if (error.code === 'rate_limited' && params['limit'] === 'request.max_pending_per_passenger') {
+    return { key: PENDING_REQUESTS, params: {} };
+  }
+  if (error.code === 'invalid_state' && params['reason'] === 'read_only') {
+    return { key: CHAT_READ_ONLY, params: {} };
+  }
+  if (error.code === 'booking_conflict' && params['clash'] === 'drive') {
+    const time = beirutTime(params['departure_at']);
+    if (time !== undefined) return { key: CLASH_DRIVE, params: { time } };
   }
   if (error.code === 'promise_impossible') {
     const given = minutesAndEarliest(params);

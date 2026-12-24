@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(130);
+select plan(132);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -417,6 +417,7 @@ create temp table clash as select pg_temp.call('U-DRV',
 select is((select pg_temp.out(r) from clash), 'booking_conflict', 'a trip whose [departure − 30, arrival + 30] meets T1''s drive');
 select is((select row(r ->> 'state', r #>> '{detail,trip_id}', (r #>> '{detail,departure_at}')::timestamptz = pg_temp.at(1, '07:30'))::text
   from clash), '(PT409,a2800000-0000-4000-8000-000000000001,t)', 'a 409 naming the trip it meets and its departure');
+select is((select r #>> '{detail,clash}' from clash), 'drive', 'and saying the other trip is one the caller drives');
 select is(pg_temp.try('{"p_departure_at": "pg_temp.at(1, ''08:24'')", "p_latest_arrival_at": "pg_temp.at(1, ''09:30'')"}'),
   'booking_conflict', 'a trip leaving inside T1''s window (its promise + 30 min) is refused, by the exclusion');
 select is(pg_temp.try('{"p_departure_at": "pg_temp.at(1, ''08:25'')", "p_latest_arrival_at": "pg_temp.at(1, ''09:30'')"}'), 'ok',
@@ -431,6 +432,7 @@ select is((select pg_temp.out(r) from excl), 'booking_conflict',
   'a promise window that meets T1 only through the exclusion (23P01) is booking_conflict too');
 select is((select row(r ->> 'state', r #>> '{detail,trip_id}', (r #>> '{detail,departure_at}')::timestamptz = pg_temp.at(1, '07:30'))::text
   from excl), '(PT409,a2800000-0000-4000-8000-000000000001,t)', 'naming T1 and its departure as well (round 1)');
+select is((select r #>> '{detail,clash}' from excl), 'drive', 'the exclusion''s answer is a drive too');
 update public.trips set status = 'cancelled', cancelled_at = now() where id = 'a2800000-0000-4000-8000-000000000002';
 select is(pg_temp.try('{"p_departure_at": "pg_temp.at(2, ''07:40'')", "p_latest_arrival_at": "pg_temp.at(2, ''08:20'')"}'),
   'ok', 'a cancelled trip holds no window');
