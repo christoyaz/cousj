@@ -116,7 +116,9 @@ describe('the fixed route map behind M26', () => {
   });
 
   it("the driver's page draws the route, the start, the numbered stops and the campus", async () => {
-    await renderWithI18n(<DriverTripPage trip={driver} now={NOW} onChanged={jest.fn()} />);
+    await renderWithI18n(
+      <DriverTripPage trip={driver} now={NOW} onChanged={jest.fn()} onClosed={jest.fn()} />,
+    );
     expect(lastData()).toMatchObject({
       departure: KASLIK,
       stops: [{ at: OTHER, n: 1 }],
