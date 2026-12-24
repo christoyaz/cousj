@@ -2,7 +2,8 @@
 // link is taken once, when the active campuses hold it (05 M16: "prefilled with the last campus from Home");
 // the point row opens M17 with the purpose, the direction and the campus (05 M17 Route), and the point M17
 // hands back (lib/pin-result.ts) is taken each time this page is shown again. The drive time is the draft's
-// quote; Next goes to M19. A campus list that cannot be read is a snackbar with Try again. The picker lists the
+// quote; Next goes to M19. A campus list that cannot be read is a snackbar with Try again, and
+// the campus page says so with Try again and Get help. The picker lists the
 // member's recent campuses first (get_my_recent_campuses, as M22 does); a failed read leaves them out.
 import { getMyRecentCampuses } from '@cousj/api-client';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -82,6 +83,16 @@ export function PublishRouteRoute() {
         dispatch={dispatch}
         campuses={campuses.status === 'ready' ? campuses.campuses : []}
         recentCampusIds={recent}
+        campusError={
+          failure === null || campuses.status !== 'error'
+            ? undefined
+            : {
+                text: t(failure.key, failure.params),
+                retrying: campuses.retrying,
+                onRetry: retryCampuses,
+                onHelp: () => router.push('/help'),
+              }
+        }
         now={now}
         rules={DEFAULT_PUBLISH_RULES}
         usualDurationS={quote.status === 'ready' ? quote.quote.durationS : undefined}
