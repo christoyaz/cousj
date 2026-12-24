@@ -332,6 +332,7 @@ rows:
     text: '« Les solutions proposées devront privilégier des technologies, bibliothèques et services gratuits et/ou open source. » — prefer free and/or open-source technologies, libraries and services'
     status: in-progress
     steps: [B02, B105] # the licence check (B02, index §8 ADD-TECH line); TD 15 (B105)
+    # Missing: the technical document's licence chapter is not final (B105).
     evidence:
       - docs/td/15-dependencies-licences-costs.md
       - tools/checks/licences.ts
@@ -341,6 +342,7 @@ rows:
     text: '« Les dépendances à des services commerciaux payants devront être évitées ou clairement justifiées. » — avoid paid commercial services, or justify them clearly'
     status: in-progress
     steps: [B64, B105] # index §8 open-source line (B64, B105)
+    # Missing: the paid-service chapter is not final (B105); the price extra is not built (B64).
     evidence:
       - docs/td/15-dependencies-licences-costs.md
   - id: C-10
@@ -414,7 +416,7 @@ rows:
       - supabase/tests/database/81-retention-chat.test.sql
       - supabase/tests/database/82-retention-history.test.sql
       - supabase/tests/database/83-delete-account.test.sql
-      - supabase/tests/database/84-deletion-job.test.sql
+      - supabase/tests/database/85-deletion-job.test.sql
     # Missing: the account-deletion screen in the app and the web page; the privacy notice's approval.
   - id: S-06
     source: brief
@@ -472,6 +474,7 @@ rows:
     text: "« Les numéros de téléphone personnels ne doivent pas être exposés directement lorsqu'une alternative sécurisée est possible. » — no direct exposure of personal phone numbers"
     status: in-progress
     steps: [B26, B35] # index §8 S6
+    # Missing: the gate run on a device, and the member-facing check of B26 and B35.
     evidence:
       - docs/data-inventory.yaml
       - supabase/tests/database/32-profile.test.sql
@@ -495,6 +498,7 @@ rows:
     text: '« Utilisation de données fictives pour le développement, … » — fictitious data for development'
     status: in-progress
     steps: [B23, B104] # index §8 S8
+    # Missing: demo data v2 (B104).
     evidence:
       - packages/test-fixtures/personas.json
       - tools/seed/seed.ts
@@ -504,6 +508,7 @@ rows:
     text: '« …les tests… » — fictitious data for tests'
     status: in-progress
     steps: [B23, B104] # index §8 S8
+    # Missing: demo data v2 (B104).
     evidence:
       - packages/test-fixtures/personas.json
       - supabase/tests/fixtures/personas.sql
@@ -571,7 +576,7 @@ rows:
       - tools/ci/semgrep.ts
       - supabase/tests/database/51-privacy-export.test.sql
       - supabase/tests/database/76-late-contest-privacy.test.sql
-    # Missing: PT-LOG-01 (the log search with live location) and PT-PRIV-02 are not built (security/pt-coverage.yaml).
+    # Missing: PT-LOG-01 (the log search with live location) and a completeness pen test of deletion (PT-PRIV-02).
   - id: S-21
     source: brief
     text: '« …etc.). » — other common vulnerabilities'

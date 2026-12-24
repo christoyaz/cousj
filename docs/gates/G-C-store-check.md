@@ -51,4 +51,4 @@ The skill `play-policy-insights` was **not** run (it is in Google's Android skil
 read). The Play side was checked by hand, from the generated Android manifest, the linked libraries' manifests, the code
 and Google's own help pages: see [G-C-play-check.md](G-C-play-check.md). Its main findings: no background location and no
 permission beyond the foreground location in the release manifest; the foreground-service declaration needs two more sentences, a corrected cadence and a video; the
-Data safety draft holds; **account deletion (in the app and on a web link) is the open Play gap**, as it is Apple's. The Data safety and foreground-service drafts are in the G-C record.
+Data safety draft holds; **account deletion (in the app and on a web link) is the open Play gap**, as it is Apple's. The Data safety draft is in the G-C record; the foreground-service draft is `docs/runbooks/play-foreground-service-declaration.md`.

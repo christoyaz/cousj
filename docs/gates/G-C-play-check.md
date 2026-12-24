@@ -122,7 +122,7 @@ The draft table is in the G-C record. Checks against the code:
 
 | Item                        | What the app does                                                                                                                                                                               | State         |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| User-generated content      | In-app report and block (1:1 chat) on every member and message; chat refuses listed terms (the list ships empty); the help page's contact setting ships empty                                   | Partly        |
+| User-generated content      | In-app report and block on a member, from the 1:1 chat (reporting one message is PR 909); chat refuses listed terms (the list ships empty); the help page's contact setting ships empty         | Partly        |
 | App access (login required) | Production signs in with USJ's Microsoft accounts only, so Play's reviewer needs working credentials (page 9799150 says they must not have expired); needs an account from USJ                  | Open (USJ)    |
 | Privacy policy              | Page 9799150: an active URL (no PDF), linked on the store listing and in the app, specifically covering user privacy. No approved text; draft pages are in `www/`, not seen on a public address | Open          |
 | Financial features          | `features.wallet` off in store builds, MockWallet only, no card field: declare "no financial features"                                                                                          | Met by design |
