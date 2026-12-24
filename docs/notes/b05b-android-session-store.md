@@ -1,6 +1,7 @@
 # b05b-android-session-store
 
 Sign-in could not finish on Android: the session store handed expo-crypto text where its Android code takes bytes.
+On Android 8 and 9, expo-crypto 57 also hands over extra zero bytes after a decrypted value.
 
 ## CHANGELOG
 
@@ -17,6 +18,6 @@ Sign-in could not finish on Android: the session store handed expo-crypto text w
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                                                                                                        | Recorded in full                            |
-| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Thu 24 Dec 2026 | B05b | Decided by Claude: the session store decodes its base64 text to bytes before `AESSealedData.fromCombined`. A test that expected the text to be passed on now expects bytes: it had asserted the fault. Not yet run on a device. | `apps/mobile/src/lib/large-secure-store.ts` |
+| Date            | Id   | Decision                                                                                                                                                                                                                                                                                                                      | Recorded in full                            |
+| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Thu 24 Dec 2026 | B05b | Decided by Claude: the session store decodes its base64 text to bytes before `AESSealedData.fromCombined`. A test that expected the text to be passed on now expects bytes: it had asserted the fault. Trailing NULs are dropped from a read value (expo-crypto 57 on Android 8 and 9; fixed in 59). Not yet run on a device. | `apps/mobile/src/lib/large-secure-store.ts` |
