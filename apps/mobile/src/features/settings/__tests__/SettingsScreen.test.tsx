@@ -65,6 +65,10 @@ describe('SettingsScreen (M64)', () => {
     await renderWithI18n(<SettingsScreen {...p} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Navigation app, Waze' }));
     expect(screen.getByRole('header', { name: 'Navigation app' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Navigation app' })).toHaveProp(
+      'testID',
+      'sheet-title',
+    );
     const names = screen
       .getAllByRole('radio')
       .map((radio) => String(radio.props.accessibilityLabel));
