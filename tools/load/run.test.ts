@@ -578,6 +578,18 @@ describe('the staging profile with signed-in members (Christo, 23 Dec 2026)', ()
     expect(args.at(-1)).toBe('/scripts/signed-in.js');
   });
 
+  it('takes only the api. origin for the staging profile, not the bare host or the identity provider', () => {
+    for (const origin of [
+      'https://cousj-staging.duckdns.org',
+      'https://idp.cousj-staging.duckdns.org',
+      'https://api.cousj-staging.duckdns.org.evil.test',
+    ]) {
+      expect(() =>
+        plan(parseArgs(['--target', origin, '--staging', '--profile', 'staging']), env, noon),
+      ).toThrow(/not allowed|its address/);
+    }
+  });
+
   it('never runs the Realtime or live scenarios on staging', () => {
     for (const scenario of ['realtime', 'live']) {
       expect(() =>

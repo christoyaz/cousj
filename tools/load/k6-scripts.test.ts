@@ -543,4 +543,47 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
     run({ ids: {} });
     expect(k6.state.calls.at(-1)?.url.endsWith('/list_my_trips')).toBe(true);
   });
+
+  it('one check a turn, and every wrong body or thrown error fails it (second review: the 1 % stop counts once)', async () => {
+    tokenFile = twenty;
+    const mod = await load('signed-in', env);
+    const run = mod['default'] as (data: unknown) => void;
+    const data = { ids: { CFDSS: 'c1' } };
+    // search answers an object, My trips answers a list with a null row, get_trip answers a list or a page that is html.
+    const cases: [number, ReturnType<typeof answer>, boolean][] = [
+      [0, answer({ a: 1 }), false],
+      [0, answer([]), true],
+      [1, answer([null]), true],
+    ];
+    for (const [turn, body, ok] of cases) {
+      k6.state.checks.length = 0;
+      k6.state.exec.vu.iterationInScenario = turn;
+      k6.state.answers.push(body);
+      run(data);
+      expect(k6.state.checks).toHaveLength(1);
+      expect(k6.state.checks[0]?.ok).toBe(ok);
+    }
+    k6.state.exec.vu.iterationInScenario = 1;
+    k6.state.answers.push(answer([{ side: 'driving', trip_id: 't1' }]));
+    run(data);
+    for (const [body, ok] of [
+      [answer([]), false],
+      [answer(null), false],
+      [answer({ trip: 1 }), true],
+    ] as const) {
+      k6.state.checks.length = 0;
+      k6.state.exec.vu.iterationInScenario = 2;
+      k6.state.answers.push(body);
+      run(data);
+      expect(k6.state.calls.at(-1)?.url.endsWith('/get_trip')).toBe(true);
+      expect(k6.state.checks.map((c) => c.ok)).toEqual([ok]);
+    }
+    // A turn that throws (no campus ids at all) is a failed check and still pauses 4 s.
+    k6.state.checks.length = 0;
+    k6.state.sleeps.length = 0;
+    k6.state.exec.vu.iterationInScenario = 0;
+    run({});
+    expect(k6.state.checks.map((c) => c.ok)).toEqual([false]);
+    expect(k6.state.sleeps).toEqual([4]);
+  });
 });

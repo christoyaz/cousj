@@ -155,6 +155,16 @@ const SEAT_READABLE = [
   'disputed',
 ];
 
+/** The answer's body when it is a JSON object (the trip page), else null. */
+function objectOf(response) {
+  try {
+    const value = response.json();
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The answer's rows when its body is a JSON list, else null (a 200 that is not the server's answer is a failed check). */
 function listOf(response) {
   try {
@@ -168,10 +178,10 @@ function listOf(response) {
 // One read, then ALWAYS a pause of 4 s (finally: an answer the script cannot read must never turn the loop hot): the
 // staging profile's turn (search, My trips, trip detail), reads only.
 function stagingTurn(data) {
+  let name = 'search_trips';
   try {
     const member = members[(exec.vu.idInTest - 1) % members.length];
     const step = exec.vu.iterationInScenario % 3;
-    let name = 'search_trips';
     let response;
     if (step === 0) {
       const c =
@@ -208,6 +218,7 @@ function stagingTurn(data) {
       return;
     }
     const rows = name !== 'get_trip' && response.status === 200 ? listOf(response) : null;
+    const page = name === 'get_trip' && response.status === 200 ? objectOf(response) : null;
     if (response.status === 200) {
       if (name === 'search_trips') {
         searchMs.add(response.timings.duration);
@@ -217,14 +228,20 @@ function stagingTurn(data) {
       }
     }
     if (name === 'list_my_trips' && rows !== null) {
-      const row = rows.find((r) => r.side === 'driving' || SEAT_READABLE.includes(r.status));
+      const row = rows.find(
+        (r) => r !== null && (r.side === 'driving' || SEAT_READABLE.includes(r.status)),
+      );
       lastTrip = row === undefined ? null : row.trip_id;
     }
+    // ONE check a turn: a 200 whose body is not what the call returns (a list, or the trip page object) fails it just
+    // like a 4xx or 5xx, so the 1 % stop of the owner's rule counts it once.
     check(response, {
-      [`${name} answers 200`]: (r) => r.status === 200,
-      // A 200 whose body is not a list is not the server's answer: a failed check ends the run like any failure.
-      [`${name} answers a list`]: () => name === 'get_trip' || rows !== null,
+      [`${name} answers 200 with its body`]: (r) =>
+        r.status === 200 && (name === 'get_trip' ? page !== null : rows !== null),
     });
+  } catch {
+    // The turn threw (an answer the script could not read): that is a failed check too, never a silent one.
+    check(null, { [`${name} turn ran without an error`]: () => false });
   } finally {
     sleep(4);
   }

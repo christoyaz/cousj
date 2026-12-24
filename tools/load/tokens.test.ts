@@ -183,3 +183,13 @@ describe('hop, the only way a request leaves the minter (review LOW)', () => {
     expect(init.redirect).toBe('manual');
   });
 });
+
+describe('the minter has no other way out than hop (second review)', () => {
+  it('has exactly one fetch call in its source, the one inside hop', () => {
+    const source = readFileSync(`${repoRoot}tools/load/tokens.ts`, 'utf8');
+    expect(source.match(/\bfetch\(/g)).toHaveLength(1);
+    expect(source).toMatch(
+      /return fetch\(target\.url, \{ \.\.\.init, headers, redirect: 'manual' \}\)/,
+    );
+  });
+});
