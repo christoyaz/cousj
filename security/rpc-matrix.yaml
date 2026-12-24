@@ -1658,7 +1658,8 @@ rpcs:
       unknown_booking_or_not_its_passenger: not_found
       not_confirmed: invalid_state # boarded, completed, cancelled
       trip_arrived_completed_cancelled_or_lapsed: invalid_state
-      scope_other_than_occurrence: invalid_input # weekly comes with B37
+      scope_other_than_occurrence_or_weekly: invalid_input # series_future waits for B29
+      weekly_without_a_live_weekly_seat: invalid_input # rule not_weekly (B37 part 4)
       late_without_the_ack: late_fee_not_acknowledged # detail {fee_minor, counts_as_late}
       late_unless_free_cancel_until_or_the_grace: late_fee_not_acknowledged # BK-9: free_cancel_until null counts as late
       same_key_other_arguments: idempotency_key_reused
@@ -1676,6 +1677,28 @@ rpcs:
       late_without_a_reason_code: invalid_input # 03 §4.2: a late cancel needs a code; the text stays optional
       reason_code_outside_the_drivers_list_or_text_over_140: invalid_input
       same_key_other_arguments: idempotency_key_reused
+  # B37 part 4 (03 §3.6 SB-4, §4.6; 05 M34): ending a standing weekly seat and reading it. The seat's passenger and its
+  # series' driver (SB1, U-ACC on U-DRV's S1); assert_not_deleted only, so a suspended member may end their own seat. A
+  # stranger, an unknown id and a block between the two are never told apart. Proven by 89-weekly-cancel.test.sql.
+  end_series_booking: # 03 §4.6: the seat's passenger or its series' driver
+    call: "public.end_series_booking('a3700000-0000-4000-8000-000000000001')"
+    allow: [U-ACC, U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      unknown_seat_or_not_its_passenger_or_driver_or_a_block_either_way: not_found
+      an_ended_seat: ok # the first ending's answer, nothing written or sent again
+  get_series_booking: # 05 M34 (read): the seat's passenger or its series' driver
+    call: "public.get_series_booking('a3700000-0000-4000-8000-000000000001')"
+    allow: [U-ACC, U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      unknown_seat_or_not_its_passenger_or_driver_or_a_block_either_way: not_found
   cancel_trip: # 03 §4.2: the trip's driver
     call: "public.cancel_trip('a2800000-0000-4000-8000-000000000002')"
     allow: [U-DRV] # T2, in two days with no live booking: never late
@@ -2210,6 +2233,8 @@ private:
     - private.job_pseudonymise_history(timestamp with time zone)
     # B37 part 3c, 02 §6.4.4: the standing weekly seat's retention step (pickup point at 30 days, the row at 12 months).
     - private.job_retention_standing_seats(timestamp with time zone)
+    # B37 part 4, 03 SB-4: tells one side that a seat ended (the dedupe key is the seat's).
+    - private.tell_seat_ended(uuid, uuid)
     - private.refix_conversations(uuid)
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
