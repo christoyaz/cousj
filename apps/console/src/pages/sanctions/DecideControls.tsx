@@ -113,6 +113,7 @@ export function DecideControls({
     },
     onError: readAfter.failed,
     onSuccess: async (data) => {
+      readAfter.succeeded();
       setOutcome({ kind: 'applied', data });
       setDialog(null);
       onApplied?.();
@@ -139,6 +140,7 @@ export function DecideControls({
     },
     onError: readAfter.failed,
     onSuccess: async (data) => {
+      readAfter.succeeded();
       setOutcome({ kind: 'lifted', status: data.status, ban: isBan });
       setDialog(null);
       await refresh();

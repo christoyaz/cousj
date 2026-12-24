@@ -74,6 +74,7 @@ export function BanControl({
       return answer.data;
     },
     onSuccess: async (data) => {
+      readAfter.succeeded();
       setOpen(false);
       onDone(data);
       await refreshMember(queryClient);

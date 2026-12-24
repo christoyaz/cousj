@@ -12,7 +12,8 @@ export class CallFailed extends Error {}
 /** After a refusal that says the account moved on, or no answer at all: the call may have been recorded. */
 function mayHaveChanged(error: unknown): boolean {
   if (!(error instanceof CallFailed)) return true;
-  return ['invalid_state', 'network', 'timeout', 'unknown'].includes(error.message);
+  // edge_blocked: a gateway answered in the server's place, so the call may still have gone through.
+  return ['invalid_state', 'network', 'timeout', 'unknown', 'edge_blocked'].includes(error.message);
 }
 
 /**
@@ -41,6 +42,10 @@ export function useReadAfterFailure() {
       owed.current = true;
       for (const key of ['user', 'sanction', 'report'])
         void queryClient.invalidateQueries({ queryKey: [key], refetchType: 'none' });
+    },
+    /** A retry went through, and its success read everything again: nothing is owed. */
+    succeeded: () => {
+      owed.current = false;
     },
     closed: () => {
       if (!owed.current) return;
