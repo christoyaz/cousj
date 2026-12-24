@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(53);
+select plan(54);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -51,6 +51,14 @@ select is((select count(*) from public.notifications as n where n.type = 'trip.s
   and n.user_id = pg_temp.uid('U-DRV')), 2::bigint, 'an inbox line per trip');
 select is((select count(*) from private.notification_outbox as o where o.event_type = 'trip.security_cancelled'
   and o.recipient_id = pg_temp.uid('U-DRV')), 1::bigint, 'and one push');
+rollback to savepoint ops;
+-- Nor the series of a trip the actor filed a report about, even when that trip is no longer to come.
+update public.trips set series_id = :'s1' where id in (:'t1', :'t2');
+update public.trips set status = 'cancelled', cancelled_at = now(), cancelled_by = 'system', cancel_reason_code = 'moderation'
+where id = :'t2';
+update public.reports set reporter_id = pg_temp.uid('MOD'), target_user_id = pg_temp.uid('U-ACC'), trip_id = :'t2',
+  booking_id = null, conversation_id = null where id = :'rep';
+select is(pg_temp.cancel('MOD', :'t2', 'series_future') ->> 'message', 'involved_party', 'a reported occurrence gone by');
 rollback to savepoint ops;
 -- A standing seat on the series makes the moderator an involved party, with no booking on a coming trip.
 update public.trips set series_id = :'s1' where id in (:'t1', :'t2');

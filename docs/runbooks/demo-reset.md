@@ -108,8 +108,7 @@ The console warns after 13 idle minutes and signs out at 15, and DS-08 starts ab
 **click once on the console page just before the demo starts**. If the warning already shows, press its own button to
 stay signed in; other clicks do not count then.
 
-The demo script (§2, §8.1 (3)) still says the reset runs right before DS-02, about 30 seconds ahead. Steps 1 to 3 do
-not fit in that time. Not yet rehearsed on a host or a device.
+Not yet rehearsed on a host or a device.
 
 ## Verification
 
