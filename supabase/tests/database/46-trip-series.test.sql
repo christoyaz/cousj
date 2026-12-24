@@ -96,8 +96,8 @@ begin
 end;
 $$;
 
--- 1. The table as 02 §6.3.1 names it, without the extras' columns (X1 vehicle_id, X3 price_mode and
--- price_cap_minor, X7 instant_booking, which come with their extras).
+-- 1. The table as 02 §6.3.1 names it, with X1's vehicle_id (B57) and without the other extras' columns (X3
+-- price_mode and price_cap_minor, X7 instant_booking, which come with their extras).
 select is(pg_temp.columns_of('public.trip_series'), array[
   'id uuid not null default gen_random_uuid()', 'driver_id uuid not null', 'campus_id uuid not null',
   'direction trip_direction not null', 'home_pin geography(Point,4326)', 'home_label text not null',
@@ -108,8 +108,8 @@ select is(pg_temp.columns_of('public.trip_series'), array[
   'paused_until date', 'materialised_through date', 'route_line geography(LineString,4326)',
   'route_distance_m integer', 'route_duration_s integer', 'edit_seq integer not null default 1',
   'created_at timestamp with time zone not null default now()',
-  'updated_at timestamp with time zone not null default now()', 'ended_at timestamp with time zone'],
-  'trip_series has the Core columns of 02 §6.3.1');
+  'updated_at timestamp with time zone not null default now()', 'ended_at timestamp with time zone', 'vehicle_id uuid'],
+  'trip_series has the Core columns of 02 §6.3.1 and X1''s vehicle_id');
 select is(enum_range(null::public.series_status)::text[], array['active', 'paused', 'ended'],
   'series_status is active, paused, ended (02 §4)');
 select is(pg_temp.fk_of('public.trip_series', 'driver_id'), 'profiles c', 'trip_series.driver_id → profiles, cascade');

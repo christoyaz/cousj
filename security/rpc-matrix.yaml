@@ -2121,6 +2121,7 @@ private:
     - private.job_retention_exports(timestamp with time zone)
     - private.job_retention_chat(timestamp with time zone)
     - private.job_pseudonymise_history(timestamp with time zone)
+    - private.job_retention_vehicles(timestamp with time zone) # B57 part 1, 02 §10.1: archived cars, 12 months on
     - private.refix_conversations(uuid)
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
