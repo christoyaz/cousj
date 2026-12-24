@@ -3,7 +3,8 @@
 B50 piece 3, first half: the attack list's AUTH, SESS, BOLA, BOPLA, BFLA, RT and VIS cases, against the local stack
 only. New tests where nothing proved a case (sessions, identifiers in member responses, past trips, channels open
 across a block or a cancelled seat); `security/pt-coverage.yaml` names the proof of each id, and
-`tools/checks/pt-coverage.test.ts` fails when a named file is missing.
+`tools/checks/pt-coverage.test.ts` fails when a named file is missing. `pnpm security:all` runs the proofs outside
+`tools/pentest` as well, in its `pentest` and `pentest-sign-in` steps, and refuses a named test that no step runs.
 
 ## CHANGELOG
 
