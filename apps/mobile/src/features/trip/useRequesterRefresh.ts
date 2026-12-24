@@ -19,7 +19,8 @@ export function useRequesterRefresh(refetch: () => void, active: boolean): void 
 
   useEffect(() => {
     if (!active) return undefined;
-    let away = false;
+    // The app may already be away when the page turns out to wait.
+    let away = AppState.currentState === 'background';
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') away = true;
       else if (away) {

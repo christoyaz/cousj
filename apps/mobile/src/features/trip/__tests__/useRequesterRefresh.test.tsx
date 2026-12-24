@@ -31,4 +31,14 @@ describe('useRequesterRefresh', () => {
     await act(() => listeners.forEach((listener) => listener('active')));
     expect(refetch).not.toHaveBeenCalled();
   });
+
+  it('reads once back when the app left before the page was known to wait', async () => {
+    const was = AppState.currentState;
+    Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'background' });
+    const refetch = jest.fn();
+    await renderHook(() => useRequesterRefresh(refetch, true));
+    await act(() => listeners.forEach((listener) => listener('active')));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    Object.defineProperty(AppState, 'currentState', { configurable: true, value: was });
+  });
 });
