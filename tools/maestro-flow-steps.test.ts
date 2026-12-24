@@ -71,3 +71,23 @@ describe('publish/series-and-return.yaml', () => {
     expect(dates(flow())).toEqual([...seeded, ...seeded]);
   });
 });
+
+// Flows that stand as proof for a row of the control matrix: a step that may be skipped proves nothing.
+describe('the proof flows', () => {
+  const proofs = readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.yaml'))
+    .filter((name) => /^ {2}- proof$/m.test(read(name)));
+
+  it('are the four of F-08, F-09 and O-13', () => {
+    expect(proofs.map((name) => name.replaceAll('\\', '/')).sort()).toEqual([
+      'find/campus-separation.yaml',
+      'requests/declined.yaml',
+      'requests/expired.yaml',
+      'requests/withdrawn.yaml',
+    ]);
+  });
+
+  it.each(proofs)('%s has no optional step and hides no keyboard', (name) => {
+    expect(read(name)).not.toMatch(/optional:|hideKeyboard/);
+  });
+});
