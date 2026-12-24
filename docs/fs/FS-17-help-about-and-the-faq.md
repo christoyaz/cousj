@@ -21,9 +21,11 @@
 
 Drafted Wed 23 Dec 2026 from main at c746a93.
 
-- Help and the legal reader are public routes (`apps/mobile/src/app/(public)/`): no sign-in needed.
-- Settings and About are for signed-in members.
-- Contact rows need `support.contact_email`, which ships empty.
+- Help and the legal reader are public routes (`apps/mobile/src/app/(public)/`): no sign-in needed. (`legal-route.test.tsx`)
+- Settings and About are for signed-in members. (`SettingsRoute.test.tsx`)
+- Contact rows need `support.contact_email`, which ships empty. (`HelpScreen.test.tsx`)
+
+Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name is the test file of that name under `apps/`, `packages/` or `supabase/`; (no test) means none was found on main.
 
 <!-- /hand:preconditions -->
 
@@ -31,16 +33,16 @@ Drafted Wed 23 Dec 2026 from main at c746a93.
 
 <!-- hand:flows -->
 
-1. Help (`/help`): six bundled questions and answers (`apps/mobile/src/features/help/faq.ts`), "Contact support" and "Report a problem with the app".
-2. Both buttons open the mail app with the app version, build and a support code (environment, platform, short commit). No member data is prefilled (`support-mail.ts`). With no address set, contact is unavailable.
-3. Settings: rows that open the phone's notification and location settings, the navigation-app choice, the privacy notice and About.
-4. About: version, build, commit, environment only.
-5. Legal reader (`/legal/[doc]`): `charter`, `privacy_notice`, `licences`, read with `get_legal_document`.
+1. Help (`/help`): six bundled questions and answers (`apps/mobile/src/features/help/faq.ts`), "Contact support" and "Report a problem with the app". (`HelpScreen.test.tsx`)
+2. Both buttons open the mail app with the app version, build and a support code (environment, platform, short commit). No member data is prefilled (`support-mail.ts`). With no address set, contact is unavailable. (`HelpRoute.test.tsx`, `support-mail.test.ts`)
+3. Settings: rows that open the phone's notification and location settings, the navigation-app choice, the privacy notice and About. (`SettingsScreen.test.tsx`, `SettingsRoute.test.tsx`)
+4. About: version, build, commit, environment only. (`AboutScreen.test.tsx`)
+5. Legal reader (`/legal/[doc]`): `charter`, `privacy_notice`, `licences`, read with `get_legal_document`. (`legal-route.test.tsx`)
 
 Not built yet:
 
-- About has no licences list, map credits or authors' credit (row M-07 of this card) (B26).
-- No migration publishes a legal document. Local placeholder texts are in `supabase/seed/local-placeholders.sql`; the real texts are the student's.
+- About has no licences list, map credits or authors' credit (row M-07 of this card) (B26). (no test)
+- A migration (`20261223137000_b45_demo_legal_texts.sql`) publishes demo drafts only on a database whose `app.env` was already `staging` or `local` when it ran; USJ has not approved them. The normal local stack gets only a placeholder live-location notice (`supabase/seed/local-placeholders.sql`).
 
 TODO(docs): the About page's licences and credits, B26.
 
@@ -52,10 +54,10 @@ TODO(docs): the About page's licences and credits, B26.
 
 | Rule | Setting | Default |
 | --- | --- | --- |
-| Public support address; empty only outside production | `support.contact_email` | empty |
+| Public support address; empty only outside production | `support.contact_email` | empty (`71-settings-history-rules`) |
 
-- The address is checked as one plain e-mail address by the server setting rules and again in the app.
-- FAQ answers are fixed text in the app; they are not editable from the console.
+- The address is checked as one plain e-mail address by the server setting rules and again in the app. (`71-settings-history-rules`, `HelpRoute.test.tsx`)
+- FAQ answers are fixed text in the app; they are not editable from the console. (no test)
 
 <!-- /hand:rules -->
 
@@ -81,9 +83,9 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `not_found` | No published text of that kind |
-| `invalid_input` | An unknown document kind |
+| `not_found` | No published text of that kind (`15-account-state`) |
+| `invalid_input` | An unknown document kind (`15-account-state`) |
 
-No rate limit applies. If the mail app cannot open, nothing happens.
+No rate limit applies. If the mail app cannot open, nothing happens. (`HelpRoute.test.tsx`)
 
 <!-- /hand:errors -->

@@ -52,6 +52,17 @@ from tests.personas as p where p.user_id is not null;
 insert into private.identity_links (user_id, provider, issuer, tid, oid, email)
 select p.user_id, 'keycloak', 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev', p.tid, p.oid, p.email
 from tests.personas as p where p.user_id is not null;
+-- Each of those sessions stands in GoTrue's table, and the staff personas have a verified authenticator
+-- (06 §4.5): the staff guard reads both.
+insert into auth.sessions (id, user_id, created_at, updated_at, aal)
+select p.session_id, p.user_id, now(), now(), case when p.code in ('MOD', 'ADM') then 'aal2' else 'aal1' end::auth.aal_level
+from tests.personas as p where p.session_id is not null
+union all
+select p.stale_session_id, p.user_id, now(), now(), 'aal2'::auth.aal_level
+from tests.personas as p where p.stale_session_id is not null;
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+select gen_random_uuid(), p.user_id, 'CoUSJ console', 'totp', 'verified', now(), now()
+from tests.personas as p where p.code in ('MOD', 'ADM');
 -- Every member's session has a fresh SSO; ADM also has one 11 minutes old (the 10-minute step-up fails).
 insert into private.session_sso (session_id, user_id, sso_at)
 select p.session_id, p.user_id, now() from tests.personas as p where p.session_id is not null
@@ -67,7 +78,10 @@ from tests.personas as m, tests.personas as a where m.code = 'MOD' and a.code = 
 select private.audit(null, 'role.bootstrap', 'user', p.user_id::text, '{"role": "admin"}', 'deployment bootstrap')
 from tests.personas as p where p.code = 'ADM';
 
--- One row in every other table, so that a check that no persona reads a table is never vacuous.
+-- One row in every other table, so that a check that no persona reads a table is never vacuous. The fixture owns
+-- the faculty list: the reference rows (B23's migration) go first, inside this test's transaction, so a check of
+-- list_faculties reads the fixture's rows only. No profile names a seeded faculty here.
+delete from public.faculties;
 insert into public.faculties (code, name, kind, sort) values ('FXT', 'Faculty of Fixtures', 'faculty', 1);
 insert into public.app_settings (key, value, value_schema, visibility, editable, setting_group, phase, description_key)
 values
@@ -463,6 +477,22 @@ select b.id, b.trip_id, t.campus_id, (t.departure_at at time zone 'Asia/Beirut')
   1592, 3738, 'v1'
 from public.bookings as b join public.trips as t on t.id = b.trip_id
 where b.id = 'a3300000-0000-4000-8000-000000000001';
+
+-- B43 part 5b (03 §3.18): a member who asked to delete their account 11 days ago and has nothing left, so svc.delete_account's
+-- matrix call can succeed. Not a persona: no session, no role, no row in tests.personas, so no generated test calls as them.
+insert into auth.users (id, email, raw_app_meta_data)
+values ('b4300000-0000-4000-8000-0000000000de', 'qzx.wvk@net.demo.usj.test', '{"provider": "keycloak"}');
+insert into public.profiles (id, first_name, last_name, badge)
+values ('b4300000-0000-4000-8000-0000000000de', 'Qzx', 'Wvk', 'student');
+insert into public.profile_private (user_id, account_status, onboarded_at, badge_source, deletion_requested_at)
+values ('b4300000-0000-4000-8000-0000000000de', 'active', now() - interval '30 days', 'idp_role', now() - interval '11 days');
+-- Onboarded like every persona: the age attestation and the two consents of the published texts, so that a migration that
+-- re-runs complete_onboarding for each onboarded member (the demo legal texts, B45) leaves this member onboarded.
+insert into public.attestations (user_id, kind, text_version)
+values ('b4300000-0000-4000-8000-0000000000de', 'age_18_plus', 'age_18_plus@v1');
+insert into public.consents (user_id, purpose, action, text_version)
+select 'b4300000-0000-4000-8000-0000000000de', c.purpose::public.consent_purpose, 'grant', c.version
+from (values ('charter', 'charter@v1'), ('privacy_notice', 'privacy@v1')) as c (purpose, version);
 
 -- The canary (08 §7.5): the harness's own table, with RLS on and no policy and no grant, as the matrix
 -- says. In the canary run the test-only supabase/canary/canary-wrong-policy.sql has created it first, with

@@ -56,7 +56,7 @@ end;
 $$;
 revoke all on function private.impact_cutoff(date) from public, anon, authenticated, service_role;
 
-create function public.get_impact_summary() returns jsonb
+create or replace function public.get_impact_summary() returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
@@ -101,26 +101,3 @@ revoke all on function public.get_impact_summary() from public, anon, service_ro
 grant execute on function public.get_impact_summary() to authenticated;
 comment on function public.get_impact_summary() is
   'B72, 05 M15b: the caller''s own impact figures and USJ''s totals this semester; null where there is none.';
-
-create function public.set_commute_counterfactual(p_answer text) returns jsonb
-language plpgsql volatile security definer set search_path = ''
-as $$
-declare
-  v_uid constant uuid := (select auth.uid());
-begin
-  perform private.assert_active_member(v_uid);
-  if not private.feature('pricing') then
-    perform private.invalid_input('pricing', 'not_available');
-  end if;
-  if p_answer is null or not p_answer = any (pg_catalog.enum_range(null::public.commute_counterfactual)::text[]) then
-    perform private.invalid_input('answer', 'one_of');
-  end if;
-  update public.profile_private as p set commute_counterfactual = p_answer::public.commute_counterfactual
-  where p.user_id = v_uid and p.commute_counterfactual is distinct from p_answer::public.commute_counterfactual;
-  return pg_catalog.jsonb_build_object('counterfactual', p_answer);
-end;
-$$;
-revoke all on function public.set_commute_counterfactual(text) from public, anon, service_role;
-grant execute on function public.set_commute_counterfactual(text) to authenticated;
-comment on function public.set_commute_counterfactual(text) is
-  'B72, 04 §8.1: the caller''s answer to how it would usually make its trip; asked once, editable.';

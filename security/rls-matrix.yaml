@@ -168,6 +168,8 @@ tables:
       published: [members] # every signed-in persona, not-yet-onboarded ones included (they must read to accept)
       draft: [] # drafts reach staff through admin_* RPCs only (DM-9)
       scheduled: [] # nor a text before its publication time (02 §6.1.8)
+    columns:
+      created_by: { select: [] } # who saved a text is the console's to read (the student, Thu 24 Dec 2026)
   public.blocks: # 02 §6.7.1: the blocker only (drafted by Claude from 02 §12.2 row "blocks (DRV → BLK)")
     rls: required
     rows:

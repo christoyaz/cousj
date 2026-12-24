@@ -16,13 +16,13 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
-import { ErrorState } from '../../../ui';
+import { ErrorState, StatusStrip } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { useTrip } from '../useTrip';
 import { useTripTopic } from '../useTripTopic';
 import { DriverTripPage } from './DriverTripPage';
 import { PassengerTrip } from './PassengerTrip';
-import { hasWrapUp, WrapUpHost } from './WrapUpHost';
+import { opensWrapUp, WrapUpHost } from './WrapUpHost';
 
 const REF = 'M26';
 
@@ -35,7 +35,10 @@ export function TripRoute() {
     show,
     sheet,
   } = useLocalSearchParams<{ tripId?: string; show?: string; sheet?: string }>();
-  const { query, refetch } = useTrip(tripId);
+  // A later read with no answer keeps the page and says so (05 §4.1 S-ERR).
+  const { query, refetch, stale } = useTrip(tripId, { keepOnFailure: true });
+  // The page as it was when a write worked: while it is still the one shown, the strip says the change is saved.
+  const [writtenOn, setWrittenOn] = useState<object | null>(null);
   // Only the trip's driver and a booked passenger are let into the topic (08 §6.8); the first read says which.
   const relation = query.status === 'ready' ? query.trip.relation : null;
   useTripTopic(tripId, refetch, relation === 'driver' || relation === 'passenger');
@@ -59,15 +62,32 @@ export function TripRoute() {
       </View>
     );
   }
+  const onChanged = () => {
+    setWrittenOn(query);
+    refetch();
+  };
+  const saved = writtenOn === query;
+  const notice = stale ? (
+    <StatusStrip
+      kind="error"
+      text={saved ? t('trip.stale.saved') : t('states.refreshFailed')}
+      detail={saved ? t('states.refreshFailed') : t('trip.stale.detail')}
+      onPress={refetch}
+      action="retry"
+      testID="trip.stale"
+    />
+  ) : undefined;
   const page = query.status === 'ready' && query.trip.relation !== 'driver' ? query.trip : null;
   const view =
     query.status === 'ready' && query.trip.relation === 'driver' ? (
-      <DriverTripPage trip={query.trip} now={new Date()} onChanged={refetch} />
+      <DriverTripPage trip={query.trip} now={new Date()} onChanged={onChanged} notice={notice} />
     ) : (
       <PassengerTrip
         tripId={tripId}
         page={page}
-        onChanged={refetch}
+        onChanged={onChanged}
+        notice={notice}
+        unreadWrite={stale && saved}
         showDriver={show === 'driver'}
         openChanges={sheet === 'changes'}
       />
@@ -79,8 +99,18 @@ export function TripRoute() {
   const absent =
     trip?.relation === 'passenger' &&
     (trip.myBooking.status === 'no_show' || trip.myBooking.status === 'disputed');
+  // A driver whose « Driver didn't come » waits for a contest (or is under review) reads it while the trip runs too.
+  const driverMarked =
+    trip?.relation === 'driver' &&
+    trip.seats.some((seat) => seat.status === 'driver_no_show' || seat.status === 'disputed');
+  // Under review, who was marked is known only from the result: the title waits for it.
+  const review =
+    (trip?.relation === 'passenger' && trip.myBooking.status === 'disputed') ||
+    (trip?.relation === 'driver' &&
+      driverMarked &&
+      !trip.seats.some((s) => s.status === 'driver_no_show'));
   if (sheet !== 'wrapUp' || trip === null) return view;
-  if (!hasWrapUp(trip.status) && !(absent && trip.status === 'in_progress')) return view;
+  if (!opensWrapUp(trip.status, absent || driverMarked)) return view;
   const closed = closedFor === tripId;
   return (
     <>
@@ -95,6 +125,8 @@ export function TripRoute() {
         campus={trip.campus.shortName}
         closed={closed}
         absent={absent}
+        early={driverMarked}
+        review={review}
         onDone={() => setClosedFor(tripId)}
       />
     </>

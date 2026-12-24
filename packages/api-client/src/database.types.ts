@@ -2208,6 +2208,8 @@ export type Database = {
         Args: { p_cursor?: Json; p_filter?: Json; p_limit?: number };
         Returns: Json;
       };
+      admin_list_faculties: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_legal_documents: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_places: {
         Args: { p_campus_id?: string; p_kind?: Database['public']['Enums']['place_kind'] };
         Returns: Json;
@@ -2220,6 +2222,16 @@ export type Database = {
       admin_list_staff: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_overview: { Args: { p_campus_id?: string }; Returns: Json };
       admin_preview_sanction: { Args: { p_action: string; p_user_id: string }; Returns: Json };
+      admin_publish_legal_document: {
+        Args: {
+          p_body_md: string;
+          p_kind: string;
+          p_reason: string;
+          p_title: string;
+          p_version: string;
+        };
+        Returns: Json;
+      };
       admin_remove_message: {
         Args: {
           p_client_request_id?: string;
@@ -2251,6 +2263,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_sanction_departed: {
+        Args: { p_action: string; p_reason: string; p_report_id: string };
+        Returns: Json;
+      };
       admin_search_users: { Args: { p_mode: string; p_query: string }; Returns: Json };
       admin_session_start: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_set_place_active: {
@@ -2263,6 +2279,7 @@ export type Database = {
         Args: { p_campus: Json; p_expected_updated_at: string; p_reason: string };
         Returns: Json;
       };
+      admin_upsert_faculty: { Args: { p_faculty: Json; p_reason: string }; Returns: Json };
       admin_upsert_place: {
         Args: { p_expected_updated_at: string; p_place: Json; p_reason: string };
         Returns: Json;

@@ -52,6 +52,8 @@ The doctor now adds one line when the database answers, **local sign-in allow-li
 
 Run `pnpm db:test` **first, on a database that holds no data**: right after the first `pnpm dev:up`, or after `pnpm db:reset` and `pnpm dev:up`. After `pnpm idp:test`, `pnpm int:test` or `pnpm demo:reset` it fails although nothing is wrong with your install (chapter 08, section 8.3). Both passed in that order in the run of Wed 23 Dec 2026; CI runs both in its `db` job.
 
+If `pnpm db:test` says that a function does not exist, the database volume is older than the migrations (a stack that is stopped keeps its data). Run `pnpm db:reset`, then `pnpm dev:up`, then `pnpm db:test` again.
+
 ## 4.5 Reset, stop, start again
 
 | Command         | Does                                                                                                                                                                                                                                                    |
