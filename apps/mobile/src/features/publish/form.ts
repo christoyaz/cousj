@@ -147,7 +147,8 @@ export function routeStepIssues(
     rules,
   );
   // The lead is a one-off's rule: a weekly trip only loses the dates inside it (repeatFirstDay).
-  return form.repeat
+  // A day that has passed (a draft left open over midnight) stays refused: the server takes no past start.
+  return form.repeat && form.day >= beirutDate(now)
     ? issues.filter((issue) => !('rule' in issue && issue.rule === 'min_lead'))
     : issues;
 }
