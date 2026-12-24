@@ -1,18 +1,18 @@
 # b28-offer-fixes
 
-Six "Offer a ride" faults of the 24 Dec deep check on M16 (B28).
+Seven "Offer a ride" faults of the 24 Dec deep check on M16 (B28).
 
 ## CHANGELOG
 
 ### Fixed
 
-- B28: Offer a ride says why a quote failed and waits for it, moves a past draft day to today, names no time it would refuse, offers the campus list when none is chosen or the read failed and prefills the last campus.
+- B28: Offer a ride says why a quote failed and waits for it, moves a past draft day to today, names no time it would refuse, offers the campus list when none is chosen or the read failed and prefills the last campus. Android's Back with the campus list open now closes the list and keeps the draft.
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                         |
-| --------------- | ---- | ------------------------------------------------------------------------------------- |
-| Thu 24 Dec 2026 | B28  | Cloud thread (Claude Sonnet): fixed the six M16 faults of the deep check, with tests. |
+| Date            | Step | What was done                                                                        |
+| --------------- | ---- | ------------------------------------------------------------------------------------ |
+| Thu 24 Dec 2026 | B28  | Cloud thread (Claude Sonnet): fixed seven M16 faults of the deep checks, with tests. |
 
 ## decisions-log
 

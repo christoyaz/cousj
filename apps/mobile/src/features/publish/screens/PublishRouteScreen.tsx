@@ -64,6 +64,9 @@ export interface PublishRouteScreenProps {
   onPressPlace: () => void;
   onBack: () => void;
   onNext: () => void;
+  /** The campus list is open over the step; held by the caller so Android's Back can close it. */
+  choosingCampus?: boolean;
+  onChoosingCampus?: (open: boolean) => void;
 }
 
 /** A field's first fault in 05's copy; a fault with no copy yet shows nothing. */
@@ -116,10 +119,14 @@ export function PublishRouteScreen({
   onPressPlace,
   onBack,
   onNext,
+  choosingCampus: held,
+  onChoosingCampus,
 }: PublishRouteScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const [choosingCampus, setChoosingCampus] = useState(false);
+  const [own, setOwn] = useState(false);
+  const choosingCampus = held ?? own;
+  const setChoosingCampus = onChoosingCampus ?? setOwn;
   const campus = campuses.find((row) => row.id === form.campusId);
   const today = beirutDate(now);
   useEffect(() => {
