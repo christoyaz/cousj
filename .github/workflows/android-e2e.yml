@@ -1,9 +1,10 @@
 # android-e2e (design 09 §5.6; B21): the Maestro flows of e2e/maestro on an Android emulator in Actions. The design
 # targets staging; this first version needs no secret, so the whole local stack (the Supabase CLI, Keycloak, the demo
 # data, all fictitious) runs on the same runner and the emulator reaches it through `adb reverse`. The app is a
-# development build (debug), loading its code from Metro. No map tiles and no routing graph are started, so flows that
-# need the map's tiles can fail. Started by hand or called; nightly.yml calls it only while the variable ANDROID_NIGHTLY is
-# `on`, set once runs on API 34 and 36 have passed, since a red scheduled run on main stops the line.
+# development build (debug), loading its code from Metro. The local stack has no tile server, so the run serves a
+# tiny map of its own (tools/ci/test-map.ts) and points the local database at it after each reset; no routing graph.
+# Started by hand or called; nightly.yml calls it only while the variable ANDROID_NIGHTLY is `on`, set once runs on
+# API 34 and 36 have passed, since a red scheduled run on main stops the line.
 name: android-e2e
 
 on:
@@ -35,7 +36,14 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    # Two parts of the suite side by side, each on its own runner with its own stack; every flow is in one
+    # (tools/ci/maestro-run.ts --part).
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     env:
+      PART: ${{ matrix.part }}
       API_LEVEL: ${{ inputs.api-level }}
       SUITE: ${{ inputs.suite }}
       # The sign-in host of tools/dev/lan-env.ts; on the emulator it is the runner, through `adb reverse`.
@@ -68,6 +76,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Build the development app (debug, the emulator's processor only)
+        env:
+          # No floating developer button over the app's controls (apps/mobile/plugins/without-dev-fab.ts).
+          COUSJ_E2E_BUILD: '1'
         run: |
           set -euo pipefail
           # Also kept with the run's files: the job's own log is not always readable afterwards.
@@ -132,14 +143,17 @@ jobs:
             http://127.0.0.1:8081/ | jq -r '.launchAsset.url')" || bundle=''
           [[ -n "$bundle" ]] && curl -sf --max-time 900 "$bundle" -o /dev/null ||
             echo 'the bundle could not be warmed: the first flow builds it'
-          for port in 8081 54321 8080; do adb reverse "tcp:$port" "tcp:$port"; done
+          # The stack has no tile server: a tiny map of our own (tools/ci/test-map.ts).
+          nohup node tools/ci/test-map.ts > "$RUNNER_TEMP/test-map.log" 2>&1 &
+          timeout 30 bash -c 'until curl -sf http://127.0.0.1:8091/sprite.json > /dev/null; do sleep 1; done'
+          for port in 8081 54321 8080 8091; do adb reverse "tcp:$port" "tcp:$port"; done
           adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Run the flows
         env:
           # The one password of every fictitious persona of the local realm (infra/keycloak/personas.example.md).
           MAESTRO_PERSONA_PASSWORD: cousj-demo
-        run: node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --out out
+        run: node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --map test --out out
 
       # Every command here has a limit: `adb logcat` waits for ever when no emulator was made.
       - name: Keep the logs
@@ -152,11 +166,24 @@ jobs:
           for name in supabase_auth_cousj supabase_edge_runtime_cousj cousj-dev-keycloak-1; do
             timeout 30 docker logs "$name" > "out/logs/$name.log" 2>&1 || true
           done
+          # The API's request lines (which call, its status): no query, header, address or body.
+          for name in supabase_kong_cousj supabase_rest_cousj; do
+            timeout 30 docker logs "$name" 2>&1 | node tools/ci/gateway-log.ts >> out/logs/gateway.log || true
+          done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: android-e2e
+          name: android-e2e-${{ matrix.part }}
           path: out/
           if-no-files-found: warn
           retention-days: 7
+
+      # The videos of the flows that passed, one folder per demo scene, kept past the submission (GitHub's most).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-scenes-${{ matrix.part }}
+          path: out/scenes/
+          if-no-files-found: ignore
+          retention-days: 90

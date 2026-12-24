@@ -11,6 +11,10 @@
 | **Rules**        | admins change; moderators read | Cancellations, No-shows, Contests, Requests, Invites, Trips, Matching, Chat, Reliability, Moderation, Late arrival, Arrival, Releases, Repeating trips |
 | **App settings** | admins only                    | every other group, such as Public app config, Support contact, System and the feature flags                                                            |
 
+## Faculties and legal texts
+
+**App settings** also has **Reference data**, for admins. **Faculties**: add or edit a faculty (code, name, kind, order, and whether it is offered to members), with a reason. **Legal texts**: publish a new version of the charter, privacy notice, live location notice, wallet terms or licences, with a reason. A published text cannot be edited; a correction is a new version. Every member, you included, must accept a new charter or privacy notice in the app, and the console stays closed to you until you do. Drivers must accept a new live location notice before they publish another trip.
+
 ## Change a setting
 
 1. Edit the values. A value outside its limits blocks the review.
@@ -28,5 +32,5 @@ Other read-only values include `moderation.suspend_days` (7 and 30) and `moderat
 ## Not built yet
 
 - The history of a setting in these pages (the component exists but no page opens it).
-- A generated list of all settings with their defaults. [`docs/generated/config-reference.md`](../generated/config-reference.md) lists environment variables only.
+- A generated list of all settings with their defaults. [`docs/generated/config-reference.md`](../generated/config-reference.md) lists environment variables and host configuration, not the settings' defaults.
 - The review targets (48 hours for a report, 120 hours for a contest) are fixed defaults, not settings you can edit.

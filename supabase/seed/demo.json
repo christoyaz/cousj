@@ -248,8 +248,8 @@
       "campus": "CST",
       "direction": "to_campus",
       "day": "today",
-      "offsetS": 220,
-      "promiseMin": 40,
+      "offsetS": 480,
+      "promiseMin": 50,
       "seats": 3,
       "start": "Kaslik exit",
       "via": [

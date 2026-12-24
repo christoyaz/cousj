@@ -65,7 +65,7 @@ Evidence first, then change.
 
 ## Specific cases (short)
 
-- **A lost authenticator** of a staff member: the planned runbook RB-MFA-RESET: STI deletes the factor with database access and writes the audit row by hand, with the ticket number as the reason. Not written, not walked.
+- **A lost authenticator** of a staff member: the planned runbook RB-MFA-RESET: STI deletes the factor and the person's sessions with database access and writes the audit row by hand, with the ticket number as the reason. Not written, not walked.
 - **A deletion request** during an incident: handled by the administrator's tool after an identity check. **NOT BUILT** (B43).
 - **A leaked secret in a commit:** the repository's secret scanner refuses most such pushes; if one reached the public repository, treat the secret as public (rotate it) and do not try to hide it by rewriting the history of `main` (the repository's rules forbid that); record the incident.
 - **The host is down:** chapter 10 (what the watchdog tells you), then chapter 09 for a rebuild.

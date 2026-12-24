@@ -25,6 +25,7 @@ const suite = (conclusion: string): Job[] => [
   done('pr-suite / static', conclusion),
   done('pr-suite / unit', 'success'),
   done('pr-suite / db', 'success'),
+  done('pr-suite / integration', 'success'),
   done('pr-suite / ci-ok', 'skipped'),
 ];
 const skippedNight: Job[] = [
@@ -168,6 +169,21 @@ describe('the nightly gate: does pr-suite run tonight?', () => {
       expect((await gate(scheduled, fakeApi([earlier]).fetcher)).run).toBe(false);
     }
   });
+
+  it.each(['db', 'integration'])(
+    'needs %s green too: a missing, skipped or failed one is not a pass',
+    (half) => {
+      const name = `pr-suite / ${half}`;
+      const missing = suite('success').filter((job) => job.name !== name);
+      expect(decide({ sha: SHA, runId: RUN_ID, runs: [run(800, SHA, missing)] }).run).toBe(true);
+      for (const conclusion of ['skipped', 'failure', 'cancelled']) {
+        const jobs = suite('success').map((job) =>
+          job.name === name ? done(name, conclusion) : job,
+        );
+        expect(decide({ sha: SHA, runId: RUN_ID, runs: [run(800, SHA, jobs)] }).run).toBe(true);
+      }
+    },
+  );
 
   it('needs static, unit and db each green: a missing or skipped one is not a pass', () => {
     const noDb = suite('success').filter((job) => job.name !== 'pr-suite / db');

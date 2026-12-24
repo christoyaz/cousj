@@ -36,6 +36,7 @@ export function SwitchRow({
       rippleColor={withAlpha(theme.colors.onSurface, RIPPLE)}
       accessibilityRole="switch"
       accessibilityLabel={label}
+      accessibilityHint={supporting}
       accessibilityState={{ checked, disabled }}
       testID={testID}
       style={{

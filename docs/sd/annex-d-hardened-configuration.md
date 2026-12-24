@@ -65,5 +65,5 @@ Private channels only; 500 concurrent users; 200 events/s; 100 joins/s; 200 000 
 - Images pinned by digest; logs rotated at 10 MB x 5.
 - Studio is reached only through an SSH tunnel; its AI assistant has no key.
 - Only the Caddy service sets capability restrictions; the others run with the upstream defaults.
-- Demo identity provider: registration and password reset off, brute-force protection on.
+- Demo identity provider: registration and password reset off, brute-force protection on. The two fictitious staff accounts take their password from the host’s `STAFF_PERSONA_PASSWORD` through `infra/scripts/demo-reset.sh`; no run on the host is recorded here.
 - Host checks: `infra/scripts/host-audit.sh` (SSH keys only, no root login, two named users, fail2ban, unattended upgrades, root-only environment file). No run of it is recorded here.

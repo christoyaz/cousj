@@ -61,6 +61,7 @@ export function toTripsItem(row: MyTrip): TripsItem | null {
   if (row.driver === null) return null;
   const status: TripsStatus =
     row.status === 'confirmed' && row.changed ? 'changed' : RIDING[row.status];
+  const why = row.cancelReason === undefined ? {} : { cancelReason: row.cancelReason };
   const driver = {
     name: `${row.driver.firstName} ${row.driver.lastName}`,
     verified: row.driver.verified,
@@ -71,6 +72,7 @@ export function toTripsItem(row: MyTrip): TripsItem | null {
       status,
       side: 'riding',
       driver,
+      ...why,
       direction: 'to_campus',
       pickupEtaAt: new Date(row.pickupEtaAt),
       ...(row.promisedPickupAt === null
@@ -78,7 +80,7 @@ export function toTripsItem(row: MyTrip): TripsItem | null {
         : { promisedPickupAt: new Date(row.promisedPickupAt) }),
     };
   }
-  return { ...base, status, side: 'riding', driver, direction: row.direction };
+  return { ...base, ...why, status, side: 'riding', driver, direction: row.direction };
 }
 
 /** Upcoming (soonest first, with the trips still running from the past range) and Past (latest first). */

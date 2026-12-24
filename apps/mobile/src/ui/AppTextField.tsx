@@ -13,9 +13,8 @@
 // InputLabel gives the field width + 8 less 2 × 16) and, on iOS, the `body` role is 17 pt against Paper's
 // 16. The measure reports after the first layout, so a label that wraps can show Paper's cut label for one
 // frame on mount before it moves above the field (not seen on a device). Read-only, with a glyph at its end,
-// it is the face of TimeField (07 §5.2, B28), which owns the press. In a bottom sheet on iOS, where the
-// keyboard draws over the window, the input is the sheet's own, so that the sheet rises above the keyboard
-// (B06); Android resizes the window itself.
+// it is the face of TimeField (07 §5.2, B28), which owns the press. In a bottom sheet, on both systems, the input is the
+// sheet's own, so that the sheet rises above the keyboard (B06): an edge-to-edge window does not resize.
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { BottomSheetTextInput, useBottomSheetInternal } from '@gorhom/bottom-sheet';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
@@ -75,7 +74,7 @@ export function AppTextField({
   const { t } = useTranslation();
   // `true`: null outside a sheet instead of a throw
   const sheet = useBottomSheetInternal(true);
-  const sheetInput = Platform.OS === 'ios' && sheet !== null;
+  const sheetInput = sheet !== null;
   // An empty error, or one of only white space, is no error: the helper stays and nothing turns red or is
   // announced (the retro review of #81 and round 1 of the retro lane, B01b).
   const error = given?.trim() === '' ? undefined : given;
