@@ -63,16 +63,24 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockRouterPush }),
 }));
 // The member's chats (useChats): the booked seat's chat is found by the trip, as the trip day finds it.
+const mockChatsRetry = jest.fn();
+let mockChatsFailed = false;
 jest.mock('../../chat', () => ({
   ...jest.requireActual<object>('../../chat'),
   useChats: () => ({
-    query: {
-      status: 'ready',
-      conversations: [
-        { id: 'chat-1', role: 'passenger', trip: { id: '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e' } },
-      ],
-    },
-    retry: jest.fn(),
+    query: mockChatsFailed
+      ? { status: 'error', error: { code: 'network' }, retrying: false }
+      : {
+          status: 'ready',
+          conversations: [
+            {
+              id: 'chat-1',
+              role: 'passenger',
+              trip: { id: '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e' },
+            },
+          ],
+        },
+    retry: mockChatsRetry,
     refresh: jest.fn(),
   }),
 }));
@@ -788,5 +796,25 @@ describe('PassengerTrip, a booked seat messages the driver', () => {
       pathname: '/chat/[conversationId]',
       params: { conversationId: 'chat-1' },
     });
+  });
+});
+
+describe('PassengerTrip: the chats cannot be read', () => {
+  afterEach(() => {
+    mockChatsFailed = false;
+  });
+
+  // 05 §4.1 S-ERR: a failed read leaves a way to try again; the bar's only button must not stay grey.
+  it('keeps "Message" on, and a press reads the chats again', async () => {
+    mockChatsFailed = true;
+    mockRouterPush.mockClear();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+    );
+    const button = screen.getByRole('button', { name: 'Message Karim Haddad' });
+    expect(button).toBeEnabled();
+    await fireEvent.press(button);
+    expect(mockChatsRetry).toHaveBeenCalledTimes(1);
+    expect(mockRouterPush).not.toHaveBeenCalled();
   });
 });
