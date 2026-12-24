@@ -134,10 +134,11 @@ export function useSearchTrips(search: SearchTripsQuery): {
 }
 
 /**
- * The minutes each side of the asked time that the server searches (04 §2.5), for M23's words; read once. Null
- * until it is read and for a failed read, so the caller keeps the design's default.
+ * The minutes each side of the asked time that the server searches (04 §2.5), for M23's words; read once, and
+ * again when `attempt` changes (Try again). Null until it is read, so the caller keeps the design's default; a
+ * later failed read keeps what was read.
  */
-export function useSearchWindowMin(): number | null {
+export function useSearchWindowMin(attempt = 0): number | null {
   const [minutes, setMinutes] = useState<number | null>(null);
   useEffect(
     () =>
@@ -147,9 +148,9 @@ export function useSearchWindowMin(): number | null {
             (result) => (result.error === null ? result.data : null),
             () => null,
           ),
-        setMinutes,
+        (read: number | null) => setMinutes((last) => read ?? last),
       ),
-    [],
+    [attempt],
   );
   return minutes;
 }

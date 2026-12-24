@@ -45,8 +45,12 @@ jest.mock('../usePostRequest', () => ({
   usePostRequest: () => ({ submitting: mockSubmitting, post: mockPost }),
 }));
 let mockWindowMin: number | null = null;
+let mockWindowAttempt = 0;
 jest.mock('../search-queries', () => ({
-  useSearchWindowMin: () => mockWindowMin,
+  useSearchWindowMin: (attempt: number) => {
+    mockWindowAttempt = attempt;
+    return mockWindowMin;
+  },
   useSearchTrips: (query: unknown) => {
     mockAsked.push(query);
     return { query: mockQuery, retry: jest.fn() };
@@ -297,5 +301,14 @@ describe('ResultsRoute, the searched window', () => {
     await renderWithI18n(<ResultsRoute />);
     expect(screen.getByLabelText(range)).toBeOnTheScreen();
     mockWindowMin = null;
+  });
+
+  it('reads the window again with Try again', async () => {
+    mockQuery = { status: 'error', error: { code: 'network', params: {} }, retrying: false };
+    startSearch(SEARCH);
+    await renderWithI18n(<ResultsRoute />);
+    expect(mockWindowAttempt).toBe(0);
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(mockWindowAttempt).toBe(1);
   });
 });

@@ -356,8 +356,19 @@ describe('useSearchWindowMin', () => {
     await answer(call, ok(45));
     expect(result.current).toBe(45);
 
-    const failed = await renderHook(() => useSearchWindowMin());
+    let attempt = 0;
+    const failed = await renderHook(() => useSearchWindowMin(attempt));
     await answer(await nextCall(2), RATE_LIMITED);
     expect(failed.result.current).toBeNull();
+
+    // Try again reads it again, and a later failed read keeps what was read
+    attempt = 1;
+    await failed.rerender({});
+    await answer(await nextCall(3), ok(45));
+    expect(failed.result.current).toBe(45);
+    attempt = 2;
+    await failed.rerender({});
+    await answer(await nextCall(4), RATE_LIMITED);
+    expect(failed.result.current).toBe(45);
   });
 });

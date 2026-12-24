@@ -40,7 +40,8 @@ export function ResultsRoute() {
 }
 
 function Results({ search }: { search: FindSearch }) {
-  const fitMs = (useSearchWindowMin() ?? DEFAULT_FIT_MIN) * 60_000;
+  const [attempt, setAttempt] = useState(0);
+  const fitMs = (useSearchWindowMin(attempt) ?? DEFAULT_FIT_MIN) * 60_000;
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -116,7 +117,10 @@ function Results({ search }: { search: FindSearch }) {
         onOpenDriver={(tripId) =>
           router.push({ pathname: '/trip/[tripId]', params: { tripId, show: 'driver' } })
         }
-        onRetry={retry}
+        onRetry={() => {
+          setAttempt((count) => count + 1);
+          retry();
+        }}
         onHelp={() => router.push('/help')}
         onSheetHeight={setSheetHeight}
         onPostRequest={() => {
