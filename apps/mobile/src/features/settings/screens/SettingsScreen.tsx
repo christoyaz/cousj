@@ -2,7 +2,7 @@
 // "On this phone": Notifications and Location (each with the phone's state; a press opens the phone's settings
 // for the app), Navigation app (S0-114: the one app Navigate opens, kept on this phone; "Ask each time" until
 // one is chosen) and Language, a read-only line. "About CoUSJ": Privacy notice (M66) and About (M66b).
-// Emergency numbers is X5's and comes back with its flag; Help & contact, the charter and Sign out stay on
+// Emergency numbers (X5) shows while its flag is on; Help & contact, the charter and Sign out stay on
 // Profile; the Developer menu and M65's per-type switches (X7) are other parts. The pure screen: the route reads
 // the phone, saves the choice and navigates.
 import type { AppIconName } from '@cousj/design-tokens/icons';
@@ -26,7 +26,7 @@ import type { NavApp } from '../../trip';
 /** What the phone says about a permission; null while it is being read. */
 export type PhoneState = 'on' | 'off' | 'undetermined' | 'unknown';
 
-export type SettingsDestination = 'privacyNotice' | 'about';
+export type SettingsDestination = 'emergency' | 'privacyNotice' | 'about';
 
 export interface SettingsScreenProps {
   notifications: PhoneState | null;
@@ -35,6 +35,8 @@ export interface SettingsScreenProps {
   navApp: NavApp | null;
   /** "Other app" (the `geo:` intent) is offered on Android only (M37). */
   android: boolean;
+  /** X5: the Emergency numbers row shows while features.urgence is on. */
+  emergency?: boolean;
   onOpenPhoneSettings: () => void;
   onChooseNavApp: (app: NavApp | null) => void;
   onOpen: (destination: SettingsDestination) => void;
@@ -59,6 +61,7 @@ export function SettingsScreen({
   location,
   navApp,
   android,
+  emergency = false,
   onOpenPhoneSettings,
   onChooseNavApp,
   onOpen,
@@ -155,6 +158,14 @@ export function SettingsScreen({
         </View>
         <View style={{ paddingTop: theme.space['2'] }} testID="settings-about-group">
           <SectionHeader title={t('settings.group.about')} />
+          {emergency ? (
+            <ListRow
+              title={t('settings.emergency.title')}
+              leading={tile('emergency')}
+              onPress={() => onOpen('emergency')}
+              testID="settings-row-emergency"
+            />
+          ) : null}
           <ListRow
             title={t('settings.privacyNotice.title')}
             leading={tile('privacy')}

@@ -3,6 +3,7 @@
 // location says "See your phone settings") and the saved navigation app, and reads the states again when the
 // app comes back to the front, as from the phone's settings. A choice of navigation app is saved by name on
 // this phone only; if the save fails the old one stays. A failed read shows "See your phone settings", never an error.
+import { useEmergency } from '../../emergency';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
@@ -21,8 +22,15 @@ function locationState(answer: boolean | null): PhoneState {
   return answer ? 'on' : 'off';
 }
 
+const DESTINATIONS = {
+  emergency: '/emergency',
+  about: '/settings/about',
+  privacyNotice: '/legal/privacy_notice',
+} as const;
+
 export function SettingsRoute({ ports = phonePorts }: { ports?: PhonePorts } = {}) {
   const router = useRouter();
+  const emergency = useEmergency().status === 'on';
   const [notifications, setNotifications] = useState<PhoneState | null>(null);
   const [location, setLocation] = useState<PhoneState | null>(null);
   const [navApp, setNavAppState] = useState<NavApp | null>(null);
@@ -64,6 +72,7 @@ export function SettingsRoute({ ports = phonePorts }: { ports?: PhonePorts } = {
       location={location}
       navApp={navApp}
       android={ports.android}
+      emergency={emergency}
       onOpenPhoneSettings={ports.openSettings}
       onChooseNavApp={(app) => {
         ports.setNavApp(app).then(
@@ -71,9 +80,7 @@ export function SettingsRoute({ ports = phonePorts }: { ports?: PhonePorts } = {
           () => undefined,
         );
       }}
-      onOpen={(destination) =>
-        router.push(destination === 'about' ? '/settings/about' : '/legal/privacy_notice')
-      }
+      onOpen={(destination) => router.push(DESTINATIONS[destination])}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
     />
   );

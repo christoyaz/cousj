@@ -13,6 +13,7 @@ import { Platform } from 'react-native';
 import { getBuildInfo } from '../../../lib/buildInfo';
 import { useBoot } from '../BootProvider';
 import { UpdateRequiredScreen } from './UpdateRequiredScreen';
+import { EmergencyButton } from '../../emergency';
 
 type Reason = 'version' | 'maintenance';
 
@@ -54,16 +55,24 @@ export function UpdateRequiredRoute() {
       // The Play Store page opens in the store or the browser; a refusal leaves M10 as it is.
       Linking.openURL(url).catch(() => undefined);
     };
-    return <UpdateRequiredScreen kind="update" onUpdate={onUpdate} retrying={state === null} />;
+    return (
+      <>
+        <UpdateRequiredScreen kind="update" onUpdate={onUpdate} retrying={state === null} />
+        <EmergencyButton />
+      </>
+    );
   }
   if (current === 'maintenance') {
     return (
-      <UpdateRequiredScreen
-        kind="maintenance"
-        until={MAINTENANCE_END_UNKNOWN}
-        onRetry={retry}
-        retrying={state === null}
-      />
+      <>
+        <UpdateRequiredScreen
+          kind="maintenance"
+          until={MAINTENANCE_END_UNKNOWN}
+          onRetry={retry}
+          retrying={state === null}
+        />
+        <EmergencyButton />
+      </>
     );
   }
   return null;

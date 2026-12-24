@@ -28,6 +28,7 @@ import { PassengerDayScreen, type PassengerDayPage } from './PassengerDayScreen'
 import { TripDayScreen } from './TripDayScreen';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { hasWrapUp, WrapUpHost } from './WrapUpHost';
+import { EmergencyButton } from '../../emergency';
 
 const REF = 'M36';
 
@@ -76,6 +77,7 @@ function PassengerDayRoute({
             router.push({ pathname: '/chat/[conversationId]', params: { conversationId } })
           }
         />
+        <EmergencyButton tripId={tripId} />
       </View>
       <WrapUpHost
         tripId={trip.id}
@@ -154,6 +156,7 @@ export function TripDayRoute() {
             router.push({ pathname: '/trip/[tripId]/navigate', params: { tripId: query.trip.id } })
           }
         />
+        <EmergencyButton tripId={query.trip.id} />
       </View>
       <WrapUpHost
         tripId={query.trip.id}

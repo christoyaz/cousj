@@ -16,6 +16,7 @@ import { useAppTheme } from '../../../theme/theme';
 import { ErrorState } from '../../../ui';
 import { useTrip } from '../useTrip';
 import { useTripTopic } from '../useTripTopic';
+import { EmergencyButton } from '../../emergency';
 import { DriverTripPage } from './DriverTripPage';
 import { PassengerTrip } from './PassengerTrip';
 
@@ -53,15 +54,23 @@ export function TripRoute() {
     );
   }
   if (query.status === 'ready' && query.trip.relation === 'driver') {
-    return <DriverTripPage trip={query.trip} now={new Date()} onChanged={refetch} />;
+    return (
+      <>
+        <DriverTripPage trip={query.trip} now={new Date()} onChanged={refetch} />
+        <EmergencyButton tripId={tripId} />
+      </>
+    );
   }
   return (
-    <PassengerTrip
-      tripId={tripId}
-      page={query.status === 'ready' && query.trip.relation !== 'driver' ? query.trip : null}
-      onChanged={refetch}
-      showDriver={show === 'driver'}
-      openChanges={sheet === 'changes'}
-    />
+    <>
+      <PassengerTrip
+        tripId={tripId}
+        page={query.status === 'ready' && query.trip.relation !== 'driver' ? query.trip : null}
+        onChanged={refetch}
+        showDriver={show === 'driver'}
+        openChanges={sheet === 'changes'}
+      />
+      {relation === 'passenger' ? <EmergencyButton tripId={tripId} /> : null}
+    </>
   );
 }

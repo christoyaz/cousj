@@ -1,0 +1,22 @@
+# b79-emergency-screen
+
+X5's screen (B79): M50 and its entry points, off behind `features.urgence`.
+
+## CHANGELOG
+
+### Added
+
+- B79: the Emergency screen (112, 140, 125 and Share trip details), its button on the trip pages and the update
+  screen, and its row in Settings; all hidden while `features.urgence` is off.
+
+## AI-USAGE
+
+| Date            | Step | What was done                                                                               |
+| --------------- | ---- | ------------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B79  | Cloud thread (Claude Sonnet): M50, its share text, the entry points and reads, tests first. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Recorded in full |
+| --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B79 | Decided by Claude (technical). The flag and numbers last read are kept on the phone, so the screen opens offline; with no copy and no answer it stays off, and a deep link goes to the start. The car is not in the share text until X1. Wording review (Claude): no "SOS", no monitoring promise; footer "CoUSJ does not monitor trips. In danger, call 112."; the three call names, share sentences and errors are as in `emergency.*`. Device and iOS behaviour: not yet run. | 05 M50           |
