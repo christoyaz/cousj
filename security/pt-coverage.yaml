@@ -289,3 +289,21 @@ rows:
     proof:
       - tools/pentest/mob/pt-mob.int.test.ts
     note: 'Android backup is off in the generated manifest. An installed build is not inspected.'
+  # ---- PT-AUTHZ, PT-EF: no session and no signature --------------------------------------------------------
+  - id: PT-AUTHZ-01
+    area: Anonymous
+    status: proven
+    proof:
+      - tools/pentest/authz/pt-authz-01.int.test.ts
+      - supabase/tests/database/09-member-places.test.sql
+    note: 'Tables and RPCs of the exposed schemas, GraphQL, Edge Functions, the four private Realtime topic kinds and Storage. An internal function with no secret here is shown only to run nothing.'
+  - id: PT-EF-01
+    area: Edge Functions
+    status: partial
+    proof:
+      - tools/pentest/ef/pt-ef-01.int.test.ts
+      - supabase/functions/export-my-data/export.test.ts
+      - supabase/functions/_shared/internal-auth.test.ts
+      - supabase/functions/_shared/internal-handler.test.ts
+      - supabase/functions/ops-health/health.test.ts
+    note: 'Tokens nobody signed and a user id in the body, live. The export function and the four internal ones are not configured on this stack: their own checks are in their Deno tests.'
