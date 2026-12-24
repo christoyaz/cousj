@@ -196,7 +196,7 @@ describe('log-scan.sh: what it searches for', () => {
     }
     expect(written.size).toBeGreaterThan(8);
     for (const entry of written) {
-      const [table, column] = entry.split(' ');
+      const [table = '', column = ''] = entry.split(' ');
       expect(script, entry).toMatch(new RegExp(`select ${column} from ${table}\\b`));
     }
     expect(script).toContain("lower(first_name || '.' || last_name)");
