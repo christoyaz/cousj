@@ -143,16 +143,12 @@ else
 fi
 
 settings="$(request "api.$domain" /auth/v1/settings -H "apikey: $key" | sed '1,/^\r*$/d')"
-if python3 -I -c '
-import json, sys
-s = json.loads(sys.stdin.read())
-ext = s["external"]
-assert ext["email"] is False and ext["phone"] is False and ext["anonymous_users"] is False
-assert ext["keycloak"] is True or ext["azure"] is True
-' <<<"$settings" 2>/dev/null; then
-  pass 'Auth: SSO only (no e-mail, phone or anonymous sign-up)'
+# 08 §5.3's live half (B16a part 5): Auth's public settings show only this environment's providers (staging
+# keycloak, and azure from AT-1; production azure alone) and no other way in.
+if signin_live_ok "$app_env" <<<"$settings"; then
+  pass "Auth settings: only this environment's providers on; e-mail, phone, anonymous, SAML, passkeys and auto-confirm off"
 else
-  fail 'Auth settings: an SSO provider must be on and e-mail, phone and anonymous sign-up off'
+  fail "Auth settings: only this environment's providers on (08 §5.1); e-mail, phone, anonymous, SAML, passkeys and auto-confirm off"
 fi
 
 if [[ "$(sql "select private_only from _realtime.tenants where external_id = 'realtime-dev'")" == t ]]; then
