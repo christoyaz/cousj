@@ -459,6 +459,7 @@ export function PassengerTrip({
             stop={shown.stop}
             now={now}
             onSubmit={onSubmit}
+            onClose={() => setAsking(false)}
             submitting={requestSeat.submitting}
             error={requestError === null ? undefined : t(requestError.key, requestError.params)}
           />
@@ -471,6 +472,7 @@ export function PassengerTrip({
           verified={shown.driver.verified}
           faculty={null}
           weeklyDays={shown.weeklyDays}
+          onClose={() => setCard(false)}
         />
       </ModalSheet>
       {booked === null || !changed ? null : (

@@ -24,6 +24,8 @@ export interface PostRequestSheetProps {
   now: Date;
   /** Posts the request; the note comes trimmed, empty when none was written. */
   onSubmit: (request: { note: string }) => void;
+  /** As a sheet: its visible Close (a11y P9, G8: no drag-only way out). */
+  onClose?: () => void;
   submitting?: boolean;
   /** The message of a failed post, already translated. */
   error?: string;
@@ -37,6 +39,7 @@ export function PostRequestSheet({
   now,
   onSubmit,
   submitting = false,
+  onClose,
   error,
 }: PostRequestSheetProps) {
   const theme = useAppTheme();
@@ -86,6 +89,16 @@ export function PostRequestSheet({
         }}
         testID="find.post.submit"
       />
+      {onClose === undefined ? null : (
+        <AppButton
+          variant="tertiary"
+          size="lg"
+          label={t('common.close')}
+          onPress={onClose}
+          disabled={submitting}
+          testID="find.post.close"
+        />
+      )}
     </View>
   );
 }
