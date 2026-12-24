@@ -1,7 +1,8 @@
 # Runbook: reset staging's demo data, `demo-reset.sh` (B23)
 
-- **Do not run it on staging yet.** Nobody runs a demo reset on staging until the private staff password is live
-  there: a reset gives the two staff personas their roles back.
+- **On staging, set the staff password first** ("The staff password", below). A reset gives the two staff personas
+  their roles back, so do not run one there until the host's `demo-reset.sh` is the version that refuses without
+  `STAFF_PERSONA_PASSWORD`.
 - **Purpose:** put the fictitious demo dataset (design 02 §14: about 40 members, their trips, seats, chats, weekly
   series and reports, dated from that moment) on staging, replacing the members' data that is there. Every demo scene
   starts from it.
@@ -92,7 +93,7 @@ The reset deletes every sign-in account, the staff's two-step factor included, s
 reset **10 to 15 minutes before the demo starts**: that leaves time for the list. Karim's trip today leaves about 4
 minutes after the reset, so it will have left before DS-07; Start trip is still offered then (PR 756).
 
-1. **Console (Lina Fares):** open the console, sign in as her persona, then **set up two-step again**: on "Set up your
+1. **Console (Lina Fares):** open the console, sign in as her persona with the staff password, then **set up two-step again**: on "Set up your
    authenticator" scan the new QR code with the authenticator app (delete the old entry first, so the wrong code is
    not typed later) and enter the 6-digit code.
 2. **Phone (Maya Khoury):** if the app still shows someone signed in, sign out; then sign in, allow notifications and
