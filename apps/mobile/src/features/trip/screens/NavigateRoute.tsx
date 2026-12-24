@@ -5,7 +5,7 @@
 // opens that app, and only once the phone has taken the link is its name saved (so an app that is not
 // installed is never remembered), then the route goes back to the trip. A link the phone refuses shows the
 // sentence over the chooser, whether the app was chosen now or saved before, and saves nothing. Closing the
-// sheet goes back. Only coordinates leave the phone (a stop's label never goes into a link) and nothing is logged.
+// sheet goes back, once however many ways out fire. Only coordinates leave the phone (a stop's label never goes into a link) and nothing is logged.
 // CoUSJ keeps no turn-by-turn of its own. Google Maps is always asked for its app's limit of 9 waypoints (04
 // §4.4.1's browser warning needs a queries entry: not built). No stop left, or a trip that is not the caller's,
 // says so with Back; a failed read shows an error with Try again.
@@ -68,7 +68,12 @@ export function NavigateRoute() {
   }, []);
 
   const stops = query.status === 'ready' ? query.stops : null;
+  // One way out per visit: the close button, the sheet's own dismiss, Android's back and a finished hand-over may
+  // all fire, and a second `back` would pop the trip day under this page too and end on Home (24 Dec 2026).
+  const left = useRef(false);
   const back = useCallback(() => {
+    if (left.current) return;
+    left.current = true;
     router.back();
   }, [router]);
 
