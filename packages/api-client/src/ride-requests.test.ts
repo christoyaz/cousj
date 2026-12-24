@@ -272,6 +272,17 @@ describe('listRideRequests', () => {
     });
   });
 
+  // Invites sit in the boxes too (05 M13; list_ride_requests): the passenger answers one, the driver sent it.
+  it.each([
+    ['to_answer', { ...listRow, kind: 'invite', role: 'passenger' }],
+    ['sent', { ...listRow, kind: 'invite', role: 'driver' }],
+  ] as const)('takes an invite in the %s box', async (box, row) => {
+    const { client } = rpcClient(ok([row]));
+    const result = await listRideRequests(client, box, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(result.data).toHaveLength(1);
+  });
+
   it.each([
     ['to_answer', [SENT]],
     ['to_answer', [{ ...listRow, status: 'expired', decided_at: '2026-12-17T04:15:00+00:00' }]],
