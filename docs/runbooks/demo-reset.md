@@ -102,7 +102,11 @@ minutes after the reset, so it will have left before DS-07; Start trip is still 
 
 At DS-07, if the car reaches the campus before about 12 minutes after the departure (16 minutes after the reset), the
 app says "This is earlier than the trip could arrive. Confirm to record it anyway." and Karim confirms. "Absent" may
-already be open by then, the trip having left. The console's sign-out after 15 idle minutes is designed but not built.
+already be open by then, the trip having left.
+
+The console warns after 13 idle minutes and signs out at 15, and DS-08 starts about 14 to 19 minutes after the reset:
+**click once on the console page just before the demo starts**. If the warning already shows, press its own button to
+stay signed in; other clicks do not count then.
 
 The demo script (§2, §8.1 (3)) still says the reset runs right before DS-02, about 30 seconds ahead. Steps 1 to 3 do
 not fit in that time. Not yet rehearsed on a host or a device.

@@ -12,6 +12,7 @@ appId: app.cousj.dev
 tags:
   - requests
   - core
+  - scene:DS-04
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
