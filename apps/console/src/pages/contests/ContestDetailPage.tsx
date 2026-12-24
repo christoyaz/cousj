@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure } from '../../api/read-failure';
+import { AuditTrail } from '../../components/AuditTrail';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -86,8 +87,19 @@ export function ContestDetailPage() {
     );
   }
   if (query.data === undefined) return <p role="status">{t('console.contests.loading')}</p>;
-  // Keyed: the dialog, the choice and the outcome belong to one contest and never carry over to another.
-  return <Detail key={query.data.id} d={query.data} now={now} back={back} />;
+  // The wrapper stays, so a failed re-read says so above the contest without remounting what is under it.
+  return (
+    <div className="grid gap-4">
+      {query.isError ? (
+        <ErrorMessage
+          code={query.error instanceof ReadFailed ? query.error.message : 'unknown'}
+          reference={reference}
+        />
+      ) : null}
+      {/* Keyed: the dialog, the choice and the outcome belong to one contest and never carry over to another. */}
+      <Detail key={query.data.id} d={query.data} now={now} back={back} />
+    </div>
+  );
 }
 
 function History({ title, counts }: { title: string; counts: DisputeDetail['contester_history'] }) {
@@ -119,7 +131,7 @@ function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode
     return () => clearTimeout(timer);
   }, [panelGone]);
   return (
-    <div className="grid gap-4">
+    <div className="@container grid gap-4">
       {back}
       {outcome === 'changed' && d.status !== 'open' ? (
         <p role="alert" className="font-medium text-destructive">
@@ -135,7 +147,7 @@ function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode
           label={contestLabel(t, 'status', d.status)}
         />
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-4 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @3xl:items-start">
         <div className="grid gap-4">
           <div className="grid gap-4 xl:grid-cols-2">
             <Section title={t('console.contests.section.contest')}>
@@ -203,6 +215,7 @@ function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode
               )}
             </Section>
           </div>
+          <AuditTrail entity="dispute" id={d.id} now={now} />
           <Section title={t('console.contests.timeline')}>
             <ol aria-label={t('console.contests.timeline')} className="grid gap-2">
               {d.timeline.map((e, index) => (

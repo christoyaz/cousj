@@ -28,11 +28,12 @@ const jobs = readdirSync(folder).flatMap((file) => {
 const starting = jobs.filter((j) => j.scripts.some((s) => /supabase start|pnpm dev:up/.test(s)));
 
 describe('the ports of the local stack', () => {
-  it('are read from config.toml, and three jobs start the stack', () => {
+  it('are read from config.toml, and four jobs start the stack', () => {
     expect(ports).toEqual(expect.arrayContaining([54320, 54321, 54322, 54324]));
     expect(starting.map((j) => j.job).sort()).toEqual([
       'android-e2e.yml run',
       'pr-checks.yml db',
+      'pr-checks.yml integration',
       'waf-lane.yml waf-lane',
     ]);
   });

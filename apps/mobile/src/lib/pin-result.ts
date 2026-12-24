@@ -6,7 +6,8 @@
 // data and stays in memory: never log it, never store it.
 
 /** What M17 is placing (05 M17's `purpose`). */
-export type PinPurpose = 'departure' | 'destination' | 'pickup' | 'dropoff';
+/** `home`: the member's own home point, chosen from Edit profile (02 S0-124b). */
+export type PinPurpose = 'departure' | 'destination' | 'pickup' | 'dropoff' | 'home';
 
 export interface PickedPoint {
   lat: number;

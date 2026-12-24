@@ -172,6 +172,31 @@ describe('usePassengerDayActions', () => {
     expect(typeof calls('confirm_arrival')[0]?.args['p_client_ts']).toBe('string');
   });
 
+  it("a trip the driver never started: « I've arrived » says why and reads the trip again", async () => {
+    const { onChanged, result } = await setup();
+    mockRespond = () => ({
+      data: null,
+      error: {
+        code: 'PT409',
+        message: 'invalid_state',
+        details: JSON.stringify({ state: 'confirmed', rule: 'driver_not_started' }),
+        hint: 'errors.invalid_state',
+      },
+      status: 409,
+    });
+    await act(() => {
+      result.current.arrived();
+    });
+    await waitFor(() =>
+      expect(result.current.notice).toEqual({
+        kind: 'error',
+        key: 'errors.invalid_state.driver_not_started',
+        params: {},
+      }),
+    );
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+  });
+
   it("a quick reply goes to this trip's conversation, and does not read the trip again", async () => {
     const { onChanged, result } = await setup();
     await waitFor(() => expect(result.current.conversationId).toBe(CONVERSATION));

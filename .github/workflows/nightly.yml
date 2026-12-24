@@ -78,7 +78,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: node tools/ci/nightly-gate.ts
 
-  # The pull request suite on main (Wed 9 Dec 2026, design 09 §2.9, §5.3): `static`, `unit` and `db` of
+  # The pull request suite on main (Wed 9 Dec 2026, design 09 §2.9, §5.3): `static`, `unit`, `db` and `integration` of
   # pr-checks.yml, called from the same commit, so the two never differ. Two pull requests that were each green on
   # an older main can break main together; this run catches it by the next morning. At most about 20 minutes a
   # night, nothing on a night with no merge after a green nightly (the gate above).

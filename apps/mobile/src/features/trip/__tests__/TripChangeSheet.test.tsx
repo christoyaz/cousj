@@ -86,6 +86,59 @@ describe('TripChangeSheet (M32)', () => {
     expect(screen.getByRole('button', { name: 'Keep my seat' })).toBeOnTheScreen();
   });
 
+  it('says the trip was changed back when no field is left, with no row on a trip from campus', async () => {
+    await renderWithI18n(
+      <TripChangeSheet
+        {...props({
+          direction: 'from_campus',
+          query: { status: 'ready', change: { ...change, fields: [] } },
+        })}
+      />,
+    );
+    expect(
+      screen.getByText('The driver changed the trip, then changed it back.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('The driver changed other details of the trip.')).toBeNull();
+    expect(screen.queryByTestId('trip.changes.row')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Keep my seat' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Cancel for free' })).toBeOnTheScreen();
+  });
+
+  // An edit re-times the pickups and the change has no old pickup (03 §3.8): the pickup may have moved all the same.
+  it('still shows the pickup time on a trip to the campus when the trip was changed back', async () => {
+    await renderWithI18n(
+      <TripChangeSheet
+        {...props({ query: { status: 'ready', change: { ...change, fields: [] } } })}
+      />,
+    );
+    expect(screen.getByLabelText(/^Pickup, now 07:47/)).toBeOnTheScreen();
+    expect(
+      screen.getByText('The driver changed the trip, then changed it back.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('does not say it while a time or another detail is still changed', async () => {
+    await renderWithI18n(<TripChangeSheet {...props()} />);
+    expect(screen.queryByText('The driver changed the trip, then changed it back.')).toBeNull();
+    await renderWithI18n(
+      <TripChangeSheet
+        {...props({
+          query: {
+            status: 'ready',
+            change: { ...change, fields: [{ name: 'seats_total', old: 2, new: 3 }] },
+          },
+        })}
+      />,
+    );
+    expect(screen.queryByText('The driver changed the trip, then changed it back.')).toBeNull();
+    expect(screen.getByText('The driver changed other details of the trip.')).toBeOnTheScreen();
+  });
+
+  it('says nothing about a change back while the change is loading', async () => {
+    await renderWithI18n(<TripChangeSheet {...props({ query: { status: 'loading' } })} />);
+    expect(screen.queryByText('The driver changed the trip, then changed it back.')).toBeNull();
+  });
+
   it('a pin-only change shows the new pickup and no "other details" line', async () => {
     await renderWithI18n(
       <TripChangeSheet

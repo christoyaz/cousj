@@ -13,6 +13,7 @@ import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useConnection } from '../../../lib/connection';
 import { useAppTheme } from '../../../theme/theme';
 import { formatTime } from '../../../lib/time';
 import {
@@ -26,6 +27,7 @@ import {
 } from '../../../ui';
 import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { tripDay } from '../trip-day';
+import { OfflineNotice, OfflineReason } from '../../connection';
 import type { ProspectStops } from '../prospect-stops';
 
 type SeatStatus = PassengerTrip['myBooking']['status'];
@@ -45,6 +47,8 @@ export type TripDetailViewer =
       role: 'booked';
       status: SeatStatus;
       onCancel?: () => void;
+      /** Opens M36, the trip day; given from T-60 while the seat is live (05 M26 Actions). */
+      onTripDay?: () => void;
       /** Opens the chat with the driver: the bar's action (S0-110). Null while the chat is being found. */
       onMessage?: (() => void) | null;
       /**
@@ -86,6 +90,7 @@ export function TripDetailSheet({
   const theme = useAppTheme();
   const { bottom } = useSafeAreaInsets();
   const { t } = useTranslation();
+  const { offline } = useConnection();
   const campus = trip.campus.shortName;
   const titleOf = (date: string) =>
     trip.direction === 'to_campus'
@@ -99,6 +104,7 @@ export function TripDetailSheet({
             label: t('trip.actions.withdrawRequest'),
             onPress: viewer.onWithdraw,
             loading: viewer.withdrawing ?? false,
+            disabled: offline,
             variant: 'tertiary' as const,
           }
         : viewer.role === 'booked' && viewer.onMessage !== undefined
@@ -112,6 +118,7 @@ export function TripDetailSheet({
   const cancel =
     viewer.role === 'booked' && viewer.status === 'confirmed' ? viewer.onCancel : undefined;
   const change = viewer.role === 'booked' ? viewer.change : undefined;
+  const onTripDay = viewer.role === 'booked' ? viewer.onTripDay : undefined;
   // Nothing for a no-show or a dispute, whose words come with B39.
   const bookedStrip =
     viewer.role !== 'booked' || change !== undefined
@@ -140,6 +147,8 @@ export function TripDetailSheet({
           {titleOf(tripDay(t, trip.departureAt, now))}
         </AppText>
         {notice}
+        <OfflineNotice loaded />
+        {viewer.role === 'requested' ? <OfflineReason /> : null}
         {viewer.role === 'requested' ? (
           <StatusStrip kind="info" icon="time" text={t('trip.state.requestPending')} />
         ) : null}
@@ -187,6 +196,9 @@ export function TripDetailSheet({
         >
           <StopList stops={stops.entries} promise={stops.promise} />
         </View>
+      )}
+      {onTripDay === undefined ? null : (
+        <ListRow title={t('trip.actions.tripDay')} onPress={onTripDay} testID="trip.day" />
       )}
       {cancel === undefined ? null : (
         <ListRow

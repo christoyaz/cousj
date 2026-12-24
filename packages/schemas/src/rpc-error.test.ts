@@ -219,7 +219,11 @@ describe('RPC_ERROR_CODES', () => {
   });
 
   it('lists the codes the Edge Functions raise, apart from the migrations', () => {
-    expect([...FUNCTION_ERROR_CODES]).toEqual(['pin_off_road', 'route_too_short']);
+    expect([...FUNCTION_ERROR_CODES]).toEqual([
+      'pin_off_road',
+      'route_too_short',
+      'upstream_timeout',
+    ]);
     const shared = FUNCTION_ERROR_CODES.filter((code) =>
       (RPC_ERROR_CODES as readonly string[]).includes(code),
     );
