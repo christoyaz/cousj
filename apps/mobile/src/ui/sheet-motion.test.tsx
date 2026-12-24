@@ -15,20 +15,27 @@ interface Motion {
   animationConfigs?: { duration?: number };
 }
 
+// Placeholder words: no screen shows them.
+const WORDS = { peek: 'a', bar: 'b', title: 'c', yes: 'd', no: 'e' };
+
 const SHEETS = [
-  ['AppBottomSheet', BottomSheet, <AppBottomSheet peek={<Text>a</Text>} bar={<Text>b</Text>} />],
+  [
+    'AppBottomSheet',
+    BottomSheet,
+    <AppBottomSheet peek={<Text>{WORDS.peek}</Text>} bar={<Text>{WORDS.bar}</Text>} />,
+  ],
   [
     'ModalSheet',
     BottomSheetModal,
     <ModalSheet visible onDismiss={jest.fn()}>
-      <Text>a</Text>
+      <Text>{WORDS.peek}</Text>
     </ModalSheet>,
   ],
   [
     'MandatorySheet',
     BottomSheetModal,
     <MandatorySheet visible>
-      <Text>a</Text>
+      <Text>{WORDS.peek}</Text>
     </MandatorySheet>,
   ],
   [
@@ -36,9 +43,9 @@ const SHEETS = [
     BottomSheetModal,
     <ConfirmSheet
       visible
-      title="Title"
-      confirm={{ label: 'Yes', onPress: jest.fn() }}
-      cancelLabel="No"
+      title={WORDS.title}
+      confirm={{ label: WORDS.yes, onPress: jest.fn() }}
+      cancelLabel={WORDS.no}
       onCancel={jest.fn()}
     />,
   ],

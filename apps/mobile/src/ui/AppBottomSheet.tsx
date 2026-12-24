@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
 import { useTopOffset } from './RibbonFrame';
 import { hiddenFromAccessibility } from './state';
+import { useSheetMotion } from './sheet-motion';
 
 export type SheetIndex = 0 | 1 | 2;
 
@@ -124,6 +125,7 @@ export function AppBottomSheet({
   testID = 'app-bottom-sheet',
 }: AppBottomSheetProps) {
   const theme = useAppTheme();
+  const motion = useSheetMotion();
   const { t } = useTranslation();
   const { height: window } = useWindowDimensions();
   const head = useTopOffset();
@@ -223,6 +225,7 @@ export function AppBottomSheet({
   return (
     <View testID={testID} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <BottomSheet
+        {...motion}
         // A new sheet for a new opening height: the library drops an index changed before it has mounted.
         key={start}
         ref={sheet}

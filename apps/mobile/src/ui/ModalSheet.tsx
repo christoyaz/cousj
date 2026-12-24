@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { SheetTitleContext } from './SheetTitle';
 import { hiddenFromAccessibility } from './state';
+import { useSheetMotion } from './sheet-motion';
 
 /** No label: null removes the library's English "Bottom Sheet" (an absent one keeps it, "" names it). */
 const NO_LABEL = null;
@@ -65,6 +66,7 @@ export function ModalSheet({
   testID = 'modal-sheet',
 }: ModalSheetProps) {
   const theme = useAppTheme();
+  const motion = useSheetMotion();
   const insets = useSafeAreaInsets();
   const sheet = useRef<BottomSheetModal>(null);
   const [mounted, setMounted] = useState(visible);
@@ -135,6 +137,7 @@ export function ModalSheet({
   if (!mounted) return null;
   return (
     <BottomSheetModal
+      {...motion}
       ref={sheet}
       onDismiss={dismissed}
       onChange={focusTitle}

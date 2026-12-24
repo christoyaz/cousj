@@ -27,6 +27,7 @@ import { useAppTheme } from '../theme/theme';
 import { AppButton } from './AppButton';
 import { AppText } from './AppText';
 import { hiddenFromAccessibility } from './state';
+import { useSheetMotion } from './sheet-motion';
 
 /** No label: null removes the library's English "Bottom Sheet" (an absent one keeps it, "" names it). */
 const NO_LABEL = null;
@@ -112,6 +113,7 @@ export function ConfirmSheet({
   testID = 'confirm-sheet',
 }: ConfirmSheetProps) {
   const theme = useAppTheme();
+  const motion = useSheetMotion();
   const insets = useSafeAreaInsets();
   const sheet = useRef<BottomSheetModal>(null);
   const heading = useRef<View>(null);
@@ -184,6 +186,7 @@ export function ConfirmSheet({
   if (!mounted) return null;
   return (
     <BottomSheetModal
+      {...motion}
       ref={sheet}
       onDismiss={dismissed}
       // The content is drawn once the sheet starts to open: focus its title when it is open.

@@ -19,6 +19,7 @@ import { BackHandler, StyleSheet, View, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { hiddenFromAccessibility } from './state';
+import { useSheetMotion } from './sheet-motion';
 
 /** No label: null removes the library's English "Bottom Sheet" (an absent one keeps it). */
 const NO_LABEL = null;
@@ -63,6 +64,7 @@ export function MandatorySheet({
   testID = 'mandatory-sheet',
 }: MandatorySheetProps) {
   const theme = useAppTheme();
+  const motion = useSheetMotion();
   const insets = useSafeAreaInsets();
   const sheet = useRef<BottomSheetModal>(null);
   const [mounted, setMounted] = useState(visible);
@@ -115,6 +117,7 @@ export function MandatorySheet({
   if (!mounted) return null;
   return (
     <BottomSheetModal
+      {...motion}
       ref={sheet}
       onDismiss={dismissed}
       onChange={(index) => {
