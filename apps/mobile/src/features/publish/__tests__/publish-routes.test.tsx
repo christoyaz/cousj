@@ -846,7 +846,10 @@ describe('M16: the point, the campus and the quote', () => {
   it.each(['rate_limited', 'edge_blocked'] as const)(
     'asks the quote again from Try again after %s (05 §4.4)',
     async (code) => {
-      quoter.mockResolvedValueOnce({ data: null, error: { code, params: {}, hint: null } });
+      quoter.mockResolvedValueOnce({
+        data: null,
+        error: { code, params: {}, hint: null, status: 429 },
+      });
       await renderIn(<PublishRouteRoute />, filled());
       await settleQuote();
       expect(button('Next')).toBeDisabled();
