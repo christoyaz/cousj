@@ -112,6 +112,9 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
             setRefusal(null);
             setCancelling(true);
           }}
+          onOpenRider={(userId) =>
+            router.push({ pathname: '/person/[userId]', params: { userId } })
+          }
           onRemovePassenger={(seat) => {
             setRemoveRefusal(null);
             setRemoving(seat);
