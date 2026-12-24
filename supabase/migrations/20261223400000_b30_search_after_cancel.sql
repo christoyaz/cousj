@@ -228,3 +228,9 @@ begin
     join public.profiles as d on d.id = m.driver_id), '[]');
 end;
 $$;
+revoke all on function public.search_trips(text, uuid, double precision, double precision, date, time, integer)
+  from public, anon, service_role;
+grant execute on function public.search_trips(text, uuid, double precision, double precision, date, time, integer)
+  to authenticated;
+comment on function public.search_trips(text, uuid, double precision, double precision, date, time, integer) is
+  'B30, B33, 03 §4.4: the trips to or from one campus a passenger can ask to join, ranked, at most 20, no driver id; the pickups and drop-offs as visibility.stops_before_acceptance says; the line only outside every stop circle (doc item 19 (f)), and the straight line between the two ends while the route is stale; and series_weekdays, the weekdays of the trip''s own active series.';
