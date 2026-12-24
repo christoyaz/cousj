@@ -12,5 +12,8 @@ RUN mkdir -p /etc/coraza/crs && tar -xzf /tmp/crs.tgz -C /etc/coraza/crs --strip
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY coraza.conf cousj-exclusions.conf redact.awk /etc/coraza/
+# Not root: the port is above 1024, and only Caddy's two state folders need to be writable.
+RUN mkdir -p /data /config && chown -R 10001:10001 /data /config
+USER 10001:10001
 # Every line passes through redact.awk before Docker keeps it. Caddy stays process 1.
 CMD ["/bin/sh", "-c", "rm -f /tmp/log && mkfifo /tmp/log && { awk -f /etc/coraza/redact.awk < /tmp/log & exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile > /tmp/log 2>&1; }"]
