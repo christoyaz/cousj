@@ -571,6 +571,8 @@ Every accepted edit:
 6. price changes: `price_locked_minor = min(price_locked_minor, new price)` on every active booking (a hold is never raised; X6 returns the difference at settlement);
 7. reminders follow automatically, because the reminder scan reads the current times (§3.20).
 
+*As built Thu 24 Dec 2026 (B29):* an occurrence of a weekly series keeps its date. A new time on the same date is allowed; moving it to another date is refused (`invalid_input`, `field: departure_at`, rule `series_date`), since the materialisation job and the series calls find a date's trip by `occurrence_date`. A one-off trip can still change date.
+
 ### 3.9 Arrival and release
 
 **Trip-day timeline.** Every trip-day fact is an append-only `arrival_events` row per booking: `at_pickup`, `boarded`, `absent_marked`, `driver_no_show_reported`, `arrived` (driver tap or geofence), `passenger_confirmed`, `auto_closed`, `interrupted`, `contest_opened`, `admin_resolved`. Columns: `source` (`driver_tap`, `geofence`, `passenger_tap`, `cron`, `admin`), `actor_id`, `client_event_id`, `client_ts`, `received_at`, `effective_ts`, `flags text[]`, `evidence jsonb` (the research 12 §5.3 whitelist CHECK: distance and accuracy buckets, dwell in 10 s steps, `mocked_seen`, `teleport_seen`, `live_share`, `app_version`; **no coordinate can be stored**). The console's dispute view reads this timeline.
