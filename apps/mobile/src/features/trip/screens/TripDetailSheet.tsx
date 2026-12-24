@@ -157,6 +157,7 @@ export function TripDetailSheet({
   return (
     <AppBottomSheet
       testID="trip.sheet"
+      name={t('sheet.name.trip.a11y')}
       peek={peek}
       onIndexChange={(_index, height) => onSheetHeight?.(height)}
       bar={

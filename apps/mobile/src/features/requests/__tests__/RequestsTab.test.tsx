@@ -21,6 +21,9 @@ type Call = { name: string; args: Record<string, unknown>; signal: AbortSignal }
 
 const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
+// trip-quote mode `insert`, asked for each request on my trip to a campus.
+const mockQuotes: unknown[] = [];
+let mockQuote: () => Promise<{ data: unknown; error: unknown; response?: unknown }>;
 
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
@@ -31,6 +34,12 @@ jest.mock('../../../lib/supabase', () => ({
         return mockRespond(call);
       },
     }),
+    functions: {
+      invoke: (_name: string, options: { body: unknown }) => {
+        mockQuotes.push(options.body);
+        return mockQuote();
+      },
+    },
   }),
 }));
 
@@ -99,6 +108,8 @@ const boxes =
 beforeEach(() => {
   mockCalls.length = 0;
   mockRespond = boxes({});
+  mockQuotes.length = 0;
+  mockQuote = () => Promise.resolve({ data: null, error: new Error('down') });
 });
 
 function renderRequests() {
@@ -127,6 +138,206 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
     expect(mockCalls.map((c) => c.args)).toEqual(
       expect.arrayContaining([{ p_box: 'to_answer' }, { p_box: 'sent' }, { p_box: 'history' }]),
     );
+  });
+
+  it('says on a request card what the stop adds, and when it breaks the promise (05 M13)', async () => {
+    mockRespond = boxes({ to_answer: [toAnswer], sent: [sent] });
+    mockQuote = () =>
+      Promise.resolve({
+        data: {
+          quote_id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+          expires_at: '2026-12-17T05:00:00+00:00',
+          route_version: 1,
+          detour_s: 180,
+          detour_m: 900,
+          new_stop_eta_at: '2026-12-18T05:40:00+00:00',
+          campus_eta_at: '2026-12-18T06:35:00+00:00',
+          breaks_promise: true,
+          late_by_s: 290,
+          estimated: false,
+          route: '_p~iF~ps|U',
+          stops: [
+            {
+              seq: 0,
+              kind: 'origin',
+              stop_id: 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+              eta_at: '2026-12-18T05:20:00+00:00',
+            },
+            { seq: 1, kind: 'pickup', stop_id: null, eta_at: '2026-12-18T05:40:00+00:00' },
+            {
+              seq: 2,
+              kind: 'destination',
+              stop_id: 'cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+              eta_at: '2026-12-18T06:35:00+00:00',
+            },
+          ],
+        },
+        error: null,
+      });
+    const rendered = renderRequests();
+    await Promise.resolve(rendered);
+    const card = await screen.findByRole('button', {
+      name: /Adds 3 minutes, at CST about 08:35, .*5 minutes/,
+    });
+    expect(card).toBeOnTheScreen();
+    // Only the request on my trip is quoted, once.
+    expect(mockQuotes).toEqual([{ mode: 'insert', request_id: REQUEST_ID }]);
+  });
+
+  /** An insert quote with this detour, on time. */
+  const quoted = (detourS: number) => () =>
+    Promise.resolve({
+      data: {
+        quote_id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+        expires_at: '2026-12-17T05:00:00+00:00',
+        route_version: 1,
+        detour_s: detourS,
+        detour_m: 900,
+        new_stop_eta_at: '2026-12-18T05:40:00+00:00',
+        campus_eta_at: '2026-12-18T06:25:00+00:00',
+        breaks_promise: false,
+        late_by_s: 0,
+        estimated: false,
+        route: '_p~iF~ps|U',
+        stops: [
+          {
+            seq: 0,
+            kind: 'origin',
+            stop_id: 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+            eta_at: '2026-12-18T05:20:00+00:00',
+          },
+          { seq: 1, kind: 'pickup', stop_id: null, eta_at: '2026-12-18T05:40:00+00:00' },
+          {
+            seq: 2,
+            kind: 'destination',
+            stop_id: 'cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+            eta_at: '2026-12-18T06:25:00+00:00',
+          },
+        ],
+      },
+      error: null,
+    });
+  const rateLimited = () =>
+    Promise.resolve({
+      data: null,
+      error: new Error('429'),
+      response: {
+        status: 429,
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({
+              code: 'PT429',
+              message: 'rate_limited',
+              details: null,
+              hint: 'errors.rate_limited',
+            }),
+          ),
+      },
+    });
+  /** Leaves the tab and comes back, which reads the lists again. */
+  async function comeBack() {
+    const reads = mockCalls.length;
+    await act(async () => {
+      router.push('/other');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      router.back();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mockCalls.length).toBeGreaterThan(reads));
+  }
+
+  it('asks again when the trip changed, and drops the old effect meanwhile (05 M13)', async () => {
+    mockRespond = boxes({ to_answer: [toAnswer] });
+    mockQuote = quoted(180);
+    await Promise.resolve(renderRequests());
+    await screen.findByRole('button', { name: /Adds 3 minutes/ });
+    mockRespond = boxes({ to_answer: [{ ...toAnswer, trip: { ...TRIP, route_version: 2 } }] });
+    mockQuote = () => Promise.resolve({ data: null, error: new Error('down') });
+    await comeBack();
+    await waitFor(() => expect(mockQuotes).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Adds 3/ })).toBeNull());
+    mockQuote = quoted(420);
+    await comeBack();
+    expect(await screen.findByRole('button', { name: /Adds 7 minutes/ })).toBeOnTheScreen();
+  });
+
+  it('asks nothing again for a request whose trip has not changed', async () => {
+    mockRespond = boxes({ to_answer: [toAnswer] });
+    mockQuote = quoted(180);
+    await Promise.resolve(renderRequests());
+    await screen.findByRole('button', { name: /Adds 3 minutes/ });
+    await comeBack();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockQuotes).toHaveLength(1);
+  });
+
+  const seven = Array.from({ length: 7 }, (_, i) => ({
+    ...toAnswer,
+    id: `11111111-2222-4333-8444-00000000000${String(i)}`,
+  }));
+
+  it('asks at most 5 quotes a read, the rest on the next one (the quote limit is shared)', async () => {
+    mockRespond = boxes({ to_answer: seven });
+    mockQuote = quoted(180);
+    await Promise.resolve(renderRequests());
+    await waitFor(() => expect(mockQuotes).toHaveLength(5));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockQuotes).toHaveLength(5);
+    await comeBack();
+    await waitFor(() => expect(mockQuotes).toHaveLength(7));
+  });
+
+  it('stops asking once the server says rate_limited', async () => {
+    mockRespond = boxes({ to_answer: seven });
+    mockQuote = rateLimited;
+    await Promise.resolve(renderRequests());
+    await waitFor(() => expect(mockQuotes).toHaveLength(1));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mockQuotes).toHaveLength(1);
+  });
+
+  it('asks the rows not yet tried before the ones that failed, so none starves', async () => {
+    mockRespond = boxes({ to_answer: seven });
+    mockQuote = () => Promise.resolve({ data: null, error: new Error('down') });
+    await Promise.resolve(renderRequests());
+    await waitFor(() => expect(mockQuotes).toHaveLength(5));
+    await comeBack();
+    await waitFor(() => expect(mockQuotes).toHaveLength(10));
+    const asked = new Set(mockQuotes.map((q) => (q as { request_id: string }).request_id));
+    expect(asked.size).toBe(7);
+  });
+
+  it('retries the failed rows in turn, the longest waiting first', async () => {
+    mockRespond = boxes({ to_answer: seven });
+    mockQuote = () => Promise.resolve({ data: null, error: new Error('down') });
+    await Promise.resolve(renderRequests());
+    await waitFor(() => expect(mockQuotes).toHaveLength(5));
+    for (const total of [10, 15]) {
+      await comeBack();
+      await waitFor(() => expect(mockQuotes).toHaveLength(total));
+    }
+    const asked = mockQuotes.map((q) => (q as { request_id: string }).request_id.slice(-1));
+    expect(asked.join('')).toBe('012345601234560');
+  });
+
+  it('a row that met the limit keeps its turn', async () => {
+    mockRespond = boxes({ to_answer: seven });
+    mockQuote = rateLimited;
+    await Promise.resolve(renderRequests());
+    await waitFor(() => expect(mockQuotes).toHaveLength(1));
+    mockQuote = quoted(180);
+    await comeBack();
+    await waitFor(() => expect(mockQuotes).toHaveLength(6));
+    expect((mockQuotes[1] as { request_id: string }).request_id.slice(-1)).toBe('0');
   });
 
   it('shows each box under its section; a To answer card opens its request (M29)', async () => {

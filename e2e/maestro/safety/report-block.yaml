@@ -1,0 +1,63 @@
+# safe-01 (05 §19.2; demo scene DS-08, the member's side): a passenger reports the driver from a chat, with the chat
+# attached, and blocks the driver in the same sheet. Persona: maya.khoury (MAESTRO_PERSONA_USERNAME=maya.khoury).
+# The chat is the one with Rami Kassab, the driver of Maya's past ride, whose chat asks for cash (demo script DS-08:
+# never Karim or Maya); the category is "Asked for cash or more money". The flow ends on the chat's confirmation that
+# the report was sent and the driver blocked; it does not open the console, where the report appears (DS-08). It blocks
+# a seed member, so the run changes the seed: it needs `pnpm demo:reset` before another.
+# By hand, give CLEAR_CHROME=yes on an emulator when the persona changes.
+# Not covered: that Rami's trips are gone from a search and the Blocked members list. UNVERIFIED: never run on a device;
+# the ids were checked against the code on 23 Dec.
+appId: app.cousj.dev
+tags:
+  - safety
+  - core
+  - scene:DS-08
+---
+- runFlow: ../common/start-dev-client.yaml
+# Signs in as this persona itself: the Android lane runs each flow with no persona given.
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: maya.khoury
+- tapOn: 'Chats.*'
+- extendedWaitUntil:
+    visible:
+      id: 'chats'
+    timeout: 30000
+- assertNotVisible:
+    id: 'chats.empty'
+- tapOn:
+    text: '.*${typeof OTHER_NAME !== "undefined" && OTHER_NAME || "Rami Kassab"}.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'conversation-screen'
+    timeout: 30000
+- tapOn:
+    id: 'chat-header-more'
+- extendedWaitUntil:
+    visible:
+      id: 'member-menu'
+    timeout: 30000
+- tapOn:
+    id: 'member-menu-report'
+- extendedWaitUntil:
+    visible:
+      id: 'report-sheet'
+    timeout: 30000
+# Step 1 is the category, step 2 the note and the two switches.
+- tapOn:
+    id: 'report-category-asked_for_cash_or_fare'
+- tapOn:
+    id: 'report-note'
+- inputText: 'He asked for cash on top of the share.'
+# The switch "Attach this conversation" starts ON: it is left alone (a tap would turn it off).
+- tapOn:
+    id: 'report-also-block'
+- takeScreenshot: safe-01-report
+- tapOn:
+    id: 'report-send'
+- extendedWaitUntil:
+    visible: 'Report sent\. .* is blocked\.'
+    timeout: 30000
+- takeScreenshot: safe-01-sent
