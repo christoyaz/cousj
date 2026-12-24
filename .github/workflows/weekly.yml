@@ -58,7 +58,7 @@ jobs:
   # landscape (the `a11y` flows) and in dark mode. No secret. On the schedule it waits for the variable
   # ANDROID_COMPAT, set once runs by hand have passed, since a red scheduled run on main stops the line. Try them by
   # dispatching android-e2e.yml with each variant's inputs: dispatching weekly.yml also spends iOS build minutes.
-  # `a11y/font-scale-2` always runs at scale 2.0, so the landscape run is at 2.0 too.
+  # In the landscape run `a11y/font-scale-2` runs at scale 2.0, as it always does, and `a11y/landscape` at 1.0.
   android-compat:
     if: ${{ github.event_name == 'workflow_dispatch' || vars.ANDROID_COMPAT == 'on' }}
     strategy:

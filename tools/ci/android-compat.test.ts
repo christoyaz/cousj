@@ -1,7 +1,7 @@
 // The weekly android-compat run (design 09 §5.4; B21): the Android lane again on an older Android, with a small screen,
 // large text, landscape and dark mode. On the schedule it runs only once the variable ANDROID_COMPAT is `on`, since a
 // red scheduled run on main stops the line.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -81,7 +81,22 @@ describe('the display the lane is given', () => {
 
   it('names each run’s artifact apart, so three runs of one workflow never collide', () => {
     const upload = steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
-    for (const input of ['api-level', 'profile', 'orientation', 'dark-mode'])
+    for (const input of ['api-level', 'profile', 'orientation', 'dark-mode', 'font-scale'])
       expect(upload?.with?.['name']).toContain(`inputs.${input}`);
+  });
+});
+
+describe('the flows on a small screen', () => {
+  // A campus row can lie below the fold, where Maestro does not see it.
+  it('scroll to the campus row before tapping it', () => {
+    const folder = join(repoRoot, 'e2e/maestro');
+    const missing = readdirSync(folder, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.yaml'))
+      .filter((file) => {
+        const text = readFileSync(join(folder, file), 'utf8');
+        const tap = /tapOn:\s*\n\s*id: ["'](?:publish-campus|find\.campus)\./.exec(text);
+        return tap !== null && !text.slice(0, tap.index).includes('scrollUntilVisible:');
+      });
+    expect(missing).toEqual([]);
   });
 });

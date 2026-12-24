@@ -234,7 +234,7 @@ jobs:
         if: always()
         with:
           name: >-
-            android-e2e-${{ inputs.api-level }}-${{ inputs.profile || 'full' }}-${{ inputs.orientation }}-${{ inputs.dark-mode && 'dark' || 'light' }}-${{ matrix.part }}
+            android-e2e-${{ inputs.api-level }}-${{ inputs.profile || 'full' }}-${{ inputs.orientation }}-${{ inputs.dark-mode && 'dark' || 'light' }}-${{ inputs.font-scale }}-${{ matrix.part }}
           path: out/
           if-no-files-found: warn
           retention-days: 7
@@ -244,7 +244,7 @@ jobs:
         if: always()
         with:
           name: >-
-            android-scenes-${{ inputs.api-level }}-${{ inputs.profile || 'full' }}-${{ inputs.orientation }}-${{ inputs.dark-mode && 'dark' || 'light' }}-${{ matrix.part }}
+            android-scenes-${{ inputs.api-level }}-${{ inputs.profile || 'full' }}-${{ inputs.orientation }}-${{ inputs.dark-mode && 'dark' || 'light' }}-${{ inputs.font-scale }}-${{ matrix.part }}
           path: out/scenes/
           if-no-files-found: ignore
           retention-days: 90

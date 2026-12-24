@@ -93,7 +93,7 @@ describe('the run', () => {
     expect(job?.env?.['PART']).toBe('${{ matrix.part }}');
     const upload = steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
     expect(upload?.with?.['name']).toBe(
-      "android-e2e-${{ inputs.api-level }}-${{ inputs.profile || 'full' }}-${{ inputs.orientation }}-${{ inputs.dark-mode && 'dark' || 'light' }}-${{ matrix.part }}",
+      "android-e2e-${{ inputs.api-level }}-${{ inputs.profile || 'full' }}-${{ inputs.orientation }}-${{ inputs.dark-mode && 'dark' || 'light' }}-${{ inputs.font-scale }}-${{ matrix.part }}",
     );
   });
 
@@ -119,7 +119,7 @@ describe('the run', () => {
     const scenes = uploads.find((s) => s.with?.['path'] === 'out/scenes/');
     expect(scenes?.if).toBe('always()');
     expect(scenes?.with?.['name']).toBe(
-      "android-scenes-${{ inputs.api-level }}-${{ inputs.profile || 'full' }}-${{ inputs.orientation }}-${{ inputs.dark-mode && 'dark' || 'light' }}-${{ matrix.part }}",
+      "android-scenes-${{ inputs.api-level }}-${{ inputs.profile || 'full' }}-${{ inputs.orientation }}-${{ inputs.dark-mode && 'dark' || 'light' }}-${{ inputs.font-scale }}-${{ matrix.part }}",
     );
     expect(scenes?.with?.['retention-days']).toBe(90);
     expect(scenes?.with?.['if-no-files-found']).toBe('ignore');
