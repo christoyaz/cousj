@@ -9,7 +9,7 @@ import {
   BottomSheetBackdrop,
   BottomSheetHandle,
   BottomSheetModal,
-  BottomSheetView,
+  BottomSheetScrollView,
   type BottomSheetBackdropProps,
   type BottomSheetBackgroundProps,
   type BottomSheetHandleProps,
@@ -122,6 +122,7 @@ export function MandatorySheet({
       // The sheet is not dragged, and a drag on its content would take the scroll of a ScrollView inside it
       // (the contest, M41) and only over-drag the sheet.
       enableContentPanningGesture={false}
+      topInset={insets.top}
       accessible={false}
       accessibilityRole={null}
       accessibilityLabel={NO_LABEL}
@@ -135,11 +136,12 @@ export function MandatorySheet({
         borderTopEndRadius: theme.radius.xl,
       }}
     >
-      <BottomSheetView>
+      {/* Scrolls when large text makes it taller than the window; a button works with the keyboard up. */}
+      <BottomSheetScrollView keyboardShouldPersistTaps="handled" bounces={false}>
         <View testID={testID} style={{ paddingBottom: insets.bottom }}>
           {children}
         </View>
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BottomSheetModal>
   );
 }

@@ -8,7 +8,7 @@ import {
   BottomSheetBackdrop,
   BottomSheetHandle,
   BottomSheetModal,
-  BottomSheetView,
+  BottomSheetScrollView,
   type BottomSheetBackdropProps,
   type BottomSheetBackgroundProps,
   type BottomSheetHandleProps,
@@ -117,6 +117,7 @@ export function ModalSheet({
       ref={sheet}
       onDismiss={dismissed}
       enablePanDownToClose={!busy}
+      topInset={insets.top}
       accessible={false}
       accessibilityRole={null}
       accessibilityLabel={NO_LABEL}
@@ -130,11 +131,12 @@ export function ModalSheet({
         borderTopEndRadius: theme.radius.xl,
       }}
     >
-      <BottomSheetView>
+      {/* Scrolls when large text makes it taller than the window; a button works with the keyboard up. */}
+      <BottomSheetScrollView keyboardShouldPersistTaps="handled" bounces={false}>
         <View testID={testID} style={{ paddingBottom: insets.bottom + tokens.layout.gutter / 2 }}>
           {children}
         </View>
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BottomSheetModal>
   );
 }

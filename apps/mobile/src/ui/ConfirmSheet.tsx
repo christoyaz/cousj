@@ -15,7 +15,7 @@ import {
   BottomSheetBackdrop,
   BottomSheetHandle,
   BottomSheetModal,
-  BottomSheetView,
+  BottomSheetScrollView,
   type BottomSheetBackdropProps,
   type BottomSheetBackgroundProps,
   type BottomSheetHandleProps,
@@ -185,6 +185,7 @@ export function ConfirmSheet({
       // Not one "Bottom Sheet, adjustable" element (the library's default): its content is read instead.
       // No role and no label (null removes the library's defaults): on Android a View with a role and no
       // label is named with its children's words, so the body was read twice (device, Tue 1 Dec).
+      topInset={insets.top}
       accessible={false}
       accessibilityRole={null}
       accessibilityLabel={NO_LABEL}
@@ -198,7 +199,8 @@ export function ConfirmSheet({
         borderTopEndRadius: theme.radius.xl,
       }}
     >
-      <BottomSheetView>
+      {/* Scrolls when large text makes it taller than the window; a button works with the keyboard up. */}
+      <BottomSheetScrollView keyboardShouldPersistTaps="handled" bounces={false}>
         <View
           testID={testID}
           style={{
@@ -246,7 +248,7 @@ export function ConfirmSheet({
             />
           </View>
         </View>
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BottomSheetModal>
   );
 }

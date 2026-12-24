@@ -28,7 +28,11 @@ jest.mock('@gorhom/bottom-sheet', () => {
   };
 });
 
+// Test content, not app copy
 const CONTENT = 'A long form';
+const TITLE = 'Sure?';
+const YES = 'Yes';
+const NO = 'No';
 
 describe.each<[string, ReactElement]>([
   [
@@ -48,10 +52,10 @@ describe.each<[string, ReactElement]>([
     <ConfirmSheet
       key="confirm"
       visible
-      title="Sure?"
+      title={TITLE}
       body={CONTENT}
-      confirm={{ label: 'Yes', onPress: jest.fn() }}
-      cancelLabel="No"
+      confirm={{ label: YES, onPress: jest.fn() }}
+      cancelLabel={NO}
       onCancel={jest.fn()}
     />,
   ],
@@ -66,6 +70,7 @@ describe.each<[string, ReactElement]>([
   it('cannot grow under the status bar', async () => {
     mockModalProps.mockClear();
     await renderWithI18n(sheet);
-    expect(mockModalProps.mock.lastCall?.[0]).toHaveProperty('topInset', 0);
+    const [props] = (mockModalProps.mock.lastCall ?? []) as unknown[];
+    expect(props).toHaveProperty('topInset', 0);
   });
 });
