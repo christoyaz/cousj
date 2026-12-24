@@ -297,7 +297,10 @@ const openCard = async () => {
   await act(() => jest.advanceTimersByTimeAsync(1_000));
 };
 const goBack = async () => {
-  await act(() => router.back());
+  await act(async () => {
+    router.back();
+    await Promise.resolve();
+  });
   await act(() => jest.advanceTimersByTimeAsync(1_000));
 };
 const timedOut = () =>
