@@ -218,6 +218,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.delete_member_seats()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.delete_member_seats()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.delete_member_seats()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.clear_member_route_quotes()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.clear_member_route_quotes()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.clear_member_route_quotes()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.refix_conversations(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.refix_conversations(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.refix_conversations(uuid)', false);
