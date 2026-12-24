@@ -109,7 +109,7 @@ comment on function public.admin_sanction_departed(uuid, text, text) is
   'B43 part 5c (06 §9.3): decides a report about a member whose account was deleted while it was open (a warning, a suspension or a ban): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters; the kept code takes the suspension''s end, a ban''s stays; the reporter is told report.closed.';
 
 
--- A code turned back into a kept one forgets the decisions that made it a ban .
+-- A code turned back into a kept one forgets the decisions that made it a ban.
 create or replace function private.keep_code_for_open_reports() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
@@ -249,7 +249,7 @@ $function$;
 revoke all on function public.admin_get_report(uuid) from public, anon, service_role;
 grant execute on function public.admin_get_report(uuid) to authenticated;
 comment on function public.admin_get_report(uuid) is
-  'One report with its frozen evidence snapshot and the target''s history (06 §9.3): moderator or admin with MFA; every call is audited report.view; a party to the report gets not_found; the reason of a decision that also closed a report the reader is a party to is null.; departed (B43 part 5d) says where a deleted member''s code stands.';
+  'One report with its frozen evidence snapshot and the target''s history (06 §9.3): moderator or admin with MFA; every call is audited report.view; a party to the report gets not_found; the reason of a decision that also closed a report the reader is a party to is null; departed (B43 part 5d) says where a deleted member''s code stands.';
 
 create or replace function public.admin_lift_sanction(p_moderation_action_id uuid, p_reason text, p_client_request_id uuid default null)
 returns jsonb
@@ -520,4 +520,4 @@ $$;
 revoke all on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) from public, anon, service_role;
 grant execute on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) to authenticated;
 comment on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) is
-  'Warns, suspends or bans a member (06 §9.3, 03 §3.17): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters, never oneself, staff only by an admin; ends what the suspension or ban covers and signs the member out, closes the reports it names, tells the member and the reporters; one audit row. A suspension or a ban may carry the reason category the member is shown (S0-82).';
+  'Warns, suspends or bans a member (06 §9.3, 03 §3.17): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters, never oneself, staff only by an admin; ends what the suspension or ban covers and signs the member out, closes the reports it names, tells the member and the reporters; one audit row. A suspension or a ban may carry the reason category the member is shown (S0-82). A ban or a suspension locks the admin rows first and checks the actor''s standing again under the lock (one admin stays active).';
