@@ -231,7 +231,7 @@ describe(
       return main;
     }
 
-    const refusal = `${MINE}: private.f is copied from 20270101000000, but the newest earlier definition is 20270102000000: take that text, re-apply your change, and write "-- replaces: private.f 20270102000000"`;
+    const refusal = `${MINE}: private.f is copied from 20270101000000, but the newest earlier definition is 20270102000000: take its text (the live definition, if that one only patches, comments on, alters or drops it), re-apply your change, and write "-- replaces: private.f 20270102000000"`;
 
     it('refuses a committed head that is behind the base’s newer text', () => {
       const main = behindMain();

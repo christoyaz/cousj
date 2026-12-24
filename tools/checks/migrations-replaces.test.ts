@@ -21,9 +21,9 @@ const check = (...migrations: [string, string][]): string[] =>
   replacesViolations(new Map(migrations.map(([version, sql]) => [at(version), sql])));
 
 const missing = (version: string, name: string, newest: string): string =>
-  `${at(version)}: ${name} already exists, so add the line "-- replaces: ${name} ${newest}" after copying its text from that migration`;
+  `${at(version)}: ${name} already exists, so add the line "-- replaces: ${name} ${newest}" after copying its text from that migration (the live definition, if that one only patches, comments on, alters or drops it)`;
 const stale = (version: string, name: string, named: string, newest: string): string =>
-  `${at(version)}: ${name} is copied from ${named}, but the newest earlier definition is ${newest}: take that text, re-apply your change, and write "-- replaces: ${name} ${newest}"`;
+  `${at(version)}: ${name} is copied from ${named}, but the newest earlier definition is ${newest}: take its text (the live definition, if that one only patches, comments on, alters or drops it), re-apply your change, and write "-- replaces: ${name} ${newest}"`;
 
 describe('replacesViolations: a re-created function names the newest text', () => {
   const first: [string, string] = [V1, create('private.f', 'select 1', 'create function')];
