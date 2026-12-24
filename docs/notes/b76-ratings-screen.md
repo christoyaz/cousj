@@ -14,6 +14,6 @@
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                 | Recorded in full |
-| --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Thu 24 Dec 2026 | B76 | Decided by Claude: M49 follows S0-131's layout and lists no pending ratings (the wrap-up and its notification offer them). Phone behaviour not yet seen. | 05 M49           |
+| Date            | Id  | Decision                                                                                                                                                                                                                                                         | Recorded in full |
+| --------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B76 | Decided by Claude: M49 follows S0-131's layout and lists no pending ratings (the wrap-up and its notification offer them). The stars are whole (rounded; the exact number is beside them); the "Counts only" line is owed to Help. Phone behaviour not yet seen. | 05 M49           |

@@ -7,6 +7,7 @@ import { MyRatingsRoute } from '../screens/MyRatingsRoute';
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
+  useFocusEffect: () => undefined,
   useRouter: () => ({
     back: mockBack,
     push: jest.fn(),

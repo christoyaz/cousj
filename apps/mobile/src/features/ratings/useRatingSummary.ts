@@ -1,7 +1,8 @@
 // The caller's own rating summary (05 M49, M15; B76): get_my_rating_summary through @cousj/api-client under 05 §4.4's
-// 10 s, as usePendingRatings reads. `on: false` while features.ratings is off, so nothing offers the screen.
+// 10 s, as usePendingRatings reads, and again on each later focus; a failed re-read keeps the last answer. `on: false` while features.ratings is off, so nothing offers the screen.
 import { getMyRatingSummary, type RatingSummary, type RpcResult } from '@cousj/api-client';
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
 
@@ -29,7 +30,8 @@ export function useRatingSummary(): { query: RatingSummaryQuery; refetch: () => 
     void (async () => getMyRatingSummary(getSupabase(), controller.signal))()
       .then(queryOf, () => FAILED)
       .then((next) => {
-        if (live) setQuery(next);
+        if (!live) return;
+        setQuery((last) => (next.status === 'error' && last.status === 'ready' ? last : next));
       })
       .finally(() => clearTimeout(timer));
     return () => {
@@ -42,5 +44,13 @@ export function useRatingSummary(): { query: RatingSummaryQuery; refetch: () => 
     setQuery({ status: 'loading' });
     setAttempt((count) => count + 1);
   }, []);
+  // The first focus is the first read's; each later one reads again.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) setAttempt((count) => count + 1);
+      focused.current = true;
+    }, []),
+  );
   return { query, refetch };
 }

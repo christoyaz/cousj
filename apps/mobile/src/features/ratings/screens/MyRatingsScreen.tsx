@@ -58,7 +58,15 @@ export function MyRatingsScreen({ summary }: { summary: Extract<RatingSummary, {
             style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['2'] }}
           >
             <AppText role="screenTitle">{average.toFixed(1)}</AppText>
-            <AppIcon name="rating.on" color="primary" />
+            <View style={{ flexDirection: 'row' }}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <AppIcon
+                  key={star}
+                  name={star <= Math.round(average) ? 'rating.on' : 'rating.off'}
+                  color="primary"
+                />
+              ))}
+            </View>
             <AppText role="secondary" style={muted}>
               {t('ratings.mine.count', { count })}
             </AppText>
