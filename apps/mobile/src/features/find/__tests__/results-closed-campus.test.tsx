@@ -42,6 +42,7 @@ jest.mock('../usePostRequest', () => ({
   usePostRequest: () => ({ submitting: mockSubmitting, post: mockPost }),
 }));
 jest.mock('../search-queries', () => ({
+  useSearchWindowMin: () => undefined,
   useSearchTrips: (query: unknown) => {
     mockAsked.push(query);
     return { query: mockQuery, retry: jest.fn() };
