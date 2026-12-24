@@ -25,6 +25,7 @@ import {
   AppText,
   CampusPicker,
   DateChips,
+  ErrorState,
   RouteCard,
   SwitchRow,
   TimeField,
@@ -56,6 +57,8 @@ export interface PublishRouteScreenProps {
   /** The active `campuses` rows. */
   campuses: readonly CampusOption[];
   recentCampusIds?: readonly string[];
+  /** The campus read failed: the campus page shows this in place of its empty list (05 §4.1 S-ERR). */
+  campusError?: { text: string; retrying: boolean; onRetry: () => void; onHelp: () => void };
   now: Date;
   rules: PublishRules;
   /** The quote's `duration_s`, once `trip-quote` has answered. */
@@ -135,6 +138,7 @@ export function PublishRouteScreen({
   dispatch,
   campuses,
   recentCampusIds,
+  campusError,
   now,
   rules,
   usualDurationS,
@@ -175,19 +179,29 @@ export function PublishRouteScreen({
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
         <PublishTopBar step={1} onBack={() => setChoosingCampus(false)} />
-        {/* One tap picks a campus while the search keyboard is up (React Native's default spends it). */}
-        <ScrollView keyboardShouldPersistTaps="handled" testID="publish-campus-scroll">
-          <CampusPicker
-            campuses={campuses}
-            recentIds={recentCampusIds}
-            selectedId={form.campusId}
-            onSelect={(campusId) => {
-              dispatch({ type: 'campus', campusId });
-              setChoosingCampus(false);
-            }}
-            testID="publish-campus"
+        {campusError !== undefined ? (
+          <ErrorState
+            text={campusError.text}
+            onRetry={campusError.onRetry}
+            onHelp={campusError.onHelp}
+            retrying={campusError.retrying}
+            testID="publish-campus-error"
           />
-        </ScrollView>
+        ) : (
+          // One tap picks a campus while the search keyboard is up (React Native's default spends it).
+          <ScrollView keyboardShouldPersistTaps="handled" testID="publish-campus-scroll">
+            <CampusPicker
+              campuses={campuses}
+              recentIds={recentCampusIds}
+              selectedId={form.campusId}
+              onSelect={(campusId) => {
+                dispatch({ type: 'campus', campusId });
+                setChoosingCampus(false);
+              }}
+              testID="publish-campus"
+            />
+          </ScrollView>
+        )}
       </View>
     );
   }
