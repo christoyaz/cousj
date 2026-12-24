@@ -420,6 +420,23 @@ describe('EditTripRoute (M30)', () => {
       expect(mockBack).not.toHaveBeenCalled();
     });
 
+    it('while "Save anyway?" is open the page behind is hidden and takes no change: what was judged is what is sent', async () => {
+      withQuote('2026-12-16T06:20:00.000Z');
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await screen.findByRole('header', { name: 'Save anyway?' });
+      // Screen readers cannot reach the fields under the sheet.
+      expect(screen.queryByRole('button', { name: 'At CST by' })).toBeNull();
+      expect(screen.queryByRole('adjustable', { name: 'Seats' })).toBeNull();
+      // A change that still gets through (a tap on a hidden control) is not taken.
+      await fireEvent.press(screen.getByRole('button', { name: 'One seat more', hidden: true }));
+      await fireEvent.press(await screen.findByRole('button', { name: 'Save anyway' }));
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(mockCalls[2]?.args.p_patch).toEqual({ departure_at: NEW_LEAVE });
+    });
+
     it('"Save anyway" sends the quote with the late risk acknowledged', async () => {
       withQuote('2026-12-16T06:20:00.000Z');
       await renderWithI18n(<EditTripRoute />);
