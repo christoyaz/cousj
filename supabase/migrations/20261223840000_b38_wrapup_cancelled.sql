@@ -33,10 +33,12 @@ begin
   end if;
   if v.status = 'cancelled' then
     -- an interrupted trip: only a seat that carries a no-show mark, read by the driver (with the rider) or by its
-    -- own passenger, so the contest stays reachable; nothing of a trip that never ran (it has no mark)
+    -- own passenger, so the contest stays reachable. The gate uses the aggregate's statuses below, so what the
+    -- driver reads never depends on another seat; a trip cancelled before it ran has no mark and stays refused
     if not exists (
       select 1 from public.bookings as b
-      where b.trip_id = v.id and b.status in ('no_show', 'driver_no_show', 'disputed')
+      where b.trip_id = v.id
+        and b.status in ('confirmed', 'boarded', 'completed', 'no_show', 'driver_no_show', 'disputed')
         and exists (select 1 from public.reliability_events as m where m.booking_id = b.id and m.kind = 'no_show')
         and ((v_driver and private.person(v_uid, b.passenger_id) is not null) or b.id = v_own.id)
     ) then

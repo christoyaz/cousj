@@ -1,5 +1,5 @@
 -- B38, a trip that was interrupted still gives its marked seats the wrap-up, so the contest stays reachable (03 §3.12,
--- the 24 h contest; 05 M40, M41; audits/screens-trip-day-24dec.md fault 10). Before: get_trip_wrap_up refused every
+-- the 24 h contest; 05 M40, M41; the trip day audit of 24 Dec 2026, fault 10). Before: get_trip_wrap_up refused every
 -- cancelled trip, so a passenger marked absent (or a driver marked « didn't come ») lost the sheet that offers the
 -- contest when the trip was then interrupted, although `open_contest` has no status check and the window runs 24 h.
 -- Now a cancelled trip answers only for seats that carry a no-show mark, and only to those who may read them (the
@@ -9,7 +9,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(13);
+select plan(23);
 set local search_path = "$user", public, extensions;
 -- The fixtures are moved by hand below (as the owner), past the transition triggers; the reads need none of them.
 set local session_replication_role = replica;
@@ -100,8 +100,63 @@ select is(pg_temp.run_as('U-DRV', $q$select public.get_trip_wrap_up('a2800000-00
   'PT409:invalid_state', 'and the driver''s list leaves the blocked rider out: no marked seat left to read');
 delete from public.blocks;
 
--- The other states are unchanged: a trip that never ran (cancelled before departure, no mark) is invalid_state, and
--- a scheduled trip is too.
+-- A second seat (U-CXL's B2, brought back to life as the fixture): each passenger reads only their own marked seat and
+-- the driver reads every marked seat; a seat that carries no mark is left out for everyone.
+create function pg_temp.seat2(p_status text, p_mark_role text, p_mark_status text) returns void
+language plpgsql as $$
+begin
+  delete from public.reliability_events where booking_id = 'a3300000-0000-4000-8000-000000000002';
+  update public.bookings set status = p_status::public.booking_status, cancelled_at = null,
+    status_before_dispute = case when p_status = 'disputed' then 'boarded'::public.booking_status end,
+    completed_at = case when p_status = 'completed' then now() end,
+    arrival_source = case when p_status = 'completed' then 'driver_tap'::public.arrival_source end
+  where id = 'a3300000-0000-4000-8000-000000000002';
+  if p_mark_role is not null then
+    insert into public.reliability_events (user_id, role, kind, trip_id, booking_id, status, contest_until, created_at)
+    select u.user_id, p_mark_role::public.trip_role, 'no_show', 'a2800000-0000-4000-8000-000000000001',
+      'a3300000-0000-4000-8000-000000000002', p_mark_status::public.reliability_status, now() + interval '23 hours', now()
+    from tests.personas as u where u.code = case when p_mark_role = 'passenger' then 'U-CXL' else 'U-DRV' end;
+  end if;
+end;
+$$;
+select pg_temp.seat2('no_show', 'passenger', 'pending');
+select is(pg_temp.seat_ids(pg_temp.wrap('U-ACC')), array['a3300000-0000-4000-8000-000000000001'],
+  'two marked seats: the first passenger reads only their own');
+select is(pg_temp.seat_ids(pg_temp.wrap('U-CXL')), array['a3300000-0000-4000-8000-000000000002'],
+  'and the second only theirs');
+select is(pg_temp.seat_ids(pg_temp.wrap('U-DRV')),
+  array['a3300000-0000-4000-8000-000000000001', 'a3300000-0000-4000-8000-000000000002'], 'while the driver reads both');
+select pg_temp.seat2('disputed', null, null);
+select is(pg_temp.seat_ids(pg_temp.wrap('U-DRV')), array['a3300000-0000-4000-8000-000000000001'],
+  'a second seat under a system dispute with no mark is left out of the driver''s list');
+select is(pg_temp.run_as('U-CXL', $q$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$q$),
+  'PT409:invalid_state', 'and its passenger has nothing to read');
+select pg_temp.seat2('disputed', 'passenger', 'disputed');
+select is(pg_temp.wrap('U-CXL') #>> '{bookings,0,no_show,status}', 'disputed',
+  'a marked seat whose contest is open reads, with the mark disputed');
+select pg_temp.seat2('driver_no_show', 'driver', 'pending');
+select is(pg_temp.wrap('U-CXL') #>> '{bookings,0,no_show,by}', 'driver', 'a driver''s no-show mark on a seat reads for its passenger');
+select is(pg_temp.seat_ids(pg_temp.wrap('U-DRV')),
+  array['a3300000-0000-4000-8000-000000000001', 'a3300000-0000-4000-8000-000000000002'], 'and for the driver');
+-- A seat that was decided after the contest (disputed, then resolved to completed, its mark voided) still carries the
+-- mark: the gate and the list use the same statuses, so the driver's answer never depends on another seat.
+delete from public.reliability_events where booking_id = 'a3300000-0000-4000-8000-000000000001';
+update public.bookings set status = 'confirmed', status_before_dispute = null where id = 'a3300000-0000-4000-8000-000000000001';
+select pg_temp.seat2('completed', 'passenger', 'voided');
+select is(pg_temp.seat_ids(pg_temp.wrap('U-DRV')), array['a3300000-0000-4000-8000-000000000002'],
+  'a resolved seat with a voided mark reads for the driver, and the unmarked first seat stays out');
+select is(pg_temp.seat_ids(pg_temp.wrap('U-CXL')), array['a3300000-0000-4000-8000-000000000002'], 'and for its own passenger');
+-- back to the first seat only, for what follows
+delete from public.reliability_events where booking_id = 'a3300000-0000-4000-8000-000000000002';
+update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now() - interval '1 hour',
+  completed_at = null, arrival_source = null where id = 'a3300000-0000-4000-8000-000000000002';
+update public.bookings set status = 'no_show' where id = 'a3300000-0000-4000-8000-000000000001';
+insert into public.reliability_events (user_id, role, kind, trip_id, booking_id, status, contest_until, created_at)
+select u.user_id, 'passenger', 'no_show', 'a2800000-0000-4000-8000-000000000001',
+  'a3300000-0000-4000-8000-000000000001', 'pending', now() + interval '23 hours', now()
+from tests.personas as u where u.code = 'U-ACC';
+
+-- The other states are unchanged: a scheduled trip is still invalid_state, marked seat or not.
 update public.trips set status = 'scheduled', cancelled_at = null, cancelled_by = null, cancel_reason_code = null
 where id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.run_as('U-ACC', $q$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$q$),
