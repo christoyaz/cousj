@@ -45,18 +45,15 @@ describe('the react-native-screens fix for the cold-start crash (Android)', () =
     expect(source.match(/std::lock_guard<std::mutex> lock\(listenerMutex_\)/g)).toHaveLength(3);
   });
 
-  it.runIf(major === 4 && minor < 28)(
-    'comes from a patch for exactly the version the app resolves',
-    () => {
-      const workspace = parse(read('pnpm-workspace.yaml')) as {
-        patchedDependencies?: Record<string, string>;
-      };
-      expect(workspace.patchedDependencies?.[`react-native-screens@${version}`]).toBe(
-        `patches/react-native-screens@${version}.patch`,
-      );
-      expect(read('pnpm-lock.yaml')).toMatch(
-        new RegExp(`react-native-screens@${version.replaceAll('.', '\\.')}: [0-9a-f]{64}`),
-      );
-    },
-  );
+  it('comes from a patch for exactly the version the app resolves, until 4.28.0', () => {
+    const patched = major === 4 && minor < 28;
+    const workspace = parse(read('pnpm-workspace.yaml')) as {
+      patchedDependencies?: Record<string, string>;
+    };
+    expect(workspace.patchedDependencies?.[`react-native-screens@${version}`]).toBe(
+      patched ? `patches/react-native-screens@${version}.patch` : undefined,
+    );
+    const hash = new RegExp(`react-native-screens@${version.replaceAll('.', '\\.')}: [0-9a-f]{64}`);
+    expect(hash.test(read('pnpm-lock.yaml'))).toBe(patched);
+  });
 });
