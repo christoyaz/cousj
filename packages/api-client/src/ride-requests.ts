@@ -108,12 +108,13 @@ export interface RideRequestReadsClient {
   ): { abortSignal(signal: AbortSignal): Pending };
 }
 
+/** A pending row the caller has to answer (a request on their trip, an invite to them) or one they sent. */
+const isToAnswer = (r: RideRequestRow) => r.role === (r.kind === 'invite' ? 'passenger' : 'driver');
+
 /** What a row must be to belong to a box (the server's own filters, 05 M13): another box's row is a fault. */
-// A request is answered by its driver and sent by its passenger; an invite the other way round.
 const BOX_RULES: Record<RideRequestBox, (r: RideRequestRow) => boolean> = {
-  to_answer: (r) =>
-    r.status === 'pending' && r.role === (r.kind === 'invite' ? 'passenger' : 'driver'),
-  sent: (r) => r.status === 'pending' && r.role === (r.kind === 'invite' ? 'driver' : 'passenger'),
+  to_answer: (r) => r.status === 'pending' && isToAnswer(r),
+  sent: (r) => r.status === 'pending' && !isToAnswer(r),
   history: (r) => r.status !== 'pending',
 };
 
