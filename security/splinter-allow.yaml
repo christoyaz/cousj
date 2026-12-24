@@ -340,3 +340,18 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_deletion_blockers_
     reason: by design (03 §4.10), the member reads what stands in the way of their own deletion; it reads only auth.uid()'s trips, seats and disputes, returns ids and an action word (no name, no text) and refuses an account being deleted, proved by supabase/tests/database/80-account-deletion-request.test.sql (B43)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_search_vehicle_models_p_q text, p_year integer
+    reason: by design (03 §4, review-log X1-7), a member searches the car models; an active member only, refused while features.vehicles is off, at most 20 reference rows, proved by supabase/tests/database/88-vehicle-rpcs.test.sql and the generated matrix (B57)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_list_my_vehicles_
+    reason: by design (review-log X1-2, X1-7), the only way a member reads their own plates; it takes no member id (auth.uid() only) and returns the caller's cars that are not archived, proved by supabase/tests/database/88-vehicle-rpcs.test.sql and the generated matrix (B57)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_upsert_vehicle_p_id uuid, p_vehicle_model_id bigint, p_fallback_category text, p_model_year integer, p_colour text, p_plate text, p_is_default boolean, p_client_request_id uuid
+    reason: by design (03 §1.1, review-log X1-3, X1-7), a member adds or edits a car of their own; another member's car is not_found, at most three, a daily limit, proved by supabase/tests/database/88-vehicle-rpcs.test.sql and the generated matrix (B57)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_delete_vehicle_p_id uuid
+    reason: by design (review-log X1-7), a member archives a car of their own; another member's is not_found, refused while a ride or series uses it, proved by supabase/tests/database/88-vehicle-rpcs.test.sql and the generated matrix (B57)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_trip_vehicle_p_trip_id uuid
+    reason: by design (review-log X1-2; 08 AZ-10), the trip's car for a member linked to the trip; the plate only to the driver and a confirmed or boarded passenger, else not_found or no plate, proved by supabase/tests/database/88-vehicle-rpcs.test.sql and the generated matrix (B57)
