@@ -588,6 +588,8 @@ describe('M21 wired', () => {
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
     await screen.findByText('Your trip is published');
+    // No date is made yet (holidays, or it starts later), so the line names none.
+    expect(screen.getByText(`Every ${weekday} · To CST Mar Roukoz`)).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Find passengers now' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(mockReplace).toHaveBeenLastCalledWith('/trips');
