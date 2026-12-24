@@ -1,13 +1,14 @@
 -- B43 part 5d, design 03 §1.8: admin_lift_sanction takes the member's series (FOR NO KEY UPDATE, id order) before it locks the member's
 -- profile row, the order a deletion takes them (series, then the profile it deletes): the other way round, the two deadlock. The test
 -- puts a wrapper in front of private.sanction_target (the first thing a suspension's lift does that locks the profile row, p_lock true)
--- which reads the row lock modes of public.trip_series at that moment (pgrowlocks, created and rolled back here), then runs the real one.
+-- which reads the row lock modes of public.trip_series at that moment (pgrowlocks, created and rolled back here), then runs the real one;
+-- admin_apply_sanction (a new suspension) is checked the same way, so that the lift and the sanction take the series in the same order.
 -- The ban path shares the one lock statement, placed before both branches (a ban's profile lock is a plain statement a single session
 -- cannot observe). Fictitious people only; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(5);
+select plan(7);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -70,6 +71,15 @@ $$;
 
 select is((select count(*) from baseline as m where m.modes && array['For No Key Update', 'No Key Update', 'For Update']), 0::bigint,
   'before the lift nothing holds the series row beyond the fixtures'' key share');
+savepoint apply;
+-- A new suspension of the same member (the lift comes next; this runs first so that no earlier statement holds their series row).
+select is(pg_temp.run_as('MOD', format('select public.admin_apply_sanction(%L::uuid, %L, %L, null, ''{}''::uuid[], null)',
+  pg_temp.uid('U-DRV'), 'suspend_7d', 'Repeated rude messages, a second time.')) ->> 'action', 'suspend_7d', 'a second suspension is applied');
+select ok(exists (select 1 from series_modes as m where m.modes && array['For No Key Update', 'No Key Update']),
+  'and held the series row FOR NO KEY UPDATE before it locked the profile row');
+rollback to savepoint apply;
+delete from series_modes;
+
 select is(pg_temp.run_as('MOD', format('select public.admin_lift_sanction(%L::uuid, %L)', (select id from suspension),
   'The appeal was upheld, so lifted.')) ->> 'lifts_action_id', (select id::text from suspension), 'the suspension is lifted');
 select ok(exists (select 1 from series_modes as m where m.modes && array['For No Key Update', 'No Key Update']),

@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(37);
+select plan(38);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -89,7 +89,7 @@ savepoint l1b;
 select pg_temp.flip($q$ update public.reports set reporter_id = pg_temp.uid('ADM') where id = 'a3900000-0000-4000-8000-000000000001' $q$);
 select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001') ->> 'state', 'PT403', 'an admin who reported it cannot lift the ban');
 rollback to savepoint l1b;
-select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001') ->> 'report_id', 'a3900000-0000-4000-8000-000000000001', 'an admin lifts it');
+select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001')::text, '{"report_id": "a3900000-0000-4000-8000-000000000001", "still_banned": false}', 'an admin lifts it and the answer says the person is free');
 select is(pg_temp.departed('ADM'), '{"ban_in_force": false, "code_waiting": false}', 'and the read says no ban stands');
 select is((select count(*) from private.banned_subjects as b where b.subject_hash = (select h from code)), 0::bigint, 'the code is gone: the person can sign in again');
 select is((select count(*) from private.audit_log as a where a.action = 'moderation.departed_lift' and a.actor_id = pg_temp.uid('ADM')
@@ -129,7 +129,7 @@ select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
 select is((select cardinality(b.decided_report_ids) || ':' || (b.underlying_action_id = 'a4000000-0000-4000-8000-0000000000b3')::text
     from private.banned_subjects as b where b.subject_hash = (select h from code)), '1:true',
   'a departed ban decided over an ordinary ban is marked and remembers the ordinary ban');
-select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001') ->> 'report_id', 'a3900000-0000-4000-8000-000000000001', 'lifting the decision succeeds');
+select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001') ->> 'still_banned', 'true', 'lifting the decision succeeds and the answer says the person is still banned');
 select is((select b.kind || ':' || b.action_id::text || ':' || cardinality(b.decided_report_ids)::text
     from private.banned_subjects as b where b.subject_hash = (select h from code)),
   'ban:a4000000-0000-4000-8000-0000000000b3:0', 'and the ordinary ban is back, as it was');
@@ -146,6 +146,8 @@ select is(pg_temp.run_as('ADM', format('select public.admin_lift_sanction(%L::uu
   'The ordinary ban was a mistake, lifted.')) ->> 'lifts_action_id', 'a4000000-0000-4000-8000-0000000000b3', 'an admin lifts the ordinary ban of the departed member');
 select is((select count(*) from private.banned_subjects as b where b.subject_hash = (select h from code) and b.kind = 'ban'), 1::bigint,
   'the identity stays banned by the departed decision');
+select is((select b.underlying_action_id from private.banned_subjects as b where b.subject_hash = (select h from code)), null,
+  'and the lift of the ordinary ban cleared it from the code, so the departed lift cannot bring it back');
 select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001') ->> 'report_id', 'a3900000-0000-4000-8000-000000000001', 'lifting that decision');
 select is((select count(*) from private.banned_subjects as b where b.subject_hash = (select h from code)), 0::bigint, 'frees it, the ordinary ban being lifted already');
 rollback to savepoint l4b;

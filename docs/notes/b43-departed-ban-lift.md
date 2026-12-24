@@ -15,15 +15,21 @@ B43 part 5d (the coordinator's ask, 24 Dec 2026). A ban decided on a deleted mem
   decided with a suspension, or a report with no such ban refuses with `invalid_state` (`not_in_force`); an unknown report is `not_found`.
   The report may be purged by then: the lift still works from the id (no party check is possible), but the console cannot open a purged
   report, so it needs the id from the audit trail (accepted low);
+  The answer says `still_banned` (true when another decision or the restored ordinary ban still holds the identity), so the console does not show
+  "lifted" for a person who stays refused. `admin_lift_sanction` clears `underlying_action_id` of a departed ban decided over the ban it lifts
+  (before its delete): with two lifts at once the code row orders them, and a lifted ordinary ban can never be brought back (Opus review, M2).
 - `admin_get_report` (re-created, the console thread asked) adds `departed: {code_waiting, ban_in_force}` to a report with no target id;
   a report about a member who is here keeps its old shape;
-- `admin_lift_sanction` (re-created whole) now locks the member's series first, `FOR NO KEY UPDATE` in id order, before the profile row
+- `admin_lift_sanction` and `admin_apply_sanction` (both re-created whole, one statement added each) now lock the member's series first, `FOR NO KEY UPDATE` in id order, before the profile row
   (03 §1.8). Before, it took the profile row and then resumed the series, the opposite of a deletion (series, then profile), so a lift
-  and a deletion could deadlock. The test checks the order on the suspension path (a wrapper of `private.sanction_target` reads the
-  row lock mode at that moment); the ban path shares the one lock statement placed before both branches (read, not separately observable
+  and a deletion could deadlock. `admin_apply_sanction` took the profile row and then the series (`suspend_effects`): with the lift's new order a
+  lift and a new suspension would have deadlocked (Opus review, M1), so it takes the series first too, for a suspension or ban only. The test checks the order on the suspension path (a wrapper of `private.sanction_target` reads the
+  row lock mode at that moment, for the lift and for a new suspension); the ban path shares the one lock statement placed before both branches (read, not separately observable
   in a single session);
 - a suspension that was running when a ban was decided is not given back by the lift (part 5c nulls `until` on a ban, and its test
   stays as it is): accepted, since the account is gone and a suspension lasts at most thirty days.
+
+Bans decided by part 5c between its landing and this migration carry no mark (`decided_report_ids` empty) and cannot be lifted with this call; none is expected on staging (the deploy of 861 was red), checked at deploy time.
 
 Not a member-callable call (admin only, `admin_*`), so the PT-BOPLA-03 sweep skips it. The console control for it and for
 `admin_sanction_departed` is the console thread's. Accepted lows: lifting a suspension kept after a deletion stays impossible (the
@@ -38,7 +44,7 @@ while the person stays refused, as the decision says.
 
 ### Fixed
 
-- B43: lifting a sanction no longer deadlocks with an account deletion on the member's weekly trips (series locked first, as a deletion does).
+- B43: lifting or applying a sanction no longer deadlocks with an account deletion on the member's weekly trips (series locked first, as a deletion does).
 
 ## AI-USAGE
 
