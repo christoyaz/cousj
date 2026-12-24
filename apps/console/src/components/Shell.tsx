@@ -111,7 +111,7 @@ function Sections() {
   );
 }
 
-// Reads pause while the browser is offline and resume on reconnect (06 §3.1), so a page would say "Loading…" with no
+// Reads pause while the browser is offline and resume on reconnect (TanStack's default, kept by api/query-client.ts), so a page would say "Loading…" with no
 // word of why. One notice here covers every page and every search; it goes by itself when the connection returns.
 function OfflineNotice() {
   const { t } = useTranslation();

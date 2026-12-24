@@ -1,4 +1,4 @@
-// The shell says so when the browser is offline (design 06 §3.1, 07 §5.11): the console's reads are paused
+// The shell says so when the browser is offline (TanStack's default, kept by api/query-client.ts, 07 §5.11): the console's reads are paused
 // offline and resume on reconnect, so without a word every page would read "Loading…" for ever. One notice
 // in the shell covers every page and every search. Queried by role and name (09 §4.10).
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -60,7 +60,6 @@ afterEach(() => {
 describe('the offline notice', () => {
   it('shows nothing while the browser is online', async () => {
     await mount();
-    expect(screen.queryByRole('alert', { name: OFFLINE })).toBeNull();
     expect(screen.queryByText(OFFLINE)).toBeNull();
   });
 
