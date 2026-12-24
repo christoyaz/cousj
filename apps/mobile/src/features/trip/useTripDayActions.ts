@@ -29,6 +29,14 @@ import {
 } from '../live/live-start';
 import { useLiveSharing } from '../live/useLiveSharing';
 import { appError, useWrite } from './request-mutations';
+import {
+  forgetRefusal,
+  queueTap,
+  useTapQueue,
+  withdrawTap,
+  type QueuedTap,
+  type TripTaps,
+} from './tap-queue';
 
 /** The longest the grant may take (05 §4.4: a call that hears nothing for 10 s is `timeout`). */
 const GRANT_LIMIT_MS = 10_000;
@@ -36,6 +44,8 @@ const UNKNOWN: AppError = { code: 'unknown', params: {} };
 
 const REF = 'M36';
 const TOO_EARLY = tk('tripday.tooEarly');
+const ALREADY_RECORDED = tk('tripday.alreadyRecorded');
+const WILL_SEND = tk('tripday.willSend');
 const CODE_WRONG = tk('tripday.code.wrong');
 const CODE_LOCKED = tk('tripday.code.locked.driver');
 // What the driver reads when sharing did not start, or stopped by itself (04 §5.1, 08 L-5); the trip runs either way.
@@ -56,8 +66,22 @@ const STOPPED: Record<LiveStopReason, string> = {
 export type DayNotice =
   { kind: 'error'; key: string; params: Record<string, string | number> } | { kind: 'early' };
 
-export function noticeOf(error: AppError): DayNotice {
+/**
+ * A tap the server refused as `invalid_state` was about a trip or a seat that changed meanwhile: the day reads the
+ * trip again, since it has no refresh to offer (05 §4.4).
+ */
+export const staleTap = (error: { code: string }): boolean => error.code === 'invalid_state';
+
+/**
+ * `recorded` is for Absent and the arrival taps, whose repeat or late tap the server refuses as `invalid_state`
+ * because the mark is already there (05 §4.4: « This was already recorded. »). Those taps are also refused for a seat
+ * or trip cancelled meanwhile, where the sentence is not quite true: the design row has it without exception and the
+ * trip is read again either way. The other taps keep the generic sentence, as « already recorded » would be false
+ * for them in the common case (a cancelled seat or trip).
+ */
+export function noticeOf(error: AppError, recorded = false): DayNotice {
   if (error.code === 'confirm_early_required') return { kind: 'early' };
+  if (recorded && staleTap(error)) return { kind: 'error', key: ALREADY_RECORDED, params: {} };
   if (error.code === 'too_early') {
     const opens = error.params?.['opens_at'];
     const at = typeof opens === 'string' ? new Date(opens) : undefined;
@@ -67,6 +91,37 @@ export function noticeOf(error: AppError): DayNotice {
   }
   const text = errorText(error, REF);
   return { kind: 'error', key: text.key, params: text.params };
+}
+
+/**
+ * A trip's arrival taps as a screen shows them; the trip is read again once one got through. The newest notice
+ * shows: `onRefused` lets the screen drop an older one when a kept tap is refused, and the waiting line shows
+ * under any other.
+ */
+export function useArrivalTaps(
+  tripId: string,
+  onChanged: () => void,
+  onRefused: (none: null) => void,
+): Pick<TripTaps, 'sending'> & { refused: DayNotice | null; waiting: DayNotice | null } {
+  const taps = useTapQueue(tripId);
+  // a refusal shown once does not come back with the screen
+  useEffect(() => () => forgetRefusal(tripId), [tripId]);
+  useEffect(() => {
+    if (taps.refused === null) return;
+    onRefused(null);
+    // a trip that changed meanwhile: the day reads it again (05 §4.4); a refused quick reply is about the chat
+    if (staleTap(taps.refused) && !taps.refusedQuiet) onChanged();
+  }, [taps.refused, taps.refusedQuiet, onRefused, onChanged]);
+  const seen = useRef(taps.delivered);
+  useEffect(() => {
+    if (taps.delivered > seen.current) onChanged();
+    seen.current = taps.delivered;
+  }, [taps.delivered, onChanged]);
+  return {
+    sending: taps.sending,
+    refused: taps.refused === null ? null : noticeOf(taps.refused, !taps.refusedQuiet),
+    waiting: taps.waiting ? { kind: 'error', key: WILL_SEND, params: {} } : null,
+  };
 }
 
 /** M38 over the day: open while the driver is asked, `recording` while the grant is on its way, `error` if it failed. */
@@ -113,6 +168,7 @@ export interface TripDayActions {
 export function useTripDayActions(tripId: string, onChanged: () => void): TripDayActions {
   const { submitting, run } = useWrite();
   const [notice, setNotice] = useState<DayNotice | null>(null);
+  const taps = useArrivalTaps(tripId, onChanged, setNotice);
   const [codeMisses, setCodeMisses] = useState(0);
   const [codeLocked, setCodeLocked] = useState<ReadonlySet<string>>(new Set());
   // Why sharing last stopped by itself, from live-start: it outlives this screen, so a driver who left and came
@@ -213,6 +269,7 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
     // Only a tap starts sharing (04 §5.1): nothing runs while a share, a sheet or a sharing is already there.
     if (sharingNow.current || sheetOpen.current || liveSharingTripId() === tripId) return;
     setNotice(null);
+    forgetRefusal(tripId);
     clearLiveStop(tripId);
     askedConsent.current = false;
     void shareLive();
@@ -261,15 +318,20 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
     setNotice({ kind: 'error', key: NOT_SHARED.consent_required, params: {} });
   }, []);
 
+  const prepare = useCallback(() => {
+    setNotice(null);
+    forgetRefusal(tripId);
+    // the time limit's stop stays: it is what keeps the offer to share again away (04 §5.2)
+    if (live.stopReason !== 'expired') clearLiveStop(tripId);
+  }, [tripId, live.stopReason]);
+
   const send = useCallback(
     async (
       asked: string,
       call: (eventId: string, signal: AbortSignal) => Promise<RpcResult<unknown>>,
       afterOk?: () => Promise<void>,
     ) => {
-      setNotice(null);
-      // the time limit's stop stays: it is what keeps the offer to share again away (04 §5.2)
-      if (live.stopReason !== 'expired') clearLiveStop(tripId);
+      prepare();
       let answer: RpcResult<unknown> | null;
       try {
         answer = await run(asked, call, (result) => result.error === null);
@@ -279,14 +341,22 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
       }
       if (answer === null) return;
       if (answer.error !== null) {
-        setNotice(noticeOf(appError(answer.error)));
+        const error = appError(answer.error);
+        setNotice(noticeOf(error));
+        if (staleTap(error)) onChanged();
         return;
       }
       onChanged();
       await afterOk?.();
     },
-    [run, onChanged, tripId, live.stopReason],
+    [run, onChanged, prepare],
   );
+
+  /** Absent and Arrived: they wait for the network when there is none (05 §9.1). */
+  const keepSending = (tap: Omit<QueuedTap, 'tripId' | 'key'> & { asked: string }) => {
+    prepare();
+    queueTap({ ...tap, key: `${tripId}:${tap.asked}`, tripId });
+  };
 
   // submit_pickup_code: a wrong code is an answer, not an error (its try is spent), so it is read here, not in send().
   const sendCode = useCallback(
@@ -311,7 +381,11 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
         if (closed) {
           setCodeLocked((was) => new Set(was).add(bookingId));
           setNotice({ kind: 'error', key: CODE_LOCKED, params: {} });
-        } else setNotice(noticeOf(appError(answer.error)));
+        } else {
+          const error = appError(answer.error);
+          setNotice(noticeOf(error));
+          if (staleTap(error)) onChanged();
+        }
         return;
       }
       if (answer.data.matched) {
@@ -340,16 +414,27 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
   );
 
   return {
-    busy: submitting,
-    notice: notice ?? (live.earlyArrival ? { kind: 'early' } : null) ?? stopped,
-    code: (bookingId, digits) => void sendCode(bookingId, digits),
+    busy: submitting || taps.sending,
+    notice:
+      notice ??
+      taps.refused ??
+      taps.waiting ??
+      (live.earlyArrival ? { kind: 'early' } : null) ??
+      stopped,
+    code: (bookingId, digits) => {
+      forgetRefusal(tripId);
+      withdrawTap(`${tripId}:absent:${bookingId}`);
+      void sendCode(bookingId, digits);
+    },
     codeMisses,
     codeLocked,
     clearCodeNotice,
-    boardWithoutCode: (bookingId) =>
+    boardWithoutCode: (bookingId) => {
+      withdrawTap(`${tripId}:absent:${bookingId}`);
       void send(`boarded:${bookingId}`, (clientEventId, signal) =>
         markBoarded(getSupabase(), { bookingId, clientEventId }, signal),
-      ),
+      );
+    },
     sharing: live.sharing,
     // the time limit was just used up: no second window (04 §5.2, the consent text says 2 hours at most)
     canResume: !live.sharing && !sharingBusy && consent === null && live.stopReason !== 'expired',
@@ -366,22 +451,30 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
         signalAtPickup(getSupabase(), { bookingId, clientEventId }, signal),
       ),
     absent: (bookingId) =>
-      void send(`absent:${bookingId}`, (clientEventId, signal) =>
-        markAbsent(getSupabase(), { bookingId, clientEventId }, signal),
-      ),
-    arrived: (confirmEarly = false) =>
-      void send(`arrived:${String(confirmEarly)}`, (clientEventId, signal) =>
-        reportArrival(
-          getSupabase(),
-          {
-            tripId,
-            bookingIds: null,
-            clientEventId,
-            clientTs: new Date().toISOString(),
-            ...(confirmEarly ? { confirmEarly: true } : {}),
-          },
-          signal,
-        ),
-      ),
+      keepSending({
+        asked: `absent:${bookingId}`,
+        send: (clientEventId, signal) =>
+          markAbsent(getSupabase(), { bookingId, clientEventId }, signal),
+      }),
+    arrived: (confirmEarly = false) => {
+      // the time of the tap, also for one sent later
+      const clientTs = new Date().toISOString();
+      keepSending({
+        asked: `arrived:${String(confirmEarly)}`,
+        wholeTrip: true,
+        send: (clientEventId, signal) =>
+          reportArrival(
+            getSupabase(),
+            {
+              tripId,
+              bookingIds: null,
+              clientEventId,
+              clientTs,
+              ...(confirmEarly ? { confirmEarly: true } : {}),
+            },
+            signal,
+          ),
+      });
+    },
   };
 }

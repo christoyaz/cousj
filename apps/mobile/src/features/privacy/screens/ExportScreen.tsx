@@ -9,9 +9,11 @@ import type { ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useConnection } from '../../../lib/connection';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppProgress, AppText, ErrorState, Skeleton } from '../../../ui';
+import { AppButton, AppProgress, AppText, ErrorState, Skeleton, useAnnounce } from '../../../ui';
+import { OfflineNotice } from '../../connection/OfflineNotice';
 import { PrivacyBar } from '../components/PrivacyBar';
 
 export type ExportState =
@@ -49,22 +51,44 @@ export function ExportScreen({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
+  const { offline } = useConnection();
   const title = t('privacy.export.title');
   const when = (iso: string) => {
     const at = new Date(iso);
     return { date: formatDate(at), time: formatTime(at) };
   };
 
+  // What the file is doing, said when it changes.
+  const fileNow = state.status === 'ready' ? state.read.export : null;
+  const readyNow =
+    fileNow?.status === 'ready' &&
+    !(fileNow.expiresAt !== null && new Date(fileNow.expiresAt) <= now);
+  const preparingNow = requesting || fileNow?.status === 'preparing';
+  const lapsedNow = fileNow?.status === 'ready' && !readyNow;
+  useAnnounce(
+    state.status !== 'ready'
+      ? null
+      : preparingNow
+        ? t('privacy.export.preparing')
+        : readyNow
+          ? t('privacy.export.ready')
+          : fileNow?.status === 'failed'
+            ? t('privacy.export.failed')
+            : fileNow?.status === 'expired' || lapsedNow
+              ? t('privacy.export.expired')
+              : null,
+  );
+
   let body: ReactElement;
   if (state.status === 'ready') {
     const { export: current, nextAllowedAt } = state.read;
-    const preparing = requesting || current?.status === 'preparing';
     // A file whose time has passed is no longer offered, whatever the last read said.
     const lapsed =
       current?.status === 'ready' &&
       current.expiresAt !== null &&
       new Date(current.expiresAt) <= now;
-    const ready = !preparing && current?.status === 'ready' && !lapsed;
+    const preparing = preparingNow;
+    const ready = !preparing && readyNow && current !== null;
     const waiting = nextAllowedAt !== null && new Date(nextAllowedAt) > now;
     body = (
       <ScrollView
@@ -78,59 +102,65 @@ export function ExportScreen({
         <AppText role="body" style={{ color: theme.colors.onSurface }}>
           {t('privacy.export.intro')}
         </AppText>
-        {preparing ? (
-          <View
-            accessible
-            accessibilityLiveRegion="polite"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}
-          >
-            <AppProgress testID="privacy-export-progress" />
-            <AppText role="body" style={{ flex: 1, color: theme.colors.onSurface }}>
-              {t('privacy.export.preparing')}
-            </AppText>
-          </View>
-        ) : ready ? (
-          <View style={{ gap: theme.space['1'] }}>
-            <AppText role="sectionTitle" style={{ color: theme.colors.onSurface }}>
-              {t('privacy.export.ready')}
-            </AppText>
-            {current.expiresAt === null ? null : (
-              <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t('privacy.export.readyUntil', when(current.expiresAt))}
+        <View accessibilityLiveRegion="polite" testID="privacy-export-status">
+          {preparing ? (
+            <View
+              accessible
+              style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}
+            >
+              <AppProgress testID="privacy-export-progress" />
+              <AppText role="body" style={{ flex: 1, color: theme.colors.onSurface }}>
+                {t('privacy.export.preparing')}
               </AppText>
-            )}
-          </View>
-        ) : (
-          <View style={{ gap: theme.space['1'] }}>
-            {current !== null &&
-            (current.status === 'failed' || current.status === 'expired' || lapsed) ? (
-              <AppText role="body" style={{ color: theme.colors.onSurface }}>
-                {t(
-                  current.status === 'failed'
-                    ? tk('privacy.export.failed')
-                    : tk('privacy.export.expired'),
-                )}
+            </View>
+          ) : ready ? (
+            <View style={{ gap: theme.space['1'] }}>
+              <AppText
+                role="sectionTitle"
+                accessibilityRole="text"
+                style={{ color: theme.colors.onSurface }}
+              >
+                {t('privacy.export.ready')}
               </AppText>
-            ) : null}
-            {waiting ? (
-              <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t('privacy.export.again', when(nextAllowedAt))}
-              </AppText>
-            ) : null}
-          </View>
-        )}
+              {current.expiresAt === null ? null : (
+                <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+                  {t('privacy.export.readyUntil', when(current.expiresAt))}
+                </AppText>
+              )}
+            </View>
+          ) : (
+            <View style={{ gap: theme.space['1'] }}>
+              {current !== null &&
+              (current.status === 'failed' || current.status === 'expired' || lapsed) ? (
+                <AppText role="body" style={{ color: theme.colors.onSurface }}>
+                  {t(
+                    current.status === 'failed'
+                      ? tk('privacy.export.failed')
+                      : tk('privacy.export.expired'),
+                  )}
+                </AppText>
+              ) : null}
+              {waiting ? (
+                <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+                  {t('privacy.export.again', when(nextAllowedAt))}
+                </AppText>
+              ) : null}
+            </View>
+          )}
+        </View>
         {preparing ? null : ready ? (
           <AppButton
             label={t('privacy.export.save')}
             icon="export"
             loading={opening}
+            disabled={offline}
             onPress={onSave}
             testID="privacy-export-save"
           />
         ) : (
           <AppButton
             label={t('privacy.export.request')}
-            disabled={waiting}
+            disabled={waiting || offline}
             onPress={onRequest}
             testID="privacy-export-request"
           />
@@ -164,6 +194,7 @@ export function ExportScreen({
   return (
     <View testID="privacy-export" style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <PrivacyBar title={title} onBack={onBack} testID="privacy-export-bar" />
+      <OfflineNotice loaded={state.status === 'ready'} />
       {body}
     </View>
   );
