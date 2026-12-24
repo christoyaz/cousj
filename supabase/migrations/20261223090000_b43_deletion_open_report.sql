@@ -182,6 +182,8 @@ begin
     from unnest(private.banned_subjects.report_ids || excluded.report_ids) as x);
 
   perform private.audit(null, 'account.deleted', 'user', p_user_id::text, v_effects);
+  -- Their weekly series first (the effects ended them): see part 5b.
+  delete from public.trip_series as ts where ts.driver_id = p_user_id;
   delete from public.profiles as p where p.id = p_user_id;
   -- The sign-in account goes in the same transaction (its sessions, refresh tokens and identities follow by the cascades of auth):
   -- no gap in which a token could still sign the member in and make a fresh, empty profile under the same id. No file of the member

@@ -11,7 +11,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(42);
+select plan(45);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -143,6 +143,8 @@ select (select acc from facts), 'reminder.t60', jsonb_build_object('trip_id', 'a
 insert into public.notifications (user_id, type, ctx, dedupe_key)
 select (select acc from facts), 'reminder.t60', jsonb_build_object('trip_id', 'a2800000-0000-4000-8000-0000000000ff', 'role', 'passenger',
   'booking_id', 'a3300000-0000-4000-8000-000000000001', 'driver_name', 'Zed Qwerty'), 'b43-del-reminder-other';
+-- Their trip belongs to their weekly series (S1): the series goes with them, the trip stays with no series.
+select pg_temp.flip($q$ update public.trips set series_id = 'a2900000-0000-4000-8000-000000000001' where id = 'a2800000-0000-4000-8000-000000000001' $q$);
 -- A trip back ahead of them (as if one slipped past the request): completing ends it too, since a trip with no driver must be over.
 select pg_temp.flip($q$ update public.trips set status = 'scheduled', cancelled_at = null, cancelled_by = null, cancel_reason_code = null,
   late_cancel = false where id = 'a2800000-0000-4000-8000-000000000001' $q$);
@@ -163,6 +165,10 @@ select is((select count(*) from public.consents as c where c.user_id = (select d
   (select count(distinct c.purpose) from public.consents as c where c.user_id = (select drv from facts) and c.action = 'grant'),
   'each purpose they had granted has a withdraw row');
 select is((select count(*) from public.profiles as p where p.id = (select acc from facts)), 1::bigint, 'nobody else is touched');
+select is((select count(*) from public.trip_series as s where s.id = 'a2900000-0000-4000-8000-000000000001'), 0::bigint, 'their weekly series is gone');
+select is((select count(*) from public.trip_series_exceptions as e where e.series_id = 'a2900000-0000-4000-8000-000000000001'), 0::bigint, 'with its skipped dates');
+select is((select count(*) from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001' and t.series_id is null), 1::bigint,
+  'and the trip it made stays, with no series');
 select is((select answer - 'user_id' from done_drv), '{"trips_cancelled": 1, "seats_cancelled": 0, "requests_cancelled": 0}'::jsonb,
   'the driver''s answer counts the trip the request left ahead');
 select is(pg_temp.found((select drv::text from facts)),

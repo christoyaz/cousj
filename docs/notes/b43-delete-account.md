@@ -15,6 +15,18 @@ even after the tenth day (the trip jobs end it; the job reports it). A report's 
 report (12 months after closure); only the row's own target id is set null. Reviews found states the foreign keys' SET NULL could not cross: a trip that has arrived (`trips_driver_chk`, widened by `arrived`), a contest's RESTRICT key to the member's mark (set null first) and seats still active on an arrived trip (ended with the member). Two cases wait instead: a seat under a contest (`seat_in_contest`; `bookings_passenger_chk` and its test in 31-bookings stay as they are, 02 §6.4.5) and a mark still open to contest involving the member, as the seat's passenger or as the driver of an arrived or interrupted trip (`mark_pending`, the contest window only); a later contest or counter-claim needs the other side's id. A running suspension holds the completion back until the tenth day (`suspended`), an open report against the member too (`open_report`, it then stays for staff with no target id); a suspension that outlasts the tenth day leaves a one-way code of the identity (the ban's keyed hash, `private.banned_subjects` with a new `until`) until it ends, so the member cannot come back as a fresh, active account meanwhile (the student, 24 Dec 2026; the hourly deletion job removes the row once the date has passed). The driver's full name is removed from the reminders the job wrote to passengers. The completion locks the series and every trip of theirs that is not over before the member's own rows (03 §1.8). It does not set `account_status = 'deleting'`: the completion is one transaction. Tests 83 and 84 cover each (red output in the lane folder). The exports bucket's files go with `export-sweep`
 (no other Storage bucket holds member data on main).
 
+Lock order, found by the ban-sessions review: `private.deletion_effects` is replaced again (its trip set is read before the locks and
+checked again after the user locks; a seat or trip that appeared meanwhile stops the call with `invalid_state` (reason `seat_appeared`), rolled back whole,
+for the job or the app to try again), with a race test `tools/races/b43-deletion-race.int.test.ts` (an accept holds the member's lock and
+commits a seat on a trip the deletion did not lock, while the driver's cancel holds that trip and wants the member's lock). The deadlock
+itself depends on which waiter wakes first, so the test asserts the property: no seat is ended on an unlocked trip, and nobody is a
+deadlock victim.
+
+Series and coverage: `svc.delete_account` deletes the member's weekly series before the profile (found by the ban-sessions review; red:
+a trip linked to a series made the cascade fail on `trips_series_id_fkey`), tested in 83. `87-deletion-coverage` pins every foreign key
+to a member and every member column without one, and fails when a table joins them unlisted: the extras (notification preferences,
+vehicles and photos, ratings) each add their own line and a case in 83.
+
 ## CHANGELOG
 
 ### Added

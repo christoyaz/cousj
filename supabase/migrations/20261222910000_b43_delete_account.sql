@@ -24,6 +24,83 @@ begin
 end;
 $migration$;
 
+-- B43 part 5b: private.deletion_effects (as 20261222650000_b43_deletion_lock_order.sql has it) with its trip set read before the
+-- locks and checked again after the user locks: a seat accepted while the deletion waited for a user lock would otherwise be ended
+-- under a trip lock taken after the user locks, which can deadlock with the driver's cancel of that trip (found by the ban-sessions
+-- review, 24 Dec 2026). The call then stops with invalid_state (reason seat_appeared) and rolls back whole; the caller tries again.
+create or replace function private.deletion_effects(p_uid uuid, p_now timestamptz) returns jsonb
+language plpgsql volatile set search_path = ''
+as $$
+declare
+  v_id uuid;
+  v_trips integer := 0;
+  v_seats integer := 0;
+  v_requests integer := 0;
+  v_n integer;
+  v_locked uuid[];
+begin
+  perform 1 from public.trip_series as s where s.driver_id = p_uid and s.status in ('active', 'paused') order by s.id for no key update;
+  v_locked := array(select x from (select private.sanction_trips(p_uid, 'infinity') as x
+    union select s.trip_id from private.sanction_seats(p_uid, 'infinity') as s) as y order by x);
+  perform 1 from public.trips as t where t.id = any (v_locked) order by t.id for update;
+  -- 03 §1.8 level 4: every user lock the cancellations will need (the member's, and each passenger's of a trip to cancel) is
+  -- taken here, in one ascending pass, before anything is cancelled: a driver's interrupt_trip locks its passengers in ascending
+  -- order, so the member's own lock taken first (and a lower-id passenger's later, in deletion_cancel_trip) could deadlock with it.
+  for v_id in
+    select u.id from (
+      select p_uid as id
+      union
+      select b.passenger_id from public.bookings as b
+      where b.trip_id in (select x from private.sanction_trips(p_uid, 'infinity') as x
+          where x not in (select r from private.running_trips(p_uid) as r))
+        and b.status in ('confirmed', 'boarded') and b.passenger_id is not null) as u order by u.id
+  loop
+    perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_id));
+  end loop;
+  -- A seat or a trip that appeared while a user lock was awaited (an accept that held the member's lock committed first) is on a
+  -- trip not locked above, and a trip lock taken now would come after the user locks (03 §1.8 puts trips first): it could deadlock
+  -- with a driver's cancel of that trip, which holds the trip and wants the member's lock. The whole call is rolled back (a refusal, invalid_state
+  -- with the reason seat_appeared) and tried again instead (the job runs hourly; a request is retried by the app): nothing is left half done.
+  if exists (select 1 from (select private.sanction_trips(p_uid, 'infinity') as x
+        union select s.trip_id from private.sanction_seats(p_uid, 'infinity') as s) as n where not (n.x = any (v_locked))) then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'seat_appeared')::text, hint = 'errors.invalid_state';
+  end if;
+  for v_id in select x from private.sanction_trips(p_uid, 'infinity') as x
+    where x not in (select r from private.running_trips(p_uid) as r) order by 1 loop
+    perform private.deletion_cancel_trip(v_id, p_now);
+    v_trips := v_trips + 1;
+  end loop;
+  for v_id in select s.booking_id from private.sanction_seats(p_uid, 'infinity') as s order by s.booking_id loop
+    perform 1 from public.bookings as b where b.id = v_id for update;
+    perform private.end_booking(v_id, 'cancelled_by_passenger', 'member_choice', null, false, p_now);
+    perform private.emit('booking.cancelled_by_passenger', b.driver_id,
+      jsonb_build_object('booking_id', v_id, 'trip_id', t.id, 'campus_id', t.campus_id, 'direction', t.direction,
+        'late', false), 'booking.cancelled_by_passenger:' || v_id::text)
+    from public.bookings as b join public.trips as t on t.id = b.trip_id where b.id = v_id and b.driver_id is not null;
+    perform private.broadcast('trip:' || t.id::text, 'trip.updated', jsonb_build_object('trip_id', t.id,
+      'edit_seq', t.edit_seq, 'route_version', t.route_version))
+    from public.bookings as b join public.trips as t on t.id = b.trip_id where b.id = v_id;
+    v_seats := v_seats + 1;
+  end loop;
+  for v_id in
+    select r.id from public.ride_requests as r where r.passenger_id = p_uid and r.status = 'pending' order by r.id for update of r
+  loop
+    perform private.cancel_request(v_id, 'party_inactive', p_now);
+    v_requests := v_requests + 1;
+  end loop;
+  update public.passenger_requests as p set status = 'cancelled' where p.passenger_id = p_uid and p.status = 'open';
+  get diagnostics v_n = row_count;
+  v_requests := v_requests + v_n;
+  update public.trip_series as s set status = 'ended', ended_at = p_now, paused_until = null
+  where s.driver_id = p_uid and s.status in ('active', 'paused');
+  return jsonb_build_object('trips_cancelled', v_trips, 'seats_cancelled', v_seats, 'requests_cancelled', v_requests);
+end;
+$$;
+revoke all on function private.deletion_effects(uuid, timestamptz) from public, anon, authenticated, service_role;
+comment on function private.deletion_effects(uuid, timestamptz) is
+  'B43, 03 §3.18: ends what a scheduled deletion ends at once (trips and seats not yet started, requests, pins, series), taking the series locks FOR NO KEY UPDATE, the trips, then the user locks in one ascending pass (03 §1.8); a trip or seat that appeared meanwhile stops the call with invalid_state, reason seat_appeared (retry).';
+
 -- trips_driver_chk refuses the null driver that deleting a member sets (SET NULL) on a trip that has arrived: its contest window may
 -- still be open, or a contest stays open for staff after the tenth day. The state is widened by one value (arrived); a trip not yet
 -- arrived still has its driver. bookings_passenger_chk stays as it is (02 §6.4.5, tested in 31-bookings): a seat under a contest keeps
@@ -221,6 +298,10 @@ begin
   on conflict (subject_hash) do nothing;
 
   perform private.audit(null, 'account.deleted', 'user', p_user_id::text, v_effects);
+  -- Their weekly series first (the effects ended them): deleted with the profile, the cascade would set the series of a trip that
+  -- still stands to null after the trip's own driver was set to null, and the trip's foreign key then finds no series. Deleted here, the
+  -- trips' link is cleared by its own SET NULL while the trip still has its driver; the series' skipped dates cascade.
+  delete from public.trip_series as ts where ts.driver_id = p_user_id;
   delete from public.profiles as p where p.id = p_user_id;
   -- The sign-in account goes in the same transaction (its sessions, refresh tokens and identities follow by the cascades of auth):
   -- no gap in which a token could still sign the member in and make a fresh, empty profile under the same id. No file of the member
