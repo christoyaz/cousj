@@ -33,6 +33,7 @@ import { driverDay, type DayStop } from '../trip-day-driver';
 import { AbsentSheet } from './AbsentSheet';
 import { CodeEntry } from './CodeEntry';
 import { InterruptTripHost } from './InterruptTripHost';
+import { useContestWindow } from '../useContestWindow';
 import type { TripDayActions } from '../useTripDayActions';
 
 export interface TripDayScreenProps {
@@ -70,6 +71,8 @@ export function TripDayScreen(props: TripDayScreenProps) {
   const [open, setOpen] = useState(false);
   // Interrupt trip asks first too (03 TR-7): its sheet is drawn beside the day, like Absent's.
   const [interrupting, setInterrupting] = useState(false);
+  // The contest window the server applies, read once with the day so Absent's sheet has it when the driver taps.
+  const contestMinutes = useContestWindow(true);
   const { actions } = props;
   return (
     <>
@@ -94,6 +97,7 @@ export function TripDayScreen(props: TripDayScreenProps) {
       <AbsentSheet
         visible={open}
         name={absentFor?.name ?? null}
+        contestMinutes={contestMinutes}
         onConfirm={() => {
           // One tap sends: `open` is false at once, so a second tap while the sheet closes sends nothing.
           if (open && absentFor !== null) actions.absent(absentFor.bookingId);
@@ -310,6 +314,28 @@ function TripDayView({
                   <View
                     style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['1'] }}
                   >
+                    {next.stop.n === null ? null : (
+                      // the number of the passenger's stop, as the map draws it (S0-113); it grows with the text
+                      <View
+                        accessible
+                        accessibilityLabel={t('tripday.row.noTime', { n: next.stop.n })}
+                        style={{
+                          minWidth: theme.space['6'],
+                          minHeight: theme.space['6'],
+                          paddingHorizontal: theme.space['1'],
+                          marginEnd: theme.space['1'],
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: theme.radius.full,
+                          borderWidth: 2,
+                          borderColor: theme.colors.primary,
+                        }}
+                      >
+                        <AppText role="chip" style={{ color: theme.colors.primary }}>
+                          {String(next.stop.n)}
+                        </AppText>
+                      </View>
+                    )}
                     <AppText
                       role="body"
                       accessibilityLabel={
