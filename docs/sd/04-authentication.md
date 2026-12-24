@@ -84,7 +84,7 @@ These are proven by unit tests. No inspection of a real device is recorded.
 | Sign out everywhere    | **Not built**                                                                                                                                                           |
 | End on suspension, ban | **Not built**: the account is refused by the functions, but its sessions are not ended                                                                                  |
 
-**Shared phones.** Signing out does not end the identity provider's own session in the phone's browser. A function that also opens the test server's logout page exists and is tested, but no screen calls it yet (step B08b). Sign out should not be relied on to protect a shared phone.
+**Shared phones.** On the test server, Sign out also opens Keycloak's logout page after the phone has signed out, and the person confirms it there (B47; tested, not yet seen on a device). With no network, or if the page is left without confirming, and with Microsoft Entra, the provider's session stays in the phone's browser. Sign out should not be relied on to protect a shared phone.
 
 ## Step-up
 
