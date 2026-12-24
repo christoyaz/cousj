@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(686);
+select plan(692);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -197,6 +197,12 @@ select ok(not has_function_privilege('service_role', 'private.job_export_sweep(t
 select ok(not has_function_privilege('anon', 'private.alert_fuel_price(text, text)', 'execute'), 'anon may not execute private.alert_fuel_price(text, text)');
 select ok(not has_function_privilege('authenticated', 'private.alert_fuel_price(text, text)', 'execute'), 'authenticated may not execute private.alert_fuel_price(text, text)');
 select ok(not has_function_privilege('service_role', 'private.alert_fuel_price(text, text)', 'execute'), 'service_role may not execute private.alert_fuel_price(text, text)');
+select ok(not has_function_privilege('anon', 'private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone)', 'execute'), 'anon may not execute private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone)', 'execute'), 'authenticated may not execute private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone)', 'execute'), 'service_role may not execute private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone)');
+select ok(not has_function_privilege('anon', 'private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)', 'execute'), 'anon may not execute private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)', 'execute'), 'authenticated may not execute private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)', 'execute'), 'service_role may not execute private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)');
 select ok(not has_function_privilege('anon', 'private.job_fuel_price_fetch(timestamp with time zone)', 'execute'), 'anon may not execute private.job_fuel_price_fetch(timestamp with time zone)');
 select ok(not has_function_privilege('authenticated', 'private.job_fuel_price_fetch(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_fuel_price_fetch(timestamp with time zone)');
 select ok(not has_function_privilege('service_role', 'private.job_fuel_price_fetch(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_fuel_price_fetch(timestamp with time zone)');
