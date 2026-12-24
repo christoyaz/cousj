@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(671);
+select plan(680);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -611,6 +611,15 @@ select ok(not has_function_privilege('service_role', 'private.campus_point(jsonb
 select ok(not has_function_privilege('anon', 'private.campus_outline(jsonb)', 'execute'), 'anon may not execute private.campus_outline(jsonb)');
 select ok(not has_function_privilege('authenticated', 'private.campus_outline(jsonb)', 'execute'), 'authenticated may not execute private.campus_outline(jsonb)');
 select ok(not has_function_privilege('service_role', 'private.campus_outline(jsonb)', 'execute'), 'service_role may not execute private.campus_outline(jsonb)');
+select ok(not has_function_privilege('anon', 'private.legal_document_json(legal_documents)', 'execute'), 'anon may not execute private.legal_document_json(legal_documents)');
+select ok(not has_function_privilege('authenticated', 'private.legal_document_json(legal_documents)', 'execute'), 'authenticated may not execute private.legal_document_json(legal_documents)');
+select ok(not has_function_privilege('service_role', 'private.legal_document_json(legal_documents)', 'execute'), 'service_role may not execute private.legal_document_json(legal_documents)');
+select ok(not has_function_privilege('anon', 'private.legal_publish_diff(public.legal_documents)', 'execute'), 'anon may not execute private.legal_publish_diff(public.legal_documents)');
+select ok(not has_function_privilege('authenticated', 'private.legal_publish_diff(public.legal_documents)', 'execute'), 'authenticated may not execute private.legal_publish_diff(public.legal_documents)');
+select ok(not has_function_privilege('service_role', 'private.legal_publish_diff(public.legal_documents)', 'execute'), 'service_role may not execute private.legal_publish_diff(public.legal_documents)');
+select ok(not has_function_privilege('anon', 'private.publish_legal_document(uuid, text, text, text, text, text)', 'execute'), 'anon may not execute private.publish_legal_document(uuid, text, text, text, text, text)');
+select ok(not has_function_privilege('authenticated', 'private.publish_legal_document(uuid, text, text, text, text, text)', 'execute'), 'authenticated may not execute private.publish_legal_document(uuid, text, text, text, text, text)');
+select ok(not has_function_privilege('service_role', 'private.publish_legal_document(uuid, text, text, text, text, text)', 'execute'), 'service_role may not execute private.publish_legal_document(uuid, text, text, text, text, text)');
 select ok(has_function_privilege('authenticated', 'private.rls_in_ride_context(uuid)', 'execute'), 'authenticated may execute private.rls_in_ride_context(uuid)');
 select ok(not has_function_privilege('anon', 'private.rls_in_ride_context(uuid)', 'execute'), 'anon may not execute private.rls_in_ride_context(uuid)');
 select ok(not has_function_privilege('service_role', 'private.rls_in_ride_context(uuid)', 'execute'), 'service_role may not execute private.rls_in_ride_context(uuid)');
