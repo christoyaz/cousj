@@ -12,12 +12,14 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, AttestationItem } from '../../../ui';
+import { OfflineNotice } from '../../connection';
+import { LegalMarkdown } from '../../legal';
 import { PageHeadline } from '../components/PageHeadline';
 
-/** One legal text as the terms box shows it: its title, then its points or paragraphs. */
+/** One legal text as the terms box shows it: its title, then its stored Markdown, drawn by LegalMarkdown. */
 export interface LegalText {
   title: string;
-  paragraphs: readonly string[];
+  bodyMd: string;
 }
 
 export interface CharterScreenProps {
@@ -28,6 +30,8 @@ export interface CharterScreenProps {
   onSignOut: () => void;
   /** True while Continue's work runs: Continue is busy and the boxes are locked. */
   submitting?: boolean;
+  /** True while Sign out runs: Sign out is busy, and nothing can be ticked or accepted. */
+  signingOut?: boolean;
 }
 
 export function CharterScreen({
@@ -35,6 +39,7 @@ export function CharterScreen({
   onContinue,
   onSignOut,
   submitting = false,
+  signingOut = false,
 }: CharterScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -60,6 +65,7 @@ export function CharterScreen({
           {t('onboarding.charter.intro')}
         </AppText>
       </View>
+      <OfflineNotice />
       <View
         testID="charter-terms-box"
         style={{
@@ -99,23 +105,22 @@ export function CharterScreen({
               <AppText role="sectionTitle" style={{ color: theme.colors.primary }}>
                 {document.title}
               </AppText>
-              {document.paragraphs.map((paragraph) => (
-                <AppText key={paragraph} role="body" style={{ color: theme.colors.onSurface }}>
-                  {paragraph}
-                </AppText>
-              ))}
+              <LegalMarkdown bodyMd={document.bodyMd} headingRole="sectionTitle" />
             </View>
           ))}
         </ScrollView>
       </View>
       {/* The padding holds the rows' hitSlop: Android gives a view no touch outside its parent. */}
-      <View testID="charter-ticks" style={{ paddingVertical: theme.space['2'] }}>
+      <View
+        testID="charter-ticks"
+        style={{ paddingVertical: theme.space['2'], gap: theme.space['3'] }}
+      >
         <AttestationItem
           dense
           label={t('onboarding.charter.acceptTerms')}
           checked={accepted}
           onChange={setAccepted}
-          disabled={submitting}
+          disabled={submitting || signingOut}
           testID="charter-accept"
         />
         <AttestationItem
@@ -123,7 +128,7 @@ export function CharterScreen({
           label={t('onboarding.age_18')}
           checked={adult}
           onChange={setAdult}
-          disabled={submitting}
+          disabled={submitting || signingOut}
           testID="charter-adult"
         />
       </View>
@@ -137,7 +142,7 @@ export function CharterScreen({
           <AppButton
             label={t('common.continue')}
             onPress={onContinue}
-            disabled={!(accepted && adult)}
+            disabled={!(accepted && adult) || signingOut}
             loading={submitting}
             testID="charter-continue"
           />
@@ -146,6 +151,7 @@ export function CharterScreen({
           variant="text"
           label={t('common.signOut')}
           onPress={onSignOut}
+          loading={signingOut}
           testID="charter-sign-out"
         />
       </View>

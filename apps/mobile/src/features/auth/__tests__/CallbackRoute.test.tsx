@@ -38,6 +38,7 @@ let mockParams: Record<string, string | string[]> = {};
 const mockReplace = jest.fn<undefined, [string]>();
 const mockBack = jest.fn<undefined, []>();
 const mockCanGoBack = { value: true };
+const mockDismissTo = jest.fn<undefined, [unknown]>();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useLocalSearchParams: () => mockParams,
@@ -45,6 +46,7 @@ jest.mock('expo-router', () => ({
     replace: mockReplace,
     back: mockBack,
     canGoBack: () => mockCanGoBack.value,
+    dismissTo: mockDismissTo,
   }),
 }));
 
@@ -85,6 +87,7 @@ beforeEach(() => {
   mockReplace.mockClear();
   mockBack.mockClear();
   mockCanGoBack.value = true;
+  mockDismissTo.mockClear();
   mockAuth.exchangeCodeForSession.mockClear();
 });
 
@@ -106,29 +109,38 @@ describe('CallbackRoute: M03 completes the sign-in (05 §6.1 step 5)', () => {
     expect(mockAuth.exchangeCodeForSession).toHaveBeenCalledTimes(1);
   });
 
-  it('a refused account goes back to M02 without an exchange', async () => {
-    mockParams = { error: 'access_denied' };
+  it('a refused account goes back to M02 with the refusal, and nothing else of the link (S0-74)', async () => {
+    mockParams = {
+      error: 'access_denied',
+      error_description: 'fixture words of the link',
+      state: 'fixture-state',
+    };
     await renderWithI18n(<CallbackRoute />);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/welcome'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
+    // To the welcome page already in the stack, never a second one in front of it.
+    expect(mockDismissTo.mock.calls).toEqual([
+      [{ pathname: '/welcome', params: { answer: 'refused' } }],
+    ]);
+    expect(mockReplace).not.toHaveBeenCalled();
     expect(mockAuth.exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
   it('a callback with no code, or two codes, goes back to M02 without an exchange', async () => {
     mockParams = {};
     const first = await renderWithI18n(<CallbackRoute />);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/welcome'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/welcome'));
     await first.unmount();
-    mockReplace.mockClear();
+    mockDismissTo.mockClear();
     mockParams = { code: ['fixture-a', 'fixture-b'] };
     await renderWithI18n(<CallbackRoute />);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/welcome'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/welcome'));
     expect(mockAuth.exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
   it('a token in the callback (an implicit flow answer) is refused, never exchanged', async () => {
     mockParams = { access_token: 'fixture-token' };
     await renderWithI18n(<CallbackRoute />);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/welcome'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/welcome'));
     expect(mockAuth.exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
@@ -136,7 +148,7 @@ describe('CallbackRoute: M03 completes the sign-in (05 §6.1 step 5)', () => {
     mockScheme.value = undefined;
     mockParams = { code: 'fixture-code-cb-2' };
     await renderWithI18n(<CallbackRoute />);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/welcome'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/welcome'));
     expect(mockAuth.exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
@@ -154,11 +166,12 @@ describe('CallbackRoute: M03 completes the sign-in (05 §6.1 step 5)', () => {
         await Promise.resolve();
       });
       expect(mockReplace).not.toHaveBeenCalled();
+      expect(mockDismissTo).not.toHaveBeenCalled();
       await act(async () => {
         jest.advanceTimersByTime(10_000);
         await Promise.resolve();
       });
-      expect(mockReplace).toHaveBeenCalledWith('/welcome');
+      expect(mockDismissTo).toHaveBeenCalledWith('/welcome');
     });
 
     it('the gate moves on before 10 s: the member goes there and is not sent back to M02 later', async () => {
@@ -177,6 +190,7 @@ describe('CallbackRoute: M03 completes the sign-in (05 §6.1 step 5)', () => {
         await Promise.resolve();
       });
       expect(mockReplace.mock.calls).toEqual([['/']]);
+      expect(mockDismissTo).not.toHaveBeenCalled();
     });
   });
 });

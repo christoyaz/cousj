@@ -21,9 +21,11 @@
 
 Drafted Wed 23 Dec 2026 from main at c746a93.
 
-- A member who finished first run and is active or suspended can report; blocking needs an active account.
-- The other member must be someone the caller has met: a ride request or a conversation between the two. A banned or deleting member is out.
-- Screens: report sheet and block sheet from the person card, the chat menu (`apps/mobile/src/features/safety/`), and Profile → Blocked members (`apps/mobile/src/app/(app)/profile/blocked.tsx`).
+- A member who finished first run and is active or suspended can report; blocking needs an active account. (`39-reports-followups`, `39-reports-validation`)
+- The other member must be someone the caller has met: a ride request or a conversation between the two. A banned or deleting member is out. (`39-reports-validation`, `40-block`)
+- Screens: report sheet and block sheet from the person card, the chat menu (`apps/mobile/src/features/safety/`), and Profile → Blocked members (`apps/mobile/src/app/(app)/profile/blocked.tsx`). (`ReportSheet.test.tsx`, `BlockSheet.test.tsx`, `BlockedMembersRoute.test.tsx`)
+
+Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name is the test file of that name under `apps/`, `packages/` or `supabase/`; (no test) means none was found on main.
 
 <!-- /hand:preconditions -->
 
@@ -33,27 +35,27 @@ Drafted Wed 23 Dec 2026 from main at c746a93.
 
 Report:
 
-1. The member picks a category, adds a note and chooses whether to include the conversation.
-2. `create_report` stores a frozen evidence snapshot (names, faculty where the reporter could see it, trip stops as labels, messages, request note; no coordinate).
-3. If a conversation is linked, it is held past its purge date while the report is open.
-4. The member gets an in-app `report.received`. The sheet can also block in the same step.
-5. Staff handle it in the console ([FS-20](FS-20-reports-and-moderation.md)).
+1. The member picks a category, adds a note and chooses whether to include the conversation. (`ReportSheet.test.tsx`)
+2. `create_report` stores a frozen evidence snapshot (names, faculty where the reporter could see it, trip stops as labels, messages, request note; no coordinate). (`39-reports`)
+3. If a conversation is linked, it is held past its purge date while the report is open. (`39-reports`)
+4. The member gets an in-app `report.received`. The sheet can also block in the same step. (`39-reports-validation`, `ReportRoute.test.tsx`)
+5. Staff handle it in the console ([FS-20](FS-20-reports-and-moderation.md)). (`53-report-triage`)
 
 Block:
 
-1. The member sees what blocking will cancel (`get_block_effects`) and confirms (`block_user`).
-2. The pair's chats become read-only, pending requests and invites between them are cancelled, and shared future seats are cancelled by the system. A live share between them ends.
-3. The other member learns only of each cancellation, in neutral words, never of the block.
-4. Unblocking (`unblock_user`) from Blocked members restores nothing.
+1. The member sees what blocking will cancel (`get_block_effects`) and confirms (`block_user`). (`BlockRoute.test.tsx`, `40-block`)
+2. The pair's chats become read-only, pending requests and invites between them are cancelled, and shared future seats are cancelled by the system. A live share between them ends. (`40-block`, `52-live-ends`)
+3. The other member learns only of each cancellation, in neutral words, never of the block. (`40-block`)
+4. Unblocking (`unblock_user`) from Blocked members restores nothing. (`40-block`)
 
-"My reports" (M62b): Profile → My reports (`/profile/reports`) lists the member's own reports from `list_my_reports`, read only.
+"My reports" (M62b): Profile → My reports (`/profile/reports`) lists the member's own reports from `list_my_reports`, read only. (`MyReportsRoute.test.tsx`, `39-reports`)
 
-Staff are told of a new report with `staff.report_new` (`20261222320000_b40_report_new.sql`).
+Staff are told of a new report with `staff.report_new` (`20261222320000_b40_report_new.sql`). (`80-report-new`)
 
 Not built, or not reachable:
 
-- Reporting a trip or a single message: the server accepts `member`, `trip` and `message`, but the app files member reports only (`useReportMember.ts`; the chat menu attaches the conversation to a member report).
-- Rating reports arrive with X4.
+- Reporting a trip or a single message: the server accepts `member`, `trip` and `message`, but the app files member reports only (`useReportMember.ts`; the chat menu attaches the conversation to a member report). (`39-reports`, `useReportMember.test.tsx`)
+- Rating reports arrive with X4. (no test)
 
 <!-- /hand:flows -->
 
@@ -63,14 +65,14 @@ Not built, or not reachable:
 
 | Rule | Setting | Default |
 | --- | --- | --- |
-| Reports per member per day | `limits.reports_per_day` | 10 |
-| New blocks per member per day | `limits.blocks_per_day` | 50 |
+| Reports per member per day | `limits.reports_per_day` | 10 (no test for the default; the limit itself: `39-reports-validation`) |
+| New blocks per member per day | `limits.blocks_per_day` | 50 (`40-block`) |
 
-- An identical report that is still open returns the same report id (same reporter, target, category and context).
-- With the conversation included: the message plus up to 10 before and 10 after, or the last 50 messages for a member or trip report. Removed messages are left out.
-- The note is at most 1000 characters. The evidence snapshot cannot be changed.
-- Blocking twice is a success with no second effect and is not counted.
-- Cancellations caused by a block carry no fee and no reliability mark. The reason columns members can read never say "block".
+- An identical report that is still open returns the same report id (same reporter, target, category and context). (`39-reports`)
+- With the conversation included: the message plus up to 10 before and 10 after, or the last 50 messages for a member or trip report. Removed messages are left out. (`39-reports`)
+- The note is at most 1000 characters. The evidence snapshot cannot be changed. (`39-reports`)
+- Blocking twice is a success with no second effect and is not counted. (`40-block`)
+- Cancellations caused by a block carry no fee and no reliability mark. The reason columns members can read never say "block". (`40-block`)
 
 <!-- /hand:rules -->
 
@@ -113,11 +115,11 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `not_found` | The target is not someone the caller may report or block |
-| `invalid_input` | Bad kind, category, source, id, note length, or blocking oneself (`not_self`) |
-| `rate_limited` | The daily report or block limit |
-| `account_inactive` | The account is not allowed to act |
+| `not_found` | The target is not someone the caller may report or block (`39-reports`, `40-block`) |
+| `invalid_input` | Bad kind, category, source, id, note length, or blocking oneself (`not_self`) (`39-reports-validation`) |
+| `rate_limited` | The daily report or block limit (`39-reports`, `40-block`) |
+| `account_inactive` | The account is not allowed to act (`40-block`) |
 
-Both calls are idempotent on a client request id.
+Both calls are idempotent on a client request id. (`39-reports-validation`, `40-block`)
 
 <!-- /hand:errors -->
