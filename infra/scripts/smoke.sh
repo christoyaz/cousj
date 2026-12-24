@@ -127,16 +127,7 @@ fi
 settings="$(request "api.$domain" /auth/v1/settings -H "apikey: $key" | sed '1,/^\r*$/d')"
 # 08 §5.3's live half (B16a part 5): Auth's public settings show only this environment's providers (staging
 # keycloak, and azure from AT-1; production azure alone) and no other way in.
-if APP_ENV="$app_env" python3 -I -c '
-import json, os, sys
-s = json.loads(sys.stdin.read())
-on = {name for name, value in s["external"].items() if value is not False}
-allowed = {"azure"} if os.environ["APP_ENV"] == "production" else {"keycloak", "azure"}
-required = "azure" if os.environ["APP_ENV"] == "production" else "keycloak"
-assert required in on and on <= allowed
-for flag in ("saml_enabled", "mailer_autoconfirm", "phone_autoconfirm", "passkeys_enabled"):
-    assert s.get(flag, False) is False
-' <<<"$settings" 2>/dev/null; then
+if signin_live_ok "$app_env" <<<"$settings"; then
   pass "Auth: SSO only, with this environment's providers (no e-mail, phone, anonymous or SAML sign-in)"
 else
   fail "Auth settings: only this environment's SSO providers on (08 §5.1); e-mail, phone, anonymous, SAML and auto-confirm off"
