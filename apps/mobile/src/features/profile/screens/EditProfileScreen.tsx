@@ -125,7 +125,14 @@ function FacultySection({ choice }: { choice: FacultyChoice }) {
             <View
               accessibilityRole="radiogroup"
               accessibilityLabel={title}
-              style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space['2'] }}
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                columnGap: theme.space['2'],
+                // 8 dp around and 16 dp between rows: each 32 dp chip has its 48 dp of touch.
+                rowGap: theme.space['4'],
+                paddingVertical: theme.space['2'],
+              }}
             >
               {choice.options.map((option) => (
                 <ToggleChip
