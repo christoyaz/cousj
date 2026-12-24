@@ -14,12 +14,22 @@ export const MAP_LOCATION_ASKED_KEY = 'map_location_asked';
 /** 05 §10.1: one fix, given up after 10 s. */
 export const POSITION_TIMEOUT_MS = 10_000;
 
-/** One foreground fix through MapLibre; we keep nothing of it. */
+/** One foreground fix: the phone's last one through MapLibre, else a real one (05 §10.1); we keep nothing of it. */
 async function readPosition(): Promise<PositionFix | null> {
-  const fix = await LocationManager.getCurrentPosition();
-  if (fix === undefined) return null;
+  const fix =
+    (await LocationManager.getCurrentPosition()) ??
+    // With location off this rejects: that is "no fix", so enableServices gets its turn.
+    (await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+      mayShowUserSettingsDialog: false, // the one prompt is enableServices', after this read
+    }).catch(() => null));
+  if (fix === null) return null;
   const { latitude, longitude, accuracy } = fix.coords;
-  return { lat: latitude, lng: longitude, accuracyM: Number.isFinite(accuracy) ? accuracy : null };
+  return {
+    lat: latitude,
+    lng: longitude,
+    accuracyM: typeof accuracy === 'number' && Number.isFinite(accuracy) ? accuracy : null,
+  };
 }
 
 const { ACCESS_FINE_LOCATION: FINE, ACCESS_COARSE_LOCATION: COARSE } =
