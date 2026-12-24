@@ -102,7 +102,8 @@ rows:
     source: brief
     text: '« la publication, … de trajets » — a driver publishes (offers) a trip'
     status: in-progress
-    # open: a recorded end-to-end run on a device or emulator against main (B48; phone session); the Maestro flow has no recorded pass on main (B21)
+    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): publish/one-day-to-campus and publish/series-and-return passed; onboarding/driver-attestation failed once at Publish and passed on the retry
+    # open: the first publish after giving the live-location consent reproduced or fixed (B24, B28); a device run (phone session)
     steps: [B28, B29] # index §8 F2: one-day trips (B28), repeating trips (B29)
     evidence:
       - supabase/tests/database/19-publish-trip.test.sql
@@ -114,7 +115,8 @@ rows:
     source: brief
     text: '« …la modification … de trajets » — a driver edits their own trip'
     status: in-progress
-    # open: a recorded end-to-end run on a device or emulator against main (B48; phone session); the Maestro flow has no recorded pass on main (B21); series changes without a screen (B29)
+    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): trips/edit-notifies-free-cancel did not run (time limit)
+    # open: that flow run; series changes without a screen (B29)
     steps: [B29, B36] # index §8 F2: update_trip_series (B29), update_trip (B36)
     evidence:
       - supabase/tests/database/38-trip-edits.test.sql
@@ -124,7 +126,8 @@ rows:
     source: brief
     text: "« …et l'annulation de trajets » — a driver cancels a trip"
     status: in-progress
-    # open: a recorded end-to-end run on a device or emulator against main (B48; phone session); the Maestro flow has no recorded pass on main (B21); ending or skipping a series in the app (B29)
+    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): trips/driver-late-cancel-reason is outside the core suite and did not run
+    # open: that flow run; ending or skipping a series in the app (B29)
     steps: [B29, B36] # index §8 F2: end_trip_series and skip_series_date (B29), cancel_trip (B36)
     evidence:
       - supabase/tests/database/36-cancel.test.sql
@@ -133,8 +136,9 @@ rows:
   - id: F-05
     source: brief
     text: '« la recherche … de trajets disponibles » — search available trips'
-    status: in-progress
-    # open: a recorded end-to-end run on a device or emulator against main (B48; phone session); the Maestro flow has no recorded pass on main (B21); search Edge Function and routed ranking (B30)
+    status: done
+    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): find/search-request and home/where-to-campus passed
+    # open (beyond the brief): routed ranking seen with a routing graph (B30)
     steps: [B30] # index §8 F3: search_trips
     evidence:
       - supabase/tests/database/21-search-trips.test.sql
@@ -143,8 +147,8 @@ rows:
   - id: F-06
     source: brief
     text: '« …et la consultation de trajets disponibles » — view the list and details of available trips'
-    status: in-progress
-    # open: a recorded end-to-end run on a device or emulator against main (B48; phone session); the Maestro flow has no recorded pass on main (B21)
+    status: done
+    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): find/search-request passed (result list, person card, trip sheet)
     steps: [B30, B31] # index §8 F3: the results (B30), the trip detail (B31)
     evidence:
       - supabase/tests/database/20-trip-read.test.sql
@@ -153,8 +157,8 @@ rows:
   - id: F-07
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (a) — a passenger sends a request to join'
-    status: in-progress
-    # open: a recorded end-to-end run on a device or emulator against main (B48; phone session); the Maestro flow has no recorded pass on main (B21)
+    status: done
+    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): find/search-request passed (request sent, shown as pending)
     steps: [B31, B32] # index §8 F4: create_ride_request (B31), passenger request pins (B32)
     evidence:
       - supabase/tests/database/24-request-rpcs.test.sql
@@ -164,7 +168,8 @@ rows:
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (b) — the driver accepts or declines requests'
     status: in-progress
-    # open: a recorded end-to-end run on a device or emulator against main (B48; phone session); the Maestro flow has no recorded pass on main (B21)
+    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): requests/accept-with-warning passed
+    # open: decline has no flow (B33)
     steps: [B33] # index §8 F4: accept_ride_request, decline_ride_request
     evidence:
       - supabase/tests/database/28-accept.test.sql
@@ -175,7 +180,8 @@ rows:
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (c) — the request lifecycle'
     status: in-progress
-    # open: a recorded end-to-end run on a device or emulator against main (B48; phone session); the Maestro flow has no recorded pass on main (B21)
+    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): no flow covers withdrawal, expiry or automatic withdrawal
+    # open: a flow for them (B31, B33)
     steps: [B31, B33] # index §8 F4: withdrawal and expiry (B31), the other requests auto-withdrawn (B33)
     evidence:
       - supabase/tests/database/26-request-expiry.test.sql
@@ -186,7 +192,8 @@ rows:
     source: brief
     text: '« la communication entre conducteurs et passagers » — drivers and passengers can communicate'
     status: in-progress
-    # open: a recorded end-to-end run on a device or emulator against main (B48; phone session); the Maestro flow has no recorded pass on main (B21); two devices exchanging messages (phone session)
+    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): chat/quick-reply passed (typed messages sent, one side only)
+    # open: two devices exchanging messages (phone session)
     steps: [B35] # index §8 F5
     evidence:
       - supabase/tests/database/36-send-message.test.sql
@@ -339,7 +346,8 @@ rows:
     source: brief
     text: '« …et le support du multi-campus. » — multi-campus support'
     status: in-progress
-    # open: the console gates and places pages (B44); the two-campus flow run on a device (phone session)
+    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): home/where-to-campus passed; find/two-campuses is outside the core suite and proves nothing as written
+    # open: the console gates and places pages (B44); a two-campus flow that signs in and asserts a real name (B21)
     steps: [B11, B23, B44, B47] # index §8 multi-campus line
     evidence:
       - supabase/migrations/20261222160000_b23_reference_rows.sql
@@ -354,7 +362,8 @@ rows:
     source: brief
     text: "« L'application devra être utilisable sur les principales plateformes mobiles, au minimum Android et iOS. » (Android part) — usable on Android"
     status: in-progress
-    # open: the main flows run on Android from main (B21, B49; phone session); only the B04d launch clip is recorded on a phone
+    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): 14 flows passed, 5 failed, 2 did not run
+    # open: the failed and not-run flows passing on main (B21, B49); a phone session
     steps: [B04, B21, B49] # index §8 platforms line (B04, B06, B21, B49)
     evidence:
       - .github/workflows/android-e2e.yml
@@ -962,6 +971,7 @@ rows:
     source: brief
     text: "« …de mutualiser leurs déplacements, de s'entraider au quotidien… » — pooling trips; everyday mutual help"
     status: in-progress
+    # emulator: android-e2e 51538003716 (2026-12-24, main 6c42558d, Android emulator, no map tiles or routing graph; the run as a whole failed): publish, search-and-request and accept flows passed, each on its own reset data
     # open: a device run of offer and join (phone session)
     steps: [B28, B29] # offering a seat (B28), repeating commutes (B29)
     evidence:
