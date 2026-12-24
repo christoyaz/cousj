@@ -78,7 +78,7 @@ describe('demo scene DS-10', () => {
     const text = read('tripday/late-arrival.yaml');
     const after = text.slice(text.indexOf("id: 'wrapup.contest'"));
     expect(text).toContain("id: 'wrapup.contest'");
-    expect(after).toMatch(/visible: 'Why were you late\?'/);
+    expect(after).toContain("visible: 'Why were you late\\?'");
     expect(after).toContain("id: 'contest.reason.road_closure'");
     expect(after).toContain("id: 'contest.send'");
     expect(after).toContain("visible: '.*mark under review'");
