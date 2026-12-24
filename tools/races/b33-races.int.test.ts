@@ -26,7 +26,7 @@ const member = (n: number): string => id(n);
 const trip = (n: number): string => id(1000 + n);
 const request = (n: number): string => id(2000 + n);
 const quote = (n: number): string => id(3000 + n);
-const MEMBERS = Array.from({ length: 50 }, (_, i) => member(i + 1));
+const MEMBERS = Array.from({ length: 55 }, (_, i) => member(i + 1));
 
 /** One database session held open: each run() sends SQL and resolves with its output once it has finished. */
 class Session {
@@ -275,6 +275,7 @@ delete from public.notifications where user_id::text like 'b33a0000-%';
 delete from private.idempotency_keys where user_id::text like 'b33a0000-%';
 delete from private.rate_limit_counters where subject like 'b33a0000-%';
 delete from private.route_quotes where requested_by::text like 'b33a0000-%';
+delete from public.passenger_requests where passenger_id::text like 'b33a0000-%';
 delete from public.ride_requests where passenger_id::text like 'b33a0000-%'
   or trip_id in (select t.id from public.trips as t where t.driver_id::text like 'b33a0000-%');
 delete from public.bookings where passenger_id::text like 'b33a0000-%'
@@ -717,6 +718,60 @@ end $c$;`);
         `select string_agg(ride_request_id::text, ',') from public.bookings where passenger_id = '${member(25)}';`,
       ),
     ).toBe(request(15));
+  });
+
+  // B47: a ban that commits while the member's own call waits. The call passed its account check before the
+  // ban, so only a check made after the wait can refuse it.
+  async function banThen(
+    uid: string,
+    tag: string,
+    sql: string,
+    waits: RegExp = new RegExp('^Lock/advisory$'),
+  ): Promise<Record<string, unknown>> {
+    const ban = open(`${tag}-a`);
+    const b = open(`${tag}-b`);
+    await ban.beginOwner();
+    await ban.run(`select private.suspend_effects('${uid}', 'infinity', now());`);
+    await b.begin(uid);
+    const pending = b.call(sql);
+    expect(await waitingOnLock(`${tag}-b`, pending)).toMatch(waits);
+    await ban.commit();
+    const r = await pending;
+    await b.commit();
+    return r;
+  }
+
+  it('a ride request sent while the ban commits: account_inactive, no request', async () => {
+    psql(ownerSql.trip(20, member(51), 'to_campus', 4, '07:30'));
+    const r = await banThen(
+      member(52),
+      's20',
+      `select public.create_ride_request('${trip(20)}', 33.9708, 35.6176, 'Jounieh highway exit')`,
+    );
+    expect(outcome(r)).toBe('account_inactive');
+    expect(
+      owner(`select count(*) from public.ride_requests where passenger_id = '${member(52)}';`),
+    ).toBe('0');
+  });
+
+  it('a pin posted while the ban commits: account_inactive, no pin', async () => {
+    const r = await banThen(
+      member(53),
+      's21',
+      `select public.create_passenger_request('to_campus', (select id from public.campuses where code = 'CST'),
+        33.9708, 35.6176, 'Jounieh highway exit', (now() at time zone 'Asia/Beirut')::date + 4, '08:00')`,
+    );
+    expect(outcome(r)).toBe('account_inactive');
+    expect(
+      owner(`select count(*) from public.passenger_requests where passenger_id = '${member(53)}';`),
+    ).toBe('0');
+  });
+
+  it('a trip published while the ban commits: account_inactive, no trip', async () => {
+    psql(publishQuote(member(54)).replaceAll(quote(100), quote(102)));
+    const r = await banThen(member(54), 's22', publish().replace(quote(100), quote(102)));
+    expect(outcome(r)).toBe('account_inactive');
+    expect(owner(`select count(*) from public.trips where driver_id = '${member(54)}';`)).toBe('0');
   });
 
   // B40: a suspension takes every user lock it needs in ascending id (03 §1.8 level 4), as a cancel does. P drives a
