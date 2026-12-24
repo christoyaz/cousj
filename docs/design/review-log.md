@@ -451,35 +451,56 @@ critique compares the two texts. The list is taken again by query when B84 start
 the same hold as B84, so it is checked with them if X6 is built first.
 
 **X6-6 · The flags.** No build step (B82 to B87) turns a wallet flag on. The gate B88 does, for staging only:
-- `features.wallet`: one reviewed migration sets it to true only where `app.env` is `staging` (the guard the demo legal
-  texts use), so local and production databases stay off;
+- `features.wallet`: one reviewed migration creates the idempotent `private.enable_demo_wallet_flag()` (no grant), which
+  sets the flag to true only where `app.env` is `staging`, and calls it. A new host runs its migrations before
+  `app.env` is set, so `infra/scripts/deploy.sh` calls it again after setting `app.env`, as it does for the demo legal
+  texts (#892). Its guard is narrower than theirs, which allows `staging` or `local`: local and production databases
+  stay off;
 - `wallet.enabled`: an admin turns it on in the console, through `admin_set_wallet_enabled`. No migration ever sets
   it. On staging this is the student's action, since Claude does not sign in as an admin there.
 
 **X6-7 · Deleting an account with test money** (decided by Claude, Thu 24 Dec 2026). The student decided on Wed 23 Dec
 that a test-wallet balance does not block deletion; this is how that is carried out. M61 shows the balance and says it
 will be cancelled. The request moves no money. At completion, `svc.delete_account` does this, in its one transaction
-and in this order:
-1. **Holds.** Seats on trips not started end at the request, and a trip in progress or a seat under contest still
-   holds the deletion back (23 Dec), so few holds are left. A `scheduled` hold is settled by its own rule. A
-   `release_blocked` hold where the member is payer or payee is tried once more; if it is still blocked, it goes back to
-   the payer (`hold_return`).
+and in this order. It comes after every seat the function ends itself (the automatic steps, then the seats still on an
+arrived trip, each settled or scheduled by the normal booking rules) and before the profile is deleted:
+1. **Holds.** Every hold not yet `settled` where the member is payer or payee is settled now. A `scheduled` hold is
+   settled by its own rule without waiting for `release_at`; a `release_blocked` one, or one the limits now block, is
+   tried once more. A hold that is `held` or `disputed`, or still blocked, goes back to the payer (`hold_return`,
+   `ref_type` `hold`). A contest can be open here: the payee may be deleted while a passenger's seat is under contest,
+   and either side during a `late_arrival` contest. The contest stays open for the marks and the booking's state only,
+   and `admin_resolve_dispute` moves no money for a hold already `settled`.
 2. **Pending withdrawal and top-up.** A `requested` withdrawal is failed (`withdrawal_fail`) and marked `cancelled`; a
    `pending` top-up is marked `cancelled`.
-3. **Write-off.** One `admin_adjust` journal moves all of `user_available` to `platform_writeoff`, with no actor (the
-   system) and the fixed reason `account_deleted`. It is exempt from the second-admin rule above US$20 (08 §10.8):
-   `private.post_journal` posts it, not `admin_wallet_adjustment`, with no `wallet_adjustments` row. It writes one
-   `audit_log` row, `wallet.deletion_writeoff` (account id and amount, no personal data).
+3. **Write-off.** If `user_available` is above zero, one `admin_adjust` journal moves all of it to `platform_writeoff`,
+   with no actor (the system), the fixed reason `account_deleted`, `ref_type` `adjustment`, `ref_id` the
+   `user_available` account's id and `idempotency_key` `sha256('account_deletion_writeoff' ‖ that id ‖ 1)`. It is
+   exempt from the second-admin rule above US$20 (08 §10.8): `private.post_journal` posts it, not
+   `admin_wallet_adjustment`, with no `wallet_adjustments` row. It writes one `audit_log` row,
+   `wallet.deletion_writeoff` (that account id and the amount, no personal data). A zero balance posts no journal and
+   writes no row.
 4. **Close.** Every account of the member (available, held, withdraw pending, and receivable if one exists) is now at
    zero and gets `closed_at`. 02 §6.12.1's CHECK needs this before `owner_id` can become null.
+
+Tests owed by the step that builds this (pgTAP):
+- the payee is deleted with a passenger's contest open: the hold returns to the passenger, the payee's accounts close,
+  and the later decision moves marks and no money;
+- the payer is deleted during a `late_arrival` contest: their hold returns, then is written off, and the later
+  decision settles the other passengers' holds and skips that one.
 
 A provider event that arrives later for a cancelled top-up or withdrawal is stored as `ignored` and moves no money.
 With a real provider, cancelling money is a legal question for go-live.
 
 **X6-8 · If the student chooses the smaller version** (no top-up, no withdrawal, no payment disputes page):
 - A contested no-show is still decided, by an admin, on the existing contest page. The money follows the booking's
-  final state: `completed` or `no_show` gives the driver the whole price; `driver_no_show` or `cancelled_by_system`
-  gives it all back. An interrupted trip takes release or refund only. No split.
+  final state: `completed` pays the driver `price_final`, which is `min(locked price, share at the final roster)`, and
+  returns the rest of the hold to the passenger; `no_show` pays the driver 100 % of `price_final`, the rest returned;
+  `driver_no_show` or `cancelled_by_system` returns the whole hold. An interrupted trip takes release or refund only.
+  No split.
+- Each demo member's $20 is seeded as a balanced `topup_credit` journal (`ext_topup_clearing −2000`,
+  `user_available +2000`, `ref_type` `topup` with a fixed seed id, key `sha256('seed_topup' ‖ account id ‖ 1)`), so the
+  ledger still adds up. Maya's seeded balance changes from US$0 (02 §14.4 and the demo script, changed with that
+  build).
 - An uncontested "driver didn't come" still refunds the passenger after the 24 h window (DL-5).
 - A short balance reads "Your balance is too low for this seat." (to the driver: "{{name}}'s balance is too low for
   this seat."), with no Top up link.
