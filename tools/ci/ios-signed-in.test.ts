@@ -179,13 +179,12 @@ describe('the flows on the staging app', () => {
     expect(() => parseArgs([...args, '--variant', 'prod'])).toThrow('--variant');
   });
 
-  // Staging keeps the browser session between runs: iOS asks before it opens the page, and the form may not come.
-  it('sign in on iOS with or without the form, and still require the form on Android', () => {
+  // Staging keeps the browser session on iOS, so iOS asks first; the realm still asks for the password every time.
+  it('answer the iOS question and still require the form on both platforms', () => {
     const flow = read('e2e/maestro/common/sign-in.yaml');
-    expect(flow).toMatch(
-      /platform: Android\n\s+commands:\n\s+- extendedWaitUntil:\n\s+visible: 'Username or email'\n\s+timeout: 60000\n(?!\s+optional)/,
-    );
     expect(flow).toContain("tapOn: 'Continue'");
-    expect(flow).toMatch(/when:\n\s+visible: 'Username or email'\n\s+commands:/);
+    expect(flow).toMatch(
+      /\n- extendedWaitUntil:\n {4}visible: 'Username or email'\n {4}timeout: 60000\n- tapOn: 'Username or email'\n/,
+    );
   });
 });

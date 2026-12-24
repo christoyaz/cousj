@@ -1,5 +1,5 @@
 # The iOS lane's trip page (DS-12; B06): the driver opens one of their own trips from My trips and sees its page. It
-# changes nothing, so both simulators can run it against one demo dataset; find-01 sends a request and cannot.
+# changes nothing, so it can run again on the same demo dataset; find-01 sends a request and cannot.
 # UNVERIFIED: never run on a device. It needs the seeded driver (karim.haddad, the default) with a trip.
 appId: app.cousj.dev
 tags:
