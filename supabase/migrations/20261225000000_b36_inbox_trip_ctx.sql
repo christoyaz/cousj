@@ -3,8 +3,11 @@
 -- every notice goes through, now fills what a trip event's ctx lacks from the trip it names (ctx.trip_id): campus_id,
 -- direction and departure_at on every trip event, and on trip.edited, trip.route_changed and trip.cancelled the
 -- driver's full name, with trip.edited's old_departure_at and new_departure_at from that edit's trip_changes row. A key
--- the emitter wrote is kept. The push text is untouched (generic, and it reads no ctx value here). The function is
--- otherwise 20261217000500_b36_emit_push_key's, unchanged, with the same signature and grants.
+-- the emitter wrote is kept. The push text is untouched (generic, and it reads no ctx value here). The block mute (03
+-- §1.7 rule 3) also changes: it mutes on the actor, so a block between two passengers hid news about the recipient's
+-- own trip. trip.route_changed and request.auto_withdrawn are no longer muted: their ctx names the recipient's own
+-- trip, booking or request and its driver, never the actor. The function is otherwise
+-- 20261217000500_b36_emit_push_key's, unchanged, with the same signature and grants.
 create function private.trip_notice_ctx(p_event_type text, p_ctx jsonb) returns jsonb
 language plpgsql stable set search_path = ''
 as $$
@@ -88,8 +91,9 @@ begin
         detail = json_build_object('field', 'push_key', 'rule', 'recipient')::text, hint = 'errors.invalid_input';
     end if;
   end if;
-  if v_actor is not null and (v_actor = p_recipient_id or exists (
-    select 1 from public.blocks as b where b.blocker_id = p_recipient_id and b.blocked_id = v_actor)) then
+  if v_actor is not null and (v_actor = p_recipient_id
+    or (p_event_type not in ('trip.route_changed', 'request.auto_withdrawn') and exists (
+      select 1 from public.blocks as b where b.blocker_id = p_recipient_id and b.blocked_id = v_actor))) then
     return;
   end if;
 
