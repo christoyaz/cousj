@@ -106,9 +106,14 @@ set local session_replication_role = origin;
 select private.freeze_impact(id, now() - interval '30 hours') from public.trips
 where id::text like 'a2800000-0000-4000-8000-0000000007%';
 select is((select count(*) from public.impact_records), 9::bigint, 'nine passengers ride');
-select is(private.job_close_impact_steps(now()), 0,
+-- The job closes through the day before its run, so on a semester's first day it has no day to close and would answer 0
+-- whoever rode: it then runs at noon of the second day. Any other day this is now().
+create function pg_temp.run_at() returns timestamptz language sql stable as $$
+  select greatest(now(), (private.semester_start((now() at time zone 'Asia/Beirut')::date) + 1 + time '12:00')
+    at time zone 'Asia/Beirut') $$;
+select is(private.job_close_impact_steps(pg_temp.run_at()), 0,
   'no step: without the trips it knows, the two it cancelled among them, the reader would be left with one person''s ride');
-select is(private.impact_community(now()), null, 'so nothing is published');
+select is(private.impact_community(pg_temp.run_at()), null, 'so nothing is published');
 -- Four more people, on trips of their own, make five it knows nothing of.
 create temp table r9 as select * from public.impact_records limit 1;
 do $$
@@ -128,6 +133,6 @@ begin
     set local session_replication_role = origin;
   end loop;
 end $$;
-select is(private.job_close_impact_steps(now()), 1, 'with five passengers it knows nothing of, the step closes');
+select is(private.job_close_impact_steps(pg_temp.run_at()), 1, 'with five passengers it knows nothing of, the step closes');
 select * from finish();
 rollback;

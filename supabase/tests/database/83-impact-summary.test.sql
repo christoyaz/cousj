@@ -92,20 +92,24 @@ set local session_replication_role = origin;
 
 -- 1. The leak, on the real clock and through the real calls: six passengers are published, a seventh rides, then one of the six
 -- deletes its account. The totals must not move: a seventh ride in them would be that one person's.
+-- The job closes through the day before its run, so on a semester's first day it has no day to close: it then runs at noon of
+-- the second day (still the semester that get_impact_summary reads). Any other day this is now().
+create function pg_temp.run_at() returns timestamptz language sql stable as $$
+  select greatest(now(), (private.semester_start(pg_temp.today()) + 1 + time '12:00') at time zone 'Asia/Beirut') $$;
 update public.impact_records set occurred_on = pg_temp.today(), created_at = now() - interval '3 days';
 select pg_temp.more(c, n::int, now() - interval '3 days', pg_temp.today())
 from unnest(array['U-INV', 'U-PIN', 'U-UNR', 'U-CXL', 'U-BLK']) with ordinality as u (c, n);
-select private.job_close_impact_steps(now());
+select private.job_close_impact_steps(pg_temp.run_at());
 select is(pg_temp.community(), 'null'::jsonb, 'flag off: no totals');
 update public.app_settings set value = 'true' where key = 'features.pricing';
-select pg_temp.more('U-PAST', 6, now(), pg_temp.today());
+select pg_temp.more('U-PAST', 6, pg_temp.run_at(), pg_temp.today());
 select is(pg_temp.community() -> 'rides', '6'::jsonb, 'six passengers are in the totals, the seventh''s ride of today is not');
 create temp table seen as select pg_temp.community() as j;
 select pg_temp.delete_member('U-UNR');
 select is((select count(*) from public.bookings where id = 'a3300000-0000-4000-8000-000000000703' and passenger_id is null),
   1::bigint, 'one of the six has deleted its account');
 select is(pg_temp.community(), (select j from seen), 'the totals have not moved: the seventh passenger''s ride does not show');
-select private.job_close_impact_steps(now());
+select private.job_close_impact_steps(pg_temp.run_at());
 select is(pg_temp.community(), (select j from seen), 'nor after the next run of the job');
 
 -- 2. The table holds a semester and a day, nothing else, and nobody reads it.
