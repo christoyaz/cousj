@@ -100,6 +100,53 @@ describe('settings, another admin saves while this one types', () => {
   });
 });
 
+describe('settings, part of an open review is overtaken', () => {
+  it('closes the dialog and says which key, so the rest is not saved unseen', async () => {
+    const state = start();
+    open(state);
+    await screen.findByRole('spinbutton', { name: KEY });
+    typeInto(field(), '7');
+    typeInto(screen.getByRole('spinbutton', { name: 'match.refine_top_n' }), '12');
+    fireEvent.click(review());
+    state.own = 4;
+    state.ownValue = 3;
+    await comeBack();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const told = screen.getByRole('alert');
+    expect(told.textContent).toBe(t('console.settings.conflict', { key: KEY }));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('says nothing about a key typed and then put back', async () => {
+    const state = start();
+    open(state);
+    await screen.findByRole('spinbutton', { name: KEY });
+    typeInto(field(), '7');
+    typeInto(field(), '2');
+    state.own = 4;
+    state.ownValue = 3;
+    await comeBack();
+    expect(field().value).toBe('3');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says nothing about a key this admin saved, when another changes it later', async () => {
+    const state = start();
+    open(state);
+    await screen.findByRole('spinbutton', { name: KEY });
+    typeInto(field(), '5');
+    fireEvent.click(review());
+    giveReason();
+    confirmSave();
+    await pause();
+    state.own += 1;
+    state.ownValue = 9;
+    await comeBack();
+    expect(field().value).toBe('9');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('settings, after a save', () => {
   it('does not ask to save again when the read that follows fails', async () => {
     const state = { ...start(), readsFail: true };
