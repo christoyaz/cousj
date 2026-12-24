@@ -22,8 +22,19 @@ const CAMPUSES: CampusOption[] = [
 ];
 const onNext = jest.fn();
 
-function Screen({ initial, now }: { initial: PublishForm; now: Date }) {
+function Screen({
+  initial,
+  now,
+  onDay,
+}: {
+  initial: PublishForm;
+  now: Date;
+  onDay?: (day: string) => void;
+}) {
   const [form, dispatch] = useReducer(publishFormReducer, initial);
+  useEffect(() => {
+    onDay?.(form.day);
+  }, [form.day, onDay]);
   return (
     <PublishRouteScreen
       form={form}
@@ -146,6 +157,15 @@ describe('a draft left open past midnight in Beirut', () => {
     expect(screen.getByRole('radio', { name: 'Today' })).toBeChecked();
     await act(() => setClock(morning));
     expect(screen.queryAllByRole('radio', { checked: true })).toHaveLength(1);
+  });
+
+  it('keeps the weekday of a weekly draft: the same day next week', async () => {
+    const evening = new Date('2026-12-14T21:50:00Z'); // Mon 14 Dec, 23:50
+    const morning = new Date('2026-12-15T05:00:00Z'); // Tue 15 Dec, 07:00
+    const initial = { ...draft(evening, { direction: 'from_campus' }), repeat: true };
+    let day = initial.day;
+    await renderWithI18n(<Screen initial={initial} now={morning} onDay={(next) => (day = next)} />);
+    expect(day).toBe('2026-12-21'); // Monday, not Tuesday
   });
 
   it('does not refuse 08:30 at 07:00 with "07:30 or later"', async () => {
