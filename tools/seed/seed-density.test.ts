@@ -15,12 +15,10 @@ const upcoming = (t: { departureAt: string; status: string }) =>
 const DAY = 86_400_000;
 
 describe('density: every campus has a driver both ways', () => {
-  it('has an upcoming trip to and from each of the 9 campuses (the series fill CIS and CLS from campus)', () => {
-    // The series' own occurrences come from the weekly job; the one-off trips here must cover the rest.
-    const fromSeries = new Set(['CIS', 'CLS']);
+  it('has an upcoming one-off trip to and from each of the 9 campuses', () => {
+    // The one-off trips alone: the weekly series make none on a holiday (24 Dec to 3 Jan), so they cannot be counted on.
     for (const campus of CAMPUSES) {
       for (const direction of ['to_campus', 'from_campus'] as const) {
-        if (direction === 'from_campus' && fromSeries.has(campus)) continue;
         const n = plan.trips.filter(
           (t) => t.campus === campus && t.direction === direction && upcoming(t),
         ).length;
@@ -55,7 +53,7 @@ describe('density: every campus has a driver both ways', () => {
     }
   });
 
-  it('has the from-campus trips on the line of their own campus and end (inside the trip, not beside it)', () => {
+  it('puts the end of each from-campus trip on its own line, with a seat to offer', () => {
     for (const t of plan.trips.filter((x) => x.direction === 'from_campus')) {
       expect(nearestKm(t.line, [t.start.lon, t.start.lat]), t.key).toBeLessThan(0.05);
       expect(t.seats, t.key).toBeGreaterThanOrEqual(1);
@@ -66,10 +64,10 @@ describe('density: every campus has a driver both ways', () => {
 describe('density: two weeks of past commutes', () => {
   const past = plan.trips.filter((t) => Date.parse(t.departureAt) < WED.getTime());
 
-  it('reaches back 14 days, and no further', () => {
+  it('reaches back 13 days: the oldest past trip is 12.5 to 13.5 days old', () => {
     const oldest = Math.min(...past.map((t) => Date.parse(t.departureAt)));
-    expect(WED.getTime() - oldest).toBeGreaterThan(12 * DAY);
-    expect(WED.getTime() - oldest).toBeLessThan(15 * DAY);
+    expect(WED.getTime() - oldest).toBeGreaterThan(12.5 * DAY);
+    expect(WED.getTime() - oldest).toBeLessThan(13.5 * DAY);
   });
 
   it('has at least 15 past trips, 12 completed, and still the lapsed and the cancelled one', () => {
@@ -79,7 +77,7 @@ describe('density: two weeks of past commutes', () => {
     expect([count('lapsed'), count('cancelled')]).toEqual([1, 1]);
   });
 
-  it('gives each new past trip with a passenger one completed seat, with its chat and its stop', () => {
+  it('gives each new past trip with a passenger one completed seat, with its chat', () => {
     const old = past.filter((t) => Date.parse(t.departureAt) < WED.getTime() - 7 * DAY);
     expect(old.length).toBeGreaterThanOrEqual(5);
     for (const t of old.filter((x) => x.passengers.length > 0)) {
@@ -92,8 +90,9 @@ describe('density: two weeks of past commutes', () => {
     }
   });
 
-  it('leaves Jad without the mark, and keeps a generated driver with no completed drive', () => {
-    expect(plan.members.find((m) => m.username === 'jad.tannous')?.verifiedAt).toBeNull();
+  it('leaves Jad and the find-01 driver without the mark, and keeps generated drivers with no completed drive', () => {
+    for (const name of ['jad.tannous', 'charbel.moussa'])
+      expect(plan.members.find((m) => m.username === name)?.verifiedAt, name).toBeNull();
     const completedDrivers = new Set(
       plan.trips
         .filter((t) => t.status === 'completed' && t.passengers.length > 0)
@@ -102,7 +101,7 @@ describe('density: two weeks of past commutes', () => {
     const unmarked = plan.members.filter(
       (m) =>
         m.username !== 'jad.tannous' &&
-        ['lara.najjar', 'tarek.najjar', 'marc.najjar'].includes(m.username),
+        ['charbel.moussa', 'lara.najjar', 'tarek.najjar', 'marc.najjar'].includes(m.username),
     );
     for (const m of unmarked) expect(completedDrivers.has(m.username), m.username).toBe(false);
   });
