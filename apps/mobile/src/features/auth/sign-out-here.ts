@@ -92,10 +92,6 @@ export async function signOutOnThisPhone(
   // The push token goes while the session still holds it (B25): best effort under 3 s.
   await clean(() => ports.unregisterPush(), STEP_WAIT_MS);
   const token = await liveAccessToken(ports.store, ports.storageKey, now());
-  // Read while the rest still runs, so the page follows the sign-out at once.
-  const providerPage = Promise.resolve()
-    .then(() => ports.prepareProviderSignOut())
-    .catch(() => null);
   // Twice at most: a refresh that was already writing when the first removal ran can put its session back.
   for (let pass = 0; pass < 2; pass += 1) {
     try {
@@ -111,7 +107,11 @@ export async function signOutOnThisPhone(
       .then(() => ports.revoke(token))
       .catch(() => undefined);
   }
-  const openProviderPage = await providerPage;
+  // Only now: the read goes through supabase-js, which asks auth-js for the session first. With one still stored
+  // and run out, that refreshes it, and a refresh racing the removal can store a session again.
+  const openProviderPage = await Promise.resolve()
+    .then(() => ports.prepareProviderSignOut())
+    .catch(() => null);
   await openProviderPage?.().catch(() => undefined);
 }
 

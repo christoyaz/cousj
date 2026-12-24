@@ -109,7 +109,12 @@ async function setup(options: { expired: boolean; online: boolean; hangLogout?: 
 
 describe('signOutOnThisPhone', () => {
   it('asks about the provider only once nothing is stored, so that read cannot refresh the session back', async () => {
-    const { store, events, ports, client, order } = await setup({ expired: true, online: true });
+    const { store, events, ports, client, order } = await setup({ expired: false, online: true });
+    // Run out only after the listener's own first read, so any refresh below is the sign-out's.
+    await client.auth.getSession();
+    for (const [key, value] of Object.entries(storedSession(nowSeconds() - 600)))
+      store.map.set(key, value);
+    order.length = 0;
     const seen: unknown[] = [];
     await signOutOnThisPhone({
       ...ports,
