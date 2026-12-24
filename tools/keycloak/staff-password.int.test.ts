@@ -26,8 +26,14 @@ const image = (): string => {
   return pinned;
 };
 
-/** Sends the committed script into the container, as demo-reset.sh does: the text as an argument, the value on stdin. */
+const SCRIPT_IN_CONTAINER = '/tmp/set-staff-password.sh';
+
+/** Writes the committed script into the container and runs it there, as demo-reset.sh does: the value on stdin. */
 function staffPassword(mode: string, input: string, env: string[] = []) {
+  execFileSync('docker', ['exec', '-i', NAME, 'tee', SCRIPT_IN_CONTAINER], {
+    input: read('infra/keycloak/set-staff-password.sh'),
+    stdio: ['pipe', 'ignore', 'inherit'],
+  });
   const result = spawnSync(
     'docker',
     [
@@ -38,9 +44,7 @@ function staffPassword(mode: string, input: string, env: string[] = []) {
       'timeout',
       '120',
       'bash',
-      '-c',
-      read('infra/keycloak/set-staff-password.sh'),
-      'staff-password',
+      SCRIPT_IN_CONTAINER,
       mode,
     ],
     { encoding: 'utf8', input, timeout: 150_000 },

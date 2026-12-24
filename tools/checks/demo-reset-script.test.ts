@@ -50,6 +50,8 @@ const DOCKER = [
   '  cat > "$STUB_STORAGE_INPUT"',
   '  exit "${STUB_STORAGE_STATUS:-0}"',
   'fi',
+  // First the script is written into the Keycloak container (tee), then run there with `set` or `check`.
+  'if [[ "$1" == compose && " $* " == *" exec -T keycloak tee "* ]]; then cat >/dev/null; exit 0; fi',
   'if [[ "$1" == compose && " $* " == *" exec -T keycloak "* ]]; then',
   '  cat > "$STUB_KEYCLOAK_INPUT"',
   '  echo "docker KEYCLOAK-DONE ${*: -1}" >> "$STUB_LOG"',
@@ -377,7 +379,7 @@ describe('demo-reset.sh builds the SQL in a locked-down container and sends it a
     const exec = h
       .calls()
       .split('\n')
-      .find((line) => line.includes(' exec '));
+      .find((line) => line.includes(' exec -T db '));
     expect(exec).toContain(
       'exec -T db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres',
     );
