@@ -13,9 +13,7 @@ const CONSOLE_SPECS: Record<string, string> = {
   'DS-10': 'apps/console/e2e/contests.spec.ts',
 };
 
-export const KNOWN_MISSING: Record<string, string> = {
-  'DS-12 app': 'no flow is tagged for the iPhone scene',
-};
+export const KNOWN_MISSING: Record<string, string> = {};
 
 export interface Inputs {
   script: string;

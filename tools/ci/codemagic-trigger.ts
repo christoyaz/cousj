@@ -5,8 +5,19 @@
 // printed; every error names a variable, never its value.
 // Usage: CODEMAGIC_API_TOKEN=… CODEMAGIC_APP_ID=… BRANCH=… SUITE=… node tools/ci/codemagic-trigger.ts
 import { appendFileSync } from 'node:fs';
+import { RUNS } from './ios-sim-run.ts';
 
 export const WORKFLOW_ID = 'ios-sim-lane';
+/**
+ * The signed-in suites have their own workflow (the staging app, signed ad hoc). A `ios-ds12`
+ * name that is no run is refused: built as the About run it could never sign in, and costs the minutes.
+ */
+export const workflowFor = (suite: string): string => {
+  if (suite === 'ios-signed-in' || suite in RUNS) return 'ios-sim-signed-in';
+  if (suite.startsWith('ios-ds12'))
+    throw new Error(`no run named ${suite}: the runs are ${Object.keys(RUNS).join(', ')}`);
+  return WORKFLOW_ID;
+};
 const API = 'https://api.codemagic.io/builds';
 
 const fail = (message: string): never => {
@@ -46,7 +57,7 @@ export function buildRequest(input: TriggerInput): {
       headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
       body: JSON.stringify({
         appId,
-        workflowId: WORKFLOW_ID,
+        workflowId: workflowFor(suite),
         branch,
         environment: { variables: { SUITE: suite } },
       }),
@@ -77,7 +88,7 @@ export const buildPage = (appId: string, id: string): string =>
   `https://codemagic.io/app/${appId}/build/${id}`;
 
 export const summary = (branch: string, suite: string, page: string): string =>
-  `### iOS simulator lane\n\nCodemagic workflow \`${WORKFLOW_ID}\`, branch \`${branch}\`, suite \`${suite}\`: ${page}\n`;
+  `### iOS simulator lane\n\nCodemagic workflow \`${workflowFor(suite)}\`, branch \`${branch}\`, suite \`${suite}\`: ${page}\n`;
 
 /* v8 ignore next -- @preserve */
 async function main(): Promise<void> {

@@ -11,6 +11,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
   existsSync,
+  cpSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -20,6 +21,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse, parseAllDocuments } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
+import { psql } from '../security/db.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
 import { CRASHED } from './maestro-crash.ts';
 import { TEST_MAP_URL } from './test-map.ts';
@@ -35,26 +37,78 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
   // Its second persona signs in on the same browser (its header).
   if (file === 'arrival/contest-no-show.yaml') return { CLEAR_CHROME: 'yes' };
-  if (file !== 'find/search-request.yaml') return {};
+  if (['requests/declined.yaml', 'requests/withdrawn.yaml', 'requests/expired.yaml'].includes(file))
+    return { CLEAR_CHROME: 'yes' };
+  const campuses = file === 'find/campus-separation.yaml';
+  if (file !== 'find/search-request.yaml' && !campuses) return {};
   // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
   // today in Beirut that is not a Monday (02 §14.2). Maya holds a seat on it, so Rana searches: no seat, and a recent
-  // pin on Karim's way, which is where the pin picker opens.
+  // pin on Karim's way, which is where the pin picker opens. The campus flow also searches the day of his T2 (to
+  // CSM), the next such day.
   const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
-  const then = new Date(`${today}T12:00:00Z`);
-  then.setUTCDate(then.getUTCDate() + 1);
-  const skipped = then.getUTCDay() === 1;
-  if (skipped) then.setUTCDate(then.getUTCDate() + 1);
-  // The app names tomorrow "Tomorrow", and writes a later day as lib/time's formatDate does, with the device's own
-  // punctuation, so the comma is optional (Maestro reads a regex).
-  const day = new Intl.DateTimeFormat('en-GB', {
+  const first = notMondayAfter(new Date(`${today}T12:00:00Z`));
+  const env = {
+    PERSONA_USERNAME: 'rana.nassar',
+    SEARCH_DAY: first.tomorrow ? 'Tomorrow' : dayChip(first.date),
+  };
+  // It signs in once for each search, on the same browser.
+  return campuses
+    ? { ...env, SECOND_DAY: dayChip(notMondayAfter(first.date).date), CLEAR_CHROME: 'yes' }
+    : env;
+}
+
+/** The next day that is not a Monday, and whether it is the very next one. */
+function notMondayAfter(day: Date): { date: Date; tomorrow: boolean } {
+  const date = new Date(day);
+  date.setUTCDate(date.getUTCDate() + 1);
+  const skipped = date.getUTCDay() === 1;
+  if (skipped) date.setUTCDate(date.getUTCDate() + 1);
+  return { date, tomorrow: !skipped };
+}
+
+/**
+ * A later day's chip, as lib/time's formatDate writes it, with the device's own punctuation, so the comma is optional
+ * (Maestro reads a regex). The app names the first day after today "Tomorrow" instead.
+ */
+function dayChip(date: Date): string {
+  return new Intl.DateTimeFormat('en-GB', {
     timeZone: 'UTC',
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-  }).format(then);
-  const written = day.replace(/^(\w+),? /, '$1,? ');
-  return { PERSONA_USERNAME: 'rana.nassar', SEARCH_DAY: skipped ? written : 'Tomorrow' };
+  })
+    .format(date)
+    .replace(/^(\w+),? /, '$1,? ');
 }
+
+/**
+ * SQL run on the local database after the reset and before the flow (its header says why); only with --reset.
+ * No flow can wait out a request's life (03 RQ-5), so the trip tick's expiry job runs with a later p_now.
+ */
+export function flowSql(file: string): string | undefined {
+  return file === 'requests/expired.yaml'
+    ? "select private.job_expire_requests(now() + interval '3 days');\n"
+    : undefined;
+}
+
+/** How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each. */
+export function flowTimeoutMs(file: string): number {
+  return file === 'find/campus-separation.yaml' ? 900_000 : 600_000;
+}
+
+/**
+ * The reset before each flow. The flows start today's trip and arrive within minutes of the reset, so it leaves 220 s
+ * after it here; the demo's own reset leaves it later (tools/seed, demo.json).
+ */
+export const RESET_ARGS = [
+  'tools/dev/lan-env.ts',
+  process.execPath,
+  'tools/seed/demo-reset.ts',
+  '--target',
+  'local',
+  '--today-in',
+  '220',
+];
 
 /** The local stack's database pointed at the test map (test-map.ts); a reset empties the URLs again. */
 export const MAP_SETTING_ARGS = [
@@ -227,6 +281,14 @@ export function partFlows(flows: readonly Flow[], part: Part): Flow[] {
     .filter((_, i) => i % part.of === part.number - 1);
 }
 
+/** Where a passing flow's video is kept for the demo, one folder per scene it is tagged with (B111). */
+export function sceneVideos(flow: Flow, attempt: string): string[] {
+  return flow.tags.flatMap((tag) => {
+    const scene = /^scene:(DS-[A-Za-z0-9-]+)$/.exec(tag)?.[1];
+    return scene === undefined ? [] : [`scenes/${scene}/${attempt}`];
+  });
+}
+
 export function runSuite(input: {
   flows: readonly Flow[];
   suite: string;
@@ -316,14 +378,20 @@ async function main(): Promise<void> {
     // Through lan-env, as dev:up starts the stack: the reset restarts services that read the issuer.
     if (
       options.reset &&
-      spawnSync(
-        process.execPath,
-        ['tools/dev/lan-env.ts', process.execPath, 'tools/seed/demo-reset.ts', '--target', 'local'],
-        { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 },
-      ).status !== 0
+      spawnSync(process.execPath, RESET_ARGS, { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 })
+        .status !== 0
     ) {
       console.error(`maestro-run: the demo reset before ${name} failed`);
       return false;
+    }
+    const sql = flowSql(file);
+    if (options.reset && sql !== undefined) {
+      try {
+        psql(sql);
+      } catch {
+        console.error(`maestro-run: the SQL step before ${name} failed`);
+        return false;
+      }
     }
     if (
       wantsMap(flows.find((f) => f.file === file) ?? { file, tags: [] }, options.map) &&
@@ -370,7 +438,7 @@ async function main(): Promise<void> {
         cwd: join(out, 'screenshots'),
         env: maestroEnv(process.env),
         stdio: 'inherit',
-        timeout: 600_000,
+        timeout: flowTimeoutMs(file),
       },
     );
     if (large) fontScale('1.0');
@@ -380,8 +448,19 @@ async function main(): Promise<void> {
         'shell',
         `touch ${remote}/stop; pkill -INT screenrecord; while pgrep screenrecord >/dev/null; do sleep 1; done`,
       ]);
-      if (!adb(['pull', remote, join(out, 'video', name)]))
-        console.error(`maestro-run: no video of ${name}`);
+      const video = join(out, 'video', name);
+      if (!adb(['pull', remote, video])) console.error(`maestro-run: no video of ${name}`);
+      else if (result.status === 0 && readdirSync(video).some((f) => f.endsWith('.mp4')))
+        for (const kept of sceneVideos(
+          flows.find((f) => f.file === file) ?? { file, tags: [] },
+          name,
+        ))
+          try {
+            cpSync(video, join(out, kept), { recursive: true });
+          } catch (error) {
+            // A clip is a spare: a full disk must not stop the flows still to run.
+            console.error(`maestro-run: the scene video of ${name} was not kept: ${String(error)}`);
+          }
     }
     if (result.status !== CRASHED) return result.status === 0;
     crashes.push(`CRASHED the app in ${file} (crash/${name}.txt)`);

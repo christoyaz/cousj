@@ -7,10 +7,10 @@
 // It needs macOS and Xcode; the logic is tested with a fake simctl (ios-sim-run.test.ts).
 // Usage: node tools/ci/ios-sim-run.ts --check-xcode 26.6
 //        node tools/ci/ios-sim-run.ts --app <.app or its folder> --suite <tag> [--devices "iPhone 17,small"]
-//          [--record] [--junit out/junit.xml] [--runtime 26.5]
+//          [--record] [--junit out/junit.xml] [--runtime 26.5] [--variant staging]
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
@@ -38,6 +38,8 @@ export type Options =
       junit: string;
       runtime: string;
       out: string;
+      /** `staging`: the flows are run against the staging app. */
+      variant?: 'staging';
     };
 
 type RunOptions = Extract<Options, { mode: 'run' }>;
@@ -54,7 +56,15 @@ export function parseArgs(argv: string[]): Options {
     if (arg === '--record') {
       record = true;
     } else if (
-      ['--check-xcode', '--app', '--suite', '--devices', '--junit', '--runtime'].includes(arg)
+      [
+        '--check-xcode',
+        '--app',
+        '--suite',
+        '--devices',
+        '--junit',
+        '--runtime',
+        '--variant',
+      ].includes(arg)
     ) {
       values.set(arg, argv[index + 1]);
       index += 1;
@@ -80,7 +90,19 @@ export function parseArgs(argv: string[]): Options {
   if (!/^\d+(?:\.\d+)?$/.test(runtime)) fail('the runtime must be x or x.y');
   const junit = values.get('--junit') ?? 'out/junit.xml';
   if (!junit.endsWith('.xml')) fail('--junit must end in .xml');
-  return { mode: 'run', app, suite, devices, record, junit, runtime, out: 'out/ios' };
+  const variant = values.has('--variant') ? (values.get('--variant') ?? '') : undefined;
+  if (variant !== undefined && variant !== 'staging') fail('--variant takes staging only');
+  return {
+    mode: 'run',
+    app,
+    suite,
+    devices,
+    record,
+    junit,
+    runtime,
+    out: 'out/ios',
+    ...(variant === 'staging' ? { variant } : {}),
+  };
 }
 
 /** null when `xcodebuild -version` names the asked Xcode (or one of its patch releases). */
@@ -214,12 +236,126 @@ export function shortSha(value: string | undefined): string {
   return (value ?? '').trim().toLowerCase().slice(0, 7);
 }
 
-export function maestroArgs(udid: string, suite: string, junit: string, sha: string): string[] {
+/** A flow as the staging app takes it (01 §7.3): its identifier and its scheme. The files stay as they are. */
+export const forStaging = (flow: string): string =>
+  flow
+    .replaceAll('app.cousj.dev', 'app.cousj.staging')
+    .replaceAll('cousj-dev://', 'cousj-staging://');
+
+/** e2e/maestro, or, for the staging app, a copy of it under `out` written for that app. */
+function flowsDir(variant: 'staging' | undefined, out: string): string {
+  const source = join(repoRoot, 'e2e/maestro');
+  if (variant === undefined) return source;
+  const target = join(out, 'maestro-staging');
+  cpSync(source, target, { recursive: true });
+  for (const file of readdirSync(target, { recursive: true, encoding: 'utf8' })) {
+    if (!file.endsWith('.yaml')) continue;
+    const path = join(target, file);
+    writeFileSync(path, forStaging(readFileSync(path, 'utf8')));
+  }
+  return target;
+}
+
+/** One flow of a run, with what it is told (maestro's -e). */
+export interface Step {
+  flow: string;
+  env?: Record<string, string>;
+}
+/** One simulator's share of a run: its device, a text size when not the device's own, and its flows in order. */
+export interface Pass {
+  /** Tells this simulator's files apart from another's of the same device. */
+  name?: string;
+  device: string;
+  contentSize?: string;
+  steps: Step[];
+}
+
+const passenger = { PERSONA_USERNAME: 'maya.khoury' };
+
+/** A flow's values on a simulator: at the largest text size the flows are told the text is large. */
+export const textEnv = (
+  contentSize: string | undefined,
+  env: Record<string, string> | undefined,
+): Record<string, string> | undefined =>
+  contentSize === LARGEST_TEXT ? { ...env, LARGE_TEXT: 'yes' } : env;
+
+/**
+ * The rest of the DS-12 set, one flow at a time so that each has its persona. Two runs, so that each build stays
+ * under the lane's 60 minutes. The order matters in the first: the arrival needs the seed's trip of today, and the
+ * search looks for the trip published just before it, from the campus at the time the wheels show.
+ */
+export const RUNS: Record<string, Pass[]> = {
+  // A simulator for each persona: staging keeps the browser session, and Keycloak refuses a second persona in it.
+  'ios-ds12-actions': [
+    {
+      name: 'driver',
+      device: 'iPhone 17',
+      steps: [{ flow: 'arrival/arrived-wrap-up.yaml' }, { flow: 'publish/ios-from-campus.yaml' }],
+    },
+    {
+      name: 'passenger',
+      device: 'iPhone 17',
+      steps: [
+        { flow: 'arrival/arrived-wrap-up.yaml', env: { ...passenger, ARR_SIDE: 'passenger' } },
+        { flow: 'find/ios-from-campus.yaml', env: passenger },
+        { flow: 'chat/quick-reply.yaml', env: passenger },
+      ],
+    },
+  ],
+  'ios-ds12-sizes': [
+    {
+      // About twice the default size: the design's 200 %.
+      device: 'iPhone 17',
+      contentSize: 'accessibility-large',
+      steps: [{ flow: 'a11y/font-scale-2.yaml', env: { LARGE_TEXT: 'yes' } }],
+    },
+    { device: 'iPhone 17', steps: [{ flow: 'pins/no-permission-no-drag.yaml' }] },
+    {
+      device: 'small',
+      steps: [
+        { flow: 'auth/sign-in.yaml' },
+        { flow: 'home/where-to-campus.yaml' },
+        { flow: 'pins/no-permission-no-drag.yaml' },
+      ],
+    },
+  ],
+};
+
+/** One flow on one simulator: no tag filter, its own report, its own values. */
+export function stepArgs(
+  udid: string,
+  flows: string,
+  step: Step,
+  junit: string,
+  sha: string,
+): string[] {
   return [
     '--device',
     udid,
     'test',
-    join(repoRoot, 'e2e/maestro'),
+    join(flows, step.flow),
+    '--format',
+    'junit',
+    '--output',
+    junit,
+    '-e',
+    `COMMIT=${sha}`,
+    ...Object.entries(step.env ?? {}).flatMap(([name, value]) => ['-e', `${name}=${value}`]),
+  ];
+}
+
+export function maestroArgs(
+  udid: string,
+  suite: string,
+  junit: string,
+  sha: string,
+  flows: string = join(repoRoot, 'e2e/maestro'),
+): string[] {
+  return [
+    '--device',
+    udid,
+    'test',
+    flows,
     '--include-tags',
     suite,
     '--format',
@@ -281,6 +417,8 @@ export interface Deps {
   log(line: string): void;
   /** The Maestro binary; `maestro` on the PATH when not given. */
   maestro?: string;
+  /** The flows' folder; e2e/maestro when not given. */
+  flows?: string;
 }
 
 interface DeviceResult {
@@ -296,7 +434,7 @@ interface DeviceResult {
 }
 
 async function runDevice(
-  plan: DevicePlan,
+  plan: DevicePlan & { steps?: Step[] },
   context: { options: RunOptions; runtime: Runtime; app: string; sha: string },
   deps: Deps,
 ): Promise<DeviceResult> {
@@ -325,11 +463,30 @@ async function runDevice(
     simctl(['install', udid, app]);
     const recording = options.record ? deps.record(udid, files.video) : undefined;
     try {
-      const maestro = deps.run(
-        deps.maestro ?? 'maestro',
-        maestroArgs(udid, options.suite, files.junit, sha),
-      );
-      result.maestro = maestro.status === 0 ? 'passed' : 'failed';
+      const flows = deps.flows ?? join(repoRoot, 'e2e/maestro');
+      // The staging runs' screenshots: Maestro 2.11 writes them in its debug folder, one per flow here.
+      const debug = (args: string[], name: string): string[] =>
+        options.variant === undefined
+          ? args
+          : [
+              ...args,
+              '--debug-output',
+              `${options.out}/debug/${slug(plan.label)}-${name}`,
+              '--flatten-debug-output',
+            ];
+      const calls =
+        plan.steps === undefined
+          ? [debug(maestroArgs(udid, options.suite, files.junit, sha, flows), 'suite')]
+          : plan.steps.map((step, index) => {
+              const name = `${String(index + 1)}-${slug(step.flow)}`;
+              const junit = files.junit.replace(/\.xml$/, `-${name}.xml`);
+              const env = textEnv(plan.contentSize, step.env);
+              const told = env === undefined ? step : { ...step, env };
+              return debug(stepArgs(udid, flows, told, junit, sha), name);
+            });
+      // Every flow runs, whatever the one before it did.
+      const failed = calls.filter((args) => deps.run(deps.maestro ?? 'maestro', args).status !== 0);
+      result.maestro = failed.length === 0 ? 'passed' : 'failed';
       result.junit = files.junit;
       simctl(['io', udid, 'screenshot', files.screenshot]);
       result.screenshot = files.screenshot;
@@ -348,7 +505,7 @@ async function runDevice(
 export async function runLane(options: RunOptions, sha: string, deps: Deps): Promise<number> {
   const notes: string[] = [];
   let runtime: Runtime;
-  let plans: DevicePlan[];
+  let plans: (DevicePlan & { steps?: Step[] })[];
   let app: string;
   try {
     app = findApp(options.app, deps.list);
@@ -361,7 +518,20 @@ export async function runLane(options: RunOptions, sha: string, deps: Deps): Pro
     const picked = pickRuntime(listed.stdout, options.runtime);
     runtime = picked.runtime;
     if (picked.note !== undefined) notes.push(picked.note);
-    plans = planDevices(options.devices, runtime);
+    const passes = RUNS[options.suite];
+    plans =
+      passes === undefined
+        ? planDevices(options.devices, runtime)
+        : passes.flatMap((pass) =>
+            planDevices([pass.device], runtime).map((plan) => ({
+              ...plan,
+              steps: pass.steps,
+              ...(pass.name === undefined ? {} : { label: `${plan.label} ${pass.name}` }),
+              ...(pass.contentSize === undefined
+                ? {}
+                : { contentSize: pass.contentSize, label: `${plan.label} large text` }),
+            })),
+          );
     for (const plan of plans) if (plan.note !== undefined) notes.push(plan.note);
   } catch (error) {
     deps.log((error as Error).message);
@@ -430,6 +600,7 @@ async function main(): Promise<void> {
   const env = maestroEnv(process.env);
   const deps: Deps = {
     maestro: bin,
+    flows: flowsDir(options.variant, options.out),
     run(command, args) {
       const result = spawnSync(command, args, {
         encoding: 'utf8',
