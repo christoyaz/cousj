@@ -1055,7 +1055,7 @@ entries:
     purpose: the admin who wrote it
     sensitivity: X
     source: system
-    visible_to: [members (published rows), admins]
+    visible_to: [admins]
     legal_basis: membership
     retention: indefinite; set null when the account goes
     retention_job: 'svc.delete_account (the cascade from auth.users through profiles, Core)'

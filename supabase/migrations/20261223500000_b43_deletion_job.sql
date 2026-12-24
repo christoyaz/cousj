@@ -1,6 +1,6 @@
 -- B43 part 6 (design 03 §3.18 as decided 23 Dec 2026, §6): the hourly job that completes the account deletions that are ready.
 -- private.job_complete_deletions(p_now) takes the members who asked to delete (deletion_requested_at), oldest request first, at most
--- 200 a run, and completes each one that private.deletion_ready says can go (nothing running, no seat in a contest, no mark open, and
+-- 200 a run, and completes each one past its seventh day (private.deletion_earliest_at) that private.deletion_ready says can go (nothing running, no seat in a contest, no mark open, and
 -- before the tenth day no open dispute) with svc.delete_account, which also removes the sign-in account in the same transaction.
 -- Each member is completed in its own block, so one failure never stops the others or rolls back a member already done. A member
 -- who is already gone (a second run, a retry) is not a failure. One private.job_runs row per run: the count completed, and an
@@ -9,6 +9,14 @@
 -- so someone looks. It also removes the one-way codes a deletion kept for a suspension (parts 5b, 5c) once their end has passed and no
 -- report is still open for them (a code that still waits for a report loses only its date and goes when the report closes); a failure
 -- there is `codes_failed: <sqlstate>`. 03 §6 lists the job.
+
+-- The earliest moment a requested deletion may complete: the request plus seven days (168 hours), one named value (decided by the PC
+-- manager on the student's delegation, 24 Dec 2026). The latest stays private.deletion_due_at (ten days). Until then the member is
+-- signed out and nothing new can start, as since the request; the delay is deliberate. The one value to change if the wait changes.
+create function private.deletion_earliest_at(p_requested timestamptz) returns timestamptz
+language sql immutable set search_path = ''
+as $$ select p_requested + pg_catalog.make_interval(hours => 168) $$;
+revoke all on function private.deletion_earliest_at(timestamptz) from public, anon, authenticated, service_role;
 
 create function private.job_complete_deletions(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
@@ -27,7 +35,7 @@ begin
   returning id into v_run;
   for v_uid in
     select pp.user_id from public.profile_private as pp
-    where pp.deletion_requested_at is not null
+    where pp.deletion_requested_at is not null and private.deletion_earliest_at(pp.deletion_requested_at) <= p_now
     order by pp.deletion_requested_at, pp.user_id limit 200
   loop
     begin

@@ -82,6 +82,8 @@ export interface SignInDeps {
   redirectTo: string;
   /** True in the e2e build only, so each run starts with no browser session (05 §6.1 step 4, PLAN F3). */
   ephemeral: boolean;
+  /** The browser came back with an answer: the page shows "Signing you in…" while it is read (S0-73). */
+  onReturned?: () => void;
 }
 
 const failed = (code: AppError['code']): SignInResult => ({ kind: 'failed', error: { code } });
@@ -117,6 +119,7 @@ export async function signIn(deps: SignInDeps): Promise<SignInResult> {
   }
   // cancel, dismiss, and a browser that is busy or did not come back: the member is back on M02.
   if (answer.type !== 'success') return failed('auth.cancelled');
+  deps.onReturned?.();
   return completeCallback(deps.auth, answer.url);
 }
 

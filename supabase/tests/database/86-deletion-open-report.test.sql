@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(51);
+select plan(53);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -251,6 +251,11 @@ select pg_temp.uid('U-DRV'), 'moderator'::public.staff_role, pg_temp.uid('ADM'),
 do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
 select is((select r.status::text from public.reports as r where r.id = 'a3900000-0000-4000-8000-000000000001'), 'escalated', 'their open report is escalated at the deletion');
 select is(pg_temp.dismiss('a3900000-0000-4000-8000-000000000001') ->> 'state', 'PT403', 'a moderator cannot dismiss it');
+-- As an escalation by hand (admin_escalate_report) does: every admin who is no party is told once; the reporter is a party and is not.
+select is((select count(*) from public.notifications as n where n.user_id = pg_temp.uid('ADM') and n.type = 'staff.report_escalated'
+    and n.ctx ->> 'report_id' = 'a3900000-0000-4000-8000-000000000001'), 1::bigint, 'an admin is told that the report was escalated');
+select is((select count(*) from public.notifications as n where n.user_id = pg_temp.uid('U-ACC') and n.type = 'staff.report_escalated'), 0::bigint,
+  'the reporter is not');
 rollback to savepoint c14;
 
 select is((select p.prosecdef from pg_proc as p where p.oid = 'private.release_report_code()'::regprocedure), true, 'the release trigger function is a definer');

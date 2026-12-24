@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(20);
+select plan(23);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -53,19 +53,23 @@ select pg_temp.flip($q$ update public.trips set status = 'in_progress', started_
 select pg_temp.result_as('U-INV', 'select public.request_account_deletion()');
 select pg_temp.result_as('U-DRV', 'select public.request_account_deletion()');
 -- The fixtures' own member who asked 11 days ago and has nothing left (b4300000-...-de) is ready too.
-select is(private.job_complete_deletions(now()), 2, 'the first run completes the two members who are ready');
-select is(pg_temp.last_run(), '2|-|true', 'and says so in one row, with no error');
+select is(private.job_complete_deletions(now()), 1, 'the first run completes only the member who asked 11 days ago: the two who asked just now wait');
+select is(pg_temp.alive('U-INV') + pg_temp.alive('U-DRV'), 2::bigint, 'nothing completes before the seventh day');
+select is(private.job_complete_deletions(now() + interval '6 days 23 hours'), 0, 'not even an hour before the seventh day');
+select is(private.job_complete_deletions(now() + interval '7 days'), 1, 'on the seventh day the member with a pin is completed');
+select is(pg_temp.last_run(), '1|-|true', 'and the run says so in one row, with no error');
 select is(pg_temp.alive('U-INV'), 0::bigint, 'the member with a pin is gone');
 select is(pg_temp.alive('U-DRV') + pg_temp.alive('U-ACC'), 2::bigint, 'the driver (a trip in progress) and the member who never asked stay');
-select is(private.job_complete_deletions(now()), 0, 'a second run finds nothing to do');
+select is(private.job_complete_deletions(now() + interval '7 days'), 0, 'a second run finds nothing to do');
 
--- 3. Days later the trip is over (the jobs ended it) and the tenth day has passed: the driver goes, the dispute stays.
+-- 3. Days later the trip is over (the jobs ended it) and the tenth day has passed: the driver goes, the dispute stays (never later than
+-- the tenth day, the other end of the wait: the seventh-day minimum above, this one the latest).
 select pg_temp.flip($q$ update public.trips set status = 'completed', started_at = now(), arrived_at = now(), completed_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
 select is(private.job_complete_deletions(now() + interval '11 days'), 1, 'on the tenth day the driver is completed, whatever is open');
 select is(pg_temp.alive('U-DRV'), 0::bigint, 'and gone');
 
 -- 4. One that fails does not stop the others; the run names the failure by state only.
-select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '1 day'
+select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '8 days'
   where user_id in (select user_id from tests.personas where code in ('U-NEW', 'U-PAST')) $q$);
 create function public.fail_for_new() returns trigger language plpgsql as $$
 begin

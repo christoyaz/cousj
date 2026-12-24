@@ -11,14 +11,19 @@ on the local stack only. The M61 screen and the web delete-account page come in 
 
 The same job removes the one-way codes a deletion kept (parts 5b, 5c): a `kept` code whose end has passed and that waits for no report
 is deleted; one that still waits for an open report only loses its date and goes when the report closes; a ban's code is never touched.
-A failure there is named `codes_failed: <sqlstate>` in the run's row. Migration renumbered to the date 20261223 followed by 100000 (a
+A failure there is named `codes_failed: <sqlstate>` in the run's row. Migration numbered with the date 20261223 followed by 500000 (a
 draft until landing). Red output: `/mnt/project-files/lanes/B43-deletion/part-5b/red-job-codes.txt`.
+
+Waiting time (24 Dec): a request never completes before the seventh day and always completes by the tenth. `private.deletion_earliest_at`
+(request plus 168 hours) is the one named value; the job takes only members past it, and `private.deletion_due_at` stays the latest.
+The member is signed out at once and nothing new can start, as since the request; the scheduled page names the date. Test 85 covers
+both ends (nothing an hour before the seventh day, completed on it, completed by the tenth), red first in `red-min-wait.txt`.
 
 ## CHANGELOG
 
 ### Added
 
-- B43: an hourly job completes the ready account deletions (profile and sign-in account), with one failure never stopping the others.
+- B43: an hourly job completes the ready account deletions (profile and sign-in account), with one failure never stopping the others, never before the seventh day after the request and always by the tenth.
 
 ## AI-USAGE
 
@@ -28,6 +33,7 @@ draft until landing). Red output: `/mnt/project-files/lanes/B43-deletion/part-5b
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                    | Recorded in full |
-| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Wed 23 Dec 2026 | B43 | Decided by Claude (technical; part 6): the deletions are completed by an hourly SQL job, not a nightly one, so a member who is ready (nothing running or in dispute) goes within the hour and one who must wait goes within the hour after the tenth day; an overdue member is reported in `job_runs`, never silently kept. | 03 §6            |
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Wed 23 Dec 2026 | B43 | Decided by Claude (technical; part 6): the deletions are completed by an hourly SQL job, not a nightly one, so a member who is ready (nothing running or in dispute) goes within the hour and one who must wait goes within the hour after the tenth day; an overdue member is reported in `job_runs`, never silently kept.                                                                                                                                  | 03 §6            |
+| Thu 24 Dec 2026 | B43 | Decided by the PC manager on the student's delegation of 24 Dec (the student has not read it yet): a requested deletion never completes before the seventh day and always completes by the tenth; the member is signed out at once, nothing new can start, and the scheduled page names the date; the published privacy notice keeps its meaning (within 10 days of the request). The earliest moment is the one named value `private.deletion_earliest_at`. | 03 §3.18         |
