@@ -147,6 +147,53 @@ describe('settings, part of an open review is overtaken', () => {
   });
 });
 
+describe('settings, what is typed stays as typed', () => {
+  it('keeps the text while it passes through the saved value', async () => {
+    const { client } = fakeClient((call) =>
+      call.name === 'admin_whoami'
+        ? ok(staffWhoami(['admin']))
+        : ok([{ ...setting(KEY, 2, 1), value_schema: { type: 'array' }, value: ['mon'] }]),
+    );
+    renderPage(client, [{ path: '/rules', element: <RulesPage /> }], '/rules');
+    const box = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: KEY });
+    const saved = box.value;
+    typeInto(box, `${saved}\n`);
+    expect(box.value).toBe(`${saved}\n`);
+  });
+
+  it('leaves the focus where it is when another key is overtaken', async () => {
+    const state = start();
+    open(state);
+    await screen.findByRole('spinbutton', { name: KEY });
+    typeInto(field(), '7');
+    const other = screen.getByRole('spinbutton', { name: 'match.refine_top_n' });
+    other.focus();
+    state.own = 4;
+    state.ownValue = 3;
+    await comeBack();
+    await pause();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(document.activeElement).toBe(other);
+  });
+
+  it('drops the line about an overtaken key once something is saved', async () => {
+    const state = start();
+    open(state);
+    await screen.findByRole('spinbutton', { name: KEY });
+    typeInto(field(), '7');
+    state.own = 4;
+    state.ownValue = 3;
+    await comeBack();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    typeInto(screen.getByRole('spinbutton', { name: 'match.refine_top_n' }), '12');
+    fireEvent.click(review());
+    giveReason();
+    confirmSave();
+    await screen.findByText(t('console.settings.saved'));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('settings, after a save', () => {
   it('does not ask to save again when the read that follows fails', async () => {
     const state = { ...start(), readsFail: true };
