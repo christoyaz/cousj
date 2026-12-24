@@ -39,7 +39,7 @@ tags:
       - extendedWaitUntil:
           visible: 'Mark Maya Khoury as absent\?'
           timeout: 15000
-      - assertVisible: 'Maya Khoury can contest within 24 h\.'
+      - assertVisible: 'Maya Khoury can contest within 3 min\.'
       - tapOn:
           id: 'tripday.absent.sheet-confirm'
       # The seat's stop is gone: nothing is left but the campus.
