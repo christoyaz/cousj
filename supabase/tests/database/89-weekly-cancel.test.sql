@@ -50,6 +50,10 @@ create function pg_temp.msg(p_r jsonb) returns text language sql immutable as $$
 -- B1 renewed from SB1 on T1, an occurrence of S1.
 update public.trips set series_id = 'a2900000-0000-4000-8000-000000000001' where id = pg_temp.t1();
 update public.bookings set series_booking_id = pg_temp.sb() where id = pg_temp.b1();
+-- The fixtures leave T1 tomorrow at 07:30, inside cancel.driver_late_before (12 h) from 19:30 the evening before. 15
+-- hours later, the same day, it is never late, whatever the clock says; the late cases below set their own times.
+update public.trips set departure_at = departure_at + interval '15 hours', planned_arrival_at = planned_arrival_at + interval '15 hours',
+  latest_arrival_at = latest_arrival_at + interval '15 hours', window_end_at = window_end_at + interval '15 hours' where id = pg_temp.t1();
 
 create function pg_temp.seat() returns text language sql volatile as $$
   select concat_ws(',', sb.status, coalesce(sb.ended_reason, ''), (sb.ended_at is not null)::text)
