@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(37);
+select plan(38);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -240,6 +240,14 @@ select is(pg_temp.carried($x$insert into public.bookings (id, trip_id, passenger
   'not one who did not come');
 select is(pg_temp.carried($x$update public.bookings set status = 'disputed', status_before_dispute = 'completed'
     where id = 'a3700000-0000-4000-8000-0000000000b1'$x$), '1', 'a disputed completed seat still counts');
+
+-- A driver cancels the whole trip: the seat says trip_cancelled, and the passenger's row says why (M31).
+select is(pg_temp.pick(pg_temp.list('U-ACC', now(), now() + interval '7 days', 'all',
+    $x$select tests.authenticate_as('U-DRV');
+      select public.cancel_trip('a2800000-0000-4000-8000-000000000001', 'occurrence', 'car_problem', null, true);
+      select set_config('role', 'postgres', true), set_config('request.jwt.claims', '', true)$x$),
+    'a2800000-0000-4000-8000-000000000001') ->> 'cancel_reason_code', 'car_problem',
+  'a passenger is told the driver''s reason for cancelling the trip');
 
 select * from finish();
 rollback;
