@@ -8,12 +8,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import type { NavApp } from '../../trip';
 import { phonePorts, type PhonePorts } from '../phone-ports';
+import { useNotificationPreferences } from '../queries';
 import { SettingsScreen, type PhoneState } from './SettingsScreen';
 
 const NOTIFICATION_STATE = {
   granted: 'on',
   denied: 'off',
   undetermined: 'undetermined',
+} as const;
+
+const DESTINATION = {
+  about: '/settings/about',
+  notificationTypes: '/settings/notifications',
+  privacyNotice: '/legal/privacy_notice',
 } as const;
 
 function locationState(answer: boolean | null): PhoneState {
@@ -26,6 +33,8 @@ export function SettingsRoute({ ports = phonePorts }: { ports?: PhonePorts } = {
   const [notifications, setNotifications] = useState<PhoneState | null>(null);
   const [location, setLocation] = useState<PhoneState | null>(null);
   const [navApp, setNavAppState] = useState<NavApp | null>(null);
+
+  const types = useNotificationPreferences();
 
   const readStates = useCallback(() => {
     void ports
@@ -64,6 +73,7 @@ export function SettingsRoute({ ports = phonePorts }: { ports?: PhonePorts } = {
       location={location}
       navApp={navApp}
       android={ports.android}
+      notificationTypes={types.query.status === 'ready'}
       onOpenPhoneSettings={ports.openSettings}
       onChooseNavApp={(app) => {
         ports.setNavApp(app).then(
@@ -71,9 +81,7 @@ export function SettingsRoute({ ports = phonePorts }: { ports?: PhonePorts } = {
           () => undefined,
         );
       }}
-      onOpen={(destination) =>
-        router.push(destination === 'about' ? '/settings/about' : '/legal/privacy_notice')
-      }
+      onOpen={(destination) => router.push(DESTINATION[destination])}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
     />
   );

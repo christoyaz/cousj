@@ -3,7 +3,8 @@
 // for the app), Navigation app (S0-114: the one app Navigate opens, kept on this phone; "Ask each time" until
 // one is chosen) and Language, a read-only line. "About CoUSJ": Privacy notice (M66) and About (M66b).
 // Emergency numbers is X5's and comes back with its flag; Help & contact, the charter and Sign out stay on
-// Profile; the Developer menu and M65's per-type switches (X7) are other parts. The pure screen: the route reads
+// Profile; the Developer menu is another part; M65's per-type switches (X7) have their own row, shown only while
+// the server offers them. The pure screen: the route reads
 // the phone, saves the choice and navigates.
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { tk } from '@cousj/i18n';
@@ -26,7 +27,7 @@ import type { NavApp } from '../../trip';
 /** What the phone says about a permission; null while it is being read. */
 export type PhoneState = 'on' | 'off' | 'undetermined' | 'unknown';
 
-export type SettingsDestination = 'privacyNotice' | 'about';
+export type SettingsDestination = 'privacyNotice' | 'about' | 'notificationTypes';
 
 export interface SettingsScreenProps {
   notifications: PhoneState | null;
@@ -35,6 +36,8 @@ export interface SettingsScreenProps {
   navApp: NavApp | null;
   /** "Other app" (the `geo:` intent) is offered on Android only (M37). */
   android: boolean;
+  /** X7's per-type switches (M65): the row shows only while the server offers them. */
+  notificationTypes?: boolean;
   onOpenPhoneSettings: () => void;
   onChooseNavApp: (app: NavApp | null) => void;
   onOpen: (destination: SettingsDestination) => void;
@@ -59,6 +62,7 @@ export function SettingsScreen({
   location,
   navApp,
   android,
+  notificationTypes = false,
   onOpenPhoneSettings,
   onChooseNavApp,
   onOpen,
@@ -113,6 +117,14 @@ export function SettingsScreen({
             onPress={onOpenPhoneSettings}
             testID="settings-row-notifications"
           />
+          {notificationTypes ? (
+            <ListRow
+              title={t('settings.types.row')}
+              leading={tile('inbox')}
+              onPress={() => onOpen('notificationTypes')}
+              testID="settings-row-notificationTypes"
+            />
+          ) : null}
           <ListRow
             title={t('settings.location.title')}
             supporting={stateLine(location)}

@@ -9,6 +9,14 @@ import type { PhonePorts } from '../phone-ports';
 
 jest.mock('../../../lib/push-native', () => ({ expoPushPort: () => ({}) }));
 
+// X7's per-type switches: the row shows only when the server answers them (its flag is on).
+const mockRpc = jest.fn();
+jest.mock('../../../lib/supabase', () => ({
+  getSupabase: () => ({
+    rpc: (name: string) => ({ abortSignal: () => mockRpc(name) as Promise<unknown> }),
+  }),
+}));
+
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
@@ -29,7 +37,37 @@ function ports(over: Partial<PhonePorts> = {}): PhonePorts {
 }
 
 describe('SettingsRoute (M64)', () => {
+  beforeEach(() =>
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: 'PT400', message: 'invalid_input' },
+      status: 400,
+    }),
+  );
   afterEach(() => jest.restoreAllMocks());
+
+  it('hides the notification types while the server refuses them (flag off)', async () => {
+    await renderWithI18n(<SettingsRoute ports={ports()} />);
+    await screen.findByRole('button', { name: 'Location, On' });
+    expect(screen.queryByRole('button', { name: 'Notification types' })).toBeNull();
+  });
+
+  it('shows the notification types once the server answers them, and opens M65', async () => {
+    mockRpc.mockResolvedValue({
+      data: {
+        requests: true,
+        trip_changes: true,
+        reminders: true,
+        messages: true,
+        saved_rides: true,
+      },
+      error: null,
+      status: 200,
+    });
+    await renderWithI18n(<SettingsRoute ports={ports()} />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Notification types' }));
+    expect(mockPush).toHaveBeenCalledWith('/settings/notifications');
+  });
 
   it('reads the phone states and opens the phone settings from a row', async () => {
     const p = ports();
