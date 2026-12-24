@@ -1,12 +1,11 @@
 -- B30/B36 (design 03 §3.7 "Removing a stop", 04 §2.2 E5-E7, §3.3.4): a cancelled or blocked seat leaves the trip in
 -- search with its free seat. Until the route is made again (route_status 'stale') the stored line still runs through
--- the removed rider's pickup, so search uses the straight line between the trip's two ends and the base drive time
--- instead: nothing it returns or filters on depends on the old line. Proved against a twin trip that never had a
+-- the removed rider's pickup, so search uses the straight line between the trip's two ends, and its length, instead: nothing it returns or filters on depends on the old line. Proved against a twin trip that never had a
 -- rider. Fictitious people and public corners only; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(12);
+select plan(13);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -75,7 +74,8 @@ select v.id::uuid, (now() at time zone 'Asia/Beirut')::date + 4, pg_temp.uid(v.d
   3, v.booked,
   case when v.booked > 0 then st_makeline(array[e.home::geometry, pg_temp.pickup()::geometry, e.campus::geometry])
     else st_makeline(e.home::geometry, e.campus::geometry) end::geography,
-  case when v.booked > 0 then 29000 else 20300 end, case when v.booked > 0 then 2100 else 1320 end, 20300, 1320, 1
+  case when v.booked > 0 then 29000 else 20300 end, case when v.booked > 0 then 2100 else 1320 end, 20300,
+  case when v.booked > 0 then 4000 else 1320 end, 1
 from (values ('d8800000-0000-4000-8000-000000000001', 'U-DRV', 1),
              ('d8800000-0000-4000-8000-000000000002', 'U-UNR', 0)) as v (id, driver, booked),
   ends as e,
@@ -106,9 +106,15 @@ select isnt((select v from after), null, 'after: the trip is still found');
 select is((select (v ->> 'seats_left')::int from after), 3, 'with its free seat');
 select is((select v -> 'route_parts' from after), (select twin -> 'route_parts' from after),
   'its line is the one of the trip that never had a rider, not the old one');
-select is((select jsonb_build_array(v -> 'est_detour_s', v -> 'route_fraction', v -> 'est_pickup_eta_at') from after),
-  (select jsonb_build_array(twin -> 'est_detour_s', twin -> 'route_fraction', twin -> 'est_pickup_eta_at') from after),
-  'the detour, the fraction and the pickup estimate come from that line and the base drive time');
+select is((select jsonb_build_array(v -> 'est_detour_s', v -> 'route_fraction') from after),
+  (select jsonb_build_array(twin -> 'est_detour_s', twin -> 'route_fraction') from after),
+  'the detour and the fraction come from that line');
+-- The stored drive times are not used: route_duration_s includes the removed stop, and base_duration_s (4000 here)
+-- is not rewritten by a pin edit, so it may be another pin's drive. The time comes from the line itself.
+select cmp_ok((select abs(extract(epoch from (v ->> 'est_pickup_eta_at')::timestamptz - (v ->> 'departure_at')::timestamptz)
+    - (v ->> 'route_fraction')::numeric * round(st_length(st_makeline(e.home::geometry, e.campus::geometry)::geography)::numeric
+      * 1.4 / 8.33)) from after, ends as e), '<=', 2::numeric,
+  'the pickup estimate comes from that line''s length, at the detour''s own speed');
 select is((select v -> 'stops' from after), (select twin -> 'stops' from after),
   'the two ends only: no trace of the removed stop');
 select is(pg_temp.row('d8800000-0000-4000-8000-000000000001', 33.9300, 35.6400), null,

@@ -1,6 +1,6 @@
 -- B30 (design 03 §3.7 "Removing a stop", 04 §2.2, §3.3.4): a cancelled, blocked or removed seat no longer takes the
 -- trip out of search. search_trips is re-created whole (forward-only) from 20261222270000_b29_series_weekdays.sql.
--- While the route is 'stale' it works from the straight line between the two ends and the base drive time, so
+-- While the route is 'stale' it works from the straight line between the two ends and that line's length, so
 -- nothing it returns or filters on comes from the line that ran through the removed rider's stop.
 create or replace function public.search_trips(
   p_direction text,
@@ -155,18 +155,20 @@ begin
       ) order by m.est_detour_s, abs(m.dt_s), m.departure_at, m.id)
     from (
       select t.id, t.route_version, t.direction, t.campus_id, t.departure_at, t.latest_arrival_at, t.seats_total,
-        t.seats_booked, t.home_label, l.line as route_line, k.cut_line, t.driver_id, l.duration_s as route_duration_s,
+        t.seats_booked, t.home_label, l.line as route_line, k.cut_line, t.driver_id, -- A stale route's stored times include the removed stop, and base_duration_s is not rewritten by a pin edit:
+        -- the time is the straight line's length, at the speed the detour estimate uses.
+        case when t.route_status = 'stale' then round(extensions.st_length(l.line) * 1.4 / 8.33)::integer
+          else t.route_duration_s end as route_duration_s,
         e.est_detour_s, e.dt_s, e.fraction
       from public.trips as t
       -- The line and the drive time search works from. A cancelled, blocked or removed seat leaves the route 'stale':
       -- the stored line and time still run through that rider's stop until the route is made again (03 §3.7), so the
-      -- straight line between the trip's two ends and the base time stand in (04 §3.7, an estimate).
+      -- straight line between the trip's two ends stands in (04 §3.7, an estimate).
       cross join lateral (select
           case when t.route_status = 'stale' then extensions.st_makeline(
               (case when v_to then t.home_pin else v_campus.location end)::extensions.geometry,
               (case when v_to then v_campus.location else t.home_pin end)::extensions.geometry)::extensions.geography
-            else t.route_line end as line,
-          case when t.route_status = 'stale' then t.base_duration_s else t.route_duration_s end as duration_s) as l
+            else t.route_line end as line) as l
       -- The discs: each circle stop_view shows in its area mode, 25 m wider (the margin covers the buffer's polygon
       -- and the polyline's rounding); null when the trip has none.
       cross join lateral (select extensions.st_union(extensions.st_buffer(
