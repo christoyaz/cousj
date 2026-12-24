@@ -18,8 +18,10 @@
 --    that names it, whichever is earlier. Filing a report is not an action.
 --  * 06 §9.14 small numbers: a count from 1 to 4 is "<5" in every breakdown (role, kind, campus row), and in every
 --    figure once one campus is picked. The server does it, so the count never leaves the database. In the role split,
---    where one hidden cell could be had by subtraction from the total, the smallest other cell is "hidden" too.
---    Trip and seat figures are not about a person and can be subtracted from the totals (accepted).
+--    where the total would let hidden cells be worked out, every other cell of 5 or more is "hidden" too, and the
+--    split is left out when that still gives the hidden values (private.role_split).
+--    A campus's own count can still be had by subtracting the other campuses from the total (accepted: it says how
+--    many, not who).
 -- 06 R-11: a report the caller is a party to (private.is_report_party) is never counted, nor a sanction that names one.
 
 create function private.small_count(p_n bigint, p_hide boolean default true) returns jsonb
@@ -28,6 +30,31 @@ as $$
   select case when p_hide and p_n between 1 and 4 then pg_catalog.to_jsonb('<5'::text) else pg_catalog.to_jsonb(p_n) end
 $$;
 revoke all on function private.small_count(bigint, boolean) from public, anon, authenticated, service_role;
+
+-- The role split with its small cells hidden. The reader has the total, a "<5" cell is 1 to 4 and a "hidden" one is 5
+-- or more, so with k small cells and m hidden ones the small ones are pinned when they add up to the total with nothing
+-- hidden at all (and only one value fits), or when the total leaves each hidden cell exactly 5 and each small one 1.
+create function private.role_split(p_counts jsonb) returns jsonb
+language sql immutable set search_path = ''
+as $$
+  with c as (select e.key, e.value::bigint as n from pg_catalog.jsonb_each_text(p_counts) as e),
+  t as (
+    select count(*) filter (where c.n between 1 and 4) as k, count(*) filter (where c.n >= 5) as m,
+        coalesce(sum(c.n), 0) as total
+      from c
+  )
+  select case
+      when t.k > 0 and t.m = 0 and (t.k = 1 or t.total = t.k or t.total = 4 * t.k) then null
+      when t.k > 0 and t.m > 0 and t.total - 5 * t.m = t.k then null
+      else (select pg_catalog.jsonb_object_agg(c.key, case
+                when c.n between 1 and 4 then pg_catalog.to_jsonb('<5'::text)
+                when c.n >= 5 and t.k > 0 then pg_catalog.to_jsonb('hidden'::text)
+                else pg_catalog.to_jsonb(c.n) end)
+              from c)
+    end
+    from t
+$$;
+revoke all on function private.role_split(jsonb) from public, anon, authenticated, service_role;
 
 create function public.admin_stats(p_from date, p_to date, p_campus_id uuid default null) returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -42,7 +69,6 @@ declare
   v_drivers bigint;
   v_split jsonb;
   v_in_split bigint;
-  v_second text;
   v_roles jsonb;
   v_trips jsonb;
   v_seats jsonb;
@@ -113,18 +139,7 @@ begin
     ) as n;
 
   if not v_one or v_in_split >= 5 then
-    -- One hidden cell, or several adding up to less than 5, would be had from the total: hide one more.
-    select c.key into v_second
-      from jsonb_each_text(v_split) as c,
-        (select count(*) as cells, coalesce(sum(h.value::bigint), 0) as members
-           from jsonb_each_text(v_split) as h where h.value::bigint between 1 and 4) as h
-     where (h.cells = 1 or (h.cells > 1 and h.members < 5)) and c.value::bigint >= 5
-     order by c.value::bigint, c.key
-     limit 1;
-    select jsonb_object_agg(c.key, case when c.key = v_second then pg_catalog.to_jsonb('hidden'::text)
-        else private.small_count(c.value::bigint) end)
-      into v_roles
-      from jsonb_each_text(v_split) as c;
+    v_roles := private.role_split(v_split);
   end if;
 
   select jsonb_build_object(

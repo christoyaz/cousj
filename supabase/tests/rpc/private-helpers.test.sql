@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(686);
+select plan(689);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -509,6 +509,9 @@ select ok(not has_function_privilege('service_role', 'private.sanction_suggestio
 select ok(not has_function_privilege('anon', 'private.sanction_target(uuid, uuid, boolean)', 'execute'), 'anon may not execute private.sanction_target(uuid, uuid, boolean)');
 select ok(not has_function_privilege('authenticated', 'private.sanction_target(uuid, uuid, boolean)', 'execute'), 'authenticated may not execute private.sanction_target(uuid, uuid, boolean)');
 select ok(not has_function_privilege('service_role', 'private.sanction_target(uuid, uuid, boolean)', 'execute'), 'service_role may not execute private.sanction_target(uuid, uuid, boolean)');
+select ok(not has_function_privilege('anon', 'private.role_split(jsonb)', 'execute'), 'anon may not execute private.role_split(jsonb)');
+select ok(not has_function_privilege('authenticated', 'private.role_split(jsonb)', 'execute'), 'authenticated may not execute private.role_split(jsonb)');
+select ok(not has_function_privilege('service_role', 'private.role_split(jsonb)', 'execute'), 'service_role may not execute private.role_split(jsonb)');
 select ok(not has_function_privilege('anon', 'private.small_count(bigint, boolean)', 'execute'), 'anon may not execute private.small_count(bigint, boolean)');
 select ok(not has_function_privilege('authenticated', 'private.small_count(bigint, boolean)', 'execute'), 'authenticated may not execute private.small_count(bigint, boolean)');
 select ok(not has_function_privilege('service_role', 'private.small_count(bigint, boolean)', 'execute'), 'service_role may not execute private.small_count(bigint, boolean)');

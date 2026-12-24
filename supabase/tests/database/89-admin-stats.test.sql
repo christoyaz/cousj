@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(34);
+select plan(44);
 set local search_path = "$user", public, extensions;
 set local session_replication_role = replica;
 
@@ -126,15 +126,17 @@ from (values
   ('b9500000-0000-4000-8000-0000000000a2', 'U-REQ', 'U-SUS', null, 'open', '2031-03-03 10:00+02'),
   ('b9500000-0000-4000-8000-0000000000a3', 'MOD', 'U-SUS', 'b9500000-0000-4000-8000-000000000007', 'open',
     '2031-03-03 10:00+02'),
-  ('b9500000-0000-4000-8000-0000000000a4', 'U-ACC', 'U-SUS', null, 'open', '2031-03-04 04:00+02')
+  ('b9500000-0000-4000-8000-0000000000a4', 'U-ACC', 'U-SUS', null, 'open', '2031-03-04 04:00+02'),
+  ('b9500000-0000-4000-8000-0000000000a5', 'U-REQ', 'U-SUS', null, 'open', '2031-03-03 10:00+02')
 ) as v (id, rp, tg, trip, status, at);
 -- Neither a view nor the filing (by a staff member) is an action. a4's first action is the warning below.
 insert into private.audit_log (at, actor_id, actor_kind, action, entity, entity_id, prev_hash, row_hash)
 select v.at::timestamptz, pg_temp.uid('ADM'), 'admin', v.action, 'report', v.id, '\x00', '\x00'
 from (values
   ('2031-03-02 11:00+02', 'report.view', 'b9500000-0000-4000-8000-0000000000a1'),
-  ('2031-03-02 12:00+02', 'report.assign', 'b9500000-0000-4000-8000-0000000000a1'),
-  ('2031-03-03 14:00+02', 'report.assign', 'b9500000-0000-4000-8000-0000000000a2'),
+  ('2031-03-02 12:00+02', 'report.dismiss', 'b9500000-0000-4000-8000-0000000000a1'),
+  ('2031-03-03 14:00+02', 'report.escalate', 'b9500000-0000-4000-8000-0000000000a2'),
+  ('2031-03-03 18:00+02', 'report.assign', 'b9500000-0000-4000-8000-0000000000a5'),
   ('2031-03-04 04:00+02', 'report.create', 'b9500000-0000-4000-8000-0000000000a4')) as v (at, action, id);
 
 insert into public.moderation_actions (target_user_id, moderator_id, action, report_ids, reason, created_at, suspend_days, ends_at, lifts_action_id)
@@ -166,7 +168,7 @@ select is((select j -> 'sanctions' from dto), '{"warn": "<5", "suspend": "<5", "
   'sanctions by type; a lift is not one, nor one on a report the caller filed');
 select is(pg_temp.run_as('ADM', 'select public.admin_stats(''2031-03-01'', ''2031-03-31'')') #>> '{sanctions,ban}', '<5',
   'another staff member sees that ban counted');
-select is((select j -> 'reports' from dto), '{"opened": 3, "closed": 1, "median_first_action_h": 4.0}'::jsonb,
+select is((select j -> 'reports' from dto), '{"opened": 4, "closed": 1, "median_first_action_h": 5.0}'::jsonb,
   'reports opened and closed, the median hours to the first action, without the one the caller is a party to');
 select is((select j #>> '{members,active}' from dto), '6', 'two drivers and four passengers with a confirmed seat');
 select is((select j #>> '{members,active_drivers}' from dto), '2', 'U-DRV and U-SUS drove');
@@ -177,7 +179,7 @@ select is((select (j #>> '{members,total}')::int from dto),
 select is((select j #>> '{members,new}' from dto), '1', 'one joined in the period');
 select is((select j #> '{members,by_role}' from dto),
   '{"student": "hidden", "teacher": "<5", "psg": "<5", "unset": 0}'::jsonb,
-  'two cells adding up to less than 5 would be had from the total, so a third is hidden');
+  'with a small cell, every cell of 5 or more is hidden');
 select is(pg_temp.stats('2030-01-01', '2030-01-31') #> '{members,by_role}', (select j #> '{members,by_role}' from dto),
   'the roles of every account do not move with the period');
 select is((select pg_temp.row(j, 'CST') - 'campus_id' - 'short_name' from dto),
@@ -230,6 +232,43 @@ select is(pg_temp.run_as('MOD', 'select public.admin_stats(''2031-03-01'', ''203
 update public.profile_private set account_status = 'deleting' where user_id = pg_temp.uid('U-ACC');
 select is(pg_temp.stats(p_campus => 'CST') #> '{members,by_role}', 'null'::jsonb,
   'four members left in the split: hidden');
+
+-- April: five reports on a CST trip, each taken after an hour, and one CSM trip with its seats unsold.
+insert into public.reports (id, reporter_id, target_kind, target_user_id, trip_id, category, source, note, evidence,
+  status, created_at)
+select ('b9500000-0000-4000-8000-0000000000b' || n)::uuid, pg_temp.uid('U-ACC'), 'member', pg_temp.uid('U-SUS'),
+  'b9500000-0000-4000-8000-000000000001', 'spam', 'profile', 'A spam link.',
+  jsonb_build_object('schema', 1, 'captured_at', now(), 'messages', '[]'::jsonb), 'open', '2031-04-02 10:00+03'
+from generate_series(1, 5) as n;
+insert into private.audit_log (at, actor_id, actor_kind, action, entity, entity_id, prev_hash, row_hash)
+select '2031-04-02 11:00+03', pg_temp.uid('ADM'), 'admin', 'report.assign', 'report',
+  'b9500000-0000-4000-8000-0000000000b' || n, '\x00', '\x00'
+from generate_series(1, 5) as n;
+update public.trips set departure_at = '2031-04-05 08:00+03', latest_arrival_at = '2031-04-05 09:00+03',
+  planned_arrival_at = '2031-04-05 09:00+03', window_end_at = '2031-04-05 09:00+03', seats_booked = 0
+where id = 'b9500000-0000-4000-8000-000000000007';
+select is(pg_temp.stats('2031-04-01', '2031-04-30', 'CST') -> 'reports',
+  '{"opened": 5, "closed": 0, "median_first_action_h": 1.0}'::jsonb, 'a campus with 5 reports shows its median');
+select is(pg_temp.stats('2031-04-01', '2031-04-30', 'CSM') -> 'seats',
+  '{"offered": "<5", "booked": 0, "fill_rate": null}'::jsonb, 'no rate either when only the seats offered are few');
+
+-- The role split on its own: what a reader could work out from the total is never left on the page.
+select is(private.role_split(v.counts::jsonb), v.shown::jsonb, v.what)
+from (values
+  ('{"student": 20, "teacher": 7, "psg": 0, "unset": 0}', '{"student": 20, "teacher": 7, "psg": 0, "unset": 0}',
+    'no small cell: every count is shown'),
+  ('{"student": 6, "teacher": 5, "psg": 1, "unset": 0}',
+    '{"student": "hidden", "teacher": "hidden", "psg": "<5", "unset": 0}', 'one small cell: every larger one hidden'),
+  ('{"student": 20, "teacher": 4, "psg": 4, "unset": 0}',
+    '{"student": "hidden", "teacher": "<5", "psg": "<5", "unset": 0}', 'two small cells that add up to 5 or more'),
+  ('{"student": 20, "teacher": 5, "psg": 5, "unset": 2}',
+    '{"student": "hidden", "teacher": "hidden", "psg": "hidden", "unset": "<5"}', 'a tie gives nothing away'),
+  ('{"student": 5, "teacher": 5, "psg": 1, "unset": 0}', null, 'the total would pin the small cell: left out'),
+  ('{"student": 0, "teacher": 3, "psg": 0, "unset": 0}', null, 'the only cell is the total'),
+  ('{"student": 4, "teacher": 4, "psg": 0, "unset": 0}', null, 'two cells that can only be 4 and 4'),
+  ('{"student": 2, "teacher": 3, "psg": 0, "unset": 0}',
+    '{"student": "<5", "teacher": "<5", "psg": 0, "unset": 0}', 'two small cells with several ways to add up')
+) as v (counts, shown, what);
 
 select * from finish();
 rollback;
