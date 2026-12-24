@@ -92,6 +92,8 @@ describe('the flows on a small screen', () => {
     const folder = join(repoRoot, 'e2e/maestro');
     const missing = readdirSync(folder, { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.yaml'))
+      // The iPhone lane's flows (ios-*) never run on the Android screens above.
+      .filter((file) => !/(^|[\\/])ios-/.test(file))
       .filter((file) => {
         const text = readFileSync(join(folder, file), 'utf8');
         const tap = /tapOn:\s*\n\s*id: ["'](?:publish-campus|find\.campus)\./.exec(text);
