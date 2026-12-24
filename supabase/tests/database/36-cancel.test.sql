@@ -227,7 +227,7 @@ select is(pg_temp.out(pg_temp.call('U-ACC', pg_temp.cb('a3600000-0000-4000-8000-
 -- get_cancel_terms on B1 before 4. cancels it for good (03 §4.6).
 select is(pg_temp.call('U-ACC', pg_temp.terms('a3300000-0000-4000-8000-000000000001')) -> 'ok',
   '{"free": true, "reason": "window", "counts_as_late": false, "fee_pct": null, "fee_minor": null,
-    "reason_required": false, "passengers_affected": null}'::jsonb, 'B1 for its passenger: free, outside the window');
+    "reason_required": false, "passengers_affected": null, "weekly": null}'::jsonb, 'B1 for its passenger: free, outside the window');
 
 -- 4. Idempotency (03 §1.4).
 create temp table c4 as select pg_temp.call('U-ACC', pg_temp.cb('a3300000-0000-4000-8000-000000000001', false,
@@ -340,17 +340,17 @@ select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.ct('a2800000-0000-4000-8000-
 -- 7. get_cancel_terms (03 §4.6; 05 M31).
 select is(pg_temp.call('U-ACC', pg_temp.terms('a3600000-0000-4000-8000-0000000000b3')) -> 'ok',
   '{"free": false, "reason": "late", "counts_as_late": true, "fee_pct": null, "fee_minor": null,
-    "reason_required": false, "passengers_affected": null}'::jsonb, 'B3 for its passenger: late');
+    "reason_required": false, "passengers_affected": null, "weekly": null}'::jsonb, 'B3 for its passenger: late');
 select is(pg_temp.call('U-ACC', pg_temp.terms('a3600000-0000-4000-8000-0000000000b3'), 'select null::jsonb', false,
   $s$update public.bookings set free_cancel_until = now() + interval '70 minutes'
     where id = 'a3600000-0000-4000-8000-0000000000b3'$s$) #>> '{ok,reason}', 'trip_edited',
   'after an edit: free, because the trip was edited');
 select is(pg_temp.call('U-DRV', pg_temp.terms('a3600000-0000-4000-8000-0000000000b3')) -> 'ok',
   '{"free": false, "reason": "late", "counts_as_late": true, "fee_pct": null, "fee_minor": null,
-    "reason_required": true, "passengers_affected": 1}'::jsonb, 'B3 for its driver: the removal''s terms');
+    "reason_required": true, "passengers_affected": 1, "weekly": null}'::jsonb, 'B3 for its driver: the removal''s terms');
 select is(pg_temp.call('U-DRV', pg_temp.terms(null, 'a3600000-0000-4000-8000-000000000004')) -> 'ok',
   '{"free": false, "reason": "late", "counts_as_late": true, "fee_pct": null, "fee_minor": null,
-    "reason_required": true, "passengers_affected": 2}'::jsonb, 'T4 for its driver: the trip cancel''s terms');
+    "reason_required": true, "passengers_affected": 2, "weekly": null}'::jsonb, 'T4 for its driver: the trip cancel''s terms');
 select is(pg_temp.out(pg_temp.call('U-ACC', pg_temp.terms(null, 'a3600000-0000-4000-8000-000000000004'))), 'not_found',
   'the trip form is the driver''s only');
 select is(pg_temp.out(pg_temp.call('U-ACC', pg_temp.terms(null, null))), 'invalid_input', 'neither a booking nor a trip');
