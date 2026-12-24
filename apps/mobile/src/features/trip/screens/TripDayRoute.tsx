@@ -62,7 +62,8 @@ function PassengerDayRoute({
   // marked absent (or under review) reads and contests it, a seat dropped off shows its result.
   const absent = trip.myBooking.status === 'no_show' || trip.myBooking.status === 'disputed';
   const early = trip.myBooking.status === 'completed';
-  const up = opensWrapUp(trip.status, absent || early);
+  // early also covers an interrupted trip on which my seat had completed
+  const up = opensWrapUp(trip.status, absent || early, early);
   return (
     <>
       <View style={{ flex: 1 }} {...(up && !wrapUp.closed ? hiddenFromAccessibility : {})}>
@@ -87,6 +88,7 @@ function PassengerDayRoute({
         campus={trip.campus.shortName}
         absent={absent}
         early={early}
+        completedSeat={early}
         review={trip.myBooking.status === 'disputed'}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
@@ -169,11 +171,14 @@ export function TripDayRoute() {
   if (query.status === 'notFound' || query.trip.relation !== 'driver') {
     return <Redirect href={`/trip/${tripId}`} />;
   }
+  const completedSeat = query.trip.seats.some((seat) => seat.status === 'completed');
   return (
     <>
       <View
         style={{ flex: 1 }}
-        {...(hasWrapUp(query.trip.status) && !wrapUpClosed ? hiddenFromAccessibility : {})}
+        {...(hasWrapUp(query.trip.status, completedSeat) && !wrapUpClosed
+          ? hiddenFromAccessibility
+          : {})}
       >
         <TripDayScreen
           trip={query.trip}
@@ -190,6 +195,7 @@ export function TripDayRoute() {
         tripId={query.trip.id}
         status={query.trip.status}
         viewer="driver"
+        completedSeat={completedSeat}
         direction={query.trip.direction}
         campus={query.trip.campus.shortName}
         closed={wrapUp.closed}
