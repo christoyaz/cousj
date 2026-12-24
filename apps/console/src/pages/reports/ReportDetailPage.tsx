@@ -20,7 +20,7 @@ import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { StatusBadge } from '../../components/StatusBadge';
 import { UserChip } from '../../components/UserChip';
-import { REPORT_STATUS_TONE } from './labels';
+import { REPORT_STATUS_TONE, words } from './labels';
 import { DecidePanel, TakeRelease } from './ReportActions';
 import { ReportConversationPanel } from './ReportConversation';
 import { ReportSanction } from './ReportSanction';
@@ -221,7 +221,8 @@ function Evidence({ d, now }: { d: ReportDetail; now: Date }) {
               <span className="text-sm text-muted-foreground">
                 {t(`console.reports.sender.${m.sender}`)} <DateTime at={m.sentAt} />
               </span>
-              <span className="whitespace-pre-wrap">{m.body}</span>
+              {/* The snapshot keeps no quick-reply code, only the body, which for a quick reply is its code. */}
+              <span className="whitespace-pre-wrap">{words(t, m.body, m.body)}</span>
             </li>
           ))}
         </ul>
