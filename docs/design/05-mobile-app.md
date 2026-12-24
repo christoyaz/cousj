@@ -402,6 +402,8 @@ Every screen spec in §5 refers to these by code; a screen only lists its own sp
 | **S-FLAG** | The extra's feature flag is off | The entry point is not rendered at all (no "coming soon" teasers in production; staging shows them only in the developer menu) |
 | **S-STALE** | Server returns `route_changed`, `quote_expired`, `price_changed` or `version_conflict` | Sheet "This trip changed while you were looking. Here is the latest version." → refetch → the user re-confirms |
 
+*(As built Thu 24 Dec 2026, B36, DS-09 walk: a read that fails without an error card to tap, so the page shows "nothing" for it (Home's campus points, Help's support address, the pin picker's common spots and recent points, a cancelled seat's row on the trip page), is read again twice, a few seconds apart (`lib/retry-read.ts`), as the pickup code already was; after that it stays as it was. A read with an error card and Try again needs none of this.)*
+
 ### 4.2 Data display and privacy rules (P-rules)
 
 The server shapes every read model so that these rules hold without client filtering; the client rules below are for display and are covered by tests, but **the client is never the control** (research 05 §6.3).
@@ -977,6 +979,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **Reads** `get_trip(…).last_change` → `{ change_id, fields[{ name, old, new }], new_pickup_eta_at }`. **Writes** `acknowledge_trip_change(booking_id, change_id)` ("Keep my seat") or opens M31 with free terms.
 - **Shows** "Karim Haddad changed Monday's trip" with old → new for each field, the new pickup ETA; **Keep my seat** / **Cancel for free**.
 - *As built Wed 23 Dec 2026 (B36):* the sheet reads `get_last_trip_change(booking_id)` (not `get_trip.last_change`). For a passenger it merges every change since the one they last kept, per field, first old value to last new value, dropping a field that ended where it began (an empty list is valid: the sheet says "other details"); a pin's distance is the sum of its moves; `change_id`, `edit_seq` and `created_at` are the last change's, and Keep my seat acknowledges that `edit_seq`. The driver reads the last change alone (proved by 79-merged-trip-changes).
+- *As built Thu 24 Dec 2026 (B36):* when no field is left because the driver changed the trip and changed it back, the sheet says "The driver changed the trip, then changed it back." instead, with the current pickup on a trip to the campus.
 
 #### M33 · Repeating trip (driver) · Core
 - **Retired (S0-111, Thu 15 Oct 2026)** no page: a weekly trip is edited or stopped through Edit trip and Cancel trip with their scope choice (M30, M31); holidays are skipped on their own.
@@ -1057,6 +1060,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **Driver view** "Arrived at CST 07:52" (or per passenger "Dropped off"), "Arrived 08:01 · 6 min after your promise: late-arrival mark · Contest (24 h)" (Core since S0-58), X6 "Release to you at 09:12 unless contested", X4 **Rate your passengers**.
 - **Passenger view** **I've arrived** (if not yet recorded), the late result ("8 min after the promise"; with X6: "you get 50 % back" and the amounts), X6 "Your $1.65 (test) goes to Karim Haddad at 09:12" + **Something's wrong?** (→ M41), X4 **Rate Karim Haddad**.
 - **Accept** a trip nobody closes is auto-closed by the server and still reachable here from Trips → Past; Arrived before the departure time is refused by the server and not offered by the client.
+- **Notes as built (B38, Thu 24 Dec 2026, server part):** `get_trip_wrap_up` also answers for a trip the driver interrupted (status `cancelled`), but only for live seats that carry a no-show mark and only to the driver or to that seat's own passenger, so a passenger marked absent just before the interruption can still contest (03 §3.12). The sheet opening for such a trip comes in a later client part.
 - **Notes as built (B38, Tue 22 Dec 2026):** the sheet (`WrapUpHost`) opens over the trip day (M36) for the driver and for a booked passenger once the trip is `arrived` or `completed`; it reads `get_trip_wrap_up` then and again when the status changes, and **Done** is its only way out. Its title is "Arrived at CST 07:52" for a trip to a campus and "Trip finished 07:52" for one from it (a trip from a campus ends at a drop-off, not at the campus). Each seat is one line: dropped off, on time (also up to 5 minutes late with no mark), "{{n}} min after your promise: a late-arrival mark" (driver) or "{{n}} min after the promise" (passenger; the mark is the driver's), marked absent, "says you didn't come", under review. The driver sees each rider's full name and the mark; a passenger sees only their own seat. The Contest link is built (M41, below). Not built yet: the money line (X6), Rate (X4), and opening the sheet from Trips → Past or after an arrival the app was closed through (it opens whenever the trip day opens on a finished trip).
 
 #### M41 · Contest · Core (+X6)
@@ -1449,7 +1453,7 @@ AppState.addEventListener('change', s =>
 | `['campuses']` | `select` on `campuses` where `active`, ordered by `sort` (02 §6.2.1, readable by every member) | 1 h [I] | boot, foreground after 1 h |
 | `['counts']` | `get_unread_counts` | 15 s | `notification.created`, read marks, message events |
 | `['search', params]` (params include `campus_id` and `direction`) | `search_trips` | 60 s | manual refresh only (results are a snapshot) |
-| `['trip', id, prospectPointHash?]` | `get_trip` | 15 s (trip day: 0) | `trip:<id>` events, own writes on that trip |
+| `['trip', id, prospectPointHash?]` | `get_trip` | 15 s (trip day: 0) | `trip:<id>` events, own writes on that trip, any `notification.created` on `user:<uid>`, the return to the front (*as built Thu 24 Dec 2026, B36: a new or withdrawn request reaches the driver's `user:` topic alone, so the driver's waiting count read only on focus; one read per signal*) |
 | `['myTrips', range, role]` | `list_my_trips` | 30 s | booking/trip notification types, own writes |
 | `['series', id]`, `['bookingSeries', id]` | | 60 s | series writes |
 | `['requests', box]`, `['request', id]` | | 15 s | `request.*`, `invite.*` notifications |
@@ -1457,7 +1461,7 @@ AppState.addEventListener('change', s =>
 | `['conversations']` | | 30 s | `message.new` notifications |
 | `['messages', conversationId]` (infinite) | | ∞ while subscribed (Realtime appends), 0 otherwise | Realtime, reconnect gap-fill |
 | `['notifications']` (infinite) | | 30 s | `notification.created` |
-| `['wrapUp', tripId]` | | 15 s | arrival/no-show/contest notifications |
+| `['wrapUp', tripId]` | | 15 s | arrival/no-show/contest notifications (*as built Thu 24 Dec 2026, B36: any `notification.created` re-reads the open result*) |
 | X6 `['wallet', …]` | | 10 s | `wallet.*` notifications |
 | `['privacy', …]` | | 0 | own writes |
 

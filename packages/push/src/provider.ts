@@ -10,6 +10,8 @@ export const MAX_RECEIPTS = 1000;
 
 export interface PushMessage {
   to: string;
+  /** The short heading of the lock-screen text (05 S0-122); never a name, a place or an amount. */
+  title?: string;
   body: string;
   data: Record<string, string>;
   priority: 'default' | 'normal' | 'high';
