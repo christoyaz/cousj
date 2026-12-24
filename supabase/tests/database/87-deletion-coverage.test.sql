@@ -35,6 +35,7 @@ select is((select coalesce(array_agg(x order by x), '{}') from (
   'messages.sender_id cascade',
   'notifications.user_id cascade',
   'passenger_requests.passenger_id cascade',
+  'private.home_points.user_id cascade',
   'private.identity_links.user_id cascade',
   'private.session_sso.user_id cascade',
   'profile_private.user_id cascade',

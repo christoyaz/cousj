@@ -3,11 +3,13 @@
 // the Trips tab's read, 05 M12: the next 31 days and the last 30) for the seat on this trip. Only a seat the
 // driver cancelled with a driver the member may still see counts: a seat the member cancelled, a trip no row
 // names and a read with no answer all say "none", and the page keeps what it showed ("no longer available", or
-// the trip the search remembers). The server lists a cancelled seat for 24 hours after the cancel, hides it
+// the trip the search remembers); a read that failed is tried again twice, a few seconds apart (B36, DS-09 walk).
+// The server lists a cancelled seat for 24 hours after the cancel, hides it
 // until the trip's departure, and lists it again after, for the 30 days of M12's Past. Switched off, it reads
 // nothing (the seat the member cancelled on this page is known).
 import { listMyTrips, type MyTrip } from '@cousj/api-client';
 import { useEffect, useState } from 'react';
+import { useReadAgainAfterFailure } from '../../lib/retry-read';
 import { getSupabase } from '../../lib/supabase';
 
 const READ_TIMEOUT_MS = 10_000;
@@ -39,8 +41,14 @@ function cancelledSeat(rows: readonly MyTrip[], tripId: string): CancelledSeat |
 
 export function useCancelledSeat(tripId: string, now: Date, enabled: boolean): CancelledSeatQuery {
   // The state names the trip it belongs to, so another trip's answer is never shown for this one.
-  const [state, setState] = useState<{ tripId: string; query: CancelledSeatQuery } | null>(null);
+  const [state, setState] = useState<{
+    tripId: string;
+    query: CancelledSeatQuery;
+    /** The try that failed (0 is the first read), or null. */
+    failedAt: number | null;
+  } | null>(null);
   const [at] = useState(() => now.getTime());
+  const tries = useReadAgainAfterFailure(state?.tripId === tripId ? state.failedAt : null, tripId);
   useEffect(() => {
     if (!enabled) return;
     let live = true;
@@ -58,15 +66,19 @@ export function useCancelledSeat(tripId: string, now: Date, enabled: boolean): C
         Promise.all([read(at, at + UPCOMING_DAYS * DAY_MS), read(at - PAST_DAYS * DAY_MS, at)]),
       )
       .then(
-        ([upcoming, past]): CancelledSeatQuery => {
-          if (upcoming.error !== null || past.error !== null) return NONE;
+        ([upcoming, past]) => {
+          if (upcoming.error !== null || past.error !== null)
+            return { query: NONE, failedAt: tries };
           const seat = cancelledSeat([...upcoming.data, ...past.data], tripId);
-          return seat === null ? NONE : { status: 'cancelled', seat };
+          return {
+            query: seat === null ? NONE : ({ status: 'cancelled', seat } as const),
+            failedAt: null,
+          };
         },
-        (): CancelledSeatQuery => NONE,
+        () => ({ query: NONE, failedAt: tries }),
       )
-      .then((query) => {
-        if (live) setState({ tripId, query });
+      .then((answer) => {
+        if (live) setState({ tripId, ...answer });
       })
       .finally(() => clearTimeout(timer));
     return () => {
@@ -74,7 +86,7 @@ export function useCancelledSeat(tripId: string, now: Date, enabled: boolean): C
       clearTimeout(timer);
       controller.abort();
     };
-  }, [tripId, at, enabled]);
+  }, [tripId, at, enabled, tries]);
   if (!enabled) return NONE;
   return state !== null && state.tripId === tripId ? state.query : { status: 'loading' };
 }

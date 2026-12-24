@@ -96,12 +96,12 @@ export function CampusForm({
         <p className="text-sm text-muted-foreground">{t('console.campuses.outlineHint')}</p>
         {canEdit ? (
           <div className="flex flex-wrap items-center gap-3">
-            <label className="grid gap-1 text-sm font-medium">
+            <label className="grid min-w-0 grid-cols-1 gap-1 text-sm font-medium">
               {t('console.campuses.upload')}
               <input
                 type="file"
                 accept=".geojson,.json,application/geo+json,application/json"
-                className="min-h-12"
+                className="min-h-12 w-full max-w-full"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   event.target.value = '';
