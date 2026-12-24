@@ -60,7 +60,7 @@ select is(pg_temp.lift('a4000000-0000-4000-8000-000000000012') ->> 'suspended_un
 select is(pg_temp.standing('U-SUS'), 'a4000000-0000-4000-8000-000000000001', 'and the older one stands again');
 
 select vault.create_secret('fictitious-test-key-fc2d', 'ban_hash_key', 'FC2d pgTAP only; rolled back');
-select is(pg_temp.run_as('ADM', format('select public.admin_apply_sanction(%L::uuid, ''ban'', ''Repeated unsafe driving.'')',
+select is(pg_temp.run_as('ADM', format('select public.admin_apply_sanction(%L::uuid, ''ban'', ''Repeated unsafe driving.'', p_reason_code => ''other'')',
     pg_temp.uid('U-SUS'))) ->> 'status', 'banned', 'a ban over the running suspension');
 select isnt(pg_temp.standing('U-SUS'), 'a4000000-0000-4000-8000-000000000001', 'the ban stands in its place');
 select is((select m.action::text from public.moderation_actions as m where m.id::text = pg_temp.standing('U-SUS')), 'ban', 'and it is the ban');
