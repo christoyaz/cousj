@@ -81,6 +81,41 @@ describe('TripChangeSheet (M32)', () => {
     expect(screen.getByRole('button', { name: 'Keep my seat' })).toBeOnTheScreen();
   });
 
+  it('says the trip is back to the agreed times when every changed value is back, with no row', async () => {
+    await renderWithI18n(
+      <TripChangeSheet
+        {...props({ query: { status: 'ready', change: { ...change, fields: [] } } })}
+      />,
+    );
+    expect(screen.getByText('The trip is back to the times you agreed.')).toBeOnTheScreen();
+    expect(screen.queryByText('The driver changed other details of the trip.')).toBeNull();
+    expect(screen.queryByTestId('trip.changes.row')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Keep my seat' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Cancel for free' })).toBeOnTheScreen();
+  });
+
+  it('does not say it while a time or another detail is still changed', async () => {
+    await renderWithI18n(<TripChangeSheet {...props()} />);
+    expect(screen.queryByText('The trip is back to the times you agreed.')).toBeNull();
+    await renderWithI18n(
+      <TripChangeSheet
+        {...props({
+          query: {
+            status: 'ready',
+            change: { ...change, fields: [{ name: 'seats_total', old: 2, new: 3 }] },
+          },
+        })}
+      />,
+    );
+    expect(screen.queryByText('The trip is back to the times you agreed.')).toBeNull();
+    expect(screen.getByText('The driver changed other details of the trip.')).toBeOnTheScreen();
+  });
+
+  it('says nothing about the times while the change is loading or failed to read', async () => {
+    await renderWithI18n(<TripChangeSheet {...props({ query: { status: 'loading' } })} />);
+    expect(screen.queryByText('The trip is back to the times you agreed.')).toBeNull();
+  });
+
   it('a pin-only change shows the new pickup and no "other details" line', async () => {
     await renderWithI18n(
       <TripChangeSheet

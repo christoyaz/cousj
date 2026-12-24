@@ -40,3 +40,10 @@ export function changeRows(change: TripChange, direction: 'to_campus' | 'from_ca
         : null,
   };
 }
+
+// The driver moved the trip and moved it back before the passenger looked: the server merges the unread changes per
+// field and leaves out each field that ends where it began (migration 20261222740000), so no field is left. Only then
+// is every value back; one field that is still changed, a time or the seats or the note, is not "back".
+export function isBackToAgreed(change: TripChange): boolean {
+  return change.fields.length === 0;
+}
