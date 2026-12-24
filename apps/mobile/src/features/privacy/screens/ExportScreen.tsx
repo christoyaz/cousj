@@ -9,9 +9,11 @@ import type { ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useConnection } from '../../../lib/connection';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppProgress, AppText, ErrorState, Skeleton, useAnnounce } from '../../../ui';
+import { OfflineNotice } from '../../connection/OfflineNotice';
 import { PrivacyBar } from '../components/PrivacyBar';
 
 export type ExportState =
@@ -33,6 +35,8 @@ export interface ExportScreenProps {
   onRetry: () => void;
   /** "Get help" on the error state opens M67 (05 §4.1; B26). */
   onHelp: () => void;
+  /** What the last request for the file answered, already translated, kept on the page until the next request (a snackbar is gone in seconds). */
+  requestError?: string | null;
 }
 
 export function ExportScreen({
@@ -45,10 +49,12 @@ export function ExportScreen({
   onBack,
   onRetry,
   onHelp,
+  requestError = null,
 }: ExportScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
+  const { offline } = useConnection();
   const title = t('privacy.export.title');
   const when = (iso: string) => {
     const at = new Date(iso);
@@ -75,6 +81,9 @@ export function ExportScreen({
               ? t('privacy.export.expired')
               : null,
   );
+
+  // A failed request is said when it appears (iOS here; Android's live region is on the line itself), as the snackbar was.
+  useAnnounce(requestError, { interrupt: true });
 
   let body: ReactElement;
   if (state.status === 'ready') {
@@ -145,18 +154,30 @@ export function ExportScreen({
             </View>
           )}
         </View>
+        {requestError === null ? null : (
+          <AppText
+            role="body"
+            accessibilityRole="alert"
+            accessibilityLiveRegion="assertive"
+            testID="privacy-export-failure"
+            style={{ color: theme.colors.error }}
+          >
+            {requestError}
+          </AppText>
+        )}
         {preparing ? null : ready ? (
           <AppButton
             label={t('privacy.export.save')}
             icon="export"
             loading={opening}
+            disabled={offline}
             onPress={onSave}
             testID="privacy-export-save"
           />
         ) : (
           <AppButton
             label={t('privacy.export.request')}
-            disabled={waiting}
+            disabled={waiting || offline}
             onPress={onRequest}
             testID="privacy-export-request"
           />
@@ -190,6 +211,7 @@ export function ExportScreen({
   return (
     <View testID="privacy-export" style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <PrivacyBar title={title} onBack={onBack} testID="privacy-export-bar" />
+      <OfflineNotice loaded={state.status === 'ready'} />
       {body}
     </View>
   );

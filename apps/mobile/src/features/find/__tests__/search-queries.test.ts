@@ -16,6 +16,7 @@ import {
   useRecentCampuses,
   useRecentPickup,
   useSearchTrips,
+  useSearchWindowMin,
   type RecentCampusesQuery,
   type SearchTripsState,
 } from '../search-queries';
@@ -123,6 +124,8 @@ describe('useSearchTrips', () => {
     await answer(call, ok([row(cst)]));
     const query = result.current.query as Extract<SearchTripsState, { status: 'ready' }>;
     expect(query.status).toBe('ready');
+    // The RPC alone ranks by estimated detours.
+    expect(query.estimated).toBe(true);
     expect(query.trips.map((t) => t.tripId)).toEqual([tripId]);
     expect(calls).toHaveLength(1);
   });
@@ -130,7 +133,7 @@ describe('useSearchTrips', () => {
   it('reads no result as ready with an empty list', async () => {
     const { result } = await renderHook(() => useSearchTrips(search));
     await answer(await nextCall(1), ok([]));
-    expect(result.current.query).toEqual({ status: 'ready', trips: [] });
+    expect(result.current.query).toEqual({ status: 'ready', trips: [], estimated: true });
   });
 
   it('does not read again when the screen renders the same search as a new object', async () => {
@@ -158,7 +161,7 @@ describe('useSearchTrips', () => {
     await answer(first, ok([row(cst)]));
     expect(result.current.query).toEqual({ status: 'loading' });
     await answer(second, ok([]));
-    expect(result.current.query).toEqual({ status: 'ready', trips: [] });
+    expect(result.current.query).toEqual({ status: 'ready', trips: [], estimated: true });
   });
 
   it('never shows an answered search under the next one: it is loading', async () => {
@@ -200,9 +203,9 @@ describe('useSearchTrips', () => {
     const first = await nextCall(1);
     await rerender({ s: { ...search, campusId: csm } });
     await answer(await nextCall(2), ok([]));
-    expect(result.current.query).toEqual({ status: 'ready', trips: [] });
+    expect(result.current.query).toEqual({ status: 'ready', trips: [], estimated: true });
     await answer(first, RATE_LIMITED);
-    expect(result.current.query).toEqual({ status: 'ready', trips: [] });
+    expect(result.current.query).toEqual({ status: 'ready', trips: [], estimated: true });
   });
 
   it("drops a retried read's first attempt that answers late", async () => {
@@ -341,5 +344,31 @@ describe('useRecentPickup', () => {
       call.fail(new Error('boom'));
     });
     expect(result.current).toBeNull();
+  });
+});
+
+describe('useSearchWindowMin', () => {
+  it('reads get_search_time_window once and gives the minutes; a failed read gives null', async () => {
+    const { result } = await renderHook(() => useSearchWindowMin());
+    expect(result.current).toBeNull();
+    const call = await nextCall(1);
+    expect(call.name).toBe('get_search_time_window');
+    await answer(call, ok(45));
+    expect(result.current).toBe(45);
+
+    let attempt = 0;
+    const failed = await renderHook(() => useSearchWindowMin(attempt));
+    await answer(await nextCall(2), RATE_LIMITED);
+    expect(failed.result.current).toBeNull();
+
+    // Try again reads it again, and a later failed read keeps what was read
+    attempt = 1;
+    await failed.rerender({});
+    await answer(await nextCall(3), ok(45));
+    expect(failed.result.current).toBe(45);
+    attempt = 2;
+    await failed.rerender({});
+    await answer(await nextCall(4), RATE_LIMITED);
+    expect(failed.result.current).toBe(45);
   });
 });

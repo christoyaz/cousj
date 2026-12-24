@@ -1,0 +1,43 @@
+# priv-02 (05 §19.2, M58, M60): the member asks for their data from the Privacy centre and the page reaches "Your file
+# is ready" with "Save or share". It signs in as the default persona
+# (karim.haddad).
+# State it needs: `pnpm demo:reset --target local` (one file a day) and the local stack serving the export-my-data
+# function.
+# Left out: "share sheet opens". The app downloads the file and hands it to the system's share sheet (since PR 814);
+# the flow stops before that tap, as the sheet is the phone's own and was never tried on a device.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - privacy
+  - core
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- tapOn: 'Profile.*'
+- extendedWaitUntil:
+    visible:
+      id: 'profile-row-privacyCentre'
+    timeout: 30000
+- tapOn:
+    id: 'profile-row-privacyCentre'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-row-export'
+    timeout: 30000
+- tapOn:
+    id: 'privacy-row-export'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-export-request'
+    timeout: 30000
+- assertNotVisible: 'Your file is ready'
+- takeScreenshot: priv-02-before
+- tapOn:
+    id: 'privacy-export-request'
+- extendedWaitUntil:
+    visible: 'Your file is ready'
+    timeout: 120000
+- assertVisible: 'Available until .*'
+- assertVisible:
+    id: 'privacy-export-save'
+- takeScreenshot: priv-02-ready

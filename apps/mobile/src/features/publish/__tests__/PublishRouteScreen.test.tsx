@@ -14,6 +14,7 @@ const RULES: PublishRules = {
   minLeadMinutes: 30,
   localTimeWindow: { start: '05:00', end: '22:59' },
   maxPromiseSpanHours: 3,
+  publishHorizonDays: 7,
 };
 const NOW = new Date('2026-10-12T06:41:00Z'); // Mon 12 Oct 2026, 09:41 in Beirut (UTC+3)
 const CAMPUSES: CampusOption[] = [
@@ -39,14 +40,22 @@ const CAMPUSES: CampusOption[] = [
 const PLACE = 'Zouk Mosbeh, main road';
 const handlers = { onPressPlace: jest.fn(), onBack: jest.fn(), onNext: jest.fn() };
 
-function Screen({ initial, drive = 22 * 60 }: { initial: PublishForm; drive?: number | null }) {
+function Screen({
+  initial,
+  drive = 22 * 60,
+  now = NOW,
+}: {
+  initial: PublishForm;
+  drive?: number | null;
+  now?: Date;
+}) {
   const [form, dispatch] = useReducer(publishFormReducer, initial);
   return (
     <PublishRouteScreen
       form={form}
       dispatch={dispatch}
       campuses={CAMPUSES}
-      now={NOW}
+      now={now}
       rules={RULES}
       usualDurationS={drive ?? undefined}
       {...handlers}
@@ -282,13 +291,67 @@ describe('PublishRouteScreen (M16)', () => {
     expect(screen.queryByText(/^Usually/)).toBeNull();
   });
 
-  // A fault with no copy yet (the 3 h span, the window) turns no field red, so nothing on screen would say
-  // why the line went: the line stays (Next stays off).
-  it('keeps the usual drive for a fault that shows no field error: by 10:45 after 07:30', async () => {
+  // Every fault that keeps Next off says why under its field (the Android run of 24 Dec 2026: "at CST by"
+  // 13:30 after 07:47 left Next grey with no reason). So the drive line goes too, as with any time in error.
+  it('says why for a span over 3 h: by 10:45 after 07:30, and names the last time it takes', async () => {
     await renderWithI18n(
       <Screen initial={toCampus({ day: '2026-10-13', leaveAt: '07:30', arriveBy: '10:45' })} />,
     );
-    expect(screen.getByText('Usually 22 min at this hour')).toBeOnTheScreen();
+    expect(screen.getByText('At most 3 h after you leave: 10:30 or earlier')).toBeOnTheScreen();
+    expect(screen.queryByText(/^Usually/)).toBeNull();
     expect(next()).toBeDisabled();
+  });
+
+  it.each([
+    ['the departure', { direction: 'from_campus' as const, leaveAt: '23:00' }],
+    ['the arrival', { leaveAt: '22:00', arriveBy: '23:10' }],
+  ])('says the hours when %s is outside them', async (_field, times) => {
+    await renderWithI18n(<Screen initial={toCampus({ day: '2026-10-13', ...times })} />);
+    expect(screen.getByText('Choose a time from 05:00 to 22:59.')).toBeOnTheScreen();
+    expect(next()).toBeDisabled();
+  });
+
+  it('says the arrival is too early for one before the departure with no usual drive yet', async () => {
+    await renderWithI18n(
+      <Screen
+        initial={toCampus({ day: '2026-10-13', leaveAt: '07:30', arriveBy: '07:20' })}
+        drive={null}
+      />,
+    );
+    expect(
+      screen.getByText('Your latest arrival is too early for this drive. Choose a later time.'),
+    ).toBeOnTheScreen();
+  });
+
+  // trip.publish_horizon is 7 days of 24 h from now (03 §4.2 step 6): the last chip takes times up to now's.
+  it('says how far ahead for a departure past the horizon on the last day', async () => {
+    await renderWithI18n(
+      <Screen initial={toCampus({ day: '2026-10-19', leaveAt: '10:00', arriveBy: '10:45' })} />,
+    );
+    expect(screen.getByText('Up to 7 days ahead: 09:41 or earlier')).toBeOnTheScreen();
+    expect(next()).toBeDisabled();
+  });
+
+  it('takes a weekly time on the last day: the horizon does not refuse a series', async () => {
+    await renderWithI18n(
+      <Screen
+        initial={toCampus({ day: '2026-10-19', leaveAt: '10:00', arriveBy: '10:45', repeat: true })}
+      />,
+    );
+    expect(screen.queryByText(/days ahead/)).toBeNull();
+    expect(next()).toBeEnabled();
+  });
+
+  // At 03:00 no time the last chip offers is inside the horizon, so no "or earlier" time is named.
+  it('gives the general sentence when the last day has no time left', async () => {
+    const early = new Date('2026-10-12T00:00:00Z');
+    await renderWithI18n(
+      <Screen
+        initial={toCampus({ day: '2026-10-19', direction: 'from_campus', leaveAt: '08:00' })}
+        now={early}
+      />,
+    );
+    expect(screen.getByText('Trips can be published up to 7 days ahead.')).toBeOnTheScreen();
+    expect(screen.queryByText(/or earlier/)).toBeNull();
   });
 });
