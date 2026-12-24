@@ -2,13 +2,14 @@
 -- not FOR UPDATE. A driver's cancel of a weekly trip holds the trip row and needs KEY SHARE on its series, so a FOR
 -- UPDATE on the series (taken first, trips second) deadlocks with it, as account deletion did (81-deletion-lock-order).
 -- private.lock_key and, for the delete, private.materialise_series are replaced inside this rolled-back transaction:
--- each records the series rows' lock mode, read with pgrowlocks (created and rolled back here). The delete part
--- checks only the delete's own lock: the real materialise_series still takes FOR UPDATE (issue #785).
+-- each records the series rows' lock mode, read with pgrowlocks (created and rolled back here). The order of those
+-- locks cannot be read from one session, so it is read from the source: ascending series id (03 §1.8), as account
+-- deletion takes the series of several drivers in one pass.
 -- Fictitious people only; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(4);
+select plan(6);
 set local search_path = "$user", public, extensions;
 
 create extension pgrowlocks with schema extensions;
@@ -57,6 +58,11 @@ select ok(exists (select 1 from series_modes as m where m.call = 'delete'
   'the delete''s own series lock is FOR NO KEY UPDATE');
 select is((select count(*) from series_modes as m where m.call = 'delete' and m.modes @> array['For Update']), 0::bigint,
   'and not FOR UPDATE');
+
+select ok((select p.prosrc ~ 'order by s\.id for no key update' from pg_catalog.pg_proc as p
+    where p.oid = 'public.admin_upsert_holiday'::regproc), 'the save takes the series locks in series id order');
+select ok((select p.prosrc ~ 'order by s\.id for no key update' from pg_catalog.pg_proc as p
+    where p.oid = 'public.admin_delete_holiday'::regproc), 'and so does the delete');
 
 select * from finish();
 rollback;
