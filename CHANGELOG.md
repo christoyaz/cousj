@@ -1356,6 +1356,239 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B32 (M28 part P4a): the app can send a driver's invite to a matching passenger on a fresh quote, asking "Invite anyway?" only when the stop would break the driver's promise.
 - B32 (M28 part P4b): on Find passengers the driver can invite the chosen passenger with one tap on "Invite {name}". A stop that would break the driver's promise asks "Invite anyway?" first; a sent invite shows "Invite sent to {name}" and chooses the next passenger. The sheet also says the trip's day and campus.
 - B32 (M28 part P5): a driver can open Find passengers from "Find passengers now" on the Published page and from a "Find passengers" row on a scheduled trip that still has a seat left. Two Maestro flows (find-02, find-03) are written for the driver's side; they have not been run.
+- B17: a restore drill on the local stack (`pnpm drill:restore`): back up, restore into a scratch database, replace the local database, and check it.
+- B15: the `map-data` workflow builds the map files on a GitHub runner on the 3rd of each month (or on demand from
+  `main`) and sends them to the staging host with `deploy.sh mapdata`. The job that runs the tiles tool holds no
+  secret; the job that holds the staging key runs no repository code and sends only the tar the first job made, after
+  checking its digest.
+- B08b: `COUSJ_LAN_IP` (the PC's private IPv4 address) makes `pnpm dev:up` start GoTrue, Keycloak and the compose alias on `idp.<address>.sslip.io`, so a phone on the Wi-Fi can sign in to the local stack; `pnpm dev:lan` prints the phone build's two values. With it unset the sign-in names stay the `127.0.0.1.sslip.io` ones, but the stack must now be started with `pnpm dev:up` (a bare `supabase start` leaves GoTrue the literal `env(KEYCLOAK_ISSUER_URL)`; `dev:up` refuses that).
+- B45: the console's Rules and App settings pages: every registry key by group, edited together with a diff and one reason, saved with the version each key was read at.
+- B41: an admin can grant and revoke the moderator and admin roles from the console's Staff page, and the sidebar links to it.
+- B40: Warn, Suspend and Ban from the console's report page, closing the report as actioned.
+- B38: Home's next ride shows Open trip day from 60 minutes before the departure, for the booked passenger and for the driver; it opens the trip day.
+- B20: `admin_entity_audit`, the audit rows of one report for the console's Audit trail block.
+- B36: a passenger with a confirmed seat can cancel it from the trip page. "Cancel your seat?" reads the server's terms; a cancel less than 2 hours before departure shows the late notice naming the driver, a free one shows none, and the snackbar says "Seat cancelled. {name} was notified."
+- B39: the chat's ⋯ menu opens "Report <name>", M62's two sheets, and files the report (with the conversation, and a block when ticked).
+- B06: the iOS simulator lane (ADR 0003): `codemagic.yaml` (`ios-sim-lane`, Xcode 26.6 asserted), `ios-sim.yml` (by
+  hand, weekly, the `ios-lane` label) with `tools/ci/codemagic-trigger.ts`, and `tools/ci/ios-sim-run.ts` (the
+  PrivacyInfo check, iPhone 17 and the small device, the video and screenshot named with the commit SHA), with the
+  first `ios-evidence` flow.
+- B20: the Audit trail block on the console's report page.
+- B38a: the passenger's watcher of the driver's live position (client module and strict session parser).
+- B38: Home's booked-seat card shows "Ride hasn't started yet" from 60 minutes before departure and "On the way · live" once the driver has tapped Start trip.
+- B38: a passenger's trip day shows their four-digit pickup code, and the driver types it at the pickup to board them (« Board by code »; « Picked up without code » after five wrong tries).
+- B43: the data export's request side: the `data_exports` table and private `exports` bucket, `request_data_export`, `get_data_export`, and the service calls that close an export (`svc.export_mark_ready`, `svc.export_mark_failed`).
+- B38a: the route map can draw the driver's live car (navy dot, grey when its last position is old).
+- B23: the demo seed holds a pending late arrival and a late cancellation by a passenger and by a driver, for demo scene DS-10.
+- B38c: the driver's phone can report arrival at the campus by itself (the server side): the geofence source, server flags on every arrival, and a limit on how far back a device clock is believed.
+- B38: the wrap-up sheet (M40) opens over the trip day once the trip has arrived: the arrival time and, for each seat,
+  its result (dropped off, on time, minutes after the promise and the late-arrival mark, absent, under review).
+- B38a: the booked passenger sees the driver's car move on the trip-day map, with its status line ("Last position 3 min ago", "Sharing ended", "Live location not shared for this trip").
+- B23: the wipe SQL and the realm option of the demo seed that a staging reset needs (the host script follows); nothing runs on staging yet.
+- B38c: the driver's phone can now work out that the car has reached the campus (a 60-second stop, or driving on for 30 seconds, inside a 300 m circle) and has an api-client call to report it; wiring it into Start trip follows.
+- B38c: the driver can contest the trip's late-arrival mark within 24 h (`open_contest('late_arrival')`), and the
+  wrap-up says whether the mark is pending, under review or confirmed.
+- B38a: live sharing of the driver's position is on for trips, with the console's privacy switch able to turn it off at once.
+- B38c: when the driver's phone works out that the car reached the campus, the trip is marked arrived by itself and location sharing stops; if the arrival looks early, the driver is asked to confirm it.
+- B23: `infra/scripts/demo-reset.sh` replaces staging's members' data with the fictitious demo dataset in one transaction (`check` rolls it back); not run on staging yet.
+- B38: the wrap-up offers the contest (M41). A passenger marked absent ("Something's wrong?") or a driver whose
+  passenger said they did not come ("Contest the mark") gives a reason and an optional note; the seat then reads
+  "Under review".
+- B38c: staff can decide a driver's contest of a late-arrival mark (uphold or void), and the driver is told the
+  outcome.
+- B38: the driver can contest a late-arrival mark from the wrap-up ("Why were you late?"), with a warning that the trip's
+  passengers can read the note; the mark then reads "under review".
+- B38c: staff can decide a driver's late-arrival contest from the console (the contests filter lists it).
+- B36: the trip sheet can show the strip "Departure moved: 07:25 → 07:35" with Review for a passenger whose driver changed the trip, and the app has hooks that read the last change and send Keep my seat. The trip page and the M32 sheet that use them come in the next part.
+- B43: the data export's content (`private.export_data`) and `svc.export_account`, export-my-data's read: one member's own data, with the staff reads of it and no other member's personal data.
+- B38: marking a passenger absent now asks "Mark {{name}} as absent?" first, with the 24-hour contest line.
+- B36: the database half of the driver's edit quote (check, read and store), so a trip's departure can be moved
+  with a priced route.
+- B36: a passenger whose driver changed the trip taps Review on the strip and sees M32, "Karim Haddad changed Monday's trip": the departure and the arrival as the old time struck through then the new one, and the new pickup range. Keep my seat tells the driver's change was seen; Cancel for free opens the seat's cancel sheet.
+- B43: the export file's zip writer and its readable HTML summary (`supabase/functions/export-my-data`).
+- B33: on a request or an invite, tapping the other member's name opens their person card.
+- B43: the `export-my-data` function: asks for the member's export as the member, builds the zip (JSON, readable summary, README), stores it privately and answers a 15-minute link; a ready export can be signed again for what is left of its day.
+- B40: a console end-to-end spec for the report decisions: the queue oldest first, Take, Warn with a reason and its Audit trail row, Dismiss, Escalate, an admin's Reopen and Ban button, a refused call shown as it came, and member text drawn inert with no coordinate on the page.
+- B33: the trip page shows the route as text for a viewer without a seat, other riders only as "Near … (approximate)".
+- B38c: a passenger's trip wrap-up says when the driver has contested the late-arrival mark and that it is under
+  review (the driver's reason and note stay hidden from them).
+- B43: `@cousj/schemas` reads get_data_export() and the export-my-data function's answer (a ready file with an https link, or a failed one); `@cousj/api-client` has `getDataExport`, `requestDataExport` and `signDataExport`.
+- B21: the Maestro flows `auth-01`, `home-01`, `pin-01` and `map-01` with their shared sub-flows (`e2e/maestro/common`) and a workspace `config.yaml` that lists the sub-folders. They are written from the screens on main and have not run on a device.
+- B24: the "About you" screen (Faculty and Campus choices) for first run's second page; not yet reachable.
+- B43: the Download my data page (M60): Request my data, "Preparing your file. We'll notify you." while the export is built, and Save or share once it is ready; one file per day, the time of the next one shown.
+- B24: first run gains the "About you" page (Faculty and Campus); "Before you start" now leads to it. It opens for members once the boot gate lets an active member stay on it.
+- C07: `admin_list_campuses()`, the console's campuses list with its form fields and counts (database only; the page
+  follows).
+- B21: the Maestro flows `pub-01`, `find-01` and `chat-01`, a `common/set-time.yaml` sub-flow that sets a time field in the Android time dialog, and `publish/` and `chat/` in the workspace `config.yaml`. They are written from the screens on main and have not run on a device.
+- B23: the demo seed loads 21 approximate public common spots (town centres, squares, motorway exits) into `places`, so the pin picker (M17) lists them for every campus; loading twice adds nothing.
+- B21: the Maestro flows `arr-01` (the driver taps Arrived, confirms an early arrival, and the wrap-up opens; the passenger's side with `ARR_SIDE=passenger` opens the finished trip day by its link) and `a11y-01` (core screens, primary buttons visible and tappable, for a run at font scale 2.0; the publish Next and the Search are checked as visible only), and `arrival/` and `a11y/` in the workspace `config.yaml`. They are written from the screens on main and have not run on a device.
+- B36: tapping a "trip changed" notice in the inbox, or its push, opens the trip with the change sheet (Keep my seat or Cancel for free) already showing, when the change has not been reviewed yet.
+- C07: `admin_upsert_campus()`, creating and saving a campus from the console (database only; the page follows), and
+  `campuses.updated_at`.
+- B43: the nightly `privacy-retention` job (00:15 UTC). It expires an export when its file's day is over, deletes an expired export's row 30 days later, deletes the SSO rows of ended sessions, and purges rate-limit counters (48 h after their window) and idempotency keys (7 days). The new Edge Function `export-sweep`, woken every hour, removes every export file that belongs to no ready export, so a file is removed within about an hour after its 24 hours are over.
+- B39: Report from the person card opens the report sheet (M62), filed as coming from the profile.
+- C07: `admin_list_places`, `admin_upsert_place` and `admin_set_place_active`, the console's gates calls (database only; the
+  page follows), and the error code `gate_too_far`.
+- B32: `createPassengerRequest`, `listMyPassengerRequests` and `cancelPassengerRequest` in `@cousj/api-client`, with the parsers of their answers in `@cousj/schemas`. A card keeps only what the Sent card shows and drops the pin's own coordinates; a malformed answer is refused whole. No screen uses them yet.
+- B39: Block from the person card opens the block sheet (M63), with the shared trips it cancels.
+- B32: "Post my request" on the search results (also when no driver matches): a short sheet with the trip, an optional note and one button; a post that works closes it and says "Request posted", a refusal stays in the sheet in words (too many open requests, too many today, too late, too far ahead). The Requests tab's Sent card for the pin comes next.
+- C07: the console's typed Campuses and places calls and their answer parsers (no screen yet).
+- B36: the trip-quote function can compute a driver's edit quote (not yet reachable from the handler).
+- B29: a booked passenger's trip page, a requester's trip page and each search row carry `series_weekdays`, the weekdays (ISO, 1 = Monday) of the trip's own series while that series is active and the trip is not detached from it and not completed, cancelled or lapsed, otherwise null. Nothing else of the series is sent. The app reads it in a follow-up pull request.
+- B19 part 4a: the console's AuthProvider, outside the router: it starts the PKCE sign-in at the IdP named by
+  `get_public_config()`, finishes the callback's code exchange (the verifiers are cleared whatever the outcome, the
+  provider's tokens are never read), reads `admin_whoami()`, starts the staff session and signs this tab out locally.
+- B39: Blocked members opens from Profile (M63b), with Unblock.
+- B15: an OSRM service (off until its graph exists) in the dev and host compose files, `pnpm osrm:build` for the
+  Lebanon graph and `pnpm dev:routing`; the functions read `OSRM_URL`.
+- B29: the answer parsers read `series_weekdays` of a search row, a booked passenger's trip page and a requester's trip page (`seriesWeekdays`, null for a one-off trip or a server that does not send it), and the driver card on the trip page now says "Drives this trip every Monday" (one day) or "Mon · Wed · Fri" (several), from the search row, the requester page and the booked page alike.
+- B19 part 4b: the console's sign-in pages. `/login` has one "Sign in with your USJ account" button (the IdP comes from
+  `get_public_config()`), and `/auth/callback` takes the code out of the address bar, exchanges it once, clears the PKCE
+  verifiers whatever happens and sends the member to the Overview, `/no-access` or `/mfa` (those two pages follow).
+- B39: My reports opens from Profile (M62b).
+- B40: moderators and admins get a "New report to review" notice when a report is filed.
+- B41: console end-to-end specs for the Members pages (search by name or e-mail, the member page, the e-mail shown to an admin only) and the Staff page (grant with the typed word, revoke, a refusal keeping the dialog).
+- B38b: the `eta-live` Edge Function: the driver of an active live session sends the position and the stops the device
+  still counts, and gets the drive time of each leg back.
+- C07: the console's Campuses page lists every campus with its state and counts.
+- B42, B46: console end-to-end specs for the Contests pages (queue, a decision with a reason, a late-arrival decision, no coordinate drawn) and the Overview (needs-you list order, campuses table, campus filter).
+- B19 part 4c: the console's `/no-access` page. A signed-in member who is not staff, or whose staff access is paused
+  while the account is restricted, sees one of two fixed sentences and a Sign out button that ends the session in
+  this tab and returns to `/login`.
+- B43: `request_account_deletion()` ends a member's upcoming seats, trips, requests, pins and series at once, keeps a trip in progress, signs the member out and schedules the deletion ten days later; `get_deletion_blockers()` lists a trip in progress and an open dispute; `get_my_account_state` also carries `deletion_due_at`.
+- B38: the client reads the contests a member may see on a trip, and the trip's result knows which one can be withdrawn.
+- B25: the notifications sheet over a first request and a first publish; Turn on notifications asks the phone for push.
+- B46: console sidebar links to Overview, Reports, Contests, Members, Sanctions, Campuses, Staff and roles, Rules and App settings, with the number waiting on Reports and Contests; Staff and roles and App settings are offered to admins only.
+- B43: chats and their messages are deleted 30 days after the trip, unless a report or a contest holds them.
+- B15: `deploy.sh mapdata graph` installs a routing graph sent over the deploy key, starts routing on it and checks a
+  route; with no graph on the host, routing stays off.
+- B38b: `eta-live` also answers each leg's stop kind, the traffic factor of the hour and the pickup dwell.
+- B44: a console end-to-end spec for the Campuses list: every campus in the server's order with its counts, no coordinate drawn, and a refused read.
+- B46: a pgTAP check that the Overview's per-campus report counts add up to the reports that have a trip.
+- B36: trip-quote prices a driver's new departure (edit mode), the server half of changing a trip's time.
+- C07: admins can create, edit, open and close campuses in the console.
+- B43: a trip with no driver can no longer be read on the trip-day summary by a member with no link to it.
+- B43: 12 months after a trip ends, its driver, passengers and requesters are taken off it, and its stops and change
+  history are deleted.
+- B19 part 4d: the console's `/mfa` page. A staff member who owes a second factor enrols a TOTP authenticator (QR code,
+  or the key for manual entry) or answers the one they have, and the staff session then starts. The AuthProvider gains
+  `beginMfa` and `verifyMfa`.
+- B28: the publish review (M20) shows a small map of the quoted route, with the driver's start on a trip to the campus and the campus, before any passenger. It stays out while the route or the campus point is not known, and the page still publishes.
+- B38b: `etaLive` and `parseEtaLegs`, the app's side of `eta-live`.
+- B41: an admin sees "Manage roles" under the Decide panel of a member, a link to the Staff page.
+- B46: an integration test reads `admin_overview` on the demo seed as the seeded moderator: the report and contest counts, for all campuses and for each active campus.
+- B20: admins can read the audit log (`admin_list_audit`), and each read is itself audited.
+- B23: the demo data now has passenger pins, pending invites, twelve pending requests, the past trip day of one trip and inbox rows.
+- B38b: while sharing, the driver's phone asks `eta-live` every 60 s or 500 m and broadcasts each stop's arrival time,
+  using the observed pace after five minutes on the road.
+- B15: the workflow `route-data` builds the routing graph each month, asks it the golden routes, reports its size and
+  sends it to staging while `ROUTE_DATA_SEND` is `on`.
+- B52: a transcript of the installation guide run from a fresh clone on a Linux cloud machine (not a PC, not the
+  stranger test of B107), and ten console screenshots from stand-in demo data.
+- B40: moderators can read the conversation attached to a report and remove one of its messages.
+- B38: the member who contested a mark or a late arrival can withdraw the contest from the trip's result.
+- B38b: a booked passenger's pickup range moves live on the trip day, with "Running late · at CST about 08:01".
+- B47: an offline strip on Home, Trips, Requests, Chats, a chat and Profile while the app cannot reach the server.
+- B50: `pnpm security:all` runs the local security tools and writes a dated reports pack; the known-issues register
+  holds the open low findings.
+- B20: the Audit log page in the staff console.
+- B40: the console report page shows the attached conversation after a reason is given, and removes a message.
+- B21: the workflow `android-e2e` runs the Maestro flows on an emulator against the local stack, started by hand, with a
+  flow runner that retries once, records and reports flaky and quarantined flows.
+- B49: a size baseline for the app's JavaScript and the console, and a check that fails when either grows by more than 10 %.
+- B19 part 5: the console's session timers. After 13 minutes without a key or a click a dialog says "You will be
+  signed out in 2 minutes" with a "Stay signed in" button; at 15 minutes the tab signs out locally and goes to
+  `/login?reason=idle`. Eight hours after the staff session started it signs out whatever the activity, with
+  `reason=expired`. Not mounted yet: the route guard part puts it inside the signed-in area.
+- Attack tests for sign-in sessions, access to other members' data and open Realtime channels.
+- Phone test flows: trips-01 (the driver edits, the passenger reviews the change and cancels for free), trips-02 (a late cancellation shows the server's terms), trips-03 (a driver's late cancellation needs a reason and the passenger sees it), pub-02 (a weekly trip and its return), chat-02 (a read-only chat), safe-01 (report with the chat attached, and block), notif-01 (the inbox opens the right screen and clears the badge). The single-persona passenger flows sign in as their own persona (the two-sided trips flows take `TRIPS_SIDE` and `MAESTRO_PERSONA_USERNAME`); `notif-01`, `chat-02` and trips-03 stay out of the `core` suite. By hand, `CLEAR_CHROME=yes` (an emulator only) clears Chrome's data at sign-in when the persona changes.
+- B50a: a local test WAF (Coraza with the OWASP rule set) in front of the edge, run with `pnpm waf:test`.
+- B19 part 6: the console shows its pages only to a staff session that has started. A visitor with no session goes to
+  `/login` (with the reason the last session ended, so the page can say "signed out for inactivity" and the like), a
+  member who still owes the second factor goes to `/mfa`. The top bar shows the staff member's name and a Sign out
+  button: it ends this tab's session, then the browser goes to the IdP's end-session URL for the configured provider
+  (`VITE_IDP_END_SESSION_URLS`), or to `/login` when none is set. The session timers are now mounted inside the guard.
+  A read the server refuses with `reauth_required` (sign-in older than 8 hours) ends the session as expired; a write refused with the same code is the step-up refusal and keeps its page. The Sign out address carries `post_logout_redirect_uri` (this console's `/login`) and, for Keycloak, `client_id=cousj-supabase`.
+- B105: a generated RPC catalogue and data inventory in `docs/generated/`, checked by `pnpm docs:check`.
+- B38: the driver can interrupt a running trip from the trip day, with a reason.
+- B21: the Maestro flows `priv-01` (find and request with location denied), `link-01` (bad and foreign links), `off-01` (a chat message queued offline, then delivered), `onb-01` (the driver attestation inside publish, then the live-location consent) and `day-03` (ride status before and after Start trip), and their folders in the workspace `config.yaml`. They are written from the code and have not run on a device.
+- B35: when a chat draft looks like it holds a Lebanese mobile number, the composer says there is no need to share one. Nothing is blocked.
+- B29: a driver can pause, resume or end a weekly series, and cancel its coming trips in the same call (database; no screen yet). Passengers get one push for the whole action.
+- Trip day without network: Arrived, I've arrived, Absent and Driver didn't come wait and are sent when the network is back.
+- B04: the workflow `eas-android-build` starts one Android build in Expo from `main`, by hand, after the student's
+  approval.
+- B38b: while the driver's position shows on the trip day, the passenger reads "The driver's position is shown to you only for this trip. Don't record or share it." (08 L-10).
+- B21: the Maestro flow `req-01` (the driver reads two requests, the mark for the verified requester only, and accepts one), and `requests/` in the workspace `config.yaml`. It is tagged `core` for the Android lane, is written from the screens on main and has not run on a device or an emulator. Left out: an assertion of the promise warning and `req-02` (the seed holds no two pending requests of one passenger on the same day and direction).
+- B50: attack tests for the request limits, injection and malformed requests against the local stack, and a register
+  of the penetration-test catalogue.
+- Test WAF, part 2: the lane runs in front of the local stack, keeps none of a matched value in its log, and excludes its false alarms one argument at a time.
+- Console: the gates and pickup points of a campus.
+- B45: admin calls to list and save faculties and to list and publish legal text versions. No text is published.
+- B46: a Playwright spec that signs in as the seeded moderator with a one-time code and checks the Overview's and the sidebar's counts on the demo seed, per campus too (`pnpm e2e:console -- --config playwright.stack.config.ts`, after `pnpm demo:reset --target local`).
+- B36: the app can ask for a driver's edit quote (`quoteEdit`) and read its answer.
+- The demo's charter, privacy notice and live-location notice are published on staging (B45).
+- B102: the pin picker shows a passenger's point as the map's 30 × 40 teal teardrop, not a small icon.
+- Without network, answering a request, asking for a seat, posting a request, answering a driver's change, contesting,
+  reporting, blocking and unblocking are greyed, with the reason beside them.
+- B36: a driver can change a scheduled trip's departure time and promised arrival from Edit trip; passengers are told
+  as for any edit.
+- B21: the Maestro flows `auth-02` (a refused account), `auth-03` (sign out and sign in as another member), `priv-02` (the data export up to "Your file is ready") and `a11y-02` (core screens in landscape) (the workspace already lists `privacy/`). They are written from the screens on main and have not run on a device or an emulator. `auth-02`, `auth-03` and `priv-02` are tagged `core` for the Android lane; `a11y-02` is not yet, as its pin picker step may need a scroll in landscape. `common/reset-browser.yaml` is still in the folder, but no flow calls it. Left out: `priv-03` (the app has no account-deletion page yet) and, in `priv-02`, the share sheet.
+- B21: the Maestro flows `day-01` (Absent greyed, then marked, and the passenger's notice), `day-02` (the Navigate chooser), `day-04` (the geofence arrival) and `arr-02` (a passenger contests the Absent mark), with the sub-flow `common/start-trip.yaml` (the workspace already lists `tripday/`). They are written from the screens on main and have not run on a device or an emulator. Only `day-02` is tagged `core` for the Android lane; `day-01`, `day-04` and `arr-02` need two personas or the seed's timing, and `arr-02` also needs `CLEAR_CHROME=yes` (an emulator) to clear Chrome between its two sign-ins. `common/reset-browser.yaml` is still in the folder, but no flow calls it. Left out: `day-05` (with the demo profile the auto-close ends the trip before an arrival 8 min after the promise), the expected navigation URL (no e2e URL logger) and the mock flag.
+- B102: the "Every week" row reads its supporting line, and the chips on About you have a 48 dp touch target.
+- B43: `svc.delete_account` completes a requested account deletion (service only): ends what is ahead, purges counters and keys, withdraws consents, deletes the profile and audits `account.deleted`.
+- B21: the `day-05` late-arrival flow, and `pnpm demo:reset --target local --ago <minutes>` to date the demo back.
+- B43: the public pages exist in the repository. `www/` holds a front page, the privacy notice and the charter as static HTML, made by `pnpm www:gen` from the latest published text of each (the migrations' `publish_legal_document` calls), word for word. A test reads every word back and turns red when a published text changes until the pages are generated again, and a pinned list of the migrations that mention the legal texts turns it red for any new one (a new form of publication cannot slip past unread). The pages have no script, frame, form, image or inline style, one same-origin style sheet that takes its colours from the design tokens, and escape all text. The account-deletion page has only a frame under `www-pending/`, outside the folder a deploy copies, with a placeholder line and no wording of its own. Nothing serves these files yet: the deploy step that copies them is a separate change.
+- B43: a job (every ten minutes) completes the ready account deletions (profile and sign-in account), with one failure never stopping the others, never before the seventh day after the request and always by the tenth.
+- B43 part 5c: a report still open about a deleted member keeps only a one-way code until it is closed; staff can decide such a report.
+- B55: a draft of the G-Q gate record (`docs/gates/G-Q.md`, not passed) and the jury question bank with a proof line per answer (`docs/presentation/qa-bank.md`).
+- B22: `docs/adr/0002-environments.md` records the four environments (`local`, `ci`, `staging`, `production`), what differs
+  between them, where each kind of setting lives (the local stack's `supabase/config.toml` is not read by the hosts), and
+  the promotion path. It states design 01 §5.1 and §6.1 and ADR 0017, 0020 and 0021 in one place and changes none of them.
+- B22: `docs/gates/G-F.md`, the foundations gate record: the card's 15 checks and the carried items, each green,
+  code-only or open with what it waits for, and the student's decision left blank.
+- B16: the configuration reference now lists more than the `.env.example` variables. `docs/generated/config-reference.md` also holds the database settings `deploy.sh` sets and where each value comes from, the compose profiles with their services and whether preflight refuses them in production, every Caddyfile variable with the files that read it, and the EAS build profiles. All of it is read from the files themselves by `pnpm docs:gen`, so a new setting, profile or variable appears without anyone editing the reference, and the docs check turns red when the file and its sources disagree. No secret and no host value is listed. Not yet in it, and said so on the page: the `app_settings` defaults, the `features.*` defaults by phase, the EAS identifiers, and who changes each entry and its rotation runbook.
+- B21: a unit check that every core demo scene has a test, with the missing ones listed by name.
+- B38: `pnpm demo:drive` plays the DS-07 trip into the Android emulator.
+- Passengers: when the driver's sharing stops because the session reached its time limit, the trip day says « Sharing ended (time limit) ».
+- A check that fails when a phone flow looks for an id or a text the app no longer has.
+- B24: every screen of a development, e2e or staging build shows the environment ribbon ("STAGING · fictitious data") under the status bar (05 §4.7). Not seen on a device.
+- B46: `pnpm docs:screenshots` resets the local demo data and takes the administrator guide's screenshots into `docs/ag/img/`. It drops the local database and needs `pnpm dev:up` first.
+- B46: the guide's ten screenshots are remade with it, from a real local sign-in and the demo seed, and their captions say so.
+- A member can save a home point that only they see, change or remove it in Edit profile, and finds it filled
+  in as their pickup or start; it is in their data export and is deleted when they ask to delete their account.
+- B23: the demo seed now has 51 reference places (30 new public places in Kesrouan, the Metn, Beirut, Baabda and around Tripoli, Koura, Saida and Zahlé), and `packages/test-fixtures/golden/routes.json` holds the three golden routes of the design plus one snapshot route for each of the nine campuses. Only the Kaslik exit distance (20.3 km, with the design's own start and end points) is asserted; the design's Jounieh (20.5 km) and Dora (9.4 km) figures are carried as information because their start points were never recorded, and the snapshot distances are filled in when the route graph first answers them.
+- B37: the table of standing weekly bookings (`series_bookings`), read by the passenger and the driver only. A passenger with a standing seat can now read their weekly series and its skipped dates. A passenger or the driver can end a standing weekly seat for free and read it with its next booked weeks. Nothing in the app creates a standing seat yet.
+- B40: the console's report page offers "Remove message" on the captured messages, so a reported message whose conversation was not shared can be removed.
+- B33: on iPhone the request page announces that the trip changed, why an answer was refused, that the request was accepted and that it is no longer open.
+- B34: a push now has a short title and, for an event about a trip, a line with the trip's day and time in Beirut time ("Trip update" / "Your Mon 07:30 trip has an update"); a message push says whose it is ("From your driver, Mon 07:30 trip") and never its text. No name, place, amount or message text is ever part of it; with no trip or no valid time the line stays the generic one.
+- B32: your open ride request shows under Sent in Requests, and you can remove it after confirming.
+- B43: the app's client can read what keeps an account deletion waiting and ask for the deletion.
+- B37: cancelling one booked week can also end its weekly seat (`cancel_booking` and `remove_passenger` with the scope `weekly`), and `get_cancel_terms` names the seat a weekly cancel would end. Nothing in the app makes a standing seat yet.
+- B32: the passenger requests along a driver's trip are ranked by the real detour, and one too far out of the way is not listed.
+- B39: a long press on the other member's chat message, or the accessibility action "Report message", reports that message.
+- B43: closed reports with their evidence, ended sanctions and the consents of deleted members are deleted 12 months
+  on; the staff pages then withhold what they can no longer check for a party.
+- B16a: CI refuses a sign-in setting outside design 08 §5.3 in `supabase/config.toml`.
+- The Android run keeps the videos of the passing demo scenes for 90 days.
+- B43: the sign-in can be repeated with a fresh-login prompt to confirm a sensitive request (not used yet).
+- B47: `pnpm e2e:android -- --sweep --campuses <codes>` runs find-01 once per campus (the gate's campus sweep). Not yet run on a device; it needs a findable trip for each campus, and `SEARCH_DAY`, `SEARCH_HOUR` and `DRIVER_NAME` are shared by every run, so one driver per campus needs a name pattern or one command per campus.
+- B16a: CI refuses a sign-in setting outside design 08 §5.3 in the compose auth service or `staging.plain.env`.
+- B37: the app's typed calls and parsers for reading a weekly seat and ending it. Nothing in the app calls them yet.
+- C07: a read-only map preview beside the campus form.
+- B36: the app's api-client can call remove_passenger and checks the answer.
+- B26: Edit profile lets a member change their campus, shows when the phone is offline, and tells screen readers
+  that the name and e-mail are locked to the USJ account.
+- B50: `bash security/demo-attacks.sh` sends refused attempts at the local stack, prints each refusal and archives the run in `security/reports/<date>/demo-attacks.txt`. The two wallet attempts are listed as not built.
+- B43: the flow of Delete my account: ask, sign in again once when asked, check the same account, ask again, then wipe this phone (not shown yet).
+- B45: admins see and change the faculty list and publish legal text versions on the App settings page.
+- B40: a suspension or a ban can carry a reason category from a fixed list; the member's account state returns it.
+- B40: the data export includes the reason category of a suspension or a ban.
+- B40: the console's member history names the reason category shown to the member.
+- B40: the console asks for a reason category when suspending or banning; the suspended or closed account page shows it.
+- B36: a driver can remove one confirmed passenger from a trip that has not started; the passenger is told.
+- B26: the About page shows the map credits and the open-source licences.
+- B26: About has a Back button, and Help offers Try again when the support address could not be read.
+- B26: Help and About say that reports go to privacy@demo.usj.test and are answered within 2 working days.
 
 ### Changed
 
@@ -1502,6 +1735,56 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B32 (part 3a): the driver's list of matching passenger requests keeps a request the driver has already invited and marks it invited, so the "Invited" row stays after the sheet is reopened.
 - B38a: `subscribeLiveRestart` now shares one `user:` channel with the other listeners of the topic instead of joining
   it alone, so a second listener (the inbox's, B25) is not left deaf and the first to leave does not remove the channel.
+- B38a: the passenger's watcher takes a message id off a received position before its strict check (a guard).
+- B23: `infra/scripts/demo-reset.sh` stops sign-in and the API during a reset and empties the exports bucket; not run on staging yet.
+- B38c: a late-arrival contest's reason and note can no longer be read by the trip's passengers (database policy and
+  the member's export); the server still returns the mark's status to them. The contest sheet says only the driver and the moderators
+  read the note.
+- B31: the trip page (M26) is the three-height sheet over the map, peek, half and full, with the action pinned below it.
+- B30: the search results (M23) are the three-height sheet over the map: the best match at peek, the ranked list at half and full, Post my request pinned below.
+- B52: the Administration & moderation guide has its ten chapters and French summary; the user, installation and
+  deployment guides describe what is on `main` on Wed 23 Dec 2026 and say what is not built.
+- B22: `pnpm-workspace.yaml` trusts 17 Expo packages by exact name instead of every `expo-*` package, so a new
+  Expo package gets no exemption from the trust check until a pass lists it. The dependency pass takes the newest
+  versions inside the declared ranges for the console, the shared packages and the tools (the supabase client and
+  the Expo-pinned app packages are held back; `evidence/deps/g-f.md` says why). The unused `xcode>uuid` override is
+  removed, and ADR 0005 rule 1 is corrected to match.
+- Demo script: early-arrival confirm in DS-07, the security clip recorded on the local stack, no Microsoft test
+  directory, sign in again after a reset, extras in a video only.
+- B49: the app bundles zod's English messages only, 246 KB less JavaScript.
+- B16: on staging the demo data's two staff accounts sign in with the host's own `STAFF_PERSONA_PASSWORD`;
+  `demo-reset.sh` refuses to run without a private one.
+- B19 part 7: a read the server refuses with `mfa_required` sends the member to the code page (`/mfa`) and keeps
+  the session (06 §4.2 step 6); a page that fails to load (an old chunk after a deploy, a dropped connection)
+  shows the console's own sentence and a Reload button inside the shell instead of the router's developer
+  screen; each page names itself in the window title; the "Stay signed in" button gives focus back to the field
+  the person was in; a sidebar count that failed to load is marked unknown instead of looking like an empty queue;
+  the two contest reads now carry the server's code, so an expired sign-in there ends the session too.
+- B52: each feature card for a built feature cites the test behind its claims, or says there is none; the guides
+  cover the console MFA and campus edit pages and the chat and trip clean-up.
+- Edit profile: "Faculty" no longer has "None", since a faculty is required.
+- PostgREST (staging and production stack): idle database connections are kept for 30 minutes (`PGRST_DB_POOL_MAX_IDLETIME=1800`) instead of closed after 30 s, which made searches that met a closed pool slower (locally 187 to 265 ms instead of 20 to 50 ms for 20 at once); deploy and rollback restart PostgREST after the database; switch off by removing the line.
+- B43: "Save or share" downloads the data export and opens the share sheet; the copy on the phone is removed once it has been handed over (on Android at the latest at the next start or sign-out).
+- B19: the local Supabase stack enrolls and verifies TOTP factors and allows the console's two local callback addresses.
+- B52: a timed dry run of the installation guide (Linux cloud machine), with small fixes and the seeded sign-in
+  result.
+- B52: the guide now says how to start Docker, what a missing database function means, and which of the two local
+  keys to take.
+- B51: the technical and security documents describe today's main.
+- B51: the security and technical documents name the proof of each security claim, and mark as open what has none.
+- Docs: fixed stale lines in the feature cards FS-02, FS-03, FS-05, FS-18 to FS-24.
+- B23: the demo-reset runbook lists what to redo after a reset before a live demo.
+- B22: a change to `tools/docs/erd.ts` (its `--check` is a db job gate, like `tools/db/types.ts`) or to
+  `docs/data-inventory.yaml` (an entry moved from P to R drops its retention-job need) now carries the
+  `security-critical` label, so it gets the two review rounds and the security review. Only stricter.
+- CI: the database checks run as two jobs side by side, `db` and `integration`, both required by `ci-ok`.
+- CI: the system packages Playwright installs are cached, so a slow package mirror slows the `db` job less.
+- Members no longer read a trip's cancel reason code from the trips table.
+- B43: privacy notice `privacy@v2` says who sees a home point, how long it is kept and what a notification shows.
+- B46: a browser run takes Maya's report on the demo seed, reads its evidence, warns the driver and finds the warning in the report's Audit trail.
+- The app's release code is 222 KB smaller: a release build imports only the Paper components the app uses.
+- Deploys (staging and production): the smoke test calls the search functions once each, as nobody, so the first search right after a deploy may be a little faster (some tens to a few hundred ms, one sample).
+- B27: with location services off, "Use my location" shows Android's prompt to turn them on; on iOS the message has Open settings.
 
 ### Fixed
 
@@ -1680,6 +1963,197 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B35, B38: the chat and trip live updates now reach the app from a real Realtime server, as proven on the local stack (the parsers accept Realtime's own message id).
 - Console, member page: on a staff member, the warn, suspend and lift-of-a-suspension controls are offered to an admin only on a staff member (the server already refused a moderator); a moderator sees "Only an admin can warn or suspend a staff member." and no step. The step also stays hidden while the caller's role loads or if reading it fails.
 - Console, sanctions page: on a staff member, the warn, suspend and lift-of-a-suspension controls are offered to an admin only; a moderator sees "Only an admin can warn or suspend a staff member." and no step. They also stay hidden while the caller's role loads or if reading it fails.
+- B23: the demo seed's integration test is date-aware (today's Monday trip, the Christmas break), with a 28-day sweep and a plan test for the weeks around the break; the red nightly of 20 and 21 Dec is fixed.
+- B16c: the first deploy on a fresh database starts Realtime before the migrations and waits for its tables (`realtime.messages`, `realtime.topic()`, `realtime.send()`), and writes the Realtime tenant row after Realtime's last start of the run.
+- B16c: `bootstrap-host.sh` makes an account with `adduser --ingroup admin` when the group `admin` already exists (Google's Ubuntu image has one); an existing group `deploy` is refused.
+- B16c: a Realtime start outside a deploy (a crash, a reboot) no longer turns private-channels-only off: `deploy.sh` installs a trigger on the tenant row that forces `private_only` and the limits, and `smoke.sh` fails when it is missing.
+- B23: the demo seed's integration test finds today's trip weekday from the trip itself, so a reset just before Beirut midnight on a Sunday or Monday no longer fails it; the 28-day sweep includes a 23:58 reset.
+- B16c: containers get a 90 s start period and 10 retries before `up --wait` calls them unhealthy; the deploy stages the functions' import map and their packages (`push`, `net`, `i18n`) so the functions runtime can start; the smoke test waits, within `SMOKE_WAIT_SECONDS`, for the functions runtime and idp while they answer nothing or a 5xx.
+- deps: osv-scanner is green again: parse5 8.1.1 (GHSA-wp8c-jm64-5g84) and plist 5.0.1 (GHSA-rwwr-mcmf-whxp) by overrides, and Jest's jsdom 20 branch (parse5 7.3.0, no fix) is removed; the nightly of 22 Dec is fixed.
+- B38: a seat the passenger marked on board keeps the driver's pickup-code field (`get_trip` seats gain `code_state`), so
+  that passenger can still earn the Verified mark; « Picked up without code » shows at once after an app restart.
+- B38a: signing out, or losing the session, now stops sharing the driver's position at once.
+- B23: the 9 campuses and the holiday calendar are now inserted by a migration, so a deployed host has them (staging had none); `smoke.sh` fails a host with no active campus.
+- B38: the passenger's trip day shows "On the way · live" only once the driver has tapped Start trip, not when the clock starts the trip.
+- B38c: a trip arrived by listed drop-offs is now measured against its promise (late status, the driver's mark, the seats' late figure) like one arrived by the « Arrived » tap; the sharing still ends as last_dropoff.
+- B24: "Before you start" now leads on to "About you" for a new member: the boot gate lets an active member stay on that page and no longer sends them to Home from the charter first.
+- tools: host script tests (`host-scripts`, `host-mapdata`, `backup-scripts`) get a 30 s limit each, so a loaded CI runner no longer turns the unit job red on Vitest's 5 s default.
+- B38a: Sign out now always stops sharing the position and clears the session on the phone, even with an expired sign-in and no network; another member signing in also stops it.
+- ci: the demo-reset signal tests no longer hang, and no longer eject pull requests from the merge queue.
+- B43: a chat's read-only and deletion dates now follow a trip whose time was changed.
+- B02a: a push from a linked worktree no longer lets the tools tests write into the repository.
+- B52: the installation guide's steps that failed or misled on that run.
+- B43: a scheduled account deletion takes its user locks in ascending id order, and its series lock is `FOR NO KEY UPDATE`, so it cannot deadlock with a driver interrupting or cancelling a trip.
+- B47: members stay signed in when a firewall page or a rate limit answers the app's token refresh.
+- B36: a driver who cancels a trip, or removes a passenger, with the reason "holiday" on a holiday of the trip's campus is no longer marked late.
+- B38: a driver who opens the trip after its departure can still tap Start trip, so sharing and the passengers' live view start.
+- B06: the iOS lane's build gets the two public values the app needs to start (fictitious ones), and its first flow opens About from the Welcome screen, which a signed-out start now allows.
+- B43: after "Location for pins" is withdrawn, the pin map and Home no longer read the phone's position, and "Use my location" asks again in the app before anything is read or recorded.
+- B102: iPhone screen readers now hear the start-up sentences, a failed load, a live trip and the data export; the
+  map sheet says its new height and can be resized from the screen reader's actions.
+- A member who closed the app on "About you" is asked for faculty and campus again on Home.
+- On the test server, Sign out opens Keycloak's logout page, so another persona can sign in on the same
+  phone.
+- B40: the console shows a quick message ("I'm at the pickup") where it showed the stored code (`at_pickup`), in the evidence snapshot and in the full conversation.
+- B40: the console's report category reads "Asked for cash or more money", as the app and the demo script say it (it read "Asked for money").
+- B38: a member marked absent can reach the wrap-up, and contest, from the notification, mid-trip too.
+- B102: search results load as trip cards; a long name in the chat header takes a second line instead of being
+  cut at one.
+- B21: a failed Android test run now ends soon, keeps the build output and rides out download refusals.
+- B28: "Offer a ride" now lists your recent campuses first, as "Where to?" does.
+- B20: in the staff console, a decision can no longer move to another contest, losing a decide race is said, and a decision confirmed offline fails instead of being sent later.
+- B15: a quote after a cancelled seat now measures the detour and the arrival times on the stops that are left.
+- Console settings: a save is not asked for twice, typed values survive another admin's save of another setting, a
+  failed role read is shown as an error, focus stays in the page and each field shows its bounds (B45).
+- A database test of the pickup code could fail by chance on a timestamp or an id holding the same digits.
+- B21: the database and Android jobs no longer lose a port of the local stack to an outgoing connection of the runner.
+- B33: a request card now shows what the passenger's stop adds to your drive, and warns when it breaks your promise.
+- B36: with the route server down, a driver's quote for a new departure no longer reuses a leg that was measured from a
+  passenger's pickup that has since been removed.
+- B25: the notifications inbox shows the campus on a row's second line.
+- B20: in the staff console, the member and sanctions pages show what is true after a step, a refusal or a lost answer; a failed search can be sent again and its outcome is announced; a ban is not confirmed when what it does could not be read.
+- B36: a note or seats edit made after a departure edit no longer hides the departure move: the change sheet shows every change since the seat was last kept, merged.
+- Trip day: a read of the trip that fails no longer replaces the day by an error page; the last loaded day stays.
+- Deployed hosts had no faculty, so a new member could not finish "About you". A migration now adds 37 faculties,
+  schools and institutes and 2 services, and every onboarded demo member has one.
+- Trip day, driver: on a trip from a campus the code field, « I'm here » and « Absent » now show for the passenger waiting at the campus.
+- A refused account always reads "This account can't use CoUSJ." on the sign-in page, also after a restart during sign-in; "Signing you in…" shows as soon as the browser closes.
+- "Before you start" draws the legal texts' headings, bullets and bold; Continue and Sign out stay busy until they are done, and Sign out is there when the terms cannot be read.
+- "About you" no longer blocks a member when there is no faculty to choose; "Before you drive" has a back button; Trips has the notifications bell.
+- The USJ logo on the sign-in and launch pages is drawn at its design width instead of about 1024 wide.
+- B05b: sign-in can finish on Android. What the app stores encrypted, the sign-in's PKCE verifier among it, is read back
+  again.
+- B29: a weekly trip published with an estimated route is now found by passengers (its dates get the straight line).
+- B28: the "Your trip is published" page shows the first date really created for a weekly trip, or no date when there is none yet.
+- B29: a driver can set up a weekly trip on today's weekday even when today's time is too close; it starts the next week.
+- B31: a passenger can report or block the driver from the driver card on a trip, and sees their faculty.
+- Trip day: a mark and a result show while the trip still runs; quick replies and « I've arrived » wait for the network and keep to their order; no live line for a seat that may not watch; an offline strip; a live session without a position reads stale after 45 s; the trip day and Navigate show a loading placeholder and a Back on a failed read; a decided contest no longer reads under review; the late line is read out only for changes of 2 min or more.
+- B21: the Android flows scroll to the sign-in password field at large text, and get 80 minutes, so more of the core suite
+  can run.
+- Download my data, Consents, the legal texts, Blocked members and My reports show the offline strip; Request my data, Save or share, Unblock and confirming a withdrawal are off while offline.
+- B52: the deployment guide now matches the host scripts where four readers' checks found gaps: the order of the host audit and the environment file, the eight hand-typed names, what each failure before and after the pre-deploy dump leaves behind, the restore steps (push cleanup before the deploy, a missing storage folder, the roles file, a rebuilt staging host), the Android build and iOS lane facts, and the map and graph commands.
+- B30: a trip stays in search after a seat is cancelled or blocked, without showing the old route.
+- B29: My trips marks a driver's repeating trip with its weekly line.
+- B36: a finished drive in My trips no longer says "0 passengers".
+- B36: a passenger's cancelled seat in My trips carries the driver's reason for cancelling the trip.
+- The phone forgets the last member's account state once no one is signed in.
+- B19: two tests pin the local stack's sign-in settings in `supabase/config.toml`: the exact list of redirect addresses (the console's two local callbacks and nothing else new, no wildcard) and the authenticator-app factor on, phone factors off. The settings themselves already landed with the console sign-in test (#808); a change that drops or widens them now turns a check red.
+- Home shows a new request, an accepted seat or a started trip as soon as its notification arrives.
+- B06: on iPhone, a bottom sheet now rises above the keyboard when a field in it is focused (the seat request and ride request notes, a report, a contest, the pickup code, the driver's cancel reason and the interrupt note), and comes back down once the keyboard goes. No device or simulator run has proven it.
+- B102: with a screen reader on, a map sheet opens at its full height; the list of what waits on Home has a Close
+  button.
+- B102: Post my request, Request a seat and the driver card have a Close button, so no swipe is needed to leave.
+- B102: when a pop-up sheet with a title opens, the screen reader goes to it.
+- B102: the pop-up sheets scroll when very large text makes them taller than the screen, and stay under the status
+  bar.
+- Mobile: after a report that also blocks the member, the app goes to Home instead of back to their card (B39).
+- Mobile: the Report and Block pages can be closed while they load or after a failed load (B39).
+- Trip day (driver and passenger): a day left open past the departure reads the trip again until it reads as started, and again when the app comes back from the background, so « Arrived » appears even when the trip topic's message is lost.
+- Trip day: a tap the server refuses because the trip changed meanwhile now says « This was already recorded. » and reads the trip again, instead of asking for a refresh the page does not have.
+- Search, its results, Find passengers, a request, the notifications list and a chat that could not load show the offline strip; Withdraw and Remove my request are off while offline.
+- TalkBack no longer reaches the tab bar behind "How CoUSJ works", and the first tick box on "Before you start" and "Before you drive" keeps a 48 dp target.
+- B36: a passenger's cancelled seat row shows the driver's reason when the server sends it (for a cancelled whole trip the server's part is still to come).
+- B36: a trip page no longer turns into a full-page error when a later read gets no answer; it says it could not refresh, and after a change that worked, that the change is saved.
+- Android: the app no longer crashes after Start trip (the live location task's job is not persisted; patch for expo-task-manager 57.0.24, built from source with `unimodules-app-loader`).
+- B21: an Android flow stops at once, with the crash text, when the app crashes, and is not run a second time.
+- B21: the arrival flow checks that Start trip went through before it waits for Arrived.
+- B21: the Android search flow searches the seed's next trip of Karim's, as a passenger with no seat on it.
+- B06: on Android too, fields in bottom sheets, the chat composer, the Edit trip note and the campus list are no longer under the keyboard. No device run has proven it.
+- B06: a sheet that opens while the keyboard is up now puts the keyboard away, so it is not hidden under it. No device run has proven it.
+- The phone's clock and status icons are dark on the app's light screens, so they can be read.
+- Opened with no network more than an hour after the last use, the app now opens on its saved state instead of "We can't reach CoUSJ right now."
+- The sign-in page no longer stays busy for good when the server gives no answer after the browser closes, and it shows "You're offline." as soon as the app knows it is.
+- "Before you drive" takes a member who was suspended, or who has newer terms to accept, to the page that says so.
+- "Before you start" says why it did not move on when the network drops after Continue; it, "About you" and "Before you drive" show the offline strip.
+- "About you" asks for a campus again when the member's home campus has closed, instead of saving the closed one.
+- B30, B31, B32: search no longer sends a time the server refuses, Back from the campus list keeps the search, the pin page works with a screen reader or without a map, and a booked passenger can message the driver from the trip.
+- B28: Offer a ride finds the trip after a publish whose answer was lost, and words a campus closed meanwhile.
+- B28: Offer a ride says why Next is off: the hours, the 3-hour span, the 7-day horizon or an arrival too early.
+- B28: Offer a ride says why a quote failed and waits for it, moves a past draft day to today, names no time it would refuse, offers the campus list when none is chosen or the read failed and prefills the last campus. Android's Back with the campus list open now closes the list and keeps the draft.
+- B16c: a first install on an empty server no longer stops at the data export migration; the deploy starts Storage before the database updates.
+- An admin can save the self-hosted map tiles address (`pmtiles://https://…`) in the settings (B45).
+- Start trip: the live-location notice is shown before the phone asks for the location, also when the consent is already given.
+- Opening the app before "Before you start" was finished no longer lands on "About you", where Continue was refused
+  with no way out.
+- "Before you start" shows the terms when only the 18+ confirmation is still missing.
+- B31: a waiting seat request's page reads the trip again when the driver answers while it is in view, and when the app comes back to the front, also when it came while the page was still reading.
+- B31: withdrawing a request that was already answered says so and shows the trip as it is now.
+- B31: asking again for a trip already asked for closes the sheet and shows the waiting request.
+- Search: a search the server cannot finish in time now says the server is busy (and the app does not ask the database a second time at once) instead of failing as an internal error; the function's log tells the two apart.
+- Phone flow `live-share` now fails when the live-location notice does not show before the phone's own question.
+- B20: in the staff console, Confirm still sends on a second step started while the page was reading again, a contest is read again after an answer that was lost, and a late answer no longer takes the console back to the member left behind.
+- B20: in the staff console, a read that fails again is said instead of leaving the old all-clear, a passing fault no longer takes the staff role away, the contests queue refreshes itself, and focus and announcements follow the design.
+- B20: in the staff console, rows already shown stay when a list cannot be read again, a member search says it is running, a failed member read or sanction preview can be retried, and the member, contest and staff pages fit at 200 % text.
+- The iOS privacy manifest declared only the device id; it now names every kind of data the app collects.
+- B40: a suspension no longer deadlocks with a driver cancelling a trip over the same passengers.
+- B40: a suspension no longer deadlocks with a driver cancelling a weekly trip.
+- B36: My trips keeps the loaded trips when a refresh fails, reads again when the app comes back to the
+  foreground, and says when Upcoming is empty, with Find a ride and Offer a ride. Offline it shows the offline strip
+  alone, and reads again when the app is back online.
+- B36: the trip page offers Open trip day from 60 minutes before the departure to the driver and a booked passenger,
+  and reads the trip again when Cancel trip or Cancel my seat is refused because the trip moved on.
+- Search results say "Detour estimated" when the ranking rests on estimated detours.
+- B19: the console says so when the browser is offline. Reads pause offline (they resume on reconnect), so every page used to read "Loading…" for ever and a member search did nothing, with no word of why. One notice in the shell now covers every page and goes by itself when the connection returns.
+- B20: in the staff console, a report decision, conversation view, message removal, campus or gate change refused for the sign-in now keeps its dialog and text and offers the code box or a new sign-in.
+- B20: in the staff console, a ban, lift, role change or setting refused because the authenticator code is owed again is answered inside the dialog, which keeps the reason; when the sign-in itself is too old, the dialog says to copy the text and offers to sign in again.
+- Console report page: a failed re-read is said, coming back to the tab writes no new view record, keyboard focus stays after a decision, the member page and a reopened report show the new state, and the decide column no longer covers the report at large text sizes (B40).
+- The report page is read again when the server refuses a step a colleague overtook, and after a step whose answer was lost.
+- The console no longer adds a gate twice, or calls the form wrong, when a save's answer is lost or a colleague closed or opened the gate first.
+- B29: many failures no longer undo a whole run of the series, auto-close or suspension-expiry jobs; each records the first 20 and counts the rest.
+- B29: filling one weekly series no longer blocks a driver's cancel with a database deadlock.
+- B32: an invite to ride now appears under To answer for the passenger, and under Sent for the driver who sent it.
+- B30: the empty Requests and Chats screens, and an empty Sent, now have Find a ride.
+- B27: on the pin page "Use my location" comes first, above the first-time tip and the lists, so it is not pushed off screen.
+- B36: a passenger whose seat the driver cancelled sees "Cancelled by driver: car problem" (or "Cancelled by driver"), the
+  driver, the campus, the day and the time on the trip's page, with a way back to My trips, instead of "This trip is
+  no longer available".
+- B28: publishing after accepting the live-location consent opens the published page or shows why it was refused,
+  instead of staying silently on the review.
+- Mobile: the trip page (M26) has a Back button in every state, and its first read and Find passengers' (M28) show a placeholder after 300 ms and a Back control when the read fails, in place of a blank page.
+- Navigate: closing "Navigate with" more than once at the same moment goes back one page only (a guard; the Android run that ended on Home is not explained yet).
+- B43: the data export no longer answers 500 on the local stack and the Android test runner (the functions get the API's public address), and a failed request stays written on the page with the way to ask again.
+- B43: the export function no longer logs a file left behind when Storage says there is no such file.
+- B45: the Rules and App settings pages say so when their values could not be read again.
+- B46: on a 320 px screen the console no longer scrolls sideways: the top bar wraps, the Overview's campuses table scrolls on its own, the campus outline upload fits, and long setting keys on Rules and App settings wrap.
+- B36: Home's campus map, Help's support address, the pin picker's common spots and recent points, and a cancelled
+  seat's page come back after one failed read, which is tried again twice, a few seconds apart, instead of staying
+  missing until the page is left.
+- B21: the Android flows run in two parts side by side, and their build has no floating developer button.
+- Navigate: when a second app also cannot be opened, the message stays on the chooser instead of the page closing.
+- "How CoUSJ works" no longer opens for the next member who signs in on the same phone.
+- A driver's open trip page shows a new request at once, the page reads again when the app returns to the front, and
+  the result sheet shows a decided contest without reopening.
+- B25: a suspension or ban reaches the open app, also after the connection was lost.
+- B43: `pnpm demo:reset --target local` publishes the demo's charter and privacy notice.
+- B35: a message waiting for the network is kept and sent while the app is alive, also after leaving the chat.
+- B14: Home frames the campuses for a member abroad, and draws the map once back online.
+- B30: a passenger is no longer shown the driver's publishing sentence.
+- B39: after a report from a chat that also blocked the member, the app leaves that chat for Chats; before, it stayed on the member's messages with a box to write in.
+- B36: when the driver changes the trip and then changes it back before a passenger reads it, the "changed the trip" sheet now says "The driver changed the trip, then changed it back." instead of "The driver changed other details of the trip.", and on a trip to the campus it shows the current pickup time.
+- B25: a push is listed while the app is open; turning notifications on in the phone's settings registers the phone;
+  the bell is read again on return and after the inbox's mark; a push tap expires after 10 minutes of waiting for the
+  sign-in.
+- Trip day: the server now answers the wrap-up of an interrupted trip for its no-show-marked seats, so the contest stays reachable; the screen follows in a later change.
+- B47: a slow CI runner no longer fails an app test on the 1 s wait of the testing library.
+- The routing server may take at most 512 MiB of the host's memory.
+- B36: under the environment ribbon the map sheets' half height is at mid-screen again (05 §4.9); it had sat lower
+  by half the ribbon's head, so less of the sheet showed above the bar. Not seen on a device.
+- B36: the late-cancel phone flow raises the sheet to full before it taps "Cancel my seat", which at half is
+  under the Message bar (below "Open trip day").
+- B38: « I've arrived » no longer ends a trip the driver never started. On such a trip it works only for a seat boarded by its pickup code, and completes only that seat.
+- B38: a passenger who finished their ride can still read its summary if the driver then interrupts the trip.
+- B38c: a better arrival evidence within 15 minutes is now taken (a campus geofence after the driver's tap; the driver's « Arrived » after a passenger's tap or the auto-close). A recorded lateness is only ever raised by it.
+- B16: the map data run prints the tiles, glyphs and sprite addresses; the app draws no map without all three.
+- Search results name the time window the server really searched.
+- B21: a crash at app start on Android, in react-native-screens' screen-removal listener (ADR 0031).
+- B47: asking for a seat with five requests already open says to withdraw one, instead of "try again in a minute".
+- B47: a message sent to a closed chat is refused with "This chat is read-only now.".
+- Trip day: a passenger marked absent, or a driver whose « Driver didn't come » waits for a contest, can still contest after the driver interrupts the trip (with the matching server change).
+- B16c: a first install on a new server no longer stops half way through the database setup.
+- Mobile: Home keeps the loaded next ride and attention line when a re-read on focus fails (05 M11, S0-88); a first read that fails is `error` and Home then draws the card at rest.
+- Mobile: the driver's absent sheet (M39) says the server's contest window ("within 24 h", "within 3 min" in the demo) in place of a fixed "24 h"; it claims no length while the setting is not read.
+- B43: a newly built staging host gets the demo's charter and privacy notice; production still gets none.
+- Today's demo trip no longer shows as running late, or skips the early-arrival warning, after an early reset.
 
 ### Security
 
@@ -1718,6 +2192,18 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
   too, in both directions. The driver keeps the row of the driver's own trip.
 - B16a: the staging and production `db` service now starts with `log_parameter_max_length=0` and `log_parameter_max_length_on_error=0`, so a slow-query or error line never prints a bind value (a coordinate, a name). `compose-guard` fails when either is missing or not 0, and `smoke.sh` reads both from the running server after a deploy and checks that no role or database overrides them.
 - B16a: the staging and production database now logs queries slower than one second (`log_min_duration_statement=1000`) and DDL statements of its sessions, as 01 §14.1 asks. The Postgres image preloads `auto_explain` (10 s threshold), whose logged plans show bound values: `auto_explain.log_min_duration=-1` switches it off (and its parameter limit is 0). The db command keeps upstream's `log_min_messages=fatal`, so the image's init scripts, which set the database password with `ALTER USER`, are never logged; `deploy.sh` raises it to `log` for the `postgres` database after the init. `compose-guard` fails on a missing or different setting, and on a YAML merge key, an alias (except the shared `logging` block), `extends`, `include`, a second document or a service that is not a mapping, which Compose follows and the guard cannot read. The two `deploy.sh` blocks that hold a secret in their SQL (the Keycloak role, the Vault secrets) now also turn off slow-statement logging for their session. `compose-guard` also refuses `PGOPTIONS` and an `env_file` on the db service, and reads the wrapper `docker-compose.yml` that Compose loads (a bare include of the two stack files, nothing else). `smoke.sh` reads the settings from the running server as `postgres` and checks that nothing else overrides them per role or database.
+- B40: the sign-up hook refuses a banned identity, also after its old account is deleted (rule B8).
+- B17: the nightly backup no longer keeps the data export files, which the app deletes after 24 hours.
+- B40: a deploy refuses a changed `BAN_HASH_KEY` while bans stand.
+- CI scans `eas-cli`'s lockfile for known advisories; four more packages under it moved to fixed versions.
+- Build tools: `tar`, `ws`, `node-forge` and `semver` under the pinned `eas-cli` moved to fixed versions.
+- B19: a console call is refused once the staff member's session has ended or their authenticator is removed.
+- B47: two access checks tightened (a driver's reads of trip stops; who may decide a contest).
+- B40: a suspension or a ban ends the member's sessions at once.
+- B40: a message report filed without the reporter's yes shares the reported message only, and a report's audit trail and detail no longer give the decision or reason that also closed a report its reader is a party to.
+- B40: until "Remove message" on evidence is built, the console has no button to remove a message whose reporter did not share the conversation (the server call allows it); it is owed before the app can report a message.
+- The stack's logs no longer hold a photo's file name or a link that opens it, and the API gateway no longer logs
+  request addresses at all (B58).
 
 ### Removed
 

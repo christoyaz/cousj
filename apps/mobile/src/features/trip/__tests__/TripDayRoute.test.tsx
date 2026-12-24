@@ -6,6 +6,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 import { renderWithI18n } from '../../../test/render';
 import { resetConnection, setConnection } from '../../../lib/connection';
 import { TripDayRoute } from '../screens/TripDayRoute';
+import * as ribbon from '../../../ui/RibbonFrame';
 
 type Answer = { data: unknown; error: unknown; status: number };
 type Call = { name: string; args: Record<string, unknown> };
@@ -98,6 +99,8 @@ jest.mock('../../../map', () => {
     },
   };
 });
+// The contest window the absent sheet says (app_settings `contest.window`, in minutes; null = the read fails).
+let mockContestWindow: number | null = 1440;
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string, args: Record<string, unknown>) => ({
@@ -106,6 +109,18 @@ jest.mock('../../../lib/supabase', () => ({
         mockCalls.push(call);
         return mockRespond(call);
       },
+    }),
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          abortSignal: () =>
+            Promise.resolve(
+              mockContestWindow === null
+                ? { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 }
+                : { data: [{ value: mockContestWindow }], error: null, status: 200 },
+            ),
+        }),
+      }),
     }),
   }),
 }));
@@ -230,6 +245,7 @@ beforeEach(() => {
   mockNow = new Date('2026-12-18T07:00:00+02:00');
   mockHoldDismiss = false;
   mockFinishDismiss = undefined;
+  mockContestWindow = 1440;
   current = page();
   serve();
 });
@@ -242,6 +258,8 @@ describe('TripDayRoute', () => {
     // The passenger the buttons act on: the full name, and the mark said once, in the name (S0-35).
     expect(screen.getByLabelText('Jad Tannous, Verified')).toBeOnTheScreen();
     expect(screen.getByText('Jad Tannous')).toBeOnTheScreen();
+    // The passenger's number, the one of their stop on the map (S0-113: "the numbered passenger").
+    expect(screen.getByLabelText('Stop 1')).toHaveTextContent('1');
     expect(screen.getByRole('button', { name: "I'm here" })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Absent · 07:51' })).toBeDisabled();
   });
@@ -346,6 +364,19 @@ describe('TripDayRoute', () => {
     );
     await waitFor(() => expect(calls('report_arrival')).toHaveLength(2));
     expect(calls('report_arrival')[1]?.args).toMatchObject({ p_confirm_early: true });
+  });
+
+  it('« Absent » says the contest window of the settings, 3 minutes in the demo, and no length when unread', async () => {
+    mockNow = new Date('2026-12-18T07:52:00+02:00');
+    mockContestWindow = 3;
+    const first = await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    expect(await screen.findByText('Jad Tannous can contest within 3 min.')).toBeOnTheScreen();
+    await first.unmount();
+    mockContestWindow = null;
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    expect(await screen.findByText('Jad Tannous can contest it.')).toBeOnTheScreen();
   });
 
   it('« Absent » asks first and sends mark_absent only on « Mark absent »', async () => {
@@ -590,6 +621,19 @@ describe('TripDayRoute: the sheet and the bar', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
     expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('opens the wrap-up on an interrupted trip on which a seat completed (TR-7)', async () => {
+    current = page({
+      status: 'cancelled',
+      seats: [{ ...seat(BOOKING, 1, '07:31', '07:51'), status: 'completed' }],
+    });
+    serve({
+      get_trip_wrap_up: () =>
+        ok({ trip_id: TRIP, trip_status: 'cancelled', arrived_at: null, bookings: [] }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('header', { name: 'Trip finished' })).toBeOnTheScreen();
   });
 
   it.each(['arrived', 'completed', 'cancelled'])(
@@ -1359,6 +1403,22 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
     });
     expect(screen.getByRole('header', { name: 'What happened at the pickup?' })).toBeOnTheScreen();
     expect(screen.getByDisplayValue('I waited')).toBeOnTheScreen();
+  });
+
+  it('bounds the contest sheet by the page under the ribbon (05 §4.7)', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    const height = async () => {
+      await open();
+      const style = screen.getByTestId('contest.sheet').props.style as { maxHeight: number };
+      await screen.unmount();
+      return style.maxHeight;
+    };
+    const without = await height();
+    const offset = jest.spyOn(ribbon, 'useTopOffset').mockReturnValue(72);
+    const under = await height();
+    offset.mockRestore();
+    expect(under).toBe(without - 72);
   });
 
   it('leaves the contest for the result on the back button, and bounds its height', async () => {

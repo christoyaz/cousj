@@ -22,7 +22,7 @@ Chapters 07 and 08 (the moderator and administrator chapters) moved to the Admin
 
 ## Status
 
-The chapters were drafted on Fri 18 Dec 2026 and brought up to date with `main` on Wed 23 Dec 2026, from the screens, strings and server code; no device was used. Each says in a status box what is built and what is not. Still **not built**: weekly seat bookings and stopping a repeating trip, editing a trip's times or pin, Delete my account, and the Emergency screen and the other extras. The road-routing server is in the project but not switched on yet, so route times are estimates.
+The chapters were drafted on Fri 18 Dec 2026 and brought up to date with `main` on Wed 23 Dec 2026, from the screens, strings and server code; no device was used. Each says in a status box what is built and what is not. Still **not built**: weekly seat bookings and stopping a repeating trip, changing a trip's pin, Delete my account, and the Emergency screen and the other extras. The road-routing server is in the project but not switched on yet, so route times are estimates.
 
 ## French « Synthèse »: the member quick-start
 
