@@ -47,7 +47,10 @@ export const aesGcm: Cipher = {
   },
   async open(key, sealed) {
     const imported = await AESEncryptionKey.import(key, 'base64');
-    const bytes = await aesDecryptAsync(AESSealedData.fromCombined(sealed), imported);
+    // Bytes, not the base64 text: expo-crypto's Android `fromCombined` takes a ByteArray only (iOS takes both),
+    // and with text every stored value, the PKCE verifier among them, read back as nothing.
+    const combined = Uint8Array.from(atob(sealed), (character) => character.charCodeAt(0));
+    const bytes = await aesDecryptAsync(AESSealedData.fromCombined(combined), imported);
     return new TextDecoder().decode(bytes);
   },
 };

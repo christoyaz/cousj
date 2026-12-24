@@ -221,7 +221,7 @@ describe('LargeSecureStore on Android', () => {
       {
         storage,
         fetch: (input, init) => {
-          requests.push({ url: String(input), body: String(init?.body) });
+          requests.push({ url: input as string, body: init?.body as string });
           return Promise.resolve(new Response('{}', { status: 400 }));
         },
       },
