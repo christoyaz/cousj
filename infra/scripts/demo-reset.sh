@@ -68,9 +68,12 @@ allow_key() {
   [[ "${#lines[@]}" -eq 1 && "${lines[0]}" =~ $public_re ]] ||
     die 'give exactly one ssh-ed25519 PUBLIC key line on standard input: nothing was changed'
   local key="${BASH_REMATCH[1]}" forced="command=\"sudo -n $bin/demo-reset.sh reset\"," kept
-  kept="$(awk -v forced="$forced" 'index($0, forced) != 1' "$authorized")"
+  # An earlier reset line goes, indented by hand or not (sshd reads both).
+  kept="$(awk -v forced="$forced" '{ line = $0; sub(/^[ \t]+/, "", line) } index(line, forced) != 1' "$authorized")"
   # A key that another line holds would sign in with that line's command, not this one.
   ! grep -qF "$key" <<<"$kept" || die 'this key is already used by another line of the deploy account (make a new one): nothing was changed'
+  # And a key admin holds would sign in as admin, with full sudo.
+  ! grep -qsF "$key" "$home/admin/.ssh/authorized_keys" || die 'this key belongs to the admin account (make a new one): nothing was changed'
 
   # The sudo rule first: without the key line it gives nothing to anyone.
   printf 'deploy ALL=(root) NOPASSWD: %s/demo-reset.sh reset\n' "$bin" >"$rule.tmp"
@@ -94,6 +97,8 @@ if [[ "$mode" == allow-key ]]; then
   allow_key
   exit 0
 fi
+# Nothing below takes input from the caller, who with the nightly key is on the other end of an SSH connection.
+exec </dev/null
 
 domain="$(env_get PUBLIC_BASE_DOMAIN)"
 issuer="$(env_get KEYCLOAK_ISSUER_URL)"
