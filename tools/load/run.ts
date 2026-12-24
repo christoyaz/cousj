@@ -65,7 +65,7 @@ export interface Plan {
 
 /**
  * Why a run against staging may not start at this moment, or null (Christo, 23 Dec 2026: not between 00:15 and
- * 01:15 UTC (the check starts at 00:00, since a run lasts 5 minutes and a half), the host's backup, and not near the 03:46 UTC nightly; each with a quarter of an hour of margin). It
+ * 01:15 UTC (the check starts at 00:00, since a run lasts 5 minutes and a half), the host's backup, and not near the 03:46 UTC nightly; the backup's check starts at 00:00 and ends at 01:20, the nightly's runs from 03:30 to 04:15). It
  * cannot see a deploy: whoever starts the run reads the deploy workflow first (runbook).
  */
 export function quietWindow(now: Date): string | null {
@@ -95,9 +95,9 @@ export function plan(
       'the staging profile is for our staging host: it needs --staging and its address',
     );
   }
-  if (options.staging && options.profile === 'peak') {
+  if (options.staging && options.profile !== 'staging') {
     throw new Error(
-      'the peak profile is not allowed on staging yet: Christo allowed one small run (profile staging)',
+      'on staging only the staging profile may run (Christo allowed one small run): use --profile staging',
     );
   }
   if (options.staging) {

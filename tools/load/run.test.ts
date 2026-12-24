@@ -177,6 +177,8 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
     expect(script).toMatch(/PROFILE === 'staging'\) sleep\(1\)/);
     // The pieces are wired to the profile, not only present: the scenario, both aborts, the request timeout.
     expect(script).toMatch(/PROFILE === 'staging' \? STAGING/);
+    expect(script).toMatch(/public_config: SCENARIO/);
+    expect(script).toMatch(/http_req_failed: FAILED/);
     expect(script).toMatch(/const ABORT = \{ abortOnFail: true, delayAbortEval: '10s' \}/);
     expect(script).toMatch(
       /FAILED = PROFILE === 'staging' \? \[\{ threshold: 'rate<0\.01', \.\.\.ABORT \}\]/,
