@@ -208,7 +208,11 @@ export function StopList({ stops, promise, testID = 'stop-list' }: StopListProps
               )}
             </View>
             {stop.at === undefined ? null : (
-              <AppText role="cardTitle" style={{ fontVariant: ['tabular-nums'] }}>
+              <AppText
+                role="sectionTitle"
+                accessibilityRole="text"
+                style={{ fontVariant: ['tabular-nums'] }}
+              >
                 {formatTime(stop.at)}
               </AppText>
             )}

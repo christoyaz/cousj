@@ -80,4 +80,18 @@ describe('AppIconButton (07 §5.1)', () => {
     );
     expect(screen.getByRole('button', { name: long })).toBeOnTheScreen();
   });
+
+  it('shows a 2 dp primary focus ring while focused, hidden from readers (§5.1 States)', async () => {
+    await renderWithI18n(
+      <AppIconButton icon="route.swap" accessibilityLabel={NAME} onPress={jest.fn()} />,
+    );
+    const ring = () =>
+      screen.queryByTestId('app-icon-button-focus', { includeHiddenElements: true });
+    expect(ring()).not.toBeOnTheScreen();
+    await fireEvent(button(), 'focus');
+    expect(ring()).toHaveStyle({ borderWidth: tokens.size.focusRing, borderColor: sys.primary });
+    expect(screen.queryByTestId('app-icon-button-focus')).not.toBeOnTheScreen();
+    await fireEvent(button(), 'blur');
+    expect(ring()).not.toBeOnTheScreen();
+  });
 });
