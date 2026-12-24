@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(19);
+select plan(22);
 set local search_path = "$user", public, extensions;
 
 -- The golden cases (04 §8.3). (direct_m, s_p, L_cf, k, detour share m, driver L/100 km)
@@ -67,6 +67,41 @@ select is((select count(*)::int from public.impact_records), 0, 'an estimated ro
 select pg_temp.arrived('ready', null);
 select private.job_complete_trips(now());
 select is((select count(*)::int from public.impact_records), 0, 'no direct distance, no record');
+
+-- Another rider cancelled and the recompute has not run (B15): the last real route still counts, their leg with it,
+-- and B1 keeps a figure. A 'stale' route that was never a real one (no dataset version) does not.
+create function pg_temp.released(p_dataset text) returns void
+language plpgsql as $$
+begin
+  perform pg_temp.arrived('stale', 20300);
+  set local session_replication_role = replica;
+  update public.trips set osrm_dataset_version = p_dataset where id = 'a2800000-0000-4000-8000-000000000001';
+  update public.trip_stops set status = 'removed', leg_distance_m = 4000
+  where booking_id = 'a3300000-0000-4000-8000-000000000002';
+  update public.trip_stops as d set seq = 3 where d.trip_id = 'a2800000-0000-4000-8000-000000000001' and d.kind = 'destination';
+  update public.trip_stops as r set seq = 2 where r.booking_id = 'a3300000-0000-4000-8000-000000000002';
+  set local session_replication_role = origin;
+end;
+$$;
+select pg_temp.released('2026-12-01');
+select private.job_complete_trips(now());
+select results_eq($$select on_board_m, detour_share_m from public.impact_records$$, $$values (24300, 1200)$$,
+  'a stale real route: the seat is frozen along the route as last planned');
+select pg_temp.released(null);
+select private.job_complete_trips(now());
+select is((select count(*)::int from public.impact_records), 0, 'a stale estimate writes no record');
+
+-- A passenger no longer known counts as not answered.
+select pg_temp.arrived('ready', 20300);
+set session_replication_role = replica;
+update public.bookings set passenger_id = null where id = 'a3300000-0000-4000-8000-000000000001';
+set session_replication_role = origin;
+select private.job_complete_trips(now());
+select is((select s_p from public.impact_records), 0.50::numeric(3,2), 'no passenger left: not answered');
+set session_replication_role = replica;
+update public.bookings set passenger_id = (select user_id from tests.personas where code = 'U-ACC')
+where id = 'a3300000-0000-4000-8000-000000000001';
+set session_replication_role = origin;
 
 -- A failure in the figures never holds a trip back.
 select pg_temp.arrived('ready', 20300);

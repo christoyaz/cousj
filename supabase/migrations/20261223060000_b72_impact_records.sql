@@ -58,13 +58,17 @@ language sql volatile set search_path = ''
 as $$
   with trip as (
     select t.id, t.campus_id, t.direction, (t.departure_at at time zone 'Asia/Beirut')::date as occurred_on,
-      greatest(0, t.route_distance_m - t.base_distance_m) as detour_m
+      greatest(0, t.route_distance_m - t.base_distance_m) as detour_m, t.route_status = 'stale' as stale
     from public.trips as t
-    where t.id = p_trip_id and t.route_status = 'ready'
+    -- 'stale': a seat was released and B15's recompute has not run (private.release_booking). The last real route (it
+    -- has a dataset version; an estimate has none, 04 §3.7) still describes the drive, so one rider's cancel or
+    -- absence does not take the others' figures away.
+    where t.id = p_trip_id
+      and (t.route_status = 'ready' or t.route_status = 'stale' and t.osrm_dataset_version is not null)
       and t.route_distance_m is not null and t.base_distance_m is not null
   ), seats as (
     select b.id, b.direct_distance_m as direct_m, s.seq,
-      case p.commute_counterfactual
+      case coalesce(p.commute_counterfactual, 'not_answered')
         when 'drive_alone' then 1.0 when 'dropped_off' then 1.0 when 'not_answered' then 0.5 else 0.0 end as s_p,
       pg_catalog.count(*) over () as riders
     from public.bookings as b
@@ -73,11 +77,12 @@ as $$
     where b.trip_id = p_trip_id and b.status = 'completed'
   ), legs as (
     -- Km on board: the legs after the passenger's pickup (to campus), or up to their drop-off (from campus).
+    -- While the route is stale a removed stop's leg is still part of it (20261220210000's rule).
     select x.id, x.direct_m, x.s_p, x.riders, t.id as trip_id, t.campus_id, t.occurred_on, t.detour_m,
       (select case when pg_catalog.count(*) = pg_catalog.count(l.leg_distance_m)
           then pg_catalog.sum(l.leg_distance_m)::integer end
         from public.trip_stops as l
-        where l.trip_id = t.id and l.status <> 'removed' and l.seq > 0
+        where l.trip_id = t.id and (l.status <> 'removed' or t.stale) and l.seq > 0
           and case when t.direction = 'to_campus' then l.seq > x.seq else l.seq <= x.seq end) as on_board_m
     from seats as x cross join trip as t
   )
@@ -437,7 +442,12 @@ as $$
       where b.passenger_id = p_uid),
     -- 04 §8.1: the member's own frozen Impact USJ figures, one per completed seat as the passenger.
     'impact', (
-      select coalesce(jsonb_agg(to_jsonb(i) - 'campus_id' order by i.occurred_on, i.booking_id), '[]')
+      select coalesce(jsonb_agg(jsonb_build_object('booking_id', i.booking_id, 'trip_id', i.trip_id,
+          'occurred_on', i.occurred_on, 'on_board_m', i.on_board_m, 'direct_m', i.direct_m,
+          'detour_share_m', i.detour_share_m, 's_p', i.s_p, 'l_cf_per_100km', i.l_cf_per_100km, 'k', i.k,
+          'litres_avoided_ml', i.litres_avoided_ml, 'co2_avoided_g', i.co2_avoided_g,
+          'money_saved_minor', i.money_saved_minor, 'method_version', i.method_version, 'created_at', i.created_at)
+        order by i.occurred_on, i.booking_id), '[]')
       from public.impact_records as i join public.bookings as b on b.id = i.booking_id
       where b.passenger_id = p_uid),
     -- The member's own arrival taps and detections, as the driver or as a passenger.
