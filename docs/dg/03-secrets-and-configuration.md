@@ -89,9 +89,12 @@ Then `sudo nano /opt/cousj/.env` and type them. **Copy every value of the file i
 - a secret that still holds an upstream or local default value (compared by SHA-256, so no default is written in the script) or a placeholder such as `your-…` or `change-me`;
 - `INTERNAL_FUNCTIONS_SECRET`, `BAN_HASH_KEY`, `OPS_HEALTH_TOKEN` or `KEYCLOAK_SECRET` shorter than 32 characters, and a value of `KC_DB_PASSWORD`, `INTERNAL_FUNCTIONS_SECRET` or `BAN_HASH_KEY` outside letters, digits and `._~+/=-` (they travel inside quotes to `psql`);
 - `COMPOSE_PROFILES` without `core`; with `idp-dev` on, `KEYCLOAK_ENABLED` other than `true` or an issuer other than `https://idp.<PUBLIC_BASE_DOMAIN>/realms/usj-dev`;
-- `SUPABASE_PUBLIC_URL` or `API_EXTERNAL_URL` that does not follow `PUBLIC_BASE_DOMAIN`, a `SITE_URL` that is not `https://`, and e-mail, phone or anonymous sign-up set to anything but `false` (empty is accepted);
+- `SUPABASE_PUBLIC_URL` or `API_EXTERNAL_URL` that does not follow `PUBLIC_BASE_DOMAIN`, a `SITE_URL` that is not `https://` (and, below, one that is not `www` of this domain), and e-mail, phone or anonymous sign-up set to anything but `false` (empty is accepted);
 - a `TRUSTED_PROXY_CIDRS` entry that is wider than a /8 (IPv4) or /16 (IPv6), and an edge rate limit that is not a positive number;
-- a value in `OPENAI_API_KEY`.
+- a value in `OPENAI_API_KEY`;
+- sign-in settings outside design 08 §5.1 and §5.3: the provider switches and `AUTH_ALLOWED_PROVIDERS` disagreeing, a tenant or e-mail domain of another environment, a redirect entry other than this environment's two, `JWT_EXPIRY` other than 3600 or `GOTRUE_SESSIONS_TIMEBOX` other than 720h, a `SITE_URL` other than `https://www.<PUBLIC_BASE_DOMAIN>`, or one of the three `AUTH_ALLOWED_*` lists written with spaces or empty entries.
+
+`preflight.sh signin-check` runs only the sign-in rules and reads Auth's live settings: it prints PASS or FAIL per rule name, changes nothing and prints no value (the command for a host that does not have these rules yet is in `docs/runbooks/staging-host.md`).
 
 The wallet exception that design 01 mentions for production (`WALLET_ALLOW_MOCK`) is not built: `preflight.sh` refuses `mockwallet` there without it.
 

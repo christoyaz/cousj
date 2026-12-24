@@ -9,11 +9,14 @@ export const CALL_LIMIT_MS = 20_000;
 
 export class CallFailed extends Error {}
 
-/** After a refusal that says the account moved on, or no answer at all: the call may have been recorded. */
+/** After a refusal that says things moved on, or no answer at all: the call may have been recorded. */
 function mayHaveChanged(error: unknown): boolean {
   if (!(error instanceof CallFailed)) return true;
   // edge_blocked: a gateway answered in the server's place, so the call may still have gone through.
-  return ['invalid_state', 'network', 'timeout', 'unknown', 'edge_blocked'].includes(error.message);
+  // forbidden: a colleague escalated the report, or the member became staff, since the page was read.
+  return ['invalid_state', 'forbidden', 'network', 'timeout', 'unknown', 'edge_blocked'].includes(
+    error.message,
+  );
 }
 
 /**
@@ -21,6 +24,8 @@ function mayHaveChanged(error: unknown): boolean {
  * open reads it on its next visit, so it never shows or acts on the state from before a change.
  */
 export async function refreshMember(queryClient: QueryClient): Promise<void> {
+  // The member's Audit trail too, but nothing waits for it: a slow trail must not hold a button.
+  void queryClient.invalidateQueries({ queryKey: ['audit', 'user'] });
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ['sanction'] }),
     queryClient.invalidateQueries({ queryKey: ['user'] }),
@@ -40,7 +45,7 @@ export function useReadAfterFailure() {
     failed: (error: unknown) => {
       if (!mayHaveChanged(error)) return;
       owed.current = true;
-      for (const key of ['user', 'sanction', 'report'])
+      for (const key of ['user', 'sanction', 'report', 'audit'])
         void queryClient.invalidateQueries({ queryKey: [key], refetchType: 'none' });
     },
     /** A retry went through, and its success read everything again: nothing is owed. */

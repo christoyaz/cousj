@@ -14,7 +14,7 @@ import {
   type BottomSheetHandleProps,
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, BackHandler, Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, StyleSheet, View, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { SheetTitleContext } from './SheetTitle';
@@ -72,6 +72,14 @@ export function ModalSheet({
   useEffect(() => {
     latest.current = { visible, busy, onDismiss };
   }, [visible, busy, onDismiss]);
+  // The library ends the close of an unmounted sheet later: it has nothing left to report.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
 
   // The content's SheetTitle: the screen reader's focus goes to it once the sheet is open.
   const title = useRef<View | null>(null);
@@ -87,8 +95,10 @@ export function ModalSheet({
 
   useEffect(() => {
     if (!mounted) return;
-    if (visible) sheet.current?.present();
-    else sheet.current?.dismiss();
+    if (visible) {
+      Keyboard.dismiss(); // a sheet opened under the keyboard would not be lifted (B06)
+      sheet.current?.present();
+    } else sheet.current?.dismiss();
   }, [mounted, visible]);
 
   useEffect(() => {
@@ -102,7 +112,7 @@ export function ModalSheet({
 
   const dismissed = useCallback(() => {
     setMounted(false);
-    if (latest.current.visible) latest.current.onDismiss();
+    if (!gone.current && latest.current.visible) latest.current.onDismiss();
   }, []);
 
   const backdrop = useCallback(
@@ -130,8 +140,8 @@ export function ModalSheet({
       onChange={focusTitle}
       enablePanDownToClose={!busy}
       topInset={insets.top}
-      // iOS: back down once the keyboard goes (B06). Android resizes the window itself.
-      keyboardBlurBehavior={Platform.OS === 'ios' ? 'restore' : undefined}
+      // Back down once the keyboard goes (B06).
+      keyboardBlurBehavior="restore"
       accessible={false}
       accessibilityRole={null}
       accessibilityLabel={NO_LABEL}

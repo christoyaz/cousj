@@ -56,7 +56,35 @@ class InvalidInput extends Error {
     };
   }
 }
-class Fault extends Error {}
+class UpstreamTimeout {
+  body() {
+    return {
+      code: 'PT504',
+      message: 'upstream_timeout',
+      details: null,
+      hint: 'errors.upstream_timeout',
+    };
+  }
+}
+class Fault extends Error {
+  constructor(readonly kind: string) {
+    super('fault');
+  }
+}
+
+/** A time limit of ours (AbortSignal.timeout) that ran out: a slow database or hop, not a bug (03 §1.3). */
+const isTimeout = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { name?: unknown }).name === 'TimeoutError';
+
+/** The log's name for any other fault: the error's kind (its class, or a Fault's), never its text or a value. */
+function faultKind(error: unknown): string {
+  if (error instanceof Fault) return error.kind;
+  const name =
+    typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : null;
+  return typeof name === 'string' && /^[A-Za-z]{1,40}$/.test(name) ? name : 'unknown';
+}
 
 interface Search {
   direction: 'to_campus' | 'from_campus';
@@ -175,7 +203,9 @@ async function errorBody(response: Response): Promise<Record<string, string | nu
   try {
     const raw = (await response.json()) as unknown;
     if (typeof raw === 'object' && raw !== null) body = raw as Record<string, unknown>;
-  } catch {
+  } catch (error) {
+    // The 2 s limit also covers reading an error body: a stall there is the same upstream_timeout.
+    if (isTimeout(error)) throw error;
     // not JSON: the status alone
   }
   const pick = (k: string): string | null =>
@@ -302,7 +332,12 @@ export function searchTripsHandler(
       return done(json(200, ranked), ranked.mode === 'refined' ? 'ok' : 'ok_estimates_only');
     } catch (error) {
       if (error instanceof InvalidInput) return done(json(400, error.body()), 'invalid_input');
-      return done(json(500, { message: 'internal' }), 'internal');
+      // The search leg ran out of its SEARCH_TIMEOUT_MS (its call or the reading of its answer): 504, so the app
+      // and the log can tell a slow database from a bug. The 24 Dec 2026 staging burst showed 3 of 20 searches
+      // answering 500 internal after 2.3 s; this catch was the only place that could make them.
+      if (isTimeout(error))
+        return done(json(504, new UpstreamTimeout().body()), 'upstream_timeout');
+      return done(json(500, { message: 'internal' }), `internal_${faultKind(error)}`);
     }
   };
 }

@@ -5,6 +5,16 @@
   "description": "The CoUSJ app: Expo SDK 57, Expo Router, development builds only (design 05).",
   "license": "Apache-2.0",
   "main": "expo-router/entry",
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          "expo-task-manager",
+          "unimodules-app-loader"
+        ]
+      }
+    }
+  },
   "scripts": {
     "start": "expo start --dev-client --localhost",
     "test": "jest --ci --coverage"

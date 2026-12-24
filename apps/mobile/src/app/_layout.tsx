@@ -8,6 +8,7 @@
 // the link listeners come with their step.
 import Constants from 'expo-constants';
 import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { BootCover, BootProvider, BootRedirect, BuildProblemScreen } from '../features/boot';
@@ -16,6 +17,8 @@ import { removeExportCopy } from '../lib/export-file';
 import { appI18n } from '../lib/i18n';
 import { AppThemeProvider } from '../theme/AppThemeProvider';
 import { SheetHost } from '../ui';
+import { WaitingSends } from '../features/chat';
+import { RibbonFrame } from '../ui/RibbonFrame';
 
 export default function RootLayout() {
   const [build] = useState(() => readBuildEnv(Constants.expoConfig?.extra));
@@ -23,16 +26,21 @@ export default function RootLayout() {
   useEffect(removeExportCopy, []);
   return (
     <AppThemeProvider>
+      {/* The app is light only, so the clock and the icons are dark on every screen, also under a sheet's scrim. */}
+      <StatusBar style="dark" />
       <I18nextProvider i18n={appI18n}>
         {build.ok ? (
-          <BootProvider>
-            <BootRedirect />
-            <BootCover>
-              <SheetHost>
-                <Stack screenOptions={{ headerShown: false }} />
-              </SheetHost>
-            </BootCover>
-          </BootProvider>
+          <RibbonFrame appEnv={build.appEnv}>
+            <BootProvider>
+              <BootRedirect />
+              <WaitingSends />
+              <BootCover>
+                <SheetHost>
+                  <Stack screenOptions={{ headerShown: false }} />
+                </SheetHost>
+              </BootCover>
+            </BootProvider>
+          </RibbonFrame>
         ) : (
           <BuildProblemScreen />
         )}

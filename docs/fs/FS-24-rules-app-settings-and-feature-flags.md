@@ -23,7 +23,7 @@ Drafted Wed 23 Dec 2026 from main at c746a93.
 
 - Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`). (`46-console-staff`)
 - Pages: Rules (`/rules`) and App settings (`/settings`), `apps/console/src/pages/settings/`. A moderator reads the rules groups; App settings is for admins. (`70-admin-settings`, `SettingsPages.test.tsx`)
-- The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP off (`supabase/config.toml`). These pages have been exercised only by component tests and by Playwright against a fake staff API (`apps/console/e2e/`).
+- The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP on (`supabase/config.toml`). These pages are exercised by component tests and by Playwright against a fake staff API (`apps/console/e2e/`).
 
 Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name is the test file of that name under `apps/`, `packages/` or `supabase/`; (no test) means none was found on main.
 

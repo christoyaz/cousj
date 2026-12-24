@@ -1,8 +1,8 @@
 # The console site's body (design 06 §6.2, R-7; B18b), imported by every host that serves the console:
-#   staging and production (Caddyfile.tmpl, B16a): import sites/console.caddy https://api.{$PUBLIC_BASE_DOMAIN}
-#   local prod-like and console-e2e (console-local.Caddyfile): import sites/console.caddy {$API_ORIGIN}
-# {args[0]} is the API origin, the only origin the console may reach: no wss:// (the console uses no Realtime,
-# RQ-6) and no third party (no error tracking). upgrade-insecure-requests stays unless CSP_UPGRADE is set, to
+#   staging and production (Caddyfile.tmpl, B16a): import sites/console.caddy https://api.{$PUBLIC_BASE_DOMAIN} https://tiles.{$PUBLIC_BASE_DOMAIN}
+#   local prod-like and console-e2e (console-local.Caddyfile): import sites/console.caddy {$API_ORIGIN} {$API_ORIGIN}
+# {args[0]} is the API origin and {args[1]} our own tiles origin (the campus map preview, S0-138), the only two
+# the console may reach: no wss:// (the console uses no Realtime, RQ-6) and no third party (no error tracking). upgrade-insecure-requests stays unless CSP_UPGRADE is set, to
 # empty, on plain-HTTP localhost only (06 §6.2). The per-request nonce: Caddy's templates handler renders
 # {{placeholder "http.request.uuid"}} in index.html (scripts/inject-nonce.mjs), the value this header carries.
 # tools/checks/console-site.test.ts pins these rules; the Playwright header spec (part 3b) checks what it sends.
@@ -16,7 +16,7 @@ header {
 	Cross-Origin-Opener-Policy "same-origin"
 	Cross-Origin-Resource-Policy "same-origin"
 	X-Robots-Tag "noindex, nofollow"
-	Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: {args[0]}; font-src 'self'; connect-src {args[0]}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; {$CSP_UPGRADE:upgrade-insecure-requests}"
+	Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: {args[0]} {args[1]}; font-src 'self'; connect-src {args[0]} {args[1]}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; {$CSP_UPGRADE:upgrade-insecure-requests}"
 	-Server
 }
 # index.html is never cached (it carries the nonce). It is matched on the response, since a deep link is

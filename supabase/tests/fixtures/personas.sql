@@ -52,6 +52,17 @@ from tests.personas as p where p.user_id is not null;
 insert into private.identity_links (user_id, provider, issuer, tid, oid, email)
 select p.user_id, 'keycloak', 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev', p.tid, p.oid, p.email
 from tests.personas as p where p.user_id is not null;
+-- Each of those sessions stands in GoTrue's table, and the staff personas have a verified authenticator
+-- (06 §4.5): the staff guard reads both.
+insert into auth.sessions (id, user_id, created_at, updated_at, aal)
+select p.session_id, p.user_id, now(), now(), case when p.code in ('MOD', 'ADM') then 'aal2' else 'aal1' end::auth.aal_level
+from tests.personas as p where p.session_id is not null
+union all
+select p.stale_session_id, p.user_id, now(), now(), 'aal2'::auth.aal_level
+from tests.personas as p where p.stale_session_id is not null;
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+select gen_random_uuid(), p.user_id, 'CoUSJ console', 'totp', 'verified', now(), now()
+from tests.personas as p where p.code in ('MOD', 'ADM');
 -- Every member's session has a fresh SSO; ADM also has one 11 minutes old (the 10-minute step-up fails).
 insert into private.session_sso (session_id, user_id, sso_at)
 select p.session_id, p.user_id, now() from tests.personas as p where p.session_id is not null
@@ -327,7 +338,7 @@ values (pg_catalog.sha256('fixture:omar.zein'::bytea), 'a4000000-0000-4000-8000-
 
 -- B29 part 1a (02 §12.1): U-DRV's series S1, to CST every weekday at 07:30, at CST by 07:55, 3 seats, from the
 -- Kaslik corner with Q0's base route (20.3 km, 22 min), started on Mon 30 Nov 2026 (a fixed date, so the job's
--- tests at 2027 instants never expire). U-ACC's standing booking SB1 comes with series_bookings (B37).
+-- tests at 2027 instants never expire). U-ACC's standing booking SB1 is below, with series_bookings (B37).
 insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
   local_departure_time, local_latest_arrival_time, seats_total, starts_on, route_line, route_distance_m,
   route_duration_s)
@@ -341,6 +352,13 @@ from tests.personas as p join public.campuses as c on c.code = 'CST' where p.cod
 insert into public.trip_series_exceptions (series_id, local_date, kind, created_by)
 select 'a2900000-0000-4000-8000-000000000001', '2027-07-05', 'skip', p.user_id
 from tests.personas as p where p.code = 'U-DRV';
+
+-- B37 part 1 (02 §6.4.4, §12.1): SB1, U-ACC's standing Monday on S1, picked up at Zouk Mosbeh 5 minutes after the
+-- departure (a fixed row, no instant makes it stale); the driver is the series' driver.
+insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+select 'a3700000-0000-4000-8000-000000000001', 'a2900000-0000-4000-8000-000000000001', acc.user_id, drv.user_id, 1,
+  'Zouk Mosbeh', 300
+from tests.personas as acc, tests.personas as drv where acc.code = 'U-ACC' and drv.code = 'U-DRV';
 
 -- B15 slice (02 §6.4.2): Q0, U-DRV's publish quote from the Kaslik corner to CST, 10 minutes valid. Written as
 -- the owner, as svc.store_route_quote would write it; nobody but the server reads it. It is for the departure
@@ -425,6 +443,11 @@ insert into public.consents (user_id, purpose, action, text_version)
 select p.user_id, 'live_location', 'grant', 'live_location@v2' from tests.personas as p where p.code = 'U-DRV';
 -- B15 part 4a (02 §6.2.4): one cached route, the Kaslik corner to CST, as svc.store_route writes it. Nobody but
 -- the server reads it.
+-- 02 S0-124b: U-PAST's home point (a fictitious place), the one row the home-point reads are denied.
+insert into private.home_points (user_id, location)
+select p.user_id, extensions.st_setsrid(extensions.st_makepoint(35.62, 33.98), 4326)::extensions.geography
+from tests.personas as p where p.code = 'U-PAST';
+
 insert into private.route_cache (key, route_line, distance_m, duration_s, legs, source)
 select repeat('e', 64),
   extensions.st_makeline(extensions.st_geomfromtext('POINT(35.6267 33.9817)', 4326), c.location::extensions.geometry)::extensions.geography,
@@ -458,6 +481,22 @@ insert into public.data_exports (id, user_id, status, requested_at, next_allowed
 select 'e4300000-0000-4000-8000-000000000004', p.user_id, 'requested', now() - interval '1 minute',
   now() - interval '1 second'
 from tests.personas as p where p.code = 'U-DRV';
+
+-- B43 part 5b (03 §3.18): a member who asked to delete their account 11 days ago and has nothing left, so svc.delete_account's
+-- matrix call can succeed. Not a persona: no session, no role, no row in tests.personas, so no generated test calls as them.
+insert into auth.users (id, email, raw_app_meta_data)
+values ('b4300000-0000-4000-8000-0000000000de', 'qzx.wvk@net.demo.usj.test', '{"provider": "keycloak"}');
+insert into public.profiles (id, first_name, last_name, badge)
+values ('b4300000-0000-4000-8000-0000000000de', 'Qzx', 'Wvk', 'student');
+insert into public.profile_private (user_id, account_status, onboarded_at, badge_source, deletion_requested_at)
+values ('b4300000-0000-4000-8000-0000000000de', 'active', now() - interval '30 days', 'idp_role', now() - interval '11 days');
+-- Onboarded like every persona: the age attestation and the two consents of the published texts, so that a migration that
+-- re-runs complete_onboarding for each onboarded member (the demo legal texts, B45) leaves this member onboarded.
+insert into public.attestations (user_id, kind, text_version)
+values ('b4300000-0000-4000-8000-0000000000de', 'age_18_plus', 'age_18_plus@v1');
+insert into public.consents (user_id, purpose, action, text_version)
+select 'b4300000-0000-4000-8000-0000000000de', c.purpose::public.consent_purpose, 'grant', c.version
+from (values ('charter', 'charter@v1'), ('privacy_notice', 'privacy@v1')) as c (purpose, version);
 
 -- The canary (08 §7.5): the harness's own table, with RLS on and no policy and no grant, as the matrix
 -- says. In the canary run the test-only supabase/canary/canary-wrong-policy.sql has created it first, with

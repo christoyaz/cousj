@@ -24,7 +24,7 @@ Caddy serves these sites, all under `PUBLIC_BASE_DOMAIN` (design 01 §7.1; the f
 
 The layout is always one name per service under one base domain (`PUBLIC_HOST_MODE=subdomains`). The single-name layout of the design's option c (a tunnel on a PC) is not built, and `preflight.sh` and `deploy.sh` both refuse any other value.
 
-`preflight.sh` also pins the three URLs the stack hands out: `SUPABASE_PUBLIC_URL` must be exactly `https://api.<domain>`, `API_EXTERNAL_URL` exactly `https://api.<domain>/auth/v1`, and `SITE_URL` must start with `https://`. On staging the issuer `KEYCLOAK_ISSUER_URL` must be exactly `https://idp.<domain>/realms/usj-dev`. These are the values the phone, the console and GoTrue compare, so a certificate or a name that differs from them breaks sign-in even when every page loads.
+`preflight.sh` also pins the three URLs the stack hands out: `SUPABASE_PUBLIC_URL` must be exactly `https://api.<domain>`, `API_EXTERNAL_URL` exactly `https://api.<domain>/auth/v1`, and `SITE_URL` exactly `https://www.<domain>`. On staging the issuer `KEYCLOAK_ISSUER_URL` must be exactly `https://idp.<domain>/realms/usj-dev`. These are the values the phone, the console and GoTrue compare, so a certificate or a name that differs from them breaks sign-in even when every page loads.
 
 ## What Caddy does on every site
 

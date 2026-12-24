@@ -1,8 +1,10 @@
 // M06's server work as hooks (B24; 05 §2: a screen calls hooks, the hooks call the api-client; 05 M06, §6.1).
 // useFirstRunTexts reads get_my_account_state(), then get_legal_document(kind) for each awaited text that has
 // a published version, the charter first, and says whether the first run is already done (no text awaits and
-// 18+ is confirmed). useAcceptFirstRun runs first-run-submit.ts's acceptFirstRun on the awaited texts, at the
-// versions shown. useSignOut ends the session on this phone (05 §6.1 Sign-out, step 3). The reads and the
+// 18+ is confirmed). When no text awaits and only 18+ is missing, it reads both texts, so the box still holds
+// the terms M06's first tick box names (05 M06, S0-78); Continue then sends the 18+ confirmation alone.
+// useAcceptFirstRun runs first-run-submit.ts's acceptFirstRun on the awaited texts, at the versions shown.
+// useSignOut ends the session on this phone (05 §6.1 Sign-out, step 3). The reads and the
 // write each get 05 §6.1's 10 s; a read left behind by the page is aborted and its answer dropped.
 // useAttestDriver runs first-run-submit.ts's submitDriverStatements for M08's Confirm (05 M08, S0-81), at
 // driver-wording.ts's version, with the same 10 s; a page left before it answers aborts it and drops it.
@@ -63,12 +65,13 @@ export async function readFirstRunTexts(
   if (state.error !== null) return { status: 'failed', error: state.error };
   const { documentsAwaiting, ageConfirmed } = state.data;
   if (documentsAwaiting.length === 0 && ageConfirmed) return { status: 'onboarded' };
-  const published = documentsAwaiting
-    .filter(({ version }) => version !== null)
-    .sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
-  const reads = await Promise.all(
-    published.map(({ kind }) => getLegalDocument(client, kind, signal)),
-  );
+  // Both texts accepted and 18+ still missing: nothing awaits, yet the page asks to accept the terms it shows.
+  const kinds: AwaitedDocumentKind[] =
+    documentsAwaiting.length === 0
+      ? ['charter', 'privacy_notice']
+      : documentsAwaiting.filter(({ version }) => version !== null).map(({ kind }) => kind);
+  const published = [...kinds].sort((a, b) => ORDER[a] - ORDER[b]);
+  const reads = await Promise.all(published.map((kind) => getLegalDocument(client, kind, signal)));
   const documents: LegalDocument[] = [];
   for (const read of reads) {
     if (read.error !== null) return { status: 'failed', error: read.error };
