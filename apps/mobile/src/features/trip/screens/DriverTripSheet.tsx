@@ -14,6 +14,7 @@
 // a button to the person card M35 through `onOpenRider`, plain text without it); the Remove row sits under its rider.
 // Under it, the pickup ("Pickup 07:41 · Stop one") when the trip still has that stop with a planned time. The rows scroll
 // when a full car, a request and the foot rows outgrow the screen (05 §1.2: landscape stays usable).
+import type { ReactNode } from 'react';
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { ScrollView, View } from 'react-native';
@@ -29,6 +30,8 @@ export interface DriverTripSheetProps {
   now: Date;
   /** Opens the requests waiting (the Requests tab). */
   onRequests: () => void;
+  /** Opens M36, the trip day; given from T-60 while the trip is live (05 M26 Actions). */
+  onTripDay?: () => void;
   /** Opens M28, Find passengers. */
   onFindPassengers?: () => void;
   /** Opens M30, Edit trip. */
@@ -39,6 +42,8 @@ export interface DriverTripSheetProps {
   onOpenRider?: (userId: string) => void;
   /** Opens M31's sheet for one passenger. */
   onRemovePassenger?: (seat: { bookingId: string; name: string }) => void;
+  /** The route's word about the page itself (05 §4.1 S-ERR), in the sheet's head. */
+  notice?: ReactNode;
 }
 
 const EDITABLE: ReadonlySet<DriverTrip['status']> = new Set(['scheduled']);
@@ -48,11 +53,13 @@ export function DriverTripSheet({
   trip,
   now,
   onRequests,
+  onTripDay,
   onFindPassengers,
   onEdit,
   onCancel,
   onOpenRider,
   onRemovePassenger,
+  notice,
 }: DriverTripSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -107,6 +114,7 @@ export function DriverTripSheet({
         >
           {titleOf(tripDay(t, departure, now))}
         </AppText>
+        {notice}
         {state === null ? null : <StatusStrip kind="neutral" icon="time" text={state} />}
         <AppText role="body" accessibilityLabel={line.spoken}>
           {line.text}
@@ -180,6 +188,9 @@ export function DriverTripSheet({
           testID="trip.driver.requests"
         />
       ) : null}
+      {onTripDay === undefined ? null : (
+        <ListRow title={t('trip.actions.tripDay')} onPress={onTripDay} testID="trip.driver.day" />
+      )}
       {onEdit !== undefined && EDITABLE.has(trip.status) ? (
         <ListRow title={t('trip.driver.edit')} onPress={onEdit} testID="trip.driver.edit" />
       ) : null}

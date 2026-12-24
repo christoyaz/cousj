@@ -78,7 +78,12 @@ const labels = () =>
 describe('DriverTripPage sheets', () => {
   it('opens the removal sheet for the passenger, and keeps its wording after Keep passenger', async () => {
     await renderWithI18n(
-      <DriverTripPage trip={trip} now={new Date('2026-12-16T04:00:00Z')} onChanged={jest.fn()} />,
+      <DriverTripPage
+        trip={trip}
+        now={new Date('2026-12-16T04:00:00Z')}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+      />,
     );
     expect(labels()).toEqual(['false|trip', 'false|trip']);
     await fireEvent.press(screen.getByRole('button', { name: 'Remove Léa Azar' }));
@@ -90,7 +95,12 @@ describe('DriverTripPage sheets', () => {
   it('opens the riders person card from their row', async () => {
     mockPush.mockClear();
     await renderWithI18n(
-      <DriverTripPage trip={trip} now={new Date('2026-12-16T04:00:00Z')} onChanged={jest.fn()} />,
+      <DriverTripPage
+        trip={trip}
+        now={new Date('2026-12-16T04:00:00Z')}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Léa Azar' }));
     expect(mockPush).toHaveBeenCalledWith({

@@ -6,6 +6,7 @@ import {
   canLeaveRouteStep,
   initialPublishForm,
   publishFormReducer,
+  repeatFirstDay,
   returnTripForm,
   routeStepIssues,
   SEATS_DEFAULT,
@@ -16,6 +17,7 @@ const RULES: PublishRules = {
   minLeadMinutes: 30,
   localTimeWindow: { start: '05:00', end: '22:59' },
   maxPromiseSpanHours: 3,
+  publishHorizonDays: 7,
 };
 // Mon 12 Oct 2026, 09:41 in Beirut (UTC+3).
 const NOW = new Date('2026-10-12T06:41:00Z');
@@ -45,6 +47,24 @@ describe('the point', () => {
     form = publishFormReducer(form, { type: 'campus', campusId: 'csh' });
     form = publishFormReducer(form, { type: 'direction', direction: 'from_campus' });
     expect(form.place).toEqual(filled().place);
+  });
+});
+
+describe('the home point (02 S0-124b)', () => {
+  const home = { label: 'Zouk Mosbeh', lat: 33.95123456, lng: 35.62 };
+
+  it('fills an empty point, rounded as any point is', () => {
+    const form = publishFormReducer(initialPublishForm(NOW, 'cst'), {
+      type: 'prefill',
+      place: home,
+    });
+    expect(form.place).toEqual({ label: 'Zouk Mosbeh', lat: 33.95123, lng: 35.62 });
+  });
+
+  it('never replaces a point the member chose', () => {
+    expect(publishFormReducer(filled(), { type: 'prefill', place: home }).place).toEqual(
+      filled().place,
+    );
   });
 });
 
@@ -134,6 +154,23 @@ describe('routeStepIssues: draft.ts on the chosen Beirut day', () => {
         earliest: new Date('2026-10-12T07:11:00Z'),
       },
     ]);
+  });
+
+  it('lets a weekly trip start today inside the lead: its first date is a week later (SE-1)', () => {
+    const form = filled({ day: '2026-10-12', leaveAt: '10:00', arriveBy: '10:30', repeat: true });
+    expect(routeStepIssues(form, NOW, RULES, DRIVE_22)).toEqual([]);
+    expect(repeatFirstDay(form, NOW, RULES)).toBe('2026-10-19');
+  });
+
+  it('keeps the chosen day as the first date of a weekly trip outside the lead, and of a one-off', () => {
+    expect(repeatFirstDay(filled({ repeat: true }), NOW, RULES)).toBe('2026-10-13');
+    const oneOff = filled({ day: '2026-10-12', leaveAt: '10:00' });
+    expect(repeatFirstDay(oneOff, NOW, RULES)).toBe('2026-10-12');
+  });
+
+  it('still refuses a weekly draft whose day has passed (left open over midnight)', () => {
+    const form = filled({ day: '2026-10-11', leaveAt: '10:00', arriveBy: '10:30', repeat: true });
+    expect(routeStepIssues(form, NOW, RULES, DRIVE_22)).toMatchObject([{ rule: 'min_lead' }]);
   });
 
   it('names 07:52 for "by 07:40" after a 07:30 departure on a 22-minute leg (05 M18 Accept)', () => {
