@@ -265,7 +265,7 @@ rows:
     status: partial
     proof:
       - tools/pentest/mob/pt-mob.int.test.ts
-    note: 'The exported staging Android bundle holds no secret key, token, private key or service account. The APK itself and the iOS bundle are not built here.'
+    note: 'A staging Android bundle exported here holds no secret key, token, private key or service account. It carries only this machine’s public variables: what an EAS build inlines, the APK and the iOS bundle are not seen.'
   - id: PT-MOB-03
     area: Mobile
     status: partial

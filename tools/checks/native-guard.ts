@@ -51,7 +51,7 @@ const ANDROID = 'http://schemas.android.com/apk/res/android';
 const TOOLS = 'http://schemas.android.com/tools';
 
 /** The file as XML (namespaces resolved, comments ignored), or null when it is not well-formed. */
-function parseXml(text: string): XmlDocument | null {
+export function parseXml(text: string): XmlDocument | null {
   // xmldom reports every problem to onError; anything above a warning stops the parse
   const parser = new DOMParser({
     onError: (level) => {
