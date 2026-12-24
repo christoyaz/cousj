@@ -1702,6 +1702,7 @@
   "pin.consent.again.confirm": "Agree",
   "pin.search.area": "Area, {{district}}",
   "pin.search.clear": "Clear search",
+  "pin.search.credit": "Place names © OpenStreetMap contributors, Overture Maps Foundation",
   "pin.search.found_one": "{{count}} place found",
   "pin.search.found_other": "{{count}} places found",
   "pin.search.label": "Search for a place",

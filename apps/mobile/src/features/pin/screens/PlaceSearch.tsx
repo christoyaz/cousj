@@ -185,6 +185,17 @@ export function PlaceSearch({
                   testID={`pin-hit-${hit.id}`}
                 />
               ))}
+              {/* The town names' licence (ODbL; NOTICE): the list can cover the map and its credit. */}
+              <AppText
+                role="caption"
+                style={{
+                  color: theme.colors.onSurfaceVariant,
+                  paddingHorizontal: theme.space['4'],
+                  paddingVertical: theme.space['2'],
+                }}
+              >
+                {t('pin.search.credit')}
+              </AppText>
             </ScrollView>
           ) : (
             <View style={{ padding: theme.space['4'] }}>
