@@ -201,7 +201,12 @@ text, with the two texts compared in its critique:
   seat gets `least(locked, seat_price(d), bound − the other seats' price_final)`, down to the rounding step, never below
   0. The ceiling and the energy cost are those of this seat's rows (energy in cents:
   `floor(energy_cost_lbp × 100 / fx_lbp_per_usd)`). A counted seat is not cut when the seats share their rows. G1: A
-  paid 165, B gets 80, not 100.
+  paid 165, B gets 85, not 100.
+- **Open fault, not yet decided (found by the last critique, 24 Dec; settle it before this part is built).** The bound
+  above reserves nothing for a counted seat that is still `disputed`. On G5 (ceiling 138), with A completed, B disputed
+  and a contested `driver_no_show` C resolved before B, the total is 195. Proposed fix: for an uncounted seat, also
+  subtract `least(locked, seat_price(d))` for each counted seat still `disputed` without a `price_final`; test both
+  orders of resolution.
 - **Tests:** for a `passenger_no_show` and for a conflicting claim, resolved to `completed` and to `no_show`, with
   other riders and alone; resolved to `driver_no_show` and `cancelled_by_system` (null); resolved before arrival
   (settled once, at arrival). A completed and B disputed on G1 and G5: the settled total stays at or under the ceiling,
