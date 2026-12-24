@@ -47,7 +47,7 @@ const CAMPUSES: Campus[] = [
 ];
 const CXA = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 
-const mockCampuses: unknown = { status: 'ready', campuses: CAMPUSES };
+let mockCampuses: unknown = { status: 'ready', campuses: CAMPUSES };
 jest.mock('../../campuses', () => ({
   useActiveCampuses: () => ({ query: mockCampuses, retry: jest.fn() }),
 }));
@@ -65,6 +65,14 @@ describe('M22 offline', () => {
     setConnection({ offline: true });
     await renderWithI18n(<FindRoute />);
     expect(screen.queryByText(/^You're offline\./)).not.toBeNull();
+    resetConnection();
+  });
+
+  it('claims nothing was loaded when the campus read failed', async () => {
+    mockCampuses = { status: 'error', error: { code: 'network', params: {} }, retrying: false };
+    setConnection({ offline: true, lastLoadedAt: Date.parse('2026-12-24T05:12:00Z') });
+    await renderWithI18n(<FindRoute />);
+    expect(screen.getByText("You're offline.")).toBeOnTheScreen();
     resetConnection();
   });
 });

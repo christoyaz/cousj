@@ -5,7 +5,7 @@ import { resetConnection, setConnection } from '../../../lib/connection';
 // time from the same screen. A request no longer open shows the closed state. The Supabase client is a fake that
 // answers as postgrest-js and the Edge Function client do; queried by role and name. Fictitious personas only.
 import { cleanup, renderRouter, screen } from 'expo-router/testing-library';
-import { View } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { TestRootLayout } from '../../../test/TestRootLayout';
 import { RequestRoute } from '../screens/RequestRoute';
 
@@ -17,6 +17,10 @@ const mockQuotes: { body: unknown; signal: AbortSignal }[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
 let mockQuote: () => Promise<{ data: unknown; error: unknown }>;
 
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual<object>('react-native-safe-area-context'),
+  useSafeAreaInsets: () => ({ top: 44, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string, args: Record<string, unknown>) => ({
@@ -154,6 +158,17 @@ function renderRequest() {
   );
 }
 
+/** Whether something above the strip leaves room for the status bar. */
+function belowStatusBar() {
+  let node: { props: { style?: unknown }; parent: unknown } | null =
+    screen.getByText(/^You're offline\./);
+  for (; node !== null; node = node.parent as typeof node) {
+    const style = StyleSheet.flatten(node.props.style as ViewStyle) as ViewStyle | undefined;
+    if (style?.paddingTop === 44) return true;
+  }
+  return false;
+}
+
 afterEach(() => resetConnection());
 
 describe('offline: M29 states', () => {
@@ -163,5 +178,14 @@ describe('offline: M29 states', () => {
     const decline = await screen.findByRole('button', { name: 'Decline' });
     expect(screen.getByText(/You're offline/)).toBeOnTheScreen();
     expect(decline).toBeDisabled();
+  });
+
+  it('says it is offline, below the status bar, when the request cannot be read', async () => {
+    mockRespond = () =>
+      Promise.resolve({ data: null, error: { message: 'Network request failed' }, status: 0 });
+    setConnection({ offline: true });
+    await Promise.resolve(renderRequest());
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(belowStatusBar()).toBe(true);
   });
 });

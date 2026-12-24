@@ -24,6 +24,10 @@ const mockBack = jest.fn();
 const mockReplace = jest.fn();
 let mockCanGoBack = true;
 
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual<object>('react-native-safe-area-context'),
+  useSafeAreaInsets: () => ({ top: 44, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock('../useTrip', () => ({ useTrip: () => ({ query: mockTrip, refetch: mockTripRefetch }) }));
 jest.mock('../usePassengerPins', () => ({
   usePassengerPins: (tripId: string) => {
@@ -96,12 +100,34 @@ beforeEach(() => {
   mockFailure = null;
 });
 
-// 05 §4.1 S-LOAD (M28, the trip read before the pins) and S-OFF (no offline strip).
+/** Whether something above the strip leaves room for the status bar. */
+function belowStatusBar() {
+  let node: { props: { style?: unknown }; parent: unknown } | null =
+    screen.getByText(/^You're offline\./);
+  for (; node !== null; node = node.parent as typeof node) {
+    const style = StyleSheet.flatten(node.props.style as ViewStyle) as ViewStyle | undefined;
+    if (style?.paddingTop === 44) return true;
+  }
+  return false;
+}
+
+afterEach(() => resetConnection());
+
+// 05 §4.1 S-OFF on M28.
 describe('M28 states', () => {
   it('says it is offline', async () => {
     setConnection({ offline: true });
     await renderWithI18n(<FindPassengersRoute />);
     expect(screen.queryByText(/^You're offline\./)).not.toBeNull();
-    resetConnection();
+  });
+
+  it.each([
+    ['loading', { status: 'loading' }],
+    ['failed', { status: 'error', error: { code: 'network', params: {} }, retrying: false }],
+  ])('keeps the strip below the status bar while the trip is %s', async (_name, query) => {
+    mockTrip = query as typeof mockTrip;
+    setConnection({ offline: true });
+    await renderWithI18n(<FindPassengersRoute />);
+    expect(belowStatusBar()).toBe(true);
   });
 });
