@@ -55,6 +55,8 @@ export interface PassengerTripProps {
   onChanged: () => void;
   /** The route's word about the page itself (05 §4.1 S-ERR), passed to the sheet's head. */
   notice?: ReactNode;
+  /** A write on this page worked and no read has answered since. */
+  unreadWrite?: boolean;
   /** The clock, for "Today" and "Tomorrow"; the current time when left out. */
   now?: Date;
   /** Opens the driver's card at once (M23's driver row). */
@@ -237,6 +239,7 @@ export function PassengerTrip({
   showDriver = false,
   openChanges = false,
   notice,
+  unreadWrite = false,
 }: PassengerTripProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -247,7 +250,7 @@ export function PassengerTrip({
   const [asking, setAsking] = useState(false);
   /** A request was sent from this page: the notifications question may come (S0-95). */
   const [requested, setRequested] = useState(false);
-  // The request just sent: while the page could not be read again (the notice), it stands for the server's.
+  // The request just sent: until a read answers, it stands for the server's.
   const [sent, setSent] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<ErrorText | null>(null);
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
@@ -399,7 +402,7 @@ export function PassengerTrip({
     });
   };
 
-  const requestId = shown.requestId ?? (notice === undefined ? null : sent);
+  const requestId = shown.requestId ?? (unreadWrite ? sent : null);
 
   const onWithdraw = () => {
     if (requestId === null) return;

@@ -87,6 +87,7 @@ export function TripRoute() {
         page={page}
         onChanged={onChanged}
         notice={notice}
+        unreadWrite={stale && saved}
         showDriver={show === 'driver'}
         openChanges={sheet === 'changes'}
       />

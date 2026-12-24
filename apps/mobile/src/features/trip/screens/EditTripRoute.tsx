@@ -35,6 +35,8 @@ import { hiddenFromAccessibility } from '../../../ui/state';
 import { useUpdateTrip, type SeatsNotePatch } from '../trip-writes';
 import { useTrip } from '../useTrip';
 
+/** S-STALE's words promise the latest version: not said while the page could not be read again. */
+const CONFLICT = 'errors.version_conflict';
 const REF = 'M30';
 
 interface Form {
@@ -283,7 +285,7 @@ export function EditTripRoute() {
           bottom,
         }}
       >
-        {stale ? null : (
+        {stale && notice?.key === CONFLICT ? null : (
           <AppSnackbar
             visible={notice !== null}
             message={notice === null ? '' : t(notice.key, notice.params)}
