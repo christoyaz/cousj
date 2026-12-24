@@ -8,10 +8,10 @@ disagreement, a late arrival or no-show that can still be contested), lists what
 
 Texts checked against main's code on 24 Dec (retention cover, notice lines): the deleted list names the profile, saved home point, blocks, push addresses, notifications,
 the messages sent and the cancel, no-show and late records; what stays names finished trips and bookings, reports and disagreements (a copy of the filing keeps names as
-filed until the report is deleted, 12 months after it closes), moderators' decisions and the consent records marked withdrawn for 12 months. The texts promise three things
-that are not on main yet, so the pages must not be reachable before they are: the 12-month removal of consent records (`b43-retention-reference`), the removal of a report 12 months after it is closed
-(`b43-retention-records`), and the saved home point (796, `step/b26-home-point`; its deletion is tested on that branch). The part that makes the pages reachable (part 4) lands after them.
+filed until the report is deleted, 12 months after it closes), moderators' decisions and the consent records marked withdrawn for 12 months. The texts promise three things, all on main now: the 12-month removal of consent records (PR 911, `20261224216000_b43_retention_consents.sql`), the removal of a report 12 months after it is closed (`20261224217000_b43_retention_reports.sql`) and the saved home point (796). The part that makes the pages reachable (part 4) lands after the privacy notice's next version (v3), so the notice and the page go out together.
 The student approved the consent-records sentence word for word on 24 Dec (11:31Z, through the PC manager): "your consent records, without your name, marked withdrawn, for 12 months as proof". A ban keeps the one-way code while it stands, so the page says so.
+
+The student answered yes (Thu 24 Dec 2026, 16:33 Beirut, through the PC manager) to the four sentences that differ from the first approved notice, and they are on the page as sent: the one-way code while a report, a suspension or a ban stands; "A trip you are on is in progress. Your account is deleted after it ends."; "A trip you are on right now keeps going until it ends; if you drive it, you can finish it."; "You may be asked to sign in again to confirm."
 
 Accepted lows from the review of the whole stack: the Delete button ignores a press while a request runs (its route, in part 4, owns that state).
 
@@ -28,3 +28,9 @@ Red outputs: `/mnt/project-files/lanes/B43-deletion/part-5b/red-delete-screen.tx
 | Date            | Step | What was done                                                                                                 |
 | --------------- | ---- | ------------------------------------------------------------------------------------------------------------- |
 | Thu 24 Dec 2026 | B43  | Sonnet built M61's screens and texts (test first); Opus critique and a text check against the server's rules. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                                                     | Recorded in full               |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| Thu 24 Dec 2026 | B43 | The student's yes (16:33 Beirut): the delete page words a ban's one-way code, a trip you are on (not only driving), a trip right now that keeps going, and a possible new sign-in, as the true behaviour is. | docs/notes/b43-delete-pages.md |
