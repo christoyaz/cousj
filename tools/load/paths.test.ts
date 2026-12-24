@@ -1,6 +1,15 @@
 // B101 part 2: where the load tools may keep tokens and sessions: never inside the repository (it is public), and
 // always readable by their owner alone.
-import { mkdirSync, mkdtempSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -68,5 +77,45 @@ describe('writePrivate', () => {
     writeFileSync(path, 'old', { mode: 0o644 });
     writePrivate(path, 'new');
     expect(statSync(path).mode & 0o777).toBe(0o600);
+  });
+});
+
+describe('a link that points at nothing yet (review M1)', () => {
+  it('counts as inside when its target would be inside the repository, and a chain of links too', () => {
+    const dir = scratch();
+    symlinkSync(`${repoRoot}leaked-tokens.json`, join(dir, 'dangling.json'));
+    expect(isInsideRepository(join(dir, 'dangling.json'))).toBe(true);
+    symlinkSync(join(dir, 'dangling.json'), join(dir, 'chain.json'));
+    expect(isInsideRepository(join(dir, 'chain.json'))).toBe(true);
+    expect(() => assertOutsideRepository(join(dir, 'dangling.json'), 'the token file')).toThrow(
+      /outside the repository/,
+    );
+  });
+
+  it('counts as outside when its target would be outside, and a loop of links is refused', () => {
+    const dir = scratch();
+    symlinkSync(join(dir, 'later.json'), join(dir, 'ok.json'));
+    expect(isInsideRepository(join(dir, 'ok.json'))).toBe(false);
+    symlinkSync(join(dir, 'b'), join(dir, 'a'));
+    symlinkSync(join(dir, 'a'), join(dir, 'b'));
+    expect(() => isInsideRepository(join(dir, 'a'))).toThrow(/too many/);
+  });
+});
+
+describe('writePrivate keeps the tokens from other readers (review L4)', () => {
+  it('replaces an existing wider file by a fresh 0600 one, leaves no temporary file, and never writes through a link', () => {
+    const dir = scratch();
+    const file = join(dir, 'tokens.json');
+    writeFileSync(file, 'old', { mode: 0o644 });
+    chmodSync(file, 0o644);
+    writePrivate(file, 'new');
+    expect(readFileSync(file, 'utf8')).toBe('new');
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(readdirSync(dir)).toEqual(['tokens.json']);
+    const target = join(dir, 'target.json');
+    writeFileSync(target, 'keep');
+    symlinkSync(target, join(dir, 'link.json'));
+    writePrivate(join(dir, 'link.json'), 'tokens');
+    expect(readFileSync(target, 'utf8')).toBe('keep');
   });
 });
