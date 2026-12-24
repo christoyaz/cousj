@@ -1218,8 +1218,8 @@ PT-RATE-01 (61 searches in 10 min → the 61st is 429 with `retry_after_s`), PT-
 
 ### 16.3 Console response headers
 ```
-Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'nonce-<per-request uuid>'; img-src 'self' data: https://<api-host>;
-  connect-src https://<api-host> https://<errors-host>; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none';
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'nonce-<per-request uuid>'; img-src 'self' data: https://<api-host> https://<tiles-host>;
+  connect-src https://<api-host> https://<tiles-host> https://<errors-host>; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none';
   frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests
 Strict-Transport-Security: max-age=31536000; includeSubDomains
 X-Content-Type-Options: nosniff
@@ -1231,7 +1231,7 @@ X-Robots-Tag: noindex, nofollow
 Cache-Control: no-store            (index.html and every authenticated response)
 ```
 A Vite build has no inline scripts, so `script-src 'self'` needs no nonce; if a UI library injects inline styles, add their hashes rather than `'unsafe-inline'`, and record any exception in an ADR [V/I, 05 §7.4.4]. The same headers apply to the account-deletion web page (§21). ASVS 3.4.1–3.4.6.
-**Owner (amended Wed 7 Oct 2026, ADD-SEC-RECON):** 06 §6.2 owns the console's headers; the block above now copies it (the other headers too: `usb=()`, `Cross-Origin-Resource-Policy` and `X-Robots-Tag` added Wed 7 Oct 2026). In its CSP: no `wss://` (the console uses no Realtime, 06 AC-4), no tiles host, the per-request style nonce, and the GlitchTip ingest origin. If this block and 06 §6.2 ever differ, 06 §6.2 wins.
+**Owner (amended Wed 7 Oct 2026, ADD-SEC-RECON):** 06 §6.2 owns the console's headers; the block above now copies it (the other headers too: `usb=()`, `Cross-Origin-Resource-Policy` and `X-Robots-Tag` added Wed 7 Oct 2026). In its CSP: no `wss://` (the console uses no Realtime, 06 AC-4), our own tiles host for the campus map preview (amended Wed 23 Dec 2026, S0-138; before it, no tiles host), the per-request style nonce, and the GlitchTip ingest origin. If this block and 06 §6.2 ever differ, 06 §6.2 wins.
 
 ### 16.4 Deliberately excluded (with reasons, dossier §7)
 - **Certificate pinning (MASVS-NETWORK-2, an L2 control):** with a hosted backend the certificates rotate outside our control, and a wrong pin locks every user out until a store update; Android already ignores user CAs. Roadmap: once USJ self-hosts, pin the intermediate CA's SPKI with a backup pin and a remote switch [V/I, 05 §7.4.1]. Behind USJ's WAF (01 §7.4) the app sees the WAF's certificate chain (HARICA), not Caddy's, so pinning stays excluded unless STI commits in writing to that CA and to announcing changes (amended Wed 7 Oct 2026, ADD-SEC).

@@ -9,7 +9,10 @@ Linux cloud machine with 4 CPU cores and Node 24. The sizes are in bytes and in 
 | ---------------------------------------------------------- | ----------- | ------------------ |
 | App JavaScript, Android Hermes bytecode (`staging` export) | 7,479,338 B | ≤ 6 MB: **over**   |
 | Console, first load (files `index.html` names, gzip)       | 267,901 B   | none in the design |
-| Console, all JavaScript and CSS (gzip)                     | 321,153 B   | none in the design |
+| Console, all JavaScript and CSS (gzip)                     | 804,987 B   | none in the design |
+
+The console's total was measured again on 24 December 2026 with the campus map preview (ADR 0025): the map library
+is a chunk read only on a campus page. The other sizes are those of `c2d5d9a`.
 
 `pnpm mobile:bundle` and `pnpm console:build` run `tools/checks/bundle-budget.ts`. It **fails** when a size is more
 than 10 % over the table above: accept the growth by changing `bundle-baseline.json`, with its date and commit, in the
