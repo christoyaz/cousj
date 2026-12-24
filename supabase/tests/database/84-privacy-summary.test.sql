@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(6);
+select plan(7);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.summary(p_code text) returns jsonb
@@ -32,7 +32,9 @@ select is(pg_temp.summary('U-SUS') ->> 'chats_delete_days', '30', 'a suspended m
 select is(pg_temp.summary('U-BAN') ->> 'chats_delete_days', '30', 'and a banned one');
 
 update public.app_settings set value = '48' where key = 'chat.read_only_after_trip';
-select is(pg_temp.summary('U-UNR') ->> 'chats_read_only_hours', '48', 'the chat times follow the settings');
+update public.app_settings set value = '45' where key = 'chat.purge_after_trip';
+select is(pg_temp.summary('U-UNR') ->> 'chats_read_only_hours', '48', 'the read-only time follows its setting');
+select is(pg_temp.summary('U-UNR') ->> 'chats_delete_days', '45', 'and the delete time follows its own');
 
 update public.profile_private set account_status = 'deleting'
 where user_id = (select user_id from tests.personas where code = 'U-UNR');
