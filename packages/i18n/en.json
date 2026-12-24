@@ -1138,6 +1138,7 @@
   "find.campus.row.recent.a11y": "{{campus}}, {{area}}, recent",
   "find.campus.search.clear.a11y": "Clear search",
   "find.campus.search.placeholder": "Search a campus",
+  "find.error.campusClosed": "This campus isn't open right now. Choose another one.",
   "find.post.error.tooManyOpen": "You have too many open requests. Remove one in Requests first.",
   "find.post.error.tooManyToday": "You have posted too many requests today. Try again tomorrow.",
   "find.post.note.label": "Note to drivers (optional)",
