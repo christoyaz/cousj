@@ -65,13 +65,13 @@ describe('ModalSheet over the keyboard (B06)', () => {
     const dismiss = jest.spyOn(Keyboard, 'dismiss');
     await renderWithI18n(
       <ModalSheet visible={false} onDismiss={jest.fn()}>
-        <Text>Sheet</Text>
+        <Text>{INSIDE}</Text>
       </ModalSheet>,
     );
     expect(dismiss).not.toHaveBeenCalled();
     await renderWithI18n(
       <ModalSheet visible onDismiss={jest.fn()}>
-        <Text>Sheet</Text>
+        <Text>{INSIDE}</Text>
       </ModalSheet>,
     );
     expect(dismiss).toHaveBeenCalledTimes(1);
