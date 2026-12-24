@@ -1,7 +1,8 @@
 -- B29, B36, S0-106 (05 M12): the driver's row of a weekly trip says so ("Every Monday" on its card), and a
 -- finished drive keeps the passengers it carried: private.complete_booking gives each seat back as its ride ends,
 -- so an arrived or completed trip read "0 passengers". For those two states `passengers` counts the bookings that
--- rode, and `seats_left` uses the same count. The body is list_my_trips as B36 made it. A passenger's row stays
+-- rode, and `seats_left` uses the same count. A passenger whose driver cancelled the whole trip is told the
+-- trip's reason, not only trip_cancelled (M31: "shown to your passengers"). The body is list_my_trips as B36 made it. A passenger's row stays
 -- not weekly: a seat is one day's until the weekly seat (B37).
 
 create or replace function public.list_my_trips(p_from timestamptz, p_to timestamptz, p_role text default 'all')
@@ -58,7 +59,12 @@ begin
           'status', b.status, 'trip_status', t.status,
           'passengers', null, 'seats_left', null, 'seats_total', null, 'pending_requests', null,
           'weekly', false, 'changed', b.status = 'confirmed' and b.edit_seq_seen < t.edit_seq,
-          'cancel_reason_code', case when b.cancel_reason_code in ('safety_block', 'moderation') then 'other'
+          'cancel_reason_code', case
+            when b.cancel_reason_code in ('safety_block', 'moderation')
+              or (b.cancel_reason_code = 'trip_cancelled' and t.cancel_reason_code in ('safety_block', 'moderation'))
+              then 'other'
+            when b.status = 'cancelled_by_driver' and b.cancel_reason_code = 'trip_cancelled'
+              then coalesce(t.cancel_reason_code, b.cancel_reason_code)::text
             else b.cancel_reason_code::text end,
           'late_cancel', b.late_cancel,
           'driver', private.person(v_uid, t.driver_id),

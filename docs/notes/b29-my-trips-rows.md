@@ -8,6 +8,7 @@ A driver's rows in My trips: the weekly line, and who rode on a finished drive (
 
 - B29: My trips marks a driver's repeating trip with its weekly line.
 - B36: a finished drive in My trips no longer says "0 passengers".
+- B36: a passenger's cancelled seat in My trips carries the driver's reason for cancelling the trip.
 
 ## AI-USAGE
 
