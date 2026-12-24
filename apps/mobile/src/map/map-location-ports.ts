@@ -6,6 +6,7 @@
 // just in time (05 §10.1, B27). Whether the app asked is kept on the phone (AsyncStorage), never sent.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LocationManager } from '@maplibre/maplibre-react-native';
+import * as Location from 'expo-location';
 import { PermissionsAndroid, Platform } from 'react-native';
 import type { MapLocationPorts, PositionFix } from './map-location';
 
@@ -52,6 +53,16 @@ export const platformLocationPorts: MapLocationPorts = {
       ]);
     } finally {
       clearTimeout(timer);
+    }
+  },
+  // Android has a system prompt that turns location services on; iOS has none (the screen offers Open settings).
+  enableServices: async () => {
+    if (Platform.OS !== 'android' || (await Location.hasServicesEnabledAsync())) return false;
+    try {
+      await Location.enableNetworkProviderAsync();
+      return true;
+    } catch {
+      return false; // refused
     }
   },
 };
