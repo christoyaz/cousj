@@ -6,7 +6,7 @@ A pop-up sheet's title takes the screen reader's focus (B102, the part that need
 
 ### Fixed
 
-- B102: when a pop-up sheet opens, the screen reader goes to its title.
+- B102: when a pop-up sheet with a title opens, the screen reader goes to it.
 
 ## AI-USAGE
 
