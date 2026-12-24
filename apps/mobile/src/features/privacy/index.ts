@@ -9,6 +9,8 @@ export {
   type ConsentDestination,
   type ConsentsState,
 } from './screens/ConsentsScreen';
+export { DeleteAccountRoute } from './screens/DeleteAccountRoute';
+export { GoodbyeRoute } from './screens/GoodbyeRoute';
 export { ExportRoute } from './screens/ExportRoute';
 export { ExportScreen, type ExportScreenProps, type ExportState } from './screens/ExportScreen';
 export {

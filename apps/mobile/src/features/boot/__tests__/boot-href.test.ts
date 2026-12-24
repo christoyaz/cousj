@@ -72,7 +72,7 @@ const every: [string, BootState][] = [
 describe('isAllowed: the guards of 05 §3.1', () => {
   describe('(public) and auth/callback have no guard', () => {
     it.each(every)(
-      '%s may open the legal texts, Help, Emergency and the auth callback',
+      '%s may open the legal texts, Help, Emergency, the auth callback and the goodbye page',
       (_n, state) => {
         for (const path of [
           '/legal/charter',
@@ -80,6 +80,7 @@ describe('isAllowed: the guards of 05 §3.1', () => {
           '/help',
           '/emergency',
           '/auth/callback',
+          '/auth/goodbye',
         ]) {
           expect([path, isAllowed(state, path)]).toEqual([path, true]);
         }
