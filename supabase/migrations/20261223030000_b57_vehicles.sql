@@ -244,7 +244,6 @@ as $$
     'blocks', (
       select coalesce(jsonb_agg(jsonb_build_object('at', b.created_at) order by b.created_at), '[]')
       from public.blocks as b where b.blocker_id = p_uid),
-    -- Trips as the driver, with their stops of the driver and the campus; the passengers' stops stay out.
     -- Extra X1: the member's cars, archived ones included, with the plate (it is their own; X1-2).
     'vehicles', (
       select coalesce(jsonb_agg(jsonb_build_object('vehicle_id', v.id, 'make', m.make, 'model', m.model,
@@ -254,6 +253,7 @@ as $$
         order by v.created_at, v.id), '[]')
       from public.vehicles as v join public.vehicle_models as m on m.id = v.vehicle_model_id
       where v.owner_id = p_uid),
+    -- Trips as the driver, with their stops of the driver and the campus; the passengers' stops stay out.
     'trips', (
       select coalesce(jsonb_agg(jsonb_build_object(
           'trip_id', t.id,
