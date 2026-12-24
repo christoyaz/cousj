@@ -3,7 +3,8 @@
 # the request is weekly and accepts it. It signs in as the searcher (rana.nassar, given by `pnpm e2e:android`), signs
 # out, and signs in as the driver (karim.haddad). State it needs: `pnpm demo:reset --target local`, whose weekly trip S1
 # (Karim to CST, Tuesday to Friday, 07:25, at CST by 08:05) the hourly job has made, and a clean Chrome. SEARCH_DAY
-# (REQUIRED) is a day of S1 after T2's day that is no seeded holiday, within the seven-day horizon. It needs the
+# (REQUIRED) is a day of S1 after T2's day that is no seeded holiday, inside the seven-day horizon: a reset on
+# 20 to 28 Dec 2026 has no such day (the closure runs to 3 Jan), and the flow fails at the day chip. It needs the
 # server part that accepts a weekly request (B37 8d): until then "Request a seat" is refused. UNVERIFIED: never run on a
 # device; ids and strings were read from the code on 24 Dec. Android only (set-time.yaml). Not covered: stopping the
 # weekly seat, and DS-02's live publish (the flow searches a seeded week instead of the Monday that DS-02 publishes).
