@@ -255,3 +255,17 @@ rows:
       - supabase/tests/database/23-stop-view.test.sql
       - supabase/tests/database/21-search-trips.test.sql
     note: The snapped switch, one campus never returning another's trips, and a closed campus.
+  # ---- PT-AUTHZ, PT-EF: no session and no signature --------------------------------------------------------
+  - id: PT-AUTHZ-01
+    area: Anonymous
+    status: proven
+    proof:
+      - tools/pentest/authz/pt-authz-01.int.test.ts
+    note: 'Every table, view and RPC of the exposed schemas, every Edge Function, the four private Realtime topic kinds and Storage, listed from the running stack.'
+  - id: PT-EF-01
+    area: Edge Functions
+    status: partial
+    proof:
+      - tools/pentest/ef/pt-ef-01.int.test.ts
+      - supabase/functions/export-my-data/export.test.ts
+    note: 'Tokens nobody signed and a user id in the body, live. The export function is not configured on this stack: its RPCs are probed live and its own handling in its Deno test.'

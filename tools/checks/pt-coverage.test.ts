@@ -16,7 +16,7 @@ const register = parse(read('security/pt-coverage.yaml')) as { version: number; 
 const STATUSES = ['proven', 'partial', 'not_local', 'not_built'];
 const HAS_PROOF = ['proven', 'partial'];
 /** Family and how many ids the catalogue gives it (08 §25.4). */
-const FAMILIES = { AUTH: 4, SESS: 5, BOLA: 8, BOPLA: 5, BFLA: 3, RT: 3, VIS: 7 };
+const FAMILIES = { AUTH: 4, SESS: 5, BOLA: 8, BOPLA: 5, BFLA: 3, RT: 3, VIS: 7, AUTHZ: 1, EF: 1 };
 
 describe('security/pt-coverage.yaml', () => {
   it('has each id once, with a known status and an area', () => {
