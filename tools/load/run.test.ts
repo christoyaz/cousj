@@ -120,6 +120,18 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
     });
   });
 
+  it('takes only the api. origin for the staging profile, not the bare host or the identity provider', () => {
+    for (const origin of [
+      'https://cousj-staging.duckdns.org',
+      'https://idp.cousj-staging.duckdns.org',
+      'https://api.cousj-staging.duckdns.org.evil.test',
+    ]) {
+      expect(() =>
+        plan(parseArgs(['--target', origin, '--staging', '--profile', 'staging']), env, noon),
+      ).toThrow(/not allowed|its address/);
+    }
+  });
+
   it('refuses to start in the backup window or near the nightly, and not on the local stack', () => {
     for (const time of [
       '00:00',
@@ -131,6 +143,7 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
       '03:30',
       '03:46',
       '04:15',
+      '04:45',
     ]) {
       expect(quietWindow(new Date(`2026-12-24T${time}:00Z`)), time).not.toBeNull();
       expect(() =>
@@ -141,7 +154,7 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
         ),
       ).toThrow(/no run against staging now/);
     }
-    for (const time of ['23:59', '01:21', '03:29', '04:16', '12:00']) {
+    for (const time of ['23:59', '01:21', '03:29', '04:46', '12:00']) {
       expect(quietWindow(new Date(`2026-12-24T${time}:00Z`)), time).toBeNull();
     }
     // The local stack is not the host: no window there.

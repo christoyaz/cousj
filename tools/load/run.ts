@@ -65,7 +65,7 @@ export interface Plan {
 
 /**
  * Why a run against staging may not start at this moment, or null (Christo, 23 Dec 2026: not between 00:15 and
- * 01:15 UTC (the check starts at 00:00, since a run lasts 5 minutes and a half), the host's backup, and not near the 03:46 UTC nightly; the backup's check starts at 00:00 and ends at 01:20, the nightly's runs from 03:30 to 04:15). It
+ * 01:15 UTC (the check starts at 00:00, since a run lasts 5 minutes and a half), the host's backup, and not near the 03:46 UTC nightly; the backup's check starts at 00:00 and ends at 01:20, the nightly's runs from 03:30 to 04:45). It
  * cannot see a deploy: whoever starts the run reads the deploy workflow first (runbook).
  */
 export function quietWindow(now: Date): string | null {
@@ -73,7 +73,7 @@ export function quietWindow(now: Date): string | null {
   if (minutes >= 0 && minutes <= 1 * 60 + 20) {
     return "it is the staging host's backup window (00:15 to 01:15 UTC; checked from 00:00 to 01:20)";
   }
-  if (minutes >= 3 * 60 + 30 && minutes <= 4 * 60 + 15) {
+  if (minutes >= 3 * 60 + 30 && minutes <= 4 * 60 + 45) {
     return "it is close to the staging host's nightly (03:46 UTC)";
   }
   return null;
@@ -89,7 +89,7 @@ export function plan(
   if (!checked.ok) throw new Error(`target not allowed: ${checked.reason}`);
   if (
     options.profile === 'staging' &&
-    (!options.staging || !checked.origin.includes('cousj-staging'))
+    (!options.staging || checked.origin !== 'https://api.cousj-staging.duckdns.org')
   ) {
     throw new Error(
       'the staging profile is for our staging host: it needs --staging and its address',

@@ -20,7 +20,7 @@ virtual users for 5 minutes, one request a second each, the public config call o
 local-only). k6 ends it by itself when more than 1 % of the requests (or of the checks) fail, counted over the run so far and not before its first 10 s, and a request that gets no answer fails after 5 s; a hung host can still take about 20 s to trip it, so the person watching also stops it. The runner accepts no other profile on staging. Before it starts:
 
 1. Read the deploy workflow: no `deploy-staging` run in progress (`gh api repos/christoyaz/cousj/actions/workflows/deploy-staging.yml/runs?status=in_progress`),
-   and none queued soon; the runner refuses 00:00 to 01:20 UTC (the host's backup, with room for the run's 5 and a half minutes) and 03:30 to 04:15 UTC (the nightly).
+   and none queued soon; the runner refuses 00:00 to 01:20 UTC (the host's backup, with room for the run's 5 and a half minutes) and 03:30 to 04:45 UTC (the nightly).
 2. Someone watches the host's free memory and stops the run under 1 GB (k6 cannot see it).
 
 Start (one command): `COUSJ_LOAD_APIKEY=<the public key> node tools/load/run.ts --target https://api.cousj-staging.duckdns.org --staging --profile staging`.
