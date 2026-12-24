@@ -2,8 +2,8 @@
 // signed wake header checked before anything else, then one GET of the one page, through safeFetch: https, that host
 // only, no redirect, 5 s, 2 MB, text/html. The table read from it goes to svc.ingest_fuel_price, which decides. The page
 // is stored first (fuel-snapshots, `ipt/<the table's date>/<sha256>.html`, so a price row names its own page), and
-// removed again when this run stored it and the database had nothing to write. A copy an earlier run stored is never
-// removed: a price may stand on it. Whatever goes wrong is told to svc.fuel_fetch_failed as a code; the last price
+// removed again when this run stored it, the database had nothing to write and no price or refusal cites it (another
+// run may have read the same copy meanwhile). A copy an earlier run stored is never removed: a price may stand on it. Whatever goes wrong is told to svc.fuel_fetch_failed as a code; the last price
 // stays. The answer and the one log line hold codes only, never the page, a figure or an error's text.
 import { SafeFetchError, safeFetch } from '../../../packages/net/src/index.ts';
 import { verifyInternal } from '../_shared/internal-auth.ts';
@@ -13,6 +13,8 @@ import { restSnapshots, type Snapshots } from './snapshots.ts';
 
 export const NAME = 'fuel-price-fetch';
 const ORIGIN = 'https://www.iptgroup.com.lb';
+/** The only origins safeFetch may ask (08 PR-8). */
+export const ALLOWED_ORIGINS = [ORIGIN];
 export const PAGE_URL = `${ORIGIN}/ipt/en/our-stations/fuel-prices`;
 /** 08 PR-8's size cap: the bucket's own limit (01 §11), so a page that is read can be stored. */
 export const MAX_PAGE_BYTES = 2_097_152;
@@ -32,6 +34,8 @@ export interface FuelOptions {
   log?: (line: string) => void;
   /** The page's time limit, shorter in a test. */
   timeoutMs?: number;
+  /** The same for one call to the storage. */
+  storageTimeoutMs?: number;
 }
 
 export interface FuelSummary {
@@ -64,19 +68,20 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 
 const isAnswer = (
   value: unknown,
-): value is { outcome: FuelSummary['outcome']; new: boolean; check?: unknown } => {
+): value is { outcome: FuelSummary['outcome']; new: boolean; cited: boolean; check?: unknown } => {
   if (typeof value !== 'object' || value === null) return false;
-  const answer = value as { outcome?: unknown; new?: unknown };
+  const answer = value as { outcome?: unknown; new?: unknown; cited?: unknown };
   return (
     ['approved', 'unchanged', 'rejected'].includes(String(answer.outcome)) &&
-    typeof answer.new === 'boolean'
+    typeof answer.new === 'boolean' &&
+    typeof answer.cited === 'boolean'
   );
 };
 
 async function readPage(options: FuelOptions) {
   try {
     const page = await safeFetch(PAGE_URL, {
-      allow: [ORIGIN],
+      allow: ALLOWED_ORIGINS,
       accept: 'text/html',
       headers: { accept: 'text/html', 'user-agent': USER_AGENT },
       maxBytes: MAX_PAGE_BYTES,
@@ -112,7 +117,8 @@ async function run(options: FuelOptions, rpc: Rpc, snapshots: Snapshots): Promis
   // The page stays: the call may have been carried out though its answer was lost.
   if (!isAnswer(answer)) throw new RunFailure('ingest_failed');
   let snapshot: FuelSummary['snapshot'] = 'kept';
-  if (stored && !answer.new) snapshot = (await snapshots.remove(path)) ? 'removed' : 'left';
+  if (stored && !answer.new && !answer.cited)
+    snapshot = (await snapshots.remove(path)) ? 'removed' : 'left';
   return {
     outcome: answer.outcome,
     ...(typeof answer.check === 'string' ? { check: answer.check } : {}),
@@ -140,7 +146,11 @@ export function fuelPriceHandler(options: FuelOptions): (request: Request) => Pr
     const server = { url: supabaseUrl, key: serverKey, fetch: options.fetch ?? fetch };
     const rpc = svcRpc(server);
     try {
-      const summary = await run(options, rpc, restSnapshots(server));
+      const snapshots = restSnapshots({
+        ...server,
+        ...(options.storageTimeoutMs === undefined ? {} : { timeoutMs: options.storageTimeoutMs }),
+      });
+      const summary = await run(options, rpc, snapshots);
       log(summary);
       return reply(200, summary);
     } catch (error) {

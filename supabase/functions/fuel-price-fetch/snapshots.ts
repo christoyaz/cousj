@@ -5,6 +5,8 @@ export interface SnapshotOptions {
   url: string;
   key: string;
   fetch: typeof fetch;
+  /** The time limit of one call, shorter in a test. */
+  timeoutMs?: number;
 }
 
 export interface Snapshots {
@@ -32,7 +34,10 @@ export function restSnapshots(options: SnapshotOptions): Snapshots {
     ...(options.key.split('.').length === 3 ? { authorization: `Bearer ${options.key}` } : {}),
   };
   const call = (path: string, init: RequestInit): Promise<Response> =>
-    options.fetch(`${base}/${path}`, { ...init, signal: AbortSignal.timeout(15_000) });
+    options.fetch(`${base}/${path}`, {
+      ...init,
+      signal: AbortSignal.timeout(options.timeoutMs ?? 15_000),
+    });
   return {
     async store(path, body) {
       const response = await call(path, {

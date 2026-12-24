@@ -144,7 +144,7 @@ Deno.test(
       pages[`table ${mark}`] = syntheticPage().replace('<table', `<table ${mark}`);
       pages[`row ${mark}`] = syntheticPage().replace('<tr', `<tr ${mark}`);
       pages[`price ${mark}`] = withRow('UNL 95', 'UNL 95', `<span ${mark}>2,845,000</span>`);
-      pages[`heading ${mark}`] = syntheticPage().replace('<h5', `<h5 ${mark}`);
+      pages[`heading ${mark}`] = syntheticPage().replace('<h5 class', `<h5 ${mark} class`);
       pages[`div around ${mark}`] = syntheticPage({
         heading: `<div ${mark}><div></div>${HEADING}`,
         table: `${table()}</div>`,

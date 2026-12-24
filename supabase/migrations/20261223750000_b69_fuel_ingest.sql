@@ -68,7 +68,7 @@ begin
     'create or replace function private.audit_catalogue() returns jsonb language sql immutable set search_path = %L as %L',
     '', format('select %L::jsonb', (private.audit_catalogue() || '{
       "pricing.fuel_auto_approved": {"fields": ["grade", "price_lbp_per_20l", "effective_on"], "reason": false},
-      "fuel_price.reject": {"fields": ["check", "effective_on", "ron95", "ron98", "diesel"], "reason": true}
+      "fuel_price.reject": {"fields": ["check", "effective_on", "ron95", "ron98", "diesel", "raw_sha256"], "reason": true}
     }'::jsonb)::text));
 end;
 $migration$;
@@ -92,9 +92,11 @@ end;
 $$;
 revoke all on function private.alert_fuel_price(text, text) from public, anon, authenticated, service_role;
 
--- 04 §7.7.1 steps 4 to 7: one table of the IPT page, in LBP per 20 L. Returns {outcome, check, new}: 'approved';
+-- 04 §7.7.1 steps 4 to 7: one table of the IPT page, in LBP per 20 L. Returns {outcome, check, new, cited}: 'approved';
 -- 'unchanged' (these values for this date are known, whatever was decided); or 'rejected' with the hard check that
--- failed. "new" is false when nothing was written, so the caller need not keep that copy of the page.
+-- failed. "new" is false when nothing was written. "cited" is true when a price row or a refusal's audit row names this
+-- copy of the page (effective_on, raw_sha256), read under the lock: another run may have written from the same copy, so
+-- the caller drops it only when both are false.
 -- A rejected table is stored when its rows can be: not when a value is outside the column's CHECK, not when the date is
 -- to come (the row would hold the date's only place, unique (grade, effective_on, source), on the day it becomes
 -- valid), and not when the date already has another value (an admin's entry corrects it). Its audit row has the values.
@@ -110,6 +112,7 @@ declare
   c_grades constant public.fuel_grade[] := array['ron95', 'ron98', 'diesel']::public.fuel_grade[];
   v_prices constant bigint[] := array[p_ron95, p_ron98, p_diesel];
   v_new integer[];
+  v_cited boolean;
   v_check text;
   v_reason text;
   v_diff jsonb;
@@ -128,6 +131,13 @@ begin
   -- Two runs at once would both see the old price.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('public.fuel_prices'));
 
+  v_cited := exists (
+      select 1 from public.fuel_prices as f where f.effective_on = p_effective_on and f.raw_sha256 = p_raw_sha256)
+    or exists (
+      select 1 from private.audit_log as a
+      where a.entity = 'fuel_prices' and a.entity_id = 'ipt:' || p_effective_on::text
+        and a.action = 'fuel_price.reject' and a.diff ->> 'raw_sha256' = p_raw_sha256);
+
   select coalesce(array_agg(g.n order by g.n), '{}') into v_new
   from generate_subscripts(c_grades, 1) as g (n)
   where not exists (
@@ -135,7 +145,7 @@ begin
     where f.grade = c_grades[g.n] and f.effective_on = p_effective_on and f.price_lbp_per_20l = v_prices[g.n]
       and (f.source = 'ipt' or f.status = 'approved'));
   if v_new = '{}' then
-    return jsonb_build_object('outcome', 'unchanged', 'new', false);
+    return jsonb_build_object('outcome', 'unchanged', 'new', false, 'cited', v_cited);
   end if;
 
   v_check := case
@@ -161,8 +171,9 @@ begin
     if exists (
       select 1 from private.audit_log as a
       where a.entity = 'fuel_prices' and a.entity_id = 'ipt:' || p_effective_on::text
-        and a.action = 'fuel_price.reject' and a.diff = v_diff) then
-      return jsonb_build_object('outcome', 'rejected', 'check', v_check, 'new', false);
+        -- The hash is left out: the same refused values on a page whose other bytes moved are no news.
+        and a.action = 'fuel_price.reject' and a.diff - 'raw_sha256' = v_diff) then
+      return jsonb_build_object('outcome', 'rejected', 'check', v_check, 'new', false, 'cited', v_cited);
     end if;
     if v_check in ('not_newer', 'ron98_below_ron95', 'diesel_ratio') then
       foreach i in array v_new loop
@@ -172,10 +183,10 @@ begin
           p_now);
       end loop;
     end if;
-    v_audit := private.audit(null, 'fuel_price.reject', 'fuel_prices', 'ipt:' || p_effective_on::text, v_diff,
-      v_reason);
+    v_audit := private.audit(null, 'fuel_price.reject', 'fuel_prices', 'ipt:' || p_effective_on::text,
+      v_diff || jsonb_build_object('raw_sha256', p_raw_sha256), v_reason);
     perform private.alert_fuel_price(v_check, v_audit::text);
-    return jsonb_build_object('outcome', 'rejected', 'check', v_check, 'new', true);
+    return jsonb_build_object('outcome', 'rejected', 'check', v_check, 'new', true, 'cited', true);
   end if;
 
   foreach i in array v_new loop
@@ -199,7 +210,7 @@ begin
     perform private.audit(null, 'pricing.fuel_auto_approved', 'fuel_prices', v_id::text,
       jsonb_build_object('grade', c_grades[i], 'price_lbp_per_20l', v_prices[i], 'effective_on', p_effective_on));
   end loop;
-  return jsonb_build_object('outcome', 'approved', 'new', true);
+  return jsonb_build_object('outcome', 'approved', 'new', true, 'cited', true);
 end;
 $$;
 
