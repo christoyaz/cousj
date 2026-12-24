@@ -347,7 +347,7 @@ rows:
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
       - tools/pentest/inj/pt-inj-state.int.test.ts
-    note: 'The same two runs send the strings inside one key or list item of the jsonb parameters of member functions. Their other keys do not get them, the staff-only admin_* ones are not reached, and arguments of other types are refused by their type and are not attacked here.'
+    note: 'The same two runs send the strings inside one key of the jsonb parameters of member functions. Their other keys do not get them, the staff-only admin_* ones are not reached, and arguments of other types are refused by their type and are not attacked here.'
   - id: PT-INJ-03
     area: Injection
     status: proven
