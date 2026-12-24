@@ -1,11 +1,12 @@
 -- B43: design 03 T-VER-7 (§3.19). The earned "Verified" mark outlives the history it was earned on: after
 -- private.job_pseudonymise_history takes the members' ids off the trip, profiles.verified_at is as it was; a completed
--- account deletion removes it with the profile. Still owed with their retention jobs: job_retention_reliability and
+-- account deletion removes it with the profile, and a new account for the same identity (provisioned by the two sign-in
+-- hooks) starts unverified. Still owed with their retention jobs: job_retention_reliability and
 -- job_retention_moderation change nothing. On the fixtures' T1. Fictitious people only; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(5);
+select plan(9);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -34,6 +35,14 @@ update public.ride_requests set status = 'expired' where trip_id = pg_temp.t1() 
 delete from public.reports
 where trip_id = pg_temp.t1() or booking_id in (select id from public.bookings where trip_id = pg_temp.t1());
 delete from public.disputes where trip_id = pg_temp.t1();
+-- The fixtures are in place: every trigger is back on before the code under test runs, so one that touched the mark shows.
+set constraints all immediate; -- the queued deferred checks run now, else the ALTERs are refused
+alter table public.profiles enable trigger user;
+alter table public.trips enable trigger trips_status;
+alter table public.bookings enable trigger bookings_status;
+alter table public.reports enable trigger user;
+alter table public.disputes enable trigger user;
+alter table public.ride_requests enable trigger user;
 create temp table before_ as select pg_temp.marks() as marks;
 
 select ok(private.job_pseudonymise_history(now() + interval '12 months 1 day') >= 1, 'T-VER-7: the history job runs on T1');
@@ -52,5 +61,33 @@ select lives_ok(format('select svc.delete_account(%L, now() + interval ''11 days
   'T-VER-7: a verified member''s deletion completes');
 select is((select count(*) from public.profiles where id = (select inv from gone_)), 0::bigint,
   'T-VER-7: and no profile is left to carry the mark');
+
+-- The same person signs in again: GoTrue asks the Before User Created hook, creates the account and its identity, and the
+-- Custom Access Token hook provisions the profile (08 §5.5). Same tenant, object id and address; a new account id.
+select set_config('app.auth_allowed_providers', 'keycloak', true),
+  set_config('app.auth_allowed_tids', '11111111-1111-4111-8111-111111111111', true),
+  set_config('app.auth_allowed_email_domains', 'demo.usj.test,net.demo.usj.test', true);
+-- U-BAN's ban stands in the fixtures, so the hooks need the key to look the identity up (08 §5.5 B8), as production has.
+select vault.create_secret('fictitious-test-key-b43-verified', 'ban_hash_key', 'B43 pgTAP only; rolled back');
+create temp table again_ as
+select '5b000000-0000-4000-8000-0000000000f7'::uuid as uid, '5e550000-0000-4000-8000-0000000000f7'::uuid as sid,
+  p.email, jsonb_build_object('iss', 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev', 'sub', p.user_id,
+    'email', p.email, 'name', p.first_name || ' ' || p.last_name,
+    'custom_claims', jsonb_build_object('oid', p.oid, 'tid', p.tid, 'acct', 0, 'roles', jsonb_build_array(p.badge),
+      'xms_edov', true, 'given_name', p.first_name, 'family_name', p.last_name)) as data
+from tests.personas as p where p.code = 'U-INV';
+select is((select private.hook_before_user_created(jsonb_build_object('user', jsonb_build_object('email', a.email,
+    'identities', '[]'::jsonb, 'app_metadata', jsonb_build_object('provider', 'keycloak'), 'user_metadata', a.data)))
+  from again_ as a), '{}'::jsonb, 'T-VER-7: the same identity may sign up again');
+insert into auth.users (id, email, raw_app_meta_data) select a.uid, a.email, '{"provider": "keycloak"}' from again_ as a;
+insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
+select a.data ->> 'sub', a.uid, a.data, 'keycloak', now(), now() from again_ as a;
+insert into auth.sessions (id, user_id, created_at, updated_at, aal) select a.sid, a.uid, now(), now(), 'aal1' from again_ as a;
+select is((select private.hook_custom_access_token(jsonb_build_object('user_id', a.uid,
+    'claims', jsonb_build_object('session_id', a.sid), 'authentication_method', 'oauth')) -> 'error' from again_ as a),
+  null::jsonb, 'T-VER-7: its first token is issued');
+select is((select count(*) from public.profiles as p join again_ as a on a.uid = p.id), 1::bigint,
+  'T-VER-7: which provisions a new profile');
+select is((select private.is_verified(a.uid) from again_ as a), false, 'T-VER-7: and the new account starts unverified');
 select * from finish();
 rollback;
