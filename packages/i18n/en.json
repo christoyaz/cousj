@@ -1462,6 +1462,7 @@
   "wrapup.title.from.noTime": "Trip finished",
   "wrapup.title.absent": "Marked as absent",
   "wrapup.title.driverMark": "A passenger says you didn't come",
+  "wrapup.title.underWay": "The trip is still under way",
   "wrapup.loading": "Reading the result…",
   "wrapup.empty": "No passengers on this trip.",
   "wrapup.seat.dropped": "Dropped off",

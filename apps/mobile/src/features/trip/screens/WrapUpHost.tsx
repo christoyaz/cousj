@@ -36,6 +36,7 @@ const REF_CONTEST = 'M41';
 const TITLE_TO = tk('wrapup.title.noTime');
 const TITLE_FROM = tk('wrapup.title.from.noTime');
 const TITLE_ABSENT = tk('wrapup.title.absent');
+const TITLE_DRIVER_MARK = tk('wrapup.title.driverMark');
 
 export interface WrapUpHostProps {
   tripId: string;
@@ -259,7 +260,9 @@ export function WrapUpHost({
           fallbackTitle={
             underWay && absent
               ? t(TITLE_ABSENT)
-              : t(direction === 'to_campus' ? TITLE_TO : TITLE_FROM, { campus })
+              : underWay && viewer === 'driver'
+                ? t(TITLE_DRIVER_MARK)
+                : t(direction === 'to_campus' ? TITLE_TO : TITLE_FROM, { campus })
           }
           onRetry={refetch}
           onDone={onDone}

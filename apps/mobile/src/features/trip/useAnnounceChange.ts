@@ -12,5 +12,9 @@ export function useAnnounceChange(value: number | null, step: number): boolean {
   });
   const big = value === null || seen.baseline === null || Math.abs(value - seen.baseline) >= step;
   if (big && seen.baseline !== value) setSeen({ baseline: value, current: value });
+  // a smaller change was not announced: a drift back to the value announced before it is not news either
+  else if (!big && seen.current !== null && seen.current !== value) {
+    setSeen({ baseline: seen.baseline, current: null });
+  }
   return big || seen.current === value;
 }

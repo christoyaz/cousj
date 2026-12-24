@@ -61,6 +61,7 @@ const TITLE_NO_TIME = tk('wrapup.title.noTime');
 const TITLE_FROM_NO_TIME = tk('wrapup.title.from.noTime');
 const TITLE_ABSENT = tk('wrapup.title.absent');
 const TITLE_DRIVER_MARK = tk('wrapup.title.driverMark');
+const TITLE_UNDER_WAY = tk('wrapup.title.underWay');
 
 const DROPPED = tk('wrapup.seat.dropped');
 const ON_TIME = tk('wrapup.seat.onTime');
@@ -210,27 +211,31 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
   const to = direction === 'to_campus';
   const time = wrapUp.arrivedAt === null ? null : formatTime(new Date(wrapUp.arrivedAt));
   // A trip from a campus ends at a passenger's drop-off, not at the campus: the title does not name it.
-  // Mid-trip nothing has arrived: a passenger marked absent reads that, a driver the report of a passenger, and a
-  // passenger dropped off the end of their own ride.
+  // Mid-trip nothing has arrived. The side that was MARKED reads it: a passenger marked absent (« Marked as absent »),
+  // a driver reported by a passenger (« A passenger says you didn't come »); a mark under review that the viewer
+  // gave, or any other seat, gets the neutral title, and a passenger dropped off the usual one without a time.
   const underWay = wrapUp.tripStatus === 'in_progress';
-  const markedAbsent = seats.some(
-    (seat) => seat.status === 'no_show' || seat.status === 'disputed',
-  );
+  const outcome = (seat: WrapUpBooking) =>
+    seat.status === 'no_show' || seat.status === 'driver_no_show' || seat.status === 'disputed';
+  const marked = seats.filter(outcome);
   const title =
-    underWay && viewer === 'driver'
-      ? { key: TITLE_DRIVER_MARK, params: {} }
-      : underWay && markedAbsent
-        ? { key: TITLE_ABSENT, params: {} }
-        : time === null
-          ? to
-            ? { key: TITLE_NO_TIME, params: { campus } }
-            : { key: TITLE_FROM_NO_TIME, params: {} }
-          : to
-            ? { key: TITLE, params: { campus, time } }
-            : { key: TITLE_FROM, params: { time } };
+    underWay && viewer === 'passenger' && marked.some((seat) => seat.noShow?.by === 'passenger')
+      ? { key: TITLE_ABSENT, params: {} }
+      : underWay && viewer === 'driver' && marked.some((seat) => seat.noShow?.by === 'driver')
+        ? { key: TITLE_DRIVER_MARK, params: {} }
+        : underWay && marked.length > 0
+          ? { key: TITLE_UNDER_WAY, params: {} }
+          : time === null
+            ? to
+              ? { key: TITLE_NO_TIME, params: { campus } }
+              : { key: TITLE_FROM_NO_TIME, params: {} }
+            : to
+              ? { key: TITLE, params: { campus, time } }
+              : { key: TITLE_FROM, params: { time } };
   return {
     title,
-    seats: seats.map((seat) => ({
+    // the driver's sheet mid-trip lists the seats that have an outcome, not the riders still ahead
+    seats: (underWay && viewer === 'driver' ? seats.filter(outcome) : seats).map((seat) => ({
       bookingId: seat.bookingId,
       rider:
         viewer === 'driver' && seat.rider !== null
