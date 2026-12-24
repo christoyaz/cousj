@@ -117,6 +117,19 @@ describe('ResultsRoute (M23 wired)', () => {
     ).toBeOnTheScreen();
   });
 
+  it.each([
+    [true, true],
+    [undefined, false],
+  ])(
+    'says the detours are estimates only when the search answer does (%s)',
+    async (estimated, shown) => {
+      startSearch(SEARCH);
+      mockQuery = { status: 'ready', trips: [FIRST], estimated };
+      await renderWithI18n(<ResultsRoute />);
+      expect(screen.queryByText('Detour estimated') !== null).toBe(shown);
+    },
+  );
+
   it("shows the rows in the server's order, keeps them for the trip page, and opens the trip or its driver", async () => {
     startSearch(SEARCH);
     mockQuery = { status: 'ready', trips: [FIRST, SECOND] };

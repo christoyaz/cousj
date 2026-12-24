@@ -2,9 +2,10 @@
 // reads get_trip and passes its requester page, or null when the server answers not_found (it does for a
 // prospect). With a page it shows "Request pending" and Withdraw request. With none it shows the trip M23 showed,
 // from the find session, and Request a seat, which opens M27 in a sheet and sends create_ride_request with the
-// searched point and the trimmed note. After a send or a withdrawal the route reads get_trip again (onChanged). The
-// driver row opens M35 in a sheet, with the faculty, Report and Block once get_trip names the driver. A trip neither
-// read knows, or one whose driver the server hides, is "no longer available".
+// searched point and the trimmed note. After a send or a withdrawal the route reads get_trip
+// again (onChanged), and after a refusal that says the request changed elsewhere too (onClosed). The driver row opens M35 in a sheet, with the faculty,
+// Report and Block once get_trip names the driver. A trip neither read knows, or one whose driver the server
+// hides, is "no longer available".
 import type {
   PassengerTrip as BookedTrip,
   RequesterTrip,
@@ -13,8 +14,9 @@ import type {
   SearchStop,
   SearchTrip,
 } from '@cousj/api-client';
+import { tk } from '@cousj/i18n';
 import { useRouter, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,11 +25,14 @@ import { formatWeekdays } from '../../../lib/time';
 import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
+import { useChats } from '../../chat';
+import { opensTripDay } from '../../home/trip-day-entry';
 import { prospectTrip, type Prospect } from '../../find';
 import { PersonCardScreen, usePersonCard } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
 import { changeRows } from '../trip-change';
 import { useBookingCancelTerms, useCancelBooking } from '../trip-writes';
+import { useNow } from '../useNow';
 import { useKeepSeat, useTripChange, type ChangeQuery } from '../useTripChange';
 import { PassengerCancelSheet } from './PassengerCancelSheet';
 import { NotificationsPromptHost } from '../../notifications/NotificationsPromptHost';
@@ -41,6 +46,9 @@ const REF_REQUEST = 'M27';
 const REF_PAGE = 'M26';
 const REF_CANCEL = 'M31';
 const REF_CHANGES = 'M32';
+/** The refusals that mean the request shown was answered, taken back or closed elsewhere (05 §4.4). */
+const CLOSED: ReadonlySet<string> = new Set(['invalid_state', 'too_late']);
+const CLOSED_TEXT = { key: tk('request.closed.text'), params: {} } as const;
 /** The refusal that means the terms shown are no longer the server's (cancel_booking, BK-9). */
 const TERMS_CHANGED = 'late_fee_not_acknowledged';
 const SECONDS_PER_MINUTE = 60;
@@ -52,8 +60,14 @@ export interface PassengerTripProps {
    * answered not_found.
    */
   page: RequesterTrip | BookedTrip | null;
-  /** Asks the route to read get_trip again, after a request is sent or taken back. */
+  /** Asks the route to read get_trip again, after a write that worked (a request sent or taken back). */
   onChanged: () => void;
+  /** Asks the route to read it again after a refusal that says the page is out of date: nothing was saved. */
+  onClosed: () => void;
+  /** The route's word about the page itself (05 §4.1 S-ERR), passed to the sheet's head. */
+  notice?: ReactNode;
+  /** A write on this page worked and no read has answered since. */
+  unreadWrite?: boolean;
   /** The clock, for "Today" and "Tomorrow"; the current time when left out. */
   now?: Date;
   /** Opens the driver's card at once (M23's driver row). */
@@ -234,6 +248,29 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
   };
 }
 
+/** The booked seat's chat: its id once found, or the way to read the chats again after a failed read. */
+type FoundChat = { id: string } | { retry: () => void } | null;
+
+/**
+ * Finds the booked seat's chat among the member's own (M14's read), as the trip day does. Drawn for a booked seat
+ * only, so a prospect's or a requester's page reads no chats.
+ */
+function DriverChat({ tripId, onFound }: { tripId: string; onFound: (chat: FoundChat) => void }) {
+  const { query, retry } = useChats();
+  const id =
+    query.status === 'ready'
+      ? (query.conversations.find(
+          (c) => c.trip.id.toLowerCase() === tripId.toLowerCase() && c.role === 'passenger',
+        )?.id ?? null)
+      : null;
+  const failed = query.status === 'error' && query.retrying !== true;
+  useEffect(
+    () => onFound(id !== null ? { id } : failed ? { retry } : null),
+    [id, failed, retry, onFound],
+  );
+  return null;
+}
+
 /** M35 for the trip's driver: the faculty comes from get_person_card, read only while the card is open. */
 function DriverCard({
   driver,
@@ -276,21 +313,31 @@ export function PassengerTrip({
   tripId,
   page,
   onChanged,
-  now = new Date(),
+  onClosed,
+  now: givenNow,
   showDriver = false,
   openChanges = false,
+  notice,
+  unreadWrite = false,
 }: PassengerTripProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
+  const router = useRouter();
+  const [chat, setChat] = useState<FoundChat>(null);
+  // Ticks, so a page left open shows the trip day's action as T-60 passes.
+  const clock = useNow();
+  const now = givenNow ?? clock;
   const requestSeat = useRequestSeat();
   const withdrawRequest = useWithdrawRequest();
   const [card, setCard] = useState(showDriver);
   const [asking, setAsking] = useState(false);
   /** A request was sent from this page: the notifications question may come (S0-95). */
   const [requested, setRequested] = useState(false);
+  // The request just sent: until a read answers, it stands for the server's.
+  const [sent, setSent] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<ErrorText | null>(null);
-  const [refusal, setRefusal] = useState<ErrorText | null>(null);
+  const [refusal, setRefusal] = useState<ErrorText | typeof CLOSED_TEXT | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<ErrorText | null>(null);
   /** "Seat cancelled…": kept at the page level, since the next read of get_trip no longer finds the seat. */
@@ -319,12 +366,27 @@ export function PassengerTrip({
     return searchTripMap([trip], trip.tripId, campus.code, place);
   }, [page, prospect]);
 
+  // A request the server now holds (a first answer that was lost, or asked on another phone) closes M27, so it does
+  // not open again unasked once that request is taken back.
+  if (page !== null && asking) setAsking(false);
+
   const bookingId = shown?.bookingId ?? null;
   const cancelTerms = useBookingCancelTerms(bookingId ?? '', cancelling && bookingId !== null);
   const cancelBooking = useCancelBooking();
   // M32: the driver's change the passenger has not reviewed, on a confirmed seat only (get_trip's `changed`).
   const booked = page?.relation === 'passenger' ? page : null;
   const changed = booked !== null && booked.myBooking.changed && shown?.seat === 'confirmed';
+  const tripDayOpen =
+    booked !== null &&
+    opensTripDay(
+      {
+        side: 'riding',
+        status: booked.myBooking.status,
+        tripStatus: booked.status,
+        departsAt: booked.departureAt,
+      },
+      now,
+    );
   const tripChange = useTripChange(bookingId ?? '', booked?.editSeq ?? 0, changed);
   const keepSeat = useKeepSeat();
   // The page was opened from a notice (`openChanges`): M32 opens once, when the page first shows, and only for a seat
@@ -375,6 +437,9 @@ export function PassengerTrip({
           backgroundColor: theme.colors.surface,
         }}
       >
+        {notice === undefined ? null : (
+          <View style={{ paddingHorizontal: theme.space['4'] }}>{notice}</View>
+        )}
         <EmptyState icon="status.info" text={t('trip.unavailable')} testID="trip.unavailable" />
         {snackbarAt(bottom)}
       </View>
@@ -396,6 +461,8 @@ export function PassengerTrip({
         }
         setCancelError(errorText(result.error, REF_CANCEL));
         if (result.error.code === TERMS_CHANGED) cancelTerms.refetch();
+        // The seat or the trip moved on under the page (05 §4.4 `invalid_state`: refetch).
+        if (result.error.code === 'invalid_state') onClosed();
       });
   };
 
@@ -428,20 +495,37 @@ export function PassengerTrip({
       if (result.ok) {
         setAsking(false);
         setRequested(true);
+        setSent(result.requestId);
         onChanged();
         return;
       }
-      setRequestError(errorText(result.error, REF_REQUEST));
+      const refused = errorText(result.error, REF_REQUEST);
+      // Already asked for (05 §4.4: open the existing request): the page read again shows it.
+      if (result.error.code === 'duplicate_request') {
+        setAsking(false);
+        setRefusal(refused);
+        onClosed();
+        return;
+      }
+      setRequestError(refused);
     });
   };
 
+  const requestId = shown.requestId ?? (unreadWrite ? sent : null);
+
   const onWithdraw = () => {
-    if (shown.requestId === null) return;
+    if (requestId === null) return;
     setRefusal(null);
-    void withdrawRequest.withdraw(shown.requestId).then((result) => {
+    void withdrawRequest.withdraw(requestId).then((result) => {
       if (result === null) return;
       if (result.ok) {
+        setSent(null);
         onChanged();
+        return;
+      }
+      if (CLOSED.has(result.error.code)) {
+        setRefusal(CLOSED_TEXT);
+        onClosed();
         return;
       }
       setRefusal(errorText(result.error, REF_PAGE));
@@ -453,6 +537,22 @@ export function PassengerTrip({
       ? {
           role: 'booked',
           status: shown.seat,
+          onMessage:
+            chat === null
+              ? null
+              : 'retry' in chat
+                ? chat.retry
+                : () =>
+                    router.push({
+                      pathname: '/chat/[conversationId]',
+                      params: { conversationId: chat.id },
+                    }),
+          ...(tripDayOpen
+            ? {
+                onTripDay: () =>
+                  router.push({ pathname: '/trip/[tripId]/day', params: { tripId } }),
+              }
+            : {}),
           onCancel: () => {
             setCancelError(null);
             setCancelling(true);
@@ -469,7 +569,7 @@ export function PassengerTrip({
               }
             : {}),
         }
-      : shown.requestId === null
+      : requestId === null
         ? {
             role: 'prospect',
             onRequest: () => {
@@ -482,7 +582,9 @@ export function PassengerTrip({
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
+      {shown.seat === null ? null : <DriverChat tripId={tripId} onFound={setChat} />}
       <TripDetailSheet
+        notice={notice}
         trip={shown.trip}
         viewer={viewer}
         now={now}

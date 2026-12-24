@@ -37,6 +37,7 @@ import {
   NoteField,
   SeatStepper,
   SEATS_MIN,
+  StatusStrip,
   TimeField,
 } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
@@ -50,6 +51,8 @@ import {
 import { useTrip } from '../useTrip';
 import { EditScope, type EditScopeValue } from './EditScope';
 
+/** S-STALE's words promise the latest version: not said while the page could not be read again. */
+const CONFLICT = 'errors.version_conflict';
 const REF = 'M30';
 
 /** The snackbar's sentence: a refusal, or what happened to the weekly trip. */
@@ -216,7 +219,7 @@ export function EditTripRoute() {
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
-  const { query, refetch } = useTrip(tripId);
+  const { query, refetch, stale: unread } = useTrip(tripId, { keepOnFailure: true });
   const save = useUpdateTrip();
   const editQuote = useEditQuote();
   const saveSeries = useUpdateSeries();
@@ -465,7 +468,7 @@ export function EditTripRoute() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
       style={{ flex: 1, backgroundColor: theme.colors.surface }}
       testID="trip.edit"
     >
@@ -479,6 +482,15 @@ export function EditTripRoute() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: tokens.layout.gutter, gap: theme.space['3'] }}
         >
+          {unread ? (
+            <StatusStrip
+              kind="error"
+              text={t('states.refreshFailed')}
+              onPress={refetch}
+              action="retry"
+              testID="trip.edit.stale"
+            />
+          ) : null}
           {weekly === null || weekdays === null ? null : (
             <EditScope
               date={formatDate(new Date(trip.departureAt))}
@@ -594,23 +606,25 @@ export function EditTripRoute() {
           bottom,
         }}
       >
-        <AppSnackbar
-          visible={notice !== null}
-          message={
-            notice === null
-              ? ''
-              : seriesKept
-                ? t(
-                    seriesKept === 'unsure'
-                      ? tk('trip.edit.scope.series.keptUnsure')
-                      : tk('trip.edit.scope.series.kept'),
-                    { reason: t(notice.key, notice.params ?? {}) },
-                  )
-                : t(notice.key, notice.params ?? {})
-          }
-          onDismiss={() => setNotice(null)}
-          testID="trip.edit.refusal"
-        />
+        {unread && notice?.key === CONFLICT ? null : (
+          <AppSnackbar
+            visible={notice !== null}
+            message={
+              notice === null
+                ? ''
+                : seriesKept
+                  ? t(
+                      seriesKept === 'unsure'
+                        ? tk('trip.edit.scope.series.keptUnsure')
+                        : tk('trip.edit.scope.series.kept'),
+                      { reason: t(notice.key, notice.params ?? {}) },
+                    )
+                  : t(notice.key, notice.params ?? {})
+            }
+            onDismiss={() => setNotice(null)}
+            testID="trip.edit.refusal"
+          />
+        )}
       </View>
     </KeyboardAvoidingView>
   );

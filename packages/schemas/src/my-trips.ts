@@ -33,6 +33,19 @@ export const DRIVER_CANCEL_REASONS = [
 ] as const;
 export type DriverCancelReason = (typeof DRIVER_CANCEL_REASONS)[number];
 
+/**
+ * The reasons a passenger is shown for a driver's cancellation (05 M12). "other" says nothing, and is also how a
+ * block or a sanction reads (02 §7.1), so it is left out, as is any code this version does not know.
+ */
+export const SHOWN_CANCEL_REASONS = [
+  'car_problem',
+  'illness',
+  'emergency',
+  'schedule_change',
+  'holiday',
+] as const;
+export type ShownCancelReason = (typeof SHOWN_CANCEL_REASONS)[number];
+
 interface MyTripBase {
   tripId: string;
   departsAt: string;
@@ -65,6 +78,8 @@ export type MyTrip =
       driver: { id: string; firstName: string; lastName: string; verified: boolean } | null;
       pickupEtaAt: string | null;
       promisedPickupAt: string | null;
+      /** Why the driver cancelled this seat; absent when there is nothing to say. */
+      cancelReason?: ShownCancelReason;
     });
 
 /** get_cancel_terms (03 §4.6): what the cancel will apply, computed by the server. */
@@ -157,6 +172,7 @@ const ridingRow = z.object({
     .nullable(),
   pickup_eta_at: instant.nullable(),
   promised_pickup_at: instant.nullable(),
+  cancel_reason_code: z.string().nullish(),
 });
 
 const myTrips = z.array(
@@ -192,6 +208,7 @@ export function parseMyTrips(answer: unknown): MyTrip[] | null {
         pendingRequests: r.pending_requests,
       };
     }
+    const reason = SHOWN_CANCEL_REASONS.find((code) => code === r.cancel_reason_code);
     return {
       ...base,
       side: 'riding',
@@ -209,6 +226,9 @@ export function parseMyTrips(answer: unknown): MyTrip[] | null {
             },
       pickupEtaAt: r.pickup_eta_at,
       promisedPickupAt: r.promised_pickup_at,
+      ...(r.status === 'cancelled_by_driver' && reason !== undefined
+        ? { cancelReason: reason }
+        : {}),
     };
   });
 }
