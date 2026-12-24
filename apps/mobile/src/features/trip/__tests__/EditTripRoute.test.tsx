@@ -354,6 +354,71 @@ describe('EditTripRoute (M30)', () => {
       expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
     });
 
+    it('Save again after a lost answer is the same save: the quote and the key are reused (05 §7.3)', async () => {
+      let quotes = 0;
+      let updates = 0;
+      mockRespond = (call) => {
+        if (call.name === 'get_trip') return Promise.resolve(ok(driverPage));
+        if (call.name === 'update_trip') {
+          updates += 1;
+          return Promise.resolve(
+            updates === 1
+              ? { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 }
+              : saved,
+          );
+        }
+        quotes += 1;
+        const answer = editQuote(NEW_LEAVE, '2026-12-16T06:05:00.000Z');
+        return Promise.resolve({
+          ...answer,
+          data: {
+            ...(answer.data as object),
+            quote_id: `3f0c1c52-8a57-4d0e-9a52-0d5d3a1f7b1${String(quotes)}`,
+          },
+        });
+      };
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await waitFor(() => expect(updates).toBe(1));
+      await waitFor(() => expect(save()).toBeEnabled());
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      const sent = mockCalls.filter((c) => c.name === 'update_trip');
+      expect(sent).toHaveLength(2);
+      expect(sent[1]?.args).toEqual(sent[0]?.args);
+      expect(quotes).toBe(1);
+    });
+
+    it('a changed time after a lost answer is a new save: quoted again, with its own key', async () => {
+      let updates = 0;
+      mockRespond = (call) => {
+        if (call.name === 'get_trip') return Promise.resolve(ok(driverPage));
+        if (call.name === 'update_trip') {
+          updates += 1;
+          return Promise.resolve(
+            updates === 1
+              ? { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 }
+              : saved,
+          );
+        }
+        return Promise.resolve(editQuote(NEW_LEAVE, '2026-12-16T06:05:00.000Z'));
+      };
+      await renderWithI18n(<EditTripRoute />);
+      await screen.findByRole('header', { name: 'Edit trip' });
+      await pickLeave(NEW_LEAVE);
+      await fireEvent.press(save());
+      await waitFor(() => expect(updates).toBe(1));
+      await waitFor(() => expect(save()).toBeEnabled());
+      await pickLeave('2026-12-16T05:50:00.000Z');
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      const sent = mockCalls.filter((c) => c.name === 'update_trip');
+      expect(sent[1]?.args.p_client_request_id).not.toBe(sent[0]?.args.p_client_request_id);
+      expect(names().filter((n) => n === 'trip-quote')).toHaveLength(2);
+    });
+
     it('moves the promise alone: quotes the departure as it is, sends only the new promise', async () => {
       withQuote('2026-12-16T05:52:00.000Z', '2026-12-16T05:30:00.000Z');
       await renderWithI18n(<EditTripRoute />);
