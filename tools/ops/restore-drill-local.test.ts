@@ -1,6 +1,6 @@
 // The local restore drill (design 01 §13.2-§13.3; B17), run against a fake of the machine: no Docker, no database.
 import { describe, expect, it } from 'vitest';
-import { cancelSql, drill, hostNetSql, refusal, type Machine } from './restore-drill-local.ts';
+import { settleSql, drill, hostNetSql, refusal, type Machine } from './restore-drill-local.ts';
 import { read } from '../checks/lib/repo.ts';
 
 interface Fake extends Machine {
@@ -22,8 +22,12 @@ function fake(
       if (sql.includes(needle)) return value;
     }
     if (sql.includes('private.audit(')) audit += 2;
+    // A job on restored data queues pushes again; only a cancel after the last job leaves none.
+    const job = sql.lastIndexOf('select private.job_');
+    const cancel = sql.indexOf('update private.notification_outbox');
+    if (job >= 0 && job > cancel) pushes = 1;
+    if (cancel >= 0 && cancel > job) pushes = 0;
     if (sql.includes('insert into private.notification_outbox')) pushes = 1;
-    else if (sql.includes('update private.notification_outbox')) pushes = 0;
     else if (sql.includes('from private.notification_outbox')) return String(pushes);
     if (sql.includes('from private.audit_log')) return String(audit);
     if (sql.includes('insert into private.rate_limit_counters')) planted = 1;
@@ -127,14 +131,29 @@ describe('the local restore drill', () => {
     expect(lines).toContain(
       'PASS the unsent push came back with the restore, as it was in the backup',
     );
-    expect(lines).toContain('PASS the runbook’s statement left no push to send again');
+    expect(lines).toContain(
+      'PASS the runbook’s statements left no push to send again, also after the next tick',
+    );
   });
 
-  it('reads that statement from the runbook, and fails loudly when it is gone', () => {
-    expect(cancelSql(read('docs/runbooks/backups.md'))).toMatch(
-      /^update private\.notification_outbox set status = 'cancelled'.*'pending', 'sending', 'failed'\)$/,
+  it('reads the settling statements from the runbook: the jobs first, the cancel last', () => {
+    const statements = settleSql(read('docs/runbooks/backups.md'))
+      .split(';')
+      .map((statement) => statement.trim())
+      .filter((statement) => statement !== '');
+    expect(statements.slice(0, -1)).toEqual(
+      [
+        'privacy_retention',
+        'trip_tick',
+        'auto_close',
+        'moderation_expiry',
+        'materialise_series',
+      ].map((job) => `select private.job_${job}(now())`),
     );
-    expect(() => cancelSql('no statement here')).toThrow('runbook');
+    expect(statements.at(-1)).toMatch(
+      /^update private\.notification_outbox set status = 'cancelled'[^]*'pending', 'sending', 'failed'\)$/,
+    );
+    expect(() => settleSql('no statements here')).toThrow('runbook');
   });
 
   it("applies the deploy's own pg_net statements, read from deploy.sh", () => {
