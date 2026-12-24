@@ -10,7 +10,7 @@
 // it, out of reach.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
@@ -60,7 +60,8 @@ export function ReportRoute() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
         <CloseRow onClose={goBack} />
-        <View style={{ flex: 1, justifyContent: 'center' }}>
+        {/* Scrolls, so a tall error at a large text size never lies over Close. */}
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
           {message === null ? (
             <View testID="report-loading" style={{ paddingHorizontal: theme.space['4'] }}>
               <Skeleton screen={t('person.loading.screen')} rows={1} />
@@ -76,7 +77,7 @@ export function ReportRoute() {
               />
             </View>
           )}
-        </View>
+        </ScrollView>
       </View>
     );
   }
