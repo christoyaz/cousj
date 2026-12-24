@@ -2,6 +2,7 @@
 // buttons step it, "Use my location" centres it) and learns where the map came to rest, which is the point
 // under M17's fixed centre pin.
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import { createRef } from 'react';
 import { renderWithI18n } from '../../test/render';
 import { CousjMap, type CousjMapHandle } from '../CousjMap';
@@ -82,4 +83,19 @@ it('keeps the zoom inside the range the app allows (5 to 20)', async () => {
   });
   await act(() => handle.current?.zoomBy(1));
   expect(mockZoomTo).toHaveBeenLastCalledWith(20, expect.anything());
+});
+
+it('jumps instead of gliding when the phone asks for reduced motion (07 §10; 05 §4.9)', async () => {
+  jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValueOnce(true);
+  const { handle } = await renderMap();
+  await act(() => handle.current?.easeTo({ lat: 33.9, lng: 35.6 }));
+  expect(mockEaseTo).toHaveBeenLastCalledWith(expect.objectContaining({ duration: 0 }));
+  await act(() => handle.current?.zoomBy(1));
+  expect(mockZoomTo).toHaveBeenLastCalledWith(16, { duration: 0 });
+});
+
+it('glides otherwise', async () => {
+  const { handle } = await renderMap();
+  await act(() => handle.current?.easeTo({ lat: 33.9, lng: 35.6 }));
+  expect(mockEaseTo).toHaveBeenLastCalledWith(expect.objectContaining({ duration: 300 }));
 });
