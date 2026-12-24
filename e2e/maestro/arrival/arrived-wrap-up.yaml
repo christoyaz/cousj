@@ -42,6 +42,16 @@ tags:
             visible: 'Start trip'
           commands:
             - tapOn: 'Start trip'
+            # The live-location notice comes first while the location permission is not given (08 `live.disclosure`).
+            - extendedWaitUntil:
+                visible: 'Share my location'
+                timeout: 10000
+                optional: true
+            - runFlow:
+                when:
+                  visible: 'Share my location'
+                commands:
+                  - tapOn: 'Share my location'
             # Sharing starts: the foreground location permission, then (Android 13 and up) notifications.
             - extendedWaitUntil:
                 visible: 'While using the app'
