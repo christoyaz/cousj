@@ -5,7 +5,7 @@
 
 ## Channels
 
-All channels are private Realtime broadcast channels. One SELECT policy on `realtime.messages` checks each topic prefix (latest form: `supabase/migrations/20261217210000_b38a_live_topic.sql`). The tenant is set to `private_only` (`infra/realtime/tenant.json`).
+All channels are private Realtime broadcast channels. One SELECT policy on `realtime.messages` checks each topic prefix (latest form: `supabase/migrations/20261217210000_b38a_live_topic.sql`). The tenant is set to `private_only` (`infra/realtime/tenant.json`; `12-realtime.test.sql`, `49-live-topic.test.sql`, `tools/realtime/tenant.test.ts`).
 
 | Topic               | Who may join                                           | Events                                                    | Used by the app                                                                                              |
 | ------------------- | ------------------------------------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -14,13 +14,13 @@ All channels are private Realtime broadcast channels. One SELECT policy on `real
 | `conversation:<id>` | the two members                                        | `message.created`                                         | the chat screen                                                                                              |
 | `live:<session>`    | the driver sends; confirmed or boarded passengers read | `pos` (from the driver's phone), `live.ended`             | trip day                                                                                                     |
 
-Database events go out through `private.broadcast`, which allows only the listed events per topic, checks each payload's keys and types, and refuses any coordinate key. A payload holds ids and states only; the app reads the data again through an RPC. A broadcast can be lost, so the app also re-reads when it rejoins or comes back into view.
+Database events go out through `private.broadcast`, which allows only the listed events per topic, checks each payload's keys and types, and refuses any coordinate key (`12-realtime.test.sql`). A payload holds ids and states only; the app reads the data again through an RPC. A broadcast can be lost, so the app also re-reads when it rejoins or comes back into view.
 
 ## The driver's position
 
-This is the one message a client sends (policy `realtime_insert`). The `pos` payload is version 2, checked by `packages/schemas/src/live-pos.ts` on both sides: coordinates at 4 decimals, none while the car is still in the start zone. A position is a broadcast only and is never written to a table. A session ends when the driver stops it, at arrival, cancel or interrupt, on a change of the passenger list (the app then starts a new session), when the kill switch `features.live_location` is turned off, or at its time cap (`trip-tick`).
+This is the one message a client sends (policy `realtime_insert`). The `pos` payload is version 2, checked by `packages/schemas/src/live-pos.ts` on both sides: coordinates at 4 decimals, none while the car is still in the start zone. A position is a broadcast only and is never written to a table (`48-live-sessions.test.sql`). A session ends when the driver stops it, at arrival, cancel or interrupt, on a change of the passenger list (the app then starts a new session), when the kill switch `features.live_location` is turned off, or at its time cap (`trip-tick`).
 
-Live ETAs are partly built (step B38b): while sharing, the driver's app asks `eta-live` every 60 s or 500 m and puts each stop's and the campus's arrival time in `pos` (`features/live/live-eta.ts`, `live-eta.test.ts`, `live-task.test.ts`). The passenger's trip-day screen moves the pickup range with their own stop's time and says "Running late" when the campus time passes the promise (`PassengerDayScreen.tsx`); the trip page, Home and search results keep planned times. The repository holds no record of live sharing seen on a device.
+Live ETAs are partly built (step B38b): while sharing, the driver's app asks `eta-live` every 60 s or 500 m and puts each stop's and the campus's arrival time in `pos` (`features/live/live-eta.ts`, `live-eta.test.ts`, `live-task.test.ts`). While the driver's position shows, that screen also tells the passenger that it is shown only for this trip and must not be recorded or shared (`PassengerDayRoute.test.tsx`). The passenger's trip-day screen moves the pickup range with their own stop's time and says "Running late" when the campus time passes the promise (`PassengerDayScreen.tsx`); the trip page, Home and search results keep planned times. The repository holds no record of live sharing seen on a device.
 
 ## Notifications
 
@@ -43,7 +43,7 @@ sequenceDiagram
   F->>DB: svc.outbox_mark
 ```
 
-A push holds only a generic text, the event type, the notification id and an optional link. The job `outbox-sweep` (every minute) wakes the function again for retries and resets stuck rows; `push-receipts` (every 15 minutes) removes tokens that Expo reports as gone. The provider sits behind an interface (`packages/push`), with a fake Expo server for tests.
+A push holds only a generic text, the event type, the notification id and an optional link (`supabase/functions/notify-dispatch/dispatch.test.ts`). The job `outbox-sweep` (every minute) wakes the function again for retries and resets stuck rows; `push-receipts` (every 15 minutes) removes tokens that Expo reports as gone. The provider sits behind an interface (`packages/push`), with a fake Expo server for tests.
 
 The repository holds no record of a push received on a phone. The Android push credentials are described in [the runbook](../runbooks/push-credentials.md).
 

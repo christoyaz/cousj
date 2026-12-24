@@ -42,15 +42,16 @@ describe('the reference data calls', () => {
 
   it('saves a faculty with the keys given and a reason', async () => {
     const { client, calls } = fake(faculty);
-    await adminUpsertFaculty(
+    const answer = await adminUpsertFaculty(
       client,
-      { faculty: { code: 'FI', active: false }, reason: 'a reason of ten' },
+      { faculty: { code: 'FI', campus_id: null, active: false }, reason: 'a reason of ten' },
       signal(),
     );
+    expect(answer.data).toEqual(faculty);
     expect(calls).toEqual([
       [
         'admin_upsert_faculty',
-        { p_faculty: { code: 'FI', active: false }, p_reason: 'a reason of ten' },
+        { p_faculty: { code: 'FI', campus_id: null, active: false }, p_reason: 'a reason of ten' },
       ],
     ]);
   });
@@ -69,12 +70,24 @@ describe('the reference data calls', () => {
       signal(),
     );
     expect(answer.data).toEqual(version);
-    expect(calls[0]?.[1]).toEqual({
-      p_kind: 'licences',
-      p_version: 'licences@v1',
-      p_title: 'T',
-      p_body_md: 'B',
-      p_reason: 'a reason of ten',
-    });
+    expect(calls).toEqual([
+      [
+        'admin_publish_legal_document',
+        {
+          p_kind: 'licences',
+          p_version: 'licences@v1',
+          p_title: 'T',
+          p_body_md: 'B',
+          p_reason: 'a reason of ten',
+        },
+      ],
+    ]);
+  });
+
+  it('gives no data for an answer of the wrong shape', async () => {
+    const { client } = fake([{ ...faculty, sort: -1 }]);
+    const answer = await adminListFaculties(client, signal());
+    expect(answer.data).toBeNull();
+    expect(answer.error).not.toBeNull();
   });
 });

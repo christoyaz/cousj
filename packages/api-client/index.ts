@@ -186,6 +186,7 @@ export {
   type RecentCampusesClient,
   type SearchTripsClient,
   type SearchTripsQuery,
+  type SearchTripsResult,
 } from './src/search.ts';
 // B28: the publish write, the driver's trip page and the live-location grant.
 export type {
@@ -260,6 +261,7 @@ export {
 export type { PinQuotePlace } from '@cousj/schemas';
 export {
   quoteEdit,
+  getPinRefine,
   quoteInsert,
   quoteInvite,
   quoteInviteForRequest,
@@ -271,6 +273,7 @@ export {
   type InviteQuote,
   type InviteQuoteInput,
   type PinQuote,
+  type PinRefineAnswer,
   type PinQuoteInput,
   type PublishQuote,
   type PublishQuoteInput,
@@ -284,6 +287,13 @@ export {
   type PlacesClient,
   type RecentPinsClient,
 } from './src/places.ts';
+// B43: the account deletion's calls (M61).
+export {
+  getDeletionBlockers,
+  requestAccountDeletion,
+  type AccountDeletionClient,
+} from './src/account-deletion.ts';
+export type { DeletionBlocker, DeletionRequest } from '@cousj/schemas';
 // B43: the privacy centre's reads.
 export {
   getDataExport,
@@ -399,6 +409,12 @@ export const createClient = ((
   bindRealtimeAuth(client);
   return client;
 }) as typeof createSupabaseClient;
+export {
+  getMyHomePoint,
+  setMyHomePoint,
+  type HomePointClient,
+  type SetHomePointClient,
+} from './src/home-point.ts';
 export {
   getMyProfile,
   updateMyProfile,
@@ -595,6 +611,10 @@ export {
   adminPublishLegal,
   adminUpsertFaculty,
   type FacultyFields,
+  type ListFacultiesClient,
+  type ListLegalClient,
+  type PublishLegalClient,
+  type UpsertFacultyClient,
   type PublishLegalInput,
 } from './src/admin-reference.ts';
 // C07: the console's Campuses and places calls.

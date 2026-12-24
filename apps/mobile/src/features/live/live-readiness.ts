@@ -23,3 +23,20 @@ export async function checkLiveReadiness(): Promise<LiveReadiness> {
   }
   return 'ready';
 }
+
+/**
+ * True while the phone will still ask the driver for the location permission (not given yet, and not refused for
+ * good): the app then shows the live-location notice first (05 §10.4, 08 `live.disclosure`: "right before the OS
+ * location prompt while the permission is not yet granted on the device", Play's prominent disclosure). A phone that
+ * cannot say counts as not due: `checkLiveReadiness` is the one that asks.
+ */
+export async function locationPromptDue(): Promise<boolean> {
+  try {
+    const permission = await Location.getForegroundPermissionsAsync();
+    // An approximate grant on Android is asked again for the precise one (checkLiveReadiness): the notice comes first.
+    if (permission.granted) return permission.android?.accuracy === 'coarse';
+    return permission.canAskAgain;
+  } catch {
+    return false;
+  }
+}
