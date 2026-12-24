@@ -11,11 +11,9 @@ describe.each([
   ['Offer a ride', () => initialPublishForm(MORNING, null), publishFormReducer],
   ['Where to?', () => initialFindForm(MORNING), findFormReducer],
 ] as const)('%s: a filled-in point and the swap', (_, initial, reducer) => {
-  const run = (...actions: { type: string; [key: string]: unknown }[]) =>
-    actions.reduce(
-      (form, action) => reducer(form as never, action as never) as never,
-      initial() as never,
-    ) as { place: unknown };
+  type Form = { place: unknown };
+  const step = reducer as unknown as (form: Form, action: object) => Form;
+  const run = (...actions: object[]): Form => actions.reduce<Form>(step, initial());
   const swap = { type: 'direction', direction: 'from_campus' };
 
   it('drops a filled-in point', () => {
