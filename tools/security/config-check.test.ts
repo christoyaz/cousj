@@ -157,6 +157,18 @@ describe('localAuthFindings: supabase/config.toml, the local and CI profile (08 
     expect(localAuthFindings(LOCAL_TOML)).toEqual([]);
   });
 
+  // Second review (low 2): `env(...)` or a string is read by the CLI, so only a plain false is off.
+  it('counts a provider or web3 switch that is not exactly false as on', () => {
+    const text = LOCAL_TOML.replace(
+      '[auth.external.apple]\nenabled = false',
+      '[auth.external.apple]\nenabled = "env(APPLE)"',
+    ).replace('[auth.web3.solana]\nenabled = false', '[auth.web3.solana]\nenabled = "true"');
+    expect(localAuthFindings(text)).toEqual([
+      'supabase/config.toml: provider apple is enabled (local and CI sign in with keycloak only)',
+      'supabase/config.toml: [auth.web3.solana] must be off (SSO only)',
+    ]);
+  });
+
   it('refuses another provider, e-mail, phone or anonymous sign-up, manual linking and a third-party issuer', () => {
     const text = LOCAL_TOML.replace(
       '[auth.external.apple]\nenabled = false',
@@ -288,6 +300,19 @@ describe('composeAuthEnv: the auth service environment as Compose merges it', ()
 });
 
 describe('deployedAuthFindings: the staging and production auth service (08 §5.1, §5.3)', () => {
+  // Second review (low 3): both put variables on Auth that the environment map does not show.
+  it('refuses env_file and extends on the auth service', () => {
+    for (const extra of [
+      'env_file: /opt/cousj/.env',
+      'extends: { file: other.yml, service: auth }',
+    ]) {
+      const override = OVERRIDE_AUTH.replace(/^( +)environment:/m, `$1${extra}\n$1environment:`);
+      expect(deployedAuthFindings(composeAuthEnv(UPSTREAM_AUTH, override))).toEqual([
+        'compose auth: no env_file or extends (they pass variables this check does not see)',
+      ]);
+    }
+  });
+
   it('passes the override as built', () => {
     expect(deployedAuthFindings(composeAuthEnv(UPSTREAM_AUTH, OVERRIDE_AUTH))).toEqual([]);
   });
