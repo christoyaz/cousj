@@ -909,7 +909,7 @@ Every bucket is **private** (`public = false`). Access goes through RLS on `stor
 |---|---|---|
 | Caddy | §7.2 filter: masked IPs (/16 and /32), no query strings, no auth headers | IPs and OAuth codes are personal or secret data |
 | PostgREST | `PGRST_LOG_LEVEL=error` | At `info` it logs every request line [I] |
-| GoTrue | `GOTRUE_LOG_LEVEL=info`; our own security events go to `audit_log` with a user UUID only | GoTrue also writes `auth.audit_log_entries`, which holds the client IP of sign-in events [I]: a retention job keeps 30 days, and the data inventory lists it |
+| GoTrue | `GOTRUE_LOG_LEVEL=error` (amended Thu 24 Dec 2026, B50; `compose-guard` keeps it at `error`: at `warn` the 4xx line of a refused sign-in still names the member; a small known limit is tracked privately); our own security events go to `audit_log` with a user UUID only | GoTrue also writes `auth.audit_log_entries`, which holds the client IP of sign-in events [I]: a retention job keeps 30 days, and the data inventory lists it |
 | Postgres | `log_min_duration_statement = 1000`, **`log_parameter_max_length = 0`**, **`log_parameter_max_length_on_error = 0`**, `log_statement = 'ddl'`; `pg_stat_statements` for slow queries (it normalises constants) | Without the two parameter settings, slow-query and error lines print bind values, such as coordinates and names [I, Postgres documentation behaviour] |
 | Realtime | `error` | §12 |
 | Edge Functions | A shared `log()` helper that accepts only allow-listed fields (`fn`, `event`, `entity_id`, `status`, `duration_ms`, `user_id`); a Semgrep rule bans `console.log` of a request or a body | Research 09 §3.5 |

@@ -125,10 +125,11 @@ select is((select r.status || ' ' || pg_temp.hm(r.expires_at) from public.ride_r
   'the pending request''s expiry is computed again (created + 12 h, DL-11)');
 select is(pg_temp.told('U-ACC') || ' ' || pg_temp.told('U-REQ') || ' ' || pg_temp.told('U-DRV'), '1 1 0',
   'the passenger and the requester are told once; the driver is not (03 §3.8)');
-select is((select n.ctx - 'trip_id' - 'campus_id' from public.notifications as n
+select is((select n.ctx - 'trip_id' - 'campus_id' - 'driver_name' from public.notifications as n
   where n.user_id = pg_temp.uid('U-ACC') and n.type = 'trip.edited'),
-  '{"direction": "to_campus", "edit_seq": 2, "changed": "departure_at,latest_arrival_at"}'::jsonb,
-  'the notice has update_trip''s shape, no time and no place');
+  '{"direction": "to_campus", "edit_seq": 2, "changed": "departure_at,latest_arrival_at", "departure_at": "2027-06-29T04:30:00Z",
+    "old_departure_at": "2027-06-29T05:30:00Z", "new_departure_at": "2027-06-29T04:30:00Z"}'::jsonb,
+  'the notice has update_trip''s shape with the inbox''s times (the old and the new departure), and no place');
 select is(pg_temp.last_run(), '1 ok', 'the run counts it');
 select is(private.job_dst_reanchor(pg_temp.at('2027-06-28 04:45')), 0, 'a second run moves nothing');
 

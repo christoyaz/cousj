@@ -46,9 +46,6 @@ select ok((select count(*) from pg_temp.own_tables()) > 40, 'the catalogue query
 --   series_trip_times                 the Beirut wall time of a weekly trip's own departure and latest arrival,
 --                                     which the export gives in 'trips' as instants; the two differ only after a
 --                                     clock-rule change, until dst-reanchor moves the trip (or while it cannot)
--- OWED, not left out for good: public.series_bookings (the standing weekly seat, B37) is about a person and 08 §20.10 lists it
--- with bookings. The export does not read it yet; B37 part 3c adds it and takes it off this list (the privacy notice's list of
--- data with no automatic removal says so until then; no row is made before the weekly request, which lands after that part).
 -- Not about a person: canary, job_runs, faculties, places. route_cache holds routes between curated places, with no
 -- member id (04 §3.3.5).
 select set_eq(
@@ -58,7 +55,7 @@ select set_eq(
     'public.push_tokens', 'public.data_exports', 'private.rate_limit_counters', 'private.pickup_codes',
     'private.banned_subjects', 'public.app_settings', 'public.holidays', 'public.legal_documents',
     'private.series_trip_times',
-    'private.canary', 'private.job_runs', 'private.route_cache', 'public.faculties', 'public.places', 'public.series_bookings'],
+    'private.canary', 'private.job_runs', 'private.route_cache', 'public.faculties', 'public.places'],
   'PT-PRIV-01: every table of ours is read by the export or listed here; a new one must be added to one of the two');
 select ok((select count(*) from public.attestations) > 0 and (select count(*) from public.passenger_requests) > 0,
   'set-up: the fixtures hold attestations and pins');
