@@ -3,6 +3,7 @@
 // from the new departure with no promise to wait for (an explicit edit may move a pickup earlier, §3.8 step 4), and
 // the stored shape svc.store_edit_quote takes: every live stop by its id, the campus time the last stop's.
 import assert from 'node:assert/strict';
+import { fallbackLeg } from '../_shared/geo.ts';
 import type { Osrm } from '../_shared/osrm.ts';
 import { editQuote, readEditContext, type EditContext } from './edit.ts';
 import {
@@ -253,3 +254,45 @@ Deno.test('a wrong number of legs is the estimate; any other fault is raised', a
   const broken: Osrm = { ...legOsrm, route: () => Promise.reject(new Error('boom')) };
   await assert.rejects(quote({}, EARLIER, broken), /boom/);
 });
+
+// private.release_booking only marks a removed pickup, so the live seqs have a gap, and the stored leg of the stop after
+// the gap starts at the removed stop. With OSRM down that leg is not the live route's: it is the straight line (04 §3.7).
+Deno.test(
+  'OSRM down after a pickup was removed: the leg after the gap is the straight line, a contiguous leg its stored value',
+  async () => {
+    const fixture = context().stops;
+    const gap = fixture.map((s) =>
+      s.seq === 2 ? { ...s, seq: 3, leg_distance_m: 2_000, leg_duration_s: 200 } : s,
+    );
+    const { stored } = await quote({ stops: gap }, EARLIER, downOsrm);
+    const legs = stored.stops as { leg_distance_m?: number; leg_duration_s?: number }[];
+    const line = fallbackLeg(fixture[1]!.point, fixture[2]!.point);
+    assert.deepEqual([legs[1]!.leg_distance_m, legs[1]!.leg_duration_s], [8_000, 800]);
+    assert.deepEqual(
+      [legs[2]!.leg_distance_m, legs[2]!.leg_duration_s],
+      [line.distanceM, line.durationS],
+    );
+    assert.equal(stored.distance_m, 8_000 + line.distanceM);
+    assert.equal(stored.estimated, true);
+  },
+);
+
+Deno.test('with OSRM up a gap changes nothing', async () => {
+  const gap = context().stops.map((s) => (s.seq === 2 ? { ...s, seq: 3 } : s));
+  const withGap = await quote({ stops: gap }, EARLIER, legOsrm);
+  const without = await quote({}, EARLIER, legOsrm);
+  assert.equal(withGap.stored.distance_m, without.stored.distance_m);
+  assert.equal(withGap.stored.provider, 'osrm');
+});
+
+Deno.test(
+  'OSRM down, the gap right after the origin: that leg is the line, the next keeps its stored value',
+  async () => {
+    const fixture = context().stops;
+    const gap = fixture.map((s) => (s.seq === 0 ? s : { ...s, seq: s.seq + 1 }));
+    const { stored } = await quote({ stops: gap }, EARLIER, downOsrm);
+    const legs = stored.stops as { leg_distance_m?: number }[];
+    const line = fallbackLeg(fixture[0]!.point, fixture[1]!.point);
+    assert.deepEqual([legs[1]!.leg_distance_m, legs[2]!.leg_distance_m], [line.distanceM, 8_000]);
+  },
+);

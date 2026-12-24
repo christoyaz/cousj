@@ -57,11 +57,18 @@ jest.mock('../useTripChange', () => ({
   useKeepSeat: () => ({ submitting: false, keep: mockKeep }),
 }));
 
-const mockRouterPush = jest.fn<undefined, [unknown]>();
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
-  useRouter: () => ({ push: mockRouterPush }),
+  useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn() }),
 }));
+
+// M35 in the trip page reads the driver's card for the faculty (get_person_card).
+const mockCard = jest.fn<unknown, [string]>(() => ({ status: 'notFound' }));
+jest.mock('../../profile/profile-reads-queries', () => ({
+  usePersonCard: (userId: string) => ({ query: mockCard(userId), retry: jest.fn() }),
+}));
+
 // The member's chats (useChats): the booked seat's chat is found by the trip, as the trip day finds it.
 const mockChatsRetry = jest.fn();
 let mockChatsFailed = false;
@@ -335,7 +342,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(screen.queryByText(/approximate/)).toBeNull();
   });
 
-  it('opens the driver card from the driver row: the name, the mark, no role, no Report until B39', async () => {
+  it('opens the driver card from the driver row: the name, the mark, no role, no Report for a prospect', async () => {
     searched();
     await renderWithI18n(
       <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
@@ -485,6 +492,42 @@ function lastButton(name: string | RegExp) {
   if (last === undefined) throw new Error('no button');
   return last;
 }
+
+describe('PassengerTrip, the driver card (05 M35, S0-112)', () => {
+  beforeEach(() => {
+    mockPush.mockClear();
+    mockCard.mockImplementation((userId) =>
+      userId === DRIVER
+        ? { status: 'ready', card: { id: DRIVER, faculty: { name: 'Engineering' } } }
+        : { status: 'notFound' },
+    );
+  });
+
+  it.each([
+    ['a booked passenger', booked],
+    ['a requester', page],
+  ])('gives %s the faculty, Report and Block', async (_who, read) => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={read} onChanged={jest.fn()} now={NOW} showDriver />,
+    );
+    expect(screen.getByText('Engineering')).toBeOnTheScreen();
+    await act(async () => {
+      await fireEvent.press(screen.getByRole('button', { name: 'Report' }));
+    });
+    expect(mockPush).toHaveBeenLastCalledWith(`/report/new?subject=user&id=${DRIVER}`);
+    expect(screen.queryByText('Signed in with a USJ account')).toBeNull();
+  });
+
+  it('opens Block for the driver', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} showDriver />,
+    );
+    await act(async () => {
+      await fireEvent.press(screen.getByRole('button', { name: 'Block' }));
+    });
+    expect(mockPush).toHaveBeenLastCalledWith(`/block/${DRIVER}`);
+  });
+});
 
 describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
   const freeTerms = {
@@ -792,7 +835,7 @@ describe('PassengerTrip, a booked seat messages the driver', () => {
       <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Message Karim Haddad' }));
-    expect(mockRouterPush).toHaveBeenCalledWith({
+    expect(mockPush).toHaveBeenCalledWith({
       pathname: '/chat/[conversationId]',
       params: { conversationId: 'chat-1' },
     });
@@ -807,7 +850,7 @@ describe('PassengerTrip: the chats cannot be read', () => {
   // 05 §4.1 S-ERR: a failed read leaves a way to try again; the bar's only button must not stay grey.
   it('keeps "Message" on, and a press reads the chats again', async () => {
     mockChatsFailed = true;
-    mockRouterPush.mockClear();
+    mockPush.mockClear();
     await renderWithI18n(
       <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
     );
@@ -815,6 +858,6 @@ describe('PassengerTrip: the chats cannot be read', () => {
     expect(button).toBeEnabled();
     await fireEvent.press(button);
     expect(mockChatsRetry).toHaveBeenCalledTimes(1);
-    expect(mockRouterPush).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });
