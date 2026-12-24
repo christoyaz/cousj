@@ -26,7 +26,7 @@ export function ConsentsRoute() {
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   const onBack = usePrivacyBack();
-  const { query, stale, reload, markWithdrawn } = useMyConsents();
+  const { query, stale, retrying, reload, markWithdrawn } = useMyConsents();
   const [busy, setBusy] = useState<Consent['purpose'] | null>(null);
   // The guard is a ref, set before the call: two presses before the next render send one withdrawal.
   const running = useRef(false);
@@ -81,6 +81,7 @@ export function ConsentsRoute() {
       <ConsentsScreen
         state={state}
         busy={busy}
+        retrying={retrying}
         onOpen={onOpen}
         onWithdraw={onWithdraw}
         onBack={onBack}

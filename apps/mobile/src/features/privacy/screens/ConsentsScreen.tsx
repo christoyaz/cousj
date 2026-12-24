@@ -42,6 +42,8 @@ export interface ConsentsScreenProps {
   onWithdraw: (consent: Consent) => void;
   onBack: () => void;
   onRetry: () => void;
+  /** True while that retry runs: the error's "Try again" is busy (07 §5.11). */
+  retrying?: boolean;
   /** "Get help" on the error state opens M67 (05 §4.1; B26). */
   onHelp: () => void;
 }
@@ -84,6 +86,7 @@ export function ConsentsScreen({
   onWithdraw,
   onBack,
   onRetry,
+  retrying = false,
   onHelp,
 }: ConsentsScreenProps) {
   const theme = useAppTheme();
@@ -176,7 +179,12 @@ export function ConsentsScreen({
             }}
           >
             {state.stale === true ? (
-              <ErrorState loaded onRetry={onRetry} testID="privacy-consents-refresh" />
+              <ErrorState
+                loaded
+                onRetry={onRetry}
+                retrying={retrying}
+                testID="privacy-consents-refresh"
+              />
             ) : null}
             {state.consents.map((c) => {
               const action = press(c);
@@ -207,6 +215,7 @@ export function ConsentsScreen({
               <ErrorState
                 text={state.text}
                 onRetry={onRetry}
+                retrying={retrying}
                 onHelp={onHelp}
                 testID="privacy-consents-error"
               />

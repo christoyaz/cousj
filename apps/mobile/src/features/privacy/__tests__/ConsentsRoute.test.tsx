@@ -23,6 +23,8 @@ const row = (purpose: string, state: string, version: string | null) => ({
 let mockLive = 'granted';
 let mockPins = 'none';
 let mockOffline = false;
+// While set, the next reads answer only once it resolves.
+let mockHold: Promise<void> | null = null;
 const mockList = () => [
   row('charter', 'granted', 'charter@v1'),
   row('privacy_notice', 'none', null),
@@ -32,8 +34,9 @@ const mockList = () => [
 ];
 let mockWithdraw: () => Answer;
 const mockRpc = jest.fn((name: string, args?: Record<string, unknown>) => ({
-  abortSignal: () =>
-    Promise.resolve<Answer>(
+  abortSignal: async () => {
+    if (name === 'list_my_consents' && mockHold !== null) await mockHold;
+    return Promise.resolve<Answer>(
       name === 'list_my_consents' && mockOffline
         ? { data: null, error: { message: 'Failed to fetch' }, status: 0 }
         : name === 'list_my_consents'
@@ -41,7 +44,8 @@ const mockRpc = jest.fn((name: string, args?: Record<string, unknown>) => ({
           : name === 'record_consent' && args !== undefined
             ? mockWithdraw()
             : { data: null, error: { message: 'unexpected' }, status: 500 },
-    ),
+    );
+  },
 }));
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
@@ -61,6 +65,7 @@ beforeEach(() => {
   mockLive = 'granted';
   mockPins = 'none';
   mockOffline = false;
+  mockHold = null;
   mockPush.mockClear();
   mockRpc.mockClear();
   mockWithdraw = () => {
@@ -206,10 +211,25 @@ describe('ConsentsRoute (M59 wired)', () => {
       }),
     ).toBeOnTheScreen();
     mockOffline = false;
+    // While the retry runs the strip is busy, and a second press starts no second read (07 §5.11).
+    let release: () => void = () => undefined;
+    mockHold = new Promise((resolve) => (release = resolve));
+    const reads = () => mockRpc.mock.calls.filter(([name]) => name === 'list_my_consents').length;
+    const before = reads();
+    const retry = screen.getByRole('button', { name: /Try again/ });
+    await fireEvent.press(retry);
+    expect(screen.getByRole('button', { name: /Try again/ })).toBeBusy();
     await fireEvent.press(screen.getByRole('button', { name: /Try again/ }));
+    expect(reads()).toBe(before + 1);
+    release();
     await waitFor(() => expect(screen.queryByText("Couldn't refresh.")).toBeNull());
-    expect(screen.getByRole('button', { name: /^Live location sharing/ })).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: 'Live location sharing, Needed to offer rides · withdrawn Mon 12 Oct',
+      }),
+    ).toBeOnTheScreen();
   });
+
   // Last in the file: two presses in one batch overlap React's act() scopes, which would spoil the next test.
   it('two presses of the confirm button send one withdrawal', async () => {
     await renderWithI18n(<ConsentsRoute />);
