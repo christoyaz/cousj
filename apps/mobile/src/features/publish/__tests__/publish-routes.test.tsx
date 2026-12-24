@@ -249,7 +249,9 @@ describe('M16 wired', () => {
           : published,
       );
     await renderIn(<PublishRouteRoute />, filled());
-    await fireEvent.press(screen.getByRole('button', { name: /CST Mar Roukoz/ }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'To CST Mar Roukoz. Change the campus' }),
+    );
     expect(
       await screen.findByRole('radio', { name: 'CST Mar Roukoz, Mkalles, Mar Roukoz, recent' }),
     ).toBeOnTheScreen();
