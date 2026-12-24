@@ -58,7 +58,7 @@ Do not edit the settings table by hand: it skips the audit log.
 
 ## (e) Review the audit log
 
-Do it **monthly and after an incident**. The console's **Audit log** page is **Not built yet**; only the trail on a report's page exists. Until then the database owner reads it with `psql`:
+Do it **monthly and after an incident**. An admin reads it on the console's **Audit log** page (filters by date, staff member, action and entity), which has no export. Nobody has completed a console sign-in yet (chapter 02), and the page does not check the chain, so the database owner also uses `psql`:
 
 ```sql
 select * from private.verify_audit_chain();   -- no rows means the chain is intact

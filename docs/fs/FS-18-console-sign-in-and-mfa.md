@@ -49,9 +49,14 @@ MFA, as staff see it (`pages/mfa/MfaPage.tsx`, `MfaPage.test.tsx`):
 3. A wrong code says "Code not accepted" and can be retried. A good code starts the staff session and opens the Overview (`MfaPage.session.test.tsx`).
 4. If the factor cannot be set up, the page says so and links back to `/login`.
 
+In the console's shell:
+
+1. A route guard sends a visitor with no staff session to `/login`, and one who still owes the second factor to `/mfa`. A read refused with `reauth_required` ends the session. (`RequireStaff.test.tsx`)
+2. The top bar shows the staff member's name and Sign out, which ends the session and then goes to the provider's end-session URL when the public configuration names one, else to `/login`. (`SignOut.test.tsx`)
+3. The browser signs out after 15 minutes without a click or a key press (a warning at 13), and 8 hours after the session started. (`SessionTimers.test.tsx`)
+
 Not built yet (B19):
 
-- The route guard, the staff name and Sign out in the shell, the idle and absolute session limits in the browser (no test).
 - The local stack has TOTP enrolment and verification off (`supabase/config.toml`, `[auth.mfa.totp]`), so this has run only in component tests; on the self-hosted stack the GoTrue MFA lines are optional settings (`infra/compose/.env.example`).
 
 <!-- /hand:flows -->

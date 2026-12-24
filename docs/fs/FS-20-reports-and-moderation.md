@@ -23,7 +23,7 @@ Drafted Wed 23 Dec 2026 from main at c746a93.
 
 - Members have filed reports ([FS-15](FS-15-report-and-block.md)). (`39-reports`)
 - Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`). (`46-console-staff`)
-- Pages: `apps/console/src/pages/reports/` and `sanctions/`. The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, but no route guard yet ([FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP off (`supabase/config.toml`). These pages have been exercised only by component tests and by Playwright against a fake staff API (`apps/console/e2e/`). (`moderation.spec.ts`)
+- Pages: `apps/console/src/pages/reports/` and `sanctions/`. The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP off (`supabase/config.toml`). These pages have been exercised only by component tests and by Playwright against a fake staff API (`apps/console/e2e/`). (`moderation.spec.ts`)
 
 Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name is the test file of that name under `apps/`, `packages/` or `supabase/`; (no test) means none was found on main.
 
@@ -44,10 +44,12 @@ Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name 
 
 Effects: a suspension cancels the member's trips and seats up to its end and pauses their series; a ban ends the series, removes staff roles and stores a keyed hash of the identity. The member can still sign in, but sees only the restricted page (M09) and the privacy pages; calls that need an active member refuse them. Job `moderation-expiry` (every 5 min) ends suspensions. (`56-sanctions-suspend`, `57-moderation-expiry`, `60-sanction-ban`)
 
+On the report page, staff can read the reported conversation after giving a reason, and remove one member message of it, which emits `content.removed`. (`ReportConversation.test.tsx`, `81-report-conversation`, `admin_remove_message.test.sql`)
+
 Not built yet (B40):
 
 - A ban does not end the member's existing sessions (no test). The sign-up and token hooks do refuse a banned identity's stored hash (`05-hook-before-user-created.test.sql`, `06-hook-custom-access-token.test.sql` in `supabase/tests/hooks/`).
-- Removing a single reported message has a server call, `admin_remove_message`, which emits `content.removed` (`81-report-conversation`, `admin_remove_message.test.sql`), and no console page yet. Staff cancellation of a single trip (`trip.security_cancelled`) has a catalogue entry and no function that emits it. (no test)
+- Staff cancellation of a single trip (`trip.security_cancelled`) has a catalogue entry and no function that emits it. (no test)
 
 <!-- /hand:flows -->
 

@@ -33,7 +33,7 @@ _Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a 
 | **Reopen**                     | actioned or dismissed; admin only | back in review, or escalated if it had been                         |
 | **Warn or suspend the member** | in review; escalated: admin only  | the report closes as Actioned and the reporter is told              |
 
-You cannot read the whole conversation from the console: only the messages in the snapshot (**Not built yet**). Removing content is also **Not built yet**.
+For a report with a conversation, **View full conversation** shows it (the newest 500 messages) after you give a reason; the read is recorded. While the report is in review (escalated: admin only), **Remove message** hides one member message, with a reason: both members stop seeing it, its author is told and staff can still read it. A staff member's message, or a report about a staff member, needs an admin. You cannot do either on a report you are a party to.
 
 ![A report in review with its evidence snapshot, history, audit trail and decision panels](img/03-report-detail.png)
 

@@ -35,7 +35,7 @@ Main flow (screen M06 and the "About you" page; `apps/mobile/src/features/onboar
 1. The member confirms being 18 or older (`confirm_age_18`). (`database/14-first-run.test.sql`)
 2. The member accepts the charter and the privacy notice at the version shown (`accept_legal_document`). (`database/14-first-run.test.sql`, `onboarding/__tests__/CharterRoute.test.tsx`)
 3. When the 18+ statement and both current acceptances exist, the server marks the member onboarded. (`database/14-first-run.test.sql`)
-4. The "About you" page saves the optional faculty and home campus (`update_my_profile`). The "How CoUSJ works" sheet is shown once on Home. (`onboarding/__tests__/AboutYouRoute.test.tsx`, `home/__tests__/HomeScreen.intro.test.tsx`)
+4. The "About you" page saves the faculty and home campus (`update_my_profile`); while either is missing (and there are faculties to choose from), Home sends the member back to it (`home/__tests__/about-you-required.test.ts`). The "How CoUSJ works" sheet is shown once on Home. (`onboarding/__tests__/AboutYouRoute.test.tsx`, `home/__tests__/HomeScreen.intro.test.tsx`)
 
 Driver attestation (screen M08), asked only when needed:
 

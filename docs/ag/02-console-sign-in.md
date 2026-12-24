@@ -2,14 +2,14 @@
 
 > Sources: 09 §9.2 (AG, chapter 02); 06 §4; the console page C01; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/router.tsx`, `main.tsx`, `auth/`, `components/Shell.tsx`, `supabase/config.toml`, migrations `b19_console_signin` and `b19_require_staff_sso`.
 
-**Draft status. Parts of sign-in are missing, and nobody has completed one.** The sign-in page (`/login`), the return page (`/auth/callback`), the second-factor page (`/mfa`) and the "No access" page (`/no-access`) are built. The server side of the rules is built.
+**Draft status. Sign-in cannot be completed on the local stack, and nobody has completed one.** The sign-in page (`/login`), the return page (`/auth/callback`), the second-factor page (`/mfa`) and the "No access" page (`/no-access`) are built. The server side of the rules is built.
 
 ## Not built yet
 
-- A **Sign out** button, your name in the top bar, and the automatic sign-out after inactivity or after a working day.
-- A check that keeps a signed-out visitor off the pages. The pages open, but the server refuses their data.
 - Authenticator codes on the local stack: they are switched off (`[auth.mfa.totp]` in `supabase/config.toml`), so the MFA rule below cannot be met there yet.
 - On the local stack, the console's return address is not in the sign-in's allow-list (`supabase/config.toml`), so the sign-in cannot come back to the console there.
+
+A signed-out visitor who asks for any other page is sent to `/login`. The top bar shows your name and **Sign out**. You are signed out after 15 minutes without a click or a key press (a warning comes at 13), and 8 hours after you signed in to the console.
 
 A member without staff access is sent to `/no-access`, which says why (not staff, or access paused while the account is restricted) and offers **Sign out**.
 

@@ -40,11 +40,13 @@ What is built:
 
 `admin_list_audit` is built: admins with MFA read the trail newest first, at most 50 rows, filtered by date range (default the last 7 days), actor, action, entity and id; each read is itself audited, and rows about the reader's own cases are left out or withheld (`80-list-audit`).
 
-Not built yet (B20): the Audit log page (C11) that calls it, the audit export, and a retention job for the trail. `private.verify_audit_chain()` exists but no job calls it. (no test)
+The Audit log page (`/audit`, C11, `apps/console/src/pages/audit/AuditPage.tsx`) calls it; the sidebar links it for admins only. (`AuditPage.test.tsx`, `Shell.test.tsx`)
 
-The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, but no route guard yet ([FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP off (`supabase/config.toml`). These pages have been exercised only by component tests and by Playwright against a fake staff API (`apps/console/e2e/`).
+Not built yet (B20): the audit export, and a retention job for the trail. `private.verify_audit_chain()` exists but no job calls it. (no test)
 
-TODO(docs): the C11 page flows, B20.
+The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP off (`supabase/config.toml`). These pages have been exercised only by component tests and by Playwright against a fake staff API (`apps/console/e2e/`).
+
+TODO(docs): the C11 page flows in full, B20.
 
 <!-- /hand:flows -->
 

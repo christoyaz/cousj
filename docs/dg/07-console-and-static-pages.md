@@ -46,7 +46,7 @@ The rules the design sets, so that an operator knows what to expect and what a d
 - It shows « MODE TEST » on every wallet page.
 - The API, not the console, enforces the roles: a hidden button is a convenience, not a control.
 
-**What is built.** On Wed 23 Dec 2026 `main` has the console's shell and its public-configuration gate, the sign-in page `/login`, its return page `/auth/callback`, the second-factor page `/mfa`, the "No access" page `/no-access`, and the Overview, reports, contests, sanctions (warn, suspend, lift, ban), users, staff and roles, rules, App settings, and campus list and campus page (`/campuses`, `/campuses/:id`; an admin creates, edits, opens and closes a campus there) pages (`apps/console/src/router.tsx`). **NOT BUILT on `main`:** the top bar's Sign out (the rest of step B19). No sign-in through these pages has been run on a host (UNVERIFIED). The pages for places, the calendar, the audit log, pricing and the wallet are later steps (design 06 §3). Each page the console gains is released by the routine release; nothing in this chapter changes for it.
+**What is built.** On Thu 24 Dec 2026 `main` has the console's shell and its public-configuration gate, the sign-in page `/login`, its return page `/auth/callback`, the second-factor page `/mfa`, the "No access" page `/no-access`, and the Overview, reports, contests, sanctions (warn, suspend, lift, ban), users, staff and roles, rules, App settings, and campus list and campus page (`/campuses`, `/campuses/:id`; an admin creates, edits, opens and closes a campus there) pages, and the audit log `/audit` (`apps/console/src/router.tsx`), behind a route guard, with Sign out in the top bar and the idle and 8-hour session limits. No sign-in through these pages has been run on a host (UNVERIFIED). The pages for places, the calendar, pricing and the wallet are later steps (design 06 §3). Each page the console gains is released by the routine release; nothing in this chapter changes for it.
 
 ## The second factor: `app.staff_mfa_required`
 
@@ -79,6 +79,6 @@ When the pages arrive, the rules are the ones for the rest of the repository: a 
 - [ ] `https://console.<domain>` answers the console's page over HTTPS with the headers above (`curl -sSI` shows `content-security-policy` and `strict-transport-security`); `https://console.<domain>/config.js` answers with the host's public values and no secret.
 - [ ] The deployment's log shows no console error, and `/opt/cousj/console-previous` exists after a later deployment.
 - [ ] `deploy.sh console-rollback` was run once on staging and run again to go forward (UNVERIFIED until the DG rehearsal does it).
-- [ ] The first administrator signs in and sees the pages their role allows (once the console's sign-in has landed); a signed-out visit shows no data (the planned redirect to the sign-in page is not built).
+- [ ] The first administrator signs in and sees the pages their role allows (once the console's sign-in has landed); a signed-out visit is sent to `/login`.
 - [ ] `app.staff_mfa_required` is unset (on), or STI's written confirmation is recorded in the go-live checklist next to the `off` value.
 - [ ] `https://www.<domain>/` answers the public pages (after B43), including `delete-account`; the store listing and Microsoft's registration point to the final paths.

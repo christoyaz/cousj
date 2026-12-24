@@ -47,6 +47,7 @@ Open the trip from **Trips**.
 
 ## 4.5 When something goes wrong
 
+- **Breakdown, accident or emergency on the way (driver):** on the trip day tap **Interrupt trip**, choose **Breakdown**, **Accident**, **Emergency** or **Other**, read what it does to the booked seats and confirm. The trip ends, your passengers are told and sharing stops.
 - **The driver cancels:** you are told, the trip shows _Cancelled by driver_, and the chat becomes read-only.
 - **Contesting a mark:** open the finished trip; the wrap-up offers **Something's wrong?** (passenger, on an "Absent" mark) or **Contest the mark** (driver, on "the driver didn't come" or a late arrival). Choose a reason, add a note if you like and tap **Send** before the time shown. A moderator decides; nothing changes until then.
 - **In danger:** call the emergency services: 112 (police), 140 (Red Cross) or 125 (Civil Defence). The **Emergency** screen is an extra and is not built.

@@ -52,6 +52,7 @@ Alternative flows:
 | --- | --- |
 | Automatic arrival (to campus, sharing on) | The phone detects a 60 s dwell within a 300 m circle of the campus point (`arrival-detector.ts`) and reports `source = geofence`. The server flags the event; a too-early one needs the driver's confirmation. The campus outline is not used by the app yet. (`arrival-detector.test.ts`, `arrival-target.test.ts`, `73-geofence-arrival`) |
 | Nobody taps | Job `auto-close` (every 5 min) completes the live seats `trip.auto_close_after` after the planned arrival. (`40-arrival`) |
+| Breakdown, accident or emergency | On a running trip the driver taps Interrupt trip and chooses a reason; `interrupt_trip` ends the trip, tells the passengers and stops sharing. (`InterruptTrip.test.tsx`, `40-arrival`, `trip-incident.test.ts`) |
 | Passenger absent | The driver marks Absent (`mark_absent`), from `noshow.absent_after_pickup` after the pickup time. (`39-no-shows`) |
 | Driver absent | The passenger reports it (`report_driver_no_show`), from `noshow.driver_report_after_pickup` after the pickup time. (`39-no-shows`) |
 | Two claims conflict | The seat becomes `disputed` and a contest is opened for staff ([FS-22](FS-22-contests.md)). (`39-no-shows`, `41-pickup-code`) |
@@ -65,7 +66,6 @@ Not built yet:
 - The "Arrived at campus?" local notification, a queue that survives an app restart, and the campus outline in the session (B38c, `apps/mobile/src/features/trip/`).
 - Dropping off some seats only: the server accepts a list of seats, no screen sends one. (`40-arrival`)
 - The arrival reminder: `trip.arrival_reminder_after` exists but no job reads it (B38). (no test)
-- A screen for the driver to end a running trip for a breakdown or an accident (`interrupt_trip` and its api-client call exist; no screen calls them). (`40-arrival`, `trip-incident.test.ts`)
 
 <!-- /hand:flows -->
 
