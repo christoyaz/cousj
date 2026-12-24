@@ -107,9 +107,10 @@ fi
 # Warm the search path (B101, 24 Dec 2026). The functions router loads a function and its imports on its first call,
 # and the checks above call only push-receipts and ops-health: the first real search after a deploy paid for it, and
 # 20 members searching at once took 0.8 to 2.4 s (3 failed at their 2 s limit). One call each to search-trips and
-# trip-quote loads them now. It helps only for a while: the router retires a worker after at most 400 s
-# (workerTimeoutMs in volumes/functions/main/index.ts), and it reaches no database path a member's call uses. The caller is nobody: the publishable key, which PostgREST refuses for search_trips
-# (anon may call get_public_config() only), so no member, no write and no rate-limit row. Not a check: it prints a
+# trip-quote loads them now. It helps only for a while: a worker takes no new request after about 200 s and lives at
+# most 400 s (workerTimeoutMs in volumes/functions/main/index.ts), and it reaches no database path a member's call
+# uses. The caller is nobody: the publishable key, which PostgREST refuses for search_trips (anon may call
+# get_public_config() only), so no member, no write and no rate-limit row. Not a check: it prints a
 # WARM line and never fails the smoke test, whatever it answers or whether it answers at all (curl's --max-time).
 warm() {
   local fn="$1" data="$2" answer
