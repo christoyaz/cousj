@@ -300,6 +300,20 @@ describe('composeAuthEnv: the auth service environment as Compose merges it', ()
 });
 
 describe('deployedAuthFindings: the staging and production auth service (08 §5.1, §5.3)', () => {
+  // Compose also reads a tagged merge key, and a plain one in a YAML 1.1 file.
+  it.each([
+    ['', '!!merge <<: *more'],
+    ['%YAML 1.1\n---\n', '<<: *more'],
+  ])('refuses the merge key %j %s', (header, key) => {
+    const override = `${header}x-more: &more\n  env_file: /opt/cousj/.env\n${OVERRIDE_AUTH.replace(
+      /^( +)environment:/m,
+      `$1${key}\n$1environment:`,
+    )}`;
+    expect(deployedAuthFindings(composeAuthEnv(UPSTREAM_AUTH, override))).toContain(
+      'compose auth: no env_file or extends (they pass variables this check does not see)',
+    );
+  });
+
   // Targeted check (low 4): a merge key or an alias on the service brings keys in unseen.
   it('refuses a merge key on the auth service', () => {
     const override = `x-more: &more\n  env_file: /opt/cousj/.env\n${OVERRIDE_AUTH.replace(
