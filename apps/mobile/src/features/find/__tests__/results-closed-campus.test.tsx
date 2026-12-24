@@ -97,6 +97,9 @@ describe('second check of 24 Dec: M23', () => {
     };
     await renderWithI18n(<ResultsRoute />);
     expect(screen.queryByText("This trip isn't available.")).toBeNull();
+    expect(
+      screen.getByText("This campus isn't open right now. Choose another one."),
+    ).toBeOnTheScreen();
   });
   it('Post my request for a closed campus is not told a trip is gone', async () => {
     startSearch(SEARCH);
@@ -111,5 +114,8 @@ describe('second check of 24 Dec: M23', () => {
     await act(async () => Promise.resolve());
     expect(mockPost).toHaveBeenCalled();
     expect(screen.queryByText("This trip isn't available.")).toBeNull();
+    expect(
+      screen.getByText("This campus isn't open right now. Choose another one."),
+    ).toBeOnTheScreen();
   });
 });
