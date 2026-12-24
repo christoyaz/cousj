@@ -2,8 +2,9 @@
 // charter and the notice in M66 (`/legal/charter`, `/legal/privacy_notice`) and the phone's settings, and
 // withdraws a consent with record_consent at the version its grant named, then reads the list again. A failed
 // withdrawal keeps the consent and says why in a snackbar. lib/supabase is a fake; the data is fictitious.
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
+import { notePinConsent, usePinWithdrawn } from '../../../lib/pin-consent';
 import { renderWithI18n } from '../../../test/render';
 import { ConsentsRoute } from '../screens/ConsentsRoute';
 
@@ -20,10 +21,12 @@ const row = (purpose: string, state: string, version: string | null) => ({
     version === (purpose === 'live_location' ? 'live_location@v2' : `${purpose}@v1`),
 });
 let mockLive = 'granted';
+let mockPins = 'none';
+let mockOffline = false;
 const mockList = () => [
   row('charter', 'granted', 'charter@v1'),
   row('privacy_notice', 'none', null),
-  row('location_pin', 'none', null),
+  row('location_pin', mockPins, mockPins === 'none' ? null : 'location_pin@v1'),
   row('live_location', mockLive, 'live_location@v2'),
   row('notifications', 'none', null),
 ];
@@ -31,11 +34,13 @@ let mockWithdraw: () => Answer;
 const mockRpc = jest.fn((name: string, args?: Record<string, unknown>) => ({
   abortSignal: () =>
     Promise.resolve<Answer>(
-      name === 'list_my_consents'
-        ? { data: mockList(), error: null, status: 200 }
-        : name === 'record_consent' && args !== undefined
-          ? mockWithdraw()
-          : { data: null, error: { message: 'unexpected' }, status: 500 },
+      name === 'list_my_consents' && mockOffline
+        ? { data: null, error: { message: 'Failed to fetch' }, status: 0 }
+        : name === 'list_my_consents'
+          ? { data: mockList(), error: null, status: 200 }
+          : name === 'record_consent' && args !== undefined
+            ? mockWithdraw()
+            : { data: null, error: { message: 'unexpected' }, status: 500 },
     ),
 }));
 jest.mock('../../../lib/supabase', () => ({
@@ -54,6 +59,8 @@ const LIVE_GIVEN = 'Live location sharing, Needed to offer rides · given Mon 12
 
 beforeEach(() => {
   mockLive = 'granted';
+  mockPins = 'none';
+  mockOffline = false;
   mockPush.mockClear();
   mockRpc.mockClear();
   mockWithdraw = () => {
@@ -122,6 +129,61 @@ describe('ConsentsRoute (M59 wired)', () => {
     );
     expect(screen.getByRole('button', { name: LIVE_GIVEN })).toBeOnTheScreen();
     expect(screen.getByText("Your account can't do this right now.")).toBeOnTheScreen();
+  });
+
+  it('an offline withdrawal keeps the list on screen', async () => {
+    mockWithdraw = () => {
+      mockOffline = true;
+      return { data: null, error: { message: 'Failed to fetch' }, status: 0 };
+    };
+    await renderWithI18n(<ConsentsRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: LIVE_GIVEN }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Stop sharing' }));
+    await screen.findByText('No connection. Check your network and try again.');
+    await waitFor(() =>
+      expect(mockRpc.mock.calls.filter(([n]) => n === 'list_my_consents')).toHaveLength(2),
+    );
+    expect(screen.getByRole('button', { name: LIVE_GIVEN })).toBeOnTheScreen();
+  });
+
+  it('tells the rest of the app once pin placement is withdrawn', async () => {
+    mockPins = 'granted';
+    mockWithdraw = () => {
+      mockPins = 'withdrawn';
+      return {
+        data: { purpose: 'location_pin', action: 'withdraw', recorded: true },
+        error: null,
+        status: 200,
+      };
+    };
+    notePinConsent('allowed');
+    const { result } = await renderHook(() => usePinWithdrawn());
+    await renderWithI18n(<ConsentsRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: /^Location for pin/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw' }));
+    await waitFor(() => expect(result.current).toBe(true));
+  });
+
+  it('reads the list again when the answer to a withdrawal is lost, and tells the app', async () => {
+    mockPins = 'granted';
+    mockWithdraw = () => {
+      mockPins = 'withdrawn';
+      return { data: null, error: { message: 'Failed to fetch' }, status: 0 };
+    };
+    notePinConsent('allowed');
+    const { result } = await renderHook(() => usePinWithdrawn());
+    await renderWithI18n(<ConsentsRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: /^Location for pin/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw' }));
+    await waitFor(() => expect(result.current).toBe(true));
+  });
+
+  it('tells the app of a withdrawal made elsewhere once the list is read', async () => {
+    mockPins = 'withdrawn';
+    notePinConsent('allowed');
+    const { result } = await renderHook(() => usePinWithdrawn());
+    await renderWithI18n(<ConsentsRoute />);
+    await waitFor(() => expect(result.current).toBe(true));
   });
 
   // Last in the file: two presses in one batch overlap React's act() scopes, which would spoil the next test.
