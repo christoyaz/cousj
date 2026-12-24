@@ -6,6 +6,7 @@ import {
   canLeaveRouteStep,
   initialPublishForm,
   publishFormReducer,
+  repeatFirstDay,
   returnTripForm,
   routeStepIssues,
   SEATS_DEFAULT,
@@ -134,6 +135,23 @@ describe('routeStepIssues: draft.ts on the chosen Beirut day', () => {
         earliest: new Date('2026-10-12T07:11:00Z'),
       },
     ]);
+  });
+
+  it('lets a weekly trip start today inside the lead: its first date is a week later (SE-1)', () => {
+    const form = filled({ day: '2026-10-12', leaveAt: '10:00', arriveBy: '10:30', repeat: true });
+    expect(routeStepIssues(form, NOW, RULES, DRIVE_22)).toEqual([]);
+    expect(repeatFirstDay(form, NOW, RULES)).toBe('2026-10-19');
+  });
+
+  it('keeps the chosen day as the first date of a weekly trip outside the lead, and of a one-off', () => {
+    expect(repeatFirstDay(filled({ repeat: true }), NOW, RULES)).toBe('2026-10-13');
+    const oneOff = filled({ day: '2026-10-12', leaveAt: '10:00' });
+    expect(repeatFirstDay(oneOff, NOW, RULES)).toBe('2026-10-12');
+  });
+
+  it('still refuses a weekly draft whose day has passed (left open over midnight)', () => {
+    const form = filled({ day: '2026-10-11', leaveAt: '10:00', arriveBy: '10:30', repeat: true });
+    expect(routeStepIssues(form, NOW, RULES, DRIVE_22)).toMatchObject([{ rule: 'min_lead' }]);
   });
 
   it('names 07:52 for "by 07:40" after a 07:30 departure on a 22-minute leg (05 M18 Accept)', () => {
