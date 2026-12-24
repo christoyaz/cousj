@@ -6,7 +6,7 @@
 // plain text. The server checks every value, pair and rule again.
 import type { SettingChange } from '@cousj/api-client';
 import type { SettingRow } from '@cousj/schemas';
-import { useId, useState, type ReactNode } from 'react';
+import { useCallback, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { draftOf, parseDraft, showValue, type Draft } from '../pages/settings/draft';
 import { ReasonDialog, type ReasonResult } from './ReasonDialog';
@@ -39,6 +39,30 @@ export function VersionedSettingsForm({
   // edit is never sent with a newer version (that would defeat `version_conflict`).
   const [drafts, setDrafts] = useState<Record<string, { draft: Draft; version: number }>>({});
   const [open, setOpen] = useState(false);
+  // The keys whose typed value was dropped because someone else saved them.
+  const [lost, setLost] = useState<readonly string[]>([]);
+  // The line that says so takes the focus: the control that had it may be gone or disabled.
+  const takeFocus = useCallback((line: HTMLParagraphElement | null) => line?.focus(), []);
+
+  // A draft typed over a version that has since moved is dropped. When it asked for something else than the value now
+  // shown, the page says so and the review closes: what is left is reviewed again, never saved as a part unseen.
+  const stale = rows.filter((row) => {
+    const entry = drafts[row.key];
+    return entry !== undefined && entry.version !== row.version;
+  });
+  if (stale.length > 0) {
+    const overtaken = stale.filter((row) => {
+      const parsed = parseDraft(row, drafts[row.key]?.draft ?? draftOf(row));
+      return parsed.issue !== null || canonical(parsed.value) !== canonical(row.value);
+    });
+    setDrafts((all) =>
+      Object.fromEntries(Object.entries(all).filter(([key]) => !stale.some((r) => r.key === key))),
+    );
+    if (overtaken.length > 0) {
+      setLost((keys) => [...new Set([...keys, ...overtaken.map((row) => row.key)])]);
+      setOpen(false);
+    }
+  }
 
   const groups = [...new Set(rows.map((row) => row.group))];
   const edits = rows.flatMap((row) => {
@@ -47,13 +71,6 @@ export function VersionedSettingsForm({
     const parsed = parseDraft(row, entry.draft);
     if (parsed.issue === null && canonical(parsed.value) === canonical(row.value)) return [];
     return [{ row, parsed }];
-  });
-  // Typed over a version that has since moved, to something else than the new value: someone else saved that key.
-  const overtaken = rows.filter((row) => {
-    const entry = drafts[row.key];
-    if (entry === undefined || entry.version === row.version || row.key === toldKey) return false;
-    const parsed = parseDraft(row, entry.draft);
-    return parsed.issue !== null || canonical(parsed.value) !== canonical(row.value);
   });
   const valid = edits.length > 0 && edits.every((edit) => edit.parsed.issue === null);
   const changes: SettingChange[] = edits.flatMap(({ row, parsed }) =>
@@ -95,11 +112,13 @@ export function VersionedSettingsForm({
         if (valid) setOpen(true);
       }}
     >
-      {overtaken.map((row) => (
-        <p key={row.key} role="alert">
-          {t('console.settings.conflict', { key: row.key })}
-        </p>
-      ))}
+      {lost
+        .filter((key) => key !== toldKey)
+        .map((key) => (
+          <p key={key} role="alert" tabIndex={-1} ref={takeFocus}>
+            {t('console.settings.conflict', { key })}
+          </p>
+        ))}
       {groups.map((group) => (
         <GroupSection key={group} group={group}>
           <div className="grid gap-4">
@@ -114,9 +133,17 @@ export function VersionedSettingsForm({
                       ? (drafts[row.key]?.draft ?? draftOf(row))
                       : draftOf(row)
                   }
-                  onChange={(draft) =>
-                    setDrafts((all) => ({ ...all, [row.key]: { draft, version: row.version } }))
-                  }
+                  onChange={(draft) => {
+                    setLost((keys) => keys.filter((key) => key !== row.key));
+                    setDrafts((all) => {
+                      const next = { ...all, [row.key]: { draft, version: row.version } };
+                      // Put back to the saved value: there is no edit to keep.
+                      const parsed = parseDraft(row, draft);
+                      if (parsed.issue === null && canonical(parsed.value) === canonical(row.value))
+                        delete next[row.key];
+                      return next;
+                    });
+                  }}
                 />
               ))}
           </div>

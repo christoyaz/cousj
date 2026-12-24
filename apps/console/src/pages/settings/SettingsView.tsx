@@ -117,7 +117,7 @@ export function SettingsView({
           </p>
         ) : null}
         {conflict === null ? null : (
-          <p role="alert">
+          <p role="alert" tabIndex={-1} ref={takeFocus}>
             {t('console.settings.conflict', {
               key: typeof conflict.params['key'] === 'string' ? conflict.params['key'] : '',
             })}
