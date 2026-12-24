@@ -55,6 +55,12 @@ Expo's experimental tree shaking (`EXPO_UNSTABLE_TREE_SHAKING`) with the cut abo
 less) in a trial. It is marked unstable and changes how every module is bundled, so it is tried only after the Android
 lane (`e2e-android` in Actions) has a working emulator run. Even with it and every stub above, the bundle would stay over 6 MB.
 
+### The student's decision (Thu 24 December 2026)
+
+The 6 MB limit stays as a warning and is reported as **missed**; no feature is removed for it. On `main` at
+`8f5ba7de`, with Paper's cut in, `pnpm mobile:bundle` gives **7,532,802 B: 1,532,802 B over**. Expo's tree shaking
+stays on a branch until a phone run.
+
 ## Console load time (measured once, not checked)
 
 The sign-in page served by `vite preview` on the same machine, headless Chromium 159, public configuration answered by
