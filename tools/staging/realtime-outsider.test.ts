@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
-import { loginPageFor, outsiderVerdict, signIn } from './realtime-outsider.ts';
+import { callbackFor, loginPageFor, outsiderVerdict, signIn } from './realtime-outsider.ts';
 import { targetOf } from './target.ts';
 
 const refused = 'CHANNEL_ERROR: Unauthorized: You do not have permissions to read from this topic';
@@ -47,6 +47,31 @@ describe('where a persona’s password may be typed', () => {
   });
 
   it.each([
+    'http://8.8.8.8.sslip.io/x',
+    'http://evil.sslip.io/x',
+    'http://idp.172.40.0.1.sslip.io/x',
+    'ftp://localhost/x',
+  ])('refuses %s for the local stack', (url) => {
+    expect(() => loginPageFor(targetOf('http://127.0.0.1:54321'), url)).toThrow(/refusing/);
+  });
+
+  it('takes the way back only from the API', () => {
+    const back = 'https://api.cousj-staging.duckdns.org/auth/v1/callback?code=x';
+    expect(callbackFor(staging, back)).toBe(back);
+    const local = 'http://api.127.0.0.1.sslip.io:54321/auth/v1/callback';
+    expect(callbackFor(targetOf('http://127.0.0.1:54321'), local)).toBe(local);
+  });
+
+  it.each([
+    'https://idp.cousj-staging.duckdns.org/auth/v1/callback',
+    'https://api.cousj-staging.duckdns.org.example.com/x',
+    'https://example.com/x',
+    '',
+  ])('refuses a way back through %s', (url) => {
+    expect(() => callbackFor(staging, url)).toThrow(/refusing/);
+  });
+
+  it.each([
     'https://login.microsoftonline.com/common/oauth2',
     'http://idp.cousj-staging.duckdns.org/realms/usj-dev',
     'https://idp.cousj-staging.duckdns.org.example.com/x',
@@ -72,6 +97,9 @@ describe('the sign-in, against a stand-in GoTrue and Keycloak', () => {
     form?: string;
     code?: boolean;
     token?: number;
+    authorize?: number;
+    backHost?: string;
+    tokenTo?: string;
   }) {
     const typed: string[] = [];
     let origin = '';
@@ -84,14 +112,20 @@ describe('the sign-in, against a stand-in GoTrue and Keycloak', () => {
           response.writeHead(302, { location });
           response.end();
         };
-        if (url.pathname === '/auth/v1/authorize') go(`${change.loginHost ?? origin}/login`);
+        if (url.pathname === '/auth/v1/authorize' && change.authorize !== undefined) {
+          response.writeHead(change.authorize);
+          response.end();
+        } else if (url.pathname === '/auth/v1/token' && change.tokenTo !== undefined) {
+          response.writeHead(307, { location: change.tokenTo });
+          response.end();
+        } else if (url.pathname === '/auth/v1/authorize') go(`${change.loginHost ?? origin}/login`);
         else if (url.pathname === '/login') {
           response.end(
             change.form ?? `<form id="kc-form-login" action="${origin}/do?a=1&amp;b=2">`,
           );
         } else if (url.pathname === '/do') {
           typed.push(new URLSearchParams(body).get('username') ?? '');
-          go(`${origin}/back`);
+          go(`${change.backHost ?? origin}/back`);
         } else if (url.pathname === '/back') {
           go(
             change.code === false
@@ -124,6 +158,31 @@ describe('the sign-in, against a stand-in GoTrue and Keycloak', () => {
     const { target, typed } = await stack({ loginHost: 'https://login.example.com' });
     await expect(signIn(target, 'k', 'karim.haddad')).rejects.toThrow(/refusing/);
     expect(typed).toEqual([]);
+  });
+
+  it('types no password into a form that posts elsewhere', async () => {
+    const { target, typed } = await stack({
+      form: '<form id="kc-form-login" action="https://login.example.com/do">',
+    });
+    await expect(signIn(target, 'k', 'karim.haddad')).rejects.toThrow(/refusing/);
+    expect(typed).toEqual([]);
+  });
+
+  it('does not follow Keycloak back through another host', async () => {
+    const { target } = await stack({ backHost: 'https://login.example.com' });
+    await expect(signIn(target, 'k', 'karim.haddad')).rejects.toThrow(/refusing/);
+  });
+
+  it('sends the code exchange nowhere else, whatever the answer says', async () => {
+    const { target } = await stack({ tokenTo: 'http://127.0.0.1:1/token' });
+    await expect(signIn(target, 'k', 'karim.haddad')).rejects.toThrow(
+      /code exchange failed \(307\)/,
+    );
+  });
+
+  it('calls a rate limit a rate limit', async () => {
+    const { target } = await stack({ authorize: 429 });
+    await expect(signIn(target, 'k', 'karim.haddad')).rejects.toThrow(/rate limited/);
   });
 
   it.each([
