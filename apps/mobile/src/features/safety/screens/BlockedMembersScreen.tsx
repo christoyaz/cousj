@@ -7,11 +7,11 @@
 import { tokens } from '@cousj/design-tokens';
 import { Fragment } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useConnection } from '../../../lib/connection';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, Avatar, Divider, EmptyState, ErrorState, Skeleton } from '../../../ui';
 import type { BlockedMember } from '../types';
-import { useConnection } from '../../../lib/connection';
 import { OfflineReason } from '../../connection';
 
 export type BlockedMembersState =
