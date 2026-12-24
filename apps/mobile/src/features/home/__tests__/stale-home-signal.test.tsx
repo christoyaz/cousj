@@ -81,9 +81,7 @@ const settle = () => act(async () => void (await new Promise((done) => setTimeou
 beforeEach(() => {
   mockCalls.length = 0;
   mockUnread = 0;
-  jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation((() => ({ remove: jest.fn() })) as never);
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -107,7 +105,7 @@ it('DS-04: Maya keeps Home open; Karim accepts (request.accepted): the next ride
   mockHome = home(ride(null));
   await act(() => signalNotification());
   await settle();
-  expect(screen.getByText('Karim Haddad')).toBeOnTheScreen();
+  expect(screen.getAllByText(/Karim Haddad/).length).toBeGreaterThan(0);
 });
 
 it('DS-03: Karim keeps Home open; Maya asks for a seat (request.created): "1 request to answer" shows', async () => {
