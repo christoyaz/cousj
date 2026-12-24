@@ -1504,6 +1504,8 @@ This schedule goes to USJ's RSSI as CoUSJ's row in USJ's « Calendrier de conser
 ### 20.8 Consent, attestation and notice texts (English; i18n keys; versioned)
 Each text has a version id (`<key>@v1`); a new version re-asks. Consents are stored in `consents(user_id, purpose, version, granted_at, withdrawn_at)`.
 
+*As built Thu 24 Dec 2026 (B43):* `privacy@v2` of the demo (staging and local) adds the home point, how long it is kept and what a lock-screen notification shows. Its migration does not re-ask: members stay onboarded and their consent record keeps the version they accepted, because the published notice says the app does not yet ask again. A publish by an admin still re-asks (06 §12).
+
 *Amended Sat 28 Nov 2026 (B24; the student's answer Q84 (d)): the first texts are charter version 1 and privacy notice version 1, stored as `charter@v1` and `privacy@v1` (02 §6.1.8's `legal_documents.version`); the `terms@v1` and `privacy@v2` ids in the table below are replaced by them. The current version of the charter, the privacy notice, the live-location notice and the wallet terms is their newest published `legal_documents` row; `age_18_plus@v1`, `driver_licence_insurance@v1`, `location_pin@v1` and `notifications@v1` are constants in the database (`private.attestation_version`, `private.consent_version`). A grant must name the current version; a withdrawal records the version of the grant it closes.*
 
 | Key | When | Text (current version) |

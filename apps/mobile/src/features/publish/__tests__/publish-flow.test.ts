@@ -123,6 +123,19 @@ describe('usePublishFlow', () => {
     expect(d.publish).toHaveBeenCalledTimes(1);
   });
 
+  // The sheet that asked can report its close after the page took it away: that Not now changes nothing.
+  it.each([
+    ['published', published, 'published'],
+    ['refused', refused('booking_conflict'), 'failed'],
+    ['sent to M08', refused('driver_attestation_required'), 'attestation'],
+  ])('keeps a publish that was %s when a Not now comes after it', async (_how, answer, step) => {
+    const { result } = await start(deps({ publish: jest.fn().mockResolvedValue(answer) }));
+    await act(() => {
+      result.current.notNow();
+    });
+    expect(result.current.state.step).toBe(step);
+  });
+
   it('keeps the consent open with the error when the grant is refused', async () => {
     const d = deps({
       publish: jest.fn().mockResolvedValue(refused('live_consent_required')),
