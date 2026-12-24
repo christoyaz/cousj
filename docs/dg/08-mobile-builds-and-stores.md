@@ -25,6 +25,8 @@ The three have different identifiers, so all three can sit side by side on one p
 | `staging`     | `app.cousj.staging` | `preview`       | an internal APK                           | staging                                             | the borrowed phone, the demo, testers      |
 | `production`  | `lb.edu.usj.cousj`  | `production`    | not set in `eas.json` (the store default) | USJ's production stack                              | USJ's stores, built only in USJ's accounts |
 
+The Maestro flows run on an Android emulator in the workflow `android-e2e` (Actions, Run workflow), in two parts side by side, each against its own local stack with the demo data and a development build, so it needs no secret. It has no schedule and is not part of the pull request checks.
+
 Facts that hold for every profile (`app.config.ts`, design 05 §18):
 
 - **No over-the-air updates** (`updates.enabled` is false, and the project never runs `eas update`). A new version is a new store release. The public setting `app.min_version` is the lever: below it, the app shows an update screen (design 01 §16, 09 §6.4).
@@ -95,7 +97,7 @@ iOS needs Apple's Xcode on a Mac, whichever service runs it (design 01 §16). On
 2. `APP_ENV=production npx expo prebuild -p ios`, open the `ios/` workspace in Xcode, select USJ's Apple team and the bundle `lb.edu.usj.cousj`, and archive.
 3. Distribute to App Store Connect, then use TestFlight, then submit for review.
 
-The project's own iOS lane (a Codemagic job that would build a simulator app and record a video, step B06) is **not** a store build: it would use no Apple account and sign nothing for a store (the signed-in run signs ad hoc, for the simulator only). It is merged: `codemagic.yaml` describes the job, and the workflow `ios-sim.yml` starts it when a pull request carries the label `ios-lane` (also by hand, and from the Sunday `weekly` run), with the secret `CODEMAGIC_API_TOKEN` (GitHub environment `ios-lane`) and the repository variable `CODEMAGIC_APP_ID`. UNVERIFIED in this chapter: whether it has produced a video, so no iOS behaviour is claimed.
+The project's own iOS lane (a Codemagic job that would build a simulator app and record a video, step B06) is **not** a store build: it would use no Apple account and sign nothing for a store (the signed-in run signs ad hoc, for the simulator only). It is merged: `codemagic.yaml` describes the job, and the workflow `ios-sim.yml` starts it when a pull request carries the label `ios-lane` (also by hand, and from the Sunday `weekly` run), with the secret `CODEMAGIC_API_TOKEN` (GitHub environment `ios-lane`) and the repository variable `CODEMAGIC_APP_ID`. In the Codemagic app, the variable group `ios_lane` holds the staging `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (and, optionally, `EXPO_PUBLIC_IDP_END_SESSION_URL`); none of these three is secret, and the group must exist before a run. The signed-in run also reads `MAESTRO_PERSONA_PASSWORD` from it (a member persona, marked secret in Codemagic). UNVERIFIED in this chapter: whether it has produced a video, so no iOS behaviour is claimed.
 
 ### What each store asks
 

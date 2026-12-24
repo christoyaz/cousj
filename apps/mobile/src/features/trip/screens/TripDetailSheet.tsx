@@ -45,6 +45,8 @@ export type TripDetailViewer =
       role: 'booked';
       status: SeatStatus;
       onCancel?: () => void;
+      /** Opens M36, the trip day; given from T-60 while the seat is live (05 M26 Actions). */
+      onTripDay?: () => void;
       /** Opens the chat with the driver: the bar's action (S0-110). Null while the chat is being found. */
       onMessage?: (() => void) | null;
       /**
@@ -112,6 +114,7 @@ export function TripDetailSheet({
   const cancel =
     viewer.role === 'booked' && viewer.status === 'confirmed' ? viewer.onCancel : undefined;
   const change = viewer.role === 'booked' ? viewer.change : undefined;
+  const onTripDay = viewer.role === 'booked' ? viewer.onTripDay : undefined;
   // Nothing for a no-show or a dispute, whose words come with B39.
   const bookedStrip =
     viewer.role !== 'booked' || change !== undefined
@@ -187,6 +190,9 @@ export function TripDetailSheet({
         >
           <StopList stops={stops.entries} promise={stops.promise} />
         </View>
+      )}
+      {onTripDay === undefined ? null : (
+        <ListRow title={t('trip.actions.tripDay')} onPress={onTripDay} testID="trip.day" />
       )}
       {cancel === undefined ? null : (
         <ListRow

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseEnvExample, renderConfigReference } from './config.ts';
+import {
+  parseEnvExample,
+  parseProductionRefusedProfiles,
+  renderConfigReference,
+} from './config.ts';
 
 const example = [
   '# File header: not attached to a name.',
@@ -63,5 +67,27 @@ describe('renderConfigReference', () => {
   it('escapes a pipe inside a note', () => {
     const md2 = renderConfigReference([{ file: 'x/.env.example', text: '# a | b\nA=\n' }]);
     expect(md2).toContain('| `A` | a \\| b |');
+  });
+});
+
+describe('parseProductionRefusedProfiles', () => {
+  it('reads the loop that refuses profiles, whatever other production branch comes before it', () => {
+    const sh = [
+      'rules() {',
+      '  if [[ "$app_env" == production ]]; then',
+      "    refuse 'something else'",
+      '  fi',
+      '}',
+      'if [[ "$only" == signin-check ]]; then',
+      '  exit 0',
+      'fi',
+      'if [[ "$app_env" == production ]]; then',
+      '  for profile in idp-dev waf; do',
+      '    on "$profile" && refuse "no"',
+      '  done',
+      'fi',
+      '',
+    ].join('\n');
+    expect(parseProductionRefusedProfiles(sh)).toEqual(['idp-dev', 'waf']);
   });
 });

@@ -58,7 +58,7 @@ SDK.
   the free service already in 01 §16 (cost $0 within 250 minutes a month, 09 §5.10).
 - The student creates the personal Codemagic account, connects the repository, creates the API token and
   stores it as `CODEMAGIC_API_TOKEN` in the `ios-lane` environment (no reviewer, every branch; never as a repository secret), and sets the
-  repository variable `CODEMAGIC_APP_ID`. Until then the weekly `ios-sim` job fails at the trigger with a
+  repository variable `CODEMAGIC_APP_ID`. _Amended Thu 24 Dec 2026 (B06):_ the student also creates the variable group `ios_lane` in the Codemagic app (09 §5.5); no run starts without it. Until then the weekly `ios-sim` job fails at the trigger with a
   message that names the missing variable, never a value.
 - Unconfirmed until the first real run [I]: the workspace and scheme name `CoUSJE2E`, the build page's URL
   pattern, the device types and runtimes on the Xcode 26.6 image, Java for Maestro on the image, and the cold

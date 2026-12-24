@@ -50,6 +50,10 @@ export function ExportRoute() {
   const requestRunning = useRef(false);
   const saveRunning = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // What the last request answered, kept on the page until the member asks again (the snackbar is gone in seconds).
+  const [requestError, setRequestError] = useState<string | null>(null);
+  // True while that line comes from an answer that was lost (it may have been made): a later read that shows the export clears it.
+  const lostAnswer = useRef(false);
   // Aborted when the member leaves the page: a link still being made is then never opened.
   const leaving = useRef(new AbortController());
   const [tick, setTick] = useState(0);
@@ -113,10 +117,26 @@ export function ExportRoute() {
     read.export.exportId !== exportBefore.current &&
     (read.export.status === 'preparing' || read.export.status === 'ready');
 
+  // A line that says the answer was lost goes once a read shows the export was made after all (the app came back to the
+  // front, or the poll found it): the button that could clear it is hidden while a file is prepared or ready.
+  useEffect(() => {
+    if (
+      requestError !== null &&
+      lostAnswer.current &&
+      query.status === 'ready' &&
+      wasMade(query.read)
+    ) {
+      lostAnswer.current = false;
+      setRequestError(null);
+    }
+  }, [requestError, query]);
+
   const onRequest = () => {
     if (requestRunning.current) return;
     requestRunning.current = true;
     setRequesting(true);
+    setRequestError(null);
+    lostAnswer.current = false;
     void (async () => {
       if (unsure.current) {
         // The last request may have been made: read before asking again.
@@ -125,7 +145,8 @@ export function ExportRoute() {
         if (read === null) {
           finishRequest();
           const { key, params } = errorText({ code: 'network' }, REF);
-          setNotice(t(key, params));
+          lostAnswer.current = true;
+          setRequestError(t(key, params));
           return;
         }
         unsure.current = false;
@@ -144,17 +165,19 @@ export function ExportRoute() {
       // Neither answer is known: the next press reads before it asks again.
       if (undecided && read === null) {
         unsure.current = true;
+        lostAnswer.current = true;
         // A refusal-less success says the connection; a failed answer says what it said.
         if (result.error === null) {
           const { key, params } = errorText({ code: 'network' }, REF);
-          setNotice(t(key, params));
-        } else setNotice(refusal(result.error));
+          setRequestError(t(key, params));
+        } else setRequestError(refusal(result.error));
         return;
       }
       if (result.error === null) return;
       // A lost answer says nothing when the read shows the export was made; a definite refusal always does.
       if (undecided && wasMade(read)) return;
-      setNotice(refusal(result.error));
+      lostAnswer.current = undecided;
+      setRequestError(refusal(result.error));
     })();
   };
 
@@ -190,6 +213,7 @@ export function ExportRoute() {
         onBack={onBack}
         onRetry={() => void reload()}
         onHelp={() => router.push('/help')}
+        requestError={requestError}
       />
       {/* The snackbar sits above the bottom inset, over the page. */}
       <View

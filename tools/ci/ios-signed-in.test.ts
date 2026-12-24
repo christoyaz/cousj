@@ -93,7 +93,7 @@ describe('the lane of the signed-in suite', () => {
     expect(signedIn?.environment.groups).toEqual(['ios_lane']);
     for (const name of Object.keys(env))
       expect(signedIn?.environment.vars).not.toHaveProperty(name);
-    expect(about?.environment.groups).toBeUndefined();
+    expect(about?.environment.groups).toEqual(['ios_lane']);
   });
 
   it('checks the variables first, then builds the staging app, within the same cap', () => {
@@ -107,7 +107,9 @@ describe('the lane of the signed-in suite', () => {
     );
     expect(scripts.slice(1, 3)).toEqual(about?.scripts.slice(0, 2));
     expect(signedIn?.environment.vars['APP_ENV']).toBe('staging');
-    expect(scripts[3]?.script).toContain('node tools/expo.ts staging prebuild -p ios --clean');
+    expect(
+      scripts.find((script) => script.name === 'Prebuild the staging profile')?.script,
+    ).toContain('node tools/expo.ts staging prebuild -p ios --clean');
     expect(signedIn?.max_build_duration).toBeLessThanOrEqual(60);
   });
 

@@ -70,7 +70,9 @@ const boxes =
   (rows: { to_answer?: unknown[]; sent?: unknown[]; history?: unknown[] }) => (call: Call) =>
     call.name === 'list_ride_requests'
       ? ok(rows[(call.args as { p_box: 'to_answer' | 'sent' | 'history' }).p_box] ?? [])
-      : ok({ request_id: REQUEST_ID, status: 'withdrawn' });
+      : call.name === 'list_my_passenger_requests'
+        ? ok([])
+        : ok({ request_id: REQUEST_ID, status: 'withdrawn' });
 
 beforeEach(() => {
   mockCalls.length = 0;

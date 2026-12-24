@@ -1,6 +1,6 @@
 # ios-about (design 09 §5.5; B06): the iOS simulator lane's first flow. A cleared e2e install has no session,
-# so it opens on the Welcome screen (05 §6.1), which needs no server: codemagic.yaml gives the build a
-# fictitious address. About is open to a signed-out visitor, so a link opens it and the screen shows the
+# so it opens on the Welcome screen (05 §6.1), if the server named by the
+# Codemagic group ios_lane answers (or is not reachable at all); codemagic.yaml asks it before the build. About is open to a signed-out visitor, so a link opens it and the screen shows the
 # commit the build was made from. tools/ci/ios-sim-run.ts passes that commit as COMMIT (the seven characters
 # of app.config.ts `commit()`), records the screen and takes the screenshot after this flow. Not run yet.
 appId: app.cousj.dev

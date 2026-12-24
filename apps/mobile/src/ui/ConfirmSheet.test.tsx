@@ -275,6 +275,15 @@ describe('ConfirmSheet (07 §5.10, S0-67)', () => {
     expect(screen.queryByRole('header', { name: TITLE })).toBeNull();
   });
 
+  it('reports nothing when the library says it closed after the sheet was unmounted', async () => {
+    const p = props();
+    const view = await renderWithI18n(<ConfirmSheet {...p} />);
+    const late = sheetProps().onDismiss;
+    await view.unmount();
+    await act(() => late?.());
+    expect(p.onCancel).not.toHaveBeenCalled();
+  });
+
   it('moves focus to its title once the sheet is open', async () => {
     const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent');
     await renderWithI18n(<ConfirmSheet {...props()} />);
