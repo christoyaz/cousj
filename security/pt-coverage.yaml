@@ -545,7 +545,7 @@ rows:
       - supabase/tests/database/51-user-reads.test.sql
       - supabase/tests/database/51-console-disputes.test.sql
       - supabase/tests/database/80-list-audit.test.sql
-    note: 'The member-data reads of staff are shown to audit, each in its own test (the audit-log reads are unaudited by design); no sweep finds a new read that does not.'
+    note: 'Opening a report, its conversation, a contest or a member, searching members and listing the audit log each write an audit row, each shown in its own test. The report and contest queues (names only) and the trail of one report are unaudited by design (06 §10). No sweep finds a new read that does not audit.'
   - id: PT-MOD-04
     area: Moderation
     status: proven
