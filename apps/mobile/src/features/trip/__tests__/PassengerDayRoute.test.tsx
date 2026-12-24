@@ -981,6 +981,34 @@ describe('TripDayRoute for a passenger on iOS: the status line is said (05 M36 A
     expect(said).toEqual(['Running late · at CST about 08:38']);
   });
 
+  it('not again when the same late time comes back after a gap in the positions', async () => {
+    mockCar = late('08:35');
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Running late · at CST about 08:35');
+    said.length = 0;
+    await become({ ...late('08:35'), line: { kind: 'stale', elapsedMs: 60_000 } });
+    await become(late('08:35'));
+    expect(said).toEqual([]);
+  });
+
+  it('not again on the way back to the screen, but a time that moved meanwhile is said', async () => {
+    mockCar = late('08:35');
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Running late · at CST about 08:35');
+    said.length = 0;
+    mockFocused = false;
+    await become(late('08:35'));
+    mockFocused = true;
+    await become(late('08:35'));
+    expect(said).toEqual([]);
+    mockFocused = false;
+    await become(late('08:40'));
+    await become(late('08:41'));
+    mockFocused = true;
+    await become(late('08:41'));
+    expect(said).toEqual(['Running late · at CST about 08:41']);
+  });
+
   it('not while the line counts how old the position is', async () => {
     mockCar = { marker: null, line: { kind: 'stale', elapsedMs: 30_000 } };
     await renderWithI18n(<TripDayRoute />);
