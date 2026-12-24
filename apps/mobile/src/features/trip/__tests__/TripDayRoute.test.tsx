@@ -1001,7 +1001,7 @@ describe('TripDayRoute: boarding by code (03 BK-5; DS-07)', () => {
       const view = await renderWithI18n(<TripDayRoute />);
       expect(await screen.findByText('Antelias church')).toBeOnTheScreen();
       expect(screen.queryByLabelText(FIELD)).not.toBeOnTheScreen();
-      await screen.unmount();
+      await view.unmount();
     }
   });
 
