@@ -136,6 +136,7 @@ function Results({ search }: { search: FindSearch }) {
           at={asked}
           now={new Date()}
           onSubmit={onPost}
+          onClose={() => setPosting(false)}
           submitting={postRequest.submitting}
           error={postError ?? undefined}
         />

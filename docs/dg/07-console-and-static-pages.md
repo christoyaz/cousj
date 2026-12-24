@@ -1,6 +1,6 @@
 # 07 · The console and the static pages
 
-> Sources: design 06 §13.5 (the deployment guide holds the console's hosting, bootstrap and `app.staff_mfa_required`), design 06 §4.4–§4.5, §5.7, §6.2; design 08 §20.11 (the `www` static pages); 09 §9.2 names no design section. `infra/scripts/deploy.sh` (the console build and `write_console_config`), `infra/caddy/Caddyfile.tmpl`, `infra/caddy/sites/console.caddy`, `apps/console/`, the staging runbook `docs/runbooks/staging-host.md` (step 15), ADR 0022 and 0023. Written at: B52 (core draft), B108 (final, proven by the DG rehearsal).
+> Sources: design 06 §13.5 (the deployment guide holds the console's hosting, bootstrap and `app.staff_mfa_required`), design 06 §4.4–§4.5, §5.7, §6.2; design 08 §20.11 (the `www` static pages); 09 §9.2 names no design section. `infra/scripts/deploy.sh` (the console build and `write_console_config`), `infra/caddy/Caddyfile.tmpl`, `infra/caddy/sites/console.caddy`, `apps/console/`, the staging runbook `docs/runbooks/staging-host.md` (step 15), ADR 0022 and 0023. Written at: B52 (core draft), B108 (final, proven by the DG rehearsal). Updated Wed 23 Dec 2026 against `main`.
 
 **Draft status.** The hosting half follows the scripts as merged. The console's pages are being built step by step, so which pages exist is the repository's, not this chapter's. A line marked UNVERIFIED has no run on a real host behind it; a line marked NOT BUILT describes something the design asks for that the repository does not have yet.
 
@@ -46,7 +46,7 @@ The rules the design sets, so that an operator knows what to expect and what a d
 - It shows « MODE TEST » on every wallet page.
 - The API, not the console, enforces the roles: a hidden button is a convenience, not a control.
 
-**What is built.** At this draft's date `main` has the console's shell and its public-configuration gate, and the Overview, reports, contests and sanctions pages (with their Take, Release, Decide, warn, suspend and lift calls). **NOT BUILT on `main`:** the sign-in, authenticator and sign-out screens (step B19's sign-in pull request, which the student reads line by line, is open), so nobody can open the console in a browser and see data until it lands. The other pages (for example the staff list and the ban page, both in open pull requests) and later ones are other steps (design 06 §3). Each page the console gains is released by the routine release; nothing in this chapter changes for it.
+**What is built.** On Thu 24 Dec 2026 `main` has the console's shell and its public-configuration gate, the sign-in page `/login`, its return page `/auth/callback`, the second-factor page `/mfa`, the "No access" page `/no-access`, and the Overview, reports, contests, sanctions (warn, suspend, lift, ban), users, staff and roles, rules, App settings, and campus list and campus page (`/campuses`, `/campuses/:id`; an admin creates, edits, opens and closes a campus there) pages, and the audit log `/audit` (`apps/console/src/router.tsx`), behind a route guard, with Sign out in the top bar and the idle and 8-hour session limits. No sign-in through these pages has been run on a host (UNVERIFIED). The pages for places, the calendar, pricing and the wallet are later steps (design 06 §3). Each page the console gains is released by the routine release; nothing in this chapter changes for it.
 
 ## The second factor: `app.staff_mfa_required`
 
@@ -60,7 +60,7 @@ Staff sign in through the IdP and then, in the console, with a one-time code fro
 
 ## The first administrator
 
-Nobody is an administrator until the host's owner makes one. The steps are in chapter 06a, "The first administrator": the person signs in once (until step B19's console sign-in has landed, that first sign-in can be made only in the app; UNVERIFIED), then `bootstrap-admin.sh` is run on the host with the person's tenant id and object id (never an e-mail address). It runs from `/opt/cousj/current/infra/scripts`, since it is not one of the host's own scripts. The same script is the break-glass when every administrator is locked out. Before the role is granted, the person has signed USJ's staff confidentiality commitment (design 08 §13.1), and that is recorded in the go-live checklist. Later roles are granted in the console by an administrator (the console's staff page; AG 09, system administration).
+Nobody is an administrator until the host's owner makes one. The steps are in chapter 06a, "The first administrator": the person signs in once (no console sign-in has been run on a host, so make that first sign-in in the app; UNVERIFIED), then `bootstrap-admin.sh` is run on the host with the person's tenant id and object id (never an e-mail address). It runs from `/opt/cousj/current/infra/scripts`, since it is not one of the host's own scripts. The same script is the break-glass when every administrator is locked out. Before the role is granted, the person has signed USJ's staff confidentiality commitment (design 08 §13.1), and that is recorded in the go-live checklist. Later roles are granted in the console by an administrator (the console's staff page; AG 09, system administration).
 
 ## The static pages
 
@@ -74,11 +74,20 @@ Nobody is an administrator until the host's owner makes one. The steps are in ch
 
 When the pages arrive, the rules are the ones for the rest of the repository: a page is in the repository, reviewed, and shipped by a release; none is edited on the host. The pages hold no personal data and no script from a third party.
 
+## The map files and the routing graph
+
+They are not part of a release. They arrive over the same SSH deploy key, through two commands of `deploy.sh` that the key's forced command accepts, each with one tar on standard input:
+
+- the request `mapdata tiles <yyyymmdd> <sha256 of the tar>` installs the map archive, fonts and sprites under the data folder's `tiles` folder;
+- the request `mapdata graph <yyyymmdd> <sha256 of the tar>` installs the routing graph; if a release is deployed without the routing service it refuses with "deploy first (nothing was changed)", and on a host with no release yet it installs the graph and routing starts with the first deployment.
+
+Both take the deployment lock (`another deploy is running` means wait and send again), check the environment file, and refuse before changing anything unless the tar is within the size limit, matches the digest, holds only the exact expected names (regular files; for the map files also their folders), and is complete. The same date with other bytes is refused: send a new date. The `map-data` workflow builds and sends the map files while the variable `STAGING_DEPLOY` is `on`; `route-data` builds the graph under the same variable and sends it only while `ROUTE_DATA_SEND` is also `on` (chapter 15). A host's owner sending by hand gives the request as **one quoted argument**, with the tar on standard input: `ssh deploy@<host> "mapdata tiles <yyyymmdd> <sha256>" < tiles.tar`, or as the administrator `sudo /opt/cousj/bin/deploy.sh "mapdata tiles <yyyymmdd> <sha256>" < tiles.tar` (the same for `graph`).
+
 ## Checks
 
 - [ ] `https://console.<domain>` answers the console's page over HTTPS with the headers above (`curl -sSI` shows `content-security-policy` and `strict-transport-security`); `https://console.<domain>/config.js` answers with the host's public values and no secret.
 - [ ] The deployment's log shows no console error, and `/opt/cousj/console-previous` exists after a later deployment.
 - [ ] `deploy.sh console-rollback` was run once on staging and run again to go forward (UNVERIFIED until the DG rehearsal does it).
-- [ ] The first administrator signs in and sees the pages their role allows (once the console's sign-in has landed); a signed-out visit sees only the sign-in page.
+- [ ] The first administrator signs in and sees the pages their role allows (once the console's sign-in has landed); a signed-out visit is sent to `/login`.
 - [ ] `app.staff_mfa_required` is unset (on), or STI's written confirmation is recorded in the go-live checklist next to the `off` value.
 - [ ] `https://www.<domain>/` answers the public pages (after B43), including `delete-account`; the store listing and Microsoft's registration point to the final paths.

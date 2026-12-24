@@ -3,7 +3,7 @@
 // them. A malformed answer is null. A row keeps the server's order and carries no driver id; a pickup or drop-off
 // is an area or a point, never both, so the map can never draw a passenger's exact point from an area row.
 import { describe, expect, it } from 'vitest';
-import { parseRecentCampuses, parseSearchTrips } from '../index.ts';
+import { parseRecentCampuses, parseSearchAnswer, parseSearchTrips } from '../index.ts';
 
 const tripId = '30000000-0000-4000-8000-000000000001';
 const otherTripId = '30000000-0000-4000-8000-000000000002';
@@ -67,6 +67,7 @@ const parsedTo = {
   latestArrivalAt: '2026-12-14T08:00:00+02:00',
   seatsLeft: 2,
   homeLabel: 'Jounieh – Kaslik',
+  seriesWeekdays: null,
   routeParts: ['wyzmEssnyE_@?'],
   driver: { firstName: 'Maya', lastName: 'Khoury', verified: true },
   estDetourS: 214,
@@ -100,6 +101,20 @@ const parsedTo = {
 };
 
 describe('parseSearchTrips', () => {
+  it("reads the weekdays of the trip's own series, null for a one-off trip or a server that sends none (B29)", () => {
+    expect(
+      parseSearchTrips([{ ...toRow, series_weekdays: [1, 3, 5] }])?.[0]?.seriesWeekdays,
+    ).toEqual([1, 3, 5]);
+    expect(parseSearchTrips([{ ...toRow, series_weekdays: null }])?.[0]?.seriesWeekdays).toBeNull();
+    expect(parseSearchTrips([toRow])?.[0]?.seriesWeekdays).toBeNull();
+  });
+
+  it('refuses weekdays that are not 1 to 7, or empty (a malformed answer is null)', () => {
+    for (const bad of [[0], [8], [], [1.5], ['1']]) {
+      expect(parseSearchTrips([{ ...toRow, series_weekdays: bad }])).toBeNull();
+    }
+  });
+
   it('reads a to-campus row in the area mode', () => {
     expect(parseSearchTrips([toRow])).toEqual([parsedTo]);
   });
@@ -282,6 +297,56 @@ describe('parseSearchTrips', () => {
     for (const answer of [null, undefined, 'x', { results: [toRow] }, toRow]) {
       expect(parseSearchTrips(answer)).toBeNull();
     }
+  });
+});
+
+describe('the refined fields and parseSearchAnswer (B30 part 2; 04 §2.5)', () => {
+  const refinedFields = { detour_s: 240, detour_min_display: 4, breaks_promise: false };
+
+  it('reads the refined detour, its minutes and the promise flag when the row carries them, none when it does not', () => {
+    const [refined] = parseSearchTrips([{ ...toRow, ...refinedFields }]) ?? [];
+    expect(refined).toMatchObject({ detourS: 240, detourMinDisplay: 4, breaksPromise: false });
+    const [plain] = parseSearchTrips([toRow]) ?? [];
+    expect(plain).toEqual(parsedTo);
+    expect('detourS' in (plain ?? {})).toBe(false);
+  });
+
+  it('refuses a row with only some of the three, or a negative or fractional number', () => {
+    for (const bad of [
+      { detour_s: 240 },
+      { detour_s: 240, detour_min_display: 4 },
+      { ...refinedFields, detour_s: -1 },
+      { ...refinedFields, detour_min_display: 1.5 },
+      { ...refinedFields, breaks_promise: 'no' },
+    ])
+      expect(parseSearchTrips([{ ...toRow, ...bad }])).toBeNull();
+  });
+
+  it('reads the function answer: its mode and the rows in the server order', () => {
+    const answer = parseSearchAnswer({
+      mode: 'refined',
+      results: [{ ...fromRow }, { ...toRow, ...refinedFields }],
+    });
+    expect(answer?.mode).toBe('refined');
+    expect(answer?.trips.map((t) => t.tripId)).toEqual([fromRow.trip_id, tripId]);
+    expect(parseSearchAnswer({ mode: 'estimates_only', results: [] })).toEqual({
+      mode: 'estimates_only',
+      trips: [],
+    });
+  });
+
+  it('refuses an answer of another shape, mode or rows', () => {
+    for (const bad of [
+      null,
+      [],
+      { results: [] },
+      { mode: 'exact', results: [] },
+      { mode: 'refined' },
+      { mode: 'refined', results: 'x' },
+      { mode: 'refined', results: [{ ...toRow, stops: [] }] },
+      { mode: 'refined', results: [], extra: 1 },
+    ])
+      expect(parseSearchAnswer(bad)).toBeNull();
   });
 });
 

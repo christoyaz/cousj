@@ -29,6 +29,7 @@ import {
   type TripDirection,
 } from '../../../ui';
 import { AppBottomSheet, SheetFlatList } from '../../../ui/AppBottomSheet';
+import { OfflineNotice } from '../../connection';
 
 /** One ranked row of `search-trips` (05 M23 Reads), as the screen reads it. */
 export interface SearchResult {
@@ -106,7 +107,8 @@ export function SearchResultsScreen({
         screen={
           toCampus ? t('find.results.loading.to', shown) : t('find.results.loading.from', shown)
         }
-        rows={3}
+        rows={1}
+        layout={toCampus ? 'tripCard' : 'tripCardLeaves'}
         testID="results.loading"
       />
     );
@@ -165,6 +167,7 @@ export function SearchResultsScreen({
       testID={best === undefined ? undefined : 'results.list'}
       style={{ paddingHorizontal: edge, paddingBottom: theme.space['3'], gap: theme.space['3'] }}
     >
+      <OfflineNotice loaded={state.status === 'ready'} />
       {best !== undefined ? (
         <>
           {heading}

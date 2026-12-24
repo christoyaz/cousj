@@ -184,10 +184,13 @@ rollback to savepoint blocked;
 -- A move later in the day may meet the driver's own next occurrence, not yet moved: both still end where they
 -- belong in the one run.
 savepoint chain;
+-- Out of the series first: an occurrence that stays in one keeps its date.
+select pg_temp.trip('2027-07-02') as moved \gset
+update public.trips set series_id = null where id = :'moved';
 update public.trips set departure_at = pg_temp.at('2027-06-29 08:30'), latest_arrival_at = pg_temp.at('2027-06-29 08:55'),
   planned_arrival_at = pg_temp.at('2027-06-29 08:52'), window_end_at = pg_temp.at('2027-06-29 09:25'),
   occurrence_date = '2027-07-09', series_id = pg_temp.s1()
-where id = pg_temp.trip('2027-07-02');
+where id = :'moved';
 update private.series_trip_times set local_departure = '2027-06-29 08:30', local_latest_arrival = '2027-06-29 08:55'
 where trip_id = pg_temp.trip('2027-07-09');
 select pg_temp.drift('2027-06-29', interval '-1 hour');

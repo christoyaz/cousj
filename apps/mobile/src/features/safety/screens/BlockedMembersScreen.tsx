@@ -7,10 +7,12 @@
 import { tokens } from '@cousj/design-tokens';
 import { Fragment } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useConnection } from '../../../lib/connection';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, Avatar, Divider, EmptyState, ErrorState, Skeleton } from '../../../ui';
 import type { BlockedMember } from '../types';
+import { OfflineReason } from '../../connection';
 
 export type BlockedMembersState =
   | { status: 'loading' }
@@ -37,6 +39,7 @@ export function BlockedMembersScreen({
 }: BlockedMembersScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { offline } = useConnection();
   const page = {
     flexGrow: 1,
     padding: tokens.layout.gutter,
@@ -74,6 +77,7 @@ export function BlockedMembersScreen({
       style={{ backgroundColor: theme.colors.background }}
       contentContainerStyle={{ paddingVertical: theme.space['2'] }}
     >
+      <OfflineReason />
       <View accessibilityRole="list" style={{ backgroundColor: theme.colors.surface }}>
         {state.members.map((member, index) => (
           <Fragment key={member.id}>
@@ -101,6 +105,7 @@ export function BlockedMembersScreen({
                 label={t('profile.blocked.unblock')}
                 accessibilityLabel={t('profile.blocked.unblock.a11y', { name: member.fullName })}
                 loading={unblockingIds.includes(member.id)}
+                disabled={offline}
                 onPress={() => {
                   onUnblock(member.id);
                 }}

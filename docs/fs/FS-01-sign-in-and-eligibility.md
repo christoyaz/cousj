@@ -19,7 +19,9 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- The person has an account at the configured identity provider. The app reads which one from the public setting `auth.provider` (`keycloak` for the test login server, `azure` for Microsoft Entra).
+- The server's allow-lists accept the provider, the tenant id and the e-mail domain. These are database parameters (`app.auth_allowed_providers`, `app.auth_allowed_tids`, `app.auth_allowed_email_domains`), not `app_settings` keys.
+- Nothing about a real USJ Entra sign-in is verified: only the test login server is exercised by the repository's tests.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +29,24 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Tests cited below: `database/`, `hooks/` and `rpc/` are under `supabase/tests/`, `functions/` under `supabase/`; other `*/__tests__/` paths are under `apps/mobile/src/features/`.
+
+Main flow (screens M01 to M03; `apps/mobile/src/features/auth/sign-in.ts`):
+
+1. At start the boot gate reads `get_public_config()` and, with a session, `get_my_account_state()` (`apps/mobile/src/features/boot/`). (`boot/__tests__/BootProvider.test.tsx`)
+2. M02 opens the provider in the system browser (never a web view), with PKCE, scopes `openid profile email` and `prompt=select_account`. (`auth/__tests__/sign-in.test.ts`, `auth/__tests__/WelcomeRoute.test.tsx`)
+3. The callback is exchanged once for a session. The provider's own tokens are dropped from it. (`auth/__tests__/sign-in-flow.test.ts`, `auth/__tests__/sign-in.test.ts`)
+4. At the first sign-in the access-token hook creates the profile and the private identity link, with first and last name and a member role (stored for console totals, never shown). (`hooks/06-hook-custom-access-token.test.sql`)
+5. A member who has not finished first run goes to it (FS-02); otherwise to Home. (`boot/__tests__/boot-href.test.ts`)
+
+Alternative flows:
+
+- The browser is closed or cancelled: back to M02 (`auth.cancelled`). (`auth/__tests__/sign-in-flow.test.ts`)
+- A hook refuses the account: one generic refusal (`not_eligible`), with no reason. (`hooks/05-hook-before-user-created.test.sql`, `auth/__tests__/WelcomeScreen.test.tsx`)
+- Offline at start: the boot routes on the cached account state. (`boot/__tests__/BootProvider.test.tsx`)
+- The build is older than `app.min_version`, or `app.maintenance` is on: M10, update required or maintenance. (`boot/__tests__/boot-machine.test.ts`)
+- Suspended or banned member: M09 (restricted). (`boot/__tests__/boot-href.test.ts`)
+- Sign out ends live sharing, removes the realtime channels and the push token, then ends the session (`features/auth/sign-out-here.ts`). On the test login server Sign out then opens its logout page, where the person confirms; with no network, or if the page is left, the provider's session stays open (B47). (`auth/__tests__/sign-out-here.test.ts`, `auth/__tests__/sign-out.test.ts`, `auth/__tests__/sign-out-provider.test.ts`)
 
 <!-- /hand:flows -->
 
@@ -35,7 +54,21 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Source |
+| --- | --- |
+| Before an account is created: allowed provider, one identity, allowed tenant, a valid object id, account type 0, allowed e-mail domain, verified domain (`xms_edov`), identity not already linked | hook `private.hook_before_user_created` (`supabase/migrations/20261112090000_b09_identity_roles_hooks.sql`) (`hooks/05-hook-before-user-created.test.sql`) |
+| At every token: exactly one identity, same provider, tenant and object id as the link | `private.hook_custom_access_token` (same file) (`hooks/06-hook-custom-access-token.test.sql`) |
+| A session older than 30 days must sign in again (a constant in the hook) | same hook (`hooks/06-hook-custom-access-token.test.sql`) |
+| An account being deleted gets no token | same hook (`hooks/06-hook-custom-access-token.test.sql`) |
+| Access token lifetime 3600 s, refresh tokens rotate | `supabase/config.toml` (no test) |
+
+| `app_settings` key | Default | Use |
+| --- | --- | --- |
+| `auth.provider` | `keycloak` | which provider the app opens (`boot/__tests__/public-config.test.ts`) |
+| `app.min_version` | `0.0.0` for Android and iOS | forced update (`boot/__tests__/boot-machine.test.ts`) |
+| `app.maintenance` | `false` | maintenance page (`boot/__tests__/boot-machine.test.ts`) |
+
+The card lists `auth.max_session_age` and `auth.badge_groups`: neither key exists in the migrations. The 30-day limit is fixed in the hook, and the role comes from the provider's `roles` claim or the e-mail domain.
 
 <!-- /hand:rules -->
 
@@ -43,7 +76,17 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+```mermaid
+stateDiagram-v2
+  [*] --> SignedOut
+  SignedOut --> Onboarding: signed in, first run open
+  SignedOut --> Active: signed in, first run done
+  SignedOut --> SignedOut: refused or cancelled
+  Onboarding --> Active: first run done
+  Active --> Restricted: suspended or banned
+  Restricted --> Active: suspension over or lifted
+  Active --> SignedOut: sign out, session over 30 days
+```
 
 <!-- /hand:states -->
 
@@ -59,6 +102,13 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `not_eligible` | a hook refuses the account (HTTP 403) (`hooks/05-hook-before-user-created.test.sql`, `hooks/06-hook-custom-access-token.test.sql`) |
+| `reauth_required` | the session is older than 30 days (HTTP 401) (`hooks/06-hook-custom-access-token.test.sql`) |
+| `account_inactive` | the account is being deleted (`hooks/06-hook-custom-access-token.test.sql`) |
+| `auth.cancelled`, `network`, `unknown` | app-side outcomes of the browser flow and the code exchange (`auth/__tests__/sign-in-flow.test.ts`) |
+
+CoUSJ adds no sign-in rate limit of its own; the auth server's limits are in `supabase/config.toml`. Tests: `supabase/tests/hooks/`, `apps/mobile/src/features/auth/__tests__/`, `apps/mobile/src/features/boot/__tests__/`.
 
 <!-- /hand:errors -->

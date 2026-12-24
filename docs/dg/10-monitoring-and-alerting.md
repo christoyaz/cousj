@@ -1,8 +1,8 @@
 # 10 · Monitoring and alerting
 
-> Sources: design 01 §14 (observability), §13 (backups); `supabase/functions/ops-health/`, `tools/ci/uptime-probe.ts`, `.github/workflows/uptime-probe.yml`, `infra/scripts/smoke.sh`, `host-audit.sh`, `backup.sh`; the runbook `docs/runbooks/uptime-probe.md`. Written at: B52 (core draft), B100 (ADD-DOC-MAINT), B108 (final).
+> Sources: design 01 §14 (observability), §13 (backups); `supabase/functions/ops-health/`, `tools/ci/uptime-probe.ts`, `.github/workflows/uptime-probe.yml`, `infra/scripts/smoke.sh`, `host-audit.sh`, `backup.sh`; the runbook `docs/runbooks/uptime-probe.md`. Written at: B52 (core draft), B100 (ADD-DOC-MAINT), B108 (final). Updated Wed 23 Dec 2026 against `main`.
 
-**Draft status.** This chapter describes the monitoring as it exists for **staging**: the keyless health address, the health function `ops-health`, the smoke test that runs after each deploy, the watchdog probe on GitHub, and the logs. Three parts of the design are **not built yet** and are marked: the checks of `ops-health` that read the backups and the disk, the REST and Realtime monitors of the probe, and error tracking (the project runs none). No alert has been seen to arrive on a real inbox; each such line says UNVERIFIED. For a production host STI may use the same pieces, or its own monitoring, as long as the health addresses below are watched.
+**Draft status.** This chapter describes the monitoring as it exists for **staging**: the keyless health address, the health function `ops-health`, the smoke test that runs after each deploy, the watchdog probe on GitHub, and the logs. Parts of the design that are **not built yet** are marked: the routing check of `ops-health` (in the code, but `null` while the routing service is off), the REST and Realtime monitors of the probe, and error tracking (the project runs none). No alert has been seen to arrive on a real inbox; each such line says UNVERIFIED. For a production host STI may use the same pieces, or its own monitoring, as long as the health addresses below are watched.
 
 ## What is watched, and by what
 
@@ -13,7 +13,7 @@
 | `ops-health`           | The stack's inside: database, push queue lag, scheduled jobs                    | Partly (see "The `ops-health` function")                                    |
 | The watchdog probe     | The same checks, from outside, every two hours, and the certificates' end dates | Yes (GitHub Actions workflow `uptime-probe`)                                |
 | The host's own audit   | The host matches chapter 02 (ports, logs, files, users)                         | Yes (`host-audit.sh`; run by hand)                                          |
-| Backup freshness       | The nightly backup ran                                                          | By hand today (see chapter 09)                                              |
+| Backup freshness       | The nightly backup ran                                                          | Yes, through `ops-health` (red past 26 hours; see below)                    |
 | Error tracking         | Crashes of the app, the console and the functions                               | **No.** The project runs no error-tracking server (decision of 15 Dec 2026) |
 
 There is no error-tracking server, so a crash of the app is seen only when a tester reports it. If USJ wants one, it is a new component with its own cost and privacy review; design 01 §14.3 describes the one the first design chose (GlitchTip) and the scrubbing rules any such tool would need.
@@ -58,7 +58,7 @@ There is no error-tracking server, so a crash of the app is seen only when a tes
 
 The probe is the GitHub Actions workflow `uptime-probe` (`.github/workflows/uptime-probe.yml`, script `tools/ci/uptime-probe.ts`). It runs **from GitHub's runners**, a second provider, so it still reports when the whole host or its provider is down.
 
-**When.** Every two hours (`0 */2 * * *`, UTC), and on demand (Actions, uptime-probe, Run workflow). It is **skipped, and counts as a pass**, until the repository variable `STAGING_DEPLOY` is `on`; a skipped run sends nothing. A probe in the 24/7 form suits a host that is always up; for a host with up hours the cron line is changed in a pull request.
+**When.** Every two hours (`0 */2 * * *`, UTC), and on demand (Actions, uptime-probe, Run workflow). It is **skipped, and counts as a pass**, until the repository variable `STAGING_DEPLOY` is `on`, and it also runs only in the repository `christoyaz/cousj` on `main` (in a fork or another repository it is silently skipped, whatever the variable says); a skipped run sends nothing. A probe in the 24/7 form suits a host that is always up; for a host with up hours the cron line is changed in a pull request.
 
 **What it reads.** Always: `GET /healthz` on the API host and the identity provider's discovery document. Each host's certificate must have **at least 14 days** left. Optional monitors are named in the variable `STAGING_PROBES`: `console`, `tiles`, `www`, `ops-health` and `idle-margin`. A name that is not in that list (a typo included) fails the run on purpose, so a mistake cannot switch a monitor off. A monitor that fails is tried once more after 10 seconds. The `ops-health` monitor reads the function above; `idle-margin` is for hosts with the idle-memory rule, so it is **not** used on the staging VM.
 
@@ -82,12 +82,12 @@ Limits you should know:
 
 Logs hold **no personal data**: a user's id, an entity id, an event name, a status and a duration at most (design 01 §14.2). No name, e-mail, phone number, coordinate, message text, token, full address or query string. Design 01 §14.2 asks for a CI test that runs the end-to-end suite and fails if any log line has an e-mail, a token or a Lebanese coordinate. That test is **not built yet** (the nightly workflow lists `log-grep` among the additions of B21), so nothing proves the rule today.
 
-| Source                                              | As built (checked by content)                                                                                                                                                                     |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Containers                                          | Docker `json-file`, 10 MB × 5 files per container (about 14 days at staging volume); `host-audit.sh` fails if a container does not use `json-file` with 10 MB files (it does not count the files) |
-| Caddy                                               | An access log with addresses masked (`/16` for IPv4, `/32` for IPv6), no query string and no credentials; rolled at 10 MiB, kept 14 days (336 h)                                                  |
-| Edge Functions                                      | The design's shared log helper that accepts only allowed fields is **not in the code yet** (no such file under `supabase/functions/_shared`); `ops-health` itself logs no token and no error text |
-| The other services (database, REST, auth, Realtime) | The design sets their levels (design 01 §14.1: for example no statement parameters in database logs). UNVERIFIED in this chapter: the host settings are not re-read here                          |
+| Source                                              | As built (checked by content)                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Containers                                          | Docker `json-file`, 10 MB × 5 files per container (about 14 days at staging volume); `host-audit.sh` fails if a container does not use `json-file` with 10 MB files (it does not count the files)                                                                                                            |
+| Caddy                                               | An access log with addresses masked (`/16` for IPv4, `/32` for IPv6), no query string and no credentials; rolled at 10 MiB, kept 14 days (336 h)                                                                                                                                                             |
+| Edge Functions                                      | The design's shared log helper that accepts only allowed fields is **not in the code yet** (no such file under `supabase/functions/_shared`); `ops-health` itself logs no token and no error text                                                                                                            |
+| The other services (database, REST, auth, Realtime) | The design sets their levels (design 01 §14.1). For the database, the compose file sets `log_parameter_max_length` and `log_parameter_max_length_on_error` to 0, and the deployment's smoke test fails unless "Postgres logs no query parameters". The other services' levels are UNVERIFIED in this chapter |
 
 To read a service's log on the host: `docker compose … logs <service>` from the current release, or `journalctl -u cousj-backup` for the backup job (chapter 09). Logs rotate by size and age: copy what you need during an incident before it rotates (chapter 13). Supabase's own analytics stack is not run.
 
@@ -96,7 +96,7 @@ To read a service's log on the host: `docker compose … logs <service>` from th
 | When                            | What                                                                                                    | See                             |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | After every deploy              | The smoke test output is green (the deploy workflow shows it)                                           | Chapter 06a, 06b                |
-| Daily                           | Failed `uptime-probe` runs; the time in `/opt/cousj/backups/backup_ok` (until `ops-health` reads it)    | This chapter, chapter 09        |
+| Daily                           | Failed `uptime-probe` runs; the time in `/opt/cousj/backups/backup_ok` if `ops-health` is not probed    | This chapter, chapter 09        |
 | Weekly                          | `restic check` (the Sunday job does a 5 % sample); disk use of the host; a look at `ops-health` by hand | Chapter 09, chapter 15          |
 | Monthly                         | The restore drill; the certificates' dates; `host-audit.sh` after any change of the host                | Chapter 09, chapter 02          |
 | After a change of name or token | Redo the probe's settings (`STAGING_PUBLIC_DOMAIN`, `OPS_HEALTH_TOKEN`)                                 | `docs/runbooks/uptime-probe.md` |
@@ -113,7 +113,7 @@ Read `ops-health` by hand with the token typed from the password manager. Keep t
 
 ## Degradation (what members see)
 
-Design 01 §14.6 lists the intended behaviour. The cases that matter for an operator: when push is down, notifications still appear in the app's inbox and pushes retry; when the routing service is down, distances are labelled "estimated" and publishing still works; when sign-in is down, existing sessions keep working and sign-in shows a plain message; a missed backup shows nothing to members. What alerts today: sign-in down always does (the probe always reads the identity provider's discovery document); push stuck does when `ops-health` is in `STAGING_PROBES` (outbox lag); a routing outage and a missed backup have **no alert yet**, because `ops-health` does not check them.
+Design 01 §14.6 lists the intended behaviour. The cases that matter for an operator: when push is down, notifications still appear in the app's inbox and pushes retry; when the routing service is down, distances are labelled "estimated" and publishing still works; when sign-in is down, existing sessions keep working and sign-in shows a plain message; a missed backup shows nothing to members. What alerts today: sign-in down always does (the probe always reads the identity provider's discovery document); push stuck, a stale job, a missed backup (older than 26 hours) and a disk above 80 % do when `ops-health` is in `STAGING_PROBES`; a routing outage has **no alert yet**, because no routing service is deployed to check.
 
 ## Rollback
 

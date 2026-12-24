@@ -2,7 +2,7 @@
 
 > Sources: design 01 §5.2.5 (`pnpm dev:down`); the root `package.json` scripts `dev:down`, `db:reset` and `setup:tools`; `supabase stop --help` (CLI 3.4.0); `infra/compose/docker-compose.dev.yml`; `tools/ci/fetch-tool.ts` (`sharedToolDir`, `toolsBinDir`); `tools/e2e-console.ts`; `.gitignore`; chapters 02 to 04, 07 and 09, on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete).
 
-**Draft status.** Written from the scripts and the CLI's help text. The commands below were **not run** for this chapter, and the sizes of what they free were not measured (UNVERIFIED). Everything here is local to your machine: the local run needs no account, creates nothing at an outside service and sends nothing anywhere (chapter 03), so cleaning up never involves anyone else.
+**Draft status.** Written from the scripts and the CLI's help text; `pnpm dev:down`, `supabase stop --no-backup`, `docker system df` and one `docker rmi` were run on a Linux cloud machine on Wed 23 Dec 2026 ([the Linux transcript](transcript-linux-cloud-2026-12-23.md)). Everything here is local to your machine: the local run needs no account and creates nothing at an outside service. The one thing it sends by default is the Supabase CLI's usage report, which chapter 02 (section 2.2) turns off.
 
 **Take care on a shared machine.** Docker, the Playwright browsers and the tool folders are shared with your other projects. Remove only what the lists below name, and look before you delete: `docker system prune` and similar commands remove other projects' leftovers too.
 
@@ -12,7 +12,7 @@
 pnpm dev:down
 ```
 
-It stops the sidecar compose project (Keycloak and the placeholder routing container), then the Supabase stack (`docker compose … down` and `supabase stop`). This frees the memory (about 4 GB, chapter 01) and the ports of chapter 09, section 9.2. It **keeps the database**: the Supabase CLI keeps its data volumes after a plain stop, so `pnpm dev:up` brings back the same schema and the same rows (chapter 04, section 4.5). Keycloak keeps nothing: its data lives in memory and the realm is imported again at each start.
+It stops the sidecar compose project (Keycloak, and the routing server if you started it), then the Supabase stack (`docker compose … down` and `supabase stop`). This frees the memory (about 4 GB, chapter 01) and the ports of chapter 09, section 9.2. It **keeps the database**: the Supabase CLI keeps its data volumes after a plain stop, so `pnpm dev:up` brings back the same schema and the same rows (chapter 04, section 4.5). Keycloak keeps nothing: its data lives in memory and the realm is imported again at each start.
 
 Also stop what you started in other terminals, each by its own window: the console's dev server (`pnpm console:dev`) and Metro (`pnpm mobile:dev`) end with Ctrl+C. Stop only your own processes. `pnpm e2e:console` removes its Caddy container itself when the tests end; if it was killed half-way, `docker rm --force cousj-console-e2e` removes the leftover.
 
@@ -34,11 +34,11 @@ pnpm dev:down
 pnpm exec supabase stop --no-backup
 ```
 
-Only the volumes of this project (project id `cousj`) go. UNVERIFIED: that the second command still removes the volumes once the first has stopped the stack; if `docker volume ls` still lists volumes whose names end in `_cousj`, run `pnpm dev:up` and then `pnpm exec supabase stop --no-backup` instead. Nothing is recoverable afterwards: the data was the fictitious demo data and whatever you added by hand.
+Only the volumes of this project (project id `cousj`) go. The second command removes the volumes although the first has already stopped the stack (seen in the run of Wed 23 Dec 2026); `docker volume ls` then lists none ending in `_cousj`. Nothing is recoverable afterwards: the data was the fictitious demo data and whatever you added by hand.
 
 ## 10.3 Docker images
 
-The first start pulled the images of the Supabase stack, Keycloak (pinned by digest in `infra/compose/images.lock`) and a small `busybox` placeholder. They stay on disk after a stop, which makes the next start fast. To see what holds the space:
+The first start pulled the images of the Supabase stack, Keycloak (pinned by digest in `infra/compose/images.lock`) and, if you ran `pnpm dev:routing`, the OSRM image. They stay on disk after a stop, which makes the next start fast. To see what holds the space:
 
 ```text
 docker images

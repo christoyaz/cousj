@@ -6,7 +6,8 @@
 # - every published port binds 127.0.0.1, except Caddy's 80 and 443 (Docker-published ports bypass ufw);
 # - every image is pinned by digest and listed in images.lock; a built image's FROM lines are pinned too;
 # - every service has a profile: core services `core`, then pooler, studio, edge and idp-dev. The routing
-#   (OSRM, B15), backup (B17), mockwallet (X6) and waf (B50a) services arrive with their steps.
+#   (OSRM, B15, off until the graph is on the host), backup (B17), mockwallet (X6) and waf (B50a) services
+#   arrive with their steps.
 # - state lives under COUSJ_DATA_DIR (01 §5.4.2: /opt/cousj/data), never in the release checkout.
 
 # 01 §5.4.3: json-file, 10 MB x 5 files per container (about 14 days at staging volume).
@@ -102,6 +103,14 @@ services:
   rest:
     image: postgrest/postgrest:v14.18@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf
     profiles: [core]
+    environment:
+      # PostgREST closes a pooled database connection after 30 s idle (its default), and a new connection compiles the
+      # search RPC and loads its catalogs again: on the local stack 20 searches at once after 45 s idle took 187 to
+      # 265 ms each against 20 to 50 ms with the connections kept. 1800 s is the most that helps: PostgREST retires every
+      # connection after db-pool-max-lifetime, 1800 s, whatever the idle time. No call, no member, nothing written; the
+      # cost is at most the pool's 10 idle backends. deploy.sh restarts `rest` after the database, since a release's
+      # own db folder recreates `db` and the kept connections would be dead. Delete the line to go back to 30 s.
+      PGRST_DB_POOL_MAX_IDLETIME: '1800'
     # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
     # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
     # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,
@@ -204,6 +213,8 @@ services:
       EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
       EXPO_PUSH_URL: ${EXPO_PUSH_URL:-}
       INTERNAL_FUNCTIONS_SECRET: ${INTERNAL_FUNCTIONS_SECRET:?}
+      # http://osrm:5000 when the routing profile runs; empty means straight-line estimates (04 §3.7).
+      OSRM_URL: ${OSRM_URL:-}
     # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
     # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
     # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,
@@ -364,4 +375,35 @@ services:
       timeout: 5s
       retries: 30
       start_period: 60s
+    logging: *logging
+
+  osrm:
+    # The routing engine (B15; 01 §9.1, ADR 0024): Lebanon's car graph, built off the host (tools/osrm/build.ts).
+    # On the Docker network only, with no published port: every OSRM URL carries coordinates (04 PV-2), so it logs
+    # warnings only. Its profile stays off until the graph is in $COUSJ_DATA_DIR/osrm/current.
+    image: ghcr.io/project-osrm/osrm-backend:v26.9.0-debian@sha256:8a1b1bc938412f15f9b5b32d794c4ec6bf4a85dfbbabfa0a014b70b187edb53b
+    profiles: [routing]
+    restart: unless-stopped
+    # The host has no swap: routing never takes more than its budget (design 04 §3.1).
+    mem_limit: 1536m
+    command:
+      - osrm-routed
+      - --algorithm
+      - mld
+      - --max-table-size
+      - '100'
+      - --max-viaroute-size
+      - '10'
+      - --verbosity
+      - WARNING
+      - /data/current/lebanon.osrm
+    volumes:
+      - ${COUSJ_DATA_DIR:?}/osrm:/data:ro,z
+    healthcheck:
+      # A TCP connect: the server listens only once the graph is loaded.
+      test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/5000']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
     logging: *logging

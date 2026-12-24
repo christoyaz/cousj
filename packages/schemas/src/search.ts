@@ -48,6 +48,18 @@ export interface SearchPointStop {
 
 export type SearchStop = SearchEndStop | SearchAreaStop | SearchPointStop;
 
+/**
+ * The weekdays (ISO, 1 = Monday) of the series a trip belongs to, as search_trips, get_trip's passenger page and
+ * its requester page send them since B29 (`series_weekdays`, S0-58): sorted, never empty, null for a one-off trip.
+ * Optional on the wire so a server that does not send it yet still reads (null).
+ */
+export const seriesWeekdays = z
+  .array(z.number().int().min(1).max(7))
+  .min(1)
+  .max(7)
+  .nullable()
+  .optional();
+
 /** One ranked row of search_trips. Times stay ISO 8601 strings with their offset. */
 export interface SearchTrip {
   tripId: string;
@@ -59,6 +71,8 @@ export interface SearchTrip {
   latestArrivalAt: string | null;
   seatsLeft: number;
   homeLabel: string;
+  /** The weekdays of this trip's own repeating series, for the person card; null for a one-off trip. */
+  seriesWeekdays: readonly number[] | null;
   /**
    * The route as encoded polylines, precision 5, in the trip's order: one part, the whole line (`route`, as
    * get_trip), or, once B33 part 2d cuts each rider's stop circle out (`route_parts`), one per piece. Each part
@@ -72,6 +86,14 @@ export interface SearchTrip {
   routeFraction: number;
   /** To the campus, the estimated pickup (04 §2.5); null from it, or when the trip has no route duration. */
   estPickupEtaAt: string | null;
+  /**
+   * The server's refined detour (04 §2.5, B30 part 2), only on a row the search-trips function refined: whole
+   * `match.detour_bucket_s` seconds, its minutes and whether the stop would put the trip past its promise. Never an
+   * exact figure: those would place another rider's stop (08 V-9). A passenger's card shows no detour (S0-58).
+   */
+  detourS?: number;
+  detourMinDisplay?: number;
+  breaksPromise?: boolean;
   stops: readonly SearchStop[];
 }
 
@@ -151,6 +173,7 @@ const row = z
     latest_arrival_at: timestamp.nullable(),
     seats_left: z.int().positive(),
     home_label: text,
+    series_weekdays: seriesWeekdays,
     route: text.optional(),
     route_parts: z.array(text).min(1).optional(),
     driver: z.object({ first_name: text, last_name: text, verified: z.boolean() }),
@@ -158,8 +181,17 @@ const row = z
     time_delta_s: z.int(),
     route_fraction: z.number().min(0).max(1),
     est_pickup_eta_at: timestamp.nullable(),
+    detour_s: z.int().min(0).optional(),
+    detour_min_display: z.int().min(0).optional(),
+    breaks_promise: z.boolean().optional(),
     stops: z.array(z.unknown()).min(2),
   })
+  // The three refined fields come together or not at all.
+  .refine(
+    (r) =>
+      (r.detour_s === undefined) === (r.detour_min_display === undefined) &&
+      (r.detour_s === undefined) === (r.breaks_promise === undefined),
+  )
   // To a campus the trip has its promise; from it, neither the promise nor a pickup estimate (03 §4.4).
   // Exactly one form of the route (B33 part 2d moves `route` to `route_parts`).
   .refine((r) => (r.route === undefined) !== (r.route_parts === undefined))
@@ -192,6 +224,7 @@ export function parseSearchTrips(answer: unknown): readonly SearchTrip[] | null 
       latestArrivalAt: r.latest_arrival_at,
       seatsLeft: r.seats_left,
       homeLabel: r.home_label,
+      seriesWeekdays: r.series_weekdays ?? null,
       routeParts: r.route_parts ?? [r.route as string],
       driver: {
         firstName: r.driver.first_name,
@@ -202,10 +235,35 @@ export function parseSearchTrips(answer: unknown): readonly SearchTrip[] | null 
       timeDeltaS: r.time_delta_s,
       routeFraction: r.route_fraction,
       estPickupEtaAt: r.est_pickup_eta_at,
+      ...(r.detour_s === undefined
+        ? {}
+        : {
+            detourS: r.detour_s,
+            detourMinDisplay: r.detour_min_display as number,
+            breaksPromise: r.breaks_promise as boolean,
+          }),
       stops: stops as SearchStop[],
     });
   }
   return trips;
+}
+
+const answer = z.strictObject({
+  mode: z.enum(['refined', 'estimates_only']),
+  results: z.unknown(),
+});
+
+/**
+ * The search-trips function's answer (04 §2.5): `refined`, or `estimates_only` when OSRM or the refine failed (then
+ * the rows are search_trips' own, in its own order). Malformed is null.
+ */
+export function parseSearchAnswer(
+  value: unknown,
+): { mode: 'refined' | 'estimates_only'; trips: readonly SearchTrip[] } | null {
+  const parsed = answer.safeParse(value);
+  if (!parsed.success) return null;
+  const trips = parseSearchTrips(parsed.data.results);
+  return trips === null ? null : { mode: parsed.data.mode, trips };
 }
 
 const recent = z

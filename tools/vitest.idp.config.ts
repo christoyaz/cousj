@@ -7,9 +7,12 @@ const ci = process.env['GITHUB_ACTIONS'] === 'true';
 
 export default defineConfig({
   test: {
+    setupFiles: ['./vitest.git-env.setup.ts'],
     include: ['keycloak/**/*.int.test.ts'],
     // B09: the local allow-lists the auth hooks read (tools/keycloak/auth-gucs.ts).
     globalSetup: ['vitest.idp.setup.ts'],
+    // The files share the personas and the one database (the B8 case removes karim.haddad's account).
+    fileParallelism: false,
     reporters: ci ? ['default', 'github-actions'] : ['default'],
     testTimeout: 30_000,
   },

@@ -73,6 +73,7 @@ const trip = (id: string, name: [string, string], eta: string | null): SearchTri
   latestArrivalAt: '2026-12-16T05:55:00+00:00',
   seatsLeft: 2,
   homeLabel: 'Jounieh',
+  seriesWeekdays: null,
   routeParts: ['wyzmEssnyE_@?'],
   driver: { firstName: name[0], lastName: name[1], verified: false },
   estDetourS: 60,
@@ -258,4 +259,13 @@ describe('ResultsRoute (M23 wired)', () => {
       await screen.findByText('You have posted too many requests today. Try again tomorrow.'),
     ).toBeOnTheScreen();
   });
+});
+
+it('closes Post my request from its Close button', async () => {
+  startSearch(SEARCH);
+  mockQuery = { status: 'ready', trips: [FIRST] };
+  await renderWithI18n(<ResultsRoute />);
+  await fireEvent.press(screen.getByTestId('results.action-primary'));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
+  expect(screen.queryByTestId('find.post.submit')).toBeNull();
 });
