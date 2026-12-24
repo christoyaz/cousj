@@ -8,7 +8,10 @@ export interface ClaimedToken {
   token: string;
 }
 
-/** One row of svc.outbox_claim (B13a): never the inbox ctx, only the generic key and the ids. */
+/**
+ * One row of svc.outbox_claim (B13a): never the inbox ctx, only the generic key and the ids. B34 adds the trip's
+ * departure instant and the recipient's side of it, for an event about a trip (null for any other).
+ */
 export interface ClaimedRow {
   id: number;
   attempt: number;
@@ -18,6 +21,8 @@ export interface ClaimedRow {
   priority: string;
   collapse_key: string | null;
   deep_link: string | null;
+  trip_at?: string | null;
+  role?: 'driver' | 'passenger' | null;
   tokens: ClaimedToken[];
 }
 

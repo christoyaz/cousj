@@ -67,7 +67,7 @@ If a `--live` restore fails, its message says which state it left: the database 
 
 ### After a restore
 
-Re-run the account deletions newer than the backup: list the `account.deleted` entries in `audit_log` newer than the snapshot and delete those accounts again. The data export and a nightly retention job of B43 are built, the account-deletion routine is not, so until it exists and the restore script calls it there is nothing to replay and this is a known gap.
+Re-run the account deletions newer than the backup. The restored `audit_log` is the backup's own, so take the `account.deleted` entries newer than the snapshot from the copy saved in `backups/pre-restore/<time>.dump`, if it can be read, and STI's records of deletion requests. No restore script or administrator tool deletes those accounts again: the ten-minute job completes only members whose request is in the restored data (at least 7 days old), so the others must make the request again (no app screen offers it yet). This is a known gap.
 
 ## Verification
 
