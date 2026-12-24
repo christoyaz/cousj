@@ -11,6 +11,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { errorText, type AppError } from '../../../lib/errors';
 import { searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
@@ -38,7 +39,11 @@ const FIT_MS = 30 * 60 * 1000;
 export function ResultsRoute() {
   const { saved } = useLocalSearchParams<{ saved?: string }>();
   if (typeof saved === 'string') {
-    return <SavedResults id={saved}>{(search) => <Results search={search} />}</SavedResults>;
+    return (
+      <SavedResults key={saved} id={saved}>
+        {(search) => <Results search={search} />}
+      </SavedResults>
+    );
   }
   return <AskedResults />;
 }
@@ -188,7 +193,7 @@ function Results({ search }: { search: FindSearch }) {
         <AppSnackbar
           key={alerted.n}
           visible={alerted.outcome !== null}
-          message={alerted.outcome === null ? '' : t(ALERT_TEXT[alerted.outcome])}
+          message={alerted.outcome === null ? '' : alertText(t, alerted.outcome, search)}
           onDismiss={() => setAlerted((last) => ({ n: last.n, outcome: null }))}
           testID="find.alert.outcome"
         />
@@ -197,11 +202,15 @@ function Results({ search }: { search: FindSearch }) {
   );
 }
 
-const ALERT_TEXT = {
-  saved: tk('find.alert.saved'),
-  limit: tk('find.alert.limit'),
-  failed: tk('find.alert.failed'),
-} as const;
+/** How "Alert me" ended; saved, it says which rides it will tell about (narrower than the page to a campus). */
+function alertText(t: TFunction, outcome: AlertOutcome, search: FindSearch): string {
+  if (outcome === 'limit') return t(tk('find.alert.limit'));
+  if (outcome === 'failed') return t(tk('find.alert.failed'));
+  const { direction, windowStart, windowEnd } = rideFromSearch(search);
+  return direction === 'to_campus'
+    ? t(tk('find.alert.saved.to'), { time: windowEnd })
+    : t(tk('find.alert.saved.from'), { from: windowStart, to: windowEnd });
+}
 
 /** M24's refusal as words: the two pin caps (03 §3.3) have their own texts, not "too many actions in a minute". The
  * open-pin cap names its setting in `limit`; the daily cap comes from private.rl_hit, whose `limit` is the number

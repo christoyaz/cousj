@@ -32,17 +32,27 @@ export function rideFromSearch({ query, place }: FindSearch): SaveSearchInput {
   };
 }
 
-/** The search a saved ride opens with: its next day whose searched time is still ahead. */
+/**
+ * The search a saved ride opens with: its next day with some of the window still ahead, at the time it was saved by
+ * (the arrival to a campus, the middle from one), or the next minute once that has passed today.
+ */
 export function searchFromRide(ride: SavedSearch, campus: Campus, now: Date): FindSearch | null {
   const middle = Math.floor((minutes(ride.windowStart) + minutes(ride.windowEnd)) / 2);
   const asked = ride.direction === 'to_campus' ? minutes(ride.windowEnd) : middle;
-  const localTime = clock(within(asked, FIRST_MIN, LAST_MIN));
+  const searched = clock(within(asked, FIRST_MIN, LAST_MIN));
+  const end = clock(within(minutes(ride.windowEnd), FIRST_MIN, LAST_MIN));
+  const ahead = (day: string, time: string) => beirutInstant(day, time).getTime() >= now.getTime();
   const localDate = publishDays(now, 7).find(
-    (day) =>
-      (ride.weekdays & (1 << (isoWeekday(day) - 1))) !== 0 &&
-      beirutInstant(day, localTime).getTime() >= now.getTime(),
+    (day) => (ride.weekdays & (1 << (isoWeekday(day) - 1))) !== 0 && ahead(day, end),
   );
   if (localDate === undefined) return null;
+  let localTime = searched;
+  if (!ahead(localDate, localTime)) {
+    // Only today can be here: the next whole minute, which is no later than the window's end.
+    let minute = minutes(localTime) + 1;
+    while (!ahead(localDate, clock(minute))) minute += 1;
+    localTime = clock(minute);
+  }
   return {
     query: {
       direction: ride.direction,

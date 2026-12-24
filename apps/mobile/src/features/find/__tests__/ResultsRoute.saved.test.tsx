@@ -1,10 +1,24 @@
 // M23 and saved rides (B91; 05 M23): "Alert me about new matches" shows only when the saved rides answer (the
 // feature is on), saves the shown search, and says how it went; and a saved ride's alert (/find/results?saved=)
 // opens that ride's search. The calls are replaced here; fictitious places only.
-import type { Campus, RpcResult, SavedSearch, SaveSearchInput } from '@cousj/api-client';
+import type {
+  Campus,
+  RpcResult,
+  SavedSearch,
+  SaveSearchInput,
+  SearchTrip,
+} from '@cousj/api-client';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useState } from 'react';
 import { renderWithI18n } from '../../../test/render';
-import { currentSearch, forgetFind, startSearch, type FindSearch } from '../session';
+import {
+  currentSearch,
+  forgetFind,
+  prospectTrip,
+  rememberResults,
+  startSearch,
+  type FindSearch,
+} from '../session';
 import { ResultsRoute } from '../screens/ResultsRoute';
 
 jest.mock('../../../lib/supabase', () => ({
@@ -29,8 +43,12 @@ jest.mock('../../../map', () => ({
   ...jest.requireActual<object>('../../../map'),
   TripRouteMap: () => null,
 }));
+const mockAsked: { localTime: string; campusId: string; pin: unknown }[] = [];
 jest.mock('../search-queries', () => ({
-  useSearchTrips: () => ({ query: { status: 'ready', trips: [] }, retry: jest.fn() }),
+  useSearchTrips: (query: { localTime: string; campusId: string; pin: unknown }) => {
+    mockAsked.push(query);
+    return { query: { status: 'ready', trips: [] }, retry: jest.fn() };
+  },
 }));
 
 const mockList = jest.fn<Promise<RpcResult<SavedSearch[]>>, [unknown, AbortSignal]>();
@@ -80,6 +98,7 @@ async function open() {
 beforeEach(() => {
   jest.clearAllMocks();
   forgetFind();
+  mockAsked.length = 0;
   mockParams = {};
   mockRedirect = null;
   mockList.mockResolvedValue(ok([]));
@@ -102,7 +121,20 @@ describe('ResultsRoute, "Alert me about new matches" (M23)', () => {
       windowStart: '07:25',
       windowEnd: '07:55',
     });
-    expect(screen.getByText("Saved. We'll tell you when a ride matches.")).toBeOnTheScreen();
+    expect(
+      screen.getByText("Saved. We'll tell you about rides arriving by 07:55."),
+    ).toBeOnTheScreen();
+  });
+
+  it('from a campus, says the times it will watch', async () => {
+    startSearch({ ...SEARCH, query: { ...SEARCH.query, direction: 'from_campus' } });
+    mockSave.mockResolvedValue(ok(RIDE));
+    await open();
+    await fireEvent.press(screen.getByRole('button', ALERT));
+    await act(async () => {});
+    expect(
+      screen.getByText("Saved. We'll tell you about rides leaving between 07:25 and 08:25."),
+    ).toBeOnTheScreen();
   });
 
   it('at five saved rides, says to delete one', async () => {
@@ -159,6 +191,45 @@ describe("ResultsRoute, a saved ride's alert (?saved=)", () => {
     });
     expect(currentSearch()?.place.label).toBe('Gemmayzeh');
     expect(mockRedirect).toBeNull();
+    expect(mockAsked.at(-1)).toMatchObject({ campusId: 'c1', pin: RIDE.pin, localTime: '07:55' });
+  });
+
+  it('keeps the rows of a results page already open under it', async () => {
+    startSearch(SEARCH);
+    const first = currentSearch();
+    if (first === null) throw new Error('no search');
+    rememberResults(first, [{ tripId: 'T-UNDER' } as unknown as SearchTrip]);
+    mockParams = { saved: 's1' };
+    mockList.mockResolvedValue(ok([RIDE]));
+    await open();
+    expect(prospectTrip('T-UNDER')?.place.label).toBe('Zouk Mosbeh, main road');
+  });
+
+  it('a second alert on the same page shows its own ride', async () => {
+    mockList.mockResolvedValue(
+      ok([RIDE, { ...RIDE, id: 's2', pointLabel: 'Jal el Dib', pin: { lat: 33.91, lng: 35.58 } }]),
+    );
+    mockParams = { saved: 's1' };
+    let again = () => {};
+    function Page() {
+      const [, setTick] = useState(0);
+      again = () => setTick((tick) => tick + 1);
+      return <ResultsRoute />;
+    }
+    await renderWithI18n(<Page />);
+    await act(async () => {});
+    mockParams = { saved: 's2' };
+    await act(() => Promise.resolve(again()));
+    await act(async () => {});
+    expect(currentSearch()?.place.label).toBe('Jal el Dib');
+  });
+
+  it('goes to Where to when the campus has closed', async () => {
+    mockParams = { saved: 's1' };
+    mockList.mockResolvedValue(ok([RIDE]));
+    mockCampuses.mockResolvedValue(ok([]));
+    await open();
+    expect(mockRedirect).toBe('/find');
   });
 
   it.each([

@@ -39,11 +39,22 @@ function forgetOnAccountChange(): void {
   });
 }
 
+/** Searches opened by a saved ride's alert: their rows join the ones kept, so a page open under keeps its own. */
+const beside = new WeakSet<FindSearch>();
+
 /** M22's Search: this search replaces the last one, and the last one's rows. */
 export function startSearch(search: FindSearch): void {
   forgetOnAccountChange();
   current = { ...search, place: { ...search.place } };
   shown.clear();
+}
+
+/** A saved ride's alert: it may open over a results or trip page still showing, whose rows stay. */
+export function startSavedSearch(search: FindSearch): void {
+  forgetOnAccountChange();
+  // The object itself, not a copy: rememberResults takes the rows of the search the page holds.
+  current = search;
+  beside.add(search);
 }
 
 export function currentSearch(): FindSearch | null {
@@ -53,7 +64,7 @@ export function currentSearch(): FindSearch | null {
 /** M23's rows for `search`, kept by trip id until the next search. */
 export function rememberResults(search: FindSearch, trips: readonly SearchTrip[]): void {
   if (search !== current) return;
-  shown.clear();
+  if (!beside.has(search)) shown.clear();
   for (const trip of trips) {
     shown.set(trip.tripId.toLowerCase(), { trip, campus: search.campus, place: search.place });
   }

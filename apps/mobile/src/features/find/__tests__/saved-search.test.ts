@@ -95,6 +95,22 @@ describe('searchFromRide', () => {
     );
   });
 
+  it('takes today while the window is still open, at the next minute once its middle has passed', () => {
+    const from = {
+      ...ride,
+      direction: 'from_campus' as const,
+      weekdays: 1,
+      windowStart: '17:00',
+      windowEnd: '18:00',
+    };
+    // Monday 17:35:20 in Beirut.
+    const found = searchFromRide(from, campus, new Date('2026-12-21T15:35:20Z'));
+    expect(found?.query).toMatchObject({ localDate: '2026-12-21', localTime: '17:36' });
+    // 18:00:30, the window is over: next week, at its middle.
+    const late = searchFromRide(from, campus, new Date('2026-12-21T16:00:30Z'));
+    expect(late?.query).toMatchObject({ localDate: '2026-12-28', localTime: '17:30' });
+  });
+
   it('keeps the searched time inside the hours a search takes', () => {
     const early = { ...ride, windowStart: '03:00', windowEnd: '04:00' };
     const late = { ...ride, windowStart: '23:00', windowEnd: '23:59' };
