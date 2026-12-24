@@ -63,7 +63,7 @@ Partial coverage only, not a substitute for running the catalogue.
 
 | Cases                                     | Covered by                                                                                        |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| PT-AUTHZ, PT-BOLA, PT-BFLA                | the RLS and RPC matrix tests                                                                      |
+| PT-AUTHZ                                  | the RLS and RPC matrix tests                                                                      |
 | PT-AUTH, SESS, BOLA, BOPLA, BFLA, RT, VIS | per case, with what stays partial or not built: `security/pt-coverage.yaml`                       |
 | PT-WAF-02, 03, 06; PT-LOG-01 (part)       | `tools/waf/lane.int.test.ts`, on a developer machine, not in CI                                   |
 | PT-LIVE (05 and 06 partial)               | database and Realtime tests, `native-guard`, the location lint rule (`packages/config/eslint.js`) |
@@ -71,7 +71,6 @@ Partial coverage only, not a substitute for running the catalogue.
 | PT-CONF                                   | database configuration check, Splinter                                                            |
 | PT-SC (part)                              | dependency audit and secret scan in CI; SBOM by hand (chapter 14)                                 |
 | PT-EDGE-01 (configuration only)           | `tools/checks/caddyfile.test.ts`; not run against a server                                        |
-| PT-WAF-02, 03, 06; PT-LOG-01 (part)       | `tools/waf/lane.int.test.ts`, on a developer machine, not in CI                                   |
 
 Not covered: PT-LOG-01 over the whole stack, PT-MOB, PT-NET, the other PT-WAF cases, the cases the register marks partial, not local or not built, PT-DL on a device.
 
