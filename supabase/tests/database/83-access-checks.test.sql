@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(14);
+select plan(23);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -118,6 +118,17 @@ $$;
 -- Each case is arranged, read into psql variables and rolled back; the assertions follow (pgTAP's own rows would
 -- roll back with the savepoint).
 
+create function pg_temp.all_rows() returns int
+language sql as $$
+  select (pg_temp.run_as('U-DRV', 'select to_jsonb(count(*)) from public.trip_stops '
+    || 'where trip_id = ''a2800000-0000-4000-8000-000000000001'''))::text::int
+$$;
+create function pg_temp.ends_read() returns int
+language sql as $$
+  select count(*)::int from jsonb_array_elements(pg_temp.trip() -> 'stops') as e
+  where e ->> 'kind' in ('origin', 'destination')
+$$;
+
 -- A running trip: the passenger is aboard when a block appears.
 savepoint s;
 set local session_replication_role = replica;
@@ -127,11 +138,29 @@ set local session_replication_role = origin;
 insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV'));
 select pg_temp.table_reads() as run_table, pg_temp.trip_reads() as run_trip,
   (pg_temp.trip() ->> 'route' is not null) as run_route \gset
+update public.trips set route_status = 'stale' where id = 'a2800000-0000-4000-8000-000000000001';
+select (pg_temp.trip() ->> 'route' is not null) as run_stale_route \gset
+rollback to savepoint s;
+
+-- A boarding trip with the passenger aboard keeps the stop too.
+set local session_replication_role = replica;
+update public.bookings set status = 'boarded', boarded_at = now() where id = 'a3300000-0000-4000-8000-000000000001';
+update public.trips set status = 'boarding', boarding_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV'));
+select pg_temp.table_reads() as boarding_table \gset
 rollback to savepoint s;
 
 -- A future seat, ended by the block itself.
 select pg_temp.run_as('U-ACC', format('select public.block_user(%L)', pg_temp.uid('U-DRV'))) \g /dev/null
-select pg_temp.table_reads() as fut_table, (pg_temp.trip() ->> 'route' is null) as fut_no_route \gset
+select pg_temp.table_reads() as fut_table, (pg_temp.trip() ->> 'route' is null) as fut_no_route,
+  pg_temp.all_rows() as fut_rows, pg_temp.ends_read() as fut_ends \gset
+-- Once the route is recomputed, the line and the other stops come back; the removed pickup does not.
+set local session_replication_role = replica;
+update public.trips set route_status = 'ready' where id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+select (pg_temp.trip() ->> 'route' is not null) as ready_route, pg_temp.table_reads() as ready_table,
+  (pg_temp.all_rows() > 0) as ready_rows \gset
 rollback to savepoint s;
 
 -- A ride already taken, then the block.
@@ -143,7 +172,16 @@ set local session_replication_role = origin;
 select pg_temp.table_reads() as before_table \gset
 insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV'));
 select pg_temp.table_reads() as past_table, pg_temp.trip_reads() as past_trip,
-  (pg_temp.trip() ->> 'route' is null) as past_no_route \gset
+  (pg_temp.trip() ->> 'route' is null) as past_no_route, pg_temp.all_rows() as past_rows,
+  pg_temp.ends_read() as past_ends \gset
+rollback to savepoint s;
+-- An arrived trip is past driving too.
+set local session_replication_role = replica;
+update public.bookings set status = 'completed', completed_at = now() where id = 'a3300000-0000-4000-8000-000000000001';
+update public.trips set status = 'arrived', arrived_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV'));
+select pg_temp.table_reads() as arrived_table \gset
 rollback to savepoint s;
 
 -- 06 R-11 on contests. MOD is no party in any case below.
@@ -159,6 +197,12 @@ select pg_temp.arrange('passenger_no_show', 'no_show', array['passenger']) as d 
 select coalesce(pg_temp.resolve('MOD', :'d', 'void', 'completed', pg_temp.m('passenger', 'void')) ->> 'message', 'done')
   as staff_driver \gset
 select status::text as staff_driver_state from public.disputes where id = :'d' \gset
+rollback to savepoint s;
+-- Conflicting reports have no opener and no other side: the seat's passenger still counts.
+insert into public.user_roles (user_id, role, reason) values (pg_temp.uid('U-ACC'), 'moderator', 'test');
+select pg_temp.arrange('conflicting_no_show', 'no_show', array['passenger']) as d \gset
+select coalesce(pg_temp.resolve('MOD', :'d', 'void', 'completed', pg_temp.m('passenger', 'void')) ->> 'message', 'done')
+  as conflicting \gset
 rollback to savepoint s;
 -- The trip-level late-arrival contest, where the staff member is the driver.
 insert into public.user_roles (user_id, role, reason) values (pg_temp.uid('U-DRV'), 'moderator', 'test');
@@ -187,5 +231,15 @@ select is(:'staff_driver'::text, 'forbidden', 'nor one whose other side is a sta
 select is(:'staff_driver_state'::text, 'open', 'which stays open');
 select is(:'late_driver'::text, 'forbidden', 'nor a late-arrival contest of a staff driver');
 
+select ok(:'run_stale_route'::boolean, 'running trip: a stale route is still given');
+select is(:'boarding_table'::int, 1, 'boarding trip: a live stop stays');
+select is(:'fut_rows'::int, 0, 'no stop row, so no leg measured from the removed pickup, while the route is stale');
+select is(:'fut_ends'::int, 2, 'get_trip still lists both ends');
+select ok(:'ready_route'::boolean and :'ready_rows'::boolean and :'ready_table'::int = 0,
+  'recomputed: the line and the other stops come back, the removed pickup does not');
+select is(:'past_rows'::int, 0, 'past ride: no leg measured from the blocker''s pickup');
+select is(:'past_ends'::int, 2, 'past ride: get_trip still lists both ends');
+select is(:'arrived_table'::int, 0, 'arrived trip: hidden too');
+select is(:'conflicting'::text, 'forbidden', 'a conflicting report of a staff passenger is an admin''s');
 select * from finish();
 rollback;

@@ -2,9 +2,26 @@
 -- get_trip), and design 06 R-11 on admin_resolve_dispute. get_trip is as 20261222270000 wrote it and
 -- admin_resolve_dispute as 20261222110000 wrote it, but for those two checks.
 
+-- True when the caller's trip has a line or a leg that still runs through the stop of a member a block separates
+-- them from, and that stop is no longer driven to: the trip is past in_progress, or the stop is removed and the route
+-- not yet recomputed. A running trip's live stops never count. It reads the caller alone (auth.uid()).
+create function private.rls_trip_line_through_blocked(p_trip uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.trips as t join public.trip_stops as h on h.trip_id = t.id
+    where t.id = p_trip and h.owner_id = any ((select private.rls_block_set())::uuid[])
+      and (t.status not in ('scheduled', 'boarding', 'in_progress') or (h.status = 'removed' and t.route_status = 'stale')))
+$$;
+revoke all on function private.rls_trip_line_through_blocked(uuid) from public, anon, service_role;
+grant execute on function private.rls_trip_line_through_blocked(uuid) to authenticated;
+comment on function private.rls_trip_line_through_blocked(uuid) is
+  'RLS helper (02 DM-7, §6.4.3): the trip''s line or legs still run through a blocked member''s past or removed stop.';
+
+-- The driver reads no stop row at all while a leg would place a blocked member's stop (a leg is measured from it, as
+-- for the passenger branch; get_trip still lists the other stops, without legs), and never a blocked member's stop
+-- that is no longer driven to.
 alter policy trip_stops_select on public.trip_stops using (
-  (private.rls_trip_driver(trip_id)
-    -- A running trip keeps every live stop: the driver is still driving to it.
+  (private.rls_trip_driver(trip_id) and not private.rls_trip_line_through_blocked(trip_id)
     and (owner_id is null or not (owner_id = any ((select private.rls_block_set())::uuid[]))
       or (status <> 'removed' and exists (select 1 from public.trips as t
             where t.id = trip_id and t.status in ('scheduled', 'boarding', 'in_progress')))))
@@ -66,12 +83,7 @@ begin
       'route_version', v.route_version,
       'route_status', v.route_status,
       'notes', v.notes,
-      -- 02 DM-7, §6.4.3: once a seat is no longer driven to (stop removed, or the trip past in_progress), the driver
-      -- reads no pickup of a member a block separates them from, and no line that still runs through it.
-      'route', case when not exists (
-          select 1 from public.trip_stops as h
-          where h.trip_id = v.id and h.owner_id = any (private.block_set(v_uid))
-            and (v.status not in ('scheduled', 'boarding', 'in_progress') or (h.status = 'removed' and v.route_status = 'stale')))
+      'route', case when not private.rls_trip_line_through_blocked(v.id)
         then extensions.st_asencodedpolyline(v.route_line::extensions.geometry, 5) end,
       'driver', jsonb_build_object('id', v_driver.id, 'first_name', v_driver.first_name,
         'last_name', v_driver.last_name, 'verified', private.is_verified(v_driver.id)),
@@ -306,6 +318,13 @@ begin
   if v_actor in (d.opened_by, d.against_user_id, v_booking.passenger_id, v_driver) or exists (
       select 1 from public.bookings as b where b.trip_id = d.trip_id and b.passenger_id = v_actor) then
     raise exception using errcode = 'PT403', message = 'self_action_forbidden', hint = 'errors.self_action_forbidden';
+  end if;
+
+  -- 06 R-11: a moderator does not decide a contest that involves a staff member (any role row); an admin does.
+  if exists (select 1 from public.user_roles as ur
+        where ur.user_id in (d.opened_by, d.against_user_id, v_booking.passenger_id, v_driver))
+     and not private.has_role(v_actor, 'admin') then
+    raise exception using errcode = 'PT403', message = 'forbidden', hint = 'errors.forbidden';
   end if;
 
   -- 06 R-11: a moderator does not decide a contest that involves a staff member (any role row); an admin does.
