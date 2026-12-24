@@ -41,6 +41,11 @@ describe('SwitchRow', () => {
     expect(row()).not.toBeChecked();
   });
 
+  it('gives the screen reader the supporting line with the name (07 §9.2)', async () => {
+    await renderWithI18n(<Row initial />);
+    expect(row().props.accessibilityHint).toBe(LINE);
+  });
+
   it('does not answer a press when disabled', async () => {
     await renderWithI18n(<Row disabled />);
     await fireEvent.press(row());
