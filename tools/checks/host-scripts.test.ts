@@ -1235,7 +1235,7 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(calls().indexOf(raise)).toBeLessThan(calls().indexOf('-U postgres'));
     expect(version()).toBe('A');
     expect(calls()).toContain(
-      `releases/${a}/infra/compose/docker-compose.yml restart realtime auth functions`,
+      `releases/${a}/infra/compose/docker-compose.yml restart realtime auth rest functions`,
     );
 
     // 1. `up` fails for B: A's functions and stack come back, and `current` stays on A.
@@ -1255,7 +1255,16 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(calls()).toContain(
       `releases/${a}/infra/compose/docker-compose.yml up -d --wait --remove-orphans`,
     );
-    expect(calls()).toContain(`smoke ${a}`);
+    // The rollback restarts PostgREST too (its pooled connections died with the database container B recreated), then
+    // waits for health, then smoke-tests: `restart` alone does not wait, and the smoke test asks PostgREST once.
+    const composeA = `releases/${a}/infra/compose/docker-compose.yml`;
+    const rollbackUp = calls().indexOf(`${composeA} up -d --wait --remove-orphans`);
+    const rollbackRestart = calls().indexOf(`${composeA} restart rest functions`);
+    const rollbackWait = calls().indexOf(`${composeA} up -d --wait\n`, rollbackRestart);
+    expect(rollbackUp).toBeGreaterThan(-1);
+    expect(rollbackRestart).toBeGreaterThan(rollbackUp);
+    expect(rollbackWait).toBeGreaterThan(rollbackRestart);
+    expect(calls().indexOf(`smoke ${a}`, rollbackRestart)).toBeGreaterThan(rollbackWait);
 
     // 2. B's smoke test fails: the same rollback.
     writeFileSync(join(h.root, 'docker-fails'), '');
@@ -1372,9 +1381,18 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     const written = calls.indexOf('TENANT-ROW-WRITTEN');
     expect(written).toBeGreaterThan(-1);
     expect(calls.indexOf('TENANT-ROW-WRITTEN', written + 1)).toBe(-1);
+    // The deploy that lands the pool setting still runs the OLD script, which restarts no `rest`: it is safe because the
+    // whole stack comes up (`up -d --wait --remove-orphans`) after `db` is up and before the smoke test, and Compose
+    // recreates `rest` there since its own definition changed (hash 9901225b... before, 7a907b65... after, B101 note). The order is the same in
+    // the old script and the new one; this test pins it in the new one.
+    const dbUp = calls.indexOf(`${compose} up -d --wait db`);
+    const stackUp = calls.indexOf(`${compose} up -d --wait --remove-orphans`);
+    expect(dbUp).toBeGreaterThan(-1);
+    expect(stackUp).toBeGreaterThan(dbUp);
+    expect(stackUp).toBeLessThan(calls.indexOf(`smoke ${a}`));
     // After the restart and the wait for the whole stack, and before the smoke test.
-    const restart = calls.indexOf(`${compose} restart realtime auth functions`);
-    expect(restart).toBeGreaterThan(-1);
+    const restart = calls.indexOf(`${compose} restart realtime auth rest functions`);
+    expect(restart).toBeGreaterThan(stackUp);
     expect(written).toBeGreaterThan(calls.indexOf(`${compose} up -d --wait\n`, restart));
     expect(written).toBeLessThan(calls.indexOf(`smoke ${a}`));
   });
