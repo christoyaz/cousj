@@ -20,6 +20,6 @@ Some actions need a sign-in **less than 10 minutes old**: granting or revoking a
 
 A member without a staff role is refused, and the refusal is recorded in the audit log (at most once every 10 minutes per person) by the sign-in check `admin_whoami`, which answers any signed-in member before the second factor. A direct call to another staff function is refused without an audit entry, so the monthly review does not see it.
 
-## What the two pages do
+## What the sign-in pages do
 
 `/login` has one button, "Sign in with your USJ account", and no password field. It opens the sign-in provider named by the server's public settings. `/auth/callback` removes the code from the address bar, finishes the sign-in, then sends you to the Overview, `/no-access` or `/mfa`, or shows an error with a link back. The session stays in memory only, so reloading the page means signing in again. None of this has been run on a host.

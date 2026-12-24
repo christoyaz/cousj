@@ -16,8 +16,8 @@ Deux rôles : **modérateur** et **administrateur** (qui peut tout ce que peut u
 
 ## Ce qui existe dans la console
 
-- **Vue d'ensemble** : ce qui attend une action et les campus de la semaine. Une page séparée, `/campuses`, liste les campus (lecture seule).
-- **Signalements** : file, preuves figées au moment du signalement, prise en charge, classement, escalade, réouverture, avertissement, suspension et bannissement. Lire toute une conversation est NON CONSTRUIT.
+- **Vue d'ensemble** : ce qui attend une action et les campus de la semaine. La page **Campus** (`/campuses`) les liste ; un administrateur en crée, les modifie, les ouvre et les ferme, un modérateur les consulte seulement.
+- **Signalements** : file, preuves figées au moment du signalement, prise en charge, classement, escalade, réouverture, avertissement, suspension et bannissement. La conversation entière d'un signalement peut être lue, et un message retiré.
 - **Contestations** : file et décision. Une décision est définitive.
 - **Membres** : recherche par nom ou par e-mail complet, fiche, sanctions. L'e-mail n'est visible que des administrateurs.
 - **Journal d'audit** (`/audit`) : les actions inscrites, pour les administrateurs.
@@ -28,7 +28,7 @@ Le menu donne accès à toutes les pages ; « Personnel et rôles », les régla
 
 ## Ce qui est NON CONSTRUIT
 
-La modification des campus, les pages des lieux et du calendrier (les fonctions serveur des campus et des lieux existent, pas celles du calendrier) ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte ; les procédures écrites de réinitialisation du second facteur et des demandes de suppression.
+Les pages des lieux et du calendrier (les fonctions serveur des lieux existent, pas celles du calendrier) ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte ; les procédures écrites de réinitialisation du second facteur et des demandes de suppression.
 
 ## Administration du système
 
