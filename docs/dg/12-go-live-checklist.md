@@ -94,7 +94,7 @@ The wallet is fictitious in this project: integer minor units, an append-only le
 | 8.3 | Console access is decided: internet-reachable behind SSO and a second factor, or limited to USJ networks (OQ-EB-23).                  | Open. Default: reachable, with an allow-list documented and off.                                                                                 |
 | 8.4 | The maintenance calendar (chapter 15) is put in STI's own tools, with the first certificate and secret expiry dates in it.            | Open.                                                                                                                                            |
 | 8.5 | The hand-over meeting happened: the accounts inventory, the first-week list and the registration checklist (`docs/handover/`).        | Open (after the freeze).                                                                                                                         |
-| 8.6 | The faculty list is filled (`public.faculties`): the first-run **About you** page needs it.                                           | Open. Nothing fills it today.                                                                                                                    |
+| 8.6 | The faculty list is filled (`public.faculties`): the first-run **About you** page needs it.                                           | Built: the migration `20261223080000_b23_faculty_rows.sql` inserts the faculty rows on every host. Open: USJ confirms the list.                  |
 
 ## Verification
 

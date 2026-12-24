@@ -47,7 +47,7 @@ Le guide dit clairement ce qui manque ; STI doit le reprendre dans sa liste de m
 5. **Certificats de STI.** Le mode `files` (certificats fournis par STI) est écrit et contrôlé par `preflight.sh`, mais **NON VÉRIFIÉ** sur un serveur.
 6. **Données personnelles.** L'export des données d'un membre et une purge nocturne (fiches d'export, conversations échues, identifiants des membres sur les trajets terminés depuis 12 mois, compteurs) sont construits. La suppression de compte (étape B43) ne l'est pas ; la restauration d'une sauvegarde ne peut donc pas encore rejouer les suppressions.
 7. **Itinéraires.** Le service OSRM figure dans le fichier compose (profil `routing`) mais reste désactivé : le graphe routier se construit hors de l'hôte (workflow `route-data`), et son envoi vers l'hôte de recette n'est pas activé (variable `ROUTE_DATA_SEND` non définie). D'ici là, chaque prix est une estimation en ligne droite (chapitre 01).
-8. **Autres écarts relevés** : le réglage des journaux de Postgres qui évite d'y écrire des paramètres de requêtes, le choix de la ligne du locataire Realtime pour tout le campus, le chemin public des pages (`www.` plutôt que le nom nu), et la destination des e-mails d'échec de la sonde (chapitres 01, 04 et 10).
+8. **Autres écarts relevés** : le choix de la ligne du locataire Realtime pour tout le campus, le chemin public des pages (`www.` plutôt que le nom nu), et la destination des e-mails d'échec de la sonde (chapitres 01, 04 et 10).
 
 ## Ce qui a été vérifié, et ce qui ne l'a pas été
 
