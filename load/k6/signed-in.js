@@ -157,7 +157,7 @@ function rpc(name, body, token, kind) {
 }
 
 // The staging run searches the way the app does since #784: the search-trips Edge Function, with the member's token
-// (it reads search_trips, then one refine, then ranks). Its answer is an object with a `trips` list.
+// (it reads search_trips, then one refine, then ranks). Its answer is {mode, results}.
 function fn(name, body, token, kind) {
   return http.post(`${BASE_URL}/functions/v1/${name}`, JSON.stringify(body), {
     headers: headers(token),
@@ -191,11 +191,13 @@ function objectOf(response) {
   }
 }
 
-/** The answer's rows when its body is a JSON list, else null (a 200 that is not the server's answer is a failed check). */
-// The search-trips function's answer: an object whose `trips` is a list (the rows, ranked).
+// The search-trips function's answer is {mode, results}: `results` is the list of rows, ranked (search-trips/rank.ts;
+// the api-client's parseSearchAnswer reads the same). Read as `trips` until the 04:57Z staging run, which marked 17
+// good 200 answers failed (the server's log showed 3 failures of 20, not 20): a 200 whose body has no `results`
+// list is still a failed check.
 function tripsOf(response) {
   const value = objectOf(response);
-  return value !== null && Array.isArray(value.trips) ? value.trips : null;
+  return value !== null && Array.isArray(value.results) ? value.results : null;
 }
 
 function listOf(response) {

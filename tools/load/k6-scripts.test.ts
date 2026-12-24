@@ -63,8 +63,8 @@ vi.mock('k6/http', () => {
         k6.state.answers.shift() ?? {
           status: 200,
           timings: { duration: 5 },
-          // The search-trips function answers an object with a list of trips, the RPCs a list.
-          json: () => (url.endsWith('/search-trips') ? { trips: [] } : []),
+          // The search-trips function answers {mode, results} (its handler: rank.ts), the RPCs a list.
+          json: () => (url.endsWith('/search-trips') ? { mode: 'refined', results: [] } : []),
         }
       );
     };
@@ -535,7 +535,7 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
     // And an answer that is fine passes both checks.
     k6.state.sleeps.length = 0;
     k6.state.checks.length = 0;
-    k6.state.answers.push(answer({ trips: [] }));
+    k6.state.answers.push(answer({ mode: 'refined', results: [] }));
     run(data);
     expect(k6.state.sleeps).toEqual([4]);
     expect(k6.state.checks.every((c) => c.ok)).toBe(true);
@@ -575,7 +575,7 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
     const data = { ids: { CFDSS: 'c1', CIS: 'c2', CLN: 'c3' } };
     for (const iteration of [0, 3, 6]) {
       k6.state.exec.vu.iterationInScenario = iteration;
-      k6.state.answers.push(answer({ trips: [] }));
+      k6.state.answers.push(answer({ mode: 'refined', results: [] }));
       run(data);
     }
     expect(recorded('search_first_ms')).toEqual([7]);
@@ -616,13 +616,15 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
     const mod = await load('signed-in', env);
     const run = mod['default'] as (data: unknown) => void;
     const data = { ids: { CFDSS: 'c1' } };
-    // search answers an object with a list of trips (a bare list or an object without it fails), My trips answers a list
+    // search answers {mode, results} with a list of results (a bare list, an object without it, or the key `trips` fails: the
+    // 04:57Z staging run marked 17 good answers failed by reading `trips`), My trips answers a list
     // with a null row, get_trip answers a page object.
     const cases: [number, ReturnType<typeof answer>, boolean][] = [
       [0, answer({ a: 1 }), false],
       [0, answer([]), false],
-      [0, answer({ trips: 'x' }), false],
-      [0, answer({ trips: [], mode: 'estimates_only' }), true],
+      [0, answer({ trips: [] }), false],
+      [0, answer({ mode: 'refined', results: 'x' }), false],
+      [0, answer({ mode: 'estimates_only', results: [] }), true],
       [1, answer([null]), true],
     ];
     for (const [turn, body, ok] of cases) {
