@@ -716,3 +716,57 @@ end $c$;`);
     ).toBe(request(15));
   });
 });
+
+// B57 (extra X1, review-log X1-7): two saves at once never pass the three-car cap: the second waits on the member's
+// lock. The flag, the model and the cars are removed again.
+describe('B57: car saves of one member are serialised (03 §1.8 level 4)', () => {
+  const owner = member(50);
+  const clean = (): void => {
+    psql(`delete from public.vehicles where owner_id = '${owner}';
+delete from public.vehicle_models where slug = 'b57-race';
+delete from private.idempotency_keys where user_id = '${owner}';
+delete from private.rate_limit_counters where subject like '${owner}%';
+update public.app_settings set value = 'false' where key = 'features.vehicles';`);
+  };
+  afterAll(() => {
+    clean();
+    cleanUp();
+  });
+
+  it('a fourth car cannot slip in beside a third', async () => {
+    cleanUp();
+    psql(ownerSql.members());
+    clean();
+    psql(`update public.app_settings set value = 'true' where key = 'features.vehicles';
+insert into public.vehicle_models (slug, make, model, model_year_from, model_year_to, powertrain, fuel_grade, category,
+  consumption_source, source_cycle, l_per_100km, dataset_version, licence_note)
+values ('b57-race', 'Fixture', 'Race', 2000, 2030, 'ice', 'ron95', 'compact', 'epa', 'epa_label', 6, 'fixture',
+  'Fictitious test row.');
+insert into public.vehicles (owner_id, vehicle_model_id, model_year, colour, plate, seats_max, is_default)
+select '${owner}', m.id, 2020, 'grey', 'X' || n, 4, n = 1
+from public.vehicle_models as m, generate_series(1, 2) as n where m.slug = 'b57-race';`);
+    const save = (plate: string): string =>
+      `select public.upsert_vehicle(null, (select id from public.vehicle_models where slug = 'b57-race'), null, 2020,
+        'grey', '${plate}', false, null)`;
+    const first = new Session('cars-a');
+    const second = new Session('cars-b');
+    try {
+      await first.begin(owner);
+      await second.begin(owner);
+      expect(await first.call(save('X3'))).toHaveProperty('ok');
+      const pending = second.call(save('X4'));
+      expect(await waitingOnLock('cars-b', pending)).toBe('Lock/advisory');
+      await first.commit();
+      expect(outcome(await pending)).toBe('limit_reached');
+      await second.commit();
+      expect(
+        psql(
+          `select count(*) from public.vehicles where owner_id = '${owner}' and archived_at is null;`,
+        ).trim(),
+      ).toBe('3');
+    } finally {
+      await first.close();
+      await second.close();
+    }
+  }, 60_000);
+});

@@ -291,4 +291,4 @@ $$;
 revoke all on function public.get_trip_vehicle(uuid) from public, anon, service_role;
 grant execute on function public.get_trip_vehicle(uuid) to authenticated;
 comment on function public.get_trip_vehicle(uuid) is
-  'B57, review-log X1-2: the trip''s car; the plate to the driver and a confirmed or boarded passenger only.';
+  'B57, review-log X1-2: the trip''s car; the plate to the driver and a confirmed, boarded or completed passenger, to the trip''s end + 1 h.';

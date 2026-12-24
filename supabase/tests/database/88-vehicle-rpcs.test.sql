@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(79);
+select plan(94);
 set local search_path = "$user", public, extensions;
 
 -- One call as a persona: the answer as jsonb, or {"error": "<sqlstate>:<message>", "detail": {...}}.
@@ -92,6 +92,9 @@ select is((pg_temp.run('U-ACC', 'public.search_vehicle_models(''Quillon'', 2020)
 select is(pg_temp.run('U-ACC', 'public.search_vehicle_models(''zephyr'', 2017)'), '[]'::jsonb, 'the year filters');
 select is(pg_temp.run('U-ACC', 'public.search_vehicle_models(''retired'', null)'), '[]'::jsonb, 'an inactive model is hidden');
 select is(pg_temp.run('U-ACC', 'public.search_vehicle_models(''%%'', null)'), '[]'::jsonb, 'a wildcard is just text');
+select is(pg_temp.run('U-ACC', 'public.search_vehicle_models(''__'', null)'), '[]'::jsonb, 'so is an underscore');
+select is(pg_temp.run('U-ACC', 'public.search_vehicle_models(''ze\phyr'', null)')
+  -> 'error', null, 'and a backslash is no error');
 select is(pg_temp.bad('U-ACC', 'public.search_vehicle_models('' z '', null)'), 'q min_length', 'under 2 characters');
 select is(pg_temp.bad('U-ACC', 'public.search_vehicle_models(null, null)'), 'q min_length', 'no text');
 select is(pg_temp.bad('U-ACC', 'public.search_vehicle_models(repeat(''a'', 61), null)'), 'q max_length', 'too long');
@@ -151,6 +154,9 @@ select is(pg_temp.run('U-ACC', pg_temp.save('{"model": null, "category": "compac
 select is(pg_temp.run('U-ACC', pg_temp.save('{"plate": "X3", "def": true}')) ->> 'is_default', 'true', 'a third, as default');
 select is((select array_agg(plate) from public.vehicles where owner_id = pg_temp.uid('U-ACC') and is_default),
   array['X3'], 'one default only');
+select is((select count(*)::integer from public.vehicles where owner_id = pg_temp.uid('U-DRV') and is_default
+  and archived_at is null), 1, 'another member''s default is left alone');
+select is(pg_temp.run('U-ACC', 'public.list_my_vehicles()') -> 0 ->> 'plate', 'X3', 'the default is listed first');
 select is(pg_temp.run('U-ACC', pg_temp.save('{"plate": "X4"}')),
   '{"error": "PT409:limit_reached", "detail": {"max": 3}}'::jsonb, 'no fourth car');
 
@@ -180,6 +186,9 @@ select is(pg_temp.run('U-DRV', 'public.delete_vehicle(''a5700000-0000-4000-8000-
   'a coming ride uses it');
 alter table public.trips disable trigger trips_status;
 alter table public.bookings disable trigger bookings_status;
+update public.trips set status = 'boarding' where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.err('U-DRV', 'public.delete_vehicle(''a5700000-0000-4000-8000-000000000001'')'),
+  'PT409:vehicle_in_use', 'a boarding ride uses it');
 update public.trips set status = 'in_progress' where id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.err('U-DRV', 'public.delete_vehicle(''a5700000-0000-4000-8000-000000000001'')'),
   'PT409:vehicle_in_use', 'a running ride uses it');
@@ -200,11 +209,14 @@ select is(pg_temp.run('U-DRV', 'public.delete_vehicle(''a5700000-0000-4000-8000-
   '{"id": "a5700000-0000-4000-8000-000000000001"}'::jsonb, 'a second tap answers the same');
 -- The test's saves share one transaction's now(): age the first car so « oldest » means something.
 update public.vehicles set created_at = now() - interval '1 day' where plate = 'X424242';
+-- An archived car, older than every other: the default never passes to it.
+insert into public.vehicles (owner_id, vehicle_model_id, model_year, colour, plate, seats_max, created_at, archived_at)
+select pg_temp.uid('U-ACC'), pg_temp.model_id('fixture-hatch'), 2020, 'grey', 'X9', 4, now() - interval '2 days', now();
 select is(pg_temp.run('U-ACC', format('public.delete_vehicle(%L)',
   (select id from public.vehicles where plate = 'X2' and owner_id = pg_temp.uid('U-ACC')))) ? 'id', true,
   'the default car is deleted');
 select is((select array_agg(plate) from public.vehicles where owner_id = pg_temp.uid('U-ACC') and is_default
-  and archived_at is null), array['X424242'], 'the oldest car left becomes the default');
+  and archived_at is null), array['X424242'], 'the oldest car left becomes the default, not an archived one');
 
 -- 8. get_trip_vehicle (X1-2): the plate to the driver and a confirmed or boarded passenger, to the trip's end + 1 h.
 update public.vehicles set archived_at = null, is_default = true where id = 'a5700000-0000-4000-8000-000000000001';
@@ -244,6 +256,45 @@ update public.bookings set status = 'boarded' where trip_id = 'a2800000-0000-400
   and passenger_id = pg_temp.uid('U-ACC');
 select is(pg_temp.trip_car('U-ACC') ->> 'plate', 'X100001', 'a boarded passenger');
 
+-- Every other seat state reads no plate.
+create function pg_temp.seat_reads(p_status text) returns text
+language plpgsql as $$
+declare v text;
+begin
+  update public.bookings set status = p_status::public.booking_status,
+    status_before_dispute = case when p_status = 'disputed' then 'boarded'::public.booking_status end
+  where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-ACC');
+  v := pg_temp.trip_car('U-ACC') ->> 'plate';
+  update public.bookings set status = 'boarded', status_before_dispute = null
+  where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-ACC');
+  return v;
+end;
+$$;
+select is(pg_temp.seat_reads('no_show'), null, 'a no-show seat: no plate');
+select is(pg_temp.seat_reads('driver_no_show'), null, 'a driver no-show seat: no plate');
+select is(pg_temp.seat_reads('disputed'), null, 'a disputed seat: no plate');
+update public.trips set status = 'boarding' where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.trip_car('U-ACC') ->> 'plate', 'X100001', 'while boarding');
+update public.trips set status = 'in_progress' where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.trip_car('U-ACC') ->> 'plate', 'X100001', 'while under way');
+update public.trips set status = 'completed', arrived_at = now() - interval '30 minutes', completed_at = now()
+where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.trip_car('U-ACC') ->> 'plate', 'X100001', 'completed, within an hour of the arrival');
+update public.trips set arrived_at = now() - interval '61 minutes' where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.trip_car('U-ACC') -> 'plate', 'null'::jsonb, 'the hour counts from the arrival, not the completion');
+update public.trips set status = 'scheduled', arrived_at = null, completed_at = null
+where id = 'a2800000-0000-4000-8000-000000000001';
+update public.vehicles set owner_id = pg_temp.uid('U-UNR'), is_default = false
+where id = 'a5700000-0000-4000-8000-000000000001';
+select is(pg_temp.trip_car('U-ACC'), 'null'::jsonb, 'a car that is not the driver''s is never shown');
+update public.vehicles set owner_id = pg_temp.uid('U-DRV'), is_default = true
+where id = 'a5700000-0000-4000-8000-000000000001';
+update public.profile_private set account_status = 'suspended', suspended_until = now() - interval '1 day'
+where user_id = pg_temp.uid('U-DRV');
+select is(pg_temp.trip_car('U-ACC') ->> 'plate', 'X100001', 'a suspension that has run out hides nothing');
+update public.profile_private set account_status = 'deleting', suspended_until = null
+where user_id = pg_temp.uid('U-DRV');
+select is(pg_temp.trip_car('U-ACC') ->> 'error', 'PT404:not_found', 'a driver being deleted');
 update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '1 day'
 where user_id = pg_temp.uid('U-DRV');
 select is(pg_temp.trip_car('U-ACC') ->> 'error', 'PT404:not_found', 'a suspended driver''s car goes dark');

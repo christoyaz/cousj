@@ -229,6 +229,8 @@ because the drafts showed plates that were not the sentinel `X` (screen-map). **
   the console (B59), never a member's screen.
 - A suspended owner's car goes dark like the rest of the member; B57a tests what a confirmed passenger sees when
   the driver is suspended before the trip ends, and records it.
+- Amended Thu 24 Dec 2026 (B57): the arrival turns every boarded seat `completed`, so a `completed` seat keeps the
+  plate to the trip's end + 1 h; without that the hour would serve no passenger.
 
 **X1-3 · Up to three cars (B57a; 05 M46, S0-129).** 05 and the student's S0-129 say three; 02 and 03 set no cap.
 `upsert_vehicle` refuses a fourth active car with a new code `limit_reached` (params `{max: 3}`), with its
