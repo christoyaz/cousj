@@ -7,7 +7,7 @@
 // table only a few plain elements stand, with no inline style but a few harmless ones and no colour or ground
 // attribute. The rest of the page is judged by shape: it holds no figure of a fuel price's size (millions, grouped or
 // of seven digits and more), no entity this reader cannot decode, no other table naming a fuel, no fuel name followed
-// by a price and no "fuel price" title with a figure near it. HTML a browser would read otherwise than this reader is
+// by a price and no "weekly fuel price" title with a figure near it. HTML a browser would read otherwise than this reader is
 // refused too. Hiding by a style sheet, a class or a script is not seen. The figures read are not judged here: the
 // hard checks are svc.ingest_fuel_price's. No HTML is kept or rendered; the page is read in one pass, so a hostile one
 // costs no more than its size.
@@ -92,7 +92,15 @@ function matchAt(pattern: RegExp, html: string, from: number): string {
 }
 
 // An element with one of these may hide its text, or paint it like its ground.
-const UNSURE = new Set(['hidden', 'aria-hidden', 'popover', 'bgcolor', 'text', 'background']);
+const UNSURE = new Set([
+  'hidden',
+  'aria-hidden',
+  'popover',
+  'bgcolor',
+  'text',
+  'background',
+  'rowspan',
+]);
 
 /**
  * The rest of a tag from `from`: where it ends (after its '>'), whether it may hide its element, whether it has a
@@ -155,6 +163,7 @@ const LEAVES_FOREIGN = new Set([
     'dt',
     'em',
     'embed',
+    'font',
   ],
   ...[
     'h1',
