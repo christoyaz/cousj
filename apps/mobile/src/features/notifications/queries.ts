@@ -21,7 +21,7 @@ import {
 } from '@cousj/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
-import { useNotificationTick } from '../../lib/notification-signal';
+import { signalRead, useNotificationTick, useReadTick } from '../../lib/notification-signal';
 
 /** 05 §6.1's limit: a call that has not answered in 10 s is aborted and reads as `timeout`. */
 export const INBOX_TIMEOUT_MS = 10_000;
@@ -131,7 +131,8 @@ export function useInbox(client: InboxClient): InboxQuery {
   const mark = useCallback(() => {
     if (!wanted.current || marked.current) return;
     marked.current = true;
-    void timed((signal) => markNotificationsRead(client, null, signal), null);
+    // The bell reads again once this has answered, whatever it answered: a timed-out mark may have landed.
+    void timed((signal) => markNotificationsRead(client, null, signal), null).then(signalRead);
   }, [client]);
   // The mark the end of the mount sends; set from an effect, since refs are not written while rendering.
   const markOnClose = useRef(mark);
@@ -322,11 +323,15 @@ export function useBellCount(client: UnreadCountsClient): BellCount {
   // A new notification came in (or the user: topic joined again): the count is read again.
   const tick = useNotificationTick();
   const seenTick = useRef(tick);
+  // And after the inbox's mark answered, so a count read before it committed does not stay.
+  const reads = useReadTick();
+  const seenReads = useRef(reads);
   useEffect(() => {
-    if (seenTick.current === tick) return;
+    if (seenTick.current === tick && seenReads.current === reads) return;
     seenTick.current = tick;
+    seenReads.current = reads;
     read(life.current);
-  }, [tick, read]);
+  }, [tick, reads, read]);
 
   const refetch = useCallback(() => {
     read(life.current);

@@ -32,9 +32,9 @@ describe('the console CSP (06 §6.2, R-7)', () => {
     ['default-src', "default-src 'none'"],
     ['script-src', "script-src 'self'"],
     ['style-src', "style-src 'self' 'nonce-{http.request.uuid}'"],
-    ['img-src', "img-src 'self' data: {args[0]}"],
+    ['img-src', "img-src 'self' data: {args[0]} {args[1]}"],
     ['font-src', "font-src 'self'"],
-    ['connect-src', 'connect-src {args[0]}'],
+    ['connect-src', 'connect-src {args[0]} {args[1]}'],
     ['base-uri', "base-uri 'none'"],
     ['form-action', "form-action 'self'"],
     ['frame-ancestors', "frame-ancestors 'none'"],
@@ -43,9 +43,14 @@ describe('the console CSP (06 §6.2, R-7)', () => {
     expect(directive(name)).toBe(expected);
   });
 
-  it('lets nothing connect but the API: no wss://, no third party (06 §6.2, RQ-6)', () => {
+  it('lets nothing connect but the API and our own tiles host: no wss://, no third party (06 §6.2, RQ-6)', () => {
     expect(csp).not.toContain('wss:');
-    expect(directive('connect-src').split(/\s+/)).toEqual(['connect-src', '{args[0]}']);
+    expect(directive('connect-src').split(/\s+/)).toEqual([
+      'connect-src',
+      '{args[0]}',
+      '{args[1]}',
+    ]);
+    expect(csp).not.toContain('openfreemap');
   });
 
   it('upgrades insecure requests unless CSP_UPGRADE is set (to empty, on plain-HTTP localhost only)', () => {
@@ -81,7 +86,15 @@ describe('the local prod-like site (06 §7.1)', () => {
   it('serves the shared site body on :8088, with no admin API', () => {
     expect(local).toMatch(/^\s*admin off$/m);
     expect(local).toMatch(/^:8088 \{/m);
-    expect(local).toContain('import sites/console.caddy {$API_ORIGIN}');
+    expect(local).toContain('import sites/console.caddy {$API_ORIGIN} {$API_ORIGIN}');
+  });
+});
+
+describe('the hosts that serve the console', () => {
+  it('name their own tiles host as the second argument (S0-138)', () => {
+    expect(code(read('infra/caddy/Caddyfile.tmpl'))).toContain(
+      'import sites/console.caddy https://api.{$PUBLIC_BASE_DOMAIN} https://tiles.{$PUBLIC_BASE_DOMAIN}',
+    );
   });
 });
 
