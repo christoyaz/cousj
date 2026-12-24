@@ -61,7 +61,7 @@ Alternative flows: a newer published charter or privacy notice is listed by `get
 | --- | --- | --- |
 | `limits.consents_per_day` | 20 | grants recorded by `record_consent` per member per Beirut day; it does not count `accept_legal_document` (`database/14-first-run.test.sql`) |
 
-Faculty is optional; no faculty or role is needed to use the app. (`database/14-first-run.test.sql`)
+The app requires a faculty: the "About you" page is not finished without one and Edit profile offers no "None". The server still accepts none: the first run finishes without a faculty, and `update_my_profile` can clear it. No role is needed to use the app. (`onboarding/__tests__/AboutYouRoute.test.tsx`, `profile/__tests__/EditProfileFaculty.test.tsx`, `database/14-first-run.test.sql`, `database/32-profile.test.sql`)
 
 <!-- /hand:rules -->
 

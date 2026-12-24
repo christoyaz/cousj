@@ -23,7 +23,7 @@ Drafted Wed 23 Dec 2026 from main at c746a93.
 
 - A contest exists: a member contested a mark, two claims conflicted, or a trip was interrupted ([FS-14](FS-14-trip-day.md)). (`39-no-shows`, `40-arrival`, `74-late-contest`)
 - Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`). (`51-console-disputes`)
-- Pages: `apps/console/src/pages/contests/`. The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP off (`supabase/config.toml`). These pages have been exercised only by component tests and by Playwright against a fake staff API (`apps/console/e2e/`). (`contests.spec.ts`)
+- Pages: `apps/console/src/pages/contests/`. The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP on (`supabase/config.toml`). These pages are exercised by component tests and by Playwright against a fake staff API (`apps/console/e2e/`). (`contests.spec.ts`)
 
 Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name is the test file of that name under `apps/`, `packages/` or `supabase/`; (no test) means none was found on main.
 
