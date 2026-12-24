@@ -1,7 +1,9 @@
 // edge-fetch-safe (design 08 §15.5, §15.3): an Edge Function takes no fetch of its own. Every way to name the
 // global is a finding, called or handed on; a property of that name, and a type, are not.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { rawFetches, scanEdgeFunctions } from './edge-fetch.ts';
+import { rawFetches, scanEdgeFunctions, STAGED_PACKAGES } from './edge-fetch.ts';
 
 const RAW: [string, string][] = [
   ['a call', `await fetch(url);`],
@@ -49,6 +51,20 @@ const RAW: [string, string][] = [
   ['an array default', `const [send = fetch] = list;`],
   ['a returned value', `return fetch;`],
   ['exported', `export { fetch };`],
+  ['a fallback to the global', `await (options.api ?? globalThis).fetch(url);`],
+  ['a chosen global', `await (c ? o : globalThis).fetch(url);`],
+  ['a comma before the global', `await (0, globalThis).fetch(url);`],
+  ['taken out of a fallback', `const { fetch: send } = options ?? globalThis;`],
+  ['taken out of a nested global', `const { self: { fetch: send } } = globalThis;`],
+  ['taken out through an array', `const [{ fetch: send }] = [globalThis];`],
+  ['a spread global', `await ({ ...globalThis }).fetch(url);`],
+  ['an awaited global', `await (await globalThis).fetch(url);`],
+  ['a computed key', `await globalThis['fe' + 'tch'](url);`],
+  ['a key in a variable', `const { [k]: send } = globalThis;`],
+  ['the rest of the global', `const { ...all } = globalThis;`],
+  ['the global kept', `const g = globalThis;`],
+  ['reflection', `Reflect.get(globalThis, 'fetch');`],
+  ['a descriptor', `Object.getOwnPropertyDescriptor(self, 'fetch');`],
 ];
 
 const CLEAN: [string, string][] = [
@@ -65,6 +81,12 @@ const CLEAN: [string, string][] = [
   ['a key taken from another object', `const { fetch: send } = options;`],
   ['a comment and a string', `// fetch(url)\nconst s = 'fetch(url) globalThis.fetch';`],
   ['another name', `await safeFetch(url); await prefetch(url); refetch();`],
+  [
+    "the global's other members",
+    `const id = globalThis.crypto.randomUUID(); self['setTimeout'](run, 1);`,
+  ],
+  ['asking whether a global exists', `if (typeof window === 'undefined') run();`],
+  ['a key named window', `const limit = { window: 60 }; use(limit.window);`],
 ];
 
 describe('edge-fetch-safe', () => {
@@ -80,9 +102,21 @@ describe('edge-fetch-safe', () => {
     expect(rawFetches('f.ts', 'const a = 1;\nawait fetch(a);')).toEqual(['f.ts:2']);
   });
 
+  it('scans the packages the deploy stages beside the functions', () => {
+    const deploy = readFileSync(join(import.meta.dirname, '../../infra/scripts/deploy.sh'), 'utf8');
+    const staged = /^FUNCTION_PACKAGES=\((.*)\)$/m.exec(deploy)?.[1]?.split(' ');
+    expect(staged).toEqual([...STAGED_PACKAGES]);
+    const { files } = scanEdgeFunctions();
+    for (const name of STAGED_PACKAGES) {
+      expect(files.some((file) => file.startsWith(`packages/${name}/`))).toBe(true);
+    }
+  });
+
   it('finds no raw fetch in the Edge Functions of this repository', () => {
     const found = scanEdgeFunctions();
     expect(found.files.length).toBeGreaterThan(10);
-    expect(found.findings).toEqual([]);
+    expect(found.findings, 'call safeFetch (@cousj/net) or projectFetch, design 08 §15.5').toEqual(
+      [],
+    );
   });
 });
