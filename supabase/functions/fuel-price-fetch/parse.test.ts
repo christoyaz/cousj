@@ -345,6 +345,7 @@ Deno.test('any other inline style on, around or in what is read gives no table',
     'width:0',
     'width:1px',
     'color:transparent',
+    'color:#000:x',
     'color:#fff',
     'color:white',
     'color:rgba(0,0,0,0)',
@@ -415,6 +416,9 @@ Deno.test('tags and scripts a browser would read otherwise give no table', () =>
     'a style in an svg': syntheticPage({
       heading: `<svg><style><h5>Weekly Fuel Prices 01/10/2026</h5></style></svg>${HEADING}`,
     }),
+    'a </body> a browser passes over': syntheticPage({ heading: `<ul></body>${HEADING}` }),
+    'a heading in a cell': withRow('UNL 95', 'UNL 95', '<h6>2,845,000</h6>'),
+    'an empty heading before the table': syntheticPage({ table: `<h6></h6>${table()}` }),
     'a CDATA section': `${syntheticPage()}<svg><![CDATA[ > ]]></svg>`,
   });
 });
