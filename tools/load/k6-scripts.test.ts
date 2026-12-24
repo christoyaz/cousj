@@ -8,8 +8,14 @@ type Listener = (event: Record<string, unknown>) => void;
 
 const k6 = vi.hoisted(() => {
   const state = {
-    calls: [] as { method: string; url: string; params: Record<string, unknown> }[],
+    calls: [] as {
+      method: string;
+      url: string;
+      params: Record<string, unknown>;
+      body?: string | undefined;
+    }[],
     sleeps: [] as number[],
+    checks: [] as { name: string; ok: boolean }[],
     answers: [] as { status: number; timings: { duration: number }; json: () => unknown }[],
     metrics: new Map<string, unknown[]>(),
     sockets: [] as {
@@ -42,7 +48,12 @@ vi.mock('k6/http', () => {
     (method: string) =>
     (url: string, ...rest: unknown[]) => {
       const params = (method === 'post' ? rest[1] : rest[0]) as Record<string, unknown>;
-      k6.state.calls.push({ method, url, params });
+      k6.state.calls.push({
+        method,
+        url,
+        params,
+        body: method === 'post' ? String(rest[0]) : undefined,
+      });
       return (
         k6.state.answers.shift() ?? {
           status: 200,
@@ -54,7 +65,10 @@ vi.mock('k6/http', () => {
   return { default: { get: record('get'), post: record('post'), expectedStatuses: () => null } };
 });
 vi.mock('k6', () => ({
-  check: vi.fn(),
+  check: (response: unknown, checks: Record<string, (r: unknown) => boolean>) => {
+    for (const [name, fn] of Object.entries(checks))
+      k6.state.checks.push({ name, ok: fn(response) });
+  },
   sleep: (seconds: number) => {
     k6.state.sleeps.push(seconds);
   },
@@ -124,6 +138,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   k6.state.calls.length = 0;
   k6.state.sleeps.length = 0;
+  k6.state.checks.length = 0;
   k6.state.answers.length = 0;
   k6.state.metrics.clear();
   k6.state.sockets.length = 0;
@@ -435,7 +450,8 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
       k6.state.exec.vu.idInTest = vu;
       for (let turn = 0; turn < 75; turn += 1) {
         k6.state.exec.vu.iterationInScenario = turn;
-        if (turn % 3 === 1) k6.state.answers.push(answer([{ trip_id: `trip-${String(vu)}` }]));
+        if (turn % 3 === 1)
+          k6.state.answers.push(answer([{ side: 'driving', trip_id: `trip-${String(vu)}` }]));
         run(data);
       }
     }
@@ -463,5 +479,68 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
     run({ ids: { CFDSS: 'c1' } });
     expect(k6.state.sleeps).toEqual([4]);
     expect(recorded('rate_limited')).toEqual([1]);
+  });
+
+  it('always pauses 4 s, and a 200 that is not a list is a failed check, never a hot loop (review HIGH)', async () => {
+    tokenFile = twenty;
+    const mod = await load('signed-in', env);
+    const run = mod['default'] as (data: unknown) => void;
+    const data = { ids: { CFDSS: 'c1' } };
+    const bodies = [
+      { status: 200, timings: { duration: 1 }, json: () => null },
+      {
+        status: 200,
+        timings: { duration: 1 },
+        json: () => {
+          throw new Error('not json');
+        },
+      },
+      { status: 500, timings: { duration: 1 }, json: () => ({}) },
+      { status: 0, timings: { duration: 0 }, json: () => null },
+    ];
+    for (const body of bodies) {
+      k6.state.sleeps.length = 0;
+      k6.state.checks.length = 0;
+      k6.state.exec.vu.iterationInScenario = 0;
+      k6.state.answers.push(body);
+      run(data);
+      expect(k6.state.sleeps, JSON.stringify(body.status)).toEqual([4]);
+      expect(k6.state.checks.some((c) => !c.ok)).toBe(true);
+    }
+    // And a list that is fine passes both checks.
+    k6.state.sleeps.length = 0;
+    k6.state.checks.length = 0;
+    k6.state.answers.push(answer([]));
+    run(data);
+    expect(k6.state.sleeps).toEqual([4]);
+    expect(k6.state.checks.every((c) => c.ok)).toBe(true);
+  });
+
+  it('takes the trip page from a trip the member may open: not a cancelled seat (review MEDIUM)', async () => {
+    tokenFile = twenty;
+    const mod = await load('signed-in', env);
+    const run = mod['default'] as (data: unknown) => void;
+    k6.state.exec.vu.iterationInScenario = 1;
+    k6.state.answers.push(
+      answer([
+        { side: 'riding', status: 'cancelled_by_passenger', trip_id: 'gone' },
+        { side: 'riding', status: 'confirmed', trip_id: 'mine' },
+      ]),
+    );
+    run({ ids: {} });
+    k6.state.exec.vu.iterationInScenario = 2;
+    run({ ids: {} });
+    const last = k6.state.calls.at(-1);
+    expect(last?.url.endsWith('/get_trip')).toBe(true);
+    expect(JSON.parse(last?.body ?? '{}')).toEqual({ p_trip_id: 'mine' });
+    // A member whose only seat is cancelled makes no get_trip: the turn reads My trips again.
+    k6.state.exec.vu.iterationInScenario = 1;
+    k6.state.answers.push(
+      answer([{ side: 'riding', status: 'cancelled_by_passenger', trip_id: 'gone' }]),
+    );
+    run({ ids: {} });
+    k6.state.exec.vu.iterationInScenario = 2;
+    run({ ids: {} });
+    expect(k6.state.calls.at(-1)?.url.endsWith('/list_my_trips')).toBe(true);
   });
 });

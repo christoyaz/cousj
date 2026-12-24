@@ -142,61 +142,92 @@ function rpc(name, body, token, kind) {
   });
 }
 
-// The staging run's trip detail follows the first trip of this member's own My trips answer (get_trip is the trip page of
-// a member linked to the trip, so a trip a search found would answer not_found); k6 gives each VU its own copy.
+// The staging run's trip detail follows the first trip of this member's own My trips answer that get_trip accepts (it is
+// the trip page of a member linked to the trip: a trip a search found, or a cancelled seat, answers not_found); k6
+// gives each VU its own copy.
 let lastTrip = null;
+const SEAT_READABLE = [
+  'confirmed',
+  'boarded',
+  'completed',
+  'no_show',
+  'driver_no_show',
+  'disputed',
+];
 
-// One read, then a pause of 4 s: the staging profile's turn (search, My trips, trip detail), reads only.
+/** The answer's rows when its body is a JSON list, else null (a 200 that is not the server's answer is a failed check). */
+function listOf(response) {
+  try {
+    const value = response.json();
+    return Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+// One read, then ALWAYS a pause of 4 s (finally: an answer the script cannot read must never turn the loop hot): the
+// staging profile's turn (search, My trips, trip detail), reads only.
 function stagingTurn(data) {
-  const member = members[(exec.vu.idInTest - 1) % members.length];
-  const step = exec.vu.iterationInScenario % 3;
-  let name = 'search_trips';
-  let response;
-  if (step === 0) {
-    const c =
-      CASES[(exec.vu.idInTest + Math.floor(exec.vu.iterationInScenario / 3)) % CASES.length];
-    response = rpc(
-      name,
-      {
-        p_direction: 'to_campus',
-        p_campus_id: data.ids[c.code],
-        p_pin_lat: c.lat,
-        p_pin_lng: c.lng,
-        p_local_date: DAY,
-        p_local_time: c.time,
-      },
-      member.token,
-      'search',
-    );
-    if (response.status === 200) {
-      searchMs.add(response.timings.duration);
-      const rows = response.json();
-      searchRows.add(rows.length);
+  try {
+    const member = members[(exec.vu.idInTest - 1) % members.length];
+    const step = exec.vu.iterationInScenario % 3;
+    let name = 'search_trips';
+    let response;
+    if (step === 0) {
+      const c =
+        CASES[(exec.vu.idInTest + Math.floor(exec.vu.iterationInScenario / 3)) % CASES.length];
+      response = rpc(
+        name,
+        {
+          p_direction: 'to_campus',
+          p_campus_id: data.ids[c.code],
+          p_pin_lat: c.lat,
+          p_pin_lng: c.lng,
+          p_local_date: DAY,
+          p_local_time: c.time,
+        },
+        member.token,
+        'search',
+      );
+    } else if (step === 2 && lastTrip !== null) {
+      name = 'get_trip';
+      response = rpc(name, { p_trip_id: lastTrip }, member.token, 'rpc');
+    } else {
+      name = 'list_my_trips';
+      const from = new Date(new Date(`${DAY}T00:00:00Z`).getTime() - 24 * 3600 * 1000);
+      const to = new Date(from.getTime() + 9 * 24 * 3600 * 1000);
+      response = rpc(
+        name,
+        { p_from: from.toISOString(), p_to: to.toISOString(), p_role: 'all' },
+        member.token,
+        'rpc',
+      );
     }
-  } else if (step === 2 && lastTrip !== null) {
-    name = 'get_trip';
-    response = rpc(name, { p_trip_id: lastTrip }, member.token, 'rpc');
-  } else {
-    name = 'list_my_trips';
-    const from = new Date(new Date(`${DAY}T00:00:00Z`).getTime() - 24 * 3600 * 1000);
-    const to = new Date(from.getTime() + 9 * 24 * 3600 * 1000);
-    response = rpc(
-      name,
-      { p_from: from.toISOString(), p_to: to.toISOString(), p_role: 'all' },
-      member.token,
-      'rpc',
-    );
-    if (response.status === 200) {
-      const rows = response.json();
-      lastTrip = rows.length > 0 ? rows[0].trip_id : null;
+    if (response.status === 429) {
+      rateLimited.add(1);
+      return;
     }
+    const rows = name !== 'get_trip' && response.status === 200 ? listOf(response) : null;
+    if (response.status === 200) {
+      if (name === 'search_trips') {
+        searchMs.add(response.timings.duration);
+        if (rows !== null) searchRows.add(rows.length);
+      } else {
+        rpcMs.add(response.timings.duration);
+      }
+    }
+    if (name === 'list_my_trips' && rows !== null) {
+      const row = rows.find((r) => r.side === 'driving' || SEAT_READABLE.includes(r.status));
+      lastTrip = row === undefined ? null : row.trip_id;
+    }
+    check(response, {
+      [`${name} answers 200`]: (r) => r.status === 200,
+      // A 200 whose body is not a list is not the server's answer: a failed check ends the run like any failure.
+      [`${name} answers a list`]: () => name === 'get_trip' || rows !== null,
+    });
+  } finally {
+    sleep(4);
   }
-  if (response.status === 429) rateLimited.add(1);
-  else {
-    if (name !== 'search_trips' && response.status === 200) rpcMs.add(response.timings.duration);
-    check(response, { [`${name} answers 200`]: (r) => r.status === 200 });
-  }
-  sleep(4);
 }
 
 export default function (data) {

@@ -46,10 +46,10 @@ Run it from a machine that is not the host, never through a tunnel (01 §5.6.3).
 k6 summary, the host size) and the measured profile in the STI sheet. The runner refuses `--profile peak` on staging until
 Christo allows that size and the runner is changed.
 
-## The signed-in scenarios (local stack only, part 2)
+## The signed-in scenarios (local stack; on staging only the small run above)
 
-All of these run on the local stack with the demo's fictitious members; the runner refuses staging for them (a staging
-run waits for Christo). The members' tokens last about an hour: mint them just before a run.
+All of these run on the local stack with the demo's fictitious members. On staging only the signed-in reads of the
+staging profile above run; the Realtime and live scenarios and the bulk data are refused there. The members' tokens last about an hour: mint them just before a run.
 
 1. `pnpm demo:reset --target local` (the 40 demo members and 22 trips), then the bulk data, as the database owner:
    `docker exec -i supabase_db_cousj psql -U postgres -d postgres -v drivers=1200 -v days=7 < load/data/synthetic-trips.sql`

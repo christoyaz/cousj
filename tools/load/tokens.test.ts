@@ -1,13 +1,14 @@
 // B101 part 2: the token minter signs in fictitious member personas of the local stack, and for Christo's one small
 // staging run (23 Dec 2026) of our staging API only (ADR 0025).
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { repoRoot } from '../checks/lib/repo.ts';
 import {
   LOCAL_API,
   STAFF_CODES,
   STAGING_API,
   cliEnv,
+  hop,
   hopAllowed,
   redirectFor,
   parseTokenArgs,
@@ -160,5 +161,25 @@ describe('the staging sign-in (Christo, 23 Dec 2026)', () => {
       if (p.code !== undefined && STAFF_CODES.includes(p.code))
         expect(names).not.toContain(p.username);
     }
+  });
+});
+
+describe('hop, the only way a request leaves the minter (review LOW)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  it('refuses a host outside the run before anything is sent, and never follows a redirect', async () => {
+    const fetchStub = vi.fn(() => Promise.resolve(new Response(null, { status: 302 })));
+    vi.stubGlobal('fetch', fetchStub);
+    await expect(hop(STAGING_API, 'https://evil.test/login', { method: 'POST' })).rejects.toThrow(
+      /outside the run/,
+    );
+    await expect(hop(LOCAL_API, 'https://api.cousj-staging.duckdns.org/x')).rejects.toThrow(
+      /outside the run/,
+    );
+    expect(fetchStub).not.toHaveBeenCalled();
+    await hop(STAGING_API, 'https://idp.cousj-staging.duckdns.org/realms/usj-dev/x');
+    const init = (fetchStub.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.redirect).toBe('manual');
   });
 });

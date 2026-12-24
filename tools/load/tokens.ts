@@ -155,7 +155,7 @@ export function hopAllowed(api: string, url: string): boolean {
   return ['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname);
 }
 
-async function hop(api: string, url: string, init: RequestInit = {}): Promise<Response> {
+export async function hop(api: string, url: string, init: RequestInit = {}): Promise<Response> {
   if (!hopAllowed(api, url)) {
     throw new Error(
       'the sign-in was sent to a host outside the run (the local stack or our staging host): refused',
@@ -194,7 +194,7 @@ async function signIn(api: string, key: string, username: string): Promise<strin
   const back = await hop(api, login.headers.get('location') ?? '');
   const code = new URL(back.headers.get('location') ?? '').searchParams.get('code');
   if (code === null) throw new Error(`${username}: no code in the redirect`);
-  const token = await fetch(`${auth}/token?grant_type=pkce`, {
+  const token = await hop(api, `${auth}/token?grant_type=pkce`, {
     method: 'POST',
     headers: { apikey: key, 'content-type': 'application/json' },
     body: JSON.stringify({ auth_code: code, code_verifier: verifier }),

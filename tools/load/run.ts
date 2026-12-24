@@ -164,7 +164,7 @@ export function plan(
   if (!checked.ok) throw new Error(`target not allowed: ${checked.reason}`);
   if (
     options.profile === 'staging' &&
-    (!options.staging || !checked.origin.includes('cousj-staging'))
+    (!options.staging || checked.origin !== 'https://api.cousj-staging.duckdns.org')
   ) {
     throw new Error(
       'the staging profile is for our staging host: it needs --staging and its address',
