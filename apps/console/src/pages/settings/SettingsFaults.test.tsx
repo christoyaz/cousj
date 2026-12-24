@@ -36,11 +36,13 @@ const comeBack = () =>
     window.dispatchEvent(new Event('visibilitychange'));
     await new Promise((done) => setTimeout(done, 40));
   });
-const field = () => screen.getByRole<HTMLInputElement>('spinbutton', { name: KEY });
+const field = () => screen.getByRole<HTMLInputElement>('spinbutton', { name: KEY, hidden: true });
 const typeInto = (element: HTMLElement, value: string) =>
   fireEvent.change(element, { target: { value } });
 const review = () => screen.getByRole('button', { name: t('console.settings.review') });
 const confirm = () => screen.queryByRole('button', { name: t('console.settings.confirm') });
+const confirmSave = () =>
+  fireEvent.click(screen.getByRole('button', { name: t('console.settings.confirm') }));
 const giveReason = () =>
   typeInto(
     screen.getByRole('textbox', { name: t('console.reason.label') }),
@@ -106,7 +108,7 @@ describe('settings, after a save', () => {
     typeInto(field(), '5');
     fireEvent.click(review());
     giveReason();
-    fireEvent.click(confirm()!);
+    confirmSave();
     await pause();
     expect(confirm()).toBeNull();
     expect(field().value).toBe('5');
@@ -121,7 +123,7 @@ describe('settings, after a save', () => {
     review().focus();
     fireEvent.click(review());
     giveReason();
-    fireEvent.click(confirm()!);
+    confirmSave();
     const line = await screen.findByText(t('console.settings.saved'));
     await pause();
     expect(document.activeElement).toBe(line);
@@ -146,7 +148,10 @@ describe('settings, the role and the bounds', () => {
     );
     renderPage(client, [{ path: '/rules', element: <RulesPage /> }], '/rules');
     const input = await screen.findByRole('spinbutton', { name: KEY });
-    const hint = document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent;
+    const hint = (input.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ');
     expect(hint).toContain(t('console.settings.issue.minimum', { bound: 1 }));
     expect(hint).toContain(t('console.settings.issue.maximum', { bound: 8760 }));
   });

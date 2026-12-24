@@ -20,6 +20,8 @@ export interface VersionedSettingsFormProps {
   pending: boolean;
   /** An error to show inside the reason dialog (a refused save the staff member can fix). */
   failure?: ReactNode;
+  /** A key the page already says was changed by someone else, so the form does not say it twice. */
+  toldKey?: string;
   onSave: (changes: SettingChange[], result: ReasonResult) => void;
 }
 
@@ -28,6 +30,7 @@ export function VersionedSettingsForm({
   canEdit,
   pending,
   failure,
+  toldKey,
   onSave,
 }: VersionedSettingsFormProps) {
   const { t } = useTranslation();
@@ -44,6 +47,13 @@ export function VersionedSettingsForm({
     const parsed = parseDraft(row, entry.draft);
     if (parsed.issue === null && canonical(parsed.value) === canonical(row.value)) return [];
     return [{ row, parsed }];
+  });
+  // Typed over a version that has since moved, to something else than the new value: someone else saved that key.
+  const overtaken = rows.filter((row) => {
+    const entry = drafts[row.key];
+    if (entry === undefined || entry.version === row.version || row.key === toldKey) return false;
+    const parsed = parseDraft(row, entry.draft);
+    return parsed.issue !== null || canonical(parsed.value) !== canonical(row.value);
   });
   const valid = edits.length > 0 && edits.every((edit) => edit.parsed.issue === null);
   const changes: SettingChange[] = edits.flatMap(({ row, parsed }) =>
@@ -85,6 +95,11 @@ export function VersionedSettingsForm({
         if (valid) setOpen(true);
       }}
     >
+      {overtaken.map((row) => (
+        <p key={row.key} role="alert">
+          {t('console.settings.conflict', { key: row.key })}
+        </p>
+      ))}
       {groups.map((group) => (
         <GroupSection key={group} group={group}>
           <div className="grid gap-4">
@@ -186,6 +201,19 @@ function SettingField({
       ? t(row.description_key)
       : null;
   const disabled = !row.editable;
+  // The bounds show before a mistake (06 §8.2), on their own line.
+  const bounds = [
+    typeof schema['minimum'] === 'number'
+      ? t('console.settings.issue.minimum', { bound: schema['minimum'] })
+      : null,
+    typeof schema['maximum'] === 'number'
+      ? t('console.settings.issue.maximum', { bound: schema['maximum'] })
+      : null,
+  ]
+    .filter((part) => part !== null)
+    .join(' ');
+  const boundsId = `${id}-bounds`;
+  const described = bounds === '' ? hintId : `${hintId} ${boundsId}`;
   const message =
     issue === null
       ? null
@@ -198,7 +226,7 @@ function SettingField({
     id,
     disabled,
     'aria-invalid': issue !== null,
-    'aria-describedby': issue === null ? hintId : `${hintId} ${alertId}`,
+    'aria-describedby': issue === null ? described : `${described} ${alertId}`,
   } as const;
 
   let control;
@@ -284,6 +312,11 @@ function SettingField({
           .filter((part) => part !== null)
           .join(' · ')}
       </p>
+      {bounds === '' ? null : (
+        <p id={boundsId} className="text-sm text-muted-foreground">
+          {bounds}
+        </p>
+      )}
       {message === null ? null : (
         <p id={alertId} role="alert" className="text-sm text-destructive">
           {message}
