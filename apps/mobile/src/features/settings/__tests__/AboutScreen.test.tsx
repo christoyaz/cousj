@@ -83,6 +83,7 @@ describe('AboutScreen: the M66b stub (version, build, commit, environment)', () 
       'OpenFreeMap © OpenMapTiles Data from OpenStreetMap',
       'Map style adapted from OSM Liberty (CC BY 4.0)',
       'Open-source licences',
+      'Report a problem or a person to privacy@demo.usj.test. We answer within 2 working days.',
     ]);
   });
 
