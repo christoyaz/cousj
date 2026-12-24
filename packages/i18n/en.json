@@ -711,6 +711,7 @@
   "console.settings.readOnly": "You can read these settings. Only admins can change them.",
   "console.settings.review": "Review changes",
   "console.settings.saved": "Settings saved.",
+  "console.settings.stale": "These values could not be read again and may be out of date.",
   "console.settings.title": "App settings",
   "console.settings.unit.days": "days",
   "console.settings.unit.hours": "hours",

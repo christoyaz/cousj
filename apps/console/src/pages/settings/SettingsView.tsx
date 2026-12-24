@@ -110,6 +110,8 @@ export function SettingsView({
     const rows = query.data.filter((row) => includes(row.group));
     body = (
       <>
+        {/* The values stay on the page when a later read fails, so it says that they may be old. */}
+        {query.isError ? <p role="status">{t('console.settings.stale')}</p> : null}
         {saved ? (
           <p role="status" tabIndex={-1} ref={takeLostFocus}>
             {t('console.settings.saved')}
