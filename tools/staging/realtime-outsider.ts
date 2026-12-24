@@ -38,7 +38,9 @@ export function outsiderVerdict(answers: Answers): string[] {
 /** 127.0.0.1, localhost, or the stack's sslip.io name of a loopback or private address (01 §5.2.3). */
 function localHost(hostname: string): boolean {
   if (hostname === '127.0.0.1' || hostname === 'localhost') return true;
-  const address = /(?:^|\.)((?:\d{1,3}\.){3}\d{1,3})\.sslip\.io$/.exec(hostname)?.[1] ?? '';
+  // One address and no other: with two, which one sslip.io answers is not ours to guess.
+  const name = /^(?:(?:api|idp)\.)?((?:\d{1,3}\.){3}\d{1,3})\.sslip\.io$/;
+  const address = name.exec(hostname)?.[1] ?? '';
   return /^(?:127|10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\./.test(address);
 }
 
@@ -78,10 +80,14 @@ export async function signIn(target: Target, key: string, username: string) {
     code_challenge_method: 's256',
   });
   const start = await get(`${target.api}/auth/v1/authorize?${query.toString()}`);
-  if (start.status === 429) {
-    throw new Error(`${username}: rate limited at the edge, wait a minute and run again`);
-  }
-  const page = await get(loginPageFor(target, start.headers.get('location') ?? ''));
+  const notLimited = (response: Response): Response => {
+    if (response.status === 429) {
+      throw new Error(`${username}: rate limited at the edge, wait a minute and run again`);
+    }
+    return response;
+  };
+  notLimited(start);
+  const page = notLimited(await get(loginPageFor(target, start.headers.get('location') ?? '')));
   const cookie = page.headers
     .getSetCookie()
     .map((line) => line.split(';')[0])
@@ -96,7 +102,9 @@ export async function signIn(target: Target, key: string, username: string) {
     body: new URLSearchParams({ username, password: PERSONA_PASSWORD, credentialId: '' }),
   });
   // Keycloak sends the browser back to GoTrue on the API, which redirects to the app with the code.
-  const back = await get(callbackFor(target, login.headers.get('location') ?? ''));
+  const callback = notLimited(login).headers.get('location');
+  if (callback === null) throw new Error(`${username}: the login was not accepted`);
+  const back = notLimited(await get(callbackFor(target, callback)));
   const code = new URL(back.headers.get('location') ?? '').searchParams.get('code');
   if (code === null) throw new Error(`${username}: no code in the redirect`);
   const token = await fetch(`${target.api}/auth/v1/token?grant_type=pkce`, {

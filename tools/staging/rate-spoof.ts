@@ -1,6 +1,6 @@
 // PT-RATE-05 (design 08 §14.3; 01 §7.2, AC-ARCH-17), the edge limit: from an untrusted source, requests that each
 // claim another address in X-Forwarded-For and Sb-Forwarded-For still share one bucket and stop at the cap. It
-// sends a few more requests than the Auth cap to the keyless health path, so it blocks only the caller's own
+// sends a few more requests than the Auth cap to the Auth health path with no key, so it blocks only the caller's own
 // address on Auth, for a minute. Not covered here: the address in Auth's audit row (read on the host) and
 // Auth's own per-IP limits. Run it from outside the host, and only when a staging run is allowed.
 // Wait a minute before running realtime-outsider.ts from the same address.
@@ -70,18 +70,18 @@ export async function spoofedRun(options: {
     else if (firstRefused !== 0) throughAfter += 1;
   }
   const slow = now() - started > WINDOW_MS;
-  const reason =
-    firstRefused === 0 && slow
-      ? 'too slow to prove anything: the requests took over a minute'
-      : firstRefused === 0
-        ? 'never refused: each claimed address got its own bucket, or no limit is on'
-        : firstRefused === 1
-          ? 'the first request was already refused: wait a minute and run again'
-          : firstRefused > limit + 1
-            ? 'refused only after the cap'
-            : throughAfter > 0
-              ? 'a request got through after the first refusal'
-              : '';
+  const fault =
+    firstRefused === 0
+      ? 'never refused: each claimed address got its own bucket, or no limit is on'
+      : firstRefused === 1
+        ? 'the first request was already refused: wait a minute and run again'
+        : firstRefused > limit + 1
+          ? 'refused only after the cap'
+          : throughAfter > 0
+            ? 'a request got through after the first refusal'
+            : '';
+  // A run longer than the window fails a working limiter too: say that, not that the limiter is broken.
+  const reason = fault !== '' && slow ? 'too slow to prove anything: over a minute' : fault;
   const note =
     reason === '' && firstRefused <= limit
       ? 'refused before the cap: other traffic from this address, or a lower cap on the host'
