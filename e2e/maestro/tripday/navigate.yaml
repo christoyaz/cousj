@@ -1,6 +1,6 @@
 # day-02 (05 §19.2, M37): the driver starts the seed's TODAY trip and taps Navigate; with no saved app the chooser
 # shows Google Maps (every stop), Waze and Other app (the next stop), and Close returns to the trip day.
-# State it needs: `pnpm demo:reset --target local`, then at once.
+# State it needs: `pnpm demo:reset --target local --today-in 220`, then at once.
 # Left out: the expected URL. The design asserts it through an e2e URL logger, which is not built, so no app is opened
 # and the link is covered by the unit tests of navigate.ts only.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026. Android only.

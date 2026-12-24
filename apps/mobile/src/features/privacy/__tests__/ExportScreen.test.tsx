@@ -34,6 +34,7 @@ function props(over: Partial<ExportScreenProps> = {}): ExportScreenProps {
     onBack: jest.fn(),
     onRetry: jest.fn(),
     onHelp: jest.fn(),
+    requestError: null,
     ...over,
   };
 }
@@ -80,6 +81,48 @@ describe('ExportScreen (M60)', () => {
     );
     expect(screen.getByText("We couldn't prepare your file. You can ask again.")).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Request my data' })).toBeEnabled();
+  });
+
+  it('a failed request stays written on the page, above the button that asks again', async () => {
+    const p = props({
+      requestError: 'Something went wrong. Try again, or contact help with code M60.',
+    });
+    await renderWithI18n(<ExportScreen {...p} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Something went wrong. Try again, or contact help with code M60.',
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Request my data' }));
+    expect(p.onRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a refusal visible while another file is being prepared', async () => {
+    await renderWithI18n(
+      <ExportScreen
+        {...props({ requestError: 'You can ask for one file per day. Try again tomorrow.' })}
+        state={{ status: 'ready', read: read('preparing') }}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(/one file per day/u);
+  });
+
+  it('the failure sits in an assertive live region, and on iOS it is announced when it appears', async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation(() => undefined);
+    const restore = jest.replaceProperty(Platform, 'OS', 'ios');
+    try {
+      await renderWithI18n(<ExportScreen {...props({ requestError: 'No connection.' })} />);
+      expect(announce).toHaveBeenCalledWith('No connection.', { queue: false });
+      expect(screen.getByRole('alert').props.accessibilityLiveRegion).toBe('assertive');
+    } finally {
+      restore.restore();
+      announce.mockRestore();
+    }
+  });
+
+  it('shows no alert when the last request did not fail', async () => {
+    await renderWithI18n(<ExportScreen {...props()} />);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('a preparing export says it is being prepared and offers no second request', async () => {

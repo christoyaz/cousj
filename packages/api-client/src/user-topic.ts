@@ -1,5 +1,5 @@
 // The member's own `user:<uid>` topic, shared (B25, B38a part 4; 02 §7.2; 05 §8): the database sends the app
-// events on it (notification.created, live.restart), and the app has more than one listener. realtime-js
+// events on it (notification.created, account.changed, live.restart), and the app has more than one listener. realtime-js
 // hands back the channel it still holds for a topic, so a listener that joined on its own would be given a channel
 // already joined (whose subscribe never answers again), and the first to leave would remove it for the rest. So the
 // listeners of one client and topic share one channel, made for the first and removed after the last leaves; an event
@@ -26,7 +26,7 @@ export interface UserTopicClient {
   removeChannel(channel: UserTopicChannel): Promise<unknown>;
 }
 
-type UserTopicEvent = 'notification.created' | 'live.restart';
+type UserTopicEvent = 'notification.created' | 'account.changed' | 'live.restart';
 
 interface Listener {
   events: readonly UserTopicEvent[];
@@ -208,6 +208,11 @@ export interface NotificationHandlers {
    * replayed (and one sent before Realtime streams can be lost, 02 §6.10), so the caller reads the inbox again then.
    */
   onJoined(): void;
+  /**
+   * An account.changed arrived (a suspension, a ban or a lift): the app asks the server for the account's state
+   * again (05 §6.1 "Any time", §8). The event's own status is not trusted or passed on.
+   */
+  onAccountChanged?(): void;
 }
 
 /** Joins `user:<userId>` and hands on each well-formed notification.created; null, joining nothing, for a bad id. */
@@ -217,8 +222,15 @@ export function subscribeNotifications(
   handlers: NotificationHandlers,
 ): { unsubscribe(): void } | null {
   return joinUserTopic(client, userId, {
-    events: ['notification.created'],
-    onEvent: (_event, payload) => {
+    events:
+      handlers.onAccountChanged === undefined
+        ? ['notification.created']
+        : ['notification.created', 'account.changed'],
+    onEvent: (event, payload) => {
+      if (event === 'account.changed') {
+        handlers.onAccountChanged?.();
+        return;
+      }
       const created = parseNotificationCreated(payload);
       if (created !== null) handlers.onCreated(created);
     },

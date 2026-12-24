@@ -262,3 +262,28 @@ describe('the report links of the Reports block', () => {
     expect(within(await block('Reports')).queryByRole('link')).toBeNull();
   });
 });
+
+describe('the category the member is shown (S0-82)', () => {
+  const suspension = (over: Record<string, unknown>) =>
+    row({ id: S_SUSPEND, action: 'suspend', suspend_days: 7, ...over });
+  const show = async (over: Record<string, unknown>) => {
+    setup(() => ok({ ...detail, sanctions: [suspension(over)] }));
+    return within(await block('Sanctions'));
+  };
+
+  it('names it on the row', async () => {
+    const view = await show({ reason_code: 'harassment' });
+    expect(view.getByText('Category shown to the member')).toBeTruthy();
+    expect(view.getByText('Harassment')).toBeTruthy();
+  });
+
+  it('shows none for an older row', async () => {
+    const view = await show({ reason_code: null });
+    expect(view.queryByText('Category shown to the member')).toBeNull();
+  });
+
+  it('never prints a code this build has no words for', async () => {
+    const view = await show({ reason_code: 'something_new' });
+    expect(view.queryByText('something_new')).toBeNull();
+  });
+});

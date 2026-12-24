@@ -390,14 +390,21 @@ describe('suspending and lifting', () => {
     await screen.findByText(t('console.sanctions.impact.trips', { count: 2 }));
     fireEvent.click(button('console.sanctions.button.suspend_7d'));
     fireEvent.change(reasonBox(), { target: { value: REASON } });
-    fireEvent.click(
-      confirmIn(t('console.sanctions.button.suspend_7d'), 'console.sanctions.confirm.suspend'),
-    );
+    const confirm = () =>
+      confirmIn(t('console.sanctions.button.suspend_7d'), 'console.sanctions.confirm.suspend');
+    // The member is shown a category, so none is picked for the moderator and none is no answer (S0-82).
+    for (const code of ['unsafeDriving', 'harassment', 'falseInformation', 'noShows', 'other']) {
+      expect(radio(`console.sanctions.category.${code}`)).toHaveProperty('checked', false);
+    }
+    expect(confirm()).toHaveProperty('disabled', true);
+    fireEvent.click(radio('console.sanctions.category.falseInformation'));
+    fireEvent.click(confirm());
     const status = await screen.findByRole('status');
     expect(status.textContent).toContain(t('console.sanctions.done.suspend'));
     expect(status.textContent).toContain(t('console.sanctions.impact.trips', { count: 2 }));
     expect(named('admin_apply_sanction')[0]?.args).toMatchObject({
       p_action: 'suspend_7d',
+      p_reason_code: 'false_information',
       p_report_ids: [],
     });
 
@@ -504,11 +511,13 @@ describe('banning from the sanctions page', () => {
       screen.getByRole('textbox', { name: t('console.reason.typeToConfirm', { word: 'BAN' }) }),
       { target: { value: 'BAN' } },
     );
+    fireEvent.click(radio('console.sanctions.category.harassment'));
     fireEvent.click(confirmIn(title, 'console.sanctions.ban.confirm'));
     const status = await screen.findByRole('status');
     expect(status.textContent).toContain(t('console.sanctions.ban.done'));
     expect(named('admin_apply_sanction')[0]?.args).toMatchObject({
       p_action: 'ban',
+      p_reason_code: 'harassment',
       p_report_ids: [REPORT],
     });
   });
@@ -543,6 +552,7 @@ describe('one step after another', () => {
       ),
     ).toBeNull();
     fireEvent.change(reasonBox(), { target: { value: REASON } });
+    fireEvent.click(radio('console.sanctions.category.other'));
     fireEvent.click(
       confirmIn(t('console.sanctions.button.suspend_7d'), 'console.sanctions.confirm.suspend'),
     );
