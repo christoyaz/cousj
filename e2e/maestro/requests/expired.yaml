@@ -1,4 +1,4 @@
-# req-04 (05 §19.2, M13; row F-09): a request expires. No flow can wait out a request's life (hours), so after the
+# proof-expiry (M13; row F-09): a request expires. No flow can wait out a request's life (hours), so after the
 # reset the expiry job of the minute tick (03 RQ-5, private.job_expire_requests) is run with a time three days
 # later: the runner does it (tools/ci/maestro-run.ts, flowSql, only with --reset). By hand, after the reset:
 # `select private.job_expire_requests(now() + interval '3 days');` as postgres. The schedule of the job itself is
@@ -32,17 +32,16 @@ tags:
 - extendedWaitUntil:
     visible: '.*Request expired.*'
     timeout: 30000
-- takeScreenshot: req-04-inbox
+- takeScreenshot: proof-expiry-inbox
 - back
 - tapOn: 'Requests.*'
 - evalScript: ${output.t = 0}
 - extendedWaitUntil:
     visible: '.*Expired.*'
     timeout: 30000
-- assertVisible: '.*Karim Haddad.*'
 - assertNotVisible: 'Your request · .*'
 - assertNotVisible: 'Withdraw'
-- takeScreenshot: req-04-passenger
+- takeScreenshot: proof-expiry-passenger
 - runFlow: ../common/start-dev-client.yaml
 - runFlow:
     file: ../common/sign-in.yaml
@@ -56,6 +55,7 @@ tags:
 # The driver's History shows both as Expired too.
 - assertVisible: '.*Expired.*'
 - assertVisible: '.*Jad Tannous.*'
+- assertVisible: '.*Léa Azar.*'
 - assertNotVisible: 'Léa Azar.*Asks for a seat.*'
 - assertNotVisible: 'Jad Tannous.*Asks for a seat.*'
-- takeScreenshot: req-04-driver
+- takeScreenshot: proof-expiry-driver

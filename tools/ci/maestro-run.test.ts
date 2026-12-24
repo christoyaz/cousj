@@ -9,6 +9,7 @@ import { repoRoot } from '../checks/lib/repo.ts';
 import {
   CLEAR_BROWSER,
   flowEnv,
+  flowTimeoutMs,
   flowSql,
   parseArgs,
   parseQuarantine,
@@ -140,6 +141,11 @@ describe('what a flow is given', () => {
     expect(
       flowEnv('find/campus-separation.yaml', new Date('2026-12-26T08:00:00Z'))['SECOND_DAY'],
     ).toBe('Tue,? 29 Dec');
+  });
+
+  it('gives the flow that signs in and searches three times longer than the others', () => {
+    expect(flowTimeoutMs('find/campus-separation.yaml')).toBe(900_000);
+    expect(flowTimeoutMs('find/search-request.yaml')).toBe(600_000);
   });
 
   // No flow can wait out a request's life: the expiry job runs with a later time, after the reset.

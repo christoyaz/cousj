@@ -1,4 +1,4 @@
-# req-03 (05 §19.2, M13; row F-09): a passenger withdraws a request. Léa Azar signs in and withdraws her seeded
+# proof-withdraw (M13; row F-09): a passenger withdraws a request. Léa Azar signs in and withdraws her seeded
 # request on T1 from Requests: it leaves Sent. Then the driver (karim.haddad) signs in: it is gone from To answer
 # and Jad Tannous's stays; the inbox says one was withdrawn.
 # State it needs: `pnpm demo:reset --target local` and the local stack. Two personas: the runner gives
@@ -19,14 +19,14 @@ tags:
     visible: 'Your request · .*, to CST.*'
     timeout: 30000
 - assertVisible: 'Withdraw'
-- takeScreenshot: req-03-before
+- takeScreenshot: proof-withdraw-before
 - tapOn: 'Withdraw'
 - evalScript: ${output.t = 0}
 - extendedWaitUntil:
     visible: "You haven't sent any requests\\.|No requests\\..*"
     timeout: 30000
 - assertNotVisible: 'Your request · .*'
-- takeScreenshot: req-03-withdrawn
+- takeScreenshot: proof-withdraw-withdrawn
 - runFlow: ../common/start-dev-client.yaml
 - runFlow:
     file: ../common/sign-in.yaml
@@ -48,7 +48,7 @@ tags:
 - extendedWaitUntil:
     visible: '.*Request withdrawn.*'
     timeout: 30000
-- takeScreenshot: req-03-inbox
+- takeScreenshot: proof-withdraw-inbox
 - back
 - tapOn: 'Requests.*'
 - evalScript: ${output.t = 0}
@@ -56,4 +56,4 @@ tags:
     visible: 'Jad Tannous, Asks for a seat.*'
     timeout: 30000
 - assertNotVisible: 'Léa Azar.*Asks for a seat.*'
-- takeScreenshot: req-03-driver
+- takeScreenshot: proof-withdraw-driver

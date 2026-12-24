@@ -1,4 +1,4 @@
-# campus-01 (05 §19.2; row O-13, multi-campus): a campus's search returns only that campus's trips. A passenger
+# proof-campus (row O-13, multi-campus): a campus's search returns only that campus's trips. A passenger
 # (rana.nassar) searches three times with the same pin and time. Karim Haddad drives to CST on the seed's first trip
 # day (T1) and to CSM on the second (T2), never to CSM on the first:
 #   1. CST, first day: Karim is there (the CST trip exists and the search finds it);
@@ -21,14 +21,14 @@ tags:
       DAY: '${SEARCH_DAY}'
 - assertVisible: '.*Karim Haddad.*'
 - assertVisible: '\d+ drivers? going to CST.*'
-- takeScreenshot: campus-01-cst
+- takeScreenshot: proof-campus-cst
 - runFlow:
     file: ../common/search-to-campus.yaml
     env:
       CAMPUS_CODE: 'CSM'
       DAY: '${SEARCH_DAY}'
 - assertNotVisible: '.*Karim Haddad.*'
-- takeScreenshot: campus-01-csm-first-day
+- takeScreenshot: proof-campus-csm-first-day
 - runFlow:
     file: ../common/search-to-campus.yaml
     env:
@@ -36,4 +36,4 @@ tags:
       DAY: '${SECOND_DAY}'
 - assertVisible: '.*Karim Haddad.*'
 - assertVisible: '\d+ drivers? going to CSM.*'
-- takeScreenshot: campus-01-csm
+- takeScreenshot: proof-campus-csm

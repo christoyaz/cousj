@@ -1,4 +1,4 @@
-# req-02 (05 §19.2, M13, M29; rows F-08 and F-09): a driver declines a request. The driver (karim.haddad) declines
+# proof-decline (M13, M29; row F-08): a driver declines a request. The driver (karim.haddad) declines
 # Jad Tannous's seeded request on T1: it leaves the list and Léa Azar's stays. Then Jad signs in: Requests holds
 # nothing sent, and the inbox says the request was declined.
 # State it needs: `pnpm demo:reset --target local` and the local stack. Two personas: the runner gives
@@ -30,10 +30,10 @@ tags:
     id: 'action-bar-start'
 - evalScript: ${output.t = 0}
 - extendedWaitUntil:
-    visible: 'Léa Azar, Verified, Asks for a seat.*'
+    notVisible: 'Jad Tannous, Asks for a seat.*'
     timeout: 30000
-- assertNotVisible: 'Jad Tannous, Asks for a seat.*'
-- takeScreenshot: req-02-driver
+- assertVisible: 'Léa Azar, Verified, Asks for a seat.*'
+- takeScreenshot: proof-decline-driver
 - runFlow: ../common/start-dev-client.yaml
 - runFlow:
     file: ../common/sign-in.yaml
@@ -55,7 +55,7 @@ tags:
 - extendedWaitUntil:
     visible: '.*Request declined.*'
     timeout: 30000
-- takeScreenshot: req-02-inbox
+- takeScreenshot: proof-decline-inbox
 - back
 - tapOn: 'Requests.*'
 - evalScript: ${output.t = 0}
@@ -63,4 +63,4 @@ tags:
     visible: "You haven't sent any requests\\.|No requests\\..*"
     timeout: 30000
 - assertNotVisible: 'Your request · .*'
-- takeScreenshot: req-02-passenger
+- takeScreenshot: proof-decline-passenger

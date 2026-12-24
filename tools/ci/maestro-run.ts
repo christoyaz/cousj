@@ -87,6 +87,11 @@ export function flowSql(file: string): string | undefined {
     : undefined;
 }
 
+/** How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each. */
+export function flowTimeoutMs(file: string): number {
+  return file === 'find/campus-separation.yaml' ? 900_000 : 600_000;
+}
+
 /** The shell loop run on the device: adb's recorder stops itself after three minutes, so it is started again. */
 export function recordScript(folder: string): string {
   return (
@@ -349,7 +354,7 @@ async function main(): Promise<void> {
         cwd: join(out, 'screenshots'),
         env: maestroEnv(process.env),
         stdio: 'inherit',
-        timeout: 600_000,
+        timeout: flowTimeoutMs(file),
       },
     );
     if (large) fontScale('1.0');
