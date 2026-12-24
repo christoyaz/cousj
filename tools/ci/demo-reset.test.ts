@@ -81,7 +81,7 @@ describe('the step, run for real with a stub ssh', () => {
   function run(
     replies: [number, string][],
     env: Record<string, string> = {},
-  ): { status: number | null; out: string; calls: number; args: string } {
+  ): { status: number | null; out: string; calls: number; args: string; waits: string[] } {
     const dir = mkdtempSync(join(tmpdir(), 'cousj-reset-wf-'));
     const cases = replies
       .map(([code, says], i) => {
@@ -95,7 +95,7 @@ describe('the step, run for real with a stub ssh', () => {
       join(dir, 'ssh'),
       `#!/usr/bin/env bash\necho x >> "${dir}/calls"\necho "$*" >> "${dir}/args"\nn="$(wc -l < "${dir}/calls")"\nif ((n > ${String(last)})); then n=${String(last)}; fi\ncase "$n" in\n${cases}\nesac\n`,
     );
-    writeFileSync(join(dir, 'sleep'), '#!/usr/bin/env bash\n');
+    writeFileSync(join(dir, 'sleep'), `#!/usr/bin/env bash\necho "$*" >> "${dir}/waits"\n`);
     for (const f of ['ssh', 'sleep']) chmodSync(join(dir, f), 0o755);
     const result = spawnSync('bash', ['-c', step().run ?? ''], {
       encoding: 'utf8',
@@ -114,6 +114,7 @@ describe('the step, run for real with a stub ssh', () => {
       out: `${result.stdout}${result.stderr}`,
       calls: read('calls').split('\n').filter(Boolean).length,
       args: read('args'),
+      waits: read('waits').split('\n').filter(Boolean),
     };
   }
 
@@ -146,14 +147,36 @@ describe('the step, run for real with a stub ssh', () => {
     expect(reset.calls).toBe(3);
   });
 
-  it('gives up after ten busy answers, and never runs a failed reset twice', () => {
+  it('gives up after ten busy answers, a minute apart', () => {
     const busy = run([[1, BUSY]]);
     expect(busy.status).not.toBe(0);
     expect(busy.calls).toBe(10);
-    const failed = run([[1, '2026-12-24T22:17:00Z error: the wipe or the load failed']]);
+    expect(busy.waits).toEqual(Array<string>(9).fill('60'));
+  });
+
+  it('never runs a failed reset twice, and prints nothing of it that could quote a row', () => {
+    const answer = [
+      'DETAIL:  Failing row contains (maya.k@usj.test, 2026-12-24T22:17:00Z private text).',
+      '2026-12-24T22:17:05Z error: the wipe or the load failed',
+    ].join('\n');
+    const failed = run([[1, answer]]);
     expect(failed.status).toBe(1);
     expect(failed.calls).toBe(1);
     expect(failed.out).toContain('the wipe or the load failed');
+    expect(failed.out).toContain('demo-reset.sh check');
+    expect(failed.out).not.toMatch(/DETAIL|maya|private text/);
+  });
+
+  it('says where to look when the host never ran the script', () => {
+    const lost = run([[255, 'Host key verification failed.']]);
+    expect(lost.status).toBe(255);
+    expect(lost.calls).toBe(1);
+    expect(lost.out).toContain('could not sign in to the host, or the connection dropped');
+    const refused = run([[1, 'sudo: a password is required']]);
+    expect(refused.status).toBe(1);
+    expect(refused.out).toContain('the host did not run the reset script');
+    expect(refused.out).toContain('allow-key');
+    expect(refused.out).not.toContain('password is required');
   });
 
   it('says which values are missing, and reaches no host then', () => {
