@@ -217,3 +217,8 @@ refusal comment keeps the job's token, now `contents: read` and `pull-requests: 
 
 v3.4.0 was the newest non-beta release, past the 14-day age on Wed 16 Dec 2026 (`git ls-remote` of the
 action's repository; v3.5.0-beta skipped). Its `client-id` input replaces the deprecated `app-id`.
+
+## Amended Thu 24 Dec 2026 (deps G-Q)
+
+The G-Q dependency pass moves the Keycloak image from 26.8.2 to 26.8.3, by digest in `images.lock`: the newest patch at
+least 7 days old (26.8.4 is from 23 Dec). This replaces "26.8.2" in the 2 Dec amendment. No tool, licence or cost changes.

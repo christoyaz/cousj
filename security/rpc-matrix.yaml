@@ -2203,6 +2203,19 @@ rpcs:
       request_not_pending: invalid_state
       trip_not_scheduled: invalid_state
       trip_full: seat_unavailable
+  svc.refine_context: # B30 part 1a; 04 §2.3: trip-quote's refine read with the service key
+    call: >-
+      svc.refine_context(:U-ACC, (svc.get_trip_for_quote('a2800000-0000-4000-8000-000000000001') ->> 'campus_id')::uuid,
+      'to_campus', 33.92353, 35.59512, array['a2800000-0000-4000-8000-000000000001']::uuid[])
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules: # proven by supabase/tests/database/82-refine-context.test.sql
+      caller_not_an_active_member: account_inactive
+      campus_missing_or_closed: not_found
+      direction_or_pin_out_of_range: invalid_input
+      more_than_ten_trip_ids_or_no_list: invalid_input
   svc.invite_quote_context: # B32 part 4; 03 §4.3: trip-quote's invite read with the service key
     call: svc.invite_quote_context('a2800000-0000-4000-8000-000000000001', 'a3200000-0000-4000-8000-000000000002')
     allow: [svc]
@@ -2378,6 +2391,7 @@ private:
     # B30 part 1b, 08 V-9 (drafted by Claude from 02 §5.1's internal-helper family): the pickups and drop-offs a
     # member outside the car sees, as search_trips returns them.
     - private.stop_view(uuid, text)
+    - private.stop_area_centre(numeric, numeric)
     # B35 part 1a, 02 §5.1, §6.5.1 (drafted by Claude from 02 §5.1's internal-helper family): the conversation
     # membership read and the two booking triggers that open and close a thread.
     - private.conversation_member(uuid, uuid)
