@@ -2,7 +2,15 @@
 // under review shows "Withdraw the contest" to the member who opened the contest, and only to them. The dispute id
 // comes from the disputes table, which RLS shows to the contest's own parties; the answer of get_trip_wrap_up carries
 // none. The Supabase client is a fake with `rpc` and the one table read.
-import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
+import {
+  createElement,
+  Fragment,
+  useEffect,
+  useImperativeHandle,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { WrapUpHost } from '../screens/WrapUpHost';
@@ -475,5 +483,91 @@ describe('WrapUpHost: a withdrawn contest is closed for good (one contest per ma
     expect(await screen.findByText('You were marked absent')).toBeOnTheScreen();
     expect(screen.queryByText('Under review')).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', WITHDRAW)).not.toBeOnTheScreen();
+  });
+});
+
+describe('WrapUpHost: a contest decided meanwhile (03 §3.12, M41)', () => {
+  // The trip's status changes as the route reads the trip again; the host stays mounted.
+  let setStatus: (status: string) => void;
+  function Page({ viewer }: { viewer: 'driver' | 'passenger' }) {
+    const [status, set] = useState('arrived');
+    useEffect(() => {
+      setStatus = set;
+    }, []);
+    return (
+      <WrapUpHost
+        tripId={TRIP}
+        status={status}
+        viewer={viewer}
+        direction="to_campus"
+        campus="CST"
+        closed={false}
+        onDone={jest.fn()}
+      />
+    );
+  }
+
+  /** Contests from this phone, then the moderator decides and the wrap-up is read again. */
+  async function decided(
+    viewer: 'driver' | 'passenger',
+    before: unknown,
+    after: unknown,
+    link: RegExp,
+    reason: string,
+    shown: string,
+  ) {
+    let seat = before;
+    mockRespond = (name) =>
+      Promise.resolve(
+        ok(
+          name === 'open_contest'
+            ? { dispute_id: BOOKING, booking_id: BOOKING, status: 'disputed' }
+            : wrapUp([seat]),
+        ),
+      );
+    mockDisputes = () => ok([]);
+    await renderWithI18n(<Page viewer={viewer} />);
+    await fireEvent.press(await screen.findByRole('button', { name: link }));
+    await fireEvent.press(await screen.findByRole('radio', { name: reason }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText(/under review/i);
+    const reads = () => mockRpcCalls.filter(({ name }) => name === 'get_trip_wrap_up').length;
+    const was = reads();
+    seat = after;
+    await act(() => setStatus('completed'));
+    await waitFor(() => expect(reads()).toBeGreaterThan(was));
+    expect(await screen.findByText(shown)).toBeOnTheScreen();
+  }
+
+  it('a decided no-show contest no longer reads "Under review"', async () => {
+    const mark = { by: 'passenger', at: T('07:52'), contest_until: T('23:00'), status: 'pending' };
+    await decided(
+      'passenger',
+      { ...UNDER_REVIEW, status: 'no_show', no_show: mark },
+      { ...UNDER_REVIEW, status: 'no_show', no_show: { ...mark, status: 'confirmed' } },
+      /Something's wrong/,
+      'I was there',
+      'You were marked absent',
+    );
+  });
+
+  it('an upheld late-arrival mark no longer reads "under review" for the driver', async () => {
+    const late = { minutes: 8, mark: true, mark_status: 'pending', contest_until: T('23:00') };
+    const seat = {
+      booking_id: BOOKING,
+      status: 'completed',
+      arrival: { at: T('08:21'), source: 'driver_tap' },
+      late,
+      no_show: null,
+      rider: UNDER_REVIEW.rider,
+    };
+    await decided(
+      'driver',
+      seat,
+      { ...seat, late: { ...late, mark_status: 'confirmed' } },
+      /^Contest the mark/,
+      'Road closure',
+      '8 min after your promise: a late-arrival mark',
+    );
   });
 });
