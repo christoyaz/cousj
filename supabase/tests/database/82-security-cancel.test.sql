@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(49);
+select plan(53);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -40,6 +40,24 @@ $$;
 \set t2 'a2800000-0000-4000-8000-000000000002'
 \set s1 'a2900000-0000-4000-8000-000000000001'
 \set rep 'a3900000-0000-4000-8000-000000000001'
+
+-- DL-17: a series_future cancel is one operation: each recipient gets one push, and an inbox line per trip.
+savepoint ops;
+update public.trips set series_id = :'s1' where id in (:'t1', :'t2');
+insert into public.push_tokens (user_id, token, platform, app_version)
+values (pg_temp.uid('U-DRV'), 'ExponentPushToken[zzzsecuritycancel]', 'android', '1.0.0');
+select is(pg_temp.cancel('ADM', :'t2', 'series_future') ->> 'trips_cancelled', '2', 'both coming occurrences');
+select is((select count(*) from public.notifications as n where n.type = 'trip.security_cancelled'
+  and n.user_id = pg_temp.uid('U-DRV')), 2::bigint, 'an inbox line per trip');
+select is((select count(*) from private.notification_outbox as o where o.event_type = 'trip.security_cancelled'
+  and o.recipient_id = pg_temp.uid('U-DRV')), 1::bigint, 'and one push');
+rollback to savepoint ops;
+-- A standing seat on the series makes the moderator an involved party, with no booking on a coming trip.
+update public.trips set series_id = :'s1' where id in (:'t1', :'t2');
+insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+values (gen_random_uuid(), :'s1', pg_temp.uid('MOD'), pg_temp.uid('U-DRV'), 2, 'Kaslik', 300);
+select is(pg_temp.cancel('MOD', :'t2', 'series_future') ->> 'message', 'involved_party', 'never a series one has a seat on');
+rollback to savepoint ops;
 
 select is(pg_temp.cancel('MOD', :'t1', 'occurrence', '{}', null, 'short') ->> 'message', 'reason_required', 'a reason');
 select is(pg_temp.cancel('MOD', :'t1', 'weekly') ->> 'message', 'invalid_input', 'a known scope');
