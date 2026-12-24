@@ -208,7 +208,7 @@ the script (fictitious students of `packages/test-fixtures/personas.json`); the 
 - PostgREST keeps its database connections for up to 30 minutes (compose override, B101), and a session keeps the
   `alter database ... set` values of its start (`app.staff_mfa_required`, `app.env`). `deploy.sh` restarts `rest` after the
   stack is up; after a database restart outside a deploy, or a manual `alter database ... set`, run
-  `docker compose restart rest` from the release folder.
+  `sudo docker compose --project-name cousj --env-file /opt/cousj/.env -f /opt/cousj/current/infra/compose/docker-compose.yml restart rest`.
 
 ## Rollback
 
