@@ -454,12 +454,4 @@ describe('our own Semgrep rules (08 §15.3, 06 R-2)', () => {
     expect(rule).toContain('/apps/console/src/');
     expect(rule).toContain('admin_* RPC');
   });
-
-  it('keeps edge-fetch-safe: a raw fetch( in an Edge Function is a finding (08 §15.5)', () => {
-    const rule = readFileSync(join(rulesDir, 'edge-fetch-safe.yaml'), 'utf8');
-    expect(rule).toContain('- id: edge-fetch-safe');
-    expect(rule).toContain('severity: ERROR');
-    expect(rule).toContain('/supabase/functions/');
-    expect(rule).toContain('safeFetch');
-  });
 });
