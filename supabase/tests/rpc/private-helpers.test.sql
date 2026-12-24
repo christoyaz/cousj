@@ -536,6 +536,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.deletion_due_at(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.deletion_due_at(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.deletion_due_at(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.deletion_earliest_at(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.deletion_earliest_at(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.deletion_earliest_at(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.refuse_scheduled_deletion()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.refuse_scheduled_deletion()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.refuse_scheduled_deletion()', false);
@@ -551,9 +554,18 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.deletion_effects(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.deletion_effects(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.deletion_effects(uuid, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_complete_deletions(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_complete_deletions(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_complete_deletions(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.deletion_held(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.deletion_held(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.deletion_held(uuid, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.release_report_code()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.release_report_code()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.release_report_code()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.keep_code_for_open_reports()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.keep_code_for_open_reports()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.keep_code_for_open_reports()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.deletion_marks_open(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.deletion_marks_open(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.deletion_marks_open(uuid)', false);
