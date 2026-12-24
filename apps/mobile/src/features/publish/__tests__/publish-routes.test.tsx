@@ -34,10 +34,17 @@ import { PublishSeatsRoute } from '../screens/PublishSeatsRoute';
 import { formatDate } from '../../../lib/time';
 
 // The notifications sheet is the push lane's (its own suites prove when it opens); here only that the page draws it.
-const mockPrompt = jest.fn<undefined, [{ show: boolean; context: string }]>();
+type PromptProps = { show: boolean; context: string; onVisibleChange?: (open: boolean) => void };
+const mockPrompt = jest.fn<undefined, [PromptProps]>();
+/** Set by a test to draw the sheet as open. */
+let mockPromptOpen = false;
 jest.mock('../../notifications/NotificationsPromptHost', () => ({
-  NotificationsPromptHost: (props: { show: boolean; context: string }) => {
+  NotificationsPromptHost: (props: PromptProps) => {
     mockPrompt(props);
+    const { onVisibleChange } = props;
+    jest.requireActual<typeof import('react')>('react').useEffect(() => {
+      if (mockPromptOpen) onVisibleChange?.(true);
+    }, [onVisibleChange]);
     return null;
   },
 }));
@@ -197,6 +204,14 @@ function DraftProbe() {
   const { form } = usePublishDraft();
   probe(form);
   return null;
+}
+
+/** Whether the screen reader is kept off this node (07 a11y-annotations P9). */
+function behindHidden(node: ReturnType<typeof screen.getByRole>): boolean {
+  for (let n: typeof node | null = node; n !== null; n = n.parent) {
+    if (n.props['importantForAccessibility'] === 'no-hide-descendants') return true;
+  }
+  return false;
 }
 
 function renderIn(page: ReactNode, initialForm?: PublishForm) {
@@ -514,6 +529,15 @@ describe('M20 wired', () => {
     expect(keys).toEqual([IDEMPOTENCY, IDEMPOTENCY]);
   });
 
+  it('hides the review from the screen reader while the consent sheet is over it', async () => {
+    mockRespond = () => Promise.resolve(raised('live_consent_required', 409));
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(publish());
+    await screen.findByText(NOTICE.bodyMd, { includeHiddenElements: true });
+    const behind = screen.getByRole('button', { name: 'Publish', includeHiddenElements: true });
+    expect(behindHidden(behind)).toBe(true);
+  });
+
   it('records nothing and publishes nothing more with Not now', async () => {
     mockRespond = () => Promise.resolve(raised('live_consent_required', 409));
     await renderIn(<PublishReviewRoute />, filled());
@@ -569,6 +593,14 @@ describe('M21 wired', () => {
     expect(mockPrompt).toHaveBeenCalledWith(
       expect.objectContaining({ show: true, context: 'publish' }),
     );
+  });
+
+  it('hides the page from the screen reader while the notifications sheet is over it', async () => {
+    mockPromptOpen = true;
+    await publishThenDone().catch(() => undefined);
+    mockPromptOpen = false;
+    const done = screen.getByRole('button', { name: 'Done', includeHiddenElements: true });
+    expect(behindHidden(done)).toBe(true);
   });
 
   it("opens the trip's page with Done", async () => {
