@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(19);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -96,6 +96,15 @@ values (pg_temp.uid('MOD'), pg_temp.uid('ADM'), 'warn', 'A fictitious reason for
 select pg_temp.log('ADM', 'moderation.warn', 'user', pg_temp.uid('MOD')) \g /dev/null
 select is(pg_temp.actions('MOD', pg_temp.uid('MOD'), 'user'), '', 'nobody reads who decided about them, or why');
 select is(pg_temp.actions('ADM', pg_temp.uid('MOD'), 'user'), 'moderation.warn', 'the deciding admin does');
+
+-- A decision that closed a report since deleted: nobody can tell who was a party to it (admin_list_audit's rule).
+insert into public.moderation_actions (target_user_id, moderator_id, action, reason, user_message, report_ids)
+values (pg_temp.uid('U-DRV'), pg_temp.uid('MOD'), 'warn', 'A fictitious reason for the test.', 'A warning.',
+  array['a2000000-0000-4000-8000-000000000999']::uuid[]);
+select pg_temp.log('MOD', 'moderation.warn', 'user', pg_temp.uid('U-DRV')) \g /dev/null
+select is(pg_temp.actions('ADM', pg_temp.uid('U-DRV'), 'user'), '',
+  'a decision whose report was deleted is not named to another reader');
+select is(pg_temp.actions('MOD', pg_temp.uid('U-DRV'), 'user'), 'moderation.warn', 'the deciding moderator reads it');
 
 select is(pg_temp.trail('ADM', '5f200000-0000-4000-8000-000000000001', 'user') ->> 'message', 'not_found', 'an unknown member');
 select is(pg_temp.trail('ADM', '5f200000-0000-4000-8000-000000000001', 'dispute') ->> 'message', 'not_found', 'an unknown contest');

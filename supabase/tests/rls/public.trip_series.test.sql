@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(68);
+select plan(69);
 
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.trip_series'::regclass), 'RLS is enabled on public.trip_series');
 select tests.check_select('anon', 'public.trip_series', 'true', false, 'anon reads no row of public.trip_series');
@@ -11,7 +11,8 @@ select tests.check_select('svc', 'public.trip_series', 'true', false, 'svc reads
 select tests.selector_has_rows('public.trip_series', array['id = ''a2900000-0000-4000-8000-000000000001'''], 's1 of public.trip_series matches a fixture row for at least one persona (F3)');
 select tests.persona_has_rows('public.trip_series', 'id = ''a2900000-0000-4000-8000-000000000001''', true, 'U-DRV owns a fixture row of s1 of public.trip_series, so its read is not "0 of 0" (pass 2)');
 select tests.check_select('U-DRV', 'public.trip_series', 'id = ''a2900000-0000-4000-8000-000000000001''', true, 'U-DRV reads s1 of public.trip_series');
-select tests.check_select('U-ACC', 'public.trip_series', 'id = ''a2900000-0000-4000-8000-000000000001''', false, 'U-ACC reads nothing of s1 of public.trip_series');
+select tests.persona_has_rows('public.trip_series', 'id = ''a2900000-0000-4000-8000-000000000001''', true, 'U-ACC owns a fixture row of s1 of public.trip_series, so its read is not "0 of 0" (pass 2)');
+select tests.check_select('U-ACC', 'public.trip_series', 'id = ''a2900000-0000-4000-8000-000000000001''', true, 'U-ACC reads s1 of public.trip_series');
 select tests.check_select('U-REQ', 'public.trip_series', 'id = ''a2900000-0000-4000-8000-000000000001''', false, 'U-REQ reads nothing of s1 of public.trip_series');
 select tests.check_select('U-INV', 'public.trip_series', 'id = ''a2900000-0000-4000-8000-000000000001''', false, 'U-INV reads nothing of s1 of public.trip_series');
 select tests.check_select('U-PIN', 'public.trip_series', 'id = ''a2900000-0000-4000-8000-000000000001''', false, 'U-PIN reads nothing of s1 of public.trip_series');

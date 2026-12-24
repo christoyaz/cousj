@@ -60,8 +60,9 @@ end;
 $$;
 create function pg_temp.apply(p_code text, p_user text, p_action text, p_reason text, p_report text) returns jsonb
 language sql as $$
-  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L, null, array[%L]::uuid[])',
-    pg_temp.uid(p_user), p_action, p_reason, p_report))
+  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L, null, array[%L]::uuid[], p_reason_code => %L)',
+    pg_temp.uid(p_user), p_action, p_reason, p_report,
+    case when p_action <> 'warn' then 'other' end))
 $$;
 
 -- 1. A report nobody has acted on: an empty trail.

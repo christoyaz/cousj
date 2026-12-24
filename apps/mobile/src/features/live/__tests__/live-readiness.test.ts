@@ -1,11 +1,12 @@
 // B38a client part 1b (04 §5.3): the checks before `start_live_session`, with expo-location mocked.
 import * as Location from 'expo-location';
 import { PermissionsAndroid, Platform } from 'react-native';
-import { checkLiveReadiness } from '../live-readiness';
+import { checkLiveReadiness, locationPromptDue } from '../live-readiness';
 
 jest.mock('expo-location', () => ({
   hasServicesEnabledAsync: jest.fn(),
   requestForegroundPermissionsAsync: jest.fn(),
+  getForegroundPermissionsAsync: jest.fn(),
 }));
 const loc = Location as jest.Mocked<typeof Location>;
 
@@ -64,5 +65,49 @@ describe('checkLiveReadiness (04 §5.3, before start_live_session)', () => {
     );
     await checkLiveReadiness();
     expect(askNotifications).not.toHaveBeenCalled();
+  });
+});
+
+describe('locationPromptDue (05 §10.4, 08 live.disclosure: before the phone asks)', () => {
+  afterEach(() => jest.restoreAllMocks());
+  it.each([
+    ['not asked yet', { granted: false, status: 'undetermined', canAskAgain: true }, true],
+    [
+      'refused but the phone will ask again',
+      { granted: false, status: 'denied', canAskAgain: true },
+      true,
+    ],
+    ['already granted', { granted: true, status: 'granted', canAskAgain: true }, false],
+    [
+      'refused for good: the phone will not ask',
+      { granted: false, status: 'denied', canAskAgain: false },
+      false,
+    ],
+  ])('%s', async (_name, permission, due) => {
+    loc.getForegroundPermissionsAsync.mockResolvedValue(permission as never);
+    await expect(locationPromptDue()).resolves.toBe(due);
+  });
+  it('is due again for an approximate grant on Android: the phone asks for the precise one', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    loc.getForegroundPermissionsAsync.mockResolvedValue({
+      granted: true,
+      status: 'granted',
+      canAskAgain: true,
+      android: { accuracy: 'coarse' },
+    } as never);
+    await expect(locationPromptDue()).resolves.toBe(true);
+  });
+  it('is not due for a precise grant', async () => {
+    loc.getForegroundPermissionsAsync.mockResolvedValue({
+      granted: true,
+      status: 'granted',
+      canAskAgain: true,
+      android: { accuracy: 'fine' },
+    } as never);
+    await expect(locationPromptDue()).resolves.toBe(false);
+  });
+  it('is not due when the phone cannot say', async () => {
+    loc.getForegroundPermissionsAsync.mockRejectedValue(new Error('no'));
+    await expect(locationPromptDue()).resolves.toBe(false);
   });
 });

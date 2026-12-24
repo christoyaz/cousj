@@ -30,10 +30,12 @@ import {
   ErrorState,
 } from '../../../ui';
 import { AppBottomSheet, type SheetIndex } from '../../../ui/AppBottomSheet';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import { pinAreas, selectedPinId } from '../find-passengers';
 import type { useInviteAction } from '../useInviteAction';
 import type { PassengerPinsQuery } from '../usePassengerPins';
 import { PassengerPinRow } from './PassengerPinRow';
+import { OfflineNotice } from '../../connection';
 
 const REF = 'M28';
 
@@ -81,6 +83,8 @@ export function FindPassengersScreen({
       : invite.failure.kind === 'gone'
         ? { key: tk('trip.passengers.gone'), params: {} }
         : errorText(invite.failure.error, REF);
+  // iOS has no live region, so the refusal is announced there, over what the reader is saying
+  useAnnounce(refusal === null ? null : t(refusal.key, refusal.params), { interrupt: true });
   const day = formatDate(new Date(trip.departureAt));
 
   // After a sent invite the next match that is not invited yet is chosen, once for each notice.
@@ -109,6 +113,7 @@ export function FindPassengersScreen({
     <View
       style={{ paddingHorizontal: edge, paddingBottom: theme.space['3'], gap: theme.space['2'] }}
     >
+      <OfflineNotice loaded={query.status === 'ready'} />
       {query.status === 'loading' ? (
         <AppText role="body">{t('trip.passengers.loading')}</AppText>
       ) : null}
