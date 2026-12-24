@@ -330,7 +330,7 @@ describe('Confirm', () => {
       body: { purpose: 'pickup', direction: 'to_campus' },
     });
     expect(
-      screen.getByText('Only you see your home point. It fills in your pickup or start point.'),
+      screen.getByText(/^Only you see your home point\..*rather than your front door/),
     ).toBeOnTheScreen();
   });
 

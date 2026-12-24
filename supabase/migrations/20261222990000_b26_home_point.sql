@@ -68,6 +68,11 @@ grant execute on function public.set_my_home_point(double precision, double prec
 comment on function public.set_my_home_point(double precision, double precision) is
   'B26, 02 S0-124b: set the caller''s own home point, or remove it with two nulls.';
 
+-- A member finishing a trip with a deletion scheduled still passes the caller check, so the table refuses a new
+-- point for them, as 20261222410000 does for trips and requests. An upsert fires it too; removing does not.
+create trigger home_points_refuse_scheduled_deletion before insert on private.home_points
+  for each row execute function private.refuse_scheduled_deletion('user_id');
+
 -- 08 §20.11: the point goes when the deletion is asked, not at its completion.
 create function private.drop_home_point() returns trigger
 language plpgsql security definer set search_path = ''
@@ -112,7 +117,9 @@ as $$
       from public.profiles as p join public.profile_private as pp on pp.user_id = p.id
       where p.id = p_uid),
     -- 02 S0-124b: the member's own home point, or null.
-    'home_point', private.home_point_json(p_uid),
+    'home_point', (select jsonb_build_object('lat', extensions.st_y(h.location::extensions.geometry),
+        'lng', extensions.st_x(h.location::extensions.geometry))
+      from private.home_points as h where h.user_id = p_uid),
     -- Staff roles the member holds (user_roles.role, granted_at); who granted them and why stay with the admins.
     'staff_roles', (
       select coalesce(jsonb_agg(jsonb_build_object('role', r.role, 'granted_at', r.granted_at)

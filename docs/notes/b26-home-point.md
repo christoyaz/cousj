@@ -1,7 +1,8 @@
 # b26-home-point
 
-The member's home point, database part (02 S0-124b). A new kind of personal data: the student decides before it
-lands.
+The member's home point, database part (02 S0-124b). A new kind of personal data, approved by the student on Wed 23
+Dec 2026: one private row per member, seen only by that member, used only to pre-fill points, removable, never sent
+to staff or other members.
 
 ## CHANGELOG
 

@@ -9,7 +9,7 @@
 // (it closed; 02 §6.1.1 lets them keep it) is listed so it stays checked. The Home row and the campus choice
 // are not drawn (decisions log, B26).
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -48,10 +48,14 @@ function EditForm({ profile, goBack }: { profile: MyProfile; goBack: () => void 
     (campuses.status === 'ready' ? campuses.campuses[0]?.id : undefined) ??
     null;
   const saveHome = home.save;
+  // Only the picker this page opened may hand a point back: one left waiting from before (another account on this
+  // phone) is taken and dropped, never saved.
+  const picking = useRef(false);
   useFocusEffect(
     useCallback(() => {
       const point = takePinResult('home');
-      if (point === null) return;
+      if (point === null || !picking.current) return;
+      picking.current = false;
       setHomeFailed(false);
       void saveHome({ lat: point.lat, lng: point.lng }).then((ok) => setHomeFailed(!ok));
     }, [saveHome]),
@@ -106,6 +110,7 @@ function EditForm({ profile, goBack }: { profile: MyProfile; goBack: () => void 
             home.query.status !== 'ready' || homeCampus === null
               ? undefined
               : () => {
+                  picking.current = true;
                   setPinStart('home', saved);
                   router.push({
                     pathname: '/pin',

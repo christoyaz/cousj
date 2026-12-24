@@ -197,15 +197,15 @@ export function EditProfileScreen({
             onPress={onEditHome}
             testID="profile-edit-home"
           />
-          {onRemoveHome === undefined ? null : (
-            <AppButton
-              variant="text"
-              label={t('profile.edit.home.remove')}
-              onPress={onRemoveHome}
-              testID="profile-edit-home-remove"
-            />
-          )}
         </>
+      )}
+      {onRemoveHome === undefined ? null : (
+        <AppButton
+          variant="text"
+          label={t('profile.edit.home.remove')}
+          onPress={onRemoveHome}
+          testID="profile-edit-home-remove"
+        />
       )}
     </ScrollView>
   );

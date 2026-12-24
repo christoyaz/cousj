@@ -47,6 +47,12 @@ select ok(not has_function_privilege('service_role', 'private.console_dispute_hi
 select ok(not has_function_privilege('anon', 'private.months_before(timestamp with time zone, integer)', 'execute'), 'anon may not execute private.months_before(timestamp with time zone, integer)');
 select ok(not has_function_privilege('authenticated', 'private.months_before(timestamp with time zone, integer)', 'execute'), 'authenticated may not execute private.months_before(timestamp with time zone, integer)');
 select ok(not has_function_privilege('service_role', 'private.months_before(timestamp with time zone, integer)', 'execute'), 'service_role may not execute private.months_before(timestamp with time zone, integer)');
+select ok(not has_function_privilege('anon', 'private.home_point_json(uuid)', 'execute'), 'anon may not execute private.home_point_json(uuid)');
+select ok(not has_function_privilege('authenticated', 'private.home_point_json(uuid)', 'execute'), 'authenticated may not execute private.home_point_json(uuid)');
+select ok(not has_function_privilege('service_role', 'private.home_point_json(uuid)', 'execute'), 'service_role may not execute private.home_point_json(uuid)');
+select ok(not has_function_privilege('anon', 'private.drop_home_point()', 'execute'), 'anon may not execute private.drop_home_point()');
+select ok(not has_function_privilege('authenticated', 'private.drop_home_point()', 'execute'), 'authenticated may not execute private.drop_home_point()');
+select ok(not has_function_privilege('service_role', 'private.drop_home_point()', 'execute'), 'service_role may not execute private.drop_home_point()');
 select ok(not has_function_privilege('anon', 'private.is_clean_text(text, integer)', 'execute'), 'anon may not execute private.is_clean_text(text, integer)');
 select ok(not has_function_privilege('authenticated', 'private.is_clean_text(text, integer)', 'execute'), 'authenticated may not execute private.is_clean_text(text, integer)');
 select ok(not has_function_privilege('service_role', 'private.is_clean_text(text, integer)', 'execute'), 'service_role may not execute private.is_clean_text(text, integer)');
@@ -605,12 +611,6 @@ select ok(not has_function_privilege('service_role', 'private.campus_point(jsonb
 select ok(not has_function_privilege('anon', 'private.campus_outline(jsonb)', 'execute'), 'anon may not execute private.campus_outline(jsonb)');
 select ok(not has_function_privilege('authenticated', 'private.campus_outline(jsonb)', 'execute'), 'authenticated may not execute private.campus_outline(jsonb)');
 select ok(not has_function_privilege('service_role', 'private.campus_outline(jsonb)', 'execute'), 'service_role may not execute private.campus_outline(jsonb)');
-select ok(not has_function_privilege('anon', 'private.home_point_json(uuid)', 'execute'), 'anon may not execute private.home_point_json(uuid)');
-select ok(not has_function_privilege('authenticated', 'private.home_point_json(uuid)', 'execute'), 'authenticated may not execute private.home_point_json(uuid)');
-select ok(not has_function_privilege('service_role', 'private.home_point_json(uuid)', 'execute'), 'service_role may not execute private.home_point_json(uuid)');
-select ok(not has_function_privilege('anon', 'private.drop_home_point()', 'execute'), 'anon may not execute private.drop_home_point()');
-select ok(not has_function_privilege('authenticated', 'private.drop_home_point()', 'execute'), 'authenticated may not execute private.drop_home_point()');
-select ok(not has_function_privilege('service_role', 'private.drop_home_point()', 'execute'), 'service_role may not execute private.drop_home_point()');
 select ok(has_function_privilege('authenticated', 'private.rls_in_ride_context(uuid)', 'execute'), 'authenticated may execute private.rls_in_ride_context(uuid)');
 select ok(not has_function_privilege('anon', 'private.rls_in_ride_context(uuid)', 'execute'), 'anon may not execute private.rls_in_ride_context(uuid)');
 select ok(not has_function_privilege('service_role', 'private.rls_in_ride_context(uuid)', 'execute'), 'service_role may not execute private.rls_in_ride_context(uuid)');

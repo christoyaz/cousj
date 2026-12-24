@@ -16,6 +16,8 @@ describe('WhatWeKeepScreen (M58, the list)', () => {
       'What CoUSJ keeps about you',
       'Your profile',
       'While your account exists',
+      'Home point, if you save one',
+      'Until you remove it or ask to delete your account',
       'Trips and bookings',
       'Kept without your name after 12 months',
       'Chats',
