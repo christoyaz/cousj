@@ -65,7 +65,7 @@ function accepted({ from, to }: Period): boolean {
 export function StatsPage() {
   const { t } = useTranslation();
   const staff = useStaff();
-  if (staff !== undefined && staff !== null && staff.flags.admin_stats !== true) {
+  if (staff !== undefined && staff !== null && staff.flags['admin_stats'] !== true) {
     return (
       <div className="grid gap-6">
         <h1 className="text-2xl font-semibold">{t('console.stats.title')}</h1>
