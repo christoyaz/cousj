@@ -103,8 +103,8 @@ start it late. Set it up once:
 reset signs everyone out, drops what testers typed and removes the console's authenticators, so the staff accounts
 set theirs up again. The uptime probe can report staging down if it looks during the reset.
 
-The run's log is public: it shows only the script's own lines. When it fails, its last line says where to look;
-`sudo /opt/cousj/bin/demo-reset.sh check` on the host shows the rest and changes no data. A run whose connection
+The run's log is public: it shows only the script's own lines. When it fails, do what its last lines say; where they
+name the wipe or the load, `sudo /opt/cousj/bin/demo-reset.sh check` on the host shows why and changes no data. A run whose connection
 dropped (status 255) may have left the two staff accounts closed: run the workflow again.
 
 ## Steps
