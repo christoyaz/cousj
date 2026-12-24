@@ -95,6 +95,7 @@ database restore_<time>"` when done.
   from the snapshot and tells you to deploy. Run `deploy.sh <sha of the current release>` to start everything, then
   replay the account deletions newer than the backup (01 §13.1; the domain routine is not built yet: the restored `audit_log` is the backup's and
   does not hold them: list them from the copy in `backups/pre-restore/<time>.dump`). It refuses while a deploy runs (nothing is changed); wait for the deploy, or stop it first.
+  On staging the restored database holds its staff roles: see "A rebuilt host" below before restoring onto one.
 - **Old data comes back with a restore.** A backup holds what was stored when it was taken, so rows that the
   nightly job has deleted since are back, and so is every push that was still waiting. The database's own scheduled
   jobs (`pg_cron`) start again at once and work on the old data; nothing leaves while the other services are stopped.
@@ -147,7 +148,11 @@ database restore_<time>"` when done.
   and the passwords from `.env`; applying the old hashes over them could lock the services out. Read the file, apply a
   single statement by hand only if a role is truly missing, and delete the copy afterwards.
 - **A rebuilt host:** follow `staging-host.md`, put the same four names in the new `.env`, deploy once, then restore
-  `--live`.
+  `--live`. On staging, between the deploy and the restore, run `sudo /opt/cousj/bin/demo-reset.sh staff-password`: the
+  new Keycloak has the public password on the staff accounts, and the restored database gives them their roles back.
+  The restore leaves Keycloak's own database alone, so the private password stays. If it was not run first, run it
+  right after the next deploy, then a full `demo-reset.sh` (it replaces the restored data) if anyone could have signed
+  in as staff in between: only that removes their console sessions and authenticators.
 
 ## The drill on the local stack
 

@@ -2,13 +2,16 @@
 // link is taken once, when the active campuses hold it (05 M16: "prefilled with the last campus from Home");
 // the point row opens M17 with the purpose, the direction and the campus (05 M17 Route), and the point M17
 // hands back (lib/pin-result.ts) is taken each time this page is shown again. The drive time is the draft's
-// quote; Next goes to M19. A campus list that cannot be read is a snackbar with Try again.
+// quote; Next goes to M19. A campus list that cannot be read is a snackbar with Try again. The picker lists the
+// member's recent campuses first (get_my_recent_campuses, as M22 does); a failed read leaves them out.
+import { getMyRecentCampuses } from '@cousj/api-client';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText, type AppError } from '../../../lib/errors';
-import { takePinResult } from '../../../lib/pin-result';
+import { takePinResult, type PinPurpose } from '../../../lib/pin-result';
+import { getSupabase } from '../../../lib/supabase';
 import { useHomePlace } from '../../pin';
 import { PageSnackbar } from '../components/PageSnackbar';
 import { DEFAULT_PUBLISH_RULES } from '../publish-server';
@@ -24,6 +27,20 @@ export function PublishRouteRoute() {
   const { campus } = useLocalSearchParams<{ campus?: string }>();
   const { form, dispatch, campuses, retryCampuses, quote } = usePublishDraft();
   const now = useClock();
+
+  const [recent, setRecent] = useState<readonly string[]>();
+  useEffect(() => {
+    const read = new AbortController();
+    void getMyRecentCampuses(getSupabase(), read.signal).then(
+      (result) => {
+        if (!read.signal.aborted && result.error === null) {
+          setRecent(result.data.map((row) => row.campusId));
+        }
+      },
+      () => undefined,
+    );
+    return () => read.abort();
+  }, []);
 
   const linked = useRef(false);
   useEffect(() => {
@@ -70,6 +87,7 @@ export function PublishRouteRoute() {
         form={form}
         dispatch={dispatch}
         campuses={campuses.status === 'ready' ? campuses.campuses : []}
+        recentCampusIds={recent}
         now={now}
         rules={DEFAULT_PUBLISH_RULES}
         usualDurationS={quote.status === 'ready' ? quote.quote.durationS : undefined}
