@@ -3,18 +3,22 @@
 // campuses, and shows what the profile already holds as chosen (the USJ sign-in may have given one or both). A
 // member whose profile holds both skips the page at once (S0-124b). Continue saves both with update_my_profile
 // (useSaveMyProfile: the RPC writes both columns) and goes to the index; a refusal is a snackbar with its
-// sentence and the page stays. A list that cannot be read is S-ERR in its own group, a profile that cannot be
+// sentence and the page stays. A refusal as account_inactive (the account changed: suspended, or a newer text to
+// accept) runs the boot again first, busy until its answer, as M08 does (DriverRoute): the gate moves a restricted
+// member itself, and one who has "Before you start" to finish is sent there from here, since the gate lets them
+// stay on this page. A list that cannot be read is S-ERR in its own group, a profile that cannot be
 // read S-ERR for the page; both have Try again. With no faculty to choose from the page cannot be finished, so it
 // goes on to the index with nothing saved, by the rule Home asks with (home/about-you-required.ts). The server accepts the write only from a member who finished
 // "Before you start" (an active member), so this page comes after it and never before.
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, ErrorState, Skeleton } from '../../../ui';
+import { useBoot } from '../../boot';
 import { useActiveCampuses } from '../../campuses';
 import { OfflineNotice } from '../../connection';
 import { useFaculties, useMyProfile, useSaveMyProfile, type MyProfile } from '../../profile';
@@ -30,6 +34,21 @@ function AboutYouForm({ profile }: { profile: MyProfile }) {
   const faculties = useFaculties();
   const campuses = useActiveCampuses();
   const saving = useSaveMyProfile();
+  const { retry: rerunBoot } = useBoot();
+  // The last account_inactive refusal the boot has been run for: until then Continue stays busy.
+  const [checked, setChecked] = useState<typeof saving.error>(null);
+  const asked = useRef<typeof saving.error>(null);
+  const inactive = saving.error?.code === 'account_inactive';
+  const checking = inactive && checked !== saving.error;
+  useEffect(() => {
+    const error = saving.error;
+    if (error?.code !== 'account_inactive' || asked.current === error) return;
+    asked.current = error;
+    void rerunBoot().then((next) => {
+      if (next?.kind === 'needsOnboarding') router.replace('/charter');
+      setChecked(error);
+    });
+  }, [saving.error, rerunBoot, router]);
   // undefined until the member chooses: what the profile holds shows until then.
   const [faculty, setFaculty] = useState<string | undefined>(undefined);
   const [campus, setCampus] = useState<string | undefined>(undefined);
@@ -113,10 +132,10 @@ function AboutYouForm({ profile }: { profile: MyProfile }) {
       faculty={facultyGroup}
       campus={campusGroup}
       onContinue={onContinue}
-      saving={saving.busy}
+      saving={saving.busy || checking}
       notice={
         <AppSnackbar
-          visible={refusal !== null && !hidden}
+          visible={refusal !== null && !hidden && !checking}
           message={refusal === null ? '' : t(refusal.key, refusal.params)}
           onDismiss={() => setHidden(true)}
           testID="about-you-refusal"

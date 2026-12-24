@@ -25,6 +25,7 @@ describe('parseAccountState', () => {
     expect(parseAccountState(answer)).toEqual({
       status: 'active',
       suspendedUntil: null,
+      reasonCode: null,
       statusChangedAt: '2026-11-28T09:00:00.123456+00:00',
       onboarded: true,
       onboardedAt: '2026-11-28T09:05:00+00:00',
@@ -105,5 +106,15 @@ describe('parseAccountState', () => {
     for (const value of [null, undefined, [], 'active', 1, true]) {
       expect(parseAccountState(value)).toBeNull();
     }
+  });
+});
+
+describe('parseAccountState: the reason category (05 M09, S0-82)', () => {
+  it('keeps the code, and reads an answer without one as none', () => {
+    expect(parseAccountState({ ...answer, reason_code: 'harassment' })?.reasonCode).toBe(
+      'harassment',
+    );
+    expect(parseAccountState({ ...answer, reason_code: null })?.reasonCode).toBeNull();
+    expect(parseAccountState(answer)?.reasonCode).toBeNull();
   });
 });

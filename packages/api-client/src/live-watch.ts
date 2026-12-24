@@ -65,8 +65,10 @@ export interface LiveWatchPorts {
 export interface LiveWatchHandlers {
   /** A well-formed position of the session watched, newer than the last. */
   onPos(pos: LivePos): void;
-  /** What the row says now: no session, or the session being watched (its topic is not handed on). */
-  onSession(session: { status: 'none' } | { status: 'active'; sessionId: string }): void;
+  /** What the row says now: no session, or the session being watched (its topic is not handed on; its `expires_at` is, so a phone can tell the time limit from an early end). */
+  onSession(
+    session: { status: 'none' } | { status: 'active'; sessionId: string; expiresAt: string },
+  ): void;
   /** The topic joined, or was lost (a join that errored, timed out or closed). */
   onJoin(status: 'joined' | 'lost'): void;
 }
@@ -239,7 +241,11 @@ export function watchLiveCar(ports: LiveWatchPorts, handlers: LiveWatchHandlers)
         // a handler of the join may have closed the watcher: close() promises silence after it
         if (!isClosed()) {
           safely(() => {
-            handlers.onSession({ status: 'active', sessionId: session.sessionId });
+            handlers.onSession({
+              status: 'active',
+              sessionId: session.sessionId,
+              expiresAt: session.expiresAt,
+            });
           });
         }
       }

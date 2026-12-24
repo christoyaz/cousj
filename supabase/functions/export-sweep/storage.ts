@@ -1,5 +1,6 @@
 // The Storage REST API of the exports bucket, with the server's secret key (design 01 §11; B43 part 7). Plain fetch;
 // the same headers as export-my-data's. Only the bucket `exports` is named here.
+import { gone } from '../_shared/storage-gone.ts';
 import type { StoredObject, SweepStorage } from './sweep.ts';
 
 export interface StorageOptions {
@@ -17,15 +18,6 @@ interface Entry {
 const PAGE = 100;
 /** A bound on the pages read for one folder, so a storage that never ends cannot hold the run. */
 const MAX_PAGES = 200;
-
-async function gone(response: Response): Promise<boolean> {
-  try {
-    const body = (await response.json()) as { statusCode?: unknown };
-    return String(body.statusCode) === '404';
-  } catch {
-    return false;
-  }
-}
 
 export function restStorage(options: StorageOptions): SweepStorage {
   const fetcher = options.fetch ?? fetch;

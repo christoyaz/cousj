@@ -368,6 +368,83 @@ describe('shippedPackages: what a bundle ships through its workspace dependencie
     expect(() => shippedPackages('apps/mobile', workspaces.slice(0, 1), list)).toThrow('@x/api');
   });
 
+  it.each(['link:../../packages/api', 'file:../../packages/api', 'workspace:../../packages/api'])(
+    'follows a workspace named by its path, %s',
+    (spec) => {
+      const app: Workspace = { dir: 'apps/mobile', name: '@x/mobile', dependencies: { ui: spec } };
+      const found = shippedPackages('apps/mobile', [app, ...workspaces.slice(1)], list);
+      expect(found.map((entry) => entry.name).sort()).toEqual(['react', 'supabase', 'zod']);
+    },
+  );
+
+  it.each(['link:../../elsewhere', 'file:../vendor/thing.tgz', 'workspace:../../elsewhere'])(
+    'refuses a path that is no workspace, %s',
+    (spec) => {
+      const app: Workspace = { dir: 'apps/mobile', name: '@x/mobile', dependencies: { ui: spec } };
+      expect(() => shippedPackages('apps/mobile', [app], list)).toThrow('ui');
+    },
+  );
+
+  // pnpm also links a workspace from a bare path, an override or a catalog entry: the lockfile says so.
+  it.each(['../../packages/api', '1.0.0', 'catalog:'])(
+    'follows the workspace the lockfile links, whatever the manifest says (%s)',
+    (spec) => {
+      const app: Workspace = {
+        dir: 'apps/mobile',
+        name: '@x/mobile',
+        dependencies: { ui: spec },
+        locked: { ui: 'link:../../packages/api' },
+      };
+      const found = shippedPackages('apps/mobile', [app, ...workspaces.slice(1)], list);
+      expect(found.map((entry) => entry.name).sort()).toEqual(['react', 'supabase', 'zod']);
+    },
+  );
+
+  it('refuses a locked link to a folder that is no workspace', () => {
+    const app: Workspace = {
+      dir: 'apps/mobile',
+      name: '@x/mobile',
+      dependencies: { ui: '1.0.0' },
+      locked: { ui: 'link:../../elsewhere' },
+    };
+    expect(() => shippedPackages('apps/mobile', [app], list)).toThrow('ui');
+  });
+
+  it("reads this repository's locked links", () => {
+    const console_ = readWorkspaces().find((workspace) => workspace.dir === 'apps/console');
+    expect(console_?.locked?.['@cousj/api-client']).toBe('link:../../packages/api-client');
+  });
+
+  // An "npm:" alias shares a name without being the same package.
+  it('does not let an alias of the same name excuse a hidden peer', () => {
+    const api: Workspace = {
+      dir: 'packages/api',
+      name: '@x/api',
+      peerDependencies: { driver: '1.0.0' },
+      devDependencies: { driver: '1.0.0' },
+    };
+    const app: Workspace = {
+      dir: 'apps/mobile',
+      name: '@x/mobile',
+      dependencies: { '@x/api': 'workspace:*', driver: 'npm:other@1.0.0' },
+    };
+    expect(() => shippedPackages('apps/mobile', [app, api], list)).toThrow('driver');
+  });
+
+  // pnpm records such a peer as a development dependency only, so `licenses list --prod` leaves it out.
+  it('refuses a peer that is also a development dependency and that nothing ships by name', () => {
+    const api: Workspace = {
+      dir: 'packages/api',
+      name: '@x/api',
+      peerDependencies: { driver: '1.0.0' },
+      devDependencies: { driver: '1.0.0' },
+    };
+    const app = workspaces[0] as Workspace;
+    expect(() => shippedPackages('apps/mobile', [app, api], list)).toThrow('driver');
+    const declared = { ...app, dependencies: { ...app.dependencies, driver: '1.0.0' } };
+    expect(() => shippedPackages('apps/mobile', [declared, api], list)).not.toThrow();
+  });
+
   it("finds this repository's packages behind both apps", () => {
     const real = readWorkspaces();
     for (const app of ['apps/mobile', 'apps/console']) {

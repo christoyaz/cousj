@@ -121,6 +121,10 @@ describe('banning a member', () => {
     fireEvent.change(wordBox(), { target: { value: 'ban' } });
     expect(go()).toHaveProperty('disabled', true);
     fireEvent.change(wordBox(), { target: { value: 'BAN' } });
+    expect(go()).toHaveProperty('disabled', true);
+    fireEvent.click(
+      screen.getByRole('radio', { name: t('console.sanctions.category.harassment') }),
+    );
     expect(go()).toHaveProperty('disabled', false);
     expect(named('admin_apply_sanction')).toHaveLength(0);
   });
@@ -141,6 +145,9 @@ describe('banning a member', () => {
       target: { value: 'Your account is closed.' },
     });
     fireEvent.change(wordBox(), { target: { value: 'BAN' } });
+    fireEvent.click(
+      screen.getByRole('radio', { name: t('console.sanctions.category.harassment') }),
+    );
     fireEvent.click(confirm(banTitle(), 'console.sanctions.ban.confirm'));
     const status = await screen.findByRole('status');
     expect(status.textContent).toContain(t('console.sanctions.ban.done'));
@@ -167,6 +174,9 @@ describe('banning a member', () => {
     await openBan();
     fireEvent.change(reasonBox(), { target: { value: REASON } });
     fireEvent.change(wordBox(), { target: { value: 'BAN' } });
+    fireEvent.click(
+      screen.getByRole('radio', { name: t('console.sanctions.category.harassment') }),
+    );
     fireEvent.click(confirm(banTitle(), 'console.sanctions.ban.confirm'));
     await within(dialog(banTitle())).findByText(t('errors.reauth_required'));
     expect((reasonBox() as HTMLTextAreaElement).value).toBe(REASON);
@@ -183,6 +193,9 @@ describe('banning a member', () => {
     await openBan();
     fireEvent.change(reasonBox(), { target: { value: REASON } });
     fireEvent.change(wordBox(), { target: { value: 'BAN' } });
+    fireEvent.click(
+      screen.getByRole('radio', { name: t('console.sanctions.category.harassment') }),
+    );
     fireEvent.click(confirm(banTitle(), 'console.sanctions.ban.confirm'));
     await within(dialog(banTitle())).findByText(t('errors.forbidden'));
     expect(named('admin_apply_sanction')).toHaveLength(1);
@@ -193,6 +206,9 @@ describe('banning a member', () => {
     await openBan();
     fireEvent.change(reasonBox(), { target: { value: REASON } });
     fireEvent.change(wordBox(), { target: { value: 'BAN' } });
+    fireEvent.click(
+      screen.getByRole('radio', { name: t('console.sanctions.category.harassment') }),
+    );
     fireEvent.click(confirm(banTitle(), 'console.sanctions.ban.confirm'));
     await within(dialog(banTitle())).findByText(t('errors.forbidden'));
     fireEvent.click(
@@ -208,6 +224,9 @@ describe('banning a member', () => {
     await openBan();
     fireEvent.change(reasonBox(), { target: { value: REASON } });
     fireEvent.change(wordBox(), { target: { value: 'BAN' } });
+    fireEvent.click(
+      screen.getByRole('radio', { name: t('console.sanctions.category.harassment') }),
+    );
     const go = confirm(banTitle(), 'console.sanctions.ban.confirm');
     // Both clicks land before the page draws again, so the button is not yet disabled for the second.
     act(() => {

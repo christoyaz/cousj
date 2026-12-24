@@ -5,6 +5,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
+import type { BootState } from '../../boot/boot-machine';
 import { AboutYouRoute } from '../screens/AboutYouRoute';
 
 // The profile barrel also holds routes that reach the app's client and its AsyncStorage session store (B24):
@@ -50,6 +51,10 @@ jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => ({ replace: mockReplace, push: mockPush }),
 }));
+
+// The boot gate's re-run (B24), whose answer the tests set.
+const mockRerun = jest.fn<Promise<BootState | null>, []>();
+jest.mock('../../boot', () => ({ useBoot: () => ({ state: null, retry: mockRerun }) }));
 
 const ok = (data: unknown): Answer => ({ data, error: null, status: 200 });
 const raised = (code: string, status: number, detail: object = {}): Answer => ({
@@ -123,6 +128,8 @@ beforeEach(() => {
   mockCalls.length = 0;
   mockReplace.mockClear();
   mockPush.mockClear();
+  mockRerun.mockReset();
+  mockRerun.mockResolvedValue({ kind: 'active', offline: false });
   mockRespond = served(profile(null, null));
 });
 
@@ -195,6 +202,33 @@ describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
     expect(mockReplace).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: CONTINUE })).toBeEnabled();
   });
+
+  it.each([
+    ['says Before you start is not finished: goes there', 'needsOnboarding', true],
+    ['still says active: stays, with the sentence', 'active', false],
+  ] as const)(
+    'refused with account_inactive, the boot runs again and %s',
+    async (_, kind, leaves) => {
+      const answers = served(profile(null, null));
+      mockRespond = (call) =>
+        call.name === 'update_my_profile'
+          ? Promise.resolve(raised('account_inactive', 403, { reason: 'onboarding_incomplete' }))
+          : answers(call);
+      mockRerun.mockResolvedValue({ kind, offline: false });
+      await renderWithI18n(<AboutYouRoute />);
+      await fireEvent.press(await screen.findByRole('radio', { name: 'Faculty of Testing' }));
+      await fireEvent.press(await screen.findByRole('radio', { name: 'Campus One' }));
+      await fireEvent.press(screen.getByRole('button', { name: CONTINUE }));
+      await waitFor(() => expect(mockRerun).toHaveBeenCalledTimes(1));
+      if (leaves) {
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/charter'));
+      } else {
+        expect(await screen.findByText("Your account can't do this right now.")).toBeOnTheScreen();
+        expect(screen.getByRole('button', { name: CONTINUE })).toBeEnabled();
+        expect(mockReplace).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it('while it saves, Continue is busy and a second press sends nothing more', async () => {
     const answers = served(profile(null, null));

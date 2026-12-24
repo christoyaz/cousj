@@ -114,6 +114,12 @@ describe('RestrictedRoute: M09 wired to get_my_account_state() (05 §5 M09)', ()
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
+  it('the reason category the server gives shows after the date', async () => {
+    const answer = state('suspended');
+    await open({ ...answer, data: { ...(answer.data as object), reason_code: 'unsafe_driving' } });
+    expect(await screen.findByText('Until Mon 12 Oct · Reason: unsafe driving')).toBeOnTheScreen();
+  });
+
   it('a running suspension: "Account suspended" and the Beirut date', async () => {
     await open(state('suspended'));
     expect(await screen.findByRole('header', { name: 'Account suspended' })).toBeOnTheScreen();

@@ -5,7 +5,10 @@
 // location records the grant of the text shown and publishes again (Not now publishes nothing and records
 // nothing); driver_attestation_required sends the driver to M08 (05 M08, S0-81); quote_expired asks a new quote
 // and publishes again, once. Any other refusal, or a quote that cannot be had, is the flow's error, which the
-// route shows. The calls are ports, so the route passes the api-client's and the tests their fakes. Each call
+// route shows. A publish whose answer never came (no network, a timeout, an unknown fault) may have made the
+// trip, so its key and quote are held (PublishDraftProvider, while the form is unchanged) and the next publish sends
+// that exact pair first: idem_begin replays the stored answer before any check of the quote (03 §1.4). The server's
+// quote_expired means nothing was stored, so a new quote goes with the same key. The calls are ports, so the route passes the api-client's and the tests their fakes. Each call
 // runs under 05 §4.4's 10 s limit; a flow left behind (the screen gone) aborts what runs and drops its answer.
 import type { ConsentRecord, PublishedTrip, RpcResult } from '@cousj/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -14,7 +17,20 @@ import type { QuoteOutcome } from './quote';
 
 export const PUBLISH_LIMIT_MS = 10_000;
 
+/** What a publish was sent with. */
+export interface SentPublish {
+  key: string;
+  quoteId: string;
+}
+
+/** Where the publish whose answer is not known is kept: longer than the page that sent it. */
+export interface UnansweredPublish {
+  read: () => SentPublish | null;
+  keep: (sent: SentPublish | null) => void;
+}
+
 export interface PublishFlowDeps {
+  unanswered?: UnansweredPublish;
   /** A quote that has not expired, or why there is none; `force` asks a new one. */
   fresh: (options?: { force?: boolean }) => Promise<QuoteOutcome>;
   /** publish_trip for the form, with this quote and key. */
@@ -41,6 +57,14 @@ export type PublishFlowState =
 
 // A call that threw, or an answer with no trip: nothing of it is kept.
 const UNKNOWN: AppError = { code: 'unknown', params: {} };
+
+/** The answers that leave it unknown whether the trip was made. */
+const NO_ANSWER: ReadonlySet<AppError['code']> = new Set([
+  'network',
+  'timeout',
+  'edge_blocked',
+  'unknown',
+]);
 
 /** The error as the screens read it: the code and its values, nothing else of the answer. */
 function asAppError(error: { code: AppError['code']; params?: Record<string, unknown> }): AppError {
@@ -93,23 +117,27 @@ export function usePublishFlow(deps: PublishFlowDeps): {
 
   /** One publish of this key, with one new quote after quote_expired. */
   const send = useCallback(async (): Promise<void> => {
-    const { fresh, publish, newKey } = latest.current;
-    key.current ??= newKey();
+    const { fresh, publish, newKey, unanswered } = latest.current;
+    const kept = unanswered?.read() ?? null;
+    key.current = kept?.key ?? key.current ?? newKey();
     const clientRequestId = key.current;
     set({ step: 'publishing' });
     try {
-      let got = await fresh();
+      let got: QuoteOutcome | null = kept === null ? await fresh() : null;
       for (let attempt = 0; ; attempt += 1) {
-        if (got.error !== null) {
+        if (got !== null && got.error !== null) {
           set({ step: 'failed', error: asAppError(got.error) });
           return;
         }
-        const { quoteId } = got.quote;
+        const quoteId = got === null ? (kept as SentPublish).quoteId : got.quote.quoteId;
+        // Held before it goes: a page left while it runs never hears the answer.
+        unanswered?.keep({ key: clientRequestId, quoteId });
         const result = await limited((signal) => publish(quoteId, clientRequestId, signal));
         if (!alive.current) return;
         if (result.error === null) {
           const [tripId] = result.data.tripIds;
           key.current = null;
+          unanswered?.keep(null);
           // A one-off publish makes its trip; a series may have none yet (it starts later, or every date is skipped).
           set(
             tripId === undefined && result.data.seriesId === null
@@ -123,6 +151,7 @@ export function usePublishFlow(deps: PublishFlowDeps): {
           return;
         }
         const { code } = result.error;
+        if (!NO_ANSWER.has(code)) unanswered?.keep(null);
         if (code === 'quote_expired' && attempt === 0) {
           got = await fresh({ force: true });
           continue;
@@ -174,10 +203,12 @@ export function usePublishFlow(deps: PublishFlowDeps): {
     [limited, send, set],
   );
 
-  // Neither stops a call that runs: its outcome leads on (review round 1).
+  // Neither stops a call that runs: its outcome leads on (review round 1). Not now answers M38 only, so one
+  // that comes after the sheet has gone leaves a published or refused publish as it is.
   const notNow = useCallback(() => {
-    if (!busy.current) set({ step: 'idle' });
-  }, [set]);
+    if (!busy.current && alive.current)
+      setState((now) => (now.step === 'consent' ? { step: 'idle' } : now));
+  }, []);
   const reset = useCallback(() => {
     if (!busy.current) set({ step: 'idle' });
   }, [set]);
