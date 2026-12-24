@@ -271,4 +271,19 @@ describe('CallbackRoute during a step-up (05 §6.13; B43)', () => {
     expect(mockReplace).not.toHaveBeenCalled();
     mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
   });
+
+  it('a refused callback whose session cannot be read leaves for the welcome page with the refusal, not the splash', async () => {
+    mockAuth.getSession.mockRejectedValue(new Error('secure store unreadable'));
+    mockGate.state = { kind: 'signedOut' } as never;
+    mockParams = { error: 'access_denied' };
+    await renderWithI18n(<CallbackRoute />);
+    await waitFor(() =>
+      expect(mockDismissTo).toHaveBeenCalledWith({
+        pathname: '/welcome',
+        params: { answer: 'refused' },
+      }),
+    );
+    expect(mockBack).not.toHaveBeenCalled();
+    mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  });
 });
