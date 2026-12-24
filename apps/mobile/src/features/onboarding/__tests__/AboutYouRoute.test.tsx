@@ -3,6 +3,7 @@
 // update_my_profile, then leaves for the index. A member whose profile already holds both skips the page (the
 // USJ sign-in gave them). The Supabase client is a fake that answers as postgrest-js does. Fictitious data.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
 import { AboutYouRoute } from '../screens/AboutYouRoute';
 
@@ -126,6 +127,10 @@ beforeEach(() => {
 });
 
 describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
+  afterEach(async () => {
+    await act(() => setConnection({ offline: false }));
+  });
+
   it('a member with neither: shows both lists with nothing chosen and Continue grey', async () => {
     await renderWithI18n(<AboutYouRoute />);
     expect(await screen.findByRole('header', { name: 'About you' })).toBeOnTheScreen();
@@ -273,5 +278,25 @@ describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
     expect(radio('Faculty Kept', true)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: CONTINUE })).toBeEnabled();
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('with a closed home campus and no campus checked, Continue is grey (05 M06b, S0-141)', async () => {
+    // The home campus is not in the list of active campuses (C1, C2); no faculty yet, so the page shows.
+    mockRespond = served(profile(null, '7c000000-0000-4000-8000-00000000dead'));
+    await renderWithI18n(<AboutYouRoute />);
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Faculty of Testing' }));
+    await screen.findByRole('radio', { name: 'Campus One' });
+    const campusChecked = ['Campus One', 'Campus Two'].some(
+      (name) => screen.queryByRole('radio', { name, checked: true }) !== null,
+    );
+    expect(campusChecked).toBe(false);
+    expect(screen.getByRole('button', { name: CONTINUE })).toBeDisabled();
+  });
+
+  it('offline, the page says so before Continue is pressed (05 §4.1 S-OFF)', async () => {
+    await renderWithI18n(<AboutYouRoute />);
+    await screen.findByRole('radio', { name: 'Campus One' });
+    await act(() => setConnection({ offline: true }));
+    expect(screen.getByText(/You're offline\./)).toBeOnTheScreen();
   });
 });

@@ -6,7 +6,7 @@
 // "no longer available". The writes are faked; the find session is the real one.
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import type { PassengerTrip as BookedTrip, RequesterTrip, SearchTrip } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
 import { forgetFind, rememberResults, startSearch, currentSearch } from '../../find';
@@ -67,6 +67,29 @@ jest.mock('expo-router', () => ({
 const mockCard = jest.fn<unknown, [string]>(() => ({ status: 'notFound' }));
 jest.mock('../../profile/profile-reads-queries', () => ({
   usePersonCard: (userId: string) => ({ query: mockCard(userId), retry: jest.fn() }),
+}));
+
+// The member's chats (useChats): the booked seat's chat is found by the trip, as the trip day finds it.
+const mockChatsRetry = jest.fn();
+let mockChatsFailed = false;
+jest.mock('../../chat', () => ({
+  ...jest.requireActual<object>('../../chat'),
+  useChats: () => ({
+    query: mockChatsFailed
+      ? { status: 'error', error: { code: 'network' }, retrying: false }
+      : {
+          status: 'ready',
+          conversations: [
+            {
+              id: 'chat-1',
+              role: 'passenger',
+              trip: { id: '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e' },
+            },
+          ],
+        },
+    retry: mockChatsRetry,
+    refresh: jest.fn(),
+  }),
 }));
 
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
@@ -179,6 +202,8 @@ function searched(found: SearchTrip = row) {
   rememberResults(search, [found]);
 }
 
+const NOTICE = 'the notice';
+
 describe('PassengerTrip (M26, a passenger)', () => {
   beforeEach(() => {
     forgetFind();
@@ -239,6 +264,64 @@ describe('PassengerTrip (M26, a passenger)', () => {
     await fireEvent.press(screen.getByTestId('trip.request.submit'));
     expect(await screen.findByText('No seats left on this trip.')).toBeOnTheScreen();
     expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('draws the route’s notice on a trip no read knows', async () => {
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        now={NOW}
+        notice={<Text>{NOTICE}</Text>}
+      />,
+    );
+    expect(screen.getByText(NOTICE)).toBeOnTheScreen();
+  });
+
+  it('a sent request whose page could not be read again reads as pending, and can be withdrawn', async () => {
+    searched();
+    mockRequest.mockResolvedValue({ ok: true, requestId: REQUEST });
+    mockWithdraw.mockResolvedValue({ ok: true, status: 'withdrawn' });
+    // The route's read fails after the send: the notice arrives and the page stays as it was.
+    function Route() {
+      const [unread, setUnread] = useState(false);
+      return (
+        <PassengerTrip
+          tripId={TRIP}
+          page={null}
+          onChanged={() => setUnread(true)}
+          now={NOW}
+          unreadWrite={unread}
+        />
+      );
+    }
+    await renderWithI18n(<Route />);
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    expect(screen.getByText('Request pending')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
+    expect(mockWithdraw.mock.calls).toEqual([[REQUEST]]);
+    expect(screen.queryByText('Request pending')).toBeNull();
+  });
+
+  // A read answered after the send: a later failure must not bring the request back (it may be declined by then).
+  it('a sent request is not brought back once a read has answered', async () => {
+    searched();
+    mockRequest.mockResolvedValue({ ok: true, requestId: REQUEST });
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        now={NOW}
+        notice={<Text>{NOTICE}</Text>}
+        unreadWrite={false}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    expect(screen.queryByText('Request pending')).toBeNull();
   });
 
   it('a requester: Request pending, and Withdraw request takes it back, then reads again', async () => {
@@ -424,7 +507,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
     // The pickup is the seat's planned 07:40 (Beirut) with its promise 07:45, not the trip's 07:20 departure.
     // The range centres on the later of the two (03 §3.7): 07:43 to 07:47.
     expect(screen.getByText('07:43\u2009\u2060\u2013\u2009\u206007:47')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: /Karim Haddad/ }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Karim Haddad/ }));
     expect(screen.getByText('Signed in with a USJ account')).toBeOnTheScreen();
   });
 
@@ -802,5 +885,54 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
     );
     expect(screen.queryByRole('button', { name: /^Departure moved/ })).toBeNull();
     expect(mockChangeRead).toHaveBeenCalledWith(REQUEST, 2, false);
+  });
+
+  it('closes M27 and the driver card from their Close buttons', async () => {
+    searched();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('trip.request.submit')).toBeNull();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Maya Khoury, Verified, 2 seats left' }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText('Signed in with a USJ account')).toBeNull();
+  });
+});
+
+// Screen check, Thu 24 Dec 2026 (S0-110: the passenger's main action in the bar is Message {{driver}}).
+describe('PassengerTrip, a booked seat messages the driver', () => {
+  it('Message in the bar opens the chat of this trip', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Message Karim Haddad' }));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/chat/[conversationId]',
+      params: { conversationId: 'chat-1' },
+    });
+  });
+});
+
+describe('PassengerTrip: the chats cannot be read', () => {
+  afterEach(() => {
+    mockChatsFailed = false;
+  });
+
+  // 05 §4.1 S-ERR: a failed read leaves a way to try again; the bar's only button must not stay grey.
+  it('keeps "Message" on, and a press reads the chats again', async () => {
+    mockChatsFailed = true;
+    mockPush.mockClear();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+    );
+    const button = screen.getByRole('button', { name: 'Message Karim Haddad' });
+    expect(button).toBeEnabled();
+    await fireEvent.press(button);
+    expect(mockChatsRetry).toHaveBeenCalledTimes(1);
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });
