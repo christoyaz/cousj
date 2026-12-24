@@ -119,7 +119,7 @@ function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode
     return () => clearTimeout(timer);
   }, [panelGone]);
   return (
-    <div className="grid gap-4">
+    <div className="@container grid gap-4">
       {back}
       {outcome === 'changed' && d.status !== 'open' ? (
         <p role="alert" className="font-medium text-destructive">
@@ -135,7 +135,7 @@ function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode
           label={contestLabel(t, 'status', d.status)}
         />
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-4 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @3xl:items-start">
         <div className="grid gap-4">
           <div className="grid gap-4 xl:grid-cols-2">
             <Section title={t('console.contests.section.contest')}>
