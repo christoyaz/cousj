@@ -76,3 +76,5 @@ Not covered by any run: PT-MOB, PT-NET, the other PT-WAF cases, PT-XSS as a test
 ## WAF run of Wed 23 Dec 2026
 
 On a developer machine, the integration suite (91 tests) and the sign-in suite (81 tests) passed with the test WAF in front of the local stack in detection mode at blocking paranoia 2. The only rules that matched were on one test's `text/plain` call (Annex I, I.3). The files that sign in or call the API through `SUPABASE_API_URL` (the Realtime, push and Keycloak GoTrue suites) went through it; the seed and race files and `claims.int.test.ts` do not call it that way. Realtime frames went through it; Coraza does not inspect them. Repeat: the commands at the top of `infra/waf/docker-compose.stack.yml`, which include running each suite with `SUPABASE_API_URL`.
+
+The same two suites then passed in **blocking** mode (Thu 24 Dec 2026), at blocking paranoia 1 and again at 2. One call was blocked each time: the `text/plain` test call to `notify-dispatch`, whose test expects a 403 and so did not tell the firewall's refusal from the function's.

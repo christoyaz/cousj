@@ -6,6 +6,8 @@
 
 **Status, said plainly.** A test WAF (Coraza 2.6.2 with OWASP CRS 4.25.3 LTS) runs on a developer machine only (B50a, `infra/waf/`, `pnpm waf:test`, ADR 0026). It has no `waf-*` hostname, no weekly run and no `evidence/waf/` folder, and **no WAF of STI's has seen CoUSJ**. The only claim CoUSJ may make is the lane's own, "passes the OWASP CRS 4.25 LTS at paranoia level _n_ with _N_ documented exclusions", and it is **not made yet**: the run against staging and in blocking mode is B99's. CoUSJ never says "compatible with USJ's WAF" before STI has tested it. A line marked UNVERIFIED has no run behind it; a line marked NOT BUILT describes something the design asks for and the repository lacks. The application's controls hold with the WAF bypassed (08 §16.6).
 
+**Limits of what was shown** (Thu 24 Dec 2026): nothing has run on staging; the app and console screens have not been used through the firewall; blocking mode has run against the local stack with the integration and sign-in suites only (Annex J).
+
 ## I.1 Names, methods and paths
 
 | Item        | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
