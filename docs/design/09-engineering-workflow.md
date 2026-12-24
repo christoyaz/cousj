@@ -978,7 +978,7 @@ The tools and their gates are 08 §18.1 and §18.3; the remediation times are 08
 | The self-pentest (08 §25) | B99 | findings fixed with a retest, or accepted in the register |
 | WAF lane (added Wed 7 Oct 2026, ADD-SEC): OWASP Coraza + CRS 4.25 LTS on the `waf-*` hostnames (01 §7.4, 08 §16.6) | weekly `waf-lane` from B50a | detection mode until B99, then blocking mode: PT-WAF-01..06 green |
 
-`pnpm security:all` runs every local tool of the list (not ZAP, MobSF or testssl, which need a deployed target or a build) and writes `security/reports/<YYYY-MM-DD>/` with each tool's output and a `README.md` (command, commit SHA, date) (08 §25.7). The research 05 §9.2 self-assessment checklist becomes `docs/sd/checklist.md` and is re-ticked at every gate.
+`pnpm security:all` runs every local tool of the list (not ZAP, MobSF or testssl, which need a deployed target or a build) and writes `security/reports/<YYYY-MM-DD>/` with each tool's output and a `README.md` (command, commit SHA, date) (08 §25.7). The research 05 §9.2 self-assessment checklist becomes `docs/sd/checklist.md` and is re-ticked at every gate. *As built (Wed 23 Dec 2026, B50 part 1): Trivy is not in the run yet (not pinned), and native-guard is left to CI; each run's `README.md` lists what it does not cover. The checklist comes later.*
 
 ---
 
@@ -1110,6 +1110,8 @@ workflows:
 3. `reactivecircus/android-emulator-runner` (pinned SHA): `api-level` from the input, `target: google_apis`, `arch: x86_64`, the profile from the input, `disable-animations: true`, emulator options `-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none`; the AVD snapshot is cached.
 4. Inside the emulator script: font scale, orientation and dark mode from the inputs; `pnpm demo:reset --target staging` (through the restricted key, §5.7); `node tools/ci/maestro-run.ts --suite <suite> --retry <0|1> --record --junit out/junit.xml` (each flow records itself with Maestro `startRecording` / `stopRecording`).
 5. Upload JUnit, videos, screenshots and `out/flaky.json`; the job summary lists failed and flaky flows with links.
+
+- *As built, Wed 23 Dec 2026 (B21 piece 1):* `android-e2e.yml` (inputs `suite`, `api-level`; started by hand or called, no schedule yet) holds no secret, so it does not target staging: it starts the local stack and the demo data on the same public-repository runner and builds the `development` app (debug, Metro), not the `e2e` release APK. The emulator is created with the runner's own SDK (no third-party action, no AVD cache). `maestro-run.ts` takes `--suite`, `--retry`, `--record` (adb screen recording), `--reset` (the local demo data before every attempt), `--minutes` and `--out`, gives the passenger flows their persona, sets font scale 2.0 for `a11y/font-scale-2`, and writes one JUnit file per attempt. Chrome's data is cleared before every attempt (Keycloak refuses a second persona in one browser). `find/search-request` is given the day two days on and needs a Karim trip that day, which the seed may not hold, so it can fail until the seed or the flow changes. Not built: `profile`, `font-scale`, `orientation`, `dark-mode`, map tiles, the routing graph.
 - Private-repository runners have about 2 vCPU and 7–8 GB [I, PLAN X4; 01 §5.3 says 7 GB], so the emulator never shares a runner with a full local stack: the lane always targets staging. (The console and `compose-smoke` jobs do run a stack on the runner, without an emulator.)
 
 ### 5.7 Deploy, reset and access to staging

@@ -79,6 +79,6 @@ A curious member; a harasser or stalker who is a member; a member who automates 
 | RR-7 | No certificate pinning or root detection                          | [Chapter 2](02-standards-and-levels.md)                            |
 | RR-8 | Over-the-air update signing is a paid feature                     | Over-the-air updates are off                                       |
 
-RR-5 and RR-9 were withdrawn in the design. The items in the "Not built or open" column are **not** accepted risks: they are work still owed. The [known-issues register](known-issues.md) is where each accepted risk and open issue is to be tracked; it does not list these yet.
+RR-5 and RR-9 were withdrawn in the design. The items in the "Not built or open" column are **not** accepted risks: they are work still owed. The [known-issues register](known-issues.md) tracks open issues and further accepted risks; it does not repeat these, which 08 §4.3 lists.
 
 TODO(docs): residual-risk register reconciled with the known-issues register and the pentest, B99 and B106.
