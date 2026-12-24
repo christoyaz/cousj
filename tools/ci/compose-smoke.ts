@@ -1,7 +1,8 @@
-// compose-smoke (design 01 §5.3, 09 §5.4; AC-ARCH-12, AC-ARCH-17): the production compose, installed on the
-// runner's empty disk by the host's own deploy.sh (which builds the console, applies every migration and runs
-// smoke.sh), installed a second time, and then asked whether two clients behind a trusted proxy get their own
-// rate-limit buckets (PT-RATE-06). It runs as root and changes the machine (certificates, /etc/hosts, /opt-like
+// compose-smoke (design 01 §5.3, 09 §5.4; part of AC-ARCH-12 and AC-ARCH-17): the production compose, installed on
+// the runner's empty disk by the host's own deploy.sh (which builds the console, applies every migration and runs
+// smoke.sh), deployed again by the script that first run installed, and then asked whether two clients behind a
+// trusted proxy get their own rate-limit buckets (the bucket half of PT-RATE-06). The systemd units are installed,
+// but none of their services is exercised. It runs as root and changes the machine (certificates, /etc/hosts, /opt-like
 // folders, systemd timers), so it refuses to run anywhere but in GitHub Actions, whose runner is thrown away.
 // Everything is fictitious: a .test domain, a certificate made here, secrets made by env-assemble.sh for this run.
 // Imports node: modules only: the job installs nothing.
@@ -50,6 +51,12 @@ export const ciSettings = (root: string): Record<string, string> => ({
   TRUSTED_PROXY_CIDRS: '172.16.0.0/12',
 });
 
+/** The first install runs the checkout's deploy.sh; later deploys run the copy it installed, as on a host. */
+export const deployScripts = (root: string): { first: string; second: string } => ({
+  first: join(REPO, 'infra/scripts/deploy.sh'),
+  second: join(root, 'bin/deploy.sh'),
+});
+
 /**
  * PT-RATE-06: `first` are the statuses of cap + 1 calls from one client address, `second` the status of one call
  * from another address right after. The first client must be let through `cap` times and then stopped, and the
@@ -57,7 +64,9 @@ export const ciSettings = (root: string): Record<string, string> => ({
  */
 export function rateFindings(first: number[], second: number, cap: number): string[] {
   const stopped = first.indexOf(429);
+  const failed = first.slice(0, cap).find((status) => status !== 200 && status !== 429);
   return [
+    ...(failed === undefined ? [] : [`the first client got ${String(failed)} before the cap`]),
     ...(stopped === -1 ? [`the first client never got 429 in ${String(first.length)} calls`] : []),
     ...(stopped !== -1 && stopped < cap
       ? [`the first client got 429 before the cap, on call ${String(stopped + 1)}`]
@@ -109,18 +118,23 @@ function certificates(root: string): string {
 }
 
 /** deploy.sh of `sha`, its output shown as it comes. A failed first deploy removes its containers, so their
- * logs are read while it runs and printed if it fails. */
-async function deploy(sha: string, env: Record<string, string>): Promise<void> {
+ * logs are read while it runs and printed if it fails; a container made again (a rollback) keeps both. */
+async function deploy(script: string, sha: string, env: Record<string, string>): Promise<void> {
   const logs = new Map<string, string>();
   const collect = setInterval(() => {
-    const names = spawnSync('docker', ['ps', '-a', '--format', '{{.Names}}'], { encoding: 'utf8' });
-    for (const name of names.stdout.split('\n').filter(Boolean)) {
-      const tail = spawnSync('docker', ['logs', '--tail', '30', name], { encoding: 'utf8' });
-      if (tail.status === 0) logs.set(name, `${tail.stdout}${tail.stderr}`);
+    const list = spawnSync('docker', ['ps', '-a', '--format', '{{.ID}} {{.Names}} {{.Status}}'], {
+      encoding: 'utf8',
+    });
+    for (const line of list.stdout.split('\n').filter(Boolean)) {
+      const [id = '', name = '', ...status] = line.split(' ');
+      const tail = spawnSync('docker', ['logs', '--tail', '30', id], { encoding: 'utf8' });
+      if (tail.status === 0) {
+        logs.set(`${name} ${id}`, `(${status.join(' ')})\n${tail.stdout}${tail.stderr}`);
+      }
     }
   }, 10_000);
   const status = await new Promise<number | null>((done) => {
-    const child = spawn('bash', [join(REPO, 'infra/scripts/deploy.sh'), sha], {
+    const child = spawn('bash', [script, sha], {
       env: { ...process.env, ...env },
       stdio: ['ignore', 'inherit', 'inherit'],
     });
@@ -128,8 +142,15 @@ async function deploy(sha: string, env: Record<string, string>): Promise<void> {
   });
   clearInterval(collect);
   if (status === 0) return;
-  for (const [name, tail] of logs) console.log(`\n===== the last log lines of ${name}\n${tail}`);
+  for (const [name, tail] of logs) console.log(`\n===== the last log lines of ${name} ${tail}`);
+  machine();
   throw new Error(`deploy.sh ${sha} failed`);
+}
+
+/** The runner's free disk and memory, for the log: the stack's images and the console build are large. */
+function machine(): void {
+  console.log(run('df', ['-h', '/']));
+  console.log(run('free', ['-m']));
 }
 
 /** One call of the edge's Auth zone as the client `address`: its status, 0 when nothing answered. */
@@ -160,23 +181,26 @@ async function main(): Promise<void> {
   const ca = certificates(root);
   appendFileSync('/etc/hosts', `127.0.0.1 ${HOSTS.join(' ')}\n`);
 
+  machine();
   // deploy.sh takes a commit of `main` from a repository: here, this checkout's commit as a bare copy's main.
+  // The checkout belongs to the runner's user: git's upload-pack accepts it because sudo sets SUDO_UID.
   const origin = join(root, 'origin.git');
   const git = (...args: string[]): string => run('git', ['-c', 'safe.directory=*', ...args]);
   git('clone', '--quiet', '--bare', REPO, origin);
   const first = git('-C', REPO, 'rev-parse', 'HEAD');
   git('-C', origin, 'update-ref', 'refs/heads/main', first);
   const env = { COUSJ_ROOT: root, COUSJ_REPO_URL: origin };
+  const scripts = deployScripts(root);
   console.log('compose-smoke: the first install, from nothing');
-  await deploy(first, env);
+  await deploy(scripts.first, first, env);
 
   const second = git(
     ...['-C', origin, '-c', 'user.name=ci', '-c', 'user.email=ci@cousj.test'],
     ...['commit-tree', `${first}^{tree}`, '-p', first, '-m', 'compose-smoke: a second deploy'],
   );
   git('-C', origin, 'update-ref', 'refs/heads/main', second);
-  console.log('compose-smoke: a second deploy on the installed host');
-  await deploy(second, env);
+  console.log('compose-smoke: a second deploy, with the installed script');
+  await deploy(scripts.second, second, env);
 
   const cap = Number(value('EDGE_RATE_AUTH_PER_MIN'));
   if (!(cap > 0)) throw new Error('EDGE_RATE_AUTH_PER_MIN is not set');

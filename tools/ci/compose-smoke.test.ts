@@ -1,7 +1,7 @@
-// compose-smoke (design 01 §5.3, 09 §5.4; AC-ARCH-12, AC-ARCH-17): the production compose, installed on an empty
-// runner by the host's own deploy.sh, then installed a second time, then the edge's per-client limits behind a
-// trusted proxy (PT-RATE-06). A workflow cannot be tried before it is on main, so what it says is pinned here; the
-// script's run itself is the workflow's.
+// compose-smoke (design 01 §5.3, 09 §5.4; part of AC-ARCH-12 and AC-ARCH-17): the production compose, installed on
+// an empty runner by the host's own deploy.sh, then deployed again by the script the first run installed, then the
+// edge's per-client limits behind a trusted proxy (the bucket half of PT-RATE-06). What the workflow says and the
+// script's pure parts are pinned here; the run itself is the workflow's.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -9,6 +9,7 @@ import { parse } from 'yaml';
 import {
   DOMAIN,
   ciSettings,
+  deployScripts,
   moveDomain,
   patchEnv,
   rateFindings,
@@ -73,6 +74,14 @@ describe('the compose-smoke workflow', () => {
 });
 
 describe('the script', () => {
+  // A real host's later deploys run bin/deploy.sh with only the libraries the first one installed.
+  it('deploys a second time with the script the first deploy installed', () => {
+    expect(deployScripts('/tmp/x')).toEqual({
+      first: expect.stringMatching(/infra\/scripts\/deploy\.sh$/) as string,
+      second: '/tmp/x/bin/deploy.sh',
+    });
+  });
+
   it('refuses to run anywhere but in GitHub Actions: it changes the machine it runs on', () => {
     expect(refusal({})).toContain('GitHub Actions');
     expect(refusal({ GITHUB_ACTIONS: 'false' })).toContain('GitHub Actions');
@@ -114,6 +123,7 @@ describe('the script', () => {
     ['the two clients share one bucket', [...Array<number>(30).fill(200), 429], 429, 'one bucket'],
     ['the first client is stopped early', [200, 429], 200, 'before the cap'],
     ['the edge does not answer', [...Array<number>(30).fill(200), 429], 0, 'second client got 0'],
+    ['the first client was never let through', [...Array<number>(30).fill(502), 429], 200, '502'],
   ])('reports when %s', (_, first, second, message) => {
     expect(rateFindings(first, second, 30).join('\n')).toContain(message);
   });
