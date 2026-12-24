@@ -1,9 +1,9 @@
-import type { ViewStyle } from 'react-native';
-import { StyleSheet } from 'react-native';
 // M44's Faculty (05 M44, S0-36; required, with no "None": 02 S0-124b): a radio group of chips, each faculty by its
 // name; the chosen one is checked; the hint says where it is shown. A group that has not loaded is a
 // placeholder, a failed one S-ERR with Try again. With no `faculty` prop the screen draws none, and with no
 // `onEditHome` it draws no Home row and no "Your rides" heading (no home pin is stored yet). Fictitious data.
+import type { ViewStyle } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';

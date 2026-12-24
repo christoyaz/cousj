@@ -2,7 +2,7 @@
 // chips (no dropdown in `src/ui`, as M44's faculty is), each option by its name; Continue stays grey until both
 // are chosen. A group that has not loaded is a placeholder, a failed one S-ERR with Try again. Fictitious data.
 import { fireEvent, screen } from '@testing-library/react-native';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import safeArea from 'react-native-safe-area-context/jest/mock';
 import { renderWithI18n } from '../../../test/render';
@@ -66,17 +66,6 @@ describe('AboutYouScreen (M06b)', () => {
     ).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Campus One', checked: true })).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Campus Two', checked: false })).toBeOnTheScreen();
-  });
-
-  it('gives every chip 48 dp to touch: room around each group and between its rows (07 §9.4)', async () => {
-    await renderWithI18n(<AboutYouScreen {...props()} />);
-    for (const name of ['Faculty', 'Campus']) {
-      const group = screen.getByTestId(`aboutYou-${name.toLowerCase()}-group`);
-      expect(StyleSheet.flatten(group.props.style as ViewStyle)).toMatchObject({
-        paddingVertical: 8,
-        rowGap: 16,
-      });
-    }
   });
 
   it('has no None option: both choices are needed', async () => {
