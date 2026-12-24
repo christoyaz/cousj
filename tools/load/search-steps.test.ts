@@ -1,14 +1,15 @@
 // B101: the stepped first-search run on staging (5, 10, 20, then the same 20 again). Nothing here touches a network.
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { repoRoot } from '../checks/lib/repo.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { personaNames } from './tokens.ts';
 import {
   IDLE_SECONDS,
+  RunRefused,
   STEP_SIZES,
+  cli,
   formatStep,
   parseSearchArgs,
   planSearchSteps,
+  realFetcher,
   runSearchSteps,
   type Fetcher,
 } from './search-steps.ts';
@@ -16,30 +17,31 @@ import {
 const API = 'https://api.cousj-staging.duckdns.org';
 const noon = new Date('2026-12-24T12:00:00Z');
 const names = personaNames(40).slice(0, 20);
-const rows = names.map((user, i) => ({ user, token: `tok-${String(i)}` }));
+const jwt = (i: number): string => `aaa${String(i)}.bbb${String(i)}.ccc${String(i)}`;
+const rows = names.map((user, i) => ({ user, token: jwt(i) }));
 const env = { COUSJ_LOAD_APIKEY: 'public-key', COUSJ_STEPS_GO: 'yes' };
 const file =
   (r: unknown): ((path: string) => string) =>
   () =>
     JSON.stringify(r);
 const args = ['--api', API, '--tokens', '/tmp/outside/tokens.json'];
+const plan = (a = args, e = env, now = noon, r: unknown = rows) =>
+  planSearchSteps(parseSearchArgs(a), e, now, file(r));
 
 describe('planSearchSteps: what it refuses', () => {
   it('runs on our staging API with 20 invented members at a quiet hour', () => {
-    const p = planSearchSteps(parseSearchArgs(args), env, noon, file(rows));
+    const p = plan();
     expect(p.members).toHaveLength(20);
     expect(p.idleSeconds).toBe(IDLE_SECONDS);
     expect(p.searchDate).toBe('2026-12-25');
     expect(STEP_SIZES).toEqual([5, 10, 20, 20]);
   });
 
-  it('needs the go flag, the public key and the staging API, whole', () => {
-    expect(() =>
-      planSearchSteps(parseSearchArgs(args), { COUSJ_LOAD_APIKEY: 'k' }, noon, file(rows)),
-    ).toThrow(/COUSJ_STEPS_GO/);
-    expect(() =>
-      planSearchSteps(parseSearchArgs(args), { COUSJ_STEPS_GO: 'yes' }, noon, file(rows)),
-    ).toThrow(/COUSJ_LOAD_APIKEY/);
+  it('needs the go flag to be exactly yes, the public key and the staging API, whole', () => {
+    for (const go of ['no', '', 'YES', 'true']) {
+      expect(() => plan(args, { ...env, COUSJ_STEPS_GO: go })).toThrow(/COUSJ_STEPS_GO/);
+    }
+    expect(() => plan(args, { COUSJ_STEPS_GO: 'yes' })).toThrow(/COUSJ_LOAD_APIKEY/);
     for (const api of [
       'http://127.0.0.1:54321',
       'https://cousj-staging.duckdns.org',
@@ -47,38 +49,48 @@ describe('planSearchSteps: what it refuses', () => {
       'https://api.cousj-staging.duckdns.org.evil.test',
       `${API}/`,
     ]) {
-      expect(() =>
-        planSearchSteps(
-          parseSearchArgs(['--api', api, '--tokens', '/tmp/o/t.json']),
-          env,
-          noon,
-          file(rows),
-        ),
-      ).toThrow(/our staging API/);
+      expect(() => plan(['--api', api, '--tokens', '/tmp/o/t.json'])).toThrow(/our staging API/);
     }
   });
 
-  it('refuses the backup window, the nightly, a token file inside the repository and a short or foreign file', () => {
+  it('refuses the backup window, the nightly, and a run that would reach one before it ends (review M1)', () => {
     for (const time of ['00:30', '03:46', '04:45']) {
-      expect(() =>
-        planSearchSteps(parseSearchArgs(args), env, new Date(`2026-12-24T${time}:00Z`), file(rows)),
-      ).toThrow(/no run against staging now/);
+      expect(() => plan(args, env, new Date(`2026-12-24T${time}:00Z`))).toThrow(
+        /no run against staging now/,
+      );
     }
-    expect(() =>
-      planSearchSteps(
-        parseSearchArgs(['--api', API, '--tokens', 'tools/load/x.json']),
-        env,
-        noon,
-        file(rows),
-      ),
-    ).toThrow(/outside the repository/);
-    expect(() =>
-      planSearchSteps(parseSearchArgs(args), env, noon, file(rows.slice(0, 19))),
-    ).toThrow(/20 members/);
-    const foreign = [...rows.slice(0, 19), { user: 'ADM-staff', token: 't' }];
-    expect(() => planSearchSteps(parseSearchArgs(args), env, noon, file(foreign))).toThrow(
-      /not an invented member/,
+    // The run lasts about 5 and a half minutes (10 with the longest quiet spell): 23:56 ends after 00:00.
+    expect(() => plan(args, env, new Date('2026-12-24T23:56:00Z'))).toThrow(/would reach/);
+    expect(() => plan(args, env, new Date('2026-12-24T03:25:30Z'))).toThrow(/would reach/);
+    expect(() => plan([...args, '--idle', '300'], env, new Date('2026-12-24T23:51:00Z'))).toThrow(
+      /would reach/,
     );
+    expect(() => plan(args, env, new Date('2026-12-24T23:50:00Z'))).not.toThrow();
+  });
+
+  it('refuses a token file inside the repository and a short, foreign, repeated or malformed file', () => {
+    expect(() => plan(['--api', API, '--tokens', 'tools/load/x.json'])).toThrow(
+      /outside the repository/,
+    );
+    expect(() => plan(args, env, noon, rows.slice(0, 19))).toThrow(/20 members/);
+    const foreign = [...rows.slice(0, 19), { user: 'ADM-staff', token: jwt(99) }];
+    expect(() => plan(args, env, noon, foreign)).toThrow(/not an invented member/);
+    const same = Array.from({ length: 20 }, () => rows[0]);
+    expect(() => plan(args, env, noon, same)).toThrow(/20 different members/);
+    const badToken = [...rows.slice(0, 19), { user: names[19], token: 'tok\nSECRET' }];
+    expect(() => plan(args, env, noon, badToken)).toThrow(/token file/);
+    expect(() => plan(args, { ...env, COUSJ_LOAD_APIKEY: 'k\ney' })).toThrow(/COUSJ_LOAD_APIKEY/);
+  });
+
+  it('names no token text when the file is not JSON (review M3)', () => {
+    let message = '';
+    try {
+      planSearchSteps(parseSearchArgs(args), env, noon, () => 'eyJhbGciOiJIUzI1NiJ9.secret');
+    } catch (error) {
+      message = error instanceof Error ? error.message : '';
+    }
+    expect(message).toMatch(/not valid JSON/);
+    expect(message).not.toContain('eyJ');
   });
 
   it('takes an idle time of 30 to 300 seconds only', () => {
@@ -89,7 +101,11 @@ describe('planSearchSteps: what it refuses', () => {
   });
 });
 
-function fakeFetcher(answer: (url: string, auth: string) => { status: number; body: unknown }): {
+interface Answer {
+  status: number;
+  body: unknown;
+}
+function fakeFetcher(answer: (url: string, auth: string) => Answer | 'unreadable'): {
   fetcher: Fetcher;
   calls: { url: string; auth: string; key: string }[];
 } {
@@ -98,81 +114,194 @@ function fakeFetcher(answer: (url: string, auth: string) => { status: number; bo
     const auth = init.headers['authorization'] ?? '';
     calls.push({ url, auth, key: init.headers['apikey'] ?? '' });
     const a = answer(url, auth);
+    if (a === 'unreadable')
+      return Promise.resolve({
+        status: 200,
+        json: () => Promise.reject(new Error('body timeout')),
+      });
     return Promise.resolve({ status: a.status, json: () => Promise.resolve(a.body) });
   };
   return { fetcher, calls };
 }
-const okAnswer = (url: string): { status: number; body: unknown } =>
+const okAnswer = (url: string): Answer =>
   url.includes('/campuses')
     ? { status: 200, body: [{ id: 'c-1', code: 'CFDSS' }] }
     : { status: 200, body: { mode: 'estimates_only', results: [] } };
+const noSleep = (): Promise<void> => Promise.resolve();
+const fixed = (): Date => new Date('2026-12-24T12:00:00.250Z');
 
 describe('runSearchSteps', () => {
-  const planned = planSearchSteps(parseSearchArgs(args), env, noon, file(rows));
-  const clock = (): Date => new Date('2026-12-24T12:00:00.250Z');
+  const planned = plan();
 
   it('sends one search per member per step, to the function only, with the member token and the key', async () => {
     const { fetcher, calls } = fakeFetcher(okAnswer);
     const waits: number[] = [];
     const out = await runSearchSteps(planned, {
       fetcher,
-      now: clock,
+      now: fixed,
       sleep: (s) => {
         waits.push(s);
         return Promise.resolve();
       },
+      log: () => undefined,
     });
-    expect(out.map((s) => s.n)).toEqual([5, 10, 20, 20]);
+    expect(out.halted).toBeNull();
+    expect(out.steps.map((s) => s.n)).toEqual([5, 10, 20, 20]);
     const searches = calls.filter((c) => c.url.endsWith('/functions/v1/search-trips'));
     expect(searches).toHaveLength(55);
     expect(calls.every((c) => c.url.startsWith(`${API}/`))).toBe(true);
-    expect(searches.every((c) => c.key === 'public-key' && c.auth.startsWith('Bearer tok-'))).toBe(
+    expect(searches.every((c) => c.key === 'public-key' && c.auth.startsWith('Bearer aaa'))).toBe(
       true,
     );
-    // The 5 first members search in step 1, and every step starts with the first member.
     expect(searches.slice(0, 5).map((c) => c.auth)).toEqual(
-      [0, 1, 2, 3, 4].map((i) => `Bearer tok-${String(i)}`),
+      [0, 1, 2, 3, 4].map((i) => `Bearer ${jwt(i)}`),
     );
     expect(waits).toEqual([150, 150, 10]);
   });
 
-  it('stops after a step when more than 1 % of 10 or more answers were not a 200', async () => {
+  it('stops after a step when more than 1 % of the run so far was not a good answer (review M2)', async () => {
+    // One wrong of 5 in step 1 (20 % but fewer than 10 answers: goes on), then step 2 brings 1 of 15 (6.7 %): stops.
     const { fetcher } = fakeFetcher((url, auth) =>
       url.includes('/campuses')
         ? okAnswer(url)
-        : auth === 'Bearer tok-3'
+        : auth === `Bearer ${jwt(3)}`
           ? { status: 504, body: { code: 'PT504' } }
           : okAnswer(url),
     );
-    // Step 1 has 5 answers (one wrong: under the rule's size), step 2 has 10 (one wrong: stops).
     const out = await runSearchSteps(planned, {
       fetcher,
-      now: clock,
-      sleep: () => Promise.resolve(),
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
     });
-    expect(out.map((s) => s.n)).toEqual([5, 10]);
-    expect(out[1]?.stopped).toBe(true);
+    expect(out.steps.map((s) => s.n)).toEqual([5, 10]);
+    expect(out.steps[1]?.stopped).toBe(true);
   });
 
-  it('prints times and counts only: no token, no key, no member name', async () => {
+  it('stops after step 1 when every answer failed', async () => {
+    const { fetcher } = fakeFetcher((url) =>
+      url.includes('/campuses') ? okAnswer(url) : { status: 500, body: { message: 'internal' } },
+    );
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps.map((s) => s.n)).toEqual([5]);
+    expect(out.steps[0]?.stopped).toBe(true);
+  });
+
+  it('counts an answer whose body could not be read as a wrong one, not as a 200 (review L7)', async () => {
+    const { fetcher } = fakeFetcher((url) =>
+      url.includes('/campuses') ? okAnswer(url) : 'unreadable',
+    );
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps[0]?.by).toEqual({ '200:unreadable': 5 });
+    expect(out.steps[0]?.stopped).toBe(true);
+  });
+
+  it('looks at the clock before every step and halts, and says why, when a quiet window has begun (review M1)', async () => {
+    const times = ['23:57:00', '23:57:30', '00:00:01'];
+    let i = 0;
+    const clock = (): Date => new Date(`2026-12-24T${times[Math.min(i++, 2)] ?? '00:00:01'}Z`);
     const { fetcher } = fakeFetcher(okAnswer);
     const out = await runSearchSteps(planned, {
       fetcher,
       now: clock,
-      sleep: () => Promise.resolve(),
+      sleep: noSleep,
+      log: () => undefined,
     });
-    const text = out.map(formatStep).join('\n');
-    expect(text).toMatch(/step 1: 5 at once +start 12:00:00\.250Z end 12:00:00\.250Z/);
+    expect(out.halted).toMatch(/no run against staging now/);
+    expect(out.steps.length).toBeLessThan(4);
+  });
+
+  it('prints each step as it starts and as it ends, times and counts only', async () => {
+    const { fetcher } = fakeFetcher(okAnswer);
+    const lines: string[] = [];
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: (t) => lines.push(t),
+    });
+    expect(lines[0]).toMatch(/^step 1: 5 at once +starting 12:00:00\.250Z/);
+    expect(lines[1]).toMatch(/step 1: 5 at once +start 12:00:00\.250Z end 12:00:00\.250Z/);
+    expect(lines).toHaveLength(8);
+    const text = [...lines, ...out.steps.map(formatStep)].join('\n');
     expect(text).toContain('200:estimates_only');
-    expect(text).not.toMatch(/tok-|public-key/);
+    expect(text).not.toMatch(/aaa\d|public-key/);
     for (const name of names) expect(text).not.toContain(name);
   });
 });
 
-describe('the script itself', () => {
-  it('follows no redirect and bounds every request, so a host cannot lead it elsewhere', () => {
-    const text = readFileSync(`${repoRoot}tools/load/search-steps.ts`, 'utf8');
-    expect(text).toContain("redirect: 'error'");
-    expect(text).toContain('AbortSignal.timeout(REQUEST_TIMEOUT_MS)');
+describe('cli: what a person sees and the exit code (review M3)', () => {
+  const deps = (fetcher: Fetcher) => ({
+    fetcher,
+    now: fixed,
+    sleep: noSleep,
+    readFile: file(rows),
+  });
+  const run = async (fetcher: Fetcher, a = args, e = env) => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await cli(a, e, {
+      ...deps(fetcher),
+      out: (t) => out.push(t),
+      err: (t) => err.push(t),
+    });
+    return { code, out: out.join('\n'), err: err.join('\n') };
+  };
+
+  it('exits 0 after a good run and prints no key, token or name', async () => {
+    const { fetcher } = fakeFetcher(okAnswer);
+    const r = await run(fetcher);
+    expect(r.code).toBe(0);
+    expect(r.out).not.toMatch(/public-key|aaa\d/);
+    for (const name of names) expect(r.out).not.toContain(name);
+  });
+
+  it('exits 1 with the reason when refused, and when a run stops on wrong answers', async () => {
+    const { fetcher } = fakeFetcher(okAnswer);
+    const refused = await run(fetcher, args, { ...env, COUSJ_STEPS_GO: 'no' });
+    expect(refused.code).toBe(1);
+    expect(refused.err).toMatch(/COUSJ_STEPS_GO/);
+    const bad = fakeFetcher((url) =>
+      url.includes('/campuses') ? okAnswer(url) : { status: 500, body: {} },
+    );
+    expect((await run(bad.fetcher)).code).toBe(1);
+  });
+
+  it('prints only fixed text for an error it did not raise itself, never its message', async () => {
+    const boom: Fetcher = () => Promise.reject(new Error(`Bearer ${jwt(0)} public-key leaked`));
+    const r = await run(boom);
+    expect(r.code).toBe(1);
+    expect(r.err).not.toMatch(/aaa\d|public-key|leaked/);
+    expect(r.err).toMatch(/search-steps: failed/);
+  });
+
+  it('knows its own refusals by type', () => {
+    expect(new RunRefused('x')).toBeInstanceOf(Error);
+  });
+});
+
+describe('realFetcher: the one way a request leaves', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  it('follows no redirect and bounds every request', async () => {
+    const stub = vi.fn((_url: string, _init: RequestInit) =>
+      Promise.resolve(new Response('{}', { status: 200 })),
+    );
+    vi.stubGlobal('fetch', stub);
+    await realFetcher()(`${API}/x`, { method: 'GET', headers: {} });
+    const init = stub.mock.calls[0]?.[1];
+    expect(init?.redirect).toBe('error');
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 });
