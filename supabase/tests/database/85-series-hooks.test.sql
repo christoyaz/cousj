@@ -298,7 +298,8 @@ begin
   return private.deletion_effects_real(p_uid, p_now);
 end;
 $f$;
-update public.profile_private set deletion_requested_at = now() - interval '1 day' where user_id = pg_temp.uid('U-CXL');
+-- Requested 10 days ago: past the seventh-day floor (20261224100000) and the tenth-day due date.
+update public.profile_private set deletion_requested_at = now() - interval '10 days' where user_id = pg_temp.uid('U-CXL');
 select svc.delete_account(pg_temp.uid('U-CXL'), now());
 select ok(exists (select 1 from series_modes as m where m.series_id = 'a2900000-0000-4000-8000-0000000000f2'
     and m.modes && array['For No Key Update', 'No Key Update']),

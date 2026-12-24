@@ -12,7 +12,7 @@
 -- Not here: suspension and ban of a member (their own threads' functions), the renewal, the fill, retention, the export.
 -- private.end_standing_seat is part 4a's. Also here, because the trigger makes it matter (a series' resume and the job take
 -- its seats and then a user lock): account deletion takes the series of the member's own live standing seats first, with its own
--- (§1.8 level 2), in private.deletion_effects (part 1b's text) and in svc.delete_account (20261223480000's text), each with only
+-- (§1.8 level 2), in private.deletion_effects (part 1b's text) and in svc.delete_account (20261224100000's text), each with only
 -- that lock changed. Whoever lands after another migration re-creating job_materialise_series, deletion_effects or
 -- svc.delete_account rebuilds from the first one's text.
 
@@ -55,7 +55,7 @@ create trigger trip_series_standing_seats after update of status on public.trip_
 -- two due series of a driver could be locked in the opposite order to a deletion that locks a member's series ascending
 -- (the new trigger locks each series' seats after it). Each due series is now locked, ascending, one at a time (a series held
 -- by someone else is left for the next hour, as the run's own loop below already does with `skip locked`), and ended on its own,
--- which fires the trigger once per series. The rest of the function is main's text (20261217040000).
+-- which fires the trigger once per series. The rest of the function is main's text (20261224151000: the 20-entry error cap and the series FOR NO KEY UPDATE).
 create or replace function private.job_materialise_series(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -85,7 +85,7 @@ begin
     -- Review round 1 (Opus): the drivers' advisory locks are taken in ascending driver id (03 §1.8), as
     -- accept_ride_request takes its two, so the job and an accept never wait on each other in a cycle.
     order by s.driver_id, s.id
-    for update skip locked
+    for no key update skip locked
   loop
     begin
       if v_series.status = 'paused' then
@@ -98,7 +98,8 @@ begin
   end loop;
 
   update private.job_runs as r set finished_at = pg_catalog.clock_timestamp(), rows = v_made,
-    error = nullif(array_to_string(v_errors, '; '), '')
+    error = nullif(array_to_string(v_errors[1:20], '; '), '')
+      || case when cardinality(v_errors) > 20 then '; +' || (cardinality(v_errors) - 20) || ' more' else '' end
   where r.id = v_run;
   return v_made;
 end;
@@ -218,6 +219,8 @@ declare
   v_id uuid;
   v_seats integer := 0;
   v_held text;
+  v_audit bigint;
+  v_admin uuid;
   v_email text;
 begin
   if p_user_id is null or p_now is null then
@@ -234,6 +237,11 @@ begin
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('reason', 'deletion_not_requested')::text, hint = 'errors.invalid_state';
   end if;
+  -- The seventh-day floor (the PC manager's decision of 24 Dec): no caller that passes the real time completes a deletion earlier (the cron job does; the service key's holder, who may pass any time, is trusted as for every job).
+  if p_now < private.deletion_earliest_at(v_requested) then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'too_early')::text, hint = 'errors.invalid_state';
+  end if;
   if exists (select 1 from private.running_trips(p_user_id)) then
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('reason', 'trip_in_progress')::text, hint = 'errors.invalid_state';
@@ -242,8 +250,6 @@ begin
   -- blockers once more (a contest opened, or a trip started, before the locks were held), and a refusal rolls the effects back.
   -- 03 §1.8: the series, then every trip of theirs that is not over (those the effects end, and the arrived ones the SET NULL of the
   -- delete will touch), in ascending order, before the member's own rows are locked; the effects take the same locks again.
-  -- B37 (§1.8 level 2): the series of the member's own live standing seats too, in the same ascending pass (the series' resume
-  -- and the hourly job take its seats and then a user lock, so a deletion holding a user lock and then waiting for a seat could deadlock with it).
   perform 1 from public.trip_series as s
   where (s.driver_id = p_user_id and s.status in ('active', 'paused'))
     or s.id in (select sb.series_id from public.series_bookings as sb where sb.passenger_id = p_user_id and sb.status in ('active', 'paused'))
@@ -275,6 +281,10 @@ begin
   if v_requested is null then
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('reason', 'deletion_not_requested')::text, hint = 'errors.invalid_state';
+  end if;
+  if p_now < private.deletion_earliest_at(v_requested) then -- the floor again, on the value read under the lock
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'too_early')::text, hint = 'errors.invalid_state';
   end if;
   if p_now < private.deletion_due_at(v_requested) and jsonb_array_length(private.deletion_blockers(p_user_id)) > 0 then
     raise exception using errcode = 'PT409', message = 'invalid_state',
@@ -328,22 +338,58 @@ begin
         from public.consents as c where c.user_id = p_user_id order by c.purpose, c.created_at desc, c.id desc) as l
   where l.action = 'grant';
 
-  -- A suspension still running on the day: the identity's keyed code stays until it ends (a missing ban_hash_key stops the
-  -- deletion, as it stops a ban: the member waits and the job reports it).
-  if exists (select 1 from public.profile_private as pp where pp.user_id = p_user_id and pp.account_status = 'suspended'
+  -- A suspension still running on the day, or a report still open about the member: the identity's keyed code stays (a missing
+  -- ban_hash_key stops the deletion, as it stops a ban: the member waits and the job reports it). It ends with the suspension (its
+  -- date `until`), and a report's id in `report_ids` goes when that report is closed (trigger on reports); a sanction decided on
+  -- the report afterwards sets the end (admin_sanction_departed). The open reports are locked first, so one closing at this moment
+  -- either is counted here or sees the code and releases it.
+  -- The member's row first: a report filed about them at this moment needs a key share on it, so it waits, then finds the member gone.
+  perform 1 from public.profiles as p where p.id = p_user_id for update;
+  perform 1 from public.reports as r where r.target_user_id = p_user_id and r.status in ('open', 'in_review', 'escalated')
+    order by r.id for update;
+  -- 06 R-11: a report about a staff member is decided by an admin. The role goes with the account, so the report is escalated
+  -- first (it then stays an admin's: admin_dismiss_report and admin_sanction_departed refuse a moderator on an escalated report).
+  if exists (select 1 from public.user_roles as ur where ur.user_id = p_user_id) then
+    update public.reports as r set status = 'in_review' where r.target_user_id = p_user_id and r.status = 'open';
+    for v_id in select r.id from public.reports as r where r.target_user_id = p_user_id and r.status = 'in_review' order by r.id loop
+      update public.reports as r set status = 'escalated' where r.id = v_id;
+      v_audit := private.audit(null, 'report.escalate', 'report', v_id::text, jsonb_build_object('status', jsonb_build_array('in_review', 'escalated')),
+        'Escalated when the staff member''s account was deleted.');
+      -- As admin_escalate_report does (the call has no signed-in actor here, so no block can hide it): every admin who is no party is told.
+      for v_admin in
+        select distinct ur.user_id from public.user_roles as ur join public.reports as r on r.id = v_id
+        where ur.role = 'admin' and ur.user_id <> p_user_id and private.has_role(ur.user_id, 'admin')
+          and not private.is_report_party(ur.user_id, r.reporter_id, p_user_id, r.trip_id)
+        order by ur.user_id
+      loop
+        perform private.emit('staff.report_escalated', v_admin, jsonb_build_object('report_id', v_id),
+          'staff.report_escalated:' || v_id::text || ':' || v_audit::text || ':' || v_admin::text);
+      end loop;
+    end loop;
+  end if;
+  if (exists (select 1 from public.profile_private as pp where pp.user_id = p_user_id and pp.account_status = 'suspended'
         and pp.suspended_until > p_now)
+      or exists (select 1 from public.reports as r where r.target_user_id = p_user_id and r.status in ('open', 'in_review', 'escalated')))
      and not exists (select 1 from private.identity_links as l where l.user_id = p_user_id) then
     -- No identity to keep a code of: the member would come back fresh. Fails closed: the member waits and the job reports it.
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('reason', 'identity_missing')::text, hint = 'errors.invalid_state';
   end if;
-  insert into private.banned_subjects (subject_hash, action_id, until)
+  insert into private.banned_subjects (subject_hash, action_id, until, report_ids, kind)
   select private.subject_hash(l.tid, l.oid),
     coalesce((select m.id from public.moderation_actions as m where m.target_user_id = p_user_id and m.action = 'suspend'
-      order by m.created_at desc limit 1), gen_random_uuid()), pp.suspended_until
+      order by m.created_at desc limit 1), gen_random_uuid()),
+    case when pp.account_status = 'suspended' and pp.suspended_until > p_now then pp.suspended_until end,
+    coalesce((select array_agg(r.id order by r.id) from public.reports as r
+      where r.target_user_id = p_user_id and r.status in ('open', 'in_review', 'escalated')), '{}'),
+    'kept'
   from public.profile_private as pp join private.identity_links as l on l.user_id = pp.user_id
-  where pp.user_id = p_user_id and pp.account_status = 'suspended' and pp.suspended_until > p_now
-  on conflict (subject_hash) do nothing;
+  where pp.user_id = p_user_id
+    and ((pp.account_status = 'suspended' and pp.suspended_until > p_now)
+      or exists (select 1 from public.reports as r where r.target_user_id = p_user_id and r.status in ('open', 'in_review', 'escalated')))
+  -- A ban already on file stays a ban; it takes the open reports' ids, so lifting it later cannot free the member while one is open.
+  on conflict (subject_hash) do update set report_ids = (select coalesce(array_agg(distinct x order by x), '{}')
+    from unnest(private.banned_subjects.report_ids || excluded.report_ids) as x);
 
   perform private.audit(null, 'account.deleted', 'user', p_user_id::text, v_effects);
   -- The member's own exact locations do not stay on the rows that do (security review, 24 Dec): a block hid them from the member it
@@ -354,9 +400,7 @@ begin
   where t.driver_id = p_user_id and t.status in ('arrived', 'completed', 'cancelled', 'lapsed');
   update public.trip_stops as s set point = null where s.owner_id = p_user_id;
   delete from public.ride_requests as r where r.passenger_id = p_user_id;
-  -- Their weekly series first (the effects ended them): deleted with the profile, the cascade would set the series of a trip that
-  -- still stands to null after the trip's own driver was set to null, and the trip's foreign key then finds no series. Deleted here, the
-  -- trips' link is cleared by its own SET NULL while the trip still has its driver; the series' skipped dates cascade.
+  -- Their weekly series first (the effects ended them): see part 5b.
   delete from public.trip_series as ts where ts.driver_id = p_user_id;
   delete from public.profiles as p where p.id = p_user_id;
   -- The sign-in account goes in the same transaction (its sessions, refresh tokens and identities follow by the cascades of auth):
@@ -377,4 +421,4 @@ $$;
 revoke all on function svc.delete_account(uuid, timestamptz) from public, anon, authenticated;
 grant execute on function svc.delete_account(uuid, timestamptz) to service_role;
 comment on function svc.delete_account(uuid, timestamptz) is
-  'B43, 03 §3.18: completes a requested account deletion in one transaction (ends what is ahead, purges, withdraws consents, deletes the profile and the sign-in account, audits).';
+  'B43, 03 §3.18: completes a requested account deletion in one transaction (ends what is ahead, purges, withdraws consents, keeps a one-way code for a suspension or a report still open, deletes the profile and the sign-in account, audits).';
