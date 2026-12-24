@@ -300,7 +300,7 @@ describe('publishTrip', () => {
 describe('publishTrip with a car (B57)', () => {
   it('sends the car when one is chosen, and no argument for none', async () => {
     const abortSignal = vi.fn().mockResolvedValue({ data: null, error: null });
-    const rpc = vi.fn((_name: 'publish_trip', _args: object) => ({ abortSignal }));
+    const rpc = vi.fn<PublishTripClient['rpc']>().mockReturnValue({ abortSignal });
     const signal = new AbortController().signal;
     await publishTrip({ rpc }, { ...input, vehicleId: 'car-1' }, signal);
     await publishTrip({ rpc }, { ...input, vehicleId: null }, signal);
