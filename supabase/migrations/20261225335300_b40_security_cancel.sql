@@ -88,13 +88,16 @@ begin
     raise exception using errcode = 'PT403', message = 'forbidden', hint = 'errors.forbidden';
   end if;
 
-  -- The named reports first, as admin_apply_sanction locks them before the series and trips (no deadlock between them).
+  -- admin_apply_sanction takes the driver's series, then the named reports, then the trips: the same order here, so neither
+  -- waits on the other in a circle. NO KEY UPDATE: cancel_trip, holding a trip of the series, re-checks the foreign key
+  -- to this row (KEY SHARE).
+  if p_scope = 'series_future' then
+    perform 1 from public.trip_series as s where s.id = v_trip.series_id for no key update;
+  end if;
   perform 1 from public.reports as r where r.id = any (v_reports) order by r.id for update;
 
-  -- 03 §1.8: the series (2), then the trips (3) in ascending id, then their passengers (4), requests (5), bookings (6).
+  -- 03 §1.8: then the trips (3) in ascending id, their passengers (4), requests (5), bookings (6).
   if p_scope = 'series_future' then
-    -- NO KEY UPDATE: cancel_trip, holding a trip of the series, re-checks the foreign key to this row (KEY SHARE).
-    perform 1 from public.trip_series as s where s.id = v_trip.series_id for no key update;
     perform 1 from public.trips as t where t.series_id = v_trip.series_id order by t.id for update;
     select coalesce(array_agg(t.id order by t.id), '{}') into v_ids from public.trips as t
     where t.series_id = v_trip.series_id and t.status in ('scheduled', 'boarding');
