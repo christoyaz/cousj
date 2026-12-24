@@ -60,16 +60,16 @@ jobs:
     steps:
       - name: Search staging's logs
         env:
-          STAGING_RESET_SSH_KEY: ${{ secrets.STAGING_RESET_SSH_KEY }}
+          STAGING_LOG_SCAN_SSH_KEY: ${{ secrets.STAGING_LOG_SCAN_SSH_KEY }}
           STAGING_HOST: ${{ secrets.STAGING_HOST }}
           STAGING_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
         run: |
-          [[ -n "$STAGING_RESET_SSH_KEY" && -n "$STAGING_HOST" && -n "$STAGING_KNOWN_HOSTS" ]] ||
-            { echo 'the staging-e2e environment lacks STAGING_RESET_SSH_KEY, STAGING_HOST or STAGING_KNOWN_HOSTS'; exit 1; }
+          [[ -n "$STAGING_LOG_SCAN_SSH_KEY" && -n "$STAGING_HOST" && -n "$STAGING_KNOWN_HOSTS" ]] ||
+            { echo 'the staging-e2e environment lacks STAGING_LOG_SCAN_SSH_KEY, STAGING_HOST or STAGING_KNOWN_HOSTS'; exit 1; }
           dir="$(mktemp -d)"
           trap 'rm -rf "$dir"' EXIT
           umask 077
-          printf '%s\n' "$STAGING_RESET_SSH_KEY" > "$dir/key"
+          printf '%s\n' "$STAGING_LOG_SCAN_SSH_KEY" > "$dir/key"
           printf '%s\n' "$STAGING_KNOWN_HOSTS" > "$dir/known_hosts"
           ssh -i "$dir/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$dir/known_hosts" -o BatchMode=yes "deploy@$STAGING_HOST" log-scan

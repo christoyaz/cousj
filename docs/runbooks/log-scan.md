@@ -20,7 +20,7 @@ script lands installs it, and it must be a deploy of a newer commit, not the sam
 3. On the host, `sudo visudo -f /etc/sudoers.d/cousj-log-scan` and add:
    `deploy ALL=(root) NOPASSWD: /opt/cousj/bin/log-scan.sh ""`
 4. In GitHub, make the environment `staging-e2e` (deployment branch `main` only, no reviewer) with the secrets
-   `STAGING_RESET_SSH_KEY` (the private key of step 1), `STAGING_HOST` and `STAGING_KNOWN_HOSTS` (the values of
+   `STAGING_LOG_SCAN_SSH_KEY` (the private key of step 1), `STAGING_HOST` and `STAGING_KNOWN_HOSTS` (the values of
    `staging`). Then delete both key files from the PC.
 5. Add the repository variable `STAGING_LOG_SCAN` with the value `on`, and start `nightly` by hand once.
 

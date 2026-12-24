@@ -327,7 +327,7 @@ describe('the nightly job log-grep (09 §5.3)', () => {
   it('runs only when the repository says the host is ready, from main, with its own environment', () => {
     expect(job).toContain("if: vars.STAGING_LOG_SCAN == 'on' && github.ref == 'refs/heads/main'");
     expect(job).toContain('environment: staging-e2e');
-    expect(job).toContain('secrets.STAGING_RESET_SSH_KEY');
+    expect(job).toContain('secrets.STAGING_LOG_SCAN_SSH_KEY');
     expect(job).toContain('StrictHostKeyChecking=yes');
   });
 
