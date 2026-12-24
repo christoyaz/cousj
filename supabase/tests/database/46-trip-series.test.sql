@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(55);
+select plan(57);
 set local search_path = "$user", public, extensions;
 
 -- name type [not null] [default …], in column order (09-member-places' helper).
@@ -223,11 +223,13 @@ select ok(not has_table_privilege('anon', 'public.trip_series', 'select'), 'anon
 select is((select array_agg(p.polname::text || ' ' || p.polcmd::text order by p.polname) from pg_catalog.pg_policy as p
   where p.polrelid = 'public.trip_series'::regclass), array['trip_series_select r'], 'one select policy');
 
--- 5. private.rls_series_member (02 §5.3): the series' driver; B37 adds the standing passengers.
+-- 5. private.rls_series_member (02 §5.3): the series' driver and, since B37 part 1, its standing passengers (83-series-bookings).
 select is(pg_temp.call('U-DRV', $$select to_jsonb(private.rls_series_member('a2900000-0000-4000-8000-000000000001'))$$),
   '{"ok": true}', 'the driver is a member of the series');
 select is(pg_temp.call('U-ACC', $$select to_jsonb(private.rls_series_member('a2900000-0000-4000-8000-000000000001'))$$),
-  '{"ok": false}', 'nobody else is, until B37''s standing bookings');
+  '{"ok": true}', 'U-ACC, with a standing booking (SB1), is too');
+select is(pg_temp.call('U-CXL', $$select to_jsonb(private.rls_series_member('a2900000-0000-4000-8000-000000000001'))$$),
+  '{"ok": false}', 'nobody else is');
 select is(pg_temp.call('U-DRV', $$select to_jsonb(private.rls_series_member('a2900000-0000-4000-8000-000000000002'))$$),
   '{"ok": false}', 'an unknown series has no member');
 select is(pg_temp.call('U-DRV', $$select to_jsonb(private.rls_series_member(null))$$), '{"ok": false}',
@@ -237,7 +239,9 @@ select is((select p.prosecdef and p.proconfig = array['search_path=""'] from pg_
   'the helper is security definer with an empty search_path');
 select is(pg_temp.call('U-DRV', $$select count(*)::int from public.trip_series$$), '{"ok": 1}',
   'the driver reads the one series of theirs');
-select is(pg_temp.call('U-ACC', $$select count(*)::int from public.trip_series$$), '{"ok": 0}',
+select is(pg_temp.call('U-ACC', $$select count(*)::int from public.trip_series$$), '{"ok": 1}',
+  'a standing passenger reads their series (B37 part 1)');
+select is(pg_temp.call('U-CXL', $$select count(*)::int from public.trip_series$$), '{"ok": 0}',
   'another member reads none (the count alone would pass with a policy of true: see the matrix)');
 
 select * from finish();

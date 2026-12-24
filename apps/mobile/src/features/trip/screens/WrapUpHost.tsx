@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import type { ContestReasonCode, TripContest } from '@cousj/schemas';
 import { errorText, type ErrorText } from '../../../lib/errors';
 import { MandatorySheet } from '../../../ui';
+import { useTopOffset } from '../../../ui/RibbonFrame';
 import type { ContestOffer } from '../contest';
 import { wrapUpView, type WrapUpViewer } from '../trip-wrap-up';
 import { useNow } from '../useNow';
@@ -199,7 +200,9 @@ export function WrapUpHost({
   // tail (Send, Close) is clipped on a small phone or at a large text size, and this sheet has no other way out.
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const contestMaxHeight = window.height - insets.top - insets.bottom - 2 * tokens.layout.gutter;
+  const head = useTopOffset(); // the ribbon's head, status bar included, is above the sheet's page
+  const contestMaxHeight =
+    window.height - head - insets.top - insets.bottom - 2 * tokens.layout.gutter;
   const onContest = useCallback((chosen: ContestOffer) => {
     setRefusal(null);
     setContesting(chosen);
