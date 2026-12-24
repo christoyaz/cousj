@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(29);
+select plan(39);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.run_as(p_code text, p_sql text) returns jsonb
@@ -50,7 +50,16 @@ from (values
   ('b9400000-0000-4000-8000-000000000008', 'Xx Bain-es-Sourd', 'locality', 35.6008, 33.9008, 'Xx', true),
   ('b9400000-0000-4000-8000-000000000009', 'Vvjounieh', 'locality', 35.6009, 33.9009, 'Vv', true),
   ('b9400000-0000-4000-8000-00000000000a', 'Ww\Back', 'landmark', 35.6010, 33.9010, 'Ww', true),
-  ('b9400000-0000-4000-8000-00000000000b', 'Zeb Quarry Abroad', 'landmark', 35.0000, 33.9011, 'Zeb Hills', true)
+  ('b9400000-0000-4000-8000-00000000000b', 'Zeb Quarry Abroad', 'landmark', 35.0000, 33.9011, 'Zeb Hills', true),
+  ('b9400000-0000-4000-8000-00000000000c', 'Zeb Quarry North', 'landmark', 35.6012, 35.5000, 'Zeb Hills', true),
+  ('b9400000-0000-4000-8000-00000000000d', 'Jounville', 'locality', 35.6013, 33.9013, 'Jj', true),
+  ('b9400000-0000-4000-8000-00000000000e', 'O''Kkvo Cross', 'landmark', 35.6014, 33.9014, 'Jj', true),
+  ('b9400000-0000-4000-8000-00000000000f', 'Beit Ffaraq', 'locality', 35.6015, 33.9015, 'Ff', true),
+  ('b9400000-0000-4000-8000-000000000010', 'Beit Ggomsu', 'locality', 35.6016, 33.9016, 'Gg', true),
+  ('b9400000-0000-4000-8000-000000000011', 'Mmkzay Hollow', 'locality', 35.6017, 33.9017, 'Mm', true),
+  ('b9400000-0000-4000-8000-000000000012', 'Pptaver', 'landmark', 35.6018, 33.9018, 'Pp', false),
+  ('b9400000-0000-4000-8000-000000000013', 'Pptaver', 'campus_gate', 35.6019, 33.9019, 'Pp', true),
+  ('b9400000-0000-4000-8000-000000000014', 'Pptaver', 'landmark', 35.0000, 33.9020, 'Pp', true)
 ) as v (id, name, kind, lng, lat, locality, active);
 
 select is(pg_temp.search('zeb quarry') ->> 'message', 'invalid_input', 'refused while features.place_search is off');
@@ -73,6 +82,18 @@ select is(pg_temp.names(pg_temp.search('xx bain  es sourd')), array['Xx Bain-es-
   'hyphens and repeated spaces read as one space');
 select is(pg_temp.names(pg_temp.search('vvjouniyeh')), array['Vvjounieh'], 'a close spelling is found');
 select is(pg_temp.search('vvzzkkqq'), '[]'::jsonb, 'something unlike any name finds nothing');
+select is(pg_temp.names(pg_temp.search('beit ffaraq')), array['Beit Ffaraq'],
+  'a name that is there is offered alone, not with others that share a word');
+select is(pg_temp.search('beit xxxx'), '[]'::jsonb, 'a shared first word is not a close spelling');
+select is(pg_temp.names(pg_temp.search('beit ffarak')), array['Beit Ffaraq'],
+  'a close whole name is, and only the close one');
+select is(pg_temp.search('mmkz hollwo') -> 0 ->> 'name', 'Mmkzay Hollow', 'two slips in a long name');
+select is(pg_temp.search('jounx'), '[]'::jsonb, 'too little in common');
+select is(pg_temp.search('jonv'), '[]'::jsonb, 'four letters are not guessed at');
+select is(pg_temp.search('pptavar'), '[]'::jsonb, 'a close spelling finds no gate, nothing closed, nothing abroad');
+select is(pg_temp.names(pg_temp.search('o kkvo')), array['O''Kkvo Cross'], 'an apostrophe reads as a space');
+select is(pg_temp.names(pg_temp.search(U&'o\2019kkvo')), array['O''Kkvo Cross'], 'typed either way');
+select is(pg_temp.search('a-') ->> 'message', 'invalid_input', 'one letter and a hyphen is one letter');
 select is(pg_temp.names(pg_temp.search('ww\b')), array['Ww\Back'], 'a backslash is a letter');
 select is(pg_temp.search(U&'\0301\0301') ->> 'message', 'invalid_input', 'two accents alone are not two letters');
 

@@ -116,7 +116,8 @@ this pass** (07 §12.6 item 4, S0-161: they had no artboard): M69 and M70, Andro
 - The floating search bar over the map with results in a card under it (S0-133, P1, the board); 05 M17's older
   "inside the full sheet" line is superseded.
 - `search_places(p_query)` (authenticated, rate-limited like the other read RPCs): `places` of kind `landmark`, `meeting_point`, `highway_exit` and a new `locality` (B94 adds the enum value, forward-only); never a `campus_gate` and never a campus as the point. A locality row has its own name in `name`, its wider area in `locality`, and the `district` its boundary falls in (one of the nine of 02);
-  at least 2 characters; matched on `private.search_key` (accents and case folded) with the existing trigram index;
+  at least 2 characters; matched with accents, case, hyphens and apostrophes folded (`private.place_key`, its own
+  trigram index), and, when no name holds the words, a whole name of close spelling (five letters or more);
   at most 8 results, each a label and its area, never an address.
 - The localities are curated rows we seed from our own OpenStreetMap extract (the one the tiles and OSRM already
   use) at build time, with the ODbL attribution the About page already carries and a licence line for the derived

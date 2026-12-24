@@ -415,6 +415,8 @@ describe('the common spots (05 M17; design 02 §6.2.2, §14.1: public places, ne
     expect(sql).toContain('insert into public.places');
     expect(sql).toContain('on conflict (id) do nothing');
     expect(sql).toContain('where not exists (select 1 from public.places');
+    // A town of the same name (B94, kind locality) does not keep a common spot from loading.
+    expect(sql).toContain("(p.name = v.name and p.kind <> 'locality')");
     expect(sql).not.toMatch(/\bupdate\b|\bdelete\b|\btruncate\b/iu);
     // The same bytes whatever the reset instant: a reference row, not a dated one.
     expect(demoSql(WED)).toContain(sql);

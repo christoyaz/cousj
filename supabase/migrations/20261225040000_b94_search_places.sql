@@ -566,6 +566,7 @@ declare
   v_uid constant uuid := (select auth.uid());
   v_key text;
   v_like text;
+  v_ids uuid[];
 begin
   perform private.assert_active_member(v_uid);
   if not private.feature('place_search') then
@@ -583,30 +584,34 @@ begin
   -- A % or _ typed by the member is a letter to find, not a wildcard.
   v_like := '%' || replace(replace(replace(v_key, '\', '\\'), '%', '\%'), '_', '\_') || '%';
 
+  -- Names that hold the words: those that start with them first, then the shorter.
+  v_ids := array(
+    select p.id from public.places as p
+    where private.place_key(p.name, p.locality) like v_like
+      and p.active and p.kind <> 'campus_gate'
+      and extensions.st_x(p.location::extensions.geometry) between 35.10 and 36.63
+      and extensions.st_y(p.location::extensions.geometry) between 33.05 and 34.70
+    order by private.place_key(p.name, '') like substr(v_like, 2) desc, char_length(p.name), p.name, p.id
+    limit 8);
+  -- Only when none does: a common other spelling of a name ("Jouniyeh", "Ashrafieh"), whole names compared, so
+  -- that a shared "Beit" or "Deir el" is not enough to offer another village.
+  if cardinality(v_ids) = 0 and char_length(v_key) >= 5 then
+    v_ids := array(
+      select p.id from public.places as p
+      where extensions.similarity(v_key, private.place_key(p.name, '')) >= 0.4
+        and p.active and p.kind <> 'campus_gate'
+      and extensions.st_x(p.location::extensions.geometry) between 35.10 and 36.63
+      and extensions.st_y(p.location::extensions.geometry) between 33.05 and 34.70
+      order by extensions.similarity(v_key, private.place_key(p.name, '')) desc, char_length(p.name), p.name, p.id
+      limit 8);
+  end if;
+
   return coalesce((
-    select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'locality', s.locality, 'district', s.district,
-        'point', jsonb_build_object('lat', s.lat, 'lng', s.lng)) order by s.place)
-    from (
-      select m.id, m.name, m.locality, m.district, m.lat, m.lng,
-        -- Names that start with the words, then other names that hold them, then close spellings; shorter first.
-        row_number() over (order by m.starts desc, m.holds desc, m.close desc, char_length(m.name), m.name, m.id)
-          as place
-      from (
-        select p.id, p.name, p.locality, p.district,
-          extensions.st_y(p.location::extensions.geometry) as lat,
-          extensions.st_x(p.location::extensions.geometry) as lng,
-          private.place_key(p.name, '') like substr(v_like, 2) as starts,
-          private.place_key(p.name, p.locality) like v_like as holds,
-          -- A common other spelling ("Jouniyeh", "Ashrafieh"), for five letters or more.
-          case when char_length(v_key) >= 5
-            then extensions.word_similarity(v_key, private.place_key(p.name, '')) else 0 end as close
-        from public.places as p
-        where p.active and p.kind <> 'campus_gate'
-          and extensions.st_x(p.location::extensions.geometry) between 35.10 and 36.63
-          and extensions.st_y(p.location::extensions.geometry) between 33.05 and 34.70) as m
-      where m.holds or m.close >= 0.45
-      order by place
-      limit 8) as s), '[]'::jsonb);
+    select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'locality', p.locality, 'district', p.district,
+        'point', jsonb_build_object('lat', extensions.st_y(p.location::extensions.geometry),
+          'lng', extensions.st_x(p.location::extensions.geometry))) order by f.place)
+    from unnest(v_ids) with ordinality as f (id, place)
+    join public.places as p on p.id = f.id), '[]'::jsonb);
 end;
 $$;
 revoke all on function public.search_places(text) from public, anon, service_role;
