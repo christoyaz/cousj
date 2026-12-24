@@ -1,0 +1,10 @@
+# Stands in for Envoy and the services behind the edge: every call is answered, and the client address the edge
+# wrote is echoed, so the lane can read it.
+{
+	auto_https off
+	admin off
+}
+:8000 {
+	header Content-Type application/json
+	respond `{"ok":true,"sb_forwarded_for":"{http.request.header.Sb-Forwarded-For}"}` 200
+}
