@@ -1,6 +1,6 @@
 -- B43 part 5d: an admin lifts a ban decided on a deleted member's report. admin_sanction_departed made a ban's code (private.banned_subjects,
 -- kind 'ban') with no moderation_actions row, so admin_lift_sanction (which needs one) could never lift it: a wrong decision stayed for good.
---  - private.banned_subjects.decided_report_id: the report whose decision made a kept code a ban (null for every other code);
+--  - private.banned_subjects.decided_report_ids: the reports whose decisions made a kept code a ban (empty for every other code);
 --  - admin_sanction_departed sets it (replaced whole), and only on a code that was a kept one: an ordinary ban on file is never marked;
 --  - public.admin_lift_departed_ban(p_report_id, p_reason): admin only, a fresh sign-in (10 minutes), a reason; deletes that ban's code,
 --    so the person can sign in again; a code other open reports still wait for turns back into a kept code (the delete trigger), and the
@@ -8,8 +8,8 @@
 --  - admin_get_report (replaced whole) adds `departed` to a report with no target id (a live target keeps the old shape): whether a code waits for it and whether a ban decided
 --    on it is in force (the console offers the decision or the lift by it).
 
-alter table private.banned_subjects add column decided_report_id uuid;
-comment on column private.banned_subjects.decided_report_id is 'the report whose decision made this a ban after an account deletion; null for every other code (B43 part 5d)';
+alter table private.banned_subjects add column decided_report_ids uuid[] not null default '{}';
+comment on column private.banned_subjects.decided_report_ids is 'the reports whose decisions made this a ban after an account deletion; empty for every other code (B43 part 5d)';
 
 do $migration$
 begin
@@ -63,12 +63,16 @@ begin
   for v_hash in select b.subject_hash from private.banned_subjects as b where p_report_id = any (b.report_ids)
     order by b.subject_hash for update loop
     if v_ban then
-      -- The code becomes a ban's (no end: the design gives none); the other open reports' ids stay and leave as each closes, and none of
-      -- them can end the ban: only a ban's own lift does.
-      -- A kept code that becomes a ban remembers the report that decided it (admin_lift_departed_ban finds it by that id); a ban already on
-      -- file (admin_lift_sanction's) is left as it is: no id, so this decision cannot lift it.
-      update private.banned_subjects as b set decided_report_id = case when b.kind = 'kept' then p_report_id else b.decided_report_id end,
-        kind = 'ban', until = null where b.subject_hash = v_hash;
+      -- The code becomes a ban's (the design gives it no end); the other open reports' ids stay and leave as each closes, and none of
+      -- them can end the ban: only a ban's own lift does. A suspension's end already on the code stays in `until` (the job leaves a
+      -- ban alone) so that lifting the ban gives the suspension back. A kept code that becomes a ban, or a departed ban that a second
+      -- report bans again, remembers the report that decided it (admin_lift_departed_ban finds it by that id); a ban already on file
+      -- (admin_lift_sanction's) is left as it is: no id, so this decision cannot lift it.
+      update private.banned_subjects as b set kind = 'ban',
+        decided_report_ids = case when b.kind = 'kept' or cardinality(b.decided_report_ids) > 0
+          then (select coalesce(array_agg(distinct x order by x), '{}') from unnest(b.decided_report_ids || p_report_id) as x)
+          else b.decided_report_ids end
+      where b.subject_hash = v_hash;
     elsif v_days > 0 then
       -- The code stays until the suspension ends (or a later end it already had); closing the report releases the report's id only.
       update private.banned_subjects as b set until = greatest(coalesce(b.until, v_until), v_until) where b.subject_hash = v_hash and b.kind = 'kept';
@@ -91,12 +95,12 @@ comment on function public.admin_sanction_departed(uuid, text, text) is
   'B43 part 5c (06 §9.3): decides a report about a member whose account was deleted while it was open (a warning, a suspension or a ban): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters; the kept code takes the suspension''s end, a ban''s stays; the reporter is told report.closed.';
 
 
--- A code turned back into a kept one forgets the decision that made it a ban.
+-- A code turned back into a kept one forgets the decisions that made it a ban (a suspension's end on it stays).
 create or replace function private.keep_code_for_open_reports() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
-  update private.banned_subjects as b set kind = 'kept', until = null, decided_report_id = null where b.subject_hash = old.subject_hash;
+  update private.banned_subjects as b set kind = 'kept', decided_report_ids = '{}' where b.subject_hash = old.subject_hash;
   return null;
 end;
 $$;
@@ -110,23 +114,38 @@ as $$
 declare
   v_actor constant uuid := private.require_staff('admin');
   v_reason constant text := private.require_reason(p_reason);
+  v_now constant timestamptz := now();
   v_report public.reports;
-  v_hash bytea;
+  v_found boolean;
+  v_row private.banned_subjects;
 begin
   perform private.assert_recent_sso(interval '10 minutes');
   select r.* into v_report from public.reports as r where r.id = p_report_id for update;
-  if not found then
-    perform private.not_found('report_id');
+  v_found := found;
+  -- A report purged after its retention can still be named: the mark on the code is what proves the ban (no party check is possible then).
+  if v_found then
+    perform private.refuse_report_party(v_actor, v_report.reporter_id, null, v_report.trip_id);
   end if;
-  perform private.refuse_report_party(v_actor, v_report.reporter_id, null, v_report.trip_id);
-  select b.subject_hash into v_hash from private.banned_subjects as b
-  where b.decided_report_id = p_report_id and b.kind = 'ban' for update;
+  select b.* into v_row from private.banned_subjects as b
+  where p_report_id = any (b.decided_report_ids) and b.kind = 'ban' for update;
   if not found then
+    if not v_found then
+      perform private.not_found('report_id');
+    end if;
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('state', 'not_in_force')::text, hint = 'errors.invalid_state';
   end if;
-  -- The delete trigger turns a code that open reports still wait for into a kept code instead (and clears the mark).
-  delete from private.banned_subjects as b where b.subject_hash = v_hash;
+  if cardinality(array_remove(v_row.decided_report_ids, p_report_id)) > 0 then
+    -- Another decision on the same identity still bans it: only this one is taken back.
+    update private.banned_subjects as b set decided_report_ids = array_remove(b.decided_report_ids, p_report_id)
+    where b.subject_hash = v_row.subject_hash;
+  elsif v_row.until > v_now then
+    -- A suspension was running when the ban was decided: the code goes back to being its kept code.
+    update private.banned_subjects as b set kind = 'kept', decided_report_ids = '{}' where b.subject_hash = v_row.subject_hash;
+  else
+    -- The delete trigger turns a code that open reports still wait for into a kept code instead (and clears the marks).
+    delete from private.banned_subjects as b where b.subject_hash = v_row.subject_hash;
+  end if;
   perform private.audit(v_actor, 'moderation.departed_lift', 'report', p_report_id::text, '{}'::jsonb, v_reason);
   return jsonb_build_object('report_id', p_report_id);
 end;
@@ -134,7 +153,7 @@ $$;
 revoke all on function public.admin_lift_departed_ban(uuid, text) from public, anon, service_role;
 grant execute on function public.admin_lift_departed_ban(uuid, text) to authenticated;
 comment on function public.admin_lift_departed_ban(uuid, text) is
-  'Lifts a ban decided on a deleted member''s report (B43 part 5d): admin with a step-up, a reason of 10 to 500 characters, never a party of the report; the ban''s code is deleted (a code other open reports wait for stays as a kept one); audited moderation.departed_lift.';
+  'Lifts a ban decided on a deleted member''s report (B43 part 5d): admin with a step-up, a reason of 10 to 500 characters, never a party of the report; the ban''s code is deleted (a code other open reports wait for, or a suspension still running, stays as a kept one; another decision still banning the identity keeps the ban); audited moderation.departed_lift.';
 
 -- The report read (06 §9.3): a report with no target id also carries `departed`, so the console knows whether one waits or a ban stands.
 create or replace function public.admin_get_report(p_report_id uuid) returns jsonb
@@ -190,7 +209,7 @@ begin
     -- keeps the shape it had.
     || case when v_report.target_user_id is null then jsonb_build_object('departed', jsonb_build_object(
       'code_waiting', exists (select 1 from private.banned_subjects as b where v_report.id = any (b.report_ids)),
-      'ban_in_force', exists (select 1 from private.banned_subjects as b where b.decided_report_id = v_report.id and b.kind = 'ban')))
+      'ban_in_force', exists (select 1 from private.banned_subjects as b where v_report.id = any (b.decided_report_ids) and b.kind = 'ban')))
       else '{}'::jsonb end;
 end;
 $$;

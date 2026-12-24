@@ -236,7 +236,8 @@ select pg_temp.flip($q$ update public.profile_private set account_status = 'susp
   where user_id = pg_temp.uid('U-DRV') $q$);
 do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
 select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
-select is((select b.until from private.banned_subjects as b where b.subject_hash = (select h from code)), null, 'a ban takes the end date away');
+select is((select b.kind || ':' || (b.until > now() + interval '19 days')::text from private.banned_subjects as b where b.subject_hash = (select h from code)), 'ban:true',
+  'a ban keeps the suspension''s end on the code (the job leaves a ban alone; its lift gives the suspension back)');
 rollback to savepoint c13d;
 savepoint c13e;
 do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;

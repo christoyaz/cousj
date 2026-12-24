@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(26);
+select plan(33);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -62,7 +62,9 @@ select pg_temp.flip($q$ update public.profile_private set deletion_requested_at 
 create function pg_temp.lift(p_who text, p_report text, p_reason text default 'The ban was a mistake, lifted.', p_stale boolean default false) returns jsonb language sql as $$
   select pg_temp.run_as(p_who, format('select public.admin_lift_departed_ban(%L::uuid, %L)', p_report, p_reason), p_stale) $$;
 create function pg_temp.departed(p_who text) returns text language sql as $$
-  select coalesce((pg_temp.run_as(p_who, format('select public.admin_get_report(%L::uuid)', 'a3900000-0000-4000-8000-000000000001')) -> 'departed')::text, 'absent') $$;
+  select case when pg_temp.run_as(p_who, format('select public.admin_get_report(%L::uuid)', 'a3900000-0000-4000-8000-000000000001')) ? 'id'
+    then coalesce((pg_temp.run_as(p_who, format('select public.admin_get_report(%L::uuid)', 'a3900000-0000-4000-8000-000000000001')) -> 'departed')::text, 'absent')
+    else 'error' end $$;
 create function pg_temp.second_report() returns void language sql as $$
   select pg_temp.flip($q$ insert into public.reports (id, reporter_id, target_kind, target_user_id, trip_id, booking_id, conversation_id, category,
       source, note, evidence, status, assigned_to)
@@ -76,8 +78,8 @@ do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
 select is(pg_temp.departed('MOD'), '{"ban_in_force": false, "code_waiting": true}', 'once they are gone the read says a code waits for the decision');
 select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
 select is(pg_temp.departed('MOD'), '{"ban_in_force": true, "code_waiting": false}', 'after a ban the read says it is in force');
-select is((select b.kind || ':' || coalesce(b.decided_report_id::text, 'none') from private.banned_subjects as b where b.subject_hash = (select h from code)),
-  'ban:a3900000-0000-4000-8000-000000000001', 'a ban decided on the report remembers which report decided it');
+select is((select b.kind || ':' || coalesce(b.decided_report_ids::text, 'none') from private.banned_subjects as b where b.subject_hash = (select h from code)),
+  'ban:{a3900000-0000-4000-8000-000000000001}', 'a ban decided on the report remembers which report decided it');
 select is(pg_temp.lift('MOD', 'a3900000-0000-4000-8000-000000000001') ->> 'state', 'PT403', 'a moderator cannot lift it');
 select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001', 'The ban was a mistake, lifted.', true) ->> 'state', 'PT401', 'nor can an admin with a stale sign-in');
 select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001', 'short') ->> 'state', 'PT400', 'a reason under 10 characters is refused');
@@ -109,9 +111,9 @@ select pg_temp.second_report();
 do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
 select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
 select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001') ->> 'report_id', 'a3900000-0000-4000-8000-000000000001', 'the ban is lifted while another report is open');
-select is((select b.kind || ':' || coalesce(b.until::text, 'none') || ':' || coalesce(b.decided_report_id::text, 'none') || ':' || b.report_ids::text
+select is((select b.kind || ':' || coalesce(b.until::text, 'none') || ':' || coalesce(b.decided_report_ids::text, 'none') || ':' || b.report_ids::text
     from private.banned_subjects as b where b.subject_hash = (select h from code)),
-  'kept:none:none:{a3900000-0000-4000-8000-000000000002}', 'the code stays as a kept one for the other report only');
+  'kept:none:{}:{a3900000-0000-4000-8000-000000000002}', 'the code stays as a kept one for the other report only');
 select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001') ->> 'state', 'PT409', 'and it cannot be lifted twice');
 select pg_temp.dismiss('a3900000-0000-4000-8000-000000000002');
 select is((select count(*) from private.banned_subjects as b where b.subject_hash = (select h from code)), 0::bigint, 'closing the other report removes the code');
@@ -122,10 +124,47 @@ savepoint l4;
 select pg_temp.flip($q$ insert into private.banned_subjects (subject_hash, action_id, kind) values ((select h from code), gen_random_uuid(), 'ban') $q$);
 do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
 select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
-select is((select b.decided_report_id from private.banned_subjects as b where b.subject_hash = (select h from code)), null, 'a ban already on file is not marked as a departed one');
+select is((select cardinality(b.decided_report_ids) from private.banned_subjects as b where b.subject_hash = (select h from code)), 0, 'a ban already on file is not marked as a departed one');
 select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001') ->> 'state', 'PT409', 'so this call refuses it');
 select is((select count(*) from private.banned_subjects as b where b.subject_hash = (select h from code) and b.kind = 'ban'), 1::bigint, 'and the ordinary ban stays');
 rollback to savepoint l4;
+
+savepoint l5;
+-- Two reports ban the same identity: lifting one takes back that decision only; the identity stays banned until the other is lifted too.
+select pg_temp.second_report();
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
+select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000002', 'ban');
+select is((select b.decided_report_ids from private.banned_subjects as b where b.subject_hash = (select h from code)),
+  array['a3900000-0000-4000-8000-000000000001', 'a3900000-0000-4000-8000-000000000002']::uuid[], 'two decisions are both remembered');
+select pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001');
+select is((select b.kind || ':' || b.decided_report_ids::text from private.banned_subjects as b where b.subject_hash = (select h from code)),
+  'ban:{a3900000-0000-4000-8000-000000000002}', 'lifting the first leaves the identity banned by the second');
+select pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000002');
+select is((select count(*) from private.banned_subjects as b where b.subject_hash = (select h from code)), 0::bigint, 'and lifting the second frees it');
+rollback to savepoint l5;
+
+savepoint l6;
+-- A suspension of 20 more days was running when the ban was decided: lifting the ban gives the suspension back, not freedom.
+select pg_temp.flip($q$ update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '20 days'
+  where user_id = pg_temp.uid('U-DRV') $q$);
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
+select is((select b.kind || ':' || (b.until > now() + interval '19 days')::text from private.banned_subjects as b where b.subject_hash = (select h from code)),
+  'ban:true', 'a ban keeps the suspension''s end on the code');
+select pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001');
+select is((select b.kind || ':' || (b.until > now() + interval '19 days')::text from private.banned_subjects as b where b.subject_hash = (select h from code)),
+  'kept:true', 'lifting the ban leaves a kept code that ends with the suspension');
+rollback to savepoint l6;
+
+savepoint l7;
+-- The report was purged after its retention: the ban is still lifted by the id the code remembers.
+do $d$ begin perform svc.delete_account(pg_temp.uid('U-DRV'), now()); end $d$;
+select pg_temp.sanction('ADM', 'a3900000-0000-4000-8000-000000000001', 'ban');
+select pg_temp.flip($q$ delete from public.reports where id = 'a3900000-0000-4000-8000-000000000001' $q$);
+select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001') ->> 'report_id', 'a3900000-0000-4000-8000-000000000001', 'a ban whose report was purged can still be lifted');
+select is(pg_temp.lift('ADM', 'a3900000-0000-4000-8000-000000000001') ->> 'state', 'PT404', 'and a purged report with no ban is not found');
+rollback to savepoint l7;
 
 select is(has_function_privilege('anon', 'public.admin_lift_departed_ban(uuid, text)', 'execute'), false, 'anon cannot call the lift');
 select is(has_function_privilege('authenticated', 'public.admin_lift_departed_ban(uuid, text)', 'execute'), true, 'a signed-in admin can (the role is checked inside)');

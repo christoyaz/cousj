@@ -3,8 +3,12 @@
 B43 part 5d (the coordinator's ask, 24 Dec 2026). A ban decided on a deleted member's report (`admin_sanction_departed`, part 5c) has no
 `moderation_actions` row, so `admin_lift_sanction` could never lift it and a wrong decision stayed for good. Now:
 
-- `private.banned_subjects.decided_report_id` remembers the report whose decision made a kept code a ban (set only on a code that was a
-  kept one: an ordinary ban on file is never marked, so this call cannot lift it);
+- `private.banned_subjects.decided_report_ids` remembers the reports whose decisions made a kept code a ban (set only on a code that was a
+  kept one, or a departed ban a second report bans again: an ordinary ban on file is never marked, so this call cannot lift it). The lift
+  takes back one decision only; the identity stays banned until the last is lifted. A suspension's end already on the code now stays
+  in `until` when a ban is decided (changed from part 5c, which nulled it; test 86 case 13d follows): lifting the ban then gives back a
+  kept code that ends with the suspension. The report may be purged by then: the lift still works from the id (no party check is
+  possible), but the console cannot open a purged report, so it would need the id from the audit trail (accepted low);
 - `public.admin_lift_departed_ban(p_report_id, p_reason)`: admin only, a sign-in no older than 10 minutes, a reason of 10 to 500
   characters, never a party of the report; it deletes the ban's code, so the person can sign in again (they have no account to get back:
   they sign up fresh). A code other open reports still wait for turns back into a kept code (the delete trigger), and the mark is cleared.

@@ -928,6 +928,8 @@ All in `public`, POST only, `security definer`, `set search_path = ''`, `revoke 
 | `admin_preview_sanction` | moderator | `p_user_id`, `p_action` | impact counts | — | Core |
 | `admin_apply_sanction` | moderator (ban: admin) | `p_user_id`, `p_action`, `p_reason`, `p_user_message`, `p_report_ids uuid[]`, `p_client_request_id` | action + impact | `moderation.warn` / `.suspend` / `.ban` | Core |
 | `admin_lift_sanction` | moderator (ban: admin) | `p_moderation_action_id`, `p_reason`, `p_client_request_id` | action | `moderation.lift` | Core |
+| `admin_sanction_departed` | moderator (ban or an escalated report: admin) | `p_report_id`, `p_action`, `p_reason` | report id, action, end | `moderation.departed` | Core |
+| `admin_lift_departed_ban` | admin (step-up) | `p_report_id`, `p_reason` | report id | `moderation.departed_lift` | Core |
 | `admin_security_cancel` | moderator | `p_trip_id`, `p_scope`, `p_reason`, `p_user_message`, `p_report_ids`, `p_client_request_id` | counts | `trip.security_cancel` | Core |
 | `admin_remove_content` | moderator | `p_kind`, `p_target_id`, `p_reason`, `p_user_message`, `p_report_ids`, `p_client_request_id` | — | `content.remove` | X1 |
 | `admin_list_disputes` | moderator | `p_filter`, `p_cursor`, `p_limit` | rows | — | Core |

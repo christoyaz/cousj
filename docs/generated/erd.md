@@ -29,7 +29,7 @@ erDiagram
     timestamptz until "nullable"
     uuid[] report_ids
     text kind
-    uuid decided_report_id "nullable"
+    uuid[] decided_report_ids
   }
   private_idempotency_keys {
     uuid user_id PK

@@ -400,6 +400,7 @@ rpcs:
     others: forbidden
     rules:
       reason_outside_10_to_500: reason_required
+    audit: moderation.departed_lift
   admin_sanction_departed: # B43 part 5c: a decision on a report about a member whose account is gone; the success path is pgTAP 86 (a fixture report with no target would change the report queues of 52 and 56)
     call: "public.admin_sanction_departed('a3900000-0000-4000-8000-000000000001', 'warn', 'matrix check of the decision')"
     allow: [] # the fixture report's member is still here: both staff roles are let in and refused on the report, not on the role
