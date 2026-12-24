@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(65);
+select plan(68);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -51,6 +51,18 @@ select is((select count(*) from public.notifications as n where n.type = 'trip.s
   and n.user_id = pg_temp.uid('U-DRV')), 2::bigint, 'an inbox line per trip');
 select is((select count(*) from private.notification_outbox as o where o.event_type = 'trip.security_cancelled'
   and o.recipient_id = pg_temp.uid('U-DRV')), 1::bigint, 'and one push');
+rollback to savepoint ops;
+-- DL-17 with standing weekly seats (SB1 and one more): the series ends, and their holder still gets one push.
+update public.trips set series_id = :'s1' where id in (:'t1', :'t2');
+insert into public.push_tokens (user_id, token, platform, app_version)
+values (pg_temp.uid('U-ACC'), 'ExponentPushToken[zzzsecurityseat00]', 'android', '1.0.0');
+insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+values (gen_random_uuid(), :'s1', pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV'), 2, 'Kaslik', 300);
+select is(pg_temp.cancel('ADM', :'t2', 'series_future') ->> 'trips_cancelled', '2', 'the series with a seat');
+select is((select count(*) from public.notifications as n where n.type = 'series_booking.ended'
+  and n.user_id = pg_temp.uid('U-ACC')), 2::bigint, 'the holder reads that both seats ended');
+select is((select count(*) from private.notification_outbox as o where o.recipient_id = pg_temp.uid('U-ACC')
+  and o.event_type in ('series_booking.ended', 'trip.security_cancelled')), 1::bigint, 'and gets one push');
 rollback to savepoint ops;
 -- 06 §9.11: an admin who is a party does not learn from the audit list who cancelled, or why.
 create function pg_temp.seen(p_filter text default '{"action":"trip.security_cancel"}') returns jsonb

@@ -17,19 +17,19 @@ $do$;
 
 -- DL-17: the notices of one safety cancel give each recipient one push; each trip keeps its own inbox row. The claims are
 -- cleared as private.sanction_notify does, so a block cannot mute the notice.
-create function private.security_cancel_notify(p_to uuid, p_ctx jsonb, p_key text) returns void
+create function private.security_cancel_notify(p_type text, p_to uuid, p_ctx jsonb, p_key text) returns void
 language plpgsql volatile set search_path = ''
 as $$
 declare
   v_claims constant text := current_setting('request.jwt.claims', true);
 begin
   perform pg_catalog.set_config('request.jwt.claims', '', true);
-  perform private.emit('trip.security_cancelled', p_to, p_ctx, p_key,
+  perform private.emit(p_type, p_to, p_ctx, p_key,
     p_push_key => 'security_cancel:' || pg_catalog.pg_current_xact_id()::text || ':' || p_to::text);
   perform pg_catalog.set_config('request.jwt.claims', coalesce(v_claims, ''), true);
 end;
 $$;
-revoke all on function private.security_cancel_notify(uuid, jsonb, text) from public, anon, authenticated, service_role;
+revoke all on function private.security_cancel_notify(text, uuid, jsonb, text) from public, anon, authenticated, service_role;
 
 create function public.admin_security_cancel(
   p_trip_id uuid, p_scope text, p_reason text, p_user_message text default null, p_report_ids uuid[] default '{}',
@@ -39,6 +39,7 @@ language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_actor constant uuid := private.require_staff('moderator');
+  v_seat record;
   v_admin constant boolean := private.has_role(v_actor, 'admin');
   v_reason constant text := private.require_reason(p_reason);
   v_now constant timestamptz := now();
@@ -87,13 +88,16 @@ begin
     raise exception using errcode = 'PT403', message = 'forbidden', hint = 'errors.forbidden';
   end if;
 
-  -- The named reports first, as admin_apply_sanction locks them before the series and trips (no deadlock between them).
+  -- admin_apply_sanction takes the driver's series, then the named reports, then the trips: the same order here, so neither
+  -- waits on the other in a circle. NO KEY UPDATE: cancel_trip, holding a trip of the series, re-checks the foreign key
+  -- to this row (KEY SHARE).
+  if p_scope = 'series_future' then
+    perform 1 from public.trip_series as s where s.id = v_trip.series_id for no key update;
+  end if;
   perform 1 from public.reports as r where r.id = any (v_reports) order by r.id for update;
 
-  -- 03 §1.8: the series (2), then the trips (3) in ascending id, then their passengers (4), requests (5), bookings (6).
+  -- 03 §1.8: then the trips (3) in ascending id, their passengers (4), requests (5), bookings (6).
   if p_scope = 'series_future' then
-    -- NO KEY UPDATE: cancel_trip, holding a trip of the series, re-checks the foreign key to this row (KEY SHARE).
-    perform 1 from public.trip_series as s where s.id = v_trip.series_id for no key update;
     perform 1 from public.trips as t where t.series_id = v_trip.series_id order by t.id for update;
     select coalesce(array_agg(t.id order by t.id), '{}') into v_ids from public.trips as t
     where t.series_id = v_trip.series_id and t.status in ('scheduled', 'boarding');
@@ -165,7 +169,7 @@ begin
       perform private.end_booking(v_id, 'cancelled_by_system', 'moderation', null, false, v_now);
       v_bookings := v_bookings + 1;
       if v_who is not null then
-        perform private.security_cancel_notify(v_who, v_ctx,
+        perform private.security_cancel_notify('trip.security_cancelled', v_who, v_ctx,
           'trip.security_cancelled:' || v_one.id::text || ':' || v_who::text);
       end if;
     end loop;
@@ -176,12 +180,12 @@ begin
       perform private.cancel_request(v_id, 'trip_cancelled', v_now);
       v_requests := v_requests + 1;
       if v_who is not null then
-        perform private.security_cancel_notify(v_who, v_ctx,
+        perform private.security_cancel_notify('trip.security_cancelled', v_who, v_ctx,
           'trip.security_cancelled:' || v_one.id::text || ':' || v_who::text);
       end if;
     end loop;
     if v_one.driver_id is not null then
-      perform private.security_cancel_notify(v_one.driver_id, v_ctx,
+      perform private.security_cancel_notify('trip.security_cancelled', v_one.driver_id, v_ctx,
         'trip.security_cancelled:' || v_one.id::text || ':' || v_one.driver_id::text);
     end if;
     perform private.broadcast('trip:' || v_one.id::text, 'trip.updated', jsonb_build_object('trip_id', v_one.id,
@@ -192,7 +196,7 @@ begin
   end loop;
   if cardinality(v_ids) = 0 then
     if v_trip.driver_id is not null then
-      perform private.security_cancel_notify(v_trip.driver_id, jsonb_strip_nulls(jsonb_build_object(
+      perform private.security_cancel_notify('trip.security_cancelled', v_trip.driver_id, jsonb_strip_nulls(jsonb_build_object(
           'trip_id', v_trip.id, 'campus_id', v_trip.campus_id, 'direction', v_trip.direction,
           'departure_at', v_trip.departure_at, 'user_message', p_user_message)),
         'trip.security_cancelled:series:' || v_trip.series_id::text || ':' || v_trip.driver_id::text);
@@ -202,6 +206,22 @@ begin
       'reports', jsonb_build_array(null, cardinality(v_reports))), v_reason);
   end if;
   if p_scope = 'series_future' then
+    -- A standing seat ends here, ahead of the series' trigger, so its notice joins the action's one push (DL-17).
+    -- Its lock comes after the bookings': every writer of both holds the series row first (§1.8), so no cycle.
+    for v_seat in
+      select sb.id, sb.passenger_id, s.campus_id, s.direction from public.series_bookings as sb
+      join public.trip_series as s on s.id = sb.series_id
+      where sb.series_id = v_trip.series_id and sb.status in ('active', 'paused') order by sb.id
+      for no key update of sb
+    loop
+      perform private.end_standing_seat(v_seat.id, 'series_ended', v_now, false);
+      if v_seat.passenger_id is not null then
+        perform private.security_cancel_notify('series_booking.ended', v_seat.passenger_id,
+          jsonb_build_object('series_booking_id', v_seat.id, 'series_id', v_trip.series_id,
+            'campus_id', v_seat.campus_id, 'direction', v_seat.direction),
+          'series_booking.ended:' || v_seat.id::text);
+      end if;
+    end loop;
     -- SE-4: an ended series makes no new occurrence.
     update public.trip_series as s set status = 'ended', ended_at = v_now, paused_until = null
     where s.id = v_trip.series_id and s.status in ('active', 'paused');

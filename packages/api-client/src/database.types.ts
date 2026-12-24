@@ -2210,6 +2210,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_lift_departed_ban: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
       admin_lift_sanction: {
         Args: { p_client_request_id?: string; p_moderation_action_id: string; p_reason: string };
         Returns: Json;
@@ -2322,6 +2323,10 @@ export type Database = {
         Returns: Json;
       };
       begin_invite_quote_for_request: { Args: { p_request_id: string }; Returns: Json };
+      begin_pin_refine: {
+        Args: { p_passenger_request_ids: string[]; p_trip_id: string };
+        Returns: Json;
+      };
       begin_trip_quote: {
         Args: {
           p_campus_id: string;
