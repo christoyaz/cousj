@@ -141,9 +141,7 @@ describe('SavedRidesRoute (M69)', () => {
     await fireEvent.press(screen.getByRole('button', { name: /by 07:55, From/u }));
     const signal = mockDelete.mock.calls[0]?.[2];
     expect(signal?.aborted).toBe(false);
-    await act(async () => {
-      jest.advanceTimersByTime(10_000);
-    });
+    await act(() => jest.advanceTimersByTimeAsync(10_000));
     expect(signal?.aborted).toBe(true);
     // The read had already answered: its timer was cleared, so it was never aborted.
     expect(readSignal?.aborted).toBe(false);
@@ -155,13 +153,9 @@ describe('SavedRidesRoute (M69)', () => {
     mockList.mockReturnValue(new Promise(() => {}));
     await open();
     const signal = mockList.mock.calls[0]?.[1];
-    await act(async () => {
-      jest.advanceTimersByTime(9_999);
-    });
+    await act(() => jest.advanceTimersByTimeAsync(9_999));
     expect(signal?.aborted).toBe(false);
-    await act(async () => {
-      jest.advanceTimersByTime(1);
-    });
+    await act(() => jest.advanceTimersByTimeAsync(1));
     expect(signal?.aborted).toBe(true);
     jest.useRealTimers();
   });
