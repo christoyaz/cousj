@@ -22,7 +22,13 @@
 --    split is left out when that still gives the hidden values (private.role_split).
 --    A campus's own count can still be had by subtracting the other campuses from the total (accepted: it says how
 --    many, not who).
+-- Like every extra it is off behind a flag (features.admin_stats, decided by Claude: the design named none), and
+-- the read refuses while it is off; the B97 gate makes the flags editable.
 -- 06 R-11: a report the caller is a party to (private.is_report_party) is never counted, nor a sanction that names one.
+
+insert into public.app_settings (key, value, value_schema, visibility, editable, setting_group, phase, description_key)
+values ('features.admin_stats', 'false', '{"type":"boolean"}', 'member', false, 'features', 'X7',
+  'settings.features.admin_stats.help');
 
 create function private.small_count(p_n bigint, p_hide boolean default true) returns jsonb
 language sql immutable set search_path = ''
@@ -79,6 +85,9 @@ declare
   v_sanctions jsonb;
   v_campuses jsonb;
 begin
+  if not private.feature('admin_stats') then
+    perform private.invalid_input('admin_stats', 'not_available');
+  end if;
   if p_from is null then
     perform private.invalid_input('p_from', 'required');
   end if;

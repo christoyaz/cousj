@@ -11,6 +11,7 @@ import { unwrap } from '../api/read-failure';
 export interface Staff {
   id: string;
   admin: boolean;
+  flags: Record<string, boolean>;
 }
 
 /** The caller: undefined while it loads, null when it cannot be read. */
@@ -24,5 +25,9 @@ export function useStaff(): Staff | null | undefined {
   if (query.isError) return null;
   return query.data === undefined
     ? undefined
-    : { id: query.data.userId, admin: query.data.roles.includes('admin') };
+    : {
+        id: query.data.userId,
+        admin: query.data.roles.includes('admin'),
+        flags: query.data.flags,
+      };
 }

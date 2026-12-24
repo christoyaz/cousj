@@ -27,7 +27,7 @@ const SECTIONS = [
   { to: '/sanctions', label: tk('console.sanctions.title') },
   { to: '/campuses', label: tk('console.campuses.title') },
   { to: '/staff', label: tk('console.staff.title'), admin: true },
-  { to: '/stats', label: tk('console.stats.title') },
+  { to: '/stats', label: tk('console.stats.title'), flag: 'admin_stats' },
   { to: '/rules', label: tk('console.rules.title') },
   { to: '/audit', label: tk('console.auditLog.title'), admin: true },
   { to: '/settings', label: tk('console.settings.title'), admin: true },
@@ -36,7 +36,8 @@ const SECTIONS = [
 function Sections() {
   const { t } = useTranslation();
   const client = useConsoleClient();
-  const admin = useStaff()?.admin === true;
+  const staff = useStaff();
+  const admin = staff?.admin === true;
   // The same read and key as the Overview page's all-campuses counts, so the two share one call.
   const overview = useQuery({
     queryKey: ['overview', null],
@@ -70,7 +71,11 @@ function Sections() {
   };
   return (
     <ul className="grid gap-1 p-2">
-      {SECTIONS.filter((section) => admin || !('admin' in section)).map((section) => {
+      {SECTIONS.filter(
+        (section) =>
+          (admin || !('admin' in section)) &&
+          (!('flag' in section) || staff?.flags[section.flag] === true),
+      ).map((section) => {
         const count = 'queue' in section ? waiting[section.queue] : 0;
         return (
           <li key={section.to}>

@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(46);
+select plan(47);
 set local search_path = "$user", public, extensions;
 set local session_replication_role = replica;
 
@@ -149,6 +149,10 @@ from (values
   ('suspend', '{}', 7::smallint), ('lift', '{}', null),
   -- Names the report MOD filed: MOD is never told its outcome.
   ('ban', '{b9500000-0000-4000-8000-0000000000a3}', null)) as v (action, reports, days);
+
+-- Off until the gate: the page's read refuses, whatever the period.
+select is(pg_temp.stats() ->> 'message', 'invalid_input', 'refused while features.admin_stats is off');
+update public.app_settings set value = 'true' where key = 'features.admin_stats';
 
 create temp table dto as select pg_temp.stats() as j;
 create temp table cst as select pg_temp.stats(p_campus => 'CST') as j;

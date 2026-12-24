@@ -790,6 +790,7 @@
   "console.stats.members.total": "All members",
   "console.stats.none": "None in the period",
   "console.stats.notShown": "Not shown",
+  "console.stats.off": "The Stats page is switched off.",
   "console.stats.percent": "{{value}}%",
   "console.stats.period.custom": "Between two dates",
   "console.stats.period.from": "From",

@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeClient, ok, refused, renderPage, type Answer, type Call } from '../reports/testing';
+import {
+  asStaff,
+  fakeClient,
+  ok,
+  refused,
+  renderPage,
+  type Answer,
+  type Call,
+} from '../reports/testing';
 import { consoleI18n } from '../../i18n';
 import { StatsPage, periodOf } from './StatsPage';
 
@@ -47,8 +55,14 @@ function stats(extra: Record<string, unknown> = {}) {
   };
 }
 
-function setup(answer: (call: Call) => Answer = () => ok(stats())) {
-  const fake = fakeClient(answer);
+function setup(answer: (call: Call) => Answer = () => ok(stats()), on = true) {
+  const whoami = asStaff(['moderator'], answer);
+  const fake = fakeClient((call) => {
+    const reply = whoami(call);
+    return call.name === 'admin_whoami'
+      ? ok({ ...(reply.data as object), flags: { admin_stats: on } })
+      : reply;
+  });
   renderPage(fake.client, [{ path: '/stats', element: <StatsPage /> }], '/stats');
   return fake;
 }
@@ -116,6 +130,12 @@ const pick = (name: string, to: string) =>
   fireEvent.change(screen.getByRole('combobox', { name }), { target: { value: to } });
 
 describe('StatsPage', () => {
+  it('says it is off and asks for nothing while its flag is off', async () => {
+    const { calls } = setup(undefined, false);
+    expect(await screen.findByText('The Stats page is switched off.')).toBeDefined();
+    expect(calls.map((call) => call.name)).toEqual(['admin_whoami']);
+  });
+
   it('shows the answer of the campus picked, and keeps a closed one in the filter', async () => {
     setup(byCall);
     await screen.findByRole('table', { name: 'Trips' });
@@ -162,9 +182,11 @@ describe('StatsPage', () => {
     expect(calls.at(-1)?.args).toEqual({ p_from: '2026-12-18', p_to: '2026-12-20' });
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-21' } });
     expect(screen.getByRole('alert')).toBeDefined();
-    expect(calls.map((call) => (call.args as { p_from: string }).p_from)).not.toContain(
-      '2026-12-21',
-    );
+    expect(
+      calls
+        .filter((call) => call.name === 'admin_stats')
+        .map((call) => (call.args as { p_from: string }).p_from),
+    ).not.toContain('2026-12-21');
   });
 
   it('shows the dates the answer covers, not the ones asked for', async () => {
@@ -231,9 +253,11 @@ describe('StatsPage', () => {
     fireEvent.change(from, { target: { value: '2025-12-23' } });
     expect(screen.getByRole('alert')).toBeDefined();
     expect(from.getAttribute('aria-invalid')).toBe('true');
-    expect(calls.map((call) => (call.args as { p_from: string }).p_from)).not.toContain(
-      '2025-12-23',
-    );
+    expect(
+      calls
+        .filter((call) => call.name === 'admin_stats')
+        .map((call) => (call.args as { p_from: string }).p_from),
+    ).not.toContain('2025-12-23');
   });
 
   it('says there is nothing, rather than that it is kept back', async () => {
@@ -255,7 +279,7 @@ describe('StatsPage', () => {
   it('asks for the last 7 Beirut days and shows the numbers in tables', async () => {
     const { calls } = setup();
     const members = await screen.findByRole('table', { name: 'Members' });
-    expect(calls[0]).toEqual({
+    expect(calls.find((call) => call.name === 'admin_stats')).toEqual({
       name: 'admin_stats',
       args: { p_from: '2026-12-18', p_to: '2026-12-24' },
     });

@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
+import { useStaff } from '../../auth/useStaff';
 import { unwrap } from '../../api/read-failure';
 import { CampusFilter, type CampusOption } from '../../components/CampusFilter';
 import { ErrorMessage } from '../../components/ErrorMessage';
@@ -60,7 +61,24 @@ function accepted({ from, to }: Period): boolean {
   return days >= 0 && days <= 365;
 }
 
+/** The page behind features.admin_stats: nothing is asked for while it is off (the server refuses too). */
 export function StatsPage() {
+  const { t } = useTranslation();
+  const staff = useStaff();
+  if (staff !== undefined && staff !== null && staff.flags.admin_stats !== true) {
+    return (
+      <div className="grid gap-6">
+        <h1 className="text-2xl font-semibold">{t('console.stats.title')}</h1>
+        <p>{t('console.stats.off')}</p>
+      </div>
+    );
+  }
+  if (staff === undefined) return <p role="status">{t('console.stats.loading')}</p>;
+  // A whoami that cannot be read is not "off": the page asks, and the server answers.
+  return <Stats />;
+}
+
+function Stats() {
   const { t } = useTranslation();
   const client = useConsoleClient();
   const periodId = useId();

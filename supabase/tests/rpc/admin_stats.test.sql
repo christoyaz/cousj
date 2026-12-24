@@ -19,8 +19,8 @@ select matches(tests.call_as('U-PAST', $$select public.admin_stats(current_date 
 select matches(tests.call_as('U-CXL', $$select public.admin_stats(current_date - 6, current_date)$$), '^PT[0-9]{3}:forbidden$', 'U-CXL is refused admin_stats with forbidden (others)');
 select matches(tests.call_as('U-NEW', $$select public.admin_stats(current_date - 6, current_date)$$), '^PT[0-9]{3}:forbidden$', 'U-NEW is refused admin_stats with forbidden (others)');
 select matches(tests.call_as('U-BAN', $$select public.admin_stats(current_date - 6, current_date)$$), '^PT[0-9]{3}:forbidden$', 'U-BAN is refused admin_stats with forbidden (others)');
-select is(tests.call_as('MOD', $$select public.admin_stats(current_date - 6, current_date)$$), 'ok', 'MOD may call admin_stats');
-select is(tests.call_as('ADM', $$select public.admin_stats(current_date - 6, current_date)$$), 'ok', 'ADM may call admin_stats');
+select matches(tests.call_as('MOD', $$select public.admin_stats(current_date - 6, current_date)$$), '^PT[0-9]{3}:invalid_input$', 'MOD is refused admin_stats with invalid_input');
+select matches(tests.call_as('ADM', $$select public.admin_stats(current_date - 6, current_date)$$), '^PT[0-9]{3}:invalid_input$', 'ADM is refused admin_stats with invalid_input');
 select matches(tests.call_as('svc', $$select public.admin_stats(current_date - 6, current_date)$$), '^42501:', 'svc is refused admin_stats with 42501');
 select matches(tests.call_as('MOD', $$select public.admin_stats(current_date - 6, current_date)$$, false, true), '^PT[0-9]{3}:mfa_required$', 'MOD_aal1 is refused admin_stats with mfa_required');
 select matches(tests.call_as('ADM', $$select public.admin_stats(current_date - 6, current_date)$$, false, true), '^PT[0-9]{3}:mfa_required$', 'ADM_aal1 is refused admin_stats with mfa_required');

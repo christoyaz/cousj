@@ -183,16 +183,20 @@ rpcs:
       ADM_aal1: mfa_required
       svc: '42501'
     others: forbidden
-  admin_stats: # 06 §9.14: aggregates only; moderator or admin, MFA
+  admin_stats: # 06 §9.14: aggregates only; moderator or admin, MFA; behind features.admin_stats (off as shipped)
     call: 'public.admin_stats(current_date - 6, current_date)'
-    allow: [MOD, ADM]
+    allow: []
     deny:
+      MOD: invalid_input # feature_off: not_available, past the staff check
+      ADM: invalid_input
       anon: '42501'
-      U-SUS: forbidden
+      U-SUS: forbidden # a suspended member holds no staff power (02 §5.2)
       MOD_aal1: mfa_required
       ADM_aal1: mfa_required
       svc: '42501'
     others: forbidden
+    rules:
+      feature_off: invalid_input
   # C07 part 1 (06 §9.7, §10): the campuses list with its form fields and counts, drafted by Claude from 06 §10's row
   # (moderator or admin, MFA, not audited). What it counts is proven by supabase/tests/database/77-admin-list-campuses.test.sql.
   admin_list_campuses: # 06 §9.7: every campus (closed ones too), counts only; moderator or admin, MFA
