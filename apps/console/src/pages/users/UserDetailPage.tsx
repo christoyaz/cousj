@@ -154,6 +154,7 @@ function Detail({ member }: { member: UserDetail }) {
               {reliability.late_arrivals}
             </Row>
           </Block>
+          {member.ratings === null ? null : <RatingsBlock ratings={member.ratings} />}
           <Block title={t('console.users.block.blocks')}>
             <Row label={t('console.users.blocks.system')}>{member.blocks.system_cancellations}</Row>
           </Block>
@@ -195,5 +196,34 @@ function Detail({ member }: { member: UserDetail }) {
         </div>
       </div>
     </>
+  );
+}
+
+const RATING_TAGS = [
+  ['punctual', 'console.users.ratings.punctual'],
+  ['safe_driving', 'console.users.ratings.safeDriving'],
+  ['friendly', 'console.users.ratings.friendly'],
+  ['clean_car', 'console.users.ratings.cleanCar'],
+] as const;
+
+/** 06 §9.5 Ratings (X4): the average from the third rating, the count and the tag counts. */
+function RatingsBlock({ ratings }: { ratings: NonNullable<UserDetail['ratings']> }) {
+  const { t } = useTranslation();
+  return (
+    <Block title={t('console.users.block.ratings')}>
+      <Row label={t('console.users.ratings.average')}>
+        {ratings.average === null
+          ? t('console.users.ratings.noAverage')
+          : t('console.users.ratings.outOf', { average: ratings.average.toFixed(1) })}
+      </Row>
+      <Row label={t('console.users.ratings.count')}>{ratings.count}</Row>
+      {RATING_TAGS.map(([tag, label]) =>
+        (ratings.tags[tag] ?? 0) === 0 ? null : (
+          <Row key={tag} label={t(label)}>
+            {ratings.tags[tag]}
+          </Row>
+        ),
+      )}
+    </Block>
   );
 }
