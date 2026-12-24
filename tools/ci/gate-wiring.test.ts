@@ -2364,8 +2364,43 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
     expect(steps[save]?.with?.['path']).toBe('~/.cache/ms-playwright');
   });
 
-  it('leaves the other cache steps of db alone: one restore and one save, and the jobs are these', () => {
-    expect(steps.filter((step) => (step.uses ?? '').startsWith('actions/cache/')).length).toBe(2);
+  // Thu 24 Dec 2026: a slow package mirror took 13 of the job's 25 minutes downloading Playwright's font packages,
+  // so the .deb files are cached too. apt downloads none that it finds in its archives folder.
+  const APT = '~/.cache/playwright-apt';
+  const aptRestore = at((step) => step.with?.['path'] === APT && /restore@/.test(step.uses ?? ''));
+  const aptSave = at((step) => step.with?.['path'] === APT && /save@/.test(step.uses ?? ''));
+
+  it("restores the system packages' cache before the install, on an exact key", () => {
+    expect(aptRestore).toBeGreaterThan(-1);
+    expect(aptRestore).toBeLessThan(install);
+    expect(steps[aptRestore]?.with?.['key']).toBe(
+      "playwright-apt-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}",
+    );
+    expect(steps[aptRestore]?.with).not.toHaveProperty('restore-keys');
+  });
+
+  it("offers apt the cached packages before the install and keeps what it used, so apt's own folder is cached", () => {
+    const lines = (steps[install]?.run ?? '').split('\n').map((line) => line.trim());
+    const where = (text: string): number => lines.findIndex((line) => line.startsWith(text));
+    const clean = where('sudo apt-get clean');
+    const offer = where('sudo cp ~/.cache/playwright-apt/*.deb /var/cache/apt/archives/');
+    const installs = where('pnpm --filter @cousj/console exec playwright install --with-deps');
+    const keep = where("find /var/cache/apt/archives -maxdepth 1 -name '*.deb'");
+    expect(clean).toBeGreaterThan(-1);
+    expect(offer).toBeGreaterThan(clean);
+    expect(installs).toBeGreaterThan(offer);
+    expect(keep).toBeGreaterThan(installs);
+    // The cache is a help: an empty one must not fail the step. The install itself must still be able to.
+    expect(lines[offer]).toContain('|| true');
+    expect(lines[installs]).not.toContain('||');
+  });
+
+  it('saves the system packages after the run passed, on main', () => {
+    expect(aptSave).toBeGreaterThan(run);
+  });
+
+  it('leaves the other cache steps of db alone: two restores and two saves, and the jobs are these', () => {
+    expect(steps.filter((step) => (step.uses ?? '').startsWith('actions/cache/')).length).toBe(4);
     const jobs = (
       parse(repoFile('.github/workflows/pr-checks.yml')) as {
         jobs: Record<string, { needs?: string[] }>;
