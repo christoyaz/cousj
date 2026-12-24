@@ -212,6 +212,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.tell_seat_ended(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.tell_seat_ended(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.tell_seat_ended(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_retention_standing_seats(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_retention_standing_seats(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_retention_standing_seats(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.delete_member_seats()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.delete_member_seats()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.delete_member_seats()', false);
@@ -578,6 +581,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.refuse_scheduled_deletion()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.refuse_scheduled_deletion()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.refuse_scheduled_deletion()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.refuse_inactive_author()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.refuse_inactive_author()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.refuse_inactive_author()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.running_trips(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.running_trips(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.running_trips(uuid)', false);
