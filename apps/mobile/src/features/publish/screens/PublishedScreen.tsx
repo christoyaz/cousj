@@ -23,6 +23,8 @@ export interface PublishedScreenProps {
   campus: string;
   /** A weekly trip: the line says "then every Monday" (05 S0-103). */
   repeat?: boolean;
+  /** A weekly trip with no date made yet (holidays, or it starts later): the line names none. */
+  undated?: boolean;
   /** Opens M28; absent when there is no trip to search for yet. */
   onFindPassengers?: () => void;
   /** Opens M16 for the trip back; offered only after a trip to the campus. */
@@ -35,6 +37,7 @@ export function PublishedScreen({
   direction,
   campus,
   repeat = false,
+  undated = false,
   onFindPassengers,
   onAddReturn,
   onDone,
@@ -45,7 +48,11 @@ export function PublishedScreen({
   const to = direction === 'to_campus';
   const weekday = weekdayName(day);
   let line: string;
-  if (repeat) {
+  if (repeat && undated) {
+    line = to
+      ? t('publish.done.summary.every.to', { day: weekday, campus })
+      : t('publish.done.summary.every.from', { day: weekday, campus });
+  } else if (repeat) {
     line = to
       ? t('publish.done.summary.repeat.to', { date, day: weekday, campus })
       : t('publish.done.summary.repeat.from', { date, day: weekday, campus });

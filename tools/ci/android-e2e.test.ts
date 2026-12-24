@@ -64,7 +64,7 @@ describe('the run', () => {
       'pnpm demo:reset --target local',
       'pnpm mobile:dev',
       'adb install',
-      'node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 60 --out out',
+      'node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --out out',
     ].map((part) => scripts.indexOf(part));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);

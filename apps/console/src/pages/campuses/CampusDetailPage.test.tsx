@@ -471,4 +471,25 @@ describe('CampusDetailPage', () => {
     expect(document.activeElement).toBe(save);
     expect(save.disabled).toBe(false);
   });
+
+  it('has a tab for the gates, and keeps the form’s edits while it shows', async () => {
+    const { calls } = setup({ list: [row] });
+    await type('Name', 'My edit');
+    expect(screen.getByRole('tablist', { name: 'Campus sections' })).toBeTruthy();
+    const details = screen.getByRole('tab', { name: 'Campus details' });
+    const gates = screen.getByRole('tab', { name: 'Gates and pickup points' });
+    expect(details.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(details, { key: 'ArrowRight' });
+    expect(gates.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(gates);
+    await waitFor(() => expect(calls.some((call) => call.name === 'admin_list_places')).toBe(true));
+    fireEvent.click(details);
+    expect(((await field('Name')) as HTMLInputElement).value).toBe('My edit');
+  });
+
+  it('has no gates tab for a campus not created yet', async () => {
+    setup({ path: '/campuses/new', list: [] });
+    await field('Code');
+    expect(screen.queryByRole('tab')).toBeNull();
+  });
 });
