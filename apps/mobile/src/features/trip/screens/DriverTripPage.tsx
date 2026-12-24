@@ -7,7 +7,7 @@
 // late line and the reason show.
 import type { DriverTrip } from '@cousj/api-client';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText, type ErrorText } from '../../../lib/errors';
@@ -26,9 +26,10 @@ export interface DriverTripPageProps {
   now: Date;
   /** Reads the trip again (after a cancel). */
   onChanged: () => void;
+  notice?: ReactNode;
 }
 
-export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
+export function DriverTripPage({ trip, now, onChanged, notice }: DriverTripPageProps) {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -66,6 +67,7 @@ export function DriverTripPage({ trip, now, onChanged }: DriverTripPageProps) {
         <DriverTripSheet
           trip={trip}
           now={now}
+          notice={notice}
           onRequests={() => router.push('/requests')}
           onFindPassengers={() =>
             router.push({ pathname: '/trip/[tripId]/passengers', params: { tripId: trip.id } })

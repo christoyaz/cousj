@@ -30,6 +30,12 @@ const POLL_FAST_FOR_MS = 60_000;
 /** While a session shows, a slow re-read still catches an end that sent no `live.ended` (an expired session). */
 const POLL_ACTIVE_MS = 60_000;
 
+/** The driver's arrival times as instants of this phone's clock: each counted from when its message arrived. */
+export interface LiveEtaSeen {
+  stops: { seq: number; at: number }[];
+  campusAt: number | null;
+}
+
 export interface LiveCarState {
   /** What the last read of the session row said: nothing yet, no session, or a session. */
   session: 'unknown' | 'none' | 'active';
@@ -41,6 +47,10 @@ export interface LiveCarState {
   car: { lat: number; lng: number; at: number } | null;
   /** The time the last position of any status arrived (a `starting` one has no coordinate). */
   lastPosAt: number | null;
+  /** When the session was first seen active (this phone's clock): the silence counts from it until a position comes. */
+  activeSince: number | null;
+  /** The last arrival times a position carried (04 §5.6.1); null before the first and after an end. */
+  eta: LiveEtaSeen | null;
 }
 
 export const INITIAL_LIVE_CAR: LiveCarState = {
@@ -49,13 +59,24 @@ export const INITIAL_LIVE_CAR: LiveCarState = {
   noneSince: null,
   car: null,
   lastPosAt: null,
+  activeSince: null,
+  eta: null,
 };
 
 /** What a position changes. */
 export function withPos(state: LiveCarState, pos: LivePos, now: number): LiveCarState {
-  const { lat, lng } = pos;
+  const { lat, lng, eta } = pos;
+  const { campus_s } = eta;
   return {
     ...state,
+    // the driver's phone sends none until its first answer: keep what was last known
+    eta:
+      eta.stops.length === 0 && campus_s === undefined
+        ? state.eta
+        : {
+            stops: eta.stops.map(({ seq, s }) => ({ seq, at: now + s * 1000 })),
+            campusAt: campus_s === undefined ? null : now + campus_s * 1000,
+          },
     lastPosAt: now,
     car: lat !== undefined && lng !== undefined ? { lat, lng, at: now } : state.car,
   };
@@ -70,10 +91,25 @@ export function withSession(
   if (session.status === 'active') {
     // a read that finds the same session changes nothing (the screens read the state again only on a change)
     if (state.session === 'active') return state;
-    return { ...state, session: 'active', sawSession: true, noneSince: null };
+    return {
+      ...state,
+      // seen again after a real end: a new session starts with no times
+      eta: state.noneSince !== null && now - state.noneSince >= ENDED_AFTER_MS ? null : state.eta,
+      session: 'active',
+      sawSession: true,
+      noneSince: null,
+      activeSince: now,
+    };
   }
   if (state.session === 'none') return state;
-  return { ...state, session: 'none', noneSince: now, car: null, lastPosAt: null };
+  return {
+    ...state,
+    session: 'none',
+    noneSince: now,
+    car: null,
+    lastPosAt: null,
+    activeSince: null,
+  };
 }
 
 /** The status line under the map: one of 05 M36's states, as a kind (the screen holds the words). */
@@ -87,6 +123,8 @@ export interface LiveCarView {
   /** The car to draw; null while there is none (no position yet, `starting`, ended). */
   marker: { lat: number; lng: number; stale: boolean } | null;
   line: LiveCarLine;
+  /** The live arrival times, while sharing runs or restarts; absent otherwise. */
+  eta?: LiveEtaSeen;
 }
 
 export function liveCarView(state: LiveCarState, now: number): LiveCarView {
@@ -94,15 +132,20 @@ export function liveCarView(state: LiveCarState, now: number): LiveCarView {
     // no car is drawn while the session is gone: during the wait it may be the end of a session that is not coming back
     if (state.sawSession) {
       const gone = state.noneSince === null ? 0 : now - state.noneSince;
-      return { marker: null, line: gone >= ENDED_AFTER_MS ? { kind: 'ended' } : { kind: 'live' } };
+      if (gone < ENDED_AFTER_MS) {
+        return { marker: null, line: { kind: 'live' }, ...(state.eta && { eta: state.eta }) };
+      }
+      return { marker: null, line: { kind: 'ended' } };
     }
     if (state.noneSince !== null && now - state.noneSince >= NOT_SHARED_AFTER_MS) {
       return { marker: null, line: { kind: 'notShared' } };
     }
     return { marker: null, line: { kind: 'live' } };
   }
-  const elapsed = state.lastPosAt === null ? 0 : Math.max(0, now - state.lastPosAt);
-  const stale = state.lastPosAt !== null && elapsed >= STALE_AFTER_MS;
+  // 45 s without a message is stale (04 §5.7), also when none ever came: then it counts from the session's start
+  const silentSince = state.lastPosAt ?? state.activeSince;
+  const elapsed = silentSince === null ? 0 : Math.max(0, now - silentSince);
+  const stale = silentSince !== null && elapsed >= STALE_AFTER_MS;
   const marker =
     state.car === null
       ? null
@@ -112,7 +155,11 @@ export function liveCarView(state: LiveCarState, now: number): LiveCarView {
           // the point is as old as the last position that carried one
           stale: now - state.car.at >= STALE_AFTER_MS,
         };
-  return { marker, line: stale ? { kind: 'stale', elapsedMs: elapsed } : { kind: 'live' } };
+  return {
+    marker,
+    line: stale ? { kind: 'stale', elapsedMs: elapsed } : { kind: 'live' },
+    ...(state.eta && { eta: state.eta }),
+  };
 }
 
 type Listener = (state: LiveCarState) => void;

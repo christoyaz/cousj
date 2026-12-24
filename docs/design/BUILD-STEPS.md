@@ -986,7 +986,7 @@ No new feature. Every code-changing step comes before the freeze (B110); everyth
 - *Amended Mon 16 Nov 2026 (audit of Fri 13 Nov 2026):* the stubs rule of 09 §9.4 applies here: the code freeze allows no `TODO(docs)` anywhere.
 
 #### B111 · Backup video and the SEC and DEP clips
-- **Depends on** B110 · **Done when:** a 3–4 min video on real devices in the student's voice (English, captions; iOS parts labelled simulator unless AT-2), the SEC clip from `security/demo-attacks.sh` against staging and the DEP clip are archived with SHA-256 in `evidence/index.md` and each plays from a logged-out browser link.
+- **Depends on** B110 · **Done when:** a 3–4 min video on real devices in the student's voice (English, captions; iOS parts labelled simulator unless AT-2), the SEC clip from `security/demo-attacks.sh` against the local stack (08 §25.7, amended Thu 24 Dec 2026) and the DEP clip are archived with SHA-256 in `evidence/index.md` and each plays from a logged-out browser link.
 
 #### B112 · Deck, Q&A bank and rehearsals
 - **Depends on** B111 · **Refs** AT-7 · **Scope:** the deck (OQ-ST-06: Marp) from the demo script, the RCM and the evidence, every number with a dated source, APP-CONCEPT §6's honest limits, every USJ campus in version 1 and the taxi-like look with carpool behaviour (no driver is ever dispatched, Law 243/2012, S0-33), screenshots and personas of students only (S0-18), the carpool-parking proposal, the version 1 → version 2 slide; ≥ 20 prepared answers (`qa-bank.md`); ≥ 2 full rehearsals (one with a friend as an STI juror) in `rehearsal-log.md`; fuel figures and legal texts re-checked in the last week. · **Done when:** a rehearsal fits the format (default 10 + 5 min) with `demo:reset` run three times without a failure.

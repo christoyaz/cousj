@@ -41,6 +41,7 @@ const trip = (patch: Partial<DriverTrip> = {}): DriverTrip => ({
   pendingRequestsCount: 0,
   boardingAt: null,
   startedAt: null,
+  driverStartedAt: null,
   arrivedAt: null,
   seats: [],
   ...patch,
