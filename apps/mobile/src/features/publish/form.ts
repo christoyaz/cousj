@@ -4,7 +4,7 @@
 // this module turns the Beirut day and the "HH:MM" fields into its instants and says when M16 may go on.
 import type { TripDirection } from '../../ui';
 import { validateDraftTimes, type DraftTimeIssue, type PublishRules } from './draft';
-import { beirutDate, beirutInstant, type LocalDate } from './when';
+import { addDays, beirutDate, beirutInstant, type LocalDate } from './when';
 
 /** M19's stepper starts at 3 (05 M19). */
 export const SEATS_DEFAULT = 3;
@@ -114,6 +114,18 @@ export function returnTripForm(form: PublishForm): PublishForm {
   return withoutTimes({ ...form, direction: 'from_campus' });
 }
 
+/**
+ * The first date a weekly trip can have, as far as the phone knows: the server leaves out a date inside the
+ * minimum lead (03 §3.2 SE-1), so the chosen day then starts a week later. A one-off keeps its day.
+ */
+export function repeatFirstDay(form: PublishForm, now: Date, rules: PublishRules): LocalDate {
+  if (!form.repeat || form.leaveAt === null) return form.day;
+  const earliest = now.getTime() + rules.minLeadMinutes * 60_000;
+  return beirutInstant(form.day, form.leaveAt).getTime() < earliest
+    ? addDays(form.day, 7)
+    : form.day;
+}
+
 /** draft.ts's faults of the chosen times; none before the departure is chosen. */
 export function routeStepIssues(
   form: PublishForm,
@@ -123,17 +135,23 @@ export function routeStepIssues(
 ): DraftTimeIssue[] {
   if (form.leaveAt === null) return [];
   const toCampus = form.direction === 'to_campus';
-  return validateDraftTimes(
+  const issues = validateDraftTimes(
     {
       direction: form.direction,
       departureAt: beirutInstant(form.day, form.leaveAt),
       latestArrivalAt:
         toCampus && form.arriveBy !== null ? beirutInstant(form.day, form.arriveBy) : undefined,
       usualDurationS,
+      weekly: form.repeat,
     },
     now,
     rules,
   );
+  // The lead is a one-off's rule: a weekly trip only loses the dates inside it (repeatFirstDay).
+  // A day that has passed (a draft left open over midnight) stays refused: the server takes no past start.
+  return form.repeat && form.day >= beirutDate(now)
+    ? issues.filter((issue) => !('rule' in issue && issue.rule === 'min_lead'))
+    : issues;
 }
 
 /** M16's Next: a campus, a point, a departure and, to the campus, a promise, with no field in error. */
