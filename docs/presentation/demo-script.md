@@ -244,7 +244,7 @@ then screenshots.
   "3 campuses · CSM, CSH, CIS", S0-47) → **Where to?** → All campuses → "CSH Humanities" over "Beirut, Ras El
   Nabaa" → the trip step for Wednesday → Search → "… drivers going to CSH Humanities": other drivers, and no CST
   trip among them.
-- **Taps:** Home → Where to? → CSH Humanities → Wednesday → "Arrive at" 08:00 to 08:30, not 07:30 → Search. The trip step opens towards the
+- **Taps:** Home → Where to? → CSH Humanities → Wednesday → "Arrive at CSH Humanities by" one time from 08:00 to 08:30 (07:30 finds nothing) → Search. The trip step opens towards the
   campus, the direction kept from DS-03 for the session (05 M22).
 - **Proves:** a campus is a choice, not a fork: every active USJ campus in the same app and the same screens
   (S0-30). A juror may name any active campus; the seed has a trip to or from each one (02 §14.4, B104).
@@ -298,7 +298,7 @@ then screenshots.
   opened (§8.2 (8)). The open filter also shows the seed's open « asked me for cash » report (02 §14.4 Safety).
 - **Screens:** M14, M42, M62 (two sheets, S0-127); C01 (cut-in), C02, C03.
 - **Sees:** Chats → the chat with the generated driver → ⋯ → **Report** → "Report <full name>", "What happened?",
-  "Asked for cash or more money" → "Add details (optional)", "Also block <full name>" (the board says the given
+  "Asked for cash or more money" → "Add details (optional)", "Attach my messages with <full name>" (ticked), "Also block <full name>" (the board says the given
   name, §10 #19) → "A moderator reviews every report. <full name> isn't told who reported." → **Send report**.
   The laptop: the Overview's "Needs you" list (C02, S0-135) → its open-reports row, whose link filters on open
   reports → the queue (C03), oldest first (06 §9.3): the seed's « asked me for cash » report, then Maya's new

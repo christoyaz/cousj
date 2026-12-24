@@ -28,5 +28,5 @@ Other read-only values include `moderation.suspend_days` (7 and 30) and `moderat
 ## Not built yet
 
 - The history of a setting in these pages (the component exists but no page opens it).
-- A generated list of all settings with their defaults. [`docs/generated/config-reference.md`](../generated/config-reference.md) lists environment variables only.
+- A generated list of all settings with their defaults. [`docs/generated/config-reference.md`](../generated/config-reference.md) lists environment variables and host configuration, not the settings' defaults.
 - The review targets (48 hours for a report, 120 hours for a contest) are fixed defaults, not settings you can edit.
