@@ -622,3 +622,6 @@ export {
   type GetUserClient,
   type SearchUsersClient,
 } from './src/admin-users.ts';
+export * from './src/feature-flags.ts';
+// B94: the pin screen's place-name search.
+export * from './src/place-search.ts';

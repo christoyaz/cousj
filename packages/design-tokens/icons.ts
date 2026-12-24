@@ -55,6 +55,9 @@ export const icons = {
   'direction.toCampus': { mdi: 'arrow-right', lucide: 'arrow-right', mirrorInRtl: true },
   'direction.fromCampus': { mdi: 'arrow-left', lucide: 'arrow-left', mirrorInRtl: true },
   campus: { mdi: 'school', lucide: 'school', mirrorInRtl: false },
+  // B94: the pin screen's search results (a town or village, not one spot) and the search field's clear.
+  areaPlace: { mdi: 'city-variant-outline', lucide: 'building-2', mirrorInRtl: false },
+  clearText: { mdi: 'close', lucide: 'x', mirrorInRtl: false },
   'pin.driver': { mdi: 'car', lucide: 'car', mirrorInRtl: false },
   'pin.mine': { mdi: 'account', lucide: 'user', mirrorInRtl: false },
   'pin.other': { mdi: 'account-clock-outline', lucide: 'user-round', mirrorInRtl: false },

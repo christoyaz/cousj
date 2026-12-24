@@ -14,12 +14,19 @@
 // they moved it first, else stays on Beirut: the campuses read keeps no location. Never the device position unasked.
 // Part 2c-2: the half-height sheet's two lists: the campus's Common spots and the member's Recent points
 // (pin-lists.ts); a row centres the map on its point (as a tap does) and the check then runs as for any move.
-import { getMyRecentPins, listPlaces, quotePin, recordConsent } from '@cousj/api-client';
+import {
+  getMyRecentPins,
+  listPlaces,
+  quotePin,
+  recordConsent,
+  searchPlaces,
+} from '@cousj/api-client';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 import { errorText, type AppError } from '../../../lib/errors';
+import { useFeatureFlag } from '../../../lib/feature-flags';
 import {
   isPinWithdrawn,
   notePinConsent,
@@ -40,6 +47,7 @@ import { usePinLists, type PlacesReader, type RecentReader } from '../pin-lists'
 import { usePinTip } from '../pin-tip';
 import { safeReturnTo } from '../return-to';
 import { PinPickerScreen, type PinCheck, type PinSpot } from './PinPickerScreen';
+import type { PlaceSearcher } from './PlaceSearch';
 
 const RECORD_TIMEOUT_MS = 10_000;
 const REF = 'M17';
@@ -55,6 +63,7 @@ const quoter: PinQuoter = (request, signal) => quotePin(getSupabase(), request, 
 const placesReader: PlacesReader = (campusId, signal) =>
   listPlaces(getSupabase(), campusId, signal);
 const recentReader: RecentReader = (signal) => getMyRecentPins(getSupabase(), signal);
+const searcher: PlaceSearcher = (query, signal) => searchPlaces(getSupabase(), query, signal);
 /** About 10 m: a move of the map smaller than this is the map settling, not the member. */
 const MOVED_DEG = 1e-4;
 
@@ -100,6 +109,8 @@ export function PinPickerRoute() {
   const [notice, setNotice] = useState<'approximate' | 'off' | 'servicesOff' | null>(null);
 
   const theme = useAppTheme();
+  // B94: the search bar shows only once features.place_search has read on.
+  const { state: placeSearch } = useFeatureFlag('place_search');
   // `regranted`: allowed, found out at a press; the map's own ask at open stays off so nothing is asked twice.
   const [consent, setConsent] = useState<PinConsent | 'loading' | 'regranted'>('loading');
   const [asking, setAsking] = useState<'open' | 'busy' | null>(null);
@@ -289,6 +300,7 @@ export function PinPickerRoute() {
           onCloseNotice={() => setNotice(null)}
           commonSpots={commonSpots}
           recent={recentSpots}
+          search={placeSearch === 'on' ? searcher : undefined}
           onPickSpot={(point) => {
             setMoved(true);
             setJump((from) => ({ lat: point.lat, lng: point.lng, seq: (from?.seq ?? 1) + 1 }));

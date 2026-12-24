@@ -87,9 +87,34 @@ jest.mock('../../../map/map-config', () => ({
     spriteUrl: 'https://t.test/s',
   }),
 }));
+const mockFlags = { placeSearch: false };
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
+    // features.place_search, read from app_settings.
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          abortSignal: () => ({
+            maybeSingle: () =>
+              Promise.resolve({ data: { value: mockFlags.placeSearch }, error: null, status: 200 }),
+          }),
+        }),
+      }),
+    }),
     rpc: (name: string, args: unknown) => {
+      if (name === 'search_places') {
+        const hit = {
+          id: 'b9400000-0000-4000-8000-000000000001',
+          name: 'Zeb Quarry',
+          kind: 'landmark',
+          locality: 'Zeb Hills',
+          district: 'Metn',
+          point: { lat: 34.01, lng: 35.7 },
+        };
+        return {
+          abortSignal: () => Promise.resolve({ data: [hit], error: null, status: 200 }),
+        };
+      }
       if (name === 'get_my_recent_pins') {
         mockRecentReads += 1;
         return { abortSignal: () => mockRecent() };
@@ -229,6 +254,7 @@ beforeEach(() => {
   mockPlaces = () => Promise.resolve({ data: [], error: null });
   mockRecent = () => Promise.resolve({ data: [], error: null });
   mockConsentFailures.remaining = 0;
+  mockFlags.placeSearch = false;
   mockConsent = 'none';
   mockConsentReads = 0;
   mockGrantHangs.on = false;
@@ -1082,5 +1108,30 @@ describe('M17, when the sheet opens at full (05 M17 States and Accept)', () => {
       mode: 'pin',
       point: { lat: 33.9, lng: 35.5 },
     });
+  });
+});
+
+describe('the place-name search (B94)', () => {
+  it('is not there while features.place_search is off', async () => {
+    await open();
+    await settle();
+    expect(screen.queryByLabelText('Search for a place')).toBeNull();
+  });
+
+  it('moves the map to the place picked, and keeps the back button', async () => {
+    mockFlags.placeSearch = true;
+    await open();
+    await settle();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Search for a place'), 'zeb');
+    await wait(400);
+    await settle();
+    mockEaseTo.mockClear();
+    await fireEvent.press(screen.getByRole('button', { name: 'Zeb Quarry, Zeb Hills' }));
+    await settle();
+    expect(mockEaseTo).toHaveBeenCalledWith(
+      expect.objectContaining({ center: [35.7, 34.01] }) as object,
+    );
+    expect(screen.getByRole('button', { name: 'Back' })).toBeOnTheScreen();
   });
 });
