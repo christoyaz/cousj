@@ -29,12 +29,20 @@ async function request(): Promise<RpcResult<DeletionRequest>> {
   }
 }
 
+const NO_ANSWER: ReadError = { code: 'network', params: {}, hint: null, status: 0 };
+
+async function sessionUser(): Promise<string | null> {
+  const { data } = await getSupabase().auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
 async function stepUp(): Promise<StepUpResult> {
   const provider = (await readPublicConfig(getSupabase()))?.provider ?? null;
   const build = signInBuild();
-  if (provider === null || build === null) {
-    return { kind: 'failed', error: { code: 'network', params: {}, hint: null, status: 0 } };
-  }
+  // Who is signed in now: the sign-in again must give the same account back (05 §6.13 step 2).
+  const before = await sessionUser();
+  if (provider === null || build === null || before === null)
+    return { kind: 'failed', error: NO_ANSWER };
   const result = await signIn({
     auth: getSupabase().auth,
     browser: WebBrowser,
@@ -43,14 +51,21 @@ async function stepUp(): Promise<StepUpResult> {
     ephemeral: build.ephemeral,
     prompt: STEP_UP_PROMPT,
   });
-  if (result.kind === 'signedIn') return { kind: 'signedIn' };
+  if (result.kind === 'signedIn') {
+    const after = await sessionUser();
+    if (after === null) return { kind: 'failed', error: NO_ANSWER };
+    if (after !== before) {
+      // Another account signed in at the provider's page: the server would act for it, so end that session here.
+      await signOutHere();
+      return { kind: 'differentAccount' };
+    }
+    return { kind: 'signedIn' };
+  }
   if (result.error.code === 'auth.cancelled') return { kind: 'cancelled' };
   return {
     kind: 'failed',
     error:
-      result.error.code === 'network'
-        ? { code: 'network', params: {}, hint: null, status: 0 }
-        : { code: 'unknown', params: {}, hint: null },
+      result.error.code === 'network' ? NO_ANSWER : { code: 'unknown', params: {}, hint: null },
   };
 }
 

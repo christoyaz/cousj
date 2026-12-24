@@ -50,7 +50,8 @@ export async function authorizeUrl(
       redirectTo,
       skipBrowserRedirect: true,
       scopes: SIGN_IN_SCOPES,
-      queryParams: { prompt },
+      // A step-up also forbids an answer from a provider session it already holds (05 §6.13 step 1).
+      queryParams: prompt === STEP_UP_PROMPT ? { prompt, max_age: '0' } : { prompt },
     },
   });
   if (error !== null) throw error;
@@ -108,8 +109,25 @@ function authFailure(error: unknown): SignInResult {
   return failed(offline ? 'network' : 'unknown');
 }
 
-/** M02's Sign in: steps 3 to 5 of 05 §6.1. Never throws. */
+// A step-up (M61) is running: the member is signed in already, so the shortcut of exchangeOnce (a session exists,
+// the code was used) would swallow its code and leave the old session. Set before the first await, cleared at the end.
+let stepUpRunning = false;
+
+/** True while a step-up sign-in is open; the callback route then goes back to the page that asked for it. */
+export const isStepUpRunning = (): boolean => stepUpRunning;
+
+/** M02's Sign in: steps 3 to 5 of 05 §6.1; with STEP_UP_PROMPT, the step-up of 05 §6.13. Never throws. */
 export async function signIn(deps: SignInDeps): Promise<SignInResult> {
+  const stepUp = deps.prompt === STEP_UP_PROMPT;
+  if (stepUp) stepUpRunning = true;
+  try {
+    return await signInOnce(deps);
+  } finally {
+    if (stepUp) stepUpRunning = false;
+  }
+}
+
+async function signInOnce(deps: SignInDeps): Promise<SignInResult> {
   let url: string;
   try {
     url = await authorizeUrl(deps.auth, deps.provider, deps.redirectTo, deps.prompt);
@@ -150,7 +168,8 @@ export function completeCallback(auth: Auth, url: unknown): Promise<SignInResult
 async function exchangeOnce(auth: Auth, code: string): Promise<SignInResult> {
   try {
     // A session already made for this attempt: a second exchange of the used code would only fail.
-    if ((await auth.getSession()).data.session !== null) return { kind: 'signedIn' };
+    if (!stepUpRunning && (await auth.getSession()).data.session !== null)
+      return { kind: 'signedIn' };
     await exchangeCode(auth, code);
     return { kind: 'signedIn' };
   } catch (error) {

@@ -25,6 +25,7 @@ const DUE = '2027-01-03T09:00:00+00:00';
 
 let mockBlockers: unknown[];
 let mockProfileError: boolean;
+let mockBlockersError: boolean;
 const mockRpc = jest.fn((name: string) => ({
   abortSignal: () =>
     Promise.resolve(
@@ -32,7 +33,9 @@ const mockRpc = jest.fn((name: string) => ({
         ? mockProfileError
           ? { data: null, error: { message: 'down' }, status: 503 }
           : { data: PROFILE, error: null, status: 200 }
-        : { data: mockBlockers, error: null, status: 200 },
+        : name === 'get_deletion_blockers' && mockBlockersError
+          ? { data: null, error: { message: 'down' }, status: 503 }
+          : { data: mockBlockers, error: null, status: 200 },
     ),
 }));
 jest.mock('../../../lib/supabase', () => ({
@@ -73,6 +76,7 @@ const refused = (
 beforeEach(() => {
   mockBlockers = [];
   mockProfileError = false;
+  mockBlockersError = false;
   mockRpc.mockClear();
   mockRequest.mockReset();
   mockStepUp.mockReset();
@@ -141,6 +145,70 @@ describe('DeleteAccountRoute (M61)', () => {
     expect(mockWipe).not.toHaveBeenCalled();
   });
 
+  it('says it was another account, and asks nothing for it', async () => {
+    mockRequest.mockResolvedValue(refused('reauth_required'));
+    mockStepUp.mockResolvedValue({ kind: 'differentAccount' });
+    await fireEvent.press(await typedAndReady());
+    expect(
+      await screen.findByText(
+        'That was a different account, so nothing was changed. You are signed out.',
+      ),
+    ).toBeOnTheScreen();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('wipes this phone before it moves to the goodbye page', async () => {
+    const order: string[] = [];
+    mockRequest.mockResolvedValue(scheduled);
+    mockWipe.mockImplementation(() => {
+      order.push('wipe');
+      return Promise.resolve();
+    });
+    mockReplace.mockImplementation(() => {
+      order.push('replace');
+      return undefined;
+    });
+    await fireEvent.press(await typedAndReady());
+    await waitFor(() => expect(order).toEqual(['wipe', 'replace']));
+    mockReplace.mockReset();
+  });
+
+  it('runs one deletion at a time, even when the member leaves the page and opens it again', async () => {
+    let release: (answer: RpcResult<DeletionRequest>) => void = () => undefined;
+    mockRequest.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    const first = await renderWithI18n(<DeleteAccountRoute />);
+    await fireEvent.changeText(
+      await screen.findByLabelText('Type your USJ e-mail to confirm'),
+      EMAIL,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete my account' }));
+    await waitFor(() => expect(mockRequest).toHaveBeenCalledTimes(1));
+    await first.unmount();
+    await renderWithI18n(<DeleteAccountRoute />);
+    await fireEvent.changeText(
+      await screen.findByLabelText('Type your USJ e-mail to confirm'),
+      EMAIL,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete my account' }));
+    await act(() => Promise.resolve());
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    release(scheduled);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledTimes(1));
+  });
+
+  it('still offers the deletion when what still runs cannot be read (it is information, S0-143)', async () => {
+    mockBlockersError = true;
+    mockRequest.mockResolvedValue(scheduled);
+    await fireEvent.press(await typedAndReady());
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledTimes(1));
+  });
+
   it('says the sign-in failed when it did', async () => {
     mockRequest.mockResolvedValue(refused('reauth_required'));
     mockStepUp.mockResolvedValue({
@@ -148,9 +216,7 @@ describe('DeleteAccountRoute (M61)', () => {
       error: { code: 'network', params: {}, hint: null, status: 0 },
     });
     await fireEvent.press(await typedAndReady());
-    expect(
-      await screen.findByText('We could not confirm it is you. Nothing was changed.'),
-    ).toBeOnTheScreen();
+    expect(await screen.findByText('We could not confirm it is you. Try again.')).toBeOnTheScreen();
   });
 
   it('shows the mapped line for any other refusal', async () => {

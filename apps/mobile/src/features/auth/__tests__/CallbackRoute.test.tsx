@@ -6,6 +6,7 @@
 import { act, screen, waitFor } from '@testing-library/react-native';
 import type { BootState } from '../../boot/boot-machine';
 import { renderWithI18n } from '../../../test/render';
+import { STEP_UP_PROMPT, signIn } from '../sign-in';
 import { CallbackRoute } from '../screens/CallbackRoute';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -35,10 +36,16 @@ jest.mock('expo-constants', () => ({
 
 let mockParams: Record<string, string | string[]> = {};
 const mockReplace = jest.fn<undefined, [string]>();
+const mockBack = jest.fn<undefined, []>();
+const mockCanGoBack = { value: true };
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ replace: mockReplace }),
+  useRouter: () => ({
+    replace: mockReplace,
+    back: mockBack,
+    canGoBack: () => mockCanGoBack.value,
+  }),
 }));
 
 // The gate's state, which a test changes as the SIGNED_IN run would: the route re-renders with it.
@@ -76,6 +83,8 @@ beforeEach(() => {
   mockScheme.value = 'cousj-dev';
   mockGate.state = signedOut;
   mockReplace.mockClear();
+  mockBack.mockClear();
+  mockCanGoBack.value = true;
   mockAuth.exchangeCodeForSession.mockClear();
 });
 
@@ -169,5 +178,69 @@ describe('CallbackRoute: M03 completes the sign-in (05 §6.1 step 5)', () => {
       });
       expect(mockReplace.mock.calls).toEqual([['/']]);
     });
+  });
+});
+
+describe('CallbackRoute during a step-up (05 §6.13; B43)', () => {
+  // The member is signed in already and M61 waits for the provider's answer: when Android hands the link to the
+  // router too, the route finishes the exchange (one code, one exchange) and returns to M61, not to the home page.
+  async function openStepUp() {
+    let close: (answer: { type: string }) => void = () => undefined;
+    const pending = new Promise<{ type: string }>((resolve) => {
+      close = resolve;
+    });
+    mockAuth.signInWithOAuth.mockResolvedValue({
+      data: { url: 'https://idp.test/authorize' },
+      error: null,
+    });
+    const running = signIn({
+      auth: mockAuth as never,
+      browser: { openAuthSessionAsync: () => pending },
+      provider: 'keycloak',
+      redirectTo: 'cousj-dev://auth/callback',
+      ephemeral: false,
+      prompt: STEP_UP_PROMPT,
+    });
+    await Promise.resolve();
+    return {
+      close: () => {
+        close({ type: 'cancel' });
+        return running;
+      },
+    };
+  }
+
+  it('exchanges the code although a session exists, then goes back to the page that asked, not home', async () => {
+    mockAuth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'old' } },
+      error: null,
+    } as never);
+    mockGate.state = { kind: 'active', offline: false };
+    const stepUp = await openStepUp();
+    mockParams = { code: 'fixture-code-cb-step-up' };
+    await renderWithI18n(<CallbackRoute />);
+    await waitFor(() =>
+      expect(mockAuth.exchangeCodeForSession).toHaveBeenCalledWith('fixture-code-cb-step-up'),
+    );
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(mockReplace).not.toHaveBeenCalled();
+    await stepUp.close();
+    mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  });
+
+  it('with nothing to go back to, it opens M61 again', async () => {
+    mockAuth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'old' } },
+      error: null,
+    } as never);
+    mockGate.state = { kind: 'active', offline: false };
+    mockCanGoBack.value = false;
+    const stepUp = await openStepUp();
+    mockParams = { code: 'fixture-code-cb-step-up-2' };
+    await renderWithI18n(<CallbackRoute />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/privacy/delete'));
+    expect(mockBack).not.toHaveBeenCalled();
+    await stepUp.close();
+    mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
   });
 });

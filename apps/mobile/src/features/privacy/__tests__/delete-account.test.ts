@@ -88,12 +88,34 @@ describe('deleteAccount', () => {
     expect(calls).toEqual(['request']);
   });
 
-  it('settles with a refusal when the wipe or the request throws', async () => {
+  it('settles with a refusal when the request throws', async () => {
     const { fake } = deps([ok]);
     fake.request = jest.fn(() => Promise.reject(new Error('boom')));
     expect(await deleteAccount(fake)).toMatchObject({
       kind: 'refused',
       error: { code: 'unknown' },
     });
+  });
+
+  it('still reports the deletion as done when the wipe throws: the server has ended the sessions', async () => {
+    const { fake } = deps([ok]);
+    fake.wipe = jest.fn(() => Promise.reject(new Error('boom')));
+    expect(await deleteAccount(fake)).toEqual({ kind: 'done', dueAt: REQUEST.dueAt });
+  });
+
+  it('settles with a failed sign-in when the step-up throws, and asks nothing again', async () => {
+    const { fake, calls } = deps([refused('reauth_required'), ok]);
+    fake.stepUp = jest.fn(() => Promise.reject(new Error('boom')));
+    expect(await deleteAccount(fake)).toMatchObject({
+      kind: 'stepUpFailed',
+      error: { code: 'unknown' },
+    });
+    expect(calls).toEqual(['request']);
+  });
+
+  it('stops when the sign-in was another account: no second request, nothing wiped here', async () => {
+    const { fake, calls } = deps([refused('reauth_required'), ok], { kind: 'differentAccount' });
+    expect(await deleteAccount(fake)).toEqual({ kind: 'differentAccount' });
+    expect(calls).toEqual(['request', 'stepUp']);
   });
 });

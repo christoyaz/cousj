@@ -4,9 +4,15 @@
 // ended every session already). Pure over its ports, so the order is tested without a phone; never throws.
 import type { DeletionRequest, ReadError, RpcResult } from '@cousj/api-client';
 
-/** What the step-up sign-in came to: the member signed in again, backed out, or it failed (what it said). */
+/**
+ * What the step-up sign-in came to: the member signed in again as the same account, backed out, signed in as another
+ * account (05 §6.13 step 2: that session is already ended on this phone), or it failed (what it said).
+ */
 export type StepUpResult =
-  { kind: 'signedIn' } | { kind: 'cancelled' } | { kind: 'failed'; error: ReadError };
+  | { kind: 'signedIn' }
+  | { kind: 'cancelled' }
+  | { kind: 'differentAccount' }
+  | { kind: 'failed'; error: ReadError };
 
 export interface DeleteDeps {
   /** request_account_deletion(), under its time limit. */
@@ -20,6 +26,7 @@ export interface DeleteDeps {
 export type DeleteOutcome =
   | { kind: 'done'; dueAt: string }
   | { kind: 'cancelled' }
+  | { kind: 'differentAccount' }
   | { kind: 'stepUpFailed'; error: ReadError }
   | { kind: 'refused'; error: ReadError };
 
@@ -43,6 +50,7 @@ export async function deleteAccount(deps: DeleteDeps): Promise<DeleteOutcome> {
       signedIn = { kind: 'failed', error: UNKNOWN };
     }
     if (signedIn.kind === 'cancelled') return { kind: 'cancelled' };
+    if (signedIn.kind === 'differentAccount') return { kind: 'differentAccount' };
     if (signedIn.kind === 'failed') return { kind: 'stepUpFailed', error: signedIn.error };
     answer = await ask(deps);
     // Asked to sign in again, and signed in: a second reauth_required is not for the member to fix by trying again here.

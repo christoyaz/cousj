@@ -9,7 +9,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { getSupabase } from '../../../lib/supabase';
 import { BOOT_TIMEOUT_MS, bootHref, useBoot } from '../../boot';
-import { completeCallback } from '../sign-in';
+import { completeCallback, isStepUpRunning } from '../sign-in';
 import { signInBuild } from '../sign-in-build';
 import { SigningInScreen } from './SigningInScreen';
 
@@ -45,8 +45,14 @@ export function CallbackRoute() {
       return;
     }
     const url = callbackUrl(build.redirectTo, params);
+    // A step-up (M61) is waiting for this link: the member is signed in already, so whatever the answer, the route
+    // goes back to the page that asked, which reads the result of its own sign-in (B43).
+    const stepUp = isStepUpRunning();
     void completeCallback(getSupabase().auth, url).then((result) => {
-      if (result.kind === 'signedIn') setSignedIn(true);
+      if (stepUp) {
+        if (router.canGoBack()) router.back();
+        else router.replace('/privacy/delete');
+      } else if (result.kind === 'signedIn') setSignedIn(true);
       else router.replace('/welcome');
     });
   }, [params, router]);

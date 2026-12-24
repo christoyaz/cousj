@@ -5,7 +5,7 @@
 // again); backing out of the sign-in says nothing. A suspended or banned member reaches the page too (05 §3.1).
 import type { ReadError } from '@cousj/api-client';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +22,9 @@ import { usePrivacyBack } from './PrivacyCentreRoute';
 /** The reference errors.unknown shows: this screen's id, until a request id exists (05 §4.4). */
 const REF = 'M61';
 
+/** One deletion at a time on this phone, though the member leaves the page and opens it again while it runs. */
+let running = false;
+
 export function DeleteAccountRoute() {
   const router = useRouter();
   const { t } = useTranslation();
@@ -33,7 +36,6 @@ export function DeleteAccountRoute() {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const running = useRef(false);
 
   const say = (error: ReadError) => {
     const { key, params } = errorText(error, REF);
@@ -41,30 +43,28 @@ export function DeleteAccountRoute() {
   };
 
   let state: DeleteAccountState;
-  if (profile.state.kind === 'ready' && blockers.query.status === 'ready') {
+  // What still runs is information: a deletion can always be started (S0-143), so a list that cannot be read
+  // leaves the page usable, with an empty list. Only the e-mail to type again is needed.
+  if (profile.state.kind === 'ready' && blockers.query.status !== 'loading') {
     state = {
       status: 'ready',
       email: profile.state.profile.email,
-      blockers: blockers.query.blockers,
+      blockers: blockers.query.status === 'ready' ? blockers.query.blockers : [],
     };
-  } else if (profile.state.kind === 'error' || blockers.query.status === 'error') {
-    const error =
-      profile.state.kind === 'error'
-        ? profile.state.error
-        : (blockers.query as { error: ReadError }).error;
-    const { key, params } = errorText(error, REF);
+  } else if (profile.state.kind === 'error') {
+    const { key, params } = errorText(profile.state.error, REF);
     state = { status: 'error', text: t(key, params) };
   } else {
     state = { status: 'loading' };
   }
 
   const onDelete = () => {
-    if (running.current) return;
-    running.current = true;
+    if (running) return;
+    running = true;
     setBusy(true);
     setNotice(null);
     void deleteAccount(deleteAccountDeps()).then((outcome) => {
-      running.current = false;
+      running = false;
       setBusy(false);
       if (outcome.kind === 'done') {
         router.replace({ pathname: '/auth/goodbye', params: { due: outcome.dueAt } });
@@ -77,13 +77,14 @@ export function DeleteAccountRoute() {
         } else say(outcome.error);
       } else if (outcome.kind === 'stepUpFailed') {
         setNotice(t('privacy.delete.stepUpFailed'));
+      } else if (outcome.kind === 'differentAccount') {
+        setNotice(t('privacy.delete.differentAccount'));
       }
     });
   };
 
   const retry = () => {
-    if (profile.state.kind === 'error') profile.retry();
-    if (blockers.query.status === 'error') blockers.reload();
+    profile.retry();
   };
 
   return (
