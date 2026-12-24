@@ -137,6 +137,7 @@ later. Built with the console lane.
 
 **X7-8 · Flags.** Each comfort behind its `features.*` key (seeded in b11b, `editable = false`); each step's
 migration sets its key `editable = true`; all stay OFF until G-X7 (B97) turns them on in staging.
+*Amended Thu 24 Dec 2026 (B93; decisions log):* a step's migration leaves its key not editable; the B97 gate migration makes it editable and turns it on.
 
 ### Boards drawn by this pass
 

@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(24);
+select plan(27);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -106,13 +106,35 @@ select is(pg_temp.pushed('late_arrival.marked', '{"side": "passenger"}'), false,
   'trip changes off: a passenger''s late notice is muted');
 select is(pg_temp.pushed('late_arrival.marked', '{"side": "driver"}'), true,
   'the driver''s own late mark is never muted');
-select is(
-  (select array_agg(e order by e) from unnest(array[
-    'noshow.marked', 'driver_no_show.reported', 'contest.opened', 'trip.holiday_prompt', 'request.needs_funds',
-    'booking.renewal_needs_funds', 'moderation.warned', 'moderation.suspended', 'moderation.banned',
-    'moderation.lifted', 'export.ready', 'content.removed', 'trip.security_cancelled', 'staff.report_new']) as e
-   where not pg_temp.pushed(e)),
-  null::text[], 'safety, account and staff notices are never muted');
+-- The whole catalogue (03 §3.20), read from its own source: with every switch off, exactly these still push (and a
+-- driver's own late mark, above). An event added later lands here until it joins a switch or this list.
+create function pg_temp.push_events() returns setof text
+language sql stable as $$
+  select m[1] from pg_catalog.pg_proc as p,
+    regexp_matches(p.prosrc, '\(''([a-z_]+\.[a-z_0-9]+)'', ''push\.[a-z_0-9]+''', 'g') as m
+  where p.pronamespace = 'private'::regnamespace and p.proname = 'push_catalogue'
+$$;
+select ok((select count(*) from pg_temp.push_events()) >= 55, 'the catalogue is read (not an empty pass)');
+select set_eq(
+  $$ select e from pg_temp.push_events() as e where pg_temp.pushed(e, '{"side": "passenger"}') $$,
+  array['request.needs_funds', 'trip.holiday_prompt', 'booking.renewal_needs_funds', 'noshow.marked',
+    'driver_no_show.reported', 'contest.opened', 'wallet.topup_completed', 'wallet.topup_failed', 'wallet.released',
+    'wallet.release_blocked', 'wallet.withdrawal_completed', 'wallet.withdrawal_failed', 'wallet.disabled',
+    'moderation.warned', 'moderation.suspended', 'moderation.banned', 'moderation.lifted', 'export.ready',
+    'content.removed', 'trip.security_cancelled', 'vehicle.review_decided', 'staff.report_new',
+    'staff.report_escalated', 'staff.contest_new', 'staff.admin_granted', 'staff.fuel_price_pending',
+    'staff.release_blocked', 'staff.wallet_invariants_red', 'staff.core_invariants_red'],
+  'safety, account, wallet and staff notices are never muted, and nothing else gets through');
+
+-- A deleting account reaches neither call (the matrix's account_deleting rows).
+savepoint deleting;
+update public.profile_private set account_status = 'deleting', deletion_requested_at = now()
+where user_id = pg_temp.uid('U-ACC');
+select is(pg_temp.run('U-ACC', $$select public.get_notification_preferences()$$) ->> 'error', 'account_inactive',
+  'a deleting account: get refuses');
+select is(pg_temp.run('U-ACC', $$select public.set_notification_preferences(true, null, null, null, null)$$) ->> 'error',
+  'account_inactive', 'a deleting account: set refuses');
+rollback to savepoint deleting;
 
 -- 6. The kill switch: with the flag off again, the stored switches mute nothing.
 update public.app_settings set value = 'false' where key = 'features.notification_preferences';
