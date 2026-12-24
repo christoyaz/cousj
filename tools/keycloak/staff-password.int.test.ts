@@ -79,6 +79,81 @@ async function signsIn(username: string, password: string): Promise<boolean> {
   return (answer.headers.get('location') ?? '').includes('code=');
 }
 
+/** The port Docker gives the container changes at a restart, so it is read again each time. */
+async function ready(): Promise<void> {
+  const port = execFileSync('docker', ['port', NAME, '8080/tcp'], { encoding: 'utf8' })
+    .trim()
+    .split(':')
+    .pop();
+  base = `http://127.0.0.1:${String(port)}`;
+  const deadline = Date.now() + 170_000;
+  for (;;) {
+    const up = await fetch(`${base}/realms/usj-dev/.well-known/openid-configuration`)
+      .then((response) => response.ok)
+      .catch(() => false);
+    if (up) return;
+    if (Date.now() > deadline) throw new Error('Keycloak did not start');
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+}
+
+/**
+ * Someone who knows the public password asks to change it (kc_action) and keeps the form open. Returns a function
+ * that sends the form later with their own new password.
+ */
+async function holdPasswordForm(username: string): Promise<(chosen: string) => Promise<void>> {
+  const query = new URLSearchParams({
+    client_id: 'cousj-supabase',
+    redirect_uri: CALLBACK,
+    response_type: 'code',
+    scope: 'openid',
+    kc_action: 'UPDATE_PASSWORD',
+  });
+  const jar = new Map<string, string>();
+  const keep = (response: Response): void => {
+    for (const cookie of response.headers.getSetCookie()) {
+      const [pair = ''] = cookie.split(';');
+      jar.set(pair.slice(0, pair.indexOf('=')), pair.slice(pair.indexOf('=') + 1));
+    }
+  };
+  const header = (): string => [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
+  const post = async (html: string, fields: Record<string, string>): Promise<Response> => {
+    const action = /action="([^"]+)"/.exec(html)?.[1]?.replaceAll('&amp;', '&');
+    if (action === undefined) throw new Error('no form');
+    const url = new URL(action);
+    return fetch(`${base}${url.pathname}${url.search}`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { cookie: header(), 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(fields),
+    });
+  };
+  const page = await fetch(`${base}/realms/usj-dev/protocol/openid-connect/auth?${query}`, {
+    redirect: 'manual',
+  });
+  keep(page);
+  let answer = await post(await page.text(), {
+    username,
+    password: PERSONA_PASSWORD,
+    credentialId: '',
+  });
+  keep(answer);
+  const location = answer.headers.get('location');
+  if (location !== null) {
+    const url = new URL(location);
+    answer = await fetch(`${base}${url.pathname}${url.search}`, {
+      redirect: 'manual',
+      headers: { cookie: header() },
+    });
+    keep(answer);
+  }
+  const form = await answer.text();
+  expect(form).toContain('password-new');
+  return async (chosen) => {
+    await post(form, { 'password-new': chosen, 'password-confirm': chosen });
+  };
+}
+
 /** An admin call of the test itself (never of the script), to plant and to read credentials. */
 async function admin(method: string, path: string, body?: unknown): Promise<unknown> {
   const token = (await (
@@ -147,20 +222,7 @@ beforeAll(async () => {
     'start-dev',
     '--import-realm',
   ]);
-  const port = execFileSync('docker', ['port', NAME, '8080/tcp'], { encoding: 'utf8' })
-    .trim()
-    .split(':')
-    .pop();
-  base = `http://127.0.0.1:${String(port)}`;
-  const deadline = Date.now() + 170_000;
-  for (;;) {
-    const up = await fetch(`${base}/realms/usj-dev/.well-known/openid-configuration`)
-      .then((response) => response.ok)
-      .catch(() => false);
-    if (up) break;
-    if (Date.now() > deadline) throw new Error('Keycloak did not start');
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  }
+  await ready();
 }, 180_000);
 
 afterAll(() => {
@@ -190,6 +252,11 @@ describe('set-staff-password.sh on a realm that already exists', { timeout: 180_
   });
 
   it('set: the private password works, the public one does not, and no second factor survives', async () => {
+    const held = await holdPasswordForm('joseph.chahine');
+    const attributes = async (): Promise<unknown> =>
+      ((await admin('GET', `/users/${await userId('joseph.chahine')}`)) as { attributes: unknown })
+        .attributes;
+    const before = await attributes();
     // Someone who knew the public password added an authenticator of their own.
     const id = await userId('lina.fares');
     const user = (await admin('GET', `/users/${id}`)) as Record<string, unknown>;
@@ -210,9 +277,20 @@ describe('set-staff-password.sh on a realm that already exists', { timeout: 180_
     });
     expect(await credentialTypes('lina.fares')).toEqual(['otp', 'password']);
 
+    // The order demo-reset.sh keeps: the accounts are closed, Keycloak restarts, then the password is set.
+    const closed = staffPassword('disable', '');
+    expect(closed.status, closed.out).toBe(0);
+    expect(await signsIn('joseph.chahine', PERSONA_PASSWORD)).toBe(false);
+    execFileSync('docker', ['restart', NAME]);
+    await ready();
     const run = staffPassword('set', `${PRIVATE}\n`);
     expect(run.status, run.out).toBe(0);
     expect(run.out).not.toContain(PRIVATE);
+    // The form held since before: sending it now changes nothing.
+    await held('fictitious-attacker-value-000000');
+    expect(await signsIn('joseph.chahine', 'fictitious-attacker-value-000000')).toBe(false);
+    // Closing and opening an account keeps what its sign-in claims are made of.
+    expect(await attributes()).toEqual(before);
     for (const username of STAFF) {
       expect(await signsIn(username, PERSONA_PASSWORD), username).toBe(false);
       expect(await signsIn(username, PRIVATE), username).toBe(true);
