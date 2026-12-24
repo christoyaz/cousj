@@ -12,9 +12,10 @@
 // and the full name to `onRemovePassenger`.
 // Each rider of a seat is a PersonRow under the passengers' header (S0-110: the full name, the Verified mark only when true,
 // a button to the person card M35 through `onOpenRider`, plain text without it); the Remove row sits under its rider.
+// Under it, the pickup ("Pickup 07:41 · Stop one"; from a campus the drop-off, "Drop-off 17:52 · Stop two") when the trip
+// still has that stop with a planned time. The rows scroll when a full car, a request and the foot rows outgrow the
+// screen (05 §1.2: landscape stays usable).
 import type { ReactNode } from 'react';
-// Under it, the pickup ("Pickup 07:41 · Stop one") when the trip still has that stop with a planned time. The rows scroll
-// when a full car, a request and the foot rows outgrow the screen (05 §1.2: landscape stays usable).
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { ScrollView, View } from 'react-native';
@@ -133,15 +134,18 @@ export function DriverTripSheet({
         if (seat.rider === null || seat.rider === undefined) return null;
         const rider = seat.rider;
         const name = `${rider.firstName} ${rider.lastName}`;
-        // The rider's pickup: the stop and its planned time (a removed stop, or none yet, says nothing).
+        // The rider's stop and its planned time: the pickup, or from a campus the drop-off (everyone boards at the campus, so the
+        // server stores a seat's stop on its drop-off there); a removed stop, or none yet, says nothing.
         const stop = trip.stops.find((s) => s.seq === seat.pickupSeq);
-        const pickup =
-          stop === undefined || stop.etaAt === null
-            ? null
-            : t('trip.driver.rider.pickup', {
-                time: formatTime(new Date(stop.etaAt)),
-                stop: stop.label,
-              });
+        const when =
+          stop === undefined || stop.etaAt === null ? null : formatTime(new Date(stop.etaAt));
+        let pickup: string | null = null;
+        if (stop !== undefined && when !== null) {
+          pickup =
+            stop.kind === 'dropoff'
+              ? t('trip.driver.rider.dropoff', { time: when, stop: stop.label })
+              : t('trip.driver.rider.pickup', { time: when, stop: stop.label });
+        }
         return (
           <View key={seat.bookingId}>
             <PersonRow
