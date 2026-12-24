@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(6);
+select plan(7);
 set local search_path = "$user", public, extensions;
 create function pg_temp.uid(p_code text) returns uuid
 language sql stable as $$
@@ -100,5 +100,9 @@ select cmp_ok((ban ->> 'inbox')::int, '>=', 2, 'a ban writes one inbox row per s
 select is((ban ->> 'push')::int, 1, 'and one push for the passenger') from r;
 select cmp_ok((del ->> 'inbox')::int, '>=', 2, 'a deletion request writes one inbox row per seat') from r;
 select is((del ->> 'push')::int, 1, 'and one push for the passenger') from r;
+-- The deletion job completes several members in one transaction: each member's deletion is an operation of its own.
+select is((pg_temp.run(format('select private.deletion_effects(%L, now()), private.deletion_effects(%L, now())',
+    pg_temp.uid('U-DRV'), pg_temp.uid('U-INV')), array['trip.cancelled', 'booking.cancelled_by_passenger'])
+    ->> 'push')::int, 2, 'two members leaving in one transaction give two pushes');
 select * from finish();
 rollback;

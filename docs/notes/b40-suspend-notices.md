@@ -17,8 +17,8 @@ Two faults in what a suspension, a ban and a deletion request do to other member
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                                                      |     |
-| --------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| Thu 24 Dec 2026 | B40 | Decided by Claude: one push per recipient per operation is keyed by the database transaction (DL-17); no new column and no signature change.                                                                                  |     |
-| Thu 24 Dec 2026 | B40 | Decided by Claude: a suspension that finds a new seat or trip after its lock wait refuses with `invalid_state`, reason `seat_appeared`, as the deletion request does (03 §1.8), rather than lock a trip after the user locks. |     |
-| Thu 24 Dec 2026 | B40 | Decided by Claude: the race test's session waits for its end marker on both output pipes; before, an error could arrive after a run had already counted as passed.                                                            |     |
+| Date            | Id  | Decision                                                                                                                                                                                                                         |     |
+| --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| Thu 24 Dec 2026 | B40 | Decided by Claude: one push per recipient per operation is keyed by the database transaction (DL-17; a deletion's also by the member who leaves, since the job completes several in one); no new column and no signature change. |     |
+| Thu 24 Dec 2026 | B40 | Decided by Claude: a suspension that finds a new seat or trip after its lock wait refuses with `invalid_state`, reason `seat_appeared`, as the deletion request does (03 §1.8), rather than lock a trip after the user locks.    |     |
+| Thu 24 Dec 2026 | B40 | Decided by Claude: the race test's session waits for its end marker on both output pipes; before, an error could arrive after a run had already counted as passed.                                                               |     |

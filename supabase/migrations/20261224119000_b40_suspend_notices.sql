@@ -154,7 +154,7 @@ begin
     perform private.emit('booking.cancelled_by_passenger', b.driver_id,
       jsonb_build_object('booking_id', v_id, 'trip_id', t.id, 'campus_id', t.campus_id, 'direction', t.direction,
         'late', false), 'booking.cancelled_by_passenger:' || v_id::text,
-      p_push_key => 'deletion:' || pg_catalog.pg_current_xact_id()::text || ':' || b.driver_id::text)
+      p_push_key => 'deletion:' || pg_catalog.pg_current_xact_id()::text || ':' || p_uid::text || ':' || b.driver_id::text)
     from public.bookings as b join public.trips as t on t.id = b.trip_id where b.id = v_id and b.driver_id is not null;
     perform private.broadcast('trip:' || t.id::text, 'trip.updated', jsonb_build_object('trip_id', t.id,
       'edit_seq', t.edit_seq, 'route_version', t.route_version))
@@ -209,7 +209,8 @@ begin
     perform private.end_booking(v_id, 'cancelled_by_driver', 'trip_cancelled', null, false, p_now);
     if v_who is not null and not (v_who = any (v_told)) then
       perform private.emit('trip.cancelled', v_who, v_ctx, 'trip.cancelled:' || p_trip_id::text || ':' || v_who::text,
-        p_push_key => 'deletion:' || pg_catalog.pg_current_xact_id()::text || ':' || v_who::text);
+        p_push_key => 'deletion:' || pg_catalog.pg_current_xact_id()::text || ':' || v_trip.driver_id::text || ':'
+          || v_who::text);
       v_told := v_told || v_who;
     end if;
   end loop;
@@ -219,7 +220,8 @@ begin
     perform private.cancel_request(v_id, 'trip_cancelled', p_now);
     if v_who is not null and not (v_who = any (v_told)) then
       perform private.emit('trip.cancelled', v_who, v_ctx, 'trip.cancelled:' || p_trip_id::text || ':' || v_who::text,
-        p_push_key => 'deletion:' || pg_catalog.pg_current_xact_id()::text || ':' || v_who::text);
+        p_push_key => 'deletion:' || pg_catalog.pg_current_xact_id()::text || ':' || v_trip.driver_id::text || ':'
+          || v_who::text);
       v_told := v_told || v_who;
     end if;
   end loop;
