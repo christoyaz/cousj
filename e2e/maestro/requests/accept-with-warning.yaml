@@ -2,8 +2,9 @@
 # opens Requests. On the seed's T1 trip two requests wait: Léa Azar (has completed a ride: "Verified") and Jad Tannous
 # (none). The rows and M29 show the mark for Léa only; M29's name opens the person card; M29 shows the minutes the stop
 # adds; the driver accepts Léa.
-# State it needs: `pnpm demo:reset --target local` just before, the local stack with the trip-quote function and OSRM
-# (M29's insert quote; Accept waits for it).
+# State it needs: `pnpm demo:reset --target local` just before and the local stack with the trip-quote function (M29's
+# insert quote; Accept waits for it). Without OSRM, as in the Android lane, the quote is a straight-line estimate
+# (04 §3.7).
 # Left out: the promise warning and "Accept anyway". Whether Léa's stop breaks the promise depends on the route the quote
 # returns, which the seed does not fix; the confirm sheet is answered if it shows, and nothing asserts that it does.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.

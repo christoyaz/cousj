@@ -6,7 +6,7 @@ The Maestro flow `req-01` (design 05 §19.2).
 
 ### Added
 
-- B21: the Maestro flow `req-01` (the driver reads two requests, the mark for the verified requester only, and accepts one), and `requests/` in the workspace `config.yaml`. It is written from the screens on main and has not run on a device. Left out: the promise warning (the seed does not fix it) and `req-02` (the seed holds no two pending requests of one passenger on the same day and direction).
+- B21: the Maestro flow `req-01` (the driver reads two requests, the mark for the verified requester only, and accepts one), and `requests/` in the workspace `config.yaml`. It is tagged `core` for the Android lane, is written from the screens on main and has not run on a device or an emulator. Left out: the promise warning (the seed does not fix it) and `req-02` (the seed holds no two pending requests of one passenger on the same day and direction).
 
 ## AI-USAGE
 
