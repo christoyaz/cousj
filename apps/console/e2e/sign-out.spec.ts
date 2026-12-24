@@ -29,7 +29,9 @@ test('sign out goes to the identity provider and comes back to /login', async ({
     return boot ?? refuse('not_found', 404);
   });
   await openSignedIn(page);
+  const ended = page.waitForRequest('**/auth/v1/logout**');
   await page.getByRole('button', { name: en('common.signOut') }).click();
+  await ended;
   await page.getByRole('link', { name: 'Logout' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('button', { name: en('console.login.button') })).toBeVisible();

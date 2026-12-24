@@ -6,7 +6,7 @@ The small tests the step check of 24 Dec found missing (B19, B44, B45, B47, B36,
 
 ### Added
 
-- B47: `pnpm e2e:android -- --sweep --campuses <codes>` runs find-01 once per campus (the gate's campus sweep). Not yet run on a device; it needs a findable trip for each campus.
+- B47: `pnpm e2e:android -- --sweep --campuses <codes>` runs find-01 once per campus (the gate's campus sweep). Not yet run on a device; it needs a findable trip for each campus, and `SEARCH_DAY`, `SEARCH_HOUR` and `DRIVER_NAME` are shared by every run, so one driver per campus needs a name pattern or one command per campus.
 
 ## AI-USAGE
 

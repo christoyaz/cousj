@@ -92,6 +92,12 @@ test('an admin adds a gate, renames it and closes it', async ({ page }) => {
   await page.getByRole('button', { name: gate('save') }).click();
   await reason(gate('save'), 'The sign says P3.');
   await expect(table.getByRole('row', { name: /Car park P3/ })).toBeVisible();
+  // The edit names the gate and the version it was read at, so a change made meanwhile is not overwritten.
+  expect(sent('admin_upsert_place')[1]).toMatchObject({
+    p_place: { id: '00000000-0000-4000-8000-0000000000d1', name: 'Car park P3' },
+    p_expected_updated_at: expect.any(String),
+    p_reason: 'The sign says P3.',
+  });
 
   await page
     .getByRole('button', { name: gate('close').replace('{{name}}', 'Car park P3') })

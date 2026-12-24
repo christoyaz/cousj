@@ -54,17 +54,24 @@ export function sweepRuns(
   environment: Record<string, string | undefined>,
   exists: (path: string) => boolean = existsSync,
 ): (MaestroRun & { campus: string })[] {
-  const at = argv.indexOf('--campuses');
-  const codes = at < 0 ? [] : (argv[at + 1] ?? '').split(',');
-  if (codes.length === 0 || !codes.every((code) => /^[A-Z0-9]{2,8}$/.test(code))) {
+  const given = argv[0] === '--sweep' && argv[1] === '--campuses' ? (argv[2] ?? '') : '';
+  const codes = given.split(',');
+  // The server's own shape of a code (migration c07 admin_upsert_campus).
+  if (!codes.every((code) => /^[A-Z]{2,6}(-[A-Z]{2,4})?$/.test(code))) {
     throw new Error('e2e:android: give the active campus codes, as in --sweep --campuses CST,CSH');
   }
-  const rest = argv.slice(at + 2);
+  if (new Set(codes).size !== codes.length) {
+    throw new Error('e2e:android: a campus is named twice');
+  }
+  const rest = argv.slice(3);
   const paired = rest.every((word, i) =>
     i % 2 === 0 ? word === '-e' : /^[A-Z_]+=[^"\r\n]*$/.test(word),
   );
   if (!paired || rest.length % 2 !== 0) {
     throw new Error('e2e:android: after the codes, only -e NAME=value');
+  }
+  if (rest.some((word) => word.startsWith('CAMPUS_CODE='))) {
+    throw new Error('e2e:android: CAMPUS_CODE comes from --campuses, not from -e');
   }
   const flow = join(repoRoot, 'e2e/maestro/find/search-request.yaml');
   return codes.map((campus) => ({
@@ -90,26 +97,24 @@ export function maestroExit(result: { status: number | null; error?: Error }): {
 }
 
 /* v8 ignore next -- @preserve */
-function start(run: MaestroRun): number {
-  // Maestro is a .bat on Windows: cmd.exe runs it, every word quoted (lib/windows.ts; B04d review).
-  const windows = process.platform === 'win32';
-  const result = spawnSync(
-    windows ? 'cmd.exe' : run.command,
-    windows ? cmdArgs(run.command, run.args) : run.args,
-    {
-      // No usage reports to Maestro's maker (ADR 0007).
-      env: { ...process.env, MAESTRO_CLI_NO_ANALYTICS: '1' },
-      stdio: 'inherit',
-      windowsVerbatimArguments: windows,
-    },
-  );
-  const exit = maestroExit(result);
-  if (exit.message !== undefined) console.error(exit.message);
-  return exit.code;
-}
-
-/* v8 ignore next -- @preserve */
 function main(): void {
+  function start(run: MaestroRun): number {
+    // Maestro is a .bat on Windows: cmd.exe runs it, every word quoted (lib/windows.ts; B04d review).
+    const windows = process.platform === 'win32';
+    const result = spawnSync(
+      windows ? 'cmd.exe' : run.command,
+      windows ? cmdArgs(run.command, run.args) : run.args,
+      {
+        // No usage reports to Maestro's maker (ADR 0007).
+        env: { ...process.env, MAESTRO_CLI_NO_ANALYTICS: '1' },
+        stdio: 'inherit',
+        windowsVerbatimArguments: windows,
+      },
+    );
+    const exit = maestroExit(result);
+    if (exit.message !== undefined) console.error(exit.message);
+    return exit.code;
+  }
   const argv = process.argv.slice(2).filter((word) => word !== '--');
   if (!argv.includes('--sweep')) {
     process.exitCode = start(maestroCommand(argv, process.platform, process.env));
