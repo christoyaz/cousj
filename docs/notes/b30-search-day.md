@@ -5,14 +5,14 @@ Android run 51509266795 (home-01): the search answered with the driver's "Trips 
 Notes as built:
 
 - A passenger's search and Post my request word the horizon refusal as "Choose a time within the next 7 days." (`find.error.tooFar`).
-- M16 (Offer a ride) says on the field when a one-off's time on the last day is past 7 × 24 h, instead of leaving Publish to be refused; a weekly trip has no such limit. Before the 05:00 window opens it says the day is too far ahead.
+- Offer a ride's side of the horizon is in `b28-offer-fixes-publish`.
 - The day chips stay today and the 7 days after it, as 05 M22 and M16 give them: only the last day's later times are too far.
 
 ## CHANGELOG
 
 ### Fixed
 
-- B30, B28: a passenger is no longer shown the driver's publishing sentence, and Offer a ride says at once when the last day's time is too far ahead.
+- B30: a passenger is no longer shown the driver's publishing sentence.
 
 ## AI-USAGE
 

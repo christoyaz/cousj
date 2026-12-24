@@ -8,6 +8,7 @@ const RULES: PublishRules = {
   minLeadMinutes: 30,
   localTimeWindow: { start: '05:00', end: '22:59' },
   maxPromiseSpanHours: 3,
+  publishHorizonDays: 7,
 };
 const MIN = 60_000;
 const at = (iso: string) => new Date(iso);
@@ -175,17 +176,18 @@ describe('validateDraftTimes: the minimum lead (trip.publish_min_lead, 03 DL-16)
   });
 });
 
-describe('validateDraftTimes: the publish horizon (trip.publish_horizon, 03 §4.2)', () => {
-  const now = at('2026-12-01T06:00:00Z'); // 08:00 in Beirut
-  const latest = at('2026-12-08T06:00:00Z'); // 7 × 24 h on, as the server counts it
+describe('validateDraftTimes: the publish horizon (trip.publish_horizon, 03 §4.2 step 6)', () => {
+  const now = at('2026-12-01T05:00:00Z');
+  const last = plus(now, 7 * 24 * 60);
 
-  it('refuses the last day’s times past 7 × 24 h: horizon_exceeded, horizon, with the latest time', () => {
-    expect(validateDraftTimes(from(plus(latest, 1)), now, RULES)).toEqual([
-      { field: 'departure', code: 'horizon_exceeded', rule: 'horizon', latest },
+  it('takes a departure exactly 7 days ahead and refuses a minute later', () => {
+    expect(validateDraftTimes(from(last), now, RULES)).toEqual([]);
+    expect(validateDraftTimes(from(plus(last, 1)), now, RULES)).toEqual([
+      { field: 'departure', code: 'horizon_exceeded', rule: 'horizon', days: 7, latest: last },
     ]);
   });
 
-  it('accepts a departure exactly 7 × 24 h on', () => {
-    expect(validateDraftTimes(from(latest), now, RULES)).toEqual([]);
+  it('leaves a weekly draft alone', () => {
+    expect(validateDraftTimes({ ...from(plus(last, 60)), weekly: true }, now, RULES)).toEqual([]);
   });
 });

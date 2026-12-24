@@ -15,6 +15,8 @@ export interface PublishRules {
   localTimeWindow: { start: string; end: string };
   /** `trip.max_promise_span`, in hours. */
   maxPromiseSpanHours: number;
+  /** `trip.publish_horizon`, in days of 24 h from now. */
+  publishHorizonDays: number;
 }
 
 export interface TripDraftTimes {
@@ -24,6 +26,8 @@ export interface TripDraftTimes {
   latestArrivalAt?: Date;
   /** The quote's `duration_s`; absent until `trip-quote` answers. */
   usualDurationS?: number;
+  /** A weekly draft: the horizon bounds what the server materialises, never what it accepts. */
+  weekly?: boolean;
 }
 
 export type DraftTimeField = 'departure' | 'latestArrival';
@@ -36,14 +40,18 @@ export type DraftTimeIssue =
       minutes: number;
       earliest: Date;
     }
-  | { field: 'departure'; code: 'horizon_exceeded'; rule: 'horizon'; latest: Date }
+  | {
+      field: 'departure';
+      code: 'horizon_exceeded';
+      rule: 'horizon';
+      days: number;
+      latest: Date;
+    }
   | { field: DraftTimeField; code: 'invalid_input'; rule: 'local_time_window' }
   | { field: 'latestArrival'; code: 'invalid_input'; rule: 'max_promise_span' }
   | { field: 'latestArrival'; code: 'promise_impossible'; minutes: number; earliest: Date };
 
 const MINUTE_MS = 60_000;
-/** `trip.publish_horizon` (03 §1.6, §4.2): 7 days of 24 h from now, as the server counts it. */
-const HORIZON_MS = 7 * 24 * 60 * MINUTE_MS;
 /** The minute of the day in Beirut, 0 to 1439, read through lib/time.ts's one Beirut clock. */
 function beirutMinute(at: Date): number {
   return minuteOf(formatTime(at));
@@ -84,13 +92,15 @@ export function validateDraftTimes(
       earliest: nextMinute(now.getTime() + rules.minLeadMinutes * MINUTE_MS),
     });
   }
-  // The last day's chip also holds times past the horizon: said here, not after Publish.
-  if (departure > now.getTime() + HORIZON_MS) {
+  const horizon = now.getTime() + rules.publishHorizonDays * 24 * 60 * MINUTE_MS;
+  if (draft.weekly !== true && departure > horizon) {
     issues.push({
       field: 'departure',
       code: 'horizon_exceeded',
       rule: 'horizon',
-      latest: new Date(now.getTime() + HORIZON_MS),
+      days: rules.publishHorizonDays,
+      // The time fields hold minutes: the last whole one at or before the horizon.
+      latest: new Date(Math.floor(horizon / MINUTE_MS) * MINUTE_MS),
     });
   }
   if (outsideWindow(draft.departureAt, rules.localTimeWindow)) {
