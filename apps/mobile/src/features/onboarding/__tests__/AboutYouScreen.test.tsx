@@ -45,7 +45,7 @@ describe('AboutYouScreen (M06b)', () => {
     for (const name of ['Faculty', 'Campus']) {
       const group = screen.getByLabelText(name);
       expect(group.props.accessibilityRole).toBe('radiogroup');
-      expect(group).toHaveStyle({ paddingVertical: 8 });
+      expect(group).toHaveStyle({ paddingVertical: 8, rowGap: 16 });
     }
   });
 
