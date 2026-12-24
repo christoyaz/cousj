@@ -132,7 +132,8 @@ describe('problems', () => {
     ]);
   });
 
-  it('finds every id and text of the repository flows', () => {
+  // It parses every source of the app, which takes over 5 s under coverage beside the other suites on CI's runner.
+  it('finds every id and text of the repository flows', { timeout: 30_000 }, () => {
     expect(problems(repoInputs())).toEqual([]);
   });
 });
