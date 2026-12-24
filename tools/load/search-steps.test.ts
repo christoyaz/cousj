@@ -25,8 +25,12 @@ const file =
   () =>
     JSON.stringify(r);
 const args = ['--api', API, '--tokens', '/tmp/outside/tokens.json'];
-const plan = (a = args, e = env, now = noon, r: unknown = rows) =>
-  planSearchSteps(parseSearchArgs(a), e, now, file(r));
+const plan = (
+  a = args,
+  e: Record<string, string | undefined> = env,
+  now = noon,
+  r: unknown = rows,
+) => planSearchSteps(parseSearchArgs(a), e, now, file(r));
 
 describe('planSearchSteps: what it refuses', () => {
   it('runs on our staging API with 20 invented members at a quiet hour', () => {
