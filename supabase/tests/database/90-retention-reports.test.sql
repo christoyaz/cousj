@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(47);
+select plan(50);
 set local search_path = "$user", public, extensions;
 
 alter table public.reports disable trigger user;
@@ -122,14 +122,14 @@ select ok(pg_temp.n('public.reports') > 0, 'a report on a contested trip is kept
 rollback to savepoint other_sanctions;
 
 -- A sanction that outlives its report (06 R-11): with the report gone nobody can tell who was a party to it.
-create function pg_temp.ban_view() returns text
+create function pg_temp.ban_view(p_code text) returns text
 language plpgsql volatile as $$
 declare
   v jsonb;
   v_target constant uuid := (select a.target_user_id from public.moderation_actions as a
     where a.id = 'a4000000-0000-4000-8000-000000000002');
 begin
-  perform tests.authenticate_as('ADM');
+  perform tests.authenticate_as(p_code);
   v := public.admin_get_user(v_target);
   reset role;
   perform pg_catalog.set_config('request.jwt.claims', '', true);
@@ -141,10 +141,11 @@ update public.moderation_actions set report_ids = (select array_agg(id) from pub
 where id = 'a4000000-0000-4000-8000-000000000002';
 update public.reports set status = 'dismissed', closed_at = now(), conversation_id = null;
 update public.disputes set status = 'withdrawn';
-select is(pg_temp.ban_view(), 'false false', 'staff who are not a party read the actor and reason');
+select is(pg_temp.ban_view('MOD'), 'false false', 'staff who are not a party read the actor and reason');
 select private.job_retention_moderation(now() + interval '13 months');
 select is(pg_temp.n('public.reports'), 0, 'the closed report goes and the ban stands');
-select is(pg_temp.ban_view(), 'true true', 'and its actor and reason are then withheld from everyone');
+select is(pg_temp.ban_view('MOD'), 'true true', 'and its actor and reason are then withheld from other staff');
+select is(pg_temp.ban_view('ADM'), 'false false', 'whoever gave the ban still reads their own decision');
 rollback to savepoint outlived;
 
 -- The audit page (06 §9.11) tells who was a party the same way, so what names a deleted case is closed to every admin.
@@ -368,6 +369,12 @@ select pg_temp.decide('warn', now() - interval '11 months');
 update public.reports set reporter_id = null where id = 'a3900000-0000-4000-8000-000000000009';
 select is(pg_temp.resolution('MOD'), 'A fictitious reason.', 'a younger report shows its reason as before');
 rollback to savepoint siblings;
+
+-- A report is gone 12 months after closing, so the involved-party window cannot be longer than that.
+select is((select s.value_schema ->> 'maximum' from public.app_settings as s
+  where s.key = 'moderation.involved_report_days'), '365', 'the report window is at most 365 days');
+select ok(not private.value_matches('366', (select s.value_schema from public.app_settings as s
+  where s.key = 'moderation.involved_report_days')), 'and 366 is refused');
 
 -- 3. The nightly job runs the step.
 update public.disputes set status = 'withdrawn';
