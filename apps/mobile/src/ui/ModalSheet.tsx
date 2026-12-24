@@ -14,7 +14,7 @@ import {
   type BottomSheetHandleProps,
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, BackHandler, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, StyleSheet, View, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { SheetTitleContext } from './SheetTitle';
@@ -87,8 +87,10 @@ export function ModalSheet({
 
   useEffect(() => {
     if (!mounted) return;
-    if (visible) sheet.current?.present();
-    else sheet.current?.dismiss();
+    if (visible) {
+      Keyboard.dismiss(); // a sheet opened under the keyboard would not be lifted (B06)
+      sheet.current?.present();
+    } else sheet.current?.dismiss();
   }, [mounted, visible]);
 
   useEffect(() => {

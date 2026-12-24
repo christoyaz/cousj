@@ -420,7 +420,7 @@ describe('ConfirmSheet over the keyboard (B06)', () => {
     mockSheet.present.mockClear();
     await renderWithI18n(<ConfirmSheet {...props()} />);
     expect(dismiss.mock.invocationCallOrder[0]).toBeLessThan(
-      mockSheet.present.mock.invocationCallOrder[0],
+      mockSheet.present.mock.invocationCallOrder[0] ?? 0,
     );
     dismiss.mockRestore();
   });

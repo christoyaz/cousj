@@ -194,7 +194,7 @@ describe('MandatorySheet over the keyboard (B06)', () => {
     mockSheet.present.mockClear();
     await show(true);
     expect(dismiss.mock.invocationCallOrder[0]).toBeLessThan(
-      mockSheet.present.mock.invocationCallOrder[0],
+      mockSheet.present.mock.invocationCallOrder[0] ?? 0,
     );
     dismiss.mockRestore();
   });
