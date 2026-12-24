@@ -108,8 +108,7 @@ describe('RequestsScreen: loading, error and empty (05 M13 States, §4.1)', () =
     expect(p.onFindRide).toHaveBeenCalledTimes(1);
   });
 
-  // Until a route to M22 exists (B30), the tab gives no Find a ride: no button is drawn, as the B25 shells
-  // drew none (05 M13 and 07 §5.11 as amended Sat 28 Nov 2026: a dead link is not allowed).
+  // Without the callback no button is drawn: a dead link is not allowed (07 §5.11).
   it('draws no Find a ride, on the empty screen or under an empty Sent, when there is none to give', async () => {
     const rest = props(EMPTY);
     delete rest.onFindRide;
@@ -190,5 +189,27 @@ describe('RequestsScreen: every visible string is a key (05 §13.2 pseudo-locale
     expect(
       words.filter((text) => !text.startsWith('[') && !given.test(text) && !initials.test(text)),
     ).toEqual([]);
+  });
+
+  it('shows an invite before its pickup is known, and one I sent as my invite', async () => {
+    const otherMember = { name: 'Maya Khoury', verified: false };
+    const trip = {
+      departureAt: '2026-10-12T04:30:00.000Z',
+      campusCode: 'CST',
+      campus: 'CST Mar Roukoz',
+      direction: 'to_campus' as const,
+    };
+    const p = props({
+      status: 'ready',
+      toAnswer: [{ kind: 'invite', id: 'inv-1', otherMember, trip }],
+      sent: [{ kind: 'invite', id: 'inv-2', otherMember, trip }],
+      history: [],
+    });
+    await renderWithI18n(<RequestsScreen {...p} />);
+    expect(screen.getByText('Invites you · Mon 12 Oct, to CST')).toBeOnTheScreen();
+    expect(screen.getByText('Your invite · Mon 12 Oct, to CST')).toBeOnTheScreen();
+    expect(visibleTexts().join(' ')).not.toMatch(/Pickup|Invalid|NaN/);
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw' }));
+    expect(p.onWithdraw).toHaveBeenCalledWith('inv-2');
   });
 });
