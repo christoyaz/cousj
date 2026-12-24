@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(662);
+select plan(665);
 
 select ok(not has_function_privilege('anon', 'private.end_user_sessions(uuid)', 'execute'), 'anon may not execute private.end_user_sessions(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.end_user_sessions(uuid)', 'execute'), 'authenticated may not execute private.end_user_sessions(uuid)');

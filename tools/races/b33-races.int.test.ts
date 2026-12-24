@@ -765,6 +765,43 @@ update public.trips set seats_booked = 1 where id = '${trip(91)}';`,
     ).toBe('2');
   });
 
+  // The same order against an accept: Q accepts P's request (Q's and P's locks, ascending) while P is suspended and
+  // drives a trip carrying Q. A suspension that locked P first would hold P and want Q while the accept holds Q.
+  it('a suspension and an accept over the same two members never deadlock', async () => {
+    const [q, p] = [member(43), member(44)];
+    psql(
+      ownerSql.trip(94, q, 'to_campus', 3, '07:30') +
+        ownerSql.request(94, 94, p) +
+        ownerSql.trip(95, p, 'to_campus', 4, '07:30') +
+        `insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at,
+  window_end_at, confirmed_at, edit_seq_seen)
+select t.id, '${q}', t.driver_id, 'confirmed', 'Jounieh highway exit', t.departure_at, t.window_end_at, now(),
+  t.edit_seq from public.trips as t where t.id = '${trip(95)}';
+update public.trips set seats_booked = 1 where id = '${trip(95)}';`,
+    );
+    const gate = open('s43-gate');
+    await gate.beginOwner();
+    await gate.run(`select pg_catalog.pg_advisory_xact_lock(private.lock_key('user', '${q}'));`);
+    const accepts = open('s43-accept');
+    await accepts.begin(q);
+    const accepted = accepts.call(accept(request(94), quote(94)));
+    expect(await waitingOnLock('s43-accept', accepted)).toBe('Lock/advisory');
+    const suspension = open('s43-suspend');
+    await suspension.beginOwner();
+    const suspended = suspension.run(
+      `select private.suspend_effects('${p}', now() + interval '7 days', now());`,
+    );
+    // Both are settled below; a deadlock victim must not surface as an unhandled rejection meanwhile.
+    suspended.catch(() => undefined);
+    expect(await waitingOnLock('s43-suspend', suspended)).toBe('Lock/advisory');
+    await gate.commit();
+    const answer = await accepted;
+    await accepts.commit();
+    await suspended;
+    await suspension.commit();
+    expect(outcome(answer)).toBe('accepted');
+  });
+
   it('suspension against a cancel of a series trip: the series lock does not deadlock the foreign key check', async () => {
     const driver = member(33);
     const series = id(9000);
