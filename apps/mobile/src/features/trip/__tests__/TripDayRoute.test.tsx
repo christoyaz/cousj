@@ -98,6 +98,8 @@ jest.mock('../../../map', () => {
     },
   };
 });
+// The contest window the absent sheet says (app_settings `contest.window`, in minutes; null = the read fails).
+let mockContestWindow: number | null = 1440;
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string, args: Record<string, unknown>) => ({
@@ -106,6 +108,18 @@ jest.mock('../../../lib/supabase', () => ({
         mockCalls.push(call);
         return mockRespond(call);
       },
+    }),
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          abortSignal: () =>
+            Promise.resolve(
+              mockContestWindow === null
+                ? { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 }
+                : { data: [{ value: mockContestWindow }], error: null, status: 200 },
+            ),
+        }),
+      }),
     }),
   }),
 }));
@@ -230,6 +244,7 @@ beforeEach(() => {
   mockNow = new Date('2026-12-18T07:00:00+02:00');
   mockHoldDismiss = false;
   mockFinishDismiss = undefined;
+  mockContestWindow = 1440;
   current = page();
   serve();
 });
@@ -346,6 +361,19 @@ describe('TripDayRoute', () => {
     );
     await waitFor(() => expect(calls('report_arrival')).toHaveLength(2));
     expect(calls('report_arrival')[1]?.args).toMatchObject({ p_confirm_early: true });
+  });
+
+  it('« Absent » says the contest window of the settings, 3 minutes in the demo, and no length when unread', async () => {
+    mockNow = new Date('2026-12-18T07:52:00+02:00');
+    mockContestWindow = 3;
+    const first = await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    expect(await screen.findByText('Jad Tannous can contest within 3 min.')).toBeOnTheScreen();
+    await first.unmount();
+    mockContestWindow = null;
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    expect(await screen.findByText('Jad Tannous can contest it.')).toBeOnTheScreen();
   });
 
   it('« Absent » asks first and sends mark_absent only on « Mark absent »', async () => {
