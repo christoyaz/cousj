@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(57);
+select plan(56);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as the owner in a subtransaction that is always rolled back: 'ok', or the SQLSTATE.
