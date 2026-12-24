@@ -368,6 +368,37 @@ describe('shippedPackages: what a bundle ships through its workspace dependencie
     expect(() => shippedPackages('apps/mobile', workspaces.slice(0, 1), list)).toThrow('@x/api');
   });
 
+  it.each(['link:../../packages/api', 'file:../../packages/api', 'workspace:../../packages/api'])(
+    'follows a workspace named by its path, %s',
+    (spec) => {
+      const app: Workspace = { dir: 'apps/mobile', name: '@x/mobile', dependencies: { ui: spec } };
+      const found = shippedPackages('apps/mobile', [app, ...workspaces.slice(1)], list);
+      expect(found.map((entry) => entry.name).sort()).toEqual(['react', 'supabase', 'zod']);
+    },
+  );
+
+  it.each(['link:../../elsewhere', 'file:../vendor/thing.tgz', 'workspace:../../elsewhere'])(
+    'refuses a path that is no workspace, %s',
+    (spec) => {
+      const app: Workspace = { dir: 'apps/mobile', name: '@x/mobile', dependencies: { ui: spec } };
+      expect(() => shippedPackages('apps/mobile', [app], list)).toThrow('ui');
+    },
+  );
+
+  // pnpm records such a peer as a development dependency only, so `licenses list --prod` leaves it out.
+  it('refuses a peer that is also a development dependency and that nothing ships by name', () => {
+    const api: Workspace = {
+      dir: 'packages/api',
+      name: '@x/api',
+      peerDependencies: { driver: '1.0.0' },
+      devDependencies: { driver: '1.0.0' },
+    };
+    const app = workspaces[0] as Workspace;
+    expect(() => shippedPackages('apps/mobile', [app, api], list)).toThrow('driver');
+    const declared = { ...app, dependencies: { ...app.dependencies, driver: '1.0.0' } };
+    expect(() => shippedPackages('apps/mobile', [declared, api], list)).not.toThrow();
+  });
+
   it("finds this repository's packages behind both apps", () => {
     const real = readWorkspaces();
     for (const app of ['apps/mobile', 'apps/console']) {
