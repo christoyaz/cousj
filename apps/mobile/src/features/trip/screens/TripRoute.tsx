@@ -66,7 +66,8 @@ export function TripRoute() {
     sheet,
   } = useLocalSearchParams<{ tripId?: string; show?: string; sheet?: string }>();
   const { query, refetch, stale } = useTrip(tripId);
-  // The driver's live time at my pickup (B38b). Not on a kept older page: it may number the stops as they were.
+  // The driver's live time at my pickup (B38b). Not on a page kept after a failed re-read (keepOnFailure): it may
+  // number the stops as they were.
   const livePickupAt = useLivePickupAt(
     !stale && query.status === 'ready' && query.trip.relation === 'passenger' ? query.trip : null,
     new Date(),

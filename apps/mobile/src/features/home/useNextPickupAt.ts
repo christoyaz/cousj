@@ -12,7 +12,7 @@ export function useNextPickupAt(next: Home['next'], now: Date): Date | undefined
     next.side === 'riding' &&
     next.direction === 'to_campus' &&
     next.driverStartedAt !== null &&
-    (next.status === 'confirmed' || next.status === 'boarded');
+    next.status === 'confirmed';
   const tripId = riding ? next.tripId : '';
   const { query, refetch, stale } = useTrip(tripId, { keepOnFailure: true });
   useTripTopic(tripId, refetch, riding);

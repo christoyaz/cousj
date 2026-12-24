@@ -21,7 +21,8 @@ export function useLivePickupAt(trip: PassengerTrip | null, now: Date): Date | u
     trip !== null &&
     trip.direction === 'to_campus' &&
     passengerDay(trip, now).status === 'live' &&
-    (trip.myBooking.status === 'confirmed' || trip.myBooking.status === 'boarded');
+    // not once on board: the pickup is behind, and the trip day draws no pickup range either
+    trip.myBooking.status === 'confirmed';
   const car = useLiveCar(trip?.id ?? '', watching, trip);
   if (!watching) return undefined;
   const { mySeq } = myStop(trip);
