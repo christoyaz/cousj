@@ -67,7 +67,10 @@ test('a rule saved over someone else’s change is refused and shows theirs', as
   await expectAccessible(page);
 
   await save('4');
-  await expect(page.getByRole('status')).toHaveText(en('console.settings.saved'));
+  // The page also holds an empty status for a failed re-read.
+  await expect(
+    page.getByRole('status').filter({ hasText: en('console.settings.saved') }),
+  ).toBeVisible();
   expect(calls.filter((call) => call.name === 'admin_update_settings')).toHaveLength(2);
   expect(stored).toEqual({ value: 4, version: 5 });
 });
