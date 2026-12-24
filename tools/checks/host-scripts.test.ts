@@ -1552,10 +1552,14 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(up).toBeLessThan(calls.indexOf('-U postgres'));
     const asks = calls.split('\n').filter((line) => line.includes("table_schema = 'storage'"));
     expect(asks.length).toBeGreaterThanOrEqual(2);
-    // The columns the migration writes, which Storage adds one migration at a time.
-    for (const column of ['id', 'name', 'public', 'file_size_limit', 'allowed_mime_types']) {
-      expect(asks[0]).toContain(`'${column}'`);
-    }
+    // The whole question, pinned: the five columns the migration writes, which Storage adds one migration at a time,
+    // and postgres's right to insert, which a later Storage migration grants (a half-made schema answers no).
+    expect(asks[0]?.split(' -At -c ')[1]).toBe(
+      'select count(*) = 5 ' +
+        "and coalesce(has_table_privilege('postgres', to_regclass('storage.buckets'), 'insert'), false) " +
+        "from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' " +
+        "and column_name in ('id', 'name', 'public', 'file_size_limit', 'allowed_mime_types')",
+    );
     expect(calls.indexOf(asks[0] ?? '')).toBeLessThan(up);
     expect(calls.lastIndexOf(asks[asks.length - 1] ?? '')).toBeGreaterThan(up);
   });
