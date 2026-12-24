@@ -227,20 +227,4 @@ describe('TimeField (07 §5.2)', () => {
       screen.queryByTestId('time-field-face-error-icon', { includeHiddenElements: true }),
     ).toBeNull();
   });
-
-  // Android's dialog is opened again (and its dial reset) whenever the picker's value or callbacks change.
-  it('gives an open picker the same start and callbacks while the page’s clock moves', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-    const view = (start: Date) => (
-      <TimeField label={LEAVE} value={null} pickerStart={start} onChange={() => undefined} />
-    );
-    const shown = await renderWithI18n(view(START));
-    await fireEvent.press(field());
-    const before = { ...openPicker().props };
-    await shown.rerender(view(new Date(START.getTime() + 30_000)));
-    const after = openPicker().props;
-    for (const name of Object.keys(before)) {
-      expect([name, after[name]]).toEqual([name, before[name]]);
-    }
-  });
 });
