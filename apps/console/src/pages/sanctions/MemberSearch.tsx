@@ -71,6 +71,8 @@ export function MemberSearch({
         </label>
         <Button type="submit">{t('console.sanctions.search.submit')}</Button>
       </form>
+      {/* Always mounted, so a screen reader hears it (06 §13.2). */}
+      <p aria-live="polite">{found.isFetching ? t('console.sanctions.search.searching') : ''}</p>
       {found.isError ? (
         <ErrorMessage
           code={found.error instanceof ReadFailure ? found.error.code : 'unknown'}

@@ -16,6 +16,7 @@ import { useAppTheme } from '../theme/theme';
 import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { CountBadge } from './CountBadge';
+import { hiddenIf } from './state';
 import {
   TABS,
   tabAccessibilityLabel,
@@ -66,49 +67,51 @@ function TabLabel({ text, color }: { text: string; color: string }) {
   );
 }
 
-export function AppTabs({ counts }: AppTabsProps) {
+export function AppTabs({ counts, behindSheet = false }: AppTabsProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
       tabBar={({ navigation, state, insets }) => (
-        <BottomNavigation.Bar
-          navigationState={state}
-          safeAreaInsets={insets}
-          labeled
-          style={{ backgroundColor: theme.colors.elevation.level2 }}
-          activeIndicatorStyle={{ backgroundColor: theme.colors.secondaryContainer }}
-          inactiveColor={theme.colors.onSurfaceVariant}
-          renderLabel={({ route, color }) => (
-            <TabLabel text={t(tabSpec(route.name).label)} color={color} />
-          )}
-          getAccessibilityLabel={({ route }) => {
-            const tab = tabSpec(route.name);
-            return tabAccessibilityLabel(tab, tabCount(tab.name, counts), t);
-          }}
-          getTestID={({ route }) => tabTestID(tabSpec(route.name))}
-          renderIcon={({ route, focused }) => {
-            const tab = tabSpec(route.name);
-            return <TabIcon tab={tab} focused={focused} count={tabCount(tab.name, counts)} />;
-          }}
-          onTabPress={(press) => {
-            const { route } = press;
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (event.defaultPrevented) {
-              press.preventDefault();
-            } else {
-              navigation.dispatch({
-                ...CommonActions.navigate(route.name, route.params),
-                target: state.key,
+        <View {...hiddenIf(behindSheet)}>
+          <BottomNavigation.Bar
+            navigationState={state}
+            safeAreaInsets={insets}
+            labeled
+            style={{ backgroundColor: theme.colors.elevation.level2 }}
+            activeIndicatorStyle={{ backgroundColor: theme.colors.secondaryContainer }}
+            inactiveColor={theme.colors.onSurfaceVariant}
+            renderLabel={({ route, color }) => (
+              <TabLabel text={t(tabSpec(route.name).label)} color={color} />
+            )}
+            getAccessibilityLabel={({ route }) => {
+              const tab = tabSpec(route.name);
+              return tabAccessibilityLabel(tab, tabCount(tab.name, counts), t);
+            }}
+            getTestID={({ route }) => tabTestID(tabSpec(route.name))}
+            renderIcon={({ route, focused }) => {
+              const tab = tabSpec(route.name);
+              return <TabIcon tab={tab} focused={focused} count={tabCount(tab.name, counts)} />;
+            }}
+            onTabPress={(press) => {
+              const { route } = press;
+              const event = navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
               });
-            }
-          }}
-        />
+              if (event.defaultPrevented) {
+                press.preventDefault();
+              } else {
+                navigation.dispatch({
+                  ...CommonActions.navigate(route.name, route.params),
+                  target: state.key,
+                });
+              }
+            }}
+          />
+        </View>
       )}
     >
       {TABS.map((tab) => (
