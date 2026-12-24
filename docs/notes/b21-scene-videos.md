@@ -10,6 +10,8 @@ Notes as built:
 - The artifacts are public with the repository. The run holds only the local stack with the seed's fictitious
   people, and the flows show no token and no real address; the persona password is masked on screen and is already
   public in the workflow. No clip has been watched yet: watch each one before it is used.
+- `find/search-request` carries the DS-06 tag but searches CST, so its clip in `DS-06/` is not the CSH search;
+  `find/csh-wednesday` (its own branch) is.
 - A later run adds its own artifact; nothing merges them, so take the newest green one of a scene.
 
 ## CHANGELOG
