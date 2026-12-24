@@ -1,6 +1,7 @@
 # Test WAF, recorded local run of Thu 24 Dec 2026 (B50a; design 08 §23 ADD-SEC-WAF)
 
-Command: `WAF_SKIP_BUILD=1 pnpm waf:test --reporter=verbose`, at commit `2867f410614bf7a1c00d82c638d834550a18bcf4`.
+Command: `WAF_SKIP_BUILD=1 pnpm waf:test --reporter=verbose`, at commit `2867f410614bf7a1c00d82c638d834550a18bcf4` (a branch commit on top of
+`main` commit `a557033bc`; `infra/waf`, `infra/caddy` and `tools/waf` are the same there).
 
 The two images were built first from `infra/waf/Dockerfile` and `infra/caddy/Dockerfile` with one added line that
 copies the build machine's proxy certificate into the builder stage; every pin is unchanged and the certificate is

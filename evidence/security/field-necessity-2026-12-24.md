@@ -1,6 +1,7 @@
 # S-06: is each stored field needed? Check of Thu 24 Dec 2026
 
-Scope: `docs/data-inventory.yaml` on `main` that day, 515 entries. Local stack, `main` migrations.
+Scope: `docs/data-inventory.yaml` at `main` commit `a557033bc` that day, 515 entries; local stack with its
+migrations. The three entries `main` gained later that day are judged at the end.
 
 ## What was checked
 
@@ -30,3 +31,12 @@ No entry without a stated purpose. The search returned these columns, each judge
 | `private.banned_subjects.banned_at`                                                     | When the ban took effect, for review of the ban. Kept.                           |
 
 The two candidates would need a forward-only migration; neither is made by this check.
+
+## Added later that day (518 entries at `main` commit `1f8f457de`)
+
+`private.home_points` came with #796. Its purpose lines were read; the name search above was not repeated.
+
+| Column                                    | Judgment                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `private.home_points.user_id`, `location` | The member's own optional home point, set by them to pre-fill a start or pickup; removable, and deleted on a deletion request. Kept. |
+| `private.home_points.updated_at`          | When the point was last set; returned with the point to its owner. Kept.                                                             |
