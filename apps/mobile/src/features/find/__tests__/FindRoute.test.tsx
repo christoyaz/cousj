@@ -13,6 +13,7 @@ const mockPush = jest.fn<undefined, [unknown]>();
 const mockBack = jest.fn<undefined, []>();
 let mockParams: Record<string, string> = {};
 let mockFocus: (() => void) | null = null;
+const mockEffects = new Set<() => void>();
 
 // The find session listens for a sign-out on the app's client: a client with only that.
 jest.mock('../../../lib/supabase', () => ({
@@ -32,8 +33,17 @@ jest.mock('expo-router', () => ({
   }),
   useLocalSearchParams: () => mockParams,
   // M22 takes the point when it is focused: the tests focus it by hand.
+  // As the real one while the page is focused: run on mount and whenever the callback changes.
   useFocusEffect: (effect: () => void) => {
-    mockFocus = effect;
+    const { useEffect } = jest.requireActual<typeof import('react')>('react');
+    useEffect(() => {
+      mockEffects.add(effect);
+      mockFocus = () => mockEffects.forEach((run) => run());
+      effect();
+      return () => {
+        mockEffects.delete(effect);
+      };
+    }, [effect]);
   },
 }));
 
@@ -56,6 +66,7 @@ jest.mock('../../campuses', () => ({
 }));
 // The newest recent pin (get_my_recent_pins), as the hook gives it: null while loading, on failure and with none.
 let mockPickup: { label: string; lat: number; lng: number } | null = null;
+let mockRecent: { campusId: string }[] = [];
 let mockSaved: unknown = { status: 'ready', rides: [] };
 const mockReread = jest.fn<undefined, []>();
 jest.mock('../useSavedRides', () => ({
@@ -67,7 +78,10 @@ jest.mock('../useSavedRides', () => ({
   }),
 }));
 jest.mock('../search-queries', () => ({
-  useRecentCampuses: () => ({ query: { status: 'ready', campuses: [] }, retry: jest.fn() }),
+  useRecentCampuses: () => ({
+    query: { status: 'ready', campuses: mockRecent },
+    retry: jest.fn(),
+  }),
   useRecentPickup: () => mockPickup,
 }));
 
@@ -328,6 +342,7 @@ describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
     mockPush.mockClear();
     mockReread.mockClear();
     mockSaved = { status: 'ready', rides: [] };
+    mockRecent = [];
   });
 
   it('lists the saved rides on the campus step; a row opens its results once, Manage opens M69', async () => {
@@ -360,10 +375,40 @@ describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
 
   it('reads the saved rides again when M22 is focused again, not the first time', async () => {
     await renderWithI18n(<FindRoute />);
-    await act(() => mockFocus?.());
     expect(mockReread).not.toHaveBeenCalled();
     await act(() => mockFocus?.());
     expect(mockReread).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not read them again when only the direction is swapped', async () => {
+    mockParams = { campus: CXA };
+    await renderWithI18n(<FindRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: /swap/i }));
+    expect(mockReread).not.toHaveBeenCalled();
+  });
+
+  it('keeps Manage when every saved ride is to a closed campus, so it can be deleted', async () => {
+    mockSaved = { status: 'ready', rides: [{ ...RIDE, campusId: 'gone' }] };
+    await renderWithI18n(<FindRoute />);
+    expect(screen.queryAllByTestId(/^find\.saved\.row\./)).toHaveLength(0);
+    await fireEvent.press(screen.getByRole('button', { name: 'Manage saved rides' }));
+    expect(mockPush.mock.calls).toEqual([['/saved-searches']]);
+  });
+
+  it('draws them under Recent and outside the campus radio groups', async () => {
+    mockSaved = { status: 'ready', rides: [RIDE] };
+    mockRecent = [{ campusId: CXA }];
+    await renderWithI18n(<FindRoute />);
+    const tree = JSON.stringify(screen.toJSON());
+    const at = (id: string) => tree.indexOf(`"testID":"${id}"`);
+    expect(at('find.campus.recent.CXA')).toBeGreaterThan(-1);
+    expect(at('find.saved')).toBeGreaterThan(at('find.campus.recent.CXA'));
+    expect(at('find.campus.CXA')).toBeGreaterThan(at('find.saved'));
+    let node = screen.getByTestId('find.saved').parent;
+    while (node !== null) {
+      expect(node.props.accessibilityRole).not.toBe('radiogroup');
+      node = node.parent;
+    }
   });
 
   it('says a range from campus as a range', async () => {

@@ -1,5 +1,6 @@
 // M22's "Saved rides" rows (05 M69, the M22 board): under Recent, a tap opens the ride's results; "Manage" opens
-// M69, where they are deleted. Pure, fed by props; no row, no section.
+// M69, where they are deleted. Pure, fed by props. With no saved ride, no section; a ride to a closed campus has no
+// row here, and Manage stays so it can still be deleted.
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
@@ -8,14 +9,16 @@ import type { SavedRideRow } from '../screens/SavedRidesScreen';
 
 export interface SavedRidesSectionProps {
   rides: readonly SavedRideRow[];
+  /** The member has a saved ride, shown here or not. */
+  any: boolean;
   onPressRide: (id: string) => void;
   onManage: () => void;
 }
 
-export function SavedRidesSection({ rides, onPressRide, onManage }: SavedRidesSectionProps) {
+export function SavedRidesSection({ rides, any, onPressRide, onManage }: SavedRidesSectionProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  if (rides.length === 0) return null;
+  if (!any) return null;
   return (
     <View testID="find.saved">
       <View

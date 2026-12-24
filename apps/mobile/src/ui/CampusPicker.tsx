@@ -158,6 +158,20 @@ export function CampusPicker({
     </TouchableRipple>
   );
 
+  const recentRows =
+    recent.length === 0 ? null : (
+      <>
+        {heading(t('find.campus.recent'))}
+        {recent.map((campus) => row(campus, 'recent'))}
+      </>
+    );
+  const allRows = (
+    <>
+      {heading(t('find.campus.all'))}
+      {all.map((campus) => row(campus, 'all'))}
+    </>
+  );
+
   return (
     <View testID={testID}>
       <View style={{ paddingHorizontal: theme.space['4'], paddingTop: theme.space['2'] }}>
@@ -229,13 +243,19 @@ export function CampusPicker({
         />
       </View>
       {all.length > 0 ? (
-        <View accessibilityRole="radiogroup" testID={`${testID}-list`}>
-          {recent.length === 0 ? null : heading(t('find.campus.recent'))}
-          {recent.map((campus) => row(campus, 'recent'))}
-          {searching ? null : between}
-          {heading(t('find.campus.all'))}
-          {all.map((campus) => row(campus, 'all'))}
-        </View>
+        between === undefined || searching ? (
+          <View accessibilityRole="radiogroup" testID={`${testID}-list`}>
+            {recentRows}
+            {allRows}
+          </View>
+        ) : (
+          // What stands between is no radio: one group above it and one below.
+          <View testID={`${testID}-list`}>
+            <View accessibilityRole="radiogroup">{recentRows}</View>
+            {between}
+            <View accessibilityRole="radiogroup">{allRows}</View>
+          </View>
+        )
       ) : searching ? (
         <AppText
           role="body"

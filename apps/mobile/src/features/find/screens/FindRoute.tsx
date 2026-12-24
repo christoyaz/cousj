@@ -69,13 +69,18 @@ export function FindRoute() {
   useFocusEffect(
     useCallback(() => {
       leaving.current = false;
-      if (focused.current) rereadSaved();
-      focused.current = true;
       const point = takePinResult(purpose);
       if (point !== null) {
         dispatch({ type: 'place', place: { label: point.label, lat: point.lat, lng: point.lng } });
       }
-    }, [purpose, dispatch, rereadSaved]),
+    }, [purpose, dispatch]),
+  );
+  // Its own effect: it must not run again when the direction, and so the purpose, changes.
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) rereadSaved();
+      focused.current = true;
+    }, [rereadSaved]),
   );
 
   const onBack = () => {
@@ -142,6 +147,7 @@ export function FindRoute() {
         saved={
           <SavedRidesSection
             rides={rows}
+            any={saved.status === 'ready' && saved.rides.length > 0}
             onPressRide={(id) =>
               open(() => router.push({ pathname: '/find/results', params: { saved: id } }))
             }
