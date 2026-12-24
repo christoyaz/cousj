@@ -338,7 +338,7 @@ describe('notify-dispatch end to end against the fake Expo Push server (B13 Done
 });
 
 describe('push-receipts end to end (03 §3.20 step 5)', () => {
-  it('a DeviceNotRegistered receipt, read 15 to 35 minutes after the send, prunes the token', async () => {
+  it('a DeviceNotRegistered receipt, read 15 to 65 minutes after the send, prunes the token', async () => {
     const prefix = `b13b:${RUN}:dead:`;
     fake.deadTokens.add(token('rami-new'));
     psql(`update private.notification_outbox set sent_at = now() - interval '20 minutes'
