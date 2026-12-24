@@ -10,6 +10,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
+import { TopOffset } from '../../../ui/RibbonFrame';
 import { EditTripRoute } from '../screens/EditTripRoute';
 
 type Answer = { data: unknown; error: unknown; status: number };
@@ -803,5 +804,20 @@ describe('EditTripRoute (M30)', () => {
       });
       await waitFor(() => expect(names().filter((name) => name === 'get_trip')).toHaveLength(2));
     });
+  });
+});
+
+describe('EditTripRoute under the ribbon', () => {
+  it('counts what the ribbon takes when it clears the keyboard (05 §4.7)', async () => {
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(
+      <TopOffset.Provider value={72}>
+        <EditTripRoute />
+      </TopOffset.Provider>,
+    );
+    await screen.findByRole('header', { name: 'Edit trip' });
+    const view = draw.mock.contexts.at(-1) as { props: { keyboardVerticalOffset?: number } };
+    expect(view.props.keyboardVerticalOffset).toBe(72);
+    draw.mockRestore();
   });
 });
