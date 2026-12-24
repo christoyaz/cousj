@@ -183,7 +183,8 @@ export function WrapUpHost({
   // The sheet is as tall as its content up to the screen, so the contest scrolls inside a bound: without one the
   // tail (Send, Close) is clipped on a small phone or at a large text size, and this sheet has no other way out.
   const window = useWindowDimensions();
-  const pending = usePendingRatings(over && onRate !== undefined).query;
+  // Not read while the sheet is closed, so it is read again when the sheet comes back from M48.
+  const pending = usePendingRatings(over && !closed && onRate !== undefined).query;
   const toRate = pending.status === 'ready' ? pending.rides.filter((r) => r.tripId === tripId) : [];
   const insets = useSafeAreaInsets();
   const contestMaxHeight = window.height - insets.top - insets.bottom - 2 * tokens.layout.gutter;

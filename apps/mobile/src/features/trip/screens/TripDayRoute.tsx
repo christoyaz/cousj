@@ -6,8 +6,8 @@
 // ErrorState with Try again. The clock ticks every 30 s (useNow), so a button opens without a tap, and the trip
 // topic (useTripTopic) reads the trip again when it changes, for the driver's day and the passenger's alike. Once the
 // trip has arrived the wrap-up (M40) opens over it, for either (WrapUpHost).
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Redirect, useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
+import { useEffect, useState, useCallback } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
@@ -39,7 +39,7 @@ function PassengerDayRoute({
 }: {
   trip: PassengerDayPage;
   onChanged: () => void;
-  wrapUp: { closed: boolean; onDone: () => void };
+  wrapUp: { closed: boolean; onDone: () => void; onRate: (bookingId: string) => void };
 }) {
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
@@ -85,11 +85,7 @@ function PassengerDayRoute({
         campus={trip.campus.shortName}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
-        onRate={(bookingId) => {
-          // The sheet sits above every page, so it closes before M48 opens.
-          wrapUp.onDone();
-          router.push(`/rate/${bookingId}`);
-        }}
+        onRate={wrapUp.onRate}
       />
     </>
   );
@@ -104,8 +100,19 @@ export function TripDayRoute() {
   // Done on the wrap-up (M40) is kept here, so a failed read of the trip, which unmounts the day, does not open it again.
   // It names the trip it was pressed for, so another trip's day opened in this same screen shows its own.
   const [wrapUpClosedFor, setWrapUpClosedFor] = useState<string | null>(null);
-  const wrapUpClosed = wrapUpClosedFor === tripId;
-  const wrapUp = { closed: wrapUpClosed, onDone: () => setWrapUpClosedFor(tripId) };
+  // The sheet sits above every page, so it closes while M48 is open and comes back with this page, for the riders
+  // still to rate. Done stays done.
+  const [ratingFrom, setRatingFrom] = useState<string | null>(null);
+  useFocusEffect(useCallback(() => setRatingFrom(null), []));
+  const wrapUpClosed = wrapUpClosedFor === tripId || ratingFrom === tripId;
+  const wrapUp = {
+    closed: wrapUpClosed,
+    onDone: () => setWrapUpClosedFor(tripId),
+    onRate: (bookingId: string) => {
+      setRatingFrom(tripId);
+      router.push(`/rate/${bookingId}`);
+    },
+  };
   const now = useNow();
   const actions = useTripDayActions(tripId, refetch);
   useTripTopic(tripId, refetch);
@@ -168,11 +175,7 @@ export function TripDayRoute() {
         campus={query.trip.campus.shortName}
         closed={wrapUpClosed}
         onDone={wrapUp.onDone}
-        onRate={(bookingId) => {
-          // The sheet sits above every page, so it closes before M48 opens.
-          wrapUp.onDone();
-          router.push(`/rate/${bookingId}`);
-        }}
+        onRate={wrapUp.onRate}
       />
       {actions.consent === null ? null : (
         <LiveConsentHost

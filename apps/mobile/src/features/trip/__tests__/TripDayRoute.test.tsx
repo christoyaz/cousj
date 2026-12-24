@@ -108,8 +108,14 @@ jest.mock('../../../lib/supabase', () => ({
     }),
   }),
 }));
+// The page comes back into view when the test calls mockFocus (M48 opened over it and was left).
+let mockFocus: (() => void) | undefined;
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
+  useFocusEffect: (effect: () => void) => {
+    mockFocus = effect;
+    jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
+  },
   useRouter: () => ({ push: mockPush, back: mockBack, canGoBack: () => true }),
   useLocalSearchParams: () => ({ tripId: TRIP }),
   Redirect: ({ href }: { href: unknown }) => {
@@ -1431,5 +1437,35 @@ describe('TripDayRoute: contesting the late-arrival mark from the wrap-up (M41)'
     await renderWithI18n(<TripDayRoute />);
     await screen.findByText('8 min after your promise: a late-arrival mark');
     expect(screen.queryByRole('button', { name: /^Contest the mark/ })).not.toBeOnTheScreen();
+  });
+
+  it('comes back after a rating with the riders still to rate', async () => {
+    over();
+    const ride = (bookingId: string, first: string, last: string) => ({
+      booking_id: bookingId,
+      trip_id: TRIP,
+      ratee_role: 'passenger',
+      other: { user_id: OTHER, first_name: first, last_name: last, verified: true },
+      direction: 'to_campus',
+      campus_code: 'CST',
+      departure_at: T('07:30'),
+    });
+    let rides = [ride(BOOKING, 'Jad', 'Tannous'), ride(OTHER, 'Maya', 'Aoun')];
+    serve({
+      get_trip_wrap_up: () => ok(wrapUp([])),
+      list_pending_ratings: () => ok(rides),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Rate Jad Tannous' }));
+    expect(mockPush).toHaveBeenCalledWith(`/rate/${BOOKING}`);
+    await waitFor(() => expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen());
+    rides = [ride(OTHER, 'Maya', 'Aoun')];
+    await act(() => {
+      mockFocus?.();
+    });
+    expect(await screen.findByRole('button', { name: 'Rate Maya Aoun' })).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Rate Jad Tannous' })).not.toBeOnTheScreen(),
+    );
   });
 });

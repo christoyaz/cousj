@@ -9,9 +9,15 @@ const DRIVER = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e';
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
-  useRouter: () => ({ back: mockBack, push: mockPush, replace: jest.fn(), canGoBack: () => true }),
+  useRouter: () => ({
+    back: mockBack,
+    push: mockPush,
+    replace: mockReplace,
+    canGoBack: () => true,
+  }),
   useLocalSearchParams: () => ({ bookingId: '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c' }),
 }));
 
@@ -88,7 +94,7 @@ describe('M48 Rate', () => {
     await fireEvent.press(await screen.findByRole('radio', { name: '2 stars' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Tell a moderator' }));
-    expect(mockPush).toHaveBeenCalledWith(`/report/new?subject=user&id=${DRIVER}&from=rating`);
+    expect(mockReplace).toHaveBeenCalledWith(`/report/new?subject=user&id=${DRIVER}&from=rating`);
   });
 
   it('skips without sending', async () => {
@@ -120,5 +126,22 @@ describe('M48 Rate', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.getByTestId('rate.refusal')).toBeTruthy());
     expect(screen.getByRole('radio', { name: '5 stars' })).toBeChecked();
+  });
+
+  it('takes "already rated" as done, and still offers the report after two stars', async () => {
+    mockRpc.mockImplementation((name: string) =>
+      name === 'list_pending_ratings'
+        ? ok([pending('driver')])
+        : {
+            data: null,
+            error: { code: 'PT409', message: 'duplicate_request', details: '{}', hint: null },
+            status: 409,
+          },
+    );
+    await renderWithI18n(<RateRoute />);
+    await fireEvent.press(await screen.findByRole('radio', { name: '2 stars' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    await screen.findByText('You already rated this ride.');
+    expect(screen.getByRole('button', { name: 'Tell a moderator' })).toBeTruthy();
   });
 });

@@ -1654,6 +1654,7 @@
   "ratings.rate.wentWell": "What went well?",
   "ratings.rate.hidden": "Your rating stays hidden until {{name}} rates you too (or ratings close in 7 days).",
   "ratings.rate.sent": "Thanks for your rating.",
+  "ratings.rate.already": "You already rated this ride.",
   "ratings.rate.closed": "This ride can no longer be rated.",
   "ratings.rate.report.ask": "Want to tell a moderator privately?",
   "ratings.rate.report.open": "Tell a moderator",

@@ -4,6 +4,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
@@ -22,8 +23,13 @@ export function RateRoute() {
   const { bookingId } = useLocalSearchParams<{ bookingId?: string }>();
   const { query, refetch } = usePendingRatings(true);
   const { submitting, submit } = useSubmitRating();
+  const { bottom } = useSafeAreaInsets();
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
-  const [sent, setSent] = useState<{ offerReport: boolean; revealed: boolean } | null>(null);
+  const [sent, setSent] = useState<{
+    offerReport: boolean;
+    revealed: boolean;
+    already?: boolean;
+  } | null>(null);
 
   const leave = () => {
     if (router.canGoBack()) router.back();
@@ -67,7 +73,11 @@ export function RateRoute() {
   }
   const name = ride.other.name;
   if (sent !== null) {
-    const hidden = sent.revealed ? t('ratings.rate.sent') : t('ratings.rate.hidden', { name });
+    const hidden = sent.already
+      ? t('ratings.rate.already')
+      : sent.revealed
+        ? t('ratings.rate.sent')
+        : t('ratings.rate.hidden', { name });
     if (sent.offerReport) {
       return page(
         <>
@@ -75,15 +85,27 @@ export function RateRoute() {
           <AppText role="cardTitle">{t('ratings.rate.report.ask')}</AppText>
           <AppButton
             label={t('ratings.rate.report.open')}
+            // Replaced, so leaving the report does not come back to this offer.
             onPress={() =>
-              router.push(`/report/new?subject=user&id=${ride.other.userId}&from=rating`)
+              router.replace(`/report/new?subject=user&id=${ride.other.userId}&from=rating`)
             }
           />
           <AppButton variant="text" label={t('common.done')} onPress={leave} />
         </>,
       );
     }
-    return page(<AppSnackbar visible message={hidden} onDismiss={leave} />);
+    return page(
+      <View
+        style={{
+          position: 'absolute',
+          start: theme.space['0'],
+          end: theme.space['0'],
+          bottom: bottom + theme.space['4'],
+        }}
+      >
+        <AppSnackbar visible message={hidden} onDismiss={leave} />
+      </View>,
+    );
   }
   return (
     <RateScreen
@@ -97,6 +119,11 @@ export function RateRoute() {
           if (result === null) return;
           if (result.ok) {
             setSent(result.rating);
+            return;
+          }
+          // An answer lost on the way: the rating is in, so this is done, not a refusal to show.
+          if (result.error.code === 'duplicate_request') {
+            setSent({ offerReport: rating.stars <= 2, revealed: false, already: true });
             return;
           }
           const message = errorText(result.error, REF);
