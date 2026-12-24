@@ -99,15 +99,14 @@ export function GatesPanel({ campusId }: { campusId: string }) {
       // The campus list counts its open gates.
       void queryClient.invalidateQueries({ queryKey: ['campuses'] });
     },
-    onError: async (error, { target }) => {
+    onError: async (error) => {
       if (error.message === 'version_conflict') {
         setAction(null);
         setEditing(null);
         setNotice('conflict');
       }
-      // A refused close or open may mean the gate changed under us, and a save whose answer was lost may have been
-      // made: read the gates again.
-      else if (target.kind === 'save' && error.message !== 'unknown') return;
+      // A refusal may mean the gate changed under us, and a save whose answer was lost may have been made: read the
+      // gates again, whatever failed, before anyone tries once more.
       await queryClient.invalidateQueries({ queryKey });
     },
   });

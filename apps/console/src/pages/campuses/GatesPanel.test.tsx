@@ -186,7 +186,14 @@ describe('GatesPanel', () => {
   });
 
   it('reads the gates again after a save that may or may not have happened', async () => {
-    const { sent } = setup({ write: () => refusal('something_new') });
+    // The answer is lost on the way back: status 0, as supabase-js reports a failed fetch.
+    const { sent } = setup({
+      write: () => ({
+        data: null,
+        error: { code: '', message: 'TypeError: Failed to fetch', details: '', hint: '' },
+        status: 0,
+      }),
+    });
     await fillNewGate();
     await press('Save gate');
     await confirm('Save gate');
