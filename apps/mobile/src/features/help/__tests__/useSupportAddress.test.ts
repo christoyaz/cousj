@@ -136,4 +136,24 @@ describe('useSupportAddress', () => {
     });
     expect(calls).toHaveLength(RETRIES + 2);
   });
+
+  it('Try again during the wait for the next try drops that wait: one read, not two', async () => {
+    const { result } = await renderHook(() => useSupportAddress());
+    await act(() => {
+      calls[0]?.fail(new Error('offline'));
+    });
+    await act(() => {
+      jest.advanceTimersByTime(RETRY_AFTER_MS - 1_000);
+    });
+    expect(calls).toHaveLength(1);
+    await act(() => {
+      result.current.retry();
+    });
+    expect(calls).toHaveLength(2);
+    await act(() => {
+      jest.advanceTimersByTime(RETRY_AFTER_MS);
+    });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.signal.aborted).toBe(false);
+  });
 });
