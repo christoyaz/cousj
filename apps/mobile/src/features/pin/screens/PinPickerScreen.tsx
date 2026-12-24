@@ -244,11 +244,19 @@ export function PinPickerScreen({
   const [sheetHeight, setSheetHeight] = useState(FIRST_SHEET);
   const driver = isDriverPoint(purpose);
 
-  // Use my location: centre on the point the route found, each time it gives a new one.
+  // Use my location: centre on the point the route found, each time it gives a new one. With no map no camera moves
+  // and nothing comes to rest, so the point is set directly; a map already moved away from it keeps its own place.
   const focusSeq = focus?.seq;
+  const restedSince = useRef(false);
   useEffect(() => {
+    restedSince.current = false;
     if (focus !== undefined) map.current?.easeTo({ lat: focus.lat, lng: focus.lng });
   }, [focusSeq]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (mapFailed && focus !== undefined && !restedSince.current) {
+      onCenterChange?.({ lat: focus.lat, lng: focus.lng });
+    }
+  }, [focusSeq, mapFailed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hint = driver ? tk('pin.departure_hint') : tk('pin.search_pickup_hint');
   const minutes =
@@ -283,10 +291,14 @@ export function PinPickerScreen({
         onLocationGranted={onLocationGranted}
         attributionBottom={sheetHeight + ABOVE_SHEET}
         onPress={(point) => map.current?.easeTo(point)}
-        onMoveEnd={onCenterChange}
+        onMoveEnd={(at) => {
+          restedSince.current = true;
+          onCenterChange?.(at);
+        }}
         onLoadState={(state) => setMapFailed(state === 'failed')}
+        cover={mapFailed ? <MapUnavailable bottomInset={sheetHeight} /> : null}
       />
-      {mapFailed ? <MapUnavailable bottomInset={sheetHeight} /> : <PinPlacer driver={driver} />}
+      {mapFailed ? null : <PinPlacer driver={driver} />}
       <View
         style={{
           position: 'absolute',
