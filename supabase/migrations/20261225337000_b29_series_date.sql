@@ -1,4 +1,4 @@
--- B29 (design 02 §6.3.2, 03 §3.2, §3.8): an occurrence of a weekly series keeps its date. The materialisation job
+-- B29 (design 02 §6.3.3, 03 §3.2, §3.8): an occurrence of a weekly series keeps its date. The materialisation job
 -- and the series calls find a date's trip by trips.occurrence_date, which update_trip sets from the new departure,
 -- so an occurrence moved to another date would be made a second time by the next run, and one moved onto a date the
 -- series already holds would break trips_series_date_key. A new time on the same date is untouched; a one-off trip,

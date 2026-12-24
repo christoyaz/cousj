@@ -1,11 +1,11 @@
--- B29 (design 02 §6.3.2, 03 §3.2, §3.8): an occurrence of a weekly series keeps its date. The job knows a date is
+-- B29 (design 02 §6.3.3, 03 §3.2, §3.8): an occurrence of a weekly series keeps its date. The job knows a date is
 -- made by the trip's occurrence_date, so an occurrence that left its date would be made a second time. A new time
 -- on the same date stays allowed, and a one-off trip can still change date. Fictitious rows only; everything rolls
 -- back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(8);
+select plan(9);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -96,6 +96,9 @@ select is(pg_temp.move((select id from occ order by day desc limit 1), interval 
   'a new time on the same date is allowed');
 select is((select t.occurrence_date from public.trips as t where t.id = (select id from occ order by day desc limit 1)),
   (select max(day) from occ), 'and the date is unchanged');
+-- A trip whose series is gone (series_id cleared, as on deletion) can change date.
+select lives_ok($$ update public.trips set series_id = null, occurrence_date = (select day from free)
+    where id = (select id from occ order by day limit 1) $$, 'a trip whose series is gone can change date');
 -- The fixture one-off trip T1 can change date.
 select is(pg_temp.to_day('a2800000-0000-4000-8000-000000000001', (select day from free), '4 hours'), 'ok',
   'a one-off trip can change date');
