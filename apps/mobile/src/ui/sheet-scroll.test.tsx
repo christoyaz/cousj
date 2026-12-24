@@ -79,7 +79,7 @@ describe.each<[string, ReactElement]>([
 
   it.each([
     ['ios', 'restore'],
-    ['android', undefined],
+    ['android', 'restore'],
   ] as const)('on %s comes back after the keyboard with %s', async (os, behaviour) => {
     const before = Platform.OS;
     Platform.OS = os;
