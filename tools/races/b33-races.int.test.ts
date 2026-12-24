@@ -722,6 +722,7 @@ end $c$;`);
   // Issue #785 (03 §1.8): a run over two series holds the first while it waits for the second driver's lock, which
   // a cancel of the first driver's weekly trip holds for its passenger; the cancel then needs KEY SHARE on the
   // first series (its second update of the trip re-checks the foreign key). FOR UPDATE on the series refuses that.
+  // Members 19 and 20 are this case's own: one of 31 to 50 wins the twenty-accepts seat above, on the same day.
   it('a run over two series and a cancel of a weekly trip never deadlock', async () => {
     const series = (n: number, driver: string): string => `
 insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
@@ -730,14 +731,14 @@ select '${id(4000 + n)}', '${driver}', c.id, 'to_campus', 'SRID=4326;POINT(35.62
   '{1,2,3,4,5,6,7}', '19:30', '20:10', 3, (now() at time zone 'Asia/Beirut')::date
 from public.campuses as c where c.code = 'CST';`;
     psql(
-      ownerSql.trip(60, member(46), 'to_campus', 3, '19:30') +
-        ownerSql.request(60, 60, member(47)) +
-        series(1, member(46)) +
-        series(2, member(47)) +
+      ownerSql.trip(60, member(19), 'to_campus', 3, '19:30') +
+        ownerSql.request(60, 60, member(20)) +
+        series(1, member(19)) +
+        series(2, member(20)) +
         `update public.trips set series_id = '${id(4001)}' where id = '${trip(60)}';`,
     );
     const seat = open('r-accept');
-    await seat.begin(member(46));
+    await seat.begin(member(19));
     expect(outcome(await seat.call(accept(request(60), quote(60))))).toBe('accepted');
     await seat.commit();
 
@@ -746,7 +747,7 @@ from public.campuses as c where c.code = 'CST';`;
     await hold.beginOwner();
     await hold.run(`select 1 from public.bookings where trip_id = '${trip(60)}' for update;`);
     const cancel = open('r-cancel');
-    await cancel.begin(member(46));
+    await cancel.begin(member(19));
     const cancelled = cancel.call(`select public.cancel_trip('${trip(60)}')`);
     expect(await waitingOnLock('r-cancel', cancelled)).toBe('Lock/transactionid');
 
