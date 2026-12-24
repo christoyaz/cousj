@@ -63,6 +63,7 @@ pg_cron schedules are in UTC. Each job takes its time as a parameter (`p_now`), 
 | `push-receipts`      | every 15 minutes | Reads push receipts and drops dead tokens                                                                                                                  |
 | `materialise-series` | hourly           | Creates the dates of weekly trips inside the publish horizon                                                                                               |
 | `export-sweep`       | hourly           | Removes export files that are no longer needed                                                                                                             |
+| `fuel-price-fetch`   | hourly           | Wakes the reader of the fuel price page, by day and only while `features.pricing` is on (extra X3, off)                                                    |
 | `core-invariants`    | 02:15 UTC        | Checks data invariants                                                                                                                                     |
 | `privacy-retention`  | 00:15 UTC        | See [04 · Retention](04-data-model.md#retention)                                                                                                           |
 

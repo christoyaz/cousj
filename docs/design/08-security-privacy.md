@@ -989,7 +989,7 @@ APP-CONCEPT: the in-app wallet is the only way to pay; top-up, balance, holds, h
 | PR-5 | `pricing_settings` (driver weight 0.5, US$1.00 floor, rush-hour factor, per-km full-cost table for the legal ceiling) are versioned rows written by `admin_publish_pricing_settings` with a reason | [PLAN D75] |
 | PR-6 | The legal ceiling (never more than the full cost of driving the trip) is a hard cap inside `seat_price` | APP-CONCEPT §2 (Law 243/2012) |
 | PR-7 | The price is **locked at acceptance** (`fuel_price_id`, `pricing_settings` version and amount stored on the booking); a later price change never raises an accepted seat | [PLAN D76; 03 DL-7] |
-| PR-8 | The fetcher is an Edge Function with an outbound allowlist (the IPT host only), a response-size cap, strict parsing, a timeout, and no HTML ever rendered | §15.5 |
+| PR-8 | The fetcher is an Edge Function with an outbound allowlist (the IPT host only), a response-size cap, strict parsing, a timeout, and no HTML ever rendered. *As built Thu 24 Dec 2026 (B69):* `fuel-price-fetch`; `safeFetch` with 5 s and 2 MB; an unknown page gives no price (`parse.test.ts`, `handler.test.ts`) | §15.5 |
 
 Tests: T-PRC-01..06 (golden values to the cent, raised override refused, unapproved fuel row never used, legal cap hit, lock at acceptance, re-price only before acceptance); PT-PRICE-01 (send a `price` field to publish or accept → ignored or refused); PT-PRICE-02 (a vehicle with an out-of-dataset consumption cannot be created); PT-PRICE-03 (a non-admin cannot approve a fuel row).
 
