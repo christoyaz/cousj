@@ -1,18 +1,73 @@
 // Every console page under the same accessibility checks (design 06 §8.3, WCAG 2.2 AA): one first-level heading,
 // axe (contrast included), every control reached with Tab and showing where the focus is, and no sideways scrolling
-// at 320 px (1.4.10). The staff APIs are stand-ins. The two-step pages and pages still being built are not listed.
+// at 320 px (1.4.10). The staff APIs are stand-ins. The two-step pages, a campus's Gates tab (only its tabs are walked)
+// and pages still being built are not covered.
 import type { Locator, Page } from '@playwright/test';
 import { en, expect, expectAccessible, test } from './fixtures';
 import { fakeCampusApi } from './fake-campus-api';
 import { fakeContestsApi, LATE, NOTE } from './fake-contests-api';
 import { fakePeopleApi, MAYA } from './fake-people-api';
 import { fakeStaffApi, SEED_REPORT } from './fake-staff-api';
-import { openSignedIn } from './rpc-stub';
+import { bootAnswer, ok, openSignedIn, refuse, serveRpc } from './rpc-stub';
 
 const contests = (page: Page) => fakeContestsApi(page);
 const people = (page: Page) => fakePeopleApi(page, ['admin']);
 const reports = (page: Page) => fakeStaffApi(page, ['admin']);
 const campuses = (page: Page) => fakeCampusApi(page, ['admin']);
+
+const ADMIN = {
+  user_id: '5e6f7a8b-9c0d-4e1f-a2b3-4c5d6e7f8a9b',
+  display_name: 'Joseph Chahine',
+  roles: ['admin'],
+};
+
+// The longest keys of the registry, which must wrap on a narrow screen.
+const VISIBILITY_KEY = 'visibility.departure_pin_before_acceptance';
+const CONTEST_KEY = 'contest.response_window_minutes_after_report';
+const SETTING_KEYS = [VISIBILITY_KEY, 'wallet.max_paid_trips_per_driver_day', CONTEST_KEY];
+
+/** The audit trail and the settings registry, as an admin reads them. */
+const registry = (page: Page) =>
+  serveRpc(page, (name) => {
+    const boot = bootAnswer(name, ADMIN);
+    if (boot !== undefined) return boot;
+    if (name === 'admin_list_audit') {
+      return ok({
+        rows: [
+          {
+            id: 1,
+            at: '2026-12-23T08:00:00+00:00',
+            actor: { user_id: ADMIN.user_id, display_name: ADMIN.display_name },
+            action: 'report.dismiss',
+            entity: 'report',
+            entity_id: SEED_REPORT,
+            reason: 'No breach of the charter.',
+            diff: { status: ['in_review', 'dismissed'] },
+            withheld: false,
+          },
+        ],
+        next_cursor: null,
+      });
+    }
+    if (name === 'admin_list_staff') return ok([]);
+    if (name === 'admin_list_settings') {
+      return ok(
+        SETTING_KEYS.map((key) => ({
+          key,
+          value: 30,
+          value_schema: { type: 'integer', minimum: 0 },
+          editable: true,
+          group: key.split('.')[0],
+          phase: 'v1',
+          description_key: null,
+          version: 1,
+          updated_at: '2026-12-23T08:00:00+00:00',
+          reason: null,
+        })),
+      );
+    }
+    return refuse('not_found', 404);
+  });
 
 /** What shows that the page asked for, with its data, is the one on screen: its heading and one loaded thing. */
 type Ready = (page: Page) => [heading: string, loaded: Locator | null];
@@ -31,6 +86,19 @@ const PAGES: [string, string, (page: Page) => Promise<unknown>, Ready][] = [
     `/reports/${SEED_REPORT}`,
     reports,
     (page) => ['', page.getByText('Asked me for cash on the way.')],
+  ],
+  ['Audit log', '/audit', registry, table('console.auditLog.title', 'console.auditLog.title')],
+  [
+    'Rules',
+    '/rules',
+    registry,
+    (page) => [en('console.rules.title'), page.getByLabel(CONTEST_KEY)],
+  ],
+  [
+    'App settings',
+    '/settings',
+    registry,
+    (page) => [en('console.settings.title'), page.getByLabel(VISIBILITY_KEY)],
   ],
   [
     'Users',
@@ -113,8 +181,10 @@ async function tabThrough(page: Page, count: number) {
       };
     });
     if (focus === null || focus.id === null) continue;
+    // A date input has several tab stops. The first is judged here; on its last one, the calendar button, Chromium
+    // draws its own ring inside the control, which the element's style does not report.
+    if (!focus.visible && !reached.has(focus.id)) unmarked.push(focus.what);
     reached.add(focus.id);
-    if (!focus.visible) unmarked.push(focus.what);
   }
   const missed = await page.evaluate(
     (ids) =>
@@ -176,7 +246,14 @@ async function check(page: Page, [heading, loaded]: ReturnType<Ready>) {
     .toBeLessThanOrEqual(320);
   // The sections are behind the Menu button here.
   const menu = page.getByRole('button', { name: en('console.shell.menu') });
-  if ((await menu.count()) > 0) await menu.click();
+  if ((await menu.count()) > 0) {
+    await menu.click();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth), {
+        message: 'no sideways scrolling at 320 px with the menu open',
+      })
+      .toBeLessThanOrEqual(320);
+  }
   await expectAccessible(page);
   await page.evaluate(() => {
     for (const element of document.querySelectorAll<HTMLElement>('[data-a11y]')) {
