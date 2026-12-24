@@ -2,7 +2,8 @@
 // at run time, so each is named here for the i18n check; a key with no sentence here shows its name alone.
 import { tk } from '@cousj/i18n';
 
-export const SETTING_HELP: Readonly<Record<string, string>> = Object.fromEntries(
+// A Map, so that a key such as `constructor` finds nothing.
+export const SETTING_HELP: ReadonlyMap<string, string> = new Map(
   [
     tk('settings.app.environment_label.help'),
     tk('settings.app.maintenance.help'),

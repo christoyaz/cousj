@@ -230,7 +230,7 @@ function SettingField({
   const schema = row.value_schema;
   const issue = parsed.issue;
   const unit = typeof schema['unit'] === 'string' ? schema['unit'] : null;
-  const helpKey = SETTING_HELP[row.description_key ?? ''];
+  const helpKey = SETTING_HELP.get(row.description_key ?? '');
   const help = helpKey !== undefined && i18n.exists(helpKey) ? t(helpKey) : null;
   const disabled = !row.editable;
   // The bounds show before a mistake (06 §8.2), on their own line.
