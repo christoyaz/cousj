@@ -20,6 +20,7 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { useStaff } from '../../auth/useStaff';
+import { useFocusWhen } from './use-focus-when';
 
 // Long enough for a slow link, short enough that a stuck call frees the dialog.
 export const CALL_LIMIT_MS = 20_000;
@@ -49,6 +50,9 @@ function useRefresh(reportId: string) {
       queryClient.invalidateQueries({ queryKey: ['report', reportId], exact: true }),
       queryClient.invalidateQueries({ queryKey: ['reports'] }),
     ]);
+    // The member's pages list this report: marked stale, so their next visit reads again (no audited read here).
+    for (const key of ['user', 'sanction'])
+      void queryClient.invalidateQueries({ queryKey: [key], refetchType: 'none' });
   };
 }
 
@@ -137,6 +141,7 @@ export function DecidePanel({ d }: { d: ReportDetail }) {
   const inFlight = useRef(false);
   // The reference shown with an unknown error: a short random id for this panel's life.
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
+  const heading = useFocusWhen(done);
 
   const choices = staff === undefined || staff === null ? [] : actionsFor(d.status, staff.admin);
   // A choice the report's new state no longer offers (another moderator acted first) is dropped with its dialog.
@@ -228,7 +233,7 @@ export function DecidePanel({ d }: { d: ReportDetail }) {
       aria-labelledby="decide-title"
       className="grid gap-4 rounded-md border border-border p-4"
     >
-      <h2 id="decide-title" className="text-lg font-semibold">
+      <h2 id="decide-title" ref={heading} tabIndex={-1} className="text-lg font-semibold">
         {t('console.reports.decide.title')}
       </h2>
       {done ? <p role="status">{t('console.reports.decide.done')}</p> : null}

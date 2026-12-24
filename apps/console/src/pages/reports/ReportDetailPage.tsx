@@ -60,6 +60,8 @@ export function ReportDetailPage() {
   const query = useQuery({
     queryKey: ['report', id],
     enabled: valid,
+    // Each read writes a report.view audit row (06 §9.3): coming back to the tab is not a new view.
+    refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => unwrap(await adminGetReport(client, id, signal)),
   });
 
@@ -68,13 +70,14 @@ export function ReportDetailPage() {
       {t('console.reports.back')}
     </Link>
   );
-  // A failed re-read keeps the report already shown: only a failed first read is an error page.
+  const code = !valid
+    ? 'not_found'
+    : query.error instanceof ReadFailure
+      ? query.error.code
+      : 'unknown';
+  // A failed re-read keeps the report already shown, with the error above it (07 5.11): only a failed first read is
+  // an error page.
   if (!valid || (query.isError && query.data === undefined)) {
-    const code = !valid
-      ? 'not_found'
-      : query.error instanceof ReadFailure
-        ? query.error.code
-        : 'unknown';
     return (
       <div className="grid gap-4">
         {back}
@@ -86,6 +89,7 @@ export function ReportDetailPage() {
   return (
     <div className="grid gap-4">
       {back}
+      {query.isError ? <ErrorMessage code={code} reference={reference} /> : null}
       <Detail key={query.data.id} d={query.data} now={now} />
     </div>
   );
@@ -97,79 +101,82 @@ function Detail({ d, now }: { d: ReportDetail; now: Date }) {
     <>
       <h1 className="text-2xl font-semibold">{t(`console.reports.category.${d.category}`)}</h1>
       <TakeRelease d={d} />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <div className="grid gap-4">
-          <Section title={t('console.reports.detail.report')}>
-            <dl className="grid gap-1">
-              <Row label={t('console.reports.col.status')}>
-                <StatusBadge
-                  tone={REPORT_STATUS_TONE[d.status]}
-                  label={t(`console.reports.status.${d.status}`)}
-                />
-              </Row>
-              <Row label={t('console.reports.col.source')}>
-                {t(`console.reports.source.${d.source}`)}
-              </Row>
-              <Row label={t('console.reports.col.filed')}>
-                <DateTime at={d.createdAt} now={now} />
-              </Row>
-              <Row label={t('console.reports.col.target')}>
-                <UserChip member={d.target} />
-              </Row>
-              <Row label={t('console.reports.col.reporter')}>
-                <UserChip member={d.reporter} />
-              </Row>
-              <Row label={t('console.reports.col.assignee')}>
-                {d.assignedTo === null ? (
-                  <span className="text-muted-foreground">{t('console.reports.unassigned')}</span>
-                ) : (
-                  <UserChip member={d.assignedTo} />
-                )}
-              </Row>
-              {d.closedAt === null ? null : (
-                <Row label={t('console.reports.detail.closed')}>
-                  <DateTime at={d.closedAt} now={now} />
+      {/* Two columns by the width the page has, not the window's: at 200 % text the window stays wide (1.4.4). */}
+      <div className="@container">
+        <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_20rem] @3xl:items-start">
+          <div className="grid gap-4">
+            <Section title={t('console.reports.detail.report')}>
+              <dl className="grid gap-1">
+                <Row label={t('console.reports.col.status')}>
+                  <StatusBadge
+                    tone={REPORT_STATUS_TONE[d.status]}
+                    label={t(`console.reports.status.${d.status}`)}
+                  />
                 </Row>
+                <Row label={t('console.reports.col.source')}>
+                  {t(`console.reports.source.${d.source}`)}
+                </Row>
+                <Row label={t('console.reports.col.filed')}>
+                  <DateTime at={d.createdAt} now={now} />
+                </Row>
+                <Row label={t('console.reports.col.target')}>
+                  <UserChip member={d.target} />
+                </Row>
+                <Row label={t('console.reports.col.reporter')}>
+                  <UserChip member={d.reporter} />
+                </Row>
+                <Row label={t('console.reports.col.assignee')}>
+                  {d.assignedTo === null ? (
+                    <span className="text-muted-foreground">{t('console.reports.unassigned')}</span>
+                  ) : (
+                    <UserChip member={d.assignedTo} />
+                  )}
+                </Row>
+                {d.closedAt === null ? null : (
+                  <Row label={t('console.reports.detail.closed')}>
+                    <DateTime at={d.closedAt} now={now} />
+                  </Row>
+                )}
+              </dl>
+              {d.note === null ? (
+                <p className="text-muted-foreground">{t('console.reports.detail.noNote')}</p>
+              ) : (
+                <p className="whitespace-pre-wrap">{d.note}</p>
               )}
-            </dl>
-            {d.note === null ? (
-              <p className="text-muted-foreground">{t('console.reports.detail.noNote')}</p>
-            ) : (
-              <p className="whitespace-pre-wrap">{d.note}</p>
-            )}
-            {d.resolutionReason === null ? null : (
-              <>
-                <h3 className="font-medium">{t('console.reports.detail.resolution')}</h3>
-                <p className="whitespace-pre-wrap">{d.resolutionReason}</p>
-              </>
-            )}
-          </Section>
-          <Evidence d={d} now={now} />
-          {d.hasConversation ? <ReportConversationPanel d={d} /> : null}
-          <History d={d} now={now} />
-          {d.related.length === 0 ? null : (
-            <Section title={t('console.reports.detail.related')}>
-              <ul>
-                {d.related.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center gap-x-3">
-                    <Link to={`/reports/${encodeURIComponent(r.id)}`} className={LINK}>
-                      {t(`console.reports.category.${r.category}`)}
-                    </Link>
-                    <StatusBadge
-                      tone={REPORT_STATUS_TONE[r.status]}
-                      label={t(`console.reports.status.${r.status}`)}
-                    />
-                    <DateTime at={r.createdAt} now={now} />
-                  </li>
-                ))}
-              </ul>
+              {d.resolutionReason === null ? null : (
+                <>
+                  <h3 className="font-medium">{t('console.reports.detail.resolution')}</h3>
+                  <p className="whitespace-pre-wrap">{d.resolutionReason}</p>
+                </>
+              )}
             </Section>
-          )}
-          <AuditTrail entity="report" id={d.id} now={now} />
-        </div>
-        <div className="grid gap-4 lg:sticky lg:top-4">
-          <DecidePanel d={d} />
-          <ReportSanction d={d} />
+            <Evidence d={d} now={now} />
+            {d.hasConversation ? <ReportConversationPanel d={d} /> : null}
+            <History d={d} now={now} />
+            {d.related.length === 0 ? null : (
+              <Section title={t('console.reports.detail.related')}>
+                <ul>
+                  {d.related.map((r) => (
+                    <li key={r.id} className="flex flex-wrap items-center gap-x-3">
+                      <Link to={`/reports/${encodeURIComponent(r.id)}`} className={LINK}>
+                        {t(`console.reports.category.${r.category}`)}
+                      </Link>
+                      <StatusBadge
+                        tone={REPORT_STATUS_TONE[r.status]}
+                        label={t(`console.reports.status.${r.status}`)}
+                      />
+                      <DateTime at={r.createdAt} now={now} />
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+            <AuditTrail entity="report" id={d.id} now={now} />
+          </div>
+          <div className="grid gap-4 @3xl:sticky @3xl:top-4">
+            <DecidePanel d={d} />
+            <ReportSanction d={d} />
+          </div>
         </div>
       </div>
     </>
