@@ -12,9 +12,10 @@ export function PublishSeatsRoute() {
   const { state } = useMyVehicles();
   const car = state.status === 'ready' ? (state.cars.find((c) => c.isDefault) ?? null) : undefined;
   const chosen = state.status === 'off' ? null : car === undefined ? undefined : (car?.id ?? null);
-  // While a publish has no answer the draft stays as it was sent, so the retry finds the trip instead of
-  // making a second one: cars that arrive only now do not change it.
-  const held = unanswered.read() !== null;
+  // While a publish sent without a car has no answer, the draft stays so: cars that only arrive now are not
+  // a change the driver made, and the retry finds the trip instead of making a second one. Another car chosen
+  // in place of the one sent is a change, like the seats.
+  const held = unanswered.read() !== null && (form.vehicleId ?? null) === null;
   useEffect(() => {
     if (chosen !== undefined && !held) dispatch({ type: 'car', vehicleId: chosen });
   }, [chosen, held, dispatch]);

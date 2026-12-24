@@ -5,6 +5,7 @@ import { PublishSeatsRoute } from '../screens/PublishSeatsRoute';
 
 const mockDispatch = jest.fn();
 let mockHeld: object | null = null;
+let mockForm: object = { seats: 3 };
 let mockState: object = { status: 'off' };
 
 jest.mock('expo-router', () => ({
@@ -13,7 +14,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('../PublishDraftProvider', () => ({
   usePublishDraft: () => ({
-    form: { seats: 3 },
+    form: mockForm,
     dispatch: mockDispatch,
     unanswered: { read: () => mockHeld, keep: jest.fn() },
   }),
@@ -36,6 +37,7 @@ describe('PublishSeatsRoute (M19)', () => {
   beforeEach(() => {
     mockDispatch.mockClear();
     mockHeld = null;
+    mockForm = { seats: 3 };
   });
 
   it('puts the default car in the draft', async () => {
@@ -56,6 +58,14 @@ describe('PublishSeatsRoute (M19)', () => {
     mockState = { status: 'ready', cars: [car('b', true)] };
     await renderWithI18n(<PublishSeatsRoute />);
     expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
+  it('takes another default car chosen meanwhile: that is a change the driver made', async () => {
+    mockHeld = { key: 'sent' };
+    mockForm = { seats: 3, vehicleId: 'a' };
+    mockState = { status: 'ready', cars: [car('a', false), car('b', true)] };
+    await renderWithI18n(<PublishSeatsRoute />);
+    expect(mockDispatch).toHaveBeenCalledWith({ type: 'car', vehicleId: 'b' });
   });
 
   it('leaves the draft as it is while the cars are not read', async () => {
