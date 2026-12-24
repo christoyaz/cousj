@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(48);
+select plan(50);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.run_as(p_code text, p_sql text) returns jsonb
@@ -69,7 +69,10 @@ from (values
   ('b9400000-0000-4000-8000-00000000001b', 'Kkfar Chimma', 'locality', 35.6027, 33.9027, 'Kk', true),
   ('b9400000-0000-4000-8000-00000000001c', 'Ain Qqoubel', 'locality', 35.6028, 33.9028, 'Qc', true),
   ('b9400000-0000-4000-8000-00000000001d', 'Beit Qqoubel', 'locality', 35.6029, 33.9029, 'Qc', true),
-  ('b9400000-0000-4000-8000-00000000001e', 'Beit Wwri', 'locality', 35.6030, 33.9030, 'Ww', true)
+  ('b9400000-0000-4000-8000-00000000001e', 'Beit Wwri', 'locality', 35.6030, 33.9030, 'Ww', true),
+  ('b9400000-0000-4000-8000-00000000001f', 'Ain Jjimas', 'locality', 35.6031, 33.9031, 'Jm', true),
+  ('b9400000-0000-4000-8000-000000000020', 'Deir Jjimas', 'locality', 35.6032, 33.9032, 'Jm', true),
+  ('b9400000-0000-4000-8000-000000000021', 'Beit Llemri', 'locality', 35.6033, 33.9033, 'Ll', true)
 ) as v (id, name, kind, lng, lat, locality, active);
 
 select is(pg_temp.search('zeb quarry') ->> 'message', 'invalid_input', 'refused while features.place_search is off');
@@ -110,6 +113,9 @@ select is(pg_temp.names(pg_temp.search('deirelsshmar')), array['Deir el Sshmar']
 select is(pg_temp.search('beit wwllat'), '[]'::jsonb, 'one word needs a closer score than what follows a first word');
 select is(pg_temp.names(pg_temp.search('beit qqoubell')), array['Beit Qqoubel', 'Ain Qqoubel'],
   'at the same score, the name with the typed first word comes first');
+select is(pg_temp.names(pg_temp.search('dayr jjimas')), array['Deir Jjimas', 'Ain Jjimas'],
+  'a real tie: the name closest as typed comes first');
+select is(pg_temp.names(pg_temp.search('beitllemry')), array['Beit Llemri'], 'a misspelling typed in one word');
 select is(pg_temp.names(pg_temp.search('ttbatroun harbor')), array['Ttbatroun Harbour', 'Ttbatroun'],
   'the closer spelling first, though its name is longer');
 select is(pg_temp.search('pptavar'), '[]'::jsonb, 'a close spelling finds no gate, nothing closed, nothing abroad');
