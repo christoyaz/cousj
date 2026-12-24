@@ -642,4 +642,29 @@ describe('TripRoute when a later read gets no answer', () => {
     expect(await screen.findByText("Couldn't refresh.")).toBeOnTheScreen();
     expect(screen.queryByText('Your change is saved.')).toBeNull();
   });
+
+  // A prospect's get_trip is not_found: the page shown is the find session's.
+  const unknown = raised('not_found', 404, { field: 'trip_id' });
+  const noticeText = () =>
+    (lastPassenger()?.['notice'] as { props: { text: string } } | undefined)?.props.text;
+
+  it("keeps a prospect's page, and says a request that worked is saved", async () => {
+    mockRespond = () => Promise.resolve(unknown);
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(mockPassenger).toHaveBeenCalled());
+    mockRespond = () => Promise.resolve(noAnswer);
+    await act(() => (lastPassenger()?.['onChanged'] as () => void)());
+    await waitFor(() => expect(noticeText()).toBe('Your change is saved.'));
+    expect(screen.queryByTestId('trip.error')).toBeNull();
+  });
+
+  it("keeps a prospect's page when coming back into view gets no answer", async () => {
+    mockRespond = () => Promise.resolve(unknown);
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(mockPassenger).toHaveBeenCalled());
+    mockRespond = () => Promise.resolve(noAnswer);
+    await readAgain();
+    await waitFor(() => expect(noticeText()).toBe("Couldn't refresh."));
+    expect(screen.queryByTestId('trip.error')).toBeNull();
+  });
 });

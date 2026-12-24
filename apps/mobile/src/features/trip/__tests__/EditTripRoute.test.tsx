@@ -225,6 +225,7 @@ describe('EditTripRoute (M30)', () => {
       await screen.findByRole('button', { name: /Couldn't refresh\..*Try again/ }),
     ).toBeOnTheScreen();
     expect(note()).toHaveDisplayValue('Blue car now.');
+    expect(screen.queryByText(/Here is the latest version/)).toBeNull();
   });
 
   it('shows another refusal and stays', async () => {

@@ -5,8 +5,8 @@
 // its route to read get_trip again (onChanged). The driver row opens M35 in a sheet. A trip neither read knows is
 // "no longer available". The writes are faked; the find session is the real one.
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, Text } from 'react-native';
 import type { PassengerTrip as BookedTrip, RequesterTrip, SearchTrip } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
 import { forgetFind, rememberResults, startSearch, currentSearch } from '../../find';
@@ -167,6 +167,8 @@ function searched(found: SearchTrip = row) {
   rememberResults(search, [found]);
 }
 
+const NOTICE = 'the notice';
+
 describe('PassengerTrip (M26, a passenger)', () => {
   beforeEach(() => {
     forgetFind();
@@ -227,6 +229,36 @@ describe('PassengerTrip (M26, a passenger)', () => {
     await fireEvent.press(screen.getByTestId('trip.request.submit'));
     expect(await screen.findByText('No seats left on this trip.')).toBeOnTheScreen();
     expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('draws the route’s notice on a trip no read knows', async () => {
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        now={NOW}
+        notice={<Text>{NOTICE}</Text>}
+      />,
+    );
+    expect(screen.getByText(NOTICE)).toBeOnTheScreen();
+  });
+
+  it('a sent request whose page could not be read again reads as pending, and can be withdrawn', async () => {
+    searched();
+    mockRequest.mockResolvedValue({ ok: true, requestId: REQUEST });
+    mockWithdraw.mockResolvedValue({ ok: true, status: 'withdrawn' });
+    const view = (notice?: ReactNode) => (
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} notice={notice} />
+    );
+    await renderWithI18n(view());
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    await screen.rerender(view(<Text>{NOTICE}</Text>));
+    expect(screen.getByText('Request pending')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
+    expect(mockWithdraw.mock.calls).toEqual([[REQUEST]]);
+    expect(screen.queryByText('Request pending')).toBeNull();
   });
 
   it('a requester: Request pending, and Withdraw request takes it back, then reads again', async () => {
