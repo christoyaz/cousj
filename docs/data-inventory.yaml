@@ -2317,7 +2317,7 @@ entries:
     legal_basis: membership
     retention: with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3)
     retention_job: none
-    on_account_deletion: 'the typed place name of the deleting member becomes the one character —, the row stays (future ones cancelled first, 03 §3.18; B43 free-text piece)'
+    on_account_deletion: 'the typed place name of the deleting member becomes the one character —, unless somebody rode (a completed seat), when it stays as design 08 keeps labels; the row stays (future ones cancelled first, 03 §3.18; B43 free-text piece)'
     tag: Core
   - table: public.trips
     column: departure_at
@@ -2746,7 +2746,7 @@ entries:
     legal_basis: membership
     retention: with the trip; deleted at its 12-month pseudonymisation (02 §6.3.4)
     retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
-    on_account_deletion: 'the typed place name of the deleting member becomes the one character —, the row stays (future ones cancelled first, 03 §3.18; B43 free-text piece)'
+    on_account_deletion: 'the typed place name of the deleting member becomes the one character —, unless somebody rode (a completed seat), when it stays as design 08 keeps labels; the row stays (future ones cancelled first, 03 §3.18; B43 free-text piece)'
     tag: Core
   - table: public.trip_stops
     column: planned_eta_at
@@ -3766,7 +3766,7 @@ entries:
     legal_basis: membership
     retention: 'kept; after 12 months passenger_id and driver_id are set null (02 §6.4.5)'
     retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
-    on_account_deletion: 'the typed place name of the deleting member becomes the one character —, the row stays (future ones cancelled first, 03 §3.18; B43 free-text piece)'
+    on_account_deletion: 'the typed place name of the deleting member becomes the one character —, unless somebody rode (a completed seat), when it stays as design 08 keeps labels; the row stays (future ones cancelled first, 03 §3.18; B43 free-text piece)'
     tag: Core
   - table: public.bookings
     column: pickup_offset_s
