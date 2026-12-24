@@ -20,6 +20,7 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton, ErrorState, Skeleton } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
+import { useLivePickupAt } from '../useLivePickupAt';
 import { useTrip } from '../useTrip';
 import { useTripTopic } from '../useTripTopic';
 import { DayStatePage } from './DayStatePage';
@@ -64,7 +65,12 @@ export function TripRoute() {
     show,
     sheet,
   } = useLocalSearchParams<{ tripId?: string; show?: string; sheet?: string }>();
-  const { query, refetch } = useTrip(tripId);
+  const { query, refetch, stale } = useTrip(tripId);
+  // The driver's live time at my pickup (B38b). Not on a kept older page: it may number the stops as they were.
+  const livePickupAt = useLivePickupAt(
+    !stale && query.status === 'ready' && query.trip.relation === 'passenger' ? query.trip : null,
+    new Date(),
+  );
   // Only the trip's driver and a booked passenger are let into the topic (08 §6.8); the first read says which.
   const relation = query.status === 'ready' ? query.trip.relation : null;
   useTripTopic(tripId, refetch, relation === 'driver' || relation === 'passenger');
@@ -110,6 +116,7 @@ export function TripRoute() {
           onChanged={refetch}
           showDriver={show === 'driver'}
           openChanges={sheet === 'changes'}
+          livePickupAt={livePickupAt}
         />
       )}
       <FloatingBack onBack={goBack} />

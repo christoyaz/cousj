@@ -64,6 +64,8 @@ export interface PassengerTripProps {
    * opens nothing, and a later edit does not open it unasked.
    */
   openChanges?: boolean;
+  /** The driver's live time at a booked passenger's pickup (B38b): the range is drawn around it, not the planned one. */
+  livePickupAt?: Date | undefined;
 }
 
 type CardTrip = TripDetailSheetProps['trip'];
@@ -97,7 +99,11 @@ function movedDeparture(query: ChangeQuery): { old: Date; new: Date } | null {
     : { old: departure.old, new: departure.new };
 }
 
-function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown | null {
+function fromPage(
+  page: RequesterTrip | BookedTrip,
+  unnamedArea: string,
+  liveAt: Date | undefined,
+): Shown | null {
   if (page.driver === null) return null;
   const driver = {
     name: `${page.driver.firstName} ${page.driver.lastName}`,
@@ -123,7 +129,7 @@ function fromPage(page: RequesterTrip | BookedTrip, unnamedArea: string): Shown 
     trip = {
       ...base,
       direction: 'to_campus',
-      pickupEtaAt: new Date(pickupEtaAt ?? page.departureAt),
+      pickupEtaAt: liveAt ?? new Date(pickupEtaAt ?? page.departureAt),
       ...(promisedAt === null ? {} : { promisedPickupAt: new Date(promisedAt) }),
       latestArrivalAt: new Date(page.latestArrivalAt),
     };
@@ -279,6 +285,7 @@ export function PassengerTrip({
   now = new Date(),
   showDriver = false,
   openChanges = false,
+  livePickupAt,
 }: PassengerTripProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -306,7 +313,7 @@ export function PassengerTrip({
   const unnamedArea = t('trip.stops.area.unnamed');
   const shown =
     page !== null
-      ? fromPage(page, unnamedArea)
+      ? fromPage(page, unnamedArea, livePickupAt)
       : prospect === null
         ? null
         : fromProspect(prospect, unnamedArea);

@@ -6,7 +6,7 @@ import { useNextPickupAt } from '../useNextPickupAt';
 
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
 const PAGE = { relation: 'passenger', id: TRIP };
-const AT = new Date('2026-12-16T05:52:00Z');
+const mockAt = new Date('2026-12-16T05:52:00Z');
 
 let mockQuery: unknown;
 let mockStale = false;
@@ -25,7 +25,7 @@ jest.mock('../../trip/useTripTopic', () => ({
   },
 }));
 jest.mock('../../trip/useLivePickupAt', () => ({
-  useLivePickupAt: (page: unknown) => (page === null ? undefined : AT),
+  useLivePickupAt: (page: unknown) => (page === null ? undefined : mockAt),
 }));
 
 const next = (over: object = {}) =>
@@ -53,7 +53,7 @@ beforeEach(() => {
 
 describe('useNextPickupAt', () => {
   it('reads the trip, follows its topic and gives the live time', async () => {
-    await expect(given(next())).resolves.toBe(AT);
+    await expect(given(next())).resolves.toBe(mockAt);
     expect(mockRead).toContain(TRIP);
     expect(mockTopic).toContainEqual([TRIP, mockRefetch, true]);
   });
