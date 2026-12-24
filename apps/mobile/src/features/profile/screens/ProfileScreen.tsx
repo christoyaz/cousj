@@ -4,7 +4,7 @@
 // profile), then the rows grouped under their headers, and Sign out alone at the end: a row with the logout
 // icon and the label in red, no fill and no chevron, as the S11-Profile board draws it. No role
 // (S0-19, S0-37) and no "New" tag (S0-35). "Your rides" holds only extras (My cars X1, Ratings X4, Wallet
-// X6, Your impact X3), all off, so the group is not drawn yet. The large title "Profile" is the tab's top
+// X6, Your impact X3); the group is drawn once one of them is on. The large title "Profile" is the tab's top
 // bar. ProfileTab (ProfileTab.tsx) feeds it from useMyProfile and confirms Sign out in a sheet.
 import { tokens } from '@cousj/design-tokens';
 import type { AppIconName } from '@cousj/design-tokens/icons';
@@ -19,6 +19,7 @@ export type ProfileDestination =
   | 'privacyCentre'
   | 'blockedMembers'
   | 'myReports'
+  | 'myCars'
   | 'settings'
   | 'help'
   | 'charter';
@@ -32,6 +33,8 @@ export interface ProfileScreenProps {
   onOpen: (destination: ProfileDestination) => void;
   /** App-only sign-out (Q85, option A): the route confirms and signs out. */
   onSignOut: () => void;
+  /** X1: the extra is on, so "Your rides" shows My cars. */
+  showCars?: boolean;
 }
 
 interface Row {
@@ -46,10 +49,25 @@ export function ProfileScreen({
   faculty,
   onOpen,
   onSignOut,
+  showCars = false,
 }: ProfileScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const groups: { title: string; rows: Row[] }[] = [
+    ...(showCars
+      ? [
+          {
+            title: t('profile.section.rides'),
+            rows: [
+              {
+                destination: 'myCars' as const,
+                title: t('profile.row.cars'),
+                icon: 'car.details' as const,
+              },
+            ],
+          },
+        ]
+      : []),
     {
       title: t('profile.section.privacySafety'),
       rows: [
