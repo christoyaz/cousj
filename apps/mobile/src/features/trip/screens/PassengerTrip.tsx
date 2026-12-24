@@ -533,6 +533,8 @@ export function PassengerTrip({
         }
         setCancelError(errorText(result.error, REF_CANCEL));
         if (result.error.code === TERMS_CHANGED) cancelTerms.refetch();
+        // The driver may have ended the weekly seat under the sheet: read it again, so the choice goes.
+        if (weekly && result.error.code === 'invalid_input') weeklySeat.refetch();
         // The seat or the trip moved on under the page (05 §4.4 `invalid_state`: refetch).
         if (result.error.code === 'invalid_state') onClosed();
       });

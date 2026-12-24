@@ -917,6 +917,15 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     expect(screen.queryByRole('radio', { name: 'Stop my weekly seat' })).toBeNull();
   });
 
+  it('reads the weekly seat again when the driver ended it under the open sheet', async () => {
+    mockWeekly = { status: 'ready', seat: { seriesBookingId: REQUEST, weekday: 3 } };
+    mockCancel.mockResolvedValue({ ok: false, error: { code: 'invalid_input', params: {} } });
+    await openSheet();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Stop my weekly seat' }));
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(mockWeeklyRefetch).toHaveBeenCalledTimes(1);
+  });
+
   it('cancels nothing before it knows whether the seat renews', async () => {
     mockWeekly = { status: 'loading' };
     await openSheet();
