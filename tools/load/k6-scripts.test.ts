@@ -242,6 +242,23 @@ describe('realtime.js', () => {
     for (const fn of socket.listeners[name] ?? []) fn(event);
   };
 
+  it('fails the run when too few joins succeeded, and when a join is refused, slow or closed early (review M2)', async () => {
+    const mod = await load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: '5' });
+    expect((mod['options'] as { thresholds: unknown }).thresholds).toEqual({
+      join_ms: ['p(95)<1000'],
+      join_failed: ['count==0'],
+      closed_early: ['count==0'],
+      joined: ['count>=5'],
+    });
+  });
+
+  it('refuses a token file whose members carry no token, instead of running with zero joins', async () => {
+    tokenFile = JSON.stringify([{ user: 'a' }]);
+    await expect(
+      load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: '2' }),
+    ).rejects.toThrow(/refused/);
+  });
+
   it('joins its own private user topic over ws on the local stack, with the member token', async () => {
     const socket = await start();
     expect(socket.url.startsWith('ws://127.0.0.1:54321/realtime/v1/websocket?')).toBe(true);
@@ -321,6 +338,17 @@ describe('live.js', () => {
     }),
   });
 
+  it('fails the run on a refused join, a missed position, a slow delivery or a rider short of positions', async () => {
+    const mod = await load('live', { BASE_URL: LOCAL, PROFILE: 'smoke', POS_RATE: '10' });
+    expect((mod['options'] as { thresholds: unknown }).thresholds).toEqual({
+      join_failed: ['count==0'],
+      joined_ok: ['count==3'],
+      rider_complete: ['rate==1'],
+      pos_missed: ['count==0'],
+      delivery_ms: ['p(95)<1000'],
+    });
+  });
+
   it('has the driver send positions on the session topic, and the riders send none', async () => {
     const driver = await start(1);
     fire(driver, 'open');
@@ -379,6 +407,46 @@ describe('live.js', () => {
       }),
     });
     expect(recorded('join_failed')).toEqual([1, 1]);
+  });
+});
+
+describe('signed-in.js on the local profiles judges the answer, not only the status (review M1)', () => {
+  const run = async (n: number, answer: { status: number; json: () => unknown }) => {
+    const mod = await load('signed-in', { BASE_URL: LOCAL });
+    k6.state.exec.scenario.iterationInTest = n;
+    k6.state.answers.push({ ...answer, timings: { duration: 3 } });
+    const turn = (): void => {
+      (mod['default'] as (d: unknown) => void)({ ids: { CST: 'c', CSM: 'c', CLN: 'c' } });
+    };
+    expect(turn).not.toThrow();
+    return k6.state.checks.at(-1);
+  };
+
+  it('fails the check of a search answered 200 with something that is not a list, and of one that is not JSON', async () => {
+    // iteration 0 is a search (pick 3).
+    expect(await run(0, { status: 200, json: () => null })).toEqual({
+      name: 'search_trips answers 200',
+      ok: false,
+    });
+    expect(
+      await run(0, {
+        status: 200,
+        json: () => {
+          throw new Error('not json');
+        },
+      }),
+    ).toEqual({ name: 'search_trips answers 200', ok: false });
+    expect(await run(0, { status: 200, json: () => [] })).toEqual({
+      name: 'search_trips answers 200',
+      ok: true,
+    });
+  });
+
+  it('fails the check of another read answered 200 with no JSON body', async () => {
+    // iteration 2 is not a search (pick 17: list_conversations).
+    const empty = await run(2, { status: 200, json: () => null });
+    expect(empty?.ok).toBe(false);
+    expect((await run(2, { status: 200, json: () => ({}) }))?.ok).toBe(true);
   });
 });
 

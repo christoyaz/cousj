@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import type { Session } from './live.ts';
 import {
   FLAG_ON_SQL,
+  assertFreshFile,
+  assertLocalDocker,
   LOCAL_CONTAINER,
   allocate,
   parseLiveArgs,
@@ -78,6 +80,39 @@ describe('the SQL', () => {
     expect(sql).toContain(U(901));
     expect(sql).toContain("'confirmed'");
     expect(FLAG_ON_SQL).toContain("key = 'features.live_location'");
+  });
+  it('removes exactly what it planted: the whole text, nothing wider (review M3)', () => {
+    expect(undoSql([{ trip: U(900), session: U(901) }])).toBe(
+      `delete from realtime.messages where topic in ('live:${U(901)}', 'trip:${U(900)}');\n` +
+        `delete from public.live_sessions where id in ('${U(901)}');\n` +
+        `delete from public.bookings where trip_id in ('${U(900)}');\n` +
+        `delete from public.trips where id in ('${U(900)}');\n`,
+    );
+    expect(
+      undoSql([
+        { trip: U(900), session: U(901) },
+        { trip: U(902), session: U(903) },
+      ]),
+    ).toContain(`where id in ('${U(900)}', '${U(902)}');`);
+  });
+  it('refuses to plant over an existing sessions file, which would lose the first undo (review L4)', () => {
+    expect(() => {
+      assertFreshFile('/tmp/l.json', () => true);
+    }).toThrow(/already exists/);
+    expect(() => {
+      assertFreshFile('/tmp/l.json', () => false);
+    }).not.toThrow();
+  });
+  it('refuses a Docker that is not the local daemon (review L5)', () => {
+    expect(() => {
+      assertLocalDocker({ DOCKER_HOST: 'tcp://10.0.0.5:2375' });
+    }).toThrow(/local Docker/);
+    expect(() => {
+      assertLocalDocker({ DOCKER_CONTEXT: 'remote' });
+    }).toThrow(/local Docker/);
+    expect(() => {
+      assertLocalDocker({});
+    }).not.toThrow();
   });
   it('removes what it planted by id, and sends its removal through the same container', () => {
     const sql = undoSql([{ trip: U(900), session: U(901) }]);

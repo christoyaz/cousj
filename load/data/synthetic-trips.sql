@@ -8,6 +8,9 @@
 begin;
 do $guard$
 begin
+  if coalesce(current_setting('app.env', true), '') in ('staging', 'production') then
+    raise exception 'synthetic data refused: app.env is %, this is a local-stack tool', current_setting('app.env', true);
+  end if;
   if (select count(*) from public.profiles where is_demo) <> 40 then
     raise exception 'synthetic data refused: this is not the 40-member demo database (run demo:reset --target local first)';
   end if;
