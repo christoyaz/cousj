@@ -61,7 +61,10 @@ describe('getPinRefine', () => {
   });
 
   it('asks about ten pins at most, the first ones', async () => {
-    const ids = Array.from({ length: 12 }, (_, i) => `00000000-0000-4000-8000-0000000000${10 + i}`);
+    const ids = Array.from(
+      { length: 12 },
+      (_, i) => `00000000-0000-4000-8000-0000000000${String(10 + i)}`,
+    );
     const { client, sent } = fnClient({ data: { mode: 'refined', results: [] } });
     await getPinRefine(client, TRIP, ids, signal());
     expect(sent[0]?.body).toEqual({
