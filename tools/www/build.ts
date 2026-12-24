@@ -27,22 +27,55 @@ export const PAGES = [
 /** The frames of pages whose wording is not decided: outside www/, so no deploy copies them. */
 export const FRAME_PAGES = [{ path: 'www-pending/delete-account/index.html' }] as const;
 
-const PUBLISH =
-  /private\.publish_legal_document\(\s*[^,]+,\s*'([a-z_]+)',\s*'([^']+)',\s*'([^']*)',\s*\$legal\$([\s\S]*?)\$legal\$/gu;
+// The body of a text sits between two `$legal$` tags (the published texts' own form); the rest of a migration is read with its comments removed,
+// so a call that is commented out is not a publication. A title may carry SQL's doubled apostrophe.
+const LEGAL_BODY = /\$legal\$([\s\S]*?)\$legal\$/gu;
+const CALL =
+  /publish_legal_document\(\s*[^,()]+,\s*'([a-z_]+)',\s*'([^']+)',\s*'((?:[^']|'')*)',\s*@@BODY(\d+)@@/gu;
+// Any call that names its kind as a quoted word, which is how a text is published (the admin function passes a
+// variable). A call that this reader could not parse must stop the build, not be skipped.
+const LITERAL_CALL = /publish_legal_document\(\s*[^,()]+,\s*'/gu;
 
-/** The latest published text of each kind, from the migrations in file order (a later call replaces an earlier). */
-export function publishedTexts(migrationsDir: string): Map<string, PublishedText> {
+/** The published texts of some migrations, given in order: a later call of a kind replaces an earlier one. */
+export function parsePublished(migrations: string[]): Map<string, PublishedText> {
   const latest = new Map<string, PublishedText>();
-  for (const name of readdirSync(migrationsDir)
-    .filter((file) => file.endsWith('.sql'))
-    .sort()) {
-    const sql = readFileSync(join(migrationsDir, name), 'utf8');
-    for (const match of sql.matchAll(PUBLISH)) {
-      const [, kind = '', version = '', title = '', bodyMd = ''] = match;
-      latest.set(kind, { kind, version, title, bodyMd });
+  for (const sql of migrations) {
+    const bodies: string[] = [];
+    const code = sql
+      .replace(LEGAL_BODY, (_all, body: string) => {
+        bodies.push(body);
+        return `@@BODY${String(bodies.length - 1)}@@`;
+      })
+      .replace(/\/\*[\s\S]*?\*\//gu, '')
+      .replace(/--[^\n]*/gu, '');
+    let parsed = 0;
+    for (const match of code.matchAll(CALL)) {
+      const [, kind = '', version = '', title = '', index = '0'] = match;
+      latest.set(kind, {
+        kind,
+        version,
+        title: title.replaceAll("''", "'"),
+        bodyMd: bodies[Number(index)] ?? '',
+      });
+      parsed += 1;
+    }
+    const called = [...code.matchAll(LITERAL_CALL)].length;
+    if (called !== parsed) {
+      throw new Error(
+        `${String(called)} publish_legal_document calls name their kind, but ${String(parsed)} could be read: ` +
+          'tools/www/build.ts must read this form before the pages can follow it',
+      );
     }
   }
   return latest;
+}
+
+/** The latest published text of each kind, from the migrations in file order. */
+export function publishedTexts(migrationsDir: string): Map<string, PublishedText> {
+  const names = readdirSync(migrationsDir)
+    .filter((file) => file.endsWith('.sql'))
+    .sort();
+  return parsePublished(names.map((name) => readFileSync(join(migrationsDir, name), 'utf8')));
 }
 
 type Span = { kind: 'text' | 'bold'; text: string } | { kind: 'link'; text: string; url: string };
@@ -52,8 +85,6 @@ type Block =
 
 const HEADING = /^(#{1,3})[ \t]+(\S.*)$/su;
 const BULLET = /^[-*][ \t]+(\S.*)$/su;
-const BOLD = /^\*\*(\S(?:[^*]*\S)?)\*\*/u;
-const LINK = /^\[([^[\]]*\S[^[\]]*)\]\(([^()[\]<>\s]*)\)/u;
 const PRINTABLE_ASCII = /^[!-~]+$/u;
 
 /** The parsed https address of a link, or null for anything else (08 BR-10.2). */
@@ -72,30 +103,68 @@ function httpsUrl(raw: string): string | null {
   }
 }
 
-function readSpans(line: string): Span[] {
+/** The end of a `[text](url)` that starts at `open`, or null: the app's own scan (markdown-lite linkShapeAt). */
+function linkShapeAt(source: string, open: number): { close: number; end: number } | null {
+  let close = open + 1;
+  while (close < source.length && source[close] !== ']') {
+    if (source[close] === '[') return null;
+    close += 1;
+  }
+  if (close >= source.length || source[close + 1] !== '(') return null;
+  let end = close + 2;
+  while (end < source.length && !/[()[\]<>\s]/u.test(source.charAt(end))) end += 1;
+  return source[end] === ')' ? { close, end } : null;
+}
+
+/** The spans of one block's text, as the app reads them (markdown-lite parseSpans): nothing else is read. */
+function readSpans(source: string): Span[] {
   const spans: Span[] = [];
   let text = '';
   const flush = (): void => {
     if (text !== '') spans.push({ kind: 'text', text });
     text = '';
   };
-  for (let at = 0; at < line.length;) {
-    const rest = line.slice(at);
-    const bold = line.charAt(at) === '*' ? BOLD.exec(rest) : null;
-    const link = line.charAt(at) === '[' ? LINK.exec(rest) : null;
-    const url = link === null ? null : httpsUrl(link[2] ?? '');
-    if (bold?.[1] !== undefined) {
-      flush();
-      spans.push({ kind: 'bold', text: bold[1] });
-      at += bold[0].length;
-    } else if (link?.[1] !== undefined && url !== null) {
-      flush();
-      spans.push({ kind: 'link', text: link[1], url });
-      at += link[0].length;
-    } else {
-      text += line.charAt(at);
-      at += 1;
+  let at = 0;
+  while (at < source.length) {
+    const char = source.charAt(at);
+    if (char === '*' && source[at + 1] === '*') {
+      const close = source.indexOf('**', at + 2);
+      const inner = close === -1 ? '' : source.slice(at + 2, close);
+      if (inner !== '' && inner.trim() === inner) {
+        flush();
+        spans.push({ kind: 'bold', text: inner });
+        at = close + 2;
+      } else {
+        text += '**';
+        at += 2;
+      }
+      continue;
     }
+    if (char === '!' && source[at + 1] === '[') {
+      const image = linkShapeAt(source, at + 1);
+      if (image !== null) {
+        text += source.slice(at, image.end + 1);
+        at = image.end + 1;
+        continue;
+      }
+    }
+    if (char === '[') {
+      const shape = linkShapeAt(source, at);
+      if (shape !== null) {
+        const label = source.slice(at + 1, shape.close);
+        const url = httpsUrl(source.slice(shape.close + 2, shape.end));
+        if (url !== null && label.trim() !== '') {
+          flush();
+          spans.push({ kind: 'link', text: label, url });
+        } else {
+          text += source.slice(at, shape.end + 1);
+        }
+        at = shape.end + 1;
+        continue;
+      }
+    }
+    text += char;
+    at += 1;
   }
   flush();
   return spans;
@@ -150,6 +219,10 @@ function spanHtml(span: Span): string {
 
 function blocksHtml(blocks: Block[]): string {
   const out: string[] = [];
+  // The page's own title is the h1, and the text's shallowest heading is the next level down, so no level is skipped.
+  const shallowest = Math.min(
+    ...blocks.flatMap((block) => (block.kind === 'heading' ? [block.level] : [])),
+  );
   let bullets: string[] = [];
   const flush = (): void => {
     if (bullets.length === 0) return;
@@ -163,12 +236,10 @@ function blocksHtml(blocks: Block[]): string {
       continue;
     }
     flush();
-    // The page's own title is the h1, so a text's level-1 heading is an h2, and so on.
-    out.push(
-      block.kind === 'heading'
-        ? `<h${String(block.level + 1)}>${inner}</h${String(block.level + 1)}>`
-        : `<p>${inner}</p>`,
-    );
+    if (block.kind === 'heading') {
+      const level = String(block.level - shallowest + 2);
+      out.push(`<h${level}>${inner}</h${level}>`);
+    } else out.push(`<p>${inner}</p>`);
   }
   flush();
   return out.join('\n');
@@ -180,7 +251,7 @@ function shell(title: string, main: string): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(title)} · CoUSJ</title>
+<title>${escapeHtml(title)}</title>
 <link rel="stylesheet" href="/site.css">
 </head>
 <body>
@@ -195,7 +266,7 @@ ${main}
 /** A published text as a page: its title, then its body, word for word. */
 export function renderPage(text: { title: string; bodyMd: string }): string {
   return shell(
-    text.title,
+    `${text.title} · CoUSJ`,
     `<h1>${escapeHtml(text.title)}</h1>\n${blocksHtml(readBlocks(text.bodyMd))}`,
   );
 }
@@ -203,7 +274,7 @@ export function renderPage(text: { title: string; bodyMd: string }): string {
 /** The frame of the account-deletion page: no wording of its own until the student decides it. */
 export function renderFrame(): string {
   return shell(
-    'Delete your account',
+    'Delete your account · CoUSJ',
     '<h1>Delete your account</h1>\n<p>The text of this page is not published yet.</p>',
   );
 }
