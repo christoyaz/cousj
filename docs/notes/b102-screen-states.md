@@ -12,8 +12,8 @@ carries no migration of its own.
 ### Fixed
 
 - B102: a failed re-read keeps the shown chats under "Couldn't refresh."; offline, Requests shows the offline strip
-  alone; My trips also reads again on a notification or a topic join; a refused Withdraw says why; a request shows a
-  skeleton while it loads.
+  alone; My trips also reads again on a notification or a topic join; a refused Withdraw says why, in place of any earlier
+  notice; a request shows a skeleton while it loads.
 
 ## AI-USAGE
 

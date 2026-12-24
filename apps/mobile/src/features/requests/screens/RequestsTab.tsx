@@ -65,6 +65,7 @@ export function RequestsTab() {
             // A press while a withdraw runs sends nothing, so the busy mark stays on the card that is running.
             if (submitting) return;
             setWithdrawing(id);
+            setNotice(null);
             setRefusal(null);
             // Whatever the answer (taken back, already expired or gone), the boxes are read again for the truth.
             void withdraw(id).then((answer) => {
