@@ -19,7 +19,7 @@
 --    locks the series and then the reports, so a sanction that took the seats' series only inside suspend_effects, after those rows,
 --    could meet them in the opposite order (found in review).
 -- The three functions are the newest earlier text (suspend_effects 20261224111000, admin_apply_sanction 20261225328000, the trigger
--- function 20261225303000, all checked 25 Dec: no later migration re-creates them) with the changes marked B37. Whoever lands after another migration re-creating one of them
+-- function 20261225303000, all checked 24 Dec: no later migration re-creates them) with the changes marked B37. Whoever lands after another migration re-creating one of them
 -- rebuilds from the first one's text.
 
 create or replace function private.suspend_effects(p_uid uuid, p_until timestamptz, p_now timestamptz) returns void
@@ -298,7 +298,7 @@ begin
   if new.status = 'paused' then
     update public.series_bookings as sb set status = 'paused' where sb.series_id = new.id and sb.status = 'active';
   elsif new.status = 'active' and old.status = 'paused' then
-    -- Only seats whose two members are active and not blocked come back (a suspended driver's series resumes, its seats wait).
+    -- Only seats whose driver is active, whose passenger is active or suspended (B37 part 8h), and who are not blocked come back (a suspended driver's series resumes, its seats wait).
     update public.series_bookings as sb set status = 'active'
     where sb.series_id = new.id and sb.status = 'paused' and sb.passenger_id is not null
       -- B37 part 8h: a suspended passenger's seat comes back too (the renewal makes nothing for them; a paused seat on an active series
