@@ -38,7 +38,7 @@ checks those of the npm workspaces in every pull request).
 
 ## Exceptions
 
-Every entry of `security/licence-exceptions.yaml`.
+Every entry of `security/licence-exceptions.yaml`, as recorded there; an entry may match nothing that is installed.
 
 | Item | Licence | Why | Where it runs | Review date |
 | --- | --- | --- | --- | --- |

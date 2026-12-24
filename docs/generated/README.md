@@ -30,7 +30,7 @@ CI regenerates every file (the licence report excepted, below) and fails on any 
 
 Note as built: `tools/docs/rpc.ts` writes `rpc-catalogue.md` from `security/rpc-matrix.yaml` alone (no database, so no arguments or function comments), and `tools/docs/inventory.ts` writes `data-inventory.md`.
 
-The licence report (`licences.md`) is a dated snapshot, written by hand with `node tools/docs/licences.ts` after `pnpm install`. `pnpm docs:gen` and the drift check leave it out, or every dependency PR would have to regenerate it. It lists the production npm packages only: not `images.lock`'s container images (listed in TD 15), Deno imports, native libraries or development dependencies.
+The licence report (`licences.md`) is a dated snapshot, written by hand with `node tools/docs/licences.ts` after `pnpm install`. `pnpm docs:gen` and the drift check leave it out, or every dependency PR would have to regenerate it. It lists the production npm packages only: not the container images of `images.lock` (TD 15 lists the stack's), Deno imports, native libraries or development dependencies.
 
 The ERD needs the local database, so `pnpm docs:gen` and `docs:check` (which run without one) leave it out: `node tools/docs/erd.ts` writes it after `pnpm db:reset`, and the `db` job and `pnpm verify` run it with `--check` (B11c). The generated database types (`pnpm db:types`) are not documentation and live in `packages/api-client/src/database.types.ts`.
 

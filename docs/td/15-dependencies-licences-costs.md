@@ -37,7 +37,7 @@ Direct dependencies; licences as printed by `pnpm licenses list` on 23 Dec 2026.
 
 ## The licence check
 
-[`tools/checks/licences.ts`](../../tools/checks/licences.ts) runs in every pull request. It accepts OSI-approved licences and ODbL-1.0, CC-BY-4.0, CC0-1.0 and OFL-1.1; it refuses GPL, AGPL and LGPL in the app or console bundles. On 23 Dec 2026 it reported `OK (865 packages, 604 shipped in the app or the console)`. That shipped count left out what the apps ship through workspace packages; since 24 Dec 2026 it is counted, and the check reported `OK (864 packages, 612 shipped in the app or the console)`.
+[`tools/checks/licences.ts`](../../tools/checks/licences.ts) runs in every pull request. It accepts OSI-approved licences and ODbL-1.0, CC-BY-4.0, CC0-1.0 and OFL-1.1; it refuses GPL, AGPL and LGPL in the app or console bundles. On 23 Dec 2026 it reported `OK (865 packages, 604 shipped in the app or the console)`. That shipped count left out what the apps ship through workspace packages; since 24 Dec 2026 it is counted (the report below lists what ships).
 
 It checks npm packages only, not container images, and it does not check that each external host has a register row.
 
