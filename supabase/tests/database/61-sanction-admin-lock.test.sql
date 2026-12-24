@@ -35,8 +35,8 @@ end;
 $$;
 create function pg_temp.apply(p_code text, p_user text, p_action text, p_reason text default 'Repeated rude messages.')
 returns jsonb language sql as $$
-  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L)',
-    pg_temp.uid(p_user), p_action, p_reason)) $$;
+  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L, p_reason_code => %L)',
+    pg_temp.uid(p_user), p_action, p_reason, case when p_action <> 'warn' then 'other' end)) $$;
 -- The rows of public.user_roles this transaction holds a FOR UPDATE lock on, as 'admin' rows and as other rows.
 create function pg_temp.locked(p_admin boolean) returns bigint language sql as $$
   select count(*) from extensions.pgrowlocks('public.user_roles') as l

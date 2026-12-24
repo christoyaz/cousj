@@ -203,6 +203,7 @@ export type {
   TripStatus,
   TripStop,
 } from '@cousj/schemas';
+export { getContestWindow } from './src/contest-window.ts';
 export {
   getTrip,
   listCampuses,
@@ -590,9 +591,10 @@ export type {
   SanctionLifted,
   SanctionMember,
   SanctionPreview,
+  SanctionReasonCode,
   SanctionSearch,
 } from '@cousj/schemas';
-export { SANCTION_ACTIONS } from '@cousj/schemas';
+export { SANCTION_ACTIONS, SANCTION_REASON_CODES } from '@cousj/schemas';
 export {
   adminApplySanction,
   adminGetMember,
