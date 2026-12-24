@@ -379,6 +379,20 @@ describe('a run', () => {
     expect(w.written.get('2026-12-23/20-pentest.txt')).toContain(REGISTER);
   });
 
+  it('takes a proof outside tools/pentest that exists, and refuses one that does not', async () => {
+    const register = `${REGISTER}PT-RT-01: tools/realtime/user-topic.int.test.ts\n`;
+    const files = ['tools/pentest', 'security/pt-coverage.yaml'];
+    const there = world({ register, files: [...files, 'tools/realtime/user-topic.int.test.ts'] });
+    expect(await go(there)).toBe(0);
+    expect(there.executed(byName('pentest'))).toBe(true);
+    const gone = world({ register, files });
+    expect(await go(gone)).toBe(1);
+    expect(gone.executed(byName('pentest'))).toBe(false);
+    expect(gone.written.get('2026-12-23/20-pentest.txt')).toContain(
+      'names files that do not exist: tools/realtime/user-topic.int.test.ts',
+    );
+  });
+
   it('never passes the attack tests silently: missing, empty or partly skipped', async () => {
     for (const files of [['security/pt-coverage.yaml'], ['tools/pentest']]) {
       const w = world({ files });

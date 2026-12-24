@@ -411,7 +411,13 @@ export async function run(deps: Deps, list: Step[]): Promise<number> {
     if (files.length === 0) return `There is no attack test in ${ATTACK_TESTS}.`;
     const named = register().match(/[\w./-]+\.int\.test\.ts/g) ?? [];
     if (named.length === 0) return `${ATTACK_REGISTER} names no test file.`;
-    const missing = named.filter((name) => !files.some((file) => file.endsWith(name)));
+    // A proof under the folder must be one of the files run; one elsewhere (the Realtime and sign-in suites) must
+    // exist, and `pnpm int:test` and `pnpm idp:test` run it.
+    const missing = named.filter((name) =>
+      name.startsWith(`${ATTACK_TESTS}/`)
+        ? !files.some((file) => file.endsWith(name))
+        : !deps.exists(name),
+    );
     if (missing.length === 0) return undefined;
     return `${ATTACK_REGISTER} names files that do not exist: ${missing.join(', ')}`;
   };
