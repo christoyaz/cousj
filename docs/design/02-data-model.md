@@ -861,6 +861,8 @@ create policy trips_select on public.trips for select to authenticated using (
 - **Retention:** `home_pin` and `route_line` nulled 30 days after the trip ends (labels and distances kept for statistics); after 12 months `driver_id` is set null (pseudonymised) and the row stays for Impact USJ.
 - **Inventory:** the offer, matching, history, Impact USJ · **L** (home-side pin, route) + **M** (the driver) · the car and its requesters; strangers through the capped search · membership.
 
+*As built Wed 23 Dec 2026 (B29 part 3; decisions log):* `private.series_trip_times(trip_id, local_departure, local_latest_arrival)` holds each series occurrence's Beirut wall time (`timestamp`, no zone), written by triggers on `trips` when the occurrence is made and when an edit changes a time, deleted with the trip; server only (RLS on, no policy, no grant). `dst-reanchor` reads it (03 §1.5).
+
 #### 6.3.4 `trip_stops` (public, Core)
 **Purpose:** the ordered waypoints (APP-CONCEPT §2 "Stops"): `to_campus` = `origin` (driver's pin) → `pickup` × n → `destination` (campus); `from_campus` = `origin` (campus) → `dropoff` × n → `destination` (driver's pin). At most `seats_total` passenger stops (section 03 §3.7).
 
