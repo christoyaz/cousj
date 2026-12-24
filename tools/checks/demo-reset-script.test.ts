@@ -1062,8 +1062,15 @@ describe('demo-reset.sh allow-key', () => {
   it('replaces the earlier reset key, so that only one is ever allowed', () => {
     const k = keyHost();
     expect(k.allow(`${RESET_KEY}\n`).status).toBe(0);
-    // Also a line that was edited by hand and indented: sshd would still take it.
-    writeFileSync(k.authorized, DEPLOY_LINE + `  \t${k.line(RESET_KEY)}`);
+    // Also lines that were edited by hand: sshd would still take each of these, and they would outlive the new key.
+    const reset = `sudo -n ${k.h.root}/bin/demo-reset.sh reset`;
+    const edited = [
+      `  \t${k.line(RESET_KEY).trimEnd()}`,
+      `command="${reset}" ${key('A')}`,
+      `restrict,command="${reset}" ${key('B')}`,
+      `Command="${reset}",restrict ${key('C')}`,
+    ];
+    writeFileSync(k.authorized, `${DEPLOY_LINE}${edited.join('\n')}\n`);
     expect(k.allow(`${key('S')}\n`).status).toBe(0);
     expect(k.keys()).toBe(DEPLOY_LINE + k.line(key('S')));
   });
