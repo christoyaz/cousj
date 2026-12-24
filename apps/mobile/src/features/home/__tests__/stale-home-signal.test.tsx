@@ -13,11 +13,19 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
+  useIsFocused: () => true,
   useFocusEffect: (effect: () => void | (() => void)) => {
     jest.requireActual<typeof import('react')>('react').useEffect(() => {
       const cleanup = effect();
-      if (typeof cleanup === 'function') mockBlur = cleanup;
-      return cleanup;
+      if (typeof cleanup !== 'function') return undefined;
+      mockCleanups.add(cleanup);
+      mockBlur = () => {
+        for (const each of [...mockCleanups]) each();
+      };
+      return () => {
+        mockCleanups.delete(cleanup);
+        cleanup();
+      };
     }, [effect]);
   },
 }));
@@ -35,7 +43,8 @@ jest.mock('../home-focus', () => ({
 }));
 jest.mock('../../../map', () => ({ CampusesMap: () => null }));
 
-// The focus effect's cleanup, which expo-router runs when another tab comes on top.
+// The focus effects' cleanups, all of which expo-router runs when another tab comes on top.
+const mockCleanups = new Set<() => void>();
 let mockBlur: (() => void) | null = null;
 const mockCalls: string[] = [];
 let mockHome: unknown;

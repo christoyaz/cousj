@@ -8,5 +8,6 @@
 }
 
 :8088 {
-	import sites/console.caddy {$API_ORIGIN}
+	# No tiles host here: the API origin stands in, and the map preview says it is not available.
+	import sites/console.caddy {$API_ORIGIN} {$API_ORIGIN}
 }

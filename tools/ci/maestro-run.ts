@@ -11,6 +11,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
   existsSync,
+  cpSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -55,6 +56,20 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   const written = day.replace(/^(\w+),? /, '$1,? ');
   return { PERSONA_USERNAME: 'rana.nassar', SEARCH_DAY: skipped ? written : 'Tomorrow' };
 }
+
+/**
+ * The reset before each flow. The flows start today's trip and arrive within minutes of the reset, so it leaves 220 s
+ * after it here; the demo's own reset leaves it later (tools/seed, demo.json).
+ */
+export const RESET_ARGS = [
+  'tools/dev/lan-env.ts',
+  process.execPath,
+  'tools/seed/demo-reset.ts',
+  '--target',
+  'local',
+  '--today-in',
+  '220',
+];
 
 /** The local stack's database pointed at the test map (test-map.ts); a reset empties the URLs again. */
 export const MAP_SETTING_ARGS = [
@@ -227,6 +242,14 @@ export function partFlows(flows: readonly Flow[], part: Part): Flow[] {
     .filter((_, i) => i % part.of === part.number - 1);
 }
 
+/** Where a passing flow's video is kept for the demo, one folder per scene it is tagged with (B111). */
+export function sceneVideos(flow: Flow, attempt: string): string[] {
+  return flow.tags.flatMap((tag) => {
+    const scene = /^scene:(DS-[A-Za-z0-9-]+)$/.exec(tag)?.[1];
+    return scene === undefined ? [] : [`scenes/${scene}/${attempt}`];
+  });
+}
+
 export function runSuite(input: {
   flows: readonly Flow[];
   suite: string;
@@ -316,11 +339,8 @@ async function main(): Promise<void> {
     // Through lan-env, as dev:up starts the stack: the reset restarts services that read the issuer.
     if (
       options.reset &&
-      spawnSync(
-        process.execPath,
-        ['tools/dev/lan-env.ts', process.execPath, 'tools/seed/demo-reset.ts', '--target', 'local'],
-        { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 },
-      ).status !== 0
+      spawnSync(process.execPath, RESET_ARGS, { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 })
+        .status !== 0
     ) {
       console.error(`maestro-run: the demo reset before ${name} failed`);
       return false;
@@ -380,8 +400,19 @@ async function main(): Promise<void> {
         'shell',
         `touch ${remote}/stop; pkill -INT screenrecord; while pgrep screenrecord >/dev/null; do sleep 1; done`,
       ]);
-      if (!adb(['pull', remote, join(out, 'video', name)]))
-        console.error(`maestro-run: no video of ${name}`);
+      const video = join(out, 'video', name);
+      if (!adb(['pull', remote, video])) console.error(`maestro-run: no video of ${name}`);
+      else if (result.status === 0 && readdirSync(video).some((f) => f.endsWith('.mp4')))
+        for (const kept of sceneVideos(
+          flows.find((f) => f.file === file) ?? { file, tags: [] },
+          name,
+        ))
+          try {
+            cpSync(video, join(out, kept), { recursive: true });
+          } catch (error) {
+            // A clip is a spare: a full disk must not stop the flows still to run.
+            console.error(`maestro-run: the scene video of ${name} was not kept: ${String(error)}`);
+          }
     }
     if (result.status !== CRASHED) return result.status === 0;
     crashes.push(`CRASHED the app in ${file} (crash/${name}.txt)`);

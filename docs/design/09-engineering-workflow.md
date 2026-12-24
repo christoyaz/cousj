@@ -1226,7 +1226,7 @@ Staging is the same self-hosted stack as production (01 AR-1): it never pauses, 
 ### 6.2 Promotion rules
 
 1. **Code:** PR → `main`, merged by the student. Nothing reaches `main` any other way. *Amended since 9 Dec 2026: Claude merges per `CLAUDE.md` step 10; since Tue 15 Dec 2026 per its "Landing a pull request".*
-2. **Migrations** are forward-only and expand-then-contract (01 §5.4.5); a merged migration file never changes (`migrations-immutable.ts`), and versions are unique and only grow (`migrations-order.ts`: a new file's version must be after the newest on the base branch). Path: local (`db:reset`) → CI (`db`, `compose-smoke`) → staging (`deploy-staging`, approved) → production (STI, following the DG). A failure stops the chain at that environment.
+2. **Migrations** are forward-only and expand-then-contract (01 §5.4.5); a merged migration file never changes (`migrations-immutable.ts`), and versions are unique and only grow (`migrations-order.ts`: a new file's version must be after the newest on the base branch); a migration that re-creates or comments on an existing function names the version it copied (`-- replaces:`, checked by the same script; `supabase/migrations/README.md`). Path: local (`db:reset`) → CI (`db`, `compose-smoke`) → staging (`deploy-staging`, approved) → production (STI, following the DG). A failure stops the chain at that environment.
 3. **Rollback** is a new forward migration, or the pre-deploy dump that `deploy.sh` takes (01 §13.3). Staging data are fictitious; only the student resets staging.
 4. **Edge Functions and the console** deploy in the same `deploy-staging` run, after the migrations.
 5. **Mobile builds are not deployed:** `e2e` builds are CI artifacts; `staging` APKs are built at release tags (§7) and installed on the phone by the student; iOS simulator builds come from the lane; TestFlight only after AT-2. **No over-the-air updates** in any profile (05 §18.1; EAS Update code signing is a paid feature [V, research 05 §9.1]).
@@ -2008,7 +2008,7 @@ The core is the brief plus the matching concept (APP-CONCEPT §5 Phase 2). Each 
 **Phase** 2 · **Depends on** B33 · **Refs** 03 §3.20, §6; 05 (Android channels)
 - **Goal:** every trip event notifies with a generic lock-screen text, and reminders fire at T−60 and T−15.
 - **Contents:** `trip-tick`, with, only if Azure hosts staging, `job_catch_up_daily` (03 §6 missed daily runs, for option (b)'s night-off staging host; verifier fix, 28 Sep 2026; hosting order of 28 Sep: built here only when staging is on (b) at B34, else as a sub-step before any later move to (b)); the Core rows of 03 §3.20's catalogue; quiet hours; the Android channels.
-- **Done when:** (1) the reminder times pass with `p_now`; (2) every catalogue event has a template and a generic lock-screen key (unit test); (3) a lock-screen screenshot shows no name, place or time detail; (4) only if Azure (with `job_catch_up_daily`), T-JOB-3 passes.
+- **Done when:** (1) the reminder times pass with `p_now`; (2) every catalogue event has a template and a generic lock-screen key (unit test); (3) a lock-screen screenshot shows no name and no place, only the trip's day and time and, for a message, whose side it is (the student, 24 Dec 2026); (4) only if Azure (with `job_catch_up_daily`), T-JOB-3 passes.
 
 #### B35 · One-to-one chat
 **Phase** 2 · **Depends on** B34 · **Refs** 03 §3.15; 02 (`conversations`, `messages`); 05 MOB-11; 08 §9.3–§9.4 · security-critical

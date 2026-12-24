@@ -60,6 +60,8 @@ const FIRST_PEEK = 56;
 export interface SnapInput {
   /** The window's height, less the ribbon's head. */
   screen: number;
+  /** The ribbon's head, which the half still counts: its top is at the screen's middle, not the page's. */
+  head?: number;
   /** The status bar's height (the safe area's top inset). */
   insetTop: number;
   /** The ActionBar's height, its bottom inset included. */
@@ -79,11 +81,12 @@ export function sheetSnapPoints({
   insetTop,
   bar,
   peek,
+  head = 0,
 }: SnapInput): [number, number, number] {
   const peekHeight = Math.round(HANDLE_ROW + peek + bar);
   const full = Math.min(Math.max(Math.round(screen - insetTop - 96), peekHeight + 2), screen);
   const small = Math.min(peekHeight, full - 2);
-  const half = Math.min(Math.max(Math.round(screen / 2), small + 1), full - 1);
+  const half = Math.min(Math.max(Math.round((screen + head) / 2), small + 1), full - 1);
   return [small, half, full];
 }
 
@@ -123,7 +126,8 @@ export function AppBottomSheet({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { height: window } = useWindowDimensions();
-  const screen = window - useTopOffset(); // the ribbon's head is above the sheet's page
+  const head = useTopOffset();
+  const screen = window - head; // the ribbon's head is above the sheet's page
   const insets = useSafeAreaInsets();
   const sheet = useRef<BottomSheet>(null);
   const [index, setIndex] = useState<SheetIndex>(initialIndex);
@@ -133,6 +137,7 @@ export function AppBottomSheet({
   const [peekHeight, setPeekHeight] = useState(FIRST_PEEK);
   const snapPoints = sheetSnapPoints({
     screen,
+    head,
     insetTop: insets.top,
     bar: barHeight,
     peek: peekHeight,

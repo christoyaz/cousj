@@ -7,6 +7,9 @@ import { driverDay } from '../trip-day-driver';
 import { TripDayScreen } from '../screens/TripDayScreen';
 import type { TripDayActions } from '../useTripDayActions';
 
+// The screen asks for the contest window with the day (useContestWindow's own tests cover the read).
+jest.mock('../useContestWindow', () => ({ useContestWindow: () => 1440 }));
+
 const T = (hhmm: string) => `2026-12-18T${hhmm}:00+02:00`;
 const at = (hhmm: string) => new Date(T(hhmm));
 const stop = (seq: number, kind: TripStop['kind'], label: string, eta: string): TripStop => ({

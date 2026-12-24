@@ -193,8 +193,8 @@ describe('the trips (02 §14.4, demo script §8)', () => {
     expect(trip('T2').campus).toBe('CSM');
     expect(trip('T2').occurrenceDate).toBe('2026-12-04');
     const today = trip('TODAY');
-    expect(Date.parse(today.departureAt) - WED.getTime()).toBe(220_000);
-    expect(today.latestArrivalAt && minutes(today.departureAt, today.latestArrivalAt)).toBe(40);
+    expect(Date.parse(today.departureAt) - WED.getTime()).toBe(480_000);
+    expect(today.latestArrivalAt && minutes(today.departureAt, today.latestArrivalAt)).toBe(50);
     expect([today.campus, today.start.label, today.seats]).toEqual(['CST', 'Kaslik exit', 3]);
   });
 
@@ -383,8 +383,15 @@ describe('the common spots (05 M17; design 02 §6.2.2, §14.1: public places, ne
     const demo = JSON.parse(read('supabase/seed/demo.json')) as {
       points: Record<string, unknown>;
     };
-    expect(places.map((p) => p.name).sort()).toEqual(Object.keys(demo.points).sort());
-    for (const place of places) {
+    // The reference places beyond the demo layer carry their own points (supabase/seed/demo-places.json).
+    const reference = new Set(
+      (
+        JSON.parse(read('supabase/seed/demo-places.json')) as { places: { name: string }[] }
+      ).places.map((p) => p.name),
+    );
+    const layer = places.filter((p) => !reference.has(p.name));
+    expect(layer.map((p) => p.name).sort()).toEqual(Object.keys(demo.points).sort());
+    for (const place of layer) {
       expect(place.point, place.name).toEqual(pointNamed(place.name));
     }
     expect(new Set(places.map((p) => p.name)).size).toBe(places.length);
@@ -574,5 +581,34 @@ describe('the seed on staging (the realm of the host, no transaction of its own)
     expect(bare.startsWith('-- The CoUSJ demo seed')).toBe(true);
     expect(bare).not.toMatch(/^(begin|commit);$/m);
     expect(bare).toBe(demoSql(WED, STAGING));
+  });
+});
+
+describe("today's trip and the live demo (DS-07; the reset runs 10 to 15 minutes before the demo)", () => {
+  const now = new Date('2026-12-29T09:00:00Z');
+  const todayOf = (options?: { todayInS: number }) => {
+    const trip = demoPlan(now, undefined, options).trips.find((t) => t.key === 'TODAY');
+    if (trip === undefined) throw new Error('no TODAY trip');
+    return { ...trip, departsAfterS: (Date.parse(trip.departureAt) - now.getTime()) / 1000 };
+  };
+
+  it('has left by any demo start, so an arrival is never refused', () => {
+    expect(todayOf().departsAfterS).toBeLessThanOrEqual(10 * 60);
+  });
+
+  it('still warns of an early arrival when a demo started 15 minutes after the reset arrives (at 3:55 in)', () => {
+    const { departsAfterS, durationS } = todayOf();
+    // 03 §3.9 and the settings' defaults: max(300 s, half the leg).
+    expect(departsAfterS + Math.max(300, 0.5 * durationS)).toBeGreaterThan(15 * 60 + 235);
+  });
+
+  it('keeps its promise when started then on the slowest estimate, 37 min (demo script §8.1 (3))', () => {
+    const { departureAt, latestArrivalAt } = todayOf();
+    const startedS = now.getTime() / 1000 + 15 * 60 + 185;
+    expect(Date.parse(latestArrivalAt ?? departureAt) / 1000).toBeGreaterThan(startedS + 37 * 60);
+  });
+
+  it('takes another departure for the phone flows, which run right after the reset', () => {
+    expect(todayOf({ todayInS: 220 }).departsAfterS).toBe(220);
   });
 });

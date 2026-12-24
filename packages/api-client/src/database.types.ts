@@ -227,6 +227,7 @@ export type Database = {
           pickup_stop_id: string | null;
           ride_request_id: string | null;
           rules_snapshot: NonNullable<Json>;
+          series_booking_id: string | null;
           status: Database['public']['Enums']['booking_status'];
           status_before_dispute: Database['public']['Enums']['booking_status'] | null;
           trip_id: string;
@@ -264,6 +265,7 @@ export type Database = {
           pickup_stop_id?: string | null;
           ride_request_id?: string | null;
           rules_snapshot?: NonNullable<Json>;
+          series_booking_id?: string | null;
           status?: Database['public']['Enums']['booking_status'];
           status_before_dispute?: Database['public']['Enums']['booking_status'] | null;
           trip_id: string;
@@ -300,6 +302,7 @@ export type Database = {
           pickup_stop_id?: string | null;
           ride_request_id?: string | null;
           rules_snapshot?: NonNullable<Json>;
+          series_booking_id?: string | null;
           status?: Database['public']['Enums']['booking_status'];
           status_before_dispute?: Database['public']['Enums']['booking_status'] | null;
           trip_id?: string;
@@ -334,6 +337,13 @@ export type Database = {
             columns: ['ride_request_id'];
             isOneToOne: true;
             referencedRelation: 'ride_requests';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'bookings_series_booking_id_fkey';
+            columns: ['series_booking_id'];
+            isOneToOne: false;
+            referencedRelation: 'series_bookings';
             referencedColumns: ['id'];
           },
           {
@@ -913,6 +923,7 @@ export type Database = {
           lifts_action_id: string | null;
           moderator_id: string;
           reason: string;
+          reason_code: string | null;
           report_ids: string[];
           starts_at: string;
           suspend_days: number | null;
@@ -932,6 +943,7 @@ export type Database = {
           lifts_action_id?: string | null;
           moderator_id: string;
           reason: string;
+          reason_code?: string | null;
           report_ids?: string[];
           starts_at?: string;
           suspend_days?: number | null;
@@ -950,6 +962,7 @@ export type Database = {
           lifts_action_id?: string | null;
           moderator_id?: string;
           reason?: string;
+          reason_code?: string | null;
           report_ids?: string[];
           starts_at?: string;
           suspend_days?: number | null;
@@ -1600,6 +1613,90 @@ export type Database = {
           },
         ];
       };
+      series_bookings: {
+        Row: {
+          consecutive_unfunded: number;
+          created_at: string;
+          created_from_request_id: string | null;
+          driver_id: string | null;
+          ended_at: string | null;
+          ended_reason: string | null;
+          id: string;
+          passenger_id: string | null;
+          pickup_label: string;
+          pickup_offset_s: number;
+          pickup_point: unknown;
+          series_id: string;
+          status: Database['public']['Enums']['series_booking_status'];
+          updated_at: string;
+          weekday: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          consecutive_unfunded?: number;
+          created_at?: string;
+          created_from_request_id?: string | null;
+          driver_id?: string | null;
+          ended_at?: string | null;
+          ended_reason?: string | null;
+          id?: string;
+          passenger_id?: string | null;
+          pickup_label: string;
+          pickup_offset_s: number;
+          pickup_point?: unknown;
+          series_id: string;
+          status?: Database['public']['Enums']['series_booking_status'];
+          updated_at?: string;
+          weekday: number;
+        };
+        Update: {
+          consecutive_unfunded?: number;
+          created_at?: string;
+          created_from_request_id?: string | null;
+          driver_id?: string | null;
+          ended_at?: string | null;
+          ended_reason?: string | null;
+          id?: string;
+          passenger_id?: string | null;
+          pickup_label?: string;
+          pickup_offset_s?: number;
+          pickup_point?: unknown;
+          series_id?: string;
+          status?: Database['public']['Enums']['series_booking_status'];
+          updated_at?: string;
+          weekday?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'series_bookings_created_from_request_id_fkey';
+            columns: ['created_from_request_id'];
+            isOneToOne: false;
+            referencedRelation: 'ride_requests';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'series_bookings_driver_id_fkey';
+            columns: ['driver_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'series_bookings_passenger_id_fkey';
+            columns: ['passenger_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'series_bookings_series_id_fkey';
+            columns: ['series_id'];
+            isOneToOne: false;
+            referencedRelation: 'trip_series';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       trip_changes: {
         Row: {
           actor: Database['public']['Enums']['actor_kind'];
@@ -2087,6 +2184,7 @@ export type Database = {
           p_action: string;
           p_client_request_id?: string;
           p_reason: string;
+          p_reason_code?: string;
           p_report_ids?: string[];
           p_user_id: string;
           p_user_message?: string;
@@ -2305,6 +2403,7 @@ export type Database = {
         Args: { p_client_request_id?: string; p_request_id: string };
         Returns: Json;
       };
+      end_series_booking: { Args: { p_series_booking_id: string }; Returns: Json };
       end_trip_series: {
         Args: {
           p_ack_late?: boolean;
@@ -2337,6 +2436,8 @@ export type Database = {
       get_pickup_code: { Args: { p_booking_id: string }; Returns: Json };
       get_public_config: { Args: Record<PropertyKey, never>; Returns: Json };
       get_ride_request: { Args: { p_request_id: string }; Returns: Json };
+      get_search_time_window: { Args: Record<PropertyKey, never>; Returns: number };
+      get_series_booking: { Args: { p_series_booking_id: string }; Returns: Json };
       get_trip: { Args: { p_trip_id: string }; Returns: Json };
       get_trip_wrap_up: { Args: { p_trip_id: string }; Returns: Json };
       get_unread_counts: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -2617,6 +2718,7 @@ export type Database = {
       ride_request_status:
         'pending' | 'accepted' | 'declined' | 'withdrawn' | 'expired' | 'cancelled';
       route_status: 'ready' | 'estimated' | 'stale';
+      series_booking_status: 'active' | 'paused' | 'ended';
       series_exception_kind: 'skip' | 'holiday_skip' | 'holiday_override' | 'conflict_skip';
       series_status: 'active' | 'paused' | 'ended';
       setting_visibility: 'public' | 'member' | 'staff';
@@ -2853,6 +2955,7 @@ export const Constants = {
       ride_request_kind: ['request', 'invite'],
       ride_request_status: ['pending', 'accepted', 'declined', 'withdrawn', 'expired', 'cancelled'],
       route_status: ['ready', 'estimated', 'stale'],
+      series_booking_status: ['active', 'paused', 'ended'],
       series_exception_kind: ['skip', 'holiday_skip', 'holiday_override', 'conflict_skip'],
       series_status: ['active', 'paused', 'ended'],
       setting_visibility: ['public', 'member', 'staff'],
