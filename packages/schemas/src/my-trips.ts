@@ -309,7 +309,8 @@ const change = z.object({
   edit_seq: z.number().int().min(2),
   created_at: instant,
   acknowledged: z.boolean(),
-  fields: z.array(z.object({ name: text }).loose()).min(1),
+  // Empty when every field ended where it began (the server merges the changes since the seat was kept).
+  fields: z.array(z.object({ name: text }).loose()),
   new_pickup_eta_at: instant.nullable(),
 });
 
