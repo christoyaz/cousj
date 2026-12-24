@@ -63,3 +63,7 @@ appId: app.cousj.dev
 - extendedWaitUntil:
     visible: 'Navigate'
     timeout: 60000
+# Navigate also shows on a trip only the clock started: Start trip gone is the driver's tap taken.
+- extendedWaitUntil:
+    notVisible: 'Start trip'
+    timeout: 30000

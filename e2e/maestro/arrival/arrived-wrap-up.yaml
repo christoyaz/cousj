@@ -17,6 +17,8 @@ tags:
   - arrival
   - core
   - scene:DS-07
+  # Its own tag, to run this flow alone (android-e2e, suite arr-01).
+  - arr-01
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
@@ -76,6 +78,14 @@ tags:
                   visible: 'Allow'
                 commands:
                   - tapOn: 'Allow'
+            # The server took the tap: the day has its started bar, with no dialog over it and Start trip gone. A tap
+            # that did not go through fails here, not after the wait for Arrived.
+            - extendedWaitUntil:
+                visible: 'Navigate'
+                timeout: 30000
+            - extendedWaitUntil:
+                notVisible: 'Start trip'
+                timeout: 30000
       # Arrived is the bar's text button: inactive until the departure has passed.
       - extendedWaitUntil:
           visible:
