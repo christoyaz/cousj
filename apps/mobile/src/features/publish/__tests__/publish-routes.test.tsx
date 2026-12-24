@@ -20,6 +20,7 @@ import { PublishDoneRoute } from '../screens/PublishDoneRoute';
 import { PublishReviewRoute } from '../screens/PublishReviewRoute';
 import { PublishRouteRoute } from '../screens/PublishRouteRoute';
 import { PublishSeatsRoute } from '../screens/PublishSeatsRoute';
+import { formatDate } from '../../../lib/time';
 
 // The notifications sheet is the push lane's (its own suites prove when it opens); here only that the page draws it.
 const mockPrompt = jest.fn<undefined, [{ show: boolean; context: string }]>();
@@ -592,6 +593,25 @@ describe('M21 wired', () => {
     expect(mockReplace).toHaveBeenLastCalledWith(`/trip/${TRIP_ID}`);
   });
 
+  it('names the first date the server made, not the chosen day it skipped', async () => {
+    const later = new Date(Date.parse(DEPARTURE) + 7 * 24 * 3600_000).toISOString();
+    mockRespond = () =>
+      Promise.resolve(ok({ series_id: SERIES_ID, trip_ids: [TRIP_ID], first_departure_at: later }));
+    await renderIn(
+      <>
+        <PublishReviewRoute />
+        <PublishDoneRoute />
+      </>,
+      filled({ repeat: true }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    await screen.findByText('Your trip is published');
+    const date = formatDate(new Date(later));
+    expect(
+      screen.getByText(`${date}, then every ${weekday} · To CST Mar Roukoz`),
+    ).toBeOnTheScreen();
+  });
+
   it('opens My trips with Done when a series has no trip yet', async () => {
     mockRespond = () =>
       Promise.resolve(ok({ series_id: SERIES_ID, trip_ids: [], first_departure_at: null }));
@@ -604,6 +624,8 @@ describe('M21 wired', () => {
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
     await screen.findByText('Your trip is published');
+    // No date is made yet (holidays, or it starts later), so the line names none.
+    expect(screen.getByText(`Every ${weekday} · To CST Mar Roukoz`)).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Find passengers now' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(mockReplace).toHaveBeenLastCalledWith('/trips');
