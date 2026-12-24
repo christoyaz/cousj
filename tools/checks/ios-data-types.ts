@@ -31,6 +31,7 @@ export const IOS_DATA_TYPES: Record<string, string[]> = {
     bookings: 'pickup_label',
     'private.route_quotes': 'stops route_line',
     'private.route_cache': 'route_line distance_m duration_s legs',
+    'private.home_points': 'location',
   }),
   EmailsOrTextMessages: list({ messages: 'body quick_reply_code' }),
   OtherUserContent: list({
