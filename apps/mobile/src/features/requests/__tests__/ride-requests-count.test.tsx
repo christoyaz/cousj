@@ -8,6 +8,7 @@ const mockList = jest.fn();
 jest.mock('@cousj/api-client', () => ({
   ...jest.requireActual<object>('@cousj/api-client'),
   listRideRequests: (...args: unknown[]) => mockList(...args) as unknown,
+  listMyPassengerRequests: () => Promise.resolve({ data: [], error: null }),
 }));
 jest.mock('../../../lib/supabase', () => ({ getSupabase: () => ({}) }));
 jest.mock('expo-router', () => ({ useFocusEffect: jest.fn() }));
