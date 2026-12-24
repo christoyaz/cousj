@@ -457,18 +457,22 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
   it('a request refused with not_found leaves the trip page unavailable (05 §4.4: M68)', async () => {
     searched();
     mockRequest.mockResolvedValue({ ok: false, error: { code: 'not_found', params: {} } });
+    const onChanged = jest.fn();
+    const onClosed = jest.fn();
     await renderWithI18n(
       <PassengerTrip
         tripId={TRIP}
         page={null}
-        onChanged={jest.fn()}
-        onClosed={jest.fn()}
+        onChanged={onChanged}
+        onClosed={onClosed}
         now={NOW}
       />,
     );
     await fireEvent.press(screen.getByTestId('trip.action-primary'));
     await fireEvent.press(screen.getByTestId('trip.request.submit'));
     expect(requestButton()).toBeNull();
+    expect(onClosed).toHaveBeenCalled();
+    expect(onChanged).not.toHaveBeenCalled();
   });
 
   it('offline: the strip shows over a pending request', async () => {
@@ -525,5 +529,19 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
     expect(screen.getByTestId('trip.unavailable')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Go to Home' }));
     expect(mockDismissTo).toHaveBeenCalledWith('/');
+  });
+
+  it('offline: the strip shows over a trip that is gone', async () => {
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    await act(() => setConnection({ offline: true }));
+    expect(screen.queryByText(/^You're offline\./)).not.toBeNull();
   });
 });

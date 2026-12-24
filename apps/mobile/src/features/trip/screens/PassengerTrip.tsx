@@ -26,6 +26,7 @@ import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '..
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
 import { useChats } from '../../chat';
+import { OfflineNotice } from '../../connection';
 import { opensTripDay } from '../../home/trip-day-entry';
 import {
   forgetProspect,
@@ -383,7 +384,7 @@ export function PassengerTrip({
     if (seated) forgetProspect(tripId);
   }, [seated, tripId]);
   // With a request seen or sent here the row is set aside: if the request disappears (a cancel, a removal), no page
-  // offers "Request a seat" again. A withdrawal on this page puts it back.
+  // opened afterwards offers "Request a seat" again. A withdrawal on this page puts it back.
   const requesting = page?.relation === 'requester' || sent !== null;
   useEffect(() => {
     if (requesting) holdProspect(tripId);
@@ -480,9 +481,10 @@ export function PassengerTrip({
         backgroundColor: theme.colors.surface,
       }}
     >
-      {notice === undefined ? null : (
-        <View style={{ paddingHorizontal: theme.space['4'] }}>{notice}</View>
-      )}
+      <View style={{ paddingHorizontal: theme.space['4'] }}>
+        {notice}
+        <OfflineNotice loaded />
+      </View>
       {body}
       {snackbarAt(bottom)}
     </View>
@@ -570,7 +572,7 @@ export function PassengerTrip({
         setAsking(false);
         setRefusal(refused);
         forgetProspect(tripId);
-        onChanged();
+        onClosed();
         return;
       }
       setRequestError(refused);

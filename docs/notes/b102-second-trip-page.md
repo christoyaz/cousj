@@ -6,7 +6,7 @@ The trip page part of the second check of 24 Dec 2026.
 
 ### Fixed
 
-- A trip whose seat was cancelled, or that the server no longer finds, is not offered again from the last search; the unavailable page has "Go to Home".
+- After a cancelled seat, or on a page opened after a request went away, the trip is not offered again from the last search; the unavailable page has "Go to Home".
 - The trip page shows the offline strip; Withdraw request is off while offline.
 
 ## AI-USAGE
