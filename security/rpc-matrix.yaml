@@ -1710,7 +1710,8 @@ rpcs:
       unknown_booking_or_not_its_passenger: not_found
       not_confirmed: invalid_state # boarded, completed, cancelled
       trip_arrived_completed_cancelled_or_lapsed: invalid_state
-      scope_other_than_occurrence: invalid_input # weekly comes with B37
+      scope_other_than_occurrence_or_weekly: invalid_input # series_future waits for B29
+      weekly_without_a_live_weekly_seat: invalid_input # rule not_weekly (B37 part 4b)
       late_without_the_ack: late_fee_not_acknowledged # detail {fee_minor, counts_as_late}
       late_unless_free_cancel_until_or_the_grace: late_fee_not_acknowledged # BK-9: free_cancel_until null counts as late
       same_key_other_arguments: idempotency_key_reused
@@ -1727,6 +1728,8 @@ rpcs:
       late_without_the_ack: late_fee_not_acknowledged
       late_without_a_reason_code: invalid_input # 03 §4.2: a late cancel needs a code; the text stays optional
       reason_code_outside_the_drivers_list_or_text_over_140: invalid_input
+      scope_other_than_occurrence_or_weekly: invalid_input # series_future waits for B29; null too
+      weekly_without_a_live_weekly_seat: invalid_input # rule not_weekly (B37 part 4b), after the block check
       same_key_other_arguments: idempotency_key_reused
   # B37 part 4a (03 §3.6 SB-4, §4.6; 05 M34): ending a standing weekly seat and reading it. The seat's passenger and its
   # series' driver (SB1, U-ACC on U-DRV's S1); assert_not_deleted only, so a suspended member may end their own seat. A
@@ -1811,6 +1814,8 @@ rpcs:
       svc: '42501'
     others: not_found
     rules:
+      scope_other_than_occurrence_or_weekly: invalid_input # series_future waits for B29; null too
+      weekly_with_the_trip_form_or_without_a_live_weekly_seat: invalid_input # rule allowed / not_weekly (B37 part 4b)
       neither_or_both_of_booking_and_trip: invalid_input
       the_trip_form_by_anyone_but_its_driver: not_found
       a_booking_or_trip_the_cancel_would_refuse: invalid_state # review round 1
@@ -2301,6 +2306,7 @@ private:
     - private.job_retention_chat(timestamp with time zone)
     - private.job_pseudonymise_history(timestamp with time zone)
     # B37 part 4a, 03 SB-4: ends one standing seat; tells one side that a seat ended (the dedupe key is the seat's).
+    - private.check_booking_cancel_scope(text) # B37 part 4b, 03 §4.6: the scope check of cancel_booking, remove_passenger, get_cancel_terms (weekly allowed)
     - private.end_standing_seat(uuid, text, timestamp with time zone, boolean)
     - private.tell_seat_ended(uuid, uuid)
     # B37 part 1b, 03 §3.18: the trigger function that deletes a deleted passenger's standing seats before the profile goes.
