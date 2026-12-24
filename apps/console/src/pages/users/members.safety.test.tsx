@@ -495,3 +495,49 @@ describe('a revoke with a member search on screen', () => {
     expect(named('admin_search_users')).toHaveLength(1);
   });
 });
+
+describe('the read owed after a failed step', () => {
+  it('is dropped once a retry succeeds, so a later cancel reads nothing', async () => {
+    let n = 0;
+    const { named } = start(
+      {
+        ...base,
+        admin_apply_sanction: () => (n++ === 0 ? NO_ANSWER : ok(applied())),
+      },
+      `/users/${UID}`,
+    );
+    await decide(t('console.sanctions.button.warn'), t('console.sanctions.confirm.warn'));
+    await screen.findByRole('alert');
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: t('console.sanctions.confirm.warn'),
+      }),
+    );
+    await screen.findByText(t('console.sanctions.done.warn'));
+    await settle();
+    const reads = named('admin_get_user').length;
+    fireEvent.click(screen.getByRole('button', { name: t('console.sanctions.button.warn') }));
+    close();
+    await settle();
+    expect(named('admin_get_user')).toHaveLength(reads);
+  });
+
+  it('is owed when a gateway answers instead of the server', async () => {
+    const { named } = start(
+      {
+        ...base,
+        admin_apply_sanction: () => ({
+          data: null,
+          status: 504,
+          error: { code: 'edge_blocked', support_id: null },
+        }),
+      },
+      `/users/${UID}`,
+    );
+    await decide(t('console.sanctions.button.warn'), t('console.sanctions.confirm.warn'));
+    await screen.findByRole('alert');
+    close();
+    await settle();
+    expect(named('admin_get_user')).toHaveLength(2);
+  });
+});
