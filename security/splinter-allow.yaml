@@ -346,3 +346,6 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_list_pending_ratings_
     reason: by design (03 §1.1; 05 M48), a member lists their own completed seats still to rate through this SECURITY DEFINER RPC since the other member's name and the trip are not theirs to read directly; only the caller's own seats, never across a block, proved by 84-ratings and the generated matrix (B75)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_my_rating_summary_
+    reason: by design (03 §1.1; 05 M49), a member reads their own rating average, tag counts and reliability counts through this SECURITY DEFINER RPC since other members' ratings and marks are not theirs to read directly; no argument, only the caller's own, behind features.ratings, proved by 87-rating-summary and the generated matrix (B76)

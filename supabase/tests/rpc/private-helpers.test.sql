@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(668);
+select plan(671);
 
 select ok(not has_function_privilege('anon', 'private.is_active_member(uuid)', 'execute'), 'anon may not execute private.is_active_member(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.is_active_member(uuid)', 'execute'), 'authenticated may not execute private.is_active_member(uuid)');
@@ -197,6 +197,9 @@ select ok(not has_function_privilege('service_role', 'private.job_export_sweep(t
 select ok(not has_function_privilege('anon', 'private.refresh_rating(uuid)', 'execute'), 'anon may not execute private.refresh_rating(uuid)');
 select ok(not has_function_privilege('authenticated', 'private.refresh_rating(uuid)', 'execute'), 'authenticated may not execute private.refresh_rating(uuid)');
 select ok(not has_function_privilege('service_role', 'private.refresh_rating(uuid)', 'execute'), 'service_role may not execute private.refresh_rating(uuid)');
+select ok(not has_function_privilege('anon', 'private.job_ratings_prompt(timestamp with time zone)', 'execute'), 'anon may not execute private.job_ratings_prompt(timestamp with time zone)');
+select ok(not has_function_privilege('authenticated', 'private.job_ratings_prompt(timestamp with time zone)', 'execute'), 'authenticated may not execute private.job_ratings_prompt(timestamp with time zone)');
+select ok(not has_function_privilege('service_role', 'private.job_ratings_prompt(timestamp with time zone)', 'execute'), 'service_role may not execute private.job_ratings_prompt(timestamp with time zone)');
 select ok(not has_function_privilege('anon', 'private.legal_version(legal_document_kind)', 'execute'), 'anon may not execute private.legal_version(legal_document_kind)');
 select ok(not has_function_privilege('authenticated', 'private.legal_version(legal_document_kind)', 'execute'), 'authenticated may not execute private.legal_version(legal_document_kind)');
 select ok(not has_function_privilege('service_role', 'private.legal_version(legal_document_kind)', 'execute'), 'service_role may not execute private.legal_version(legal_document_kind)');

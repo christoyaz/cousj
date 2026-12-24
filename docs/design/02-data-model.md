@@ -1329,6 +1329,7 @@ create policy moderation_actions_select on public.moderation_actions for select 
 
 - **Keys/indexes:** `unique nulls not distinct (kind, user_id, trip_id, booking_id)`; `(user_id, kind, created_at desc) where status = 'confirmed'` (card counts over `reliability.window`, 12 months).
 - **Counting rule** (`get_reliability_counts(user_id)`): drivers count distinct `trip_id` per kind (three passengers reporting one missed trip = 1 no-show); passengers count rows; only `confirmed` rows count.
+- *As built Thu 24 Dec 2026 (B76 part 1):* the rule is `private.reliability_counts(user_id, p_now)`, which no member can call; the caller's own counts come from `get_my_rating_summary()` (X4) and another member's will come inside the read models that show them. There is no `get_reliability_counts` RPC.
 - **RLS:** SELECT own rows. Others see only the counts. No DML (cancel, absent, no-show and arrival functions; `admin_resolve_dispute`; the contest-window job).
 ```sql
 create policy reliability_events_select on public.reliability_events for select to authenticated using (
@@ -1377,7 +1378,7 @@ create policy disputes_select on public.disputes for select to authenticated usi
 ### 6.9 Ratings (X4)
 
 #### 6.9.1 `ratings` (public, X4)
-**Purpose:** 1–5 stars plus positive tags, double-blind: revealed once both sides have rated (a one-sided rating stays hidden when the 7-day window closes, section 03 `ratings-close`); the average shows after 3 revealed ratings; 1–2 stars offers a private report (APP-CONCEPT §2).
+**Purpose:** 1–5 stars plus positive tags, double-blind: revealed once both sides have rated (a one-sided rating stays hidden when the 7-day window closes; section 03, no job needed); the average shows after 3 revealed ratings; 1–2 stars offers a private report (APP-CONCEPT §2).
 
 | Column | Type | Null | Default | Constraint / note |
 |---|---|---|---|---|
@@ -2073,7 +2074,7 @@ Section 08 §20.7 names the sub-steps; section 03 §6 runs them in one nightly j
 **Never purged by a job:** `wallet.*` journals, legs, accounts and holds (§10.3), `legal_documents`, `pricing_settings`, the price tables, `vehicle_models`, `impact_records`.
 
 ### 10.2 The other jobs (owned by section 03 §6; listed for the table owners)
-`trip-tick` (every minute: advance trips, expire requests and pins, reminders T−60 and T−15, contest windows, complete trips, stop expired live sessions), `release-due` (X6), `outbox-sweep`, `auto-close`, `moderation-expiry`, `topup-expiry` (X6), `renewal-funds` (X6), `push-receipts`, `materialise-series` (hourly, with weekly renewals in the same transaction), `ratings-close` (X4), `release-blocked-retry` (X6), `wallet-invariants` (X6), `dst-reanchor`, `core-invariants`, `fuel-price-fetch` (X3, section 04). Schedules are UTC; at most 8 jobs run at once and each stays under 10 minutes (Supabase guidance [V, research 12 §5.3]).
+`trip-tick` (every minute: advance trips, expire requests and pins, reminders T−60 and T−15, contest windows, complete trips, stop expired live sessions), `release-due` (X6), `outbox-sweep`, `auto-close`, `moderation-expiry`, `topup-expiry` (X6), `renewal-funds` (X6), `push-receipts`, `materialise-series` (hourly, with weekly renewals in the same transaction), `ratings-prompt` (X4), `release-blocked-retry` (X6), `wallet-invariants` (X6), `dst-reanchor`, `core-invariants`, `fuel-price-fetch` (X3, section 04). Schedules are UTC; at most 8 jobs run at once and each stays under 10 minutes (Supabase guidance [V, research 12 §5.3]).
 
 ### 10.3 Money records
 - In every environment we run, the money is fictitious (MockWallet, « MODE TEST ») and `demo:reset` may truncate the `wallet` schema (guarded, §6.12.3).
