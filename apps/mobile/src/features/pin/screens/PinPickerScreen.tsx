@@ -33,6 +33,8 @@ import { AppText } from '../../../ui/AppText';
 import { ListRow } from '../../../ui/ListRow';
 import { MapControls } from '../../../ui/MapControls';
 import { PermissionState } from '../../../ui/PermissionState';
+import { useScreenReader } from '../../../lib/useScreenReader';
+import { MapUnavailable } from '../../../ui/MapUnavailable';
 import { StatusStrip } from '../../../ui/StatusStrip';
 import { hiddenFromAccessibility } from '../../../ui/state';
 
@@ -223,13 +225,22 @@ export function PinPickerScreen({
   confirming = false,
   onConfirm,
   onBack,
-  sheetOpensAt = 0,
+  sheetOpensAt: asked = 0,
 }: PinPickerScreenProps) {
   const { t } = useTranslation();
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const map = useRef<CousjMapHandle>(null);
+  // 05 M17: at full with a screen reader on, and when the map cannot load ("Map unavailable", the lists still usable).
+  const screenReader = useScreenReader();
+  const [mapFailed, setMapFailed] = useState(false);
+  const sheetOpensAt: SheetIndex = screenReader || mapFailed ? 2 : asked;
   const [sheetIndex, setSheetIndex] = useState<SheetIndex>(sheetOpensAt);
+  const [openedAt, setOpenedAt] = useState(sheetOpensAt);
+  if (openedAt !== sheetOpensAt) {
+    setOpenedAt(sheetOpensAt);
+    setSheetIndex(sheetOpensAt);
+  }
   const [sheetHeight, setSheetHeight] = useState(FIRST_SHEET);
   const driver = isDriverPoint(purpose);
 
@@ -273,8 +284,9 @@ export function PinPickerScreen({
         attributionBottom={sheetHeight + ABOVE_SHEET}
         onPress={(point) => map.current?.easeTo(point)}
         onMoveEnd={onCenterChange}
+        onLoadState={(state) => setMapFailed(state === 'failed')}
       />
-      <PinPlacer driver={driver} />
+      {mapFailed ? <MapUnavailable bottomInset={sheetHeight} /> : <PinPlacer driver={driver} />}
       <View
         style={{
           position: 'absolute',
@@ -301,12 +313,13 @@ export function PinPickerScreen({
         pointerEvents="box-none"
       >
         <MapControls
-          hidden={sheetIndex === 2}
+          hidden={mapFailed || sheetIndex === 2}
           onZoomIn={() => map.current?.zoomBy(1)}
           onZoomOut={() => map.current?.zoomBy(-1)}
         />
       </View>
       <AppBottomSheet
+        key={sheetOpensAt}
         initialIndex={sheetOpensAt}
         onIndexChange={(index, height) => {
           setSheetIndex(index);

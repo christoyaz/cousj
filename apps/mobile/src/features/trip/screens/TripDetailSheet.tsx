@@ -17,6 +17,7 @@ import { formatTime } from '../../../lib/time';
 import {
   ActionBar,
   AppText,
+  ListRow,
   StatusStrip,
   StopList,
   TripCard,
@@ -43,6 +44,8 @@ export type TripDetailViewer =
       role: 'booked';
       status: SeatStatus;
       onCancel?: () => void;
+      /** Opens the chat with the driver: the bar's action (S0-110). Null while the chat is being found. */
+      onMessage?: (() => void) | null;
       /**
        * The driver's change the passenger has not reviewed (05 M26 strip, S0-67; M32): the departure's old and new
        * times when it moved (null when only something else changed), and the strip's Review, which the page opens M32
@@ -94,13 +97,16 @@ export function TripDetailSheet({
             loading: viewer.withdrawing ?? false,
             variant: 'tertiary' as const,
           }
-        : viewer.role === 'booked' && viewer.status === 'confirmed' && viewer.onCancel !== undefined
+        : viewer.role === 'booked' && viewer.onMessage !== undefined
           ? {
-              label: t('trip.actions.cancelSeat'),
-              onPress: viewer.onCancel,
-              variant: 'tertiary' as const,
+              label: t('tripday.message', { name: trip.driver.name }),
+              onPress: viewer.onMessage ?? (() => undefined),
+              disabled: viewer.onMessage === null,
             }
           : null;
+  // S0-110: Cancel my seat is a red row at the foot of the sheet, a confirmed seat only.
+  const cancel =
+    viewer.role === 'booked' && viewer.status === 'confirmed' ? viewer.onCancel : undefined;
   const change = viewer.role === 'booked' ? viewer.change : undefined;
   // Nothing for a no-show or a dispute, whose words come with B39.
   const bookedStrip =
@@ -176,6 +182,14 @@ export function TripDetailSheet({
         >
           <StopList stops={stops.entries} promise={stops.promise} />
         </View>
+      )}
+      {cancel === undefined ? null : (
+        <ListRow
+          title={t('trip.actions.cancelSeat')}
+          destructive
+          onPress={cancel}
+          testID="trip.cancelSeat"
+        />
       )}
     </AppBottomSheet>
   );

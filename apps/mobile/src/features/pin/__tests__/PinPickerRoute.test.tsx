@@ -4,7 +4,7 @@ import type { Campus } from '@cousj/api-client';
 import type { Ref } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking } from 'react-native';
+import { AccessibilityInfo, Linking } from 'react-native';
 import { notePinConsent } from '../../../lib/pin-consent';
 import { takePinResult } from '../../../lib/pin-result';
 import { platformLocationPorts } from '../../../map/map-location-ports';
@@ -993,5 +993,28 @@ describe('the consent while the picker is open', () => {
     expect(
       screen.getByText('No connection. Check your network and try again.', HIDDEN),
     ).toBeOnTheScreen();
+  });
+});
+
+describe('M17, when the sheet opens at full (05 M17 States and Accept)', () => {
+  beforeEach(() => {
+    mockCampuses = { status: 'ready', campuses: [CAMPUS] };
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('with a screen reader on, so the lists are there without a drag', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    await open();
+    expect(await screen.findByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+  });
+
+  it('when the map cannot load: "Map unavailable" and the lists', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    await open();
+    await act(async () => {
+      await fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'didFailLoadingMap');
+    });
+    expect(screen.getByText('Map unavailable')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
   });
 });

@@ -57,6 +57,26 @@ jest.mock('../useTripChange', () => ({
   useKeepSeat: () => ({ submitting: false, keep: mockKeep }),
 }));
 
+const mockRouterPush = jest.fn<undefined, [unknown]>();
+jest.mock('expo-router', () => ({
+  ...jest.requireActual<object>('expo-router'),
+  useRouter: () => ({ push: mockRouterPush }),
+}));
+// The member's chats (useChats): the booked seat's chat is found by the trip, as the trip day finds it.
+jest.mock('../../chat', () => ({
+  ...jest.requireActual<object>('../../chat'),
+  useChats: () => ({
+    query: {
+      status: 'ready',
+      conversations: [
+        { id: 'chat-1', role: 'passenger', trip: { id: '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e' } },
+      ],
+    },
+    retry: jest.fn(),
+    refresh: jest.fn(),
+  }),
+}));
+
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
 const CAMPUS = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const REQUEST = '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c';
@@ -412,7 +432,7 @@ describe('PassengerTrip (M26, a passenger)', () => {
     // The pickup is the seat's planned 07:40 (Beirut) with its promise 07:45, not the trip's 07:20 departure.
     // The range centres on the later of the two (03 §3.7): 07:43 to 07:47.
     expect(screen.getByText('07:43\u2009\u2060\u2013\u2009\u206007:47')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: /Karim Haddad/ }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Karim Haddad/ }));
     expect(screen.getByText('Signed in with a USJ account')).toBeOnTheScreen();
   });
 
@@ -754,5 +774,19 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
     );
     expect(screen.queryByRole('button', { name: /^Departure moved/ })).toBeNull();
     expect(mockChangeRead).toHaveBeenCalledWith(REQUEST, 2, false);
+  });
+});
+
+// Screen check, Thu 24 Dec 2026 (S0-110: the passenger's main action in the bar is Message {{driver}}).
+describe('PassengerTrip, a booked seat messages the driver', () => {
+  it('Message in the bar opens the chat of this trip', async () => {
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Message Karim Haddad' }));
+    expect(mockRouterPush).toHaveBeenCalledWith({
+      pathname: '/chat/[conversationId]',
+      params: { conversationId: 'chat-1' },
+    });
   });
 });

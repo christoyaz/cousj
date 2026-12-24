@@ -13,7 +13,8 @@ import type {
   SearchStop,
   SearchTrip,
 } from '@cousj/api-client';
-import { useMemo, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +23,7 @@ import { formatWeekdays } from '../../../lib/time';
 import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
+import { useChats } from '../../chat';
 import { prospectTrip, type Prospect } from '../../find';
 import { PersonCardScreen } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
@@ -227,6 +229,22 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
   };
 }
 
+/**
+ * Finds the booked seat's chat among the member's own (M14's read), as the trip day does. Drawn for a booked seat
+ * only, so a prospect's or a requester's page reads no chats.
+ */
+function DriverChat({ tripId, onFound }: { tripId: string; onFound: (id: string | null) => void }) {
+  const { query } = useChats();
+  const id =
+    query.status === 'ready'
+      ? (query.conversations.find(
+          (c) => c.trip.id.toLowerCase() === tripId.toLowerCase() && c.role === 'passenger',
+        )?.id ?? null)
+      : null;
+  useEffect(() => onFound(id), [id, onFound]);
+  return null;
+}
+
 export function PassengerTrip({
   tripId,
   page,
@@ -238,6 +256,8 @@ export function PassengerTrip({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
+  const router = useRouter();
+  const [chatId, setChatId] = useState<string | null>(null);
   const requestSeat = useRequestSeat();
   const withdrawRequest = useWithdrawRequest();
   const [card, setCard] = useState(showDriver);
@@ -408,6 +428,14 @@ export function PassengerTrip({
       ? {
           role: 'booked',
           status: shown.seat,
+          onMessage:
+            chatId === null
+              ? null
+              : () =>
+                  router.push({
+                    pathname: '/chat/[conversationId]',
+                    params: { conversationId: chatId },
+                  }),
           onCancel: () => {
             setCancelError(null);
             setCancelling(true);
@@ -437,6 +465,7 @@ export function PassengerTrip({
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
+      {shown.seat === null ? null : <DriverChat tripId={tripId} onFound={setChatId} />}
       <TripDetailSheet
         trip={shown.trip}
         viewer={viewer}

@@ -8,7 +8,7 @@
 // session), else by the hour; the point is the member's last used one until they pick another (05 M22).
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { BackHandler, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { takePinResult, type PinPurpose } from '../../../lib/pin-result';
@@ -49,6 +49,7 @@ export function FindRoute() {
     if (action.type === 'direction') rememberDirection(action.direction);
     dispatchForm(action);
   }, []);
+  const [choosingCampus, setChoosingCampus] = useState(false);
   const lastPoint = useRecentPickup();
   useEffect(() => {
     if (lastPoint !== null) dispatch({ type: 'prefill', place: lastPoint });
@@ -70,8 +71,18 @@ export function FindRoute() {
     }, [purpose, dispatch]),
   );
 
+  // Back from the campus list opened over the trip step goes back to the trip step, not off the page.
+  useEffect(() => {
+    if (!choosingCampus) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setChoosingCampus(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [choosingCampus]);
   const onBack = () => {
-    if (router.canGoBack()) router.back();
+    if (choosingCampus) setChoosingCampus(false);
+    else if (router.canGoBack()) router.back();
     else router.replace('/');
   };
 
@@ -132,6 +143,8 @@ export function FindRoute() {
           });
         }}
         onSearch={onSearch}
+        choosingCampus={choosingCampus}
+        onChoosingCampus={setChoosingCampus}
       />
     );
   }

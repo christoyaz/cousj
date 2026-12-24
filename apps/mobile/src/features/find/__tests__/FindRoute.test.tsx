@@ -68,7 +68,8 @@ async function setTime(iso: string) {
     .getAllByRole('button')
     .filter((b) => /^(Arrive at|Leave) CXA North Hill/.test(String(b.props.accessibilityLabel)));
   if (field === undefined) throw new Error('no time field');
-  await fireEvent.press(field);
+  // The iOS wheels stay open after a pick, and a second press would close them.
+  if (screen.queryByTestId('find.time-picker') === null) await fireEvent.press(field);
   await fireEvent(screen.getByTestId('find.time-picker'), 'change', {
     nativeEvent: { timestamp: Date.parse(iso), utcOffset: 180 },
   });
@@ -299,5 +300,76 @@ describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
     await act(() => mockFocus?.());
     expect(await screen.findByText(POINT.label)).toBeOnTheScreen();
     expect(screen.queryByText('Kaslik exit')).toBeNull();
+  });
+});
+
+// Screen check, Thu 24 Dec 2026. The clock is Wed 16 Dec 2026, 14:00 in Beirut (UTC+2); search_trips takes a time
+// from now to now + 7 days (03 §4.4) and refuses any other with horizon_exceeded.
+describe('FindRoute: times the server refuses, and Back from the campus list', () => {
+  const AFTERNOON = new Date('2026-12-16T12:00:00Z');
+
+  beforeEach(() => {
+    mockParams = { campus: CXA, direction: 'to_campus' };
+    mockPickup = POINT;
+    mockBack.mockClear();
+    mockCampuses = { status: 'ready', campuses: CAMPUSES };
+    forgetFind();
+    jest.useFakeTimers({
+      now: AFTERNOON,
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'hrtime',
+        'performance',
+      ],
+    });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  const searchButton = () => screen.getByRole('button', { name: 'Search' });
+
+  it('a time already past today keeps Search off and says so', async () => {
+    await renderWithI18n(<FindRoute />);
+    await setTime('2026-12-16T07:00:00Z'); // 09:00 today
+    expect(searchButton()).toBeDisabled();
+    expect(screen.getByText('That time has passed. Choose a later one.')).toBeOnTheScreen();
+  });
+
+  it('a time past the 7-day limit on the last day keeps Search off and names the latest time', async () => {
+    await renderWithI18n(<FindRoute />);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Wed 23 Dec' }));
+    await setTime('2026-12-23T14:00:00Z'); // 16:00, two hours past the limit
+    expect(searchButton()).toBeDisabled();
+    expect(screen.getByText('On this day, choose 14:00 or earlier.')).toBeOnTheScreen();
+    await setTime('2026-12-23T11:00:00Z'); // 13:00
+    expect(searchButton()).toBeEnabled();
+  });
+
+  it('Back from the campus list returns to the trip step, keeping the point and the time', async () => {
+    await renderWithI18n(<FindRoute />);
+    await setTime('2026-12-16T14:00:00Z');
+    const [campusRow] = screen
+      .getAllByRole('button')
+      .filter(
+        (b) =>
+          /^(To|From|Campus).*CXA|CXA.*campus/i.test(String(b.props.accessibilityLabel)) &&
+          !/^(Arrive|Leave)/.test(String(b.props.accessibilityLabel)),
+      );
+    if (campusRow === undefined) throw new Error('no campus row');
+    await fireEvent.press(campusRow);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(screen.getByText(POINT.label)).toBeOnTheScreen();
+    expect(searchButton()).toBeEnabled();
   });
 });

@@ -24,6 +24,11 @@ tags:
     file: ../common/open-trip.yaml
     env:
       TRIP_ID: 'd2300000-0000-4000-8000-000000000003'
+# The row sits at the foot of the trip sheet (S0-110): drag the sheet up to it.
+- scrollUntilVisible:
+    element: 'Cancel my seat'
+    direction: DOWN
+    timeout: 30000
 - tapOn: 'Cancel my seat'
 - extendedWaitUntil:
     visible:
