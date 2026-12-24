@@ -257,9 +257,9 @@ then screenshots.
 - **State:** Karim's trip today with Maya's booking, which has already left: the reset runs 10 to 15 minutes before the demo (§2 Data, §8.1 (3)). Start trip is allowed from 15 min before departure (05 M36); an arrival only
   after departure (03 §4.7). Maya's pickup is Karim's start, Kaslik exit (02 §14.3; §9 OQ-DS-6), so she boards
   right after Start trip, by her pickup code (03 BK-5; the student's decision of Wed 16 Dec 2026: only a seat boarded
-  by code earns the "✓ Verified" mark, DL-19). The trip is created 8 min ahead, after both reminder times (03 §3.20; DL-16
-  for the 60-minute one), so the scene does not count on the "Pickup in 15 minutes" push of S10-Push; that push
-  is in the backup video.
+  by code earns the "✓ Verified" mark, DL-19). The trip is created 8 min ahead, so the "Pickup in 15 minutes" push of S10-Push goes out at the first
+  tick after the reset, before the demo starts (03 §3.20): the scene does not count on it; that push is in the backup
+  video.
 - **Screens:** M11, M36, M37 (the first time only), M40; with X4 M48 from the wrap-up; with X5 the M36 button
   (M50 is in DS-X5-1).
 - **Sees:** Maya's Home card: the trip, "Ride hasn't started yet", **Open trip day** (S0-86). Karim: Home card →
