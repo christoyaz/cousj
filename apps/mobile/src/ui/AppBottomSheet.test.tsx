@@ -282,12 +282,16 @@ describe('AppBottomSheet with a screen reader on (05 Â§4.9: the list is the mapâ
 
 describe('AppBottomSheet and the iOS keyboard', () => {
   const os = Platform.OS;
-  const snap = jest.spyOn(BottomSheet.prototype, 'snapToIndex');
-  const draw = jest.spyOn(BottomSheet.prototype, 'render');
+  // Made before each test: an earlier block restores every mock.
+  let snap: jest.SpyInstance;
+  let draw: jest.SpyInstance;
   const heard = new Map<string, () => void>();
   beforeEach(() => {
     heard.clear();
+    snap = jest.spyOn(BottomSheet.prototype, 'snapToIndex');
+    draw = jest.spyOn(BottomSheet.prototype, 'render');
     snap.mockClear();
+    draw.mockClear();
     jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, run: () => void) => {
       heard.set(name, run);
       return { remove: () => heard.delete(name) };

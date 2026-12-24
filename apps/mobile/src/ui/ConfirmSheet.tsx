@@ -21,7 +21,7 @@ import {
   type BottomSheetHandleProps,
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, BackHandler, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { AppButton } from './AppButton';
@@ -186,6 +186,8 @@ export function ConfirmSheet({
       // No role and no label (null removes the library's defaults): on Android a View with a role and no
       // label is named with its children's words, so the body was read twice (device, Tue 1 Dec).
       topInset={insets.top}
+      // iOS: back down once the keyboard goes (B06). Android resizes the window itself.
+      keyboardBlurBehavior={Platform.OS === 'ios' ? 'restore' : undefined}
       accessible={false}
       accessibilityRole={null}
       accessibilityLabel={NO_LABEL}

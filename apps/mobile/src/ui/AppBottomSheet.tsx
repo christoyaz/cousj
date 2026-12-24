@@ -15,6 +15,7 @@ import BottomSheet, {
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
+  Keyboard,
   Platform,
   Pressable,
   StyleSheet,
@@ -154,11 +155,37 @@ export function AppBottomSheet({
           : t('sheet.height.full.a11y', named),
     );
   }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
-  const settle = (next: SheetIndex) => setIndex(next);
+  // The height to come back to while the iOS keyboard is up (B06); null while it is down.
+  const held = useRef<SheetIndex | null>(null);
+  const settle = (next: SheetIndex) => {
+    // A lower height with the keyboard up is the member's own drag; full is the library making room.
+    if (held.current !== null && next < 2) held.current = next;
+    setIndex(next);
+  };
   const snapTo = (next: SheetIndex) => {
     sheet.current?.snapToIndex(next);
-    settle(next);
+    setIndex(next);
   };
+  const now = useRef(index);
+  useEffect(() => {
+    now.current = index;
+  }, [index]);
+  // The library's own "restore" lands on full here, so the sheet goes back itself. Android resizes the window.
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return undefined;
+    const shown = Keyboard.addListener('keyboardWillShow', () => {
+      held.current ??= now.current;
+    });
+    const hidden = Keyboard.addListener('keyboardWillHide', () => {
+      const back = held.current;
+      held.current = null;
+      if (back !== null) snapTo(back);
+    });
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
   // With a screen reader on the sheet opens at full: its list is the map's text form (05 §4.9).
   useEffect(() => {
     let live = true;

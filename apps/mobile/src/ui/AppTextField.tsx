@@ -18,8 +18,8 @@
 // (B06); Android resizes the window itself.
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { BottomSheetTextInput, useBottomSheetInternal } from '@gorhom/bottom-sheet';
-import { useEffect, useState, type ComponentProps } from 'react';
-import { AccessibilityInfo, Platform, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { AccessibilityInfo, Keyboard, Platform, View } from 'react-native';
 import { HelperText, TextInput } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
@@ -82,6 +82,14 @@ export function AppTextField({
   const hint = error ?? helper;
   const counted = { count: value.length, max: maxLength };
   const [labelWraps, setLabelWraps] = useState(false);
+  // A field removed while focused (the pickup code, once used) would leave the keyboard up over the sheet.
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!sheetInput) return undefined;
+    return () => {
+      if (focused.current) Keyboard.dismiss();
+    };
+  }, [sheetInput]);
   useEffect(() => {
     if (error !== undefined && Platform.OS === 'ios') {
       AccessibilityInfo.announceForAccessibilityWithOptions(error, { queue: true });
@@ -154,8 +162,14 @@ export function AppTextField({
           )
         }
         error={error !== undefined}
-        onFocus={onFocus}
-        onBlur={onBlur}
+        onFocus={() => {
+          focused.current = true;
+          onFocus?.();
+        }}
+        onBlur={() => {
+          focused.current = false;
+          onBlur?.();
+        }}
         accessibilityLabel={label}
         accessibilityHint={hint}
         maxFontSizeMultiplier={NO_CAP}
