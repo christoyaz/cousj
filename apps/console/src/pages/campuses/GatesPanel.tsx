@@ -59,8 +59,8 @@ export function GatesPanel({ campusId }: { campusId: string }) {
       unwrap(await adminListPlaces(client, { campusId, kind: 'campus_gate' }, signal)),
   });
 
-  // A new gate carries no request id, so an answer that never came is settled by reading: a gate of this name and
-  // locality that was not there before the first try is the one we sent.
+  // A gate of the unsettled name that was not there before it was sent may be that one. It is called saved only when
+  // it also holds everything the form does.
   const readGates = async () =>
     unwrap(
       await adminListPlaces(
