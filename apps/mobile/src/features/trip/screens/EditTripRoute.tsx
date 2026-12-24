@@ -237,9 +237,10 @@ export function EditTripRoute() {
       : beirutInstant(day, shown.arriveBy);
   const timeChanged = patch.departureAt !== undefined || patch.latestArrivalAt !== undefined;
   const busy = save.submitting || editQuote.quoting;
-  // What was quoted is what is sent: while a quote or an update is out, the fields do not take a change.
+  // What was quoted is what is sent: while a quote or an update is out, and while "Save anyway?" asks about the
+  // quote just judged, the fields do not take a change.
   const edit = (next: Form) => {
-    if (!busy) setForm(next);
+    if (!busy && late === null) setForm(next);
   };
   // A trip that changed under the driver (S-STALE, 05): read it again, whichever call found out.
   const stale = (code: string) => {
@@ -298,78 +299,84 @@ export function EditTripRoute() {
       style={{ flex: 1, backgroundColor: theme.colors.surface }}
       testID="trip.edit"
     >
-      <TopBar onBack={back} />
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: tokens.layout.gutter, gap: theme.space['3'] }}
+      <View
+        style={{ flex: 1 }}
+        accessibilityElementsHidden={late !== null}
+        importantForAccessibility={late !== null ? 'no-hide-descendants' : 'auto'}
       >
-        <TimeField
-          label={t('trip.edit.leaveAt')}
-          value={shown.leaveAt}
-          pickerStart={beirutInstant(day, shown.leaveAt)}
-          onChange={(leaveAt) => edit({ ...shown, leaveAt })}
-          testID="trip.edit.leave-at"
-        />
-        {trip.direction === 'to_campus' && trip.latestArrivalAt !== null ? (
-          <TimeField
-            label={t('trip.edit.arriveBy', { campusCode: trip.campus.code })}
-            value={shown.arriveBy}
-            pickerStart={arriveStart}
-            onChange={(arriveBy) => edit({ ...shown, arriveBy })}
-            testID="trip.edit.arrive-by"
-          />
-        ) : null}
-        {end === null ? null : (
-          <ShownRow
-            name={trip.direction === 'to_campus' ? t('trip.edit.start') : t('trip.edit.end')}
-            value={end.label}
-          />
-        )}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            minHeight: tokens.layout.listRowOneLine,
-            gap: theme.space['3'],
-          }}
+        <TopBar onBack={back} />
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingHorizontal: tokens.layout.gutter, gap: theme.space['3'] }}
         >
-          <AppText
-            role="body"
-            {...hiddenFromAccessibility}
-            style={{ flex: 1, color: theme.colors.onSurface }}
-          >
-            {seatsLabel}
-          </AppText>
-          <SeatStepper
-            label={seatsLabel}
-            value={shown.seats}
-            min={Math.max(SEATS_MIN, booked)}
-            onChange={(seats) => edit({ ...shown, seats })}
-            testID="trip.edit.seats"
+          <TimeField
+            label={t('trip.edit.leaveAt')}
+            value={shown.leaveAt}
+            pickerStart={beirutInstant(day, shown.leaveAt)}
+            onChange={(leaveAt) => edit({ ...shown, leaveAt })}
+            testID="trip.edit.leave-at"
           />
-        </View>
-        <NoteField
-          label={t('trip.edit.note')}
-          value={shown.note}
-          onChangeText={(note) => edit({ ...shown, note })}
-          readOnly={busy}
-          testID="trip.edit.note"
+          {trip.direction === 'to_campus' && trip.latestArrivalAt !== null ? (
+            <TimeField
+              label={t('trip.edit.arriveBy', { campusCode: trip.campus.code })}
+              value={shown.arriveBy}
+              pickerStart={arriveStart}
+              onChange={(arriveBy) => edit({ ...shown, arriveBy })}
+              testID="trip.edit.arrive-by"
+            />
+          ) : null}
+          {end === null ? null : (
+            <ShownRow
+              name={trip.direction === 'to_campus' ? t('trip.edit.start') : t('trip.edit.end')}
+              value={end.label}
+            />
+          )}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              minHeight: tokens.layout.listRowOneLine,
+              gap: theme.space['3'],
+            }}
+          >
+            <AppText
+              role="body"
+              {...hiddenFromAccessibility}
+              style={{ flex: 1, color: theme.colors.onSurface }}
+            >
+              {seatsLabel}
+            </AppText>
+            <SeatStepper
+              label={seatsLabel}
+              value={shown.seats}
+              min={Math.max(SEATS_MIN, booked)}
+              onChange={(seats) => edit({ ...shown, seats })}
+              testID="trip.edit.seats"
+            />
+          </View>
+          <NoteField
+            label={t('trip.edit.note')}
+            value={shown.note}
+            onChangeText={(note) => edit({ ...shown, note })}
+            readOnly={busy || late !== null}
+            testID="trip.edit.note"
+          />
+          {booked > 0 ? (
+            <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t('trip.edit.told', { count: booked })}
+            </AppText>
+          ) : null}
+        </ScrollView>
+        <ActionBar
+          primary={{
+            label: t('trip.edit.save'),
+            onPress: onSave,
+            disabled: !changed,
+            loading: busy,
+          }}
+          testID="trip.edit.action"
         />
-        {booked > 0 ? (
-          <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-            {t('trip.edit.told', { count: booked })}
-          </AppText>
-        ) : null}
-      </ScrollView>
-      <ActionBar
-        primary={{
-          label: t('trip.edit.save'),
-          onPress: onSave,
-          disabled: !changed,
-          loading: busy,
-        }}
-        testID="trip.edit.action"
-      />
+      </View>
       <ConfirmSheet
         visible={late !== null}
         title={t('trip.edit.late.title')}
