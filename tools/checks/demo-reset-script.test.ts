@@ -12,11 +12,13 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { read, repoRoot } from './lib/repo.ts';
 
@@ -976,5 +978,137 @@ describe('demo-reset.sh gives no staff role while the staff password is public',
       ?.split(' ')
       .sort();
     expect(listed).toEqual(staff);
+  });
+});
+
+// The nightly's own key (design 09 §5.7): a second key on the deploy account that can run `demo-reset.sh reset` and
+// nothing else. `allow-key` is how an administrator puts its public half on the host.
+describe('demo-reset.sh allow-key', () => {
+  const key = (body: string): string => `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5${body.repeat(48)}`;
+  const DEPLOY_KEY = key('D');
+  const RESET_KEY = key('R');
+  const DEPLOY_LINE = `command="sudo -n /x/deploy.sh \\"$SSH_ORIGINAL_COMMAND\\"",no-pty ${DEPLOY_KEY}\n`;
+
+  interface KeyHost {
+    h: Host;
+    authorized: string;
+    sudoers: string;
+    keys: () => string;
+    allow: (input: string, env?: Record<string, string>) => { status: number | null; out: string };
+    line: (publicKey: string) => string;
+  }
+
+  function keyHost(values: Record<string, string> = {}, visudo = 'exit 0'): KeyHost {
+    const h = host(values, { release: false });
+    const prefix = join(h.root, 'sys');
+    mkdirSync(join(prefix, 'etc/sudoers.d'), { recursive: true });
+    mkdirSync(join(prefix, 'home/deploy/.ssh'), { recursive: true });
+    const authorized = join(prefix, 'home/deploy/.ssh/authorized_keys');
+    writeFileSync(authorized, DEPLOY_LINE, { mode: 0o600 });
+    const stubs: Record<string, string> = {
+      id: 'echo "${FAKE_UID:-0}"',
+      chown: 'echo "chown $*" >> "$STUB_LOG"',
+      visudo: `echo "visudo $*" >> "$STUB_LOG"; ${visudo}`,
+    };
+    for (const [name, body] of Object.entries(stubs)) {
+      writeFileSync(join(h.root, 'stubs', name), `#!/usr/bin/env bash\n${body}\n`);
+      chmodSync(join(h.root, 'stubs', name), 0o755);
+    }
+    return {
+      h,
+      authorized,
+      sudoers: join(prefix, 'etc/sudoers.d/cousj-reset'),
+      keys: () => readFileSync(authorized, 'utf8'),
+      allow: (input, env = {}) => {
+        const result = spawnSync('bash', [SCRIPT, 'allow-key'], {
+          encoding: 'utf8',
+          input,
+          env: {
+            ...process.env,
+            PATH: `${join(h.root, 'stubs')}:${process.env['PATH'] ?? ''}`,
+            COUSJ_ROOT: h.root,
+            COUSJ_HOST_PREFIX: prefix,
+            STUB_LOG: join(h.root, 'calls.log'),
+            ...env,
+          },
+        });
+        return { status: result.status, out: `${result.stdout}${result.stderr}` };
+      },
+      line: (publicKey) =>
+        `command="sudo -n ${h.root}/bin/demo-reset.sh reset",restrict ${publicKey}\n`,
+    };
+  }
+
+  it('adds the key with one forced command and one sudo rule, and keeps the deploy key', () => {
+    const k = keyHost();
+    const run = k.allow(`${RESET_KEY} cousj-reset\r\n`);
+    expect(run.status, run.out).toBe(0);
+    expect(k.keys()).toBe(DEPLOY_LINE + k.line(RESET_KEY));
+    expect(statSync(k.authorized).mode & 0o777).toBe(0o600);
+    expect(readFileSync(k.sudoers, 'utf8')).toBe(
+      `deploy ALL=(root) NOPASSWD: ${k.h.root}/bin/demo-reset.sh reset\n`,
+    );
+    expect(statSync(k.sudoers).mode & 0o777).toBe(0o440);
+    expect(k.h.calls()).toContain('visudo -cf');
+    expect(k.h.calls()).not.toContain('docker');
+  });
+
+  it('replaces the earlier reset key, so that only one is ever allowed', () => {
+    const k = keyHost();
+    expect(k.allow(`${RESET_KEY}\n`).status).toBe(0);
+    expect(k.allow(`${key('S')}\n`).status).toBe(0);
+    expect(k.keys()).toBe(DEPLOY_LINE + k.line(key('S')));
+  });
+
+  it('refuses anything but one Ed25519 public key that no other line holds, changing nothing', () => {
+    const k = keyHost();
+    const bad: Record<string, string> = {
+      nothing: '',
+      'two keys': `${RESET_KEY}\n${key('S')}\n`,
+      'an option before the key': `command="id" ${RESET_KEY}\n`,
+      'an RSA key': 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDpITL968SWkdZ4XK48cD8Q\n',
+      'a private key': '-----BEGIN OPENSSH PRIVATE KEY-----\n',
+      'the deploy key': `${DEPLOY_KEY}\n`,
+    };
+    for (const [what, input] of Object.entries(bad)) {
+      const run = k.allow(input);
+      expect(run.status, what).not.toBe(0);
+      expect(run.out, what).toMatch(NOTHING_CHANGED);
+    }
+    expect(k.keys()).toBe(DEPLOY_LINE);
+    expect(existsSync(k.sudoers)).toBe(false);
+  });
+
+  it('refuses a caller that is not root, a host that is not staging and a host with no deploy account', () => {
+    const notRoot = keyHost();
+    expect(notRoot.allow(`${RESET_KEY}\n`, { FAKE_UID: '1000' }).out).toMatch(/root/);
+    const production = keyHost({ APP_ENV: 'production' });
+    expect(production.allow(`${RESET_KEY}\n`).out).toMatch(/staging only/);
+    for (const k of [notRoot, production]) {
+      expect(k.keys()).toBe(DEPLOY_LINE);
+      expect(existsSync(k.sudoers)).toBe(false);
+    }
+    const bare = keyHost();
+    rmSync(bare.authorized);
+    const run = bare.allow(`${RESET_KEY}\n`);
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(/bootstrap-host\.sh/);
+    expect(existsSync(bare.authorized)).toBe(false);
+  });
+
+  it('writes nothing through a symbolic link, and nothing when visudo refuses the rule', () => {
+    const linked = keyHost();
+    const target = join(linked.h.root, 'elsewhere');
+    writeFileSync(target, DEPLOY_LINE);
+    rmSync(linked.authorized);
+    symlinkSync(target, linked.authorized);
+    expect(linked.allow(`${RESET_KEY}\n`).status).not.toBe(0);
+    expect(readFileSync(target, 'utf8')).toBe(DEPLOY_LINE);
+    expect(existsSync(linked.sudoers)).toBe(false);
+
+    const refused = keyHost({}, 'exit 1');
+    expect(refused.allow(`${RESET_KEY}\n`).status).not.toBe(0);
+    expect(refused.keys()).toBe(DEPLOY_LINE);
+    expect(readdirSync(dirname(refused.sudoers))).toEqual([]);
   });
 });

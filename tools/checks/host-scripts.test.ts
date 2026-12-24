@@ -1595,6 +1595,39 @@ describe('host-audit.sh: who may sign in over SSH (01 §5.4.3)', () => {
   });
 });
 
+describe('host-audit.sh: what deploy may run with sudo (01 §5.4.3; 09 §5.7)', () => {
+  const line = 'sudo lets deploy run deploy.sh and the demo reset only';
+  const deploy = '    (root) NOPASSWD: /opt/cousj/bin/deploy.sh';
+  const reset = '    (root) NOPASSWD: /opt/cousj/bin/demo-reset.sh reset';
+  const audit = (...rules: string[]): string =>
+    host(stagingEnv(), {
+      docker: 'exit 0',
+      sshd: 'exit 0',
+      systemctl: 'exit 0',
+      sudo: `printf '%s\\n' 'User deploy may run the following commands on host:' ${rules
+        .map((rule) => `'${rule}'`)
+        .join(' ')}`,
+    }).run('host-audit.sh').out;
+
+  it('passes deploy.sh alone, and deploy.sh with the demo reset of the nightly key', () => {
+    expect(audit(deploy)).toContain(`PASS ${line}`);
+    expect(audit(deploy, reset)).toContain(`PASS ${line}`);
+    expect(audit(reset, deploy)).toContain(`PASS ${line}`);
+  });
+
+  it('fails any other rule, the demo reset with any argument, and no deploy rule at all', () => {
+    for (const rules of [
+      [deploy, '    (root) NOPASSWD: /opt/cousj/bin/demo-reset.sh'],
+      [deploy, reset, '    (root) NOPASSWD: /usr/bin/docker'],
+      [deploy, '    (ALL) NOPASSWD: ALL'],
+      [deploy, deploy],
+      [reset],
+    ]) {
+      expect(audit(...rules), rules.join(' | ')).toContain(`FAIL ${line}`);
+    }
+  });
+});
+
 describe(
   'deploy.sh: the host scripts and timers update themselves (01 §5.4.2, §6.3; B16b)',
   { timeout: RUN_MS },
@@ -2877,6 +2910,24 @@ echo "adduser $*" >> "${log}"; touch "${marks}/user-\${!#}"`,
     expect(existsSync(join(none.root, 'bin'))).toBe(false);
     expect(existsSync(join(none.prefix, 'home/deploy'))).toBe(false);
     expect(readdirSync(join(none.prefix, 'etc/sudoers.d'))).toEqual([]);
+  });
+
+  it('keeps the reset key of demo-reset.sh allow-key when it runs again, and no other added line', () => {
+    const b = boot();
+    expect(b.run(good(b)).status).toBe(0);
+    const authorized = join(b.prefix, 'home/deploy/.ssh/authorized_keys');
+    const forced = readFileSync(authorized, 'utf8');
+    const reset = `command="sudo -n ${b.root}/bin/demo-reset.sh reset",restrict ${KEY}\n`;
+    const others = [
+      `command="sudo -n ${b.root}/bin/demo-reset.sh reset" ${KEY}`,
+      `command="sudo -n ${b.root}/bin/demo-reset.sh reset",restrict,pty ${KEY}`,
+      `command="id",restrict ${KEY}`,
+      KEY,
+    ];
+    writeFileSync(authorized, `${forced}${reset}${others.join('\n')}\n`);
+    const { status, out } = b.run(good(b));
+    expect(status, out).toBe(0);
+    expect(readFileSync(authorized, 'utf8')).toBe(`${forced}${reset}`);
   });
 
   it('changes SSH last: sshd -t and the reload come after the keys, sudoers and the timer', () => {
