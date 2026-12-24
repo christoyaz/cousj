@@ -55,7 +55,13 @@ jobs:
             grep -E '^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z |exports bucket emptied )' "$dir/reply" || true
             if ((status == 0)); then exit 0; fi
             if ! grep -q 'a deploy is running' "$dir/reply"; then
-              echo "the reset failed (status $status): run demo-reset.sh on the host to see why"
+              if ((status == 255)); then
+                echo 'could not sign in to the host, or the connection dropped: check the three secrets; if the reset had started, run this workflow again'
+              elif ! grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z ' "$dir/reply"; then
+                echo "the host did not run the reset script (status $status): run allow-key on the host again (docs/runbooks/demo-reset.md)"
+              else
+                echo "the reset failed (status $status): on the host, sudo /opt/cousj/bin/demo-reset.sh check shows why and changes no data"
+              fi
               exit "$status"
             fi
             echo "the host is busy (attempt $attempt of 10)"

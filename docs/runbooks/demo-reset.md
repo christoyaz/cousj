@@ -96,14 +96,16 @@ start it late. Set it up once:
    step 13).
 4. Settings, Secrets and variables, Actions, Variables: `STAGING_DEMO_RESET` = `on`.
 5. Delete `cousj-reset` and `cousj-reset.pub` from the PC.
-6. Actions, demo-reset, "Run workflow", to try it: the run must be green and end with `the demo data is loaded`.
+6. Actions, demo-reset, "Run workflow", to try it: the run must be green and end with
+   `exports bucket emptied (n files)`.
 
 **Pause it the evening before a session:** set `STAGING_DEMO_RESET` to `off`, and back to `on` afterwards. A night's
 reset signs everyone out, drops what testers typed and removes the console's authenticators, so the staff accounts
 set theirs up again. The uptime probe can report staging down if it looks during the reset.
 
-The run's log is public: it shows only the script's own lines. When it fails, run `sudo /opt/cousj/bin/demo-reset.sh`
-on the host to read the rest.
+The run's log is public: it shows only the script's own lines. When it fails, its last line says where to look;
+`sudo /opt/cousj/bin/demo-reset.sh check` on the host shows the rest and changes no data. A run whose connection
+dropped (status 255) may have left the two staff accounts closed: run the workflow again.
 
 ## Steps
 
