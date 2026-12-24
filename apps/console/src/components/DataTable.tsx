@@ -38,6 +38,8 @@ export interface DataTableProps<Row> {
   rowKey: (row: Row) => string;
   fetchPage: (request: PageRequest) => Promise<DataTablePage<Row>>;
   emptyText: string;
+  /** False for a list whose every read is audited: no focus, reconnect, retry or page revisit reads again. */
+  autoRefetch?: boolean;
 }
 
 const SKELETON_ROWS = 5;
@@ -49,6 +51,7 @@ export function DataTable<Row>({
   rowKey,
   fetchPage,
   emptyText,
+  autoRefetch = true,
 }: DataTableProps<Row>) {
   const { t } = useTranslation();
   const sizeId = useId();
@@ -62,6 +65,16 @@ export function DataTable<Row>({
   const query = useQuery({
     queryKey: [...queryKey, limit, cursor],
     queryFn: ({ signal }) => fetchPage({ cursor, limit, signal }),
+    // A page already read is never stale then, so Previous draws it from the cache; a new mount reads it anew.
+    ...(autoRefetch
+      ? {}
+      : {
+          staleTime: Infinity,
+          refetchOnMount: 'always' as const,
+          refetchOnWindowFocus: false,
+          refetchOnReconnect: false,
+          retry: false,
+        }),
   });
   const nextCursor = query.data?.nextCursor ?? null;
 

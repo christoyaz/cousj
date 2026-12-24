@@ -31,6 +31,12 @@ export function createRoutes(
           }),
         },
         {
+          path: 'audit',
+          lazy: async () => ({
+            Component: (await import('./pages/audit/AuditPage')).AuditPage,
+          }),
+        },
+        {
           path: 'campuses',
           lazy: async () => ({
             Component: (await import('./pages/campuses/CampusesPage')).CampusesPage,
