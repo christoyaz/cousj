@@ -5,8 +5,8 @@
 // member's name and Sign out are in the top bar (B19); the banner comes with the steps that give it its data.
 import { adminOverview } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { useConsoleClient } from '../api/client-context';
@@ -111,6 +111,22 @@ function Sections() {
   );
 }
 
+// Reads pause while the browser is offline and resume on reconnect (06 §3.1), so a page would say "Loading…" with no
+// word of why. One notice here covers every page and every search; it goes by itself when the connection returns.
+function OfflineNotice() {
+  const { t } = useTranslation();
+  const online = useSyncExternalStore(
+    (notify) => onlineManager.subscribe(notify),
+    () => onlineManager.isOnline(),
+  );
+  if (online) return null;
+  return (
+    <p role="alert" className="border-b border-border bg-muted px-4 py-2 text-sm font-medium">
+      {t('console.shell.offline')}
+    </p>
+  );
+}
+
 export function Shell({
   appEnv,
   idpEndSessionUrls,
@@ -150,6 +166,7 @@ export function Shell({
         <EnvBadge appEnv={appEnv} />
         <SignOut idpEndSessionUrls={idpEndSessionUrls} />
       </header>
+      <OfflineNotice />
       <div className="lg:flex">
         <nav
           id={navId}

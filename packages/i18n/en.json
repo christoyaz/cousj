@@ -737,6 +737,7 @@
   "console.shell.navigation": "Console sections",
   "console.shell.nav.users": "Members",
   "console.shell.nav.waiting": "{{count}} waiting",
+  "console.shell.offline": "You are offline. Pages load again when your connection returns.",
   "console.shell.productName": "CoUSJ Console",
   "console.staff.caption": "Staff members and their roles",
   "console.staff.col.account": "Account",
