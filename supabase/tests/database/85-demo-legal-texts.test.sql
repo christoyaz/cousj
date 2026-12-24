@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(13);
+select plan(15);
 set local search_path = "$user", public, extensions;
 
 delete from public.legal_documents;
@@ -20,8 +20,15 @@ set local app.env = 'production';
 select private.publish_demo_legal_texts() \g /dev/null
 select is(pg_temp.published(), '', 'production gets nothing');
 
+-- The demo's members accepted charter@v1 and privacy@v1 before these rows existed: they stay onboarded.
+create temporary table before_publish as
+  select user_id from public.profile_private where onboarded_at is not null;
+select ok((select count(*) from before_publish) > 0, 'there are onboarded members to keep');
 set local app.env = 'staging';
 select private.publish_demo_legal_texts() \g /dev/null
+select is((select count(*)::int from before_publish as b
+    join public.profile_private as p using (user_id) where p.onboarded_at is null), 0,
+  'a member who had accepted these versions is still onboarded');
 select is(pg_temp.published(),
   'charter charter@v1, live_location_notice live_location@v2, privacy_notice privacy@v1',
   'staging gets the three texts');
