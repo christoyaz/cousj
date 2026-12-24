@@ -228,7 +228,13 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
   it('control: a searched trip offers Request a seat', async () => {
     searched();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(requestButton()).not.toBeNull();
     expect(screen.getByText('Request a seat')).toBeOnTheScreen();
@@ -244,7 +250,13 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
     });
     expect(outcome).toBe('blocked');
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.queryByText('Request a seat')).toBeNull();
   });
@@ -263,7 +275,13 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
     });
     expect(outcome).toBe('sent_blocked');
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.queryByText('Request a seat')).toBeNull();
   });
@@ -271,11 +289,23 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
   it('a pending request seen, then left: a later notice does not offer Request a seat again', async () => {
     searched();
     const first = await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={page}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await first.unmount();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.queryByText('Request a seat')).toBeNull();
   });
@@ -287,63 +317,116 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
       return (
         <>
           <Pressable testID="driver-cancels" onPress={() => setGone(true)} />
-          <PassengerTrip tripId={TRIP} page={gone ? null : page} onChanged={jest.fn()} now={NOW} />
+          <PassengerTrip
+            tripId={TRIP}
+            page={gone ? null : page}
+            onChanged={jest.fn()}
+            onClosed={jest.fn()}
+            now={NOW}
+          />
         </>
       );
     }
     await renderWithI18n(<Host />);
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.queryByText('Request a seat')).toBeNull();
-  });
-
-  it('the same page: a pending request that disappears reads as unavailable', async () => {
-    searched();
-    function Host() {
-      const [gone, setGone] = useState(false);
-      return (
-        <>
-          <Pressable testID="driver-cancels" onPress={() => setGone(true)} />
-          <PassengerTrip tripId={TRIP} page={gone ? null : page} onChanged={jest.fn()} now={NOW} />
-        </>
-      );
-    }
-    await renderWithI18n(<Host />);
-    await fireEvent.press(screen.getByTestId('driver-cancels'));
-    expect(screen.queryByText('Request a seat')).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Go to Home' }));
-    expect(mockDismissTo).toHaveBeenCalledWith('/');
   });
 
   it('a request seen, left, reopened and withdrawn can be asked for again', async () => {
     searched();
     mockWithdraw.mockResolvedValue({ ok: true, status: 'withdrawn' });
     const first = await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={page}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await first.unmount();
     const second = await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={page}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
     await second.unmount();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.queryByText('Request a seat')).not.toBeNull();
+  });
+
+  it('sent, the read failed, Try again answers not_found: unavailable, no seat offered', async () => {
+    searched();
+    mockRequest.mockResolvedValue({ ok: true, requestId: REQUEST });
+    function Route() {
+      const [read, setRead] = useState<'none' | 'failed' | 'answered'>('none');
+      return (
+        <>
+          <Pressable testID="try-again" onPress={() => setRead('answered')} />
+          <PassengerTrip
+            tripId={TRIP}
+            page={null}
+            onChanged={() => setRead('failed')}
+            onClosed={jest.fn()}
+            now={NOW}
+            unreadWrite={read === 'failed'}
+            readSinceWrite={read === 'answered'}
+          />
+        </>
+      );
+    }
+    await renderWithI18n(<Route />);
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    expect(screen.getByText('Request pending')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('try-again'));
+    expect(screen.queryByText('Request a seat')).toBeNull();
+    expect(screen.getByTestId('trip.unavailable')).toBeOnTheScreen();
   });
 
   it('a request withdrawn on the page can be asked for again', async () => {
     searched();
     mockWithdraw.mockResolvedValue({ ok: true, status: 'withdrawn' });
     const first = await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={page}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
     await first.unmount();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.queryByText('Request a seat')).not.toBeNull();
   });
@@ -359,6 +442,7 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
             tripId={TRIP}
             page={gone ? null : booked}
             onChanged={jest.fn()}
+            onClosed={jest.fn()}
             now={NOW}
           />
         </>
@@ -374,7 +458,13 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
     searched();
     mockRequest.mockResolvedValue({ ok: false, error: { code: 'not_found', params: {} } });
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByTestId('trip.action-primary'));
     await fireEvent.press(screen.getByTestId('trip.request.submit'));
@@ -383,7 +473,13 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
 
   it('offline: the strip shows over a pending request', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={page}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await act(() => setConnection({ offline: true }));
     expect(screen.queryByText(/^You're offline\./)).not.toBeNull();
@@ -391,7 +487,13 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
 
   it('offline: Withdraw request is disabled', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={page}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await act(() => setConnection({ offline: true }));
     expect(screen.getByRole('button', { name: 'Withdraw request' })).toBeDisabled();
@@ -399,16 +501,29 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
 
   it('control: with no search in memory, the same trip opens as unavailable', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.queryByText('Request a seat')).toBeNull();
   });
 
   it('a trip that is gone shows M68 with its way out (Go to Home)', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(screen.getByTestId('trip.unavailable')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Go to Home' })).not.toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Go to Home' }));
+    expect(mockDismissTo).toHaveBeenCalledWith('/');
   });
 });

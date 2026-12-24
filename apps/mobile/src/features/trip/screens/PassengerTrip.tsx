@@ -73,6 +73,8 @@ export interface PassengerTripProps {
   notice?: ReactNode;
   /** A write on this page worked and no read has answered since. */
   unreadWrite?: boolean;
+  /** get_trip has answered since the last write here. */
+  readSinceWrite?: boolean;
   /** The clock, for "Today" and "Tomorrow"; the current time when left out. */
   now?: Date;
   /** Opens the driver's card at once (M23's driver row). */
@@ -324,6 +326,7 @@ export function PassengerTrip({
   openChanges = false,
   notice,
   unreadWrite = false,
+  readSinceWrite = false,
 }: PassengerTripProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -352,9 +355,15 @@ export function PassengerTrip({
   const [keepError, setKeepError] = useState<ErrorText | null>(null);
 
   // A request sent here has its row set aside; only this page draws from it, and only until a read answers.
-  if (page !== null && sent !== null) setSent(null);
+  if (sent !== null && (page !== null || readSinceWrite)) setSent(null);
+  // A page that itself showed the pending request still draws the row once the request goes: it may have been
+  // withdrawn elsewhere. A page opened afterwards does not.
+  const [sawRequest, setSawRequest] = useState(false);
+  if (page?.relation === 'requester' && !sawRequest) setSawRequest(true);
   const prospect =
-    page !== null ? null : (prospectTrip(tripId) ?? (sent === null ? null : heldProspect(tripId)));
+    page !== null
+      ? null
+      : (prospectTrip(tripId) ?? (sent !== null || sawRequest ? heldProspect(tripId) : null));
   const unnamedArea = t('trip.stops.area.unnamed');
   // With a seat, the search row is over: once the seat is gone the trip is unavailable, not offered again.
   const seated = page?.relation === 'passenger';
