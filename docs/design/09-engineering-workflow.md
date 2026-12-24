@@ -978,6 +978,8 @@ The tools and their gates are 08 §18.1 and §18.3; the remediation times are 08
 | The self-pentest (08 §25) | B99 | findings fixed with a retest, or accepted in the register |
 | WAF lane (added Wed 7 Oct 2026, ADD-SEC): OWASP Coraza + CRS 4.25 LTS on the `waf-*` hostnames (01 §7.4, 08 §16.6) | weekly `waf-lane` from B50a | detection mode until B99, then blocking mode: PT-WAF-01..06 green |
 
+*As built (Thu 24 Dec 2026, B50a): `waf-lane` is its own workflow, Saturday 13:17 UTC, on the runner's local stack; 01 §7.4 says what it covers.*
+
 `pnpm security:all` runs every local tool of the list (not ZAP, MobSF or testssl, which need a deployed target or a build) and writes `security/reports/<YYYY-MM-DD>/` with each tool's output and a `README.md` (command, commit SHA, date) (08 §25.7). The research 05 §9.2 self-assessment checklist becomes `docs/sd/checklist.md` and is re-ticked at every gate. *As built (Wed 23 Dec 2026, B50 part 1): Trivy is not in the run yet (not pinned), and native-guard is left to CI; each run's `README.md` lists what it does not cover. The checklist comes later.*
 
 ---
