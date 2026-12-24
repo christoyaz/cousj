@@ -7,8 +7,9 @@
 // stays), whose Back (and Android's) returns to them. A failed read
 // is the error state with Try again and Get help (M67). Older pages load as the list nears its end (loadOlder);
 // a failed one shows under the rows with Try again (lane review, 15 Dec 2026). Not yet: the campus codes of the rows' second line (no campus read
-// exists yet: the line is left out, as for a campus not in the list), and M40's sheet (B39): the trip alone
-// opens. M32 (a changed trip) is asked for through the route's `sheet` parameter (openRoute).
+// exists yet: the line is left out, as for a campus not in the list).
+// M32 (a changed trip) and M40 (arrival, no-show, contest) are asked for through the route's `sheet` parameter
+// (openRoute).
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Platform, StyleSheet, View } from 'react-native';
