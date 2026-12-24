@@ -163,6 +163,7 @@ describe('the step, run for real with a stub ssh', () => {
     expect(failed.status).toBe(1);
     expect(failed.calls).toBe(1);
     expect(failed.out).toContain('the wipe or the load failed');
+    expect(failed.out).toContain('do what the line above says');
     expect(failed.out).toContain('demo-reset.sh check');
     expect(failed.out).not.toMatch(/DETAIL|maya|private text/);
   });
@@ -172,6 +173,15 @@ describe('the step, run for real with a stub ssh', () => {
     expect(lost.status).toBe(255);
     expect(lost.calls).toBe(1);
     expect(lost.out).toContain('could not sign in to the host, or the connection dropped');
+    // A connection that drops in the middle can hand back part of a run, with the database's lines in it.
+    const half = run([
+      [
+        255,
+        'DETAIL:  Key (email)=(maya.k@usj.test) exists.\n2026-12-24T22:17:05Z demo-reset: part',
+      ],
+    ]);
+    expect(half.out).toContain('demo-reset: part');
+    expect(half.out).not.toMatch(/DETAIL|maya/);
     const refused = run([[1, 'sudo: a password is required']]);
     expect(refused.status).toBe(1);
     expect(refused.out).toContain('the host did not run the reset script');
