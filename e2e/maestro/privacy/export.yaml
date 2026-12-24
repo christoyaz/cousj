@@ -1,6 +1,6 @@
 # priv-02 (05 §19.2, M58, M60): the member asks for their data from the Privacy centre and the page reaches "Your file
-# is ready" with "Save or share". Run it signed in as MAESTRO_PERSONA_USERNAME=maya.khoury (the default is the driver,
-# which works too).
+# is ready" with "Save or share". It signs in as the default persona
+# (karim.haddad).
 # State it needs: `pnpm demo:reset --target local` (one file a day) and the local stack serving the export-my-data
 # function.
 # Left out: "share sheet opens". The app hands the signed link to the phone (Linking.openURL), not to a share sheet, and

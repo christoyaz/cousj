@@ -2,9 +2,9 @@
 # in at Keycloak and lands back on M02 with "This account can't use CoUSJ."; after the app is stopped and opened again
 # it is still on M02, so no session was kept. The password comes from PERSONA_PASSWORD or MAESTRO_PERSONA_PASSWORD, as
 # in common/sign-in.yaml, which is not used here: it expects to reach Home.
-# It needs a clean Chrome (no persona signed in), and it leaves a session behind: Keycloak signed guest.acct1 in before
-# the app refused it, and the app, signed out, offers no Sign out. So it ends by clearing Chrome's data, which needs
-# CLEAR_CHROME=yes (an emulator only).
+# It needs a clean Chrome (no persona signed in; the Android lane clears it before each flow), and it leaves a session
+# behind: Keycloak signed guest.acct1 in before the app refused it, and the app, signed out, offers no Sign out. Run by
+# hand, clear Chrome's data (on an emulator) before another persona signs in.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
 appId: app.cousj.dev
 tags:
@@ -62,5 +62,3 @@ tags:
 - assertNotVisible:
     id: 'home|charter'
 - takeScreenshot: auth-02-relaunched
-# The next persona needs a sign-in form.
-- runFlow: ../common/reset-browser.yaml
