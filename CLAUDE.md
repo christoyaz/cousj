@@ -196,7 +196,7 @@ that fires is the guard working: never route around it.
   good (a no-show, a report or a sanction never removes it). The server stores it once; a DTO carries only the
   boolean `verified`, and nothing shows when it is false (no "New" tag). USJ membership is plain text ("Signed in
   with a USJ account"), never a badge. Faculty and campus are required to finish
-  first run (the student's change of 16 Oct 2026, S0-124b) and can be changed on the member's own profile. The faculty
+  first run (the student's change of 16 Oct 2026, S0-124b) (an app rule; the columns stay nullable) and are meant to be changeable on the member's own profile. The faculty
   is shown to riders on the person card only, never on cards. On-screen copy says "USJ community", never "students".
   Screenshots and clips use student personas only.
 - Never hard-code a campus: take it from the `campuses` table (`campus_id`, `code`); every trip has exactly one

@@ -469,7 +469,7 @@ entries:
     tag: P1
   - table: public.profiles
     column: faculty_code
-    purpose: the optional faculty, set by the member (S0-20)
+    purpose: the faculty, required at first run and set by the member (S0-124b)
     sensitivity: M
     source: member
     visible_to: [self, person_card]

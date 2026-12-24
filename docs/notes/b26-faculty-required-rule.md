@@ -1,6 +1,8 @@
 # b26-faculty-required-rule
 
-CLAUDE.md and the app concept say what the student decided on 16 October: faculty and campus are required.
+CLAUDE.md and the app concept say what the student decided on 16 October: faculty and campus are required. The lines
+of designs 03 and 08 and of the data inventory that still said optional are corrected too. Still to build: the campus
+row in Edit profile. The privacy notice is not changed here.
 
 ## AI-USAGE
 
