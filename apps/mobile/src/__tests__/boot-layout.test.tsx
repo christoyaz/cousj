@@ -132,6 +132,13 @@ describe('the root layout hooks up the boot gate (05 §3.1)', () => {
     await waitFor(() => expect(rendered.getPathname()).toBe(to));
   });
 
+  it('draws the environment ribbon over every screen of a non-production build (05 §4.7)', async () => {
+    const fake = fakeBootClient(present, online());
+    const rendered = await open(fake, '/settings/about');
+    await booted(fake);
+    expect(rendered.getByTestId('envRibbon')).toBeOnTheScreen();
+  });
+
   it('active stays on Home, the first tab (B25; was the About stub until the tabs existed)', async () => {
     const fake = fakeBootClient(present, online());
     const rendered = await open(fake, '/');
