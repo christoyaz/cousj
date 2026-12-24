@@ -1,6 +1,8 @@
 // M64 Settings (05 M64 as amended by S0-125; B26): two groups, "On this phone" (Notifications and Location with
 // the phone's state, Navigation app, Language) and "About CoUSJ" (Privacy notice, About). Emergency numbers is
 // X5's and stays out while its flag is off. Queried by role and name.
+import type { ViewStyle } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { SettingsScreen, type SettingsScreenProps } from '../screens/SettingsScreen';
@@ -117,5 +119,18 @@ describe('SettingsScreen (M64)', () => {
     }
     const about = within(screen.getByTestId('settings-about-group'));
     expect(about.getAllByRole('button')).toHaveLength(2);
+  });
+});
+
+describe('SettingsScreen, the navigation app choices (07 §9.4)', () => {
+  it('gives every choice 48 dp to touch', async () => {
+    // The chip is 32 dp with 8 dp of slop, which Android clips at the group's edge: the group gives it room
+    // above and below, and 16 dp between rows keeps one row's slop off the next (07 §9.4).
+    await renderWithI18n(<SettingsScreen {...props()} />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Navigation app/u }));
+    const style = StyleSheet.flatten(
+      screen.getByTestId('settings-navApp-group').props.style as ViewStyle,
+    );
+    expect(style).toMatchObject({ paddingVertical: 8, gap: 16 });
   });
 });

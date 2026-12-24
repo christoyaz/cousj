@@ -37,6 +37,7 @@ import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { withAlpha } from './colour';
 import { NO_CAP, RIPPLE, hiddenFromAccessibility } from './state';
+import { useAnnounce } from './useAnnounce';
 
 type CampusRow = Database['public']['Tables']['campuses']['Row'];
 
@@ -172,6 +173,11 @@ export function CampusPicker({
     </TouchableRipple>
   );
 
+  // Said on iPhone as it appears (07 §9.2); Android reads the live line.
+  const none =
+    all.length === 0 && searching ? t('find.campus.empty', { query: query.trim() }) : null;
+  useAnnounce(none, { after: 800 }); // once the typing pauses
+
   return (
     // Room to scroll the last rows above the keyboard: an edge-to-edge window does not resize (B06).
     <View testID={testID} style={{ paddingBottom: room }}>
@@ -256,7 +262,7 @@ export function CampusPicker({
           accessibilityLiveRegion="polite"
           style={{ color: theme.colors.onSurface, padding: theme.space['4'] }}
         >
-          {t('find.campus.empty', { query: query.trim() })}
+          {none}
         </AppText>
       ) : null}
     </View>

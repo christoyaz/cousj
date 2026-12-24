@@ -26,8 +26,8 @@ export interface StateAction {
 interface StateFormProps {
   icon: AppIconName;
   text: string;
-  /** Set when the line must be said as it appears (a failure). */
-  live?: 'assertive';
+  /** Set when the line must be said as it appears: a failure, or an answer the member waits for. */
+  live?: 'assertive' | 'polite';
   /** The line as a screen reader says it, when it differs from its words. */
   textA11y?: string;
   testID: string;
@@ -64,6 +64,8 @@ interface EmptyBase {
   text: string;
   /** The line as a screen reader says it, when the copy has a spoken form. */
   textA11y?: string;
+  /** For an answer the member waits for (M23's none found): Android says the line as it appears. */
+  announce?: boolean;
   testID?: string;
 }
 
@@ -80,11 +82,18 @@ export function EmptyState({
   textA11y,
   primary,
   secondary,
+  announce = false,
   testID = 'empty-state',
 }: EmptyStateProps) {
   const theme = useAppTheme();
   return (
-    <StateForm icon={icon} text={text} textA11y={textA11y} testID={testID}>
+    <StateForm
+      icon={icon}
+      text={text}
+      textA11y={textA11y}
+      live={announce ? 'polite' : undefined}
+      testID={testID}
+    >
       {primary === undefined ? null : (
         <View
           testID={`${testID}-actions`}
