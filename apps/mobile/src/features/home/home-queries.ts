@@ -2,7 +2,7 @@
 // read again each time Home is focused, each time the app returns to the foreground with Home on top and each time
 // a notification arrives or the user: topic joins (a request answered, a seat booked, a trip edited or started elsewhere
 // shows at once). A failed first read keeps nothing: Home then draws the card at rest, which needs no read (S0-88);
-// a failed re-read keeps the card shown.
+// a failed re-read keeps what is shown.
 // useHomeBell is the bell's unread count (get_unread_counts, B25), read again on the same returns.
 import { getHome, type Home } from '@cousj/api-client';
 import { useFocusEffect } from 'expo-router';
@@ -38,7 +38,7 @@ export function useHome(): HomeQuery {
       let live = true;
       let controller: AbortController | undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const read = (foreground: boolean) => {
+      const read = () => {
         // A read still running is dropped for the newer one.
         controller?.abort();
         clearTimeout(timer);
@@ -55,20 +55,24 @@ export function useHome(): HomeQuery {
           )
           .then((next) => {
             if (!live || controller !== own) return;
-            // A re-read (a return to the foreground, a notification) that fails leaves what Home already shows: the
-            // member may be offline at the kerb, and the next focus, return or signal reads again. A failed read on
-            // focus, with nothing shown yet, is the error.
+            // A re-read that fails, on focus or on return to the foreground, leaves what Home already shows: the
+            // member may be offline at the kerb, and the next focus or return reads again (05 M11 S0-88, §4.1
+            // S-ERR "with data loaded earlier, the data stays"). Its clock moves on, so "Today" and "Tomorrow" are
+            // those of now, not of the evening the data was read. A first read that fails is `error`; Home then
+            // draws the card at rest, which needs no read.
             setQuery((shown) =>
-              foreground && next.status === 'error' && shown.status === 'ready' ? shown : next,
+              next.status === 'error' && shown.status === 'ready'
+                ? { ...shown, readAt: new Date() }
+                : next,
             );
           });
       };
-      read(false);
-      readAgain.current = () => read(true);
+      read();
+      readAgain.current = read;
       // Back from the background with Home still on top: the driver may have tapped Start trip meanwhile, and focus
       // does not fire again (the ride status line, S0-86).
       const subscription = AppState.addEventListener('change', (state) => {
-        if (state === 'active') read(true);
+        if (state === 'active') read();
       });
       return () => {
         live = false;
