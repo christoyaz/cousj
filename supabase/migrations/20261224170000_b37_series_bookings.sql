@@ -34,6 +34,27 @@ create unique index series_bookings_live_key on public.series_bookings (series_i
 create index series_bookings_renewal_idx on public.series_bookings (series_id, weekday) where status = 'active';
 create index series_bookings_passenger_idx on public.series_bookings (passenger_id, status);
 alter table public.series_bookings enable row level security;
+-- 03 §3.18, SB-4 (B37 part 1b): a deleted passenger's seat rows are deleted with their profile, before the foreign keys act. Set null
+-- alone left each row readable to the driver after the passenger had blocked them, since the block row goes with its blocker and
+-- the policy lets a row with no passenger through (08 §6.3: the pickup place is the passenger's); it also set a booking's
+-- series_booking_id and passenger_id in one statement, which the foreign keys cannot both apply to the same row. A deleted
+-- driver's seats end with their series (deletion_effects) and go with it (trip_series.driver_id cascades).
+create function private.delete_member_seats() returns trigger
+language plpgsql volatile security definer set search_path = ''
+as $$
+begin
+  delete from public.series_bookings as sb where sb.passenger_id = old.id;
+  return old;
+end;
+$$;
+revoke all on function private.delete_member_seats() from public, anon, authenticated, service_role;
+create trigger profiles_delete_member_seats before delete on public.profiles
+  for each row execute function private.delete_member_seats();
+
+-- 03 §3.18 (B43): a member scheduled for deletion starts no new standing seat, as no other table that holds a member
+-- (private.refuse_scheduled_deletion, 20261222410000): no function that inserts here, now or later, can forget it.
+create trigger series_bookings_refuse_scheduled_deletion before insert on public.series_bookings
+  for each row execute function private.refuse_scheduled_deletion('passenger_id', 'driver_id');
 
 -- 02 §9: the standing booking's edges added to the whole table so far (each step's migration replaces it).
 create or replace function private.check_transition(p_table text, p_from text, p_to text) returns void

@@ -2247,6 +2247,8 @@ private:
     # B37 part 4a, 03 SB-4: ends one standing seat; tells one side that a seat ended (the dedupe key is the seat's).
     - private.end_standing_seat(uuid, text, timestamp with time zone, boolean)
     - private.tell_seat_ended(uuid, uuid)
+    # B37 part 1b, 03 §3.18: the trigger function that deletes a deleted passenger's standing seats before the profile goes.
+    - private.delete_member_seats()
     - private.refix_conversations(uuid)
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)

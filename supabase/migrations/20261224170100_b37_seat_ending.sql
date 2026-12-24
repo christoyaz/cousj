@@ -32,7 +32,7 @@ revoke all on function private.end_standing_seat(uuid, text, timestamptz, boolea
 comment on function private.end_standing_seat(uuid, text, timestamptz, boolean) is
   'B37, 03 SB-4: ends one live standing seat (no-op when ended); p_tell tells the passenger series_booking.ended.';
 
--- Tells one side that a seat ended, once per seat (the dedupe key is the seat's, as the series' trigger's).
+-- Tells one side that a seat ended, once per seat (the dedupe key is the seat's).
 create function private.tell_seat_ended(p_seat uuid, p_to uuid) returns void
 language plpgsql volatile set search_path = ''
 as $$
@@ -48,7 +48,8 @@ end;
 $$;
 revoke all on function private.tell_seat_ended(uuid, uuid) from public, anon, authenticated, service_role;
 
--- is needed: only the seat is written.
+-- The seat's passenger or its series' driver ends the seat, always free (SB-4). §1.8: the series FOR NO KEY UPDATE (level 1),
+-- then the seat (level 6); no trip and no user lock is needed, as only the seat is written.
 create function public.end_series_booking(p_series_booking_id uuid) returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$

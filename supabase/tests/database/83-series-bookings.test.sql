@@ -78,7 +78,7 @@ select is(pg_temp.columns_of('public.series_bookings'), array[
 select is(enum_range(null::public.series_booking_status)::text[], array['active', 'paused', 'ended'],
   'series_booking_status is active, paused, ended (02 §4)');
 select is(pg_temp.fk_of('public.series_bookings', 'series_id'), 'trip_series c', 'series_bookings.series_id → trip_series, cascade');
-select is(pg_temp.fk_of('public.series_bookings', 'passenger_id'), 'profiles n', 'series_bookings.passenger_id → profiles, set null');
+select is(pg_temp.fk_of('public.series_bookings', 'passenger_id'), 'profiles n', 'series_bookings.passenger_id → profiles, set null (the profile''s delete trigger removes the seats first: 89-seat-ending)');
 select is(pg_temp.fk_of('public.series_bookings', 'driver_id'), 'profiles n', 'series_bookings.driver_id → profiles, set null');
 select is(pg_temp.fk_of('public.series_bookings', 'created_from_request_id'), 'ride_requests n',
   'series_bookings.created_from_request_id → ride_requests, set null');

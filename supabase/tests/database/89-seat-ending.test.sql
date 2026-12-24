@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(41);
+select plan(47);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -182,8 +182,9 @@ rollback to savepoint gcap;
 create extension if not exists pgrowlocks with schema extensions;
 create temp table series_modes (series_id uuid not null, modes text[] not null);
 grant all on series_modes to public;
--- whether or not they were rolled back, so a series used twice would show the first call's lock): S9, S8 and S7, each with a
--- seat (SB9 ...), a trip (T9 ...) and a booking (B9 ...) some weeks on.
+-- A series of its own for the lock probe, that nothing in this file has touched (pgrowlocks shows the members of a multixact
+-- whether or not they were rolled back, so a series used twice would show the first call's lock): S7, with a seat (SB7 ...),
+-- a trip (T7 ...) and a booking (B7 ...) some weeks on.
 create function pg_temp.id(p_prefix text, p_n integer) returns uuid
 language sql immutable as $$ select (p_prefix || '-0000-4000-8000-00000000000' || p_n)::uuid $$;
 create function pg_temp.mk(p_n integer) returns void
@@ -224,7 +225,7 @@ select ok(:'ok_series3'::boolean, 'ending a seat holds its series FOR NO KEY UPD
 -- 4. a member's deletion ends their standing seats (03 §3.18, SB-4): the passenger's own, and those on a deleted driver's series
 savepoint delp;
 select private.deletion_effects(pg_temp.uid('U-ACC'), now());
-select is(pg_temp.seat(), 'ended,member_deleted,true', 'a deleted passenger''s seat ends, so the delete of the profile can go through');
+select is(pg_temp.seat(), 'ended,ended_by_passenger,true', 'a deleted passenger''s seat ends, under a reason that says nothing about the account');
 select is(pg_temp.told(), jsonb_build_array(pg_temp.uid('U-DRV')), 'and the driver is told');
 rollback to savepoint delp;
 savepoint deld;
@@ -233,6 +234,47 @@ select is(pg_temp.seat(), 'ended,series_ended,true', 'a deleted driver''s series
 select is(pg_temp.told(), jsonb_build_array(pg_temp.uid('U-ACC')), 'and the passenger is told');
 rollback to savepoint deld;
 select is(pg_temp.seat(), 'active,,false', 'set-up: nothing of the two calls stayed');
+
+-- 5. the whole deletion: a passenger who blocked the driver is deleted, and the driver reads nothing of their seat
+create function pg_temp.reads(p_code text) returns bigint language plpgsql as $$
+declare
+  v bigint;
+begin
+  perform tests.authenticate_as(p_code);
+  select count(*) into v from public.series_bookings as sb where sb.id = 'a3700000-0000-4000-8000-000000000001';
+  perform pg_catalog.set_config('role', 'postgres', true);
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  return v;
+end;
+$$;
+create function pg_temp.flip(p_sql text) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  execute p_sql;
+  set local session_replication_role = origin;
+end;
+$$;
+update public.series_bookings set pickup_point = 'POINT(35.6 33.95)'::extensions.geography where id = pg_temp.sb();
+select is(pg_temp.reads('U-DRV'), 1::bigint, 'before any block the driver reads the seat');
+select pg_temp.uid('U-DRV') as drv \gset
+select tests.authenticate_as('U-ACC');
+select public.block_user(:'drv'::uuid, gen_random_uuid());
+select set_config('role', 'postgres', true), set_config('request.jwt.claims', '', true);
+select is(pg_temp.reads('U-DRV'), 0::bigint, 'the block hides it from the driver');
+select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '5 days'
+  where user_id = (select user_id from tests.personas where code = 'U-ACC') $q$);
+select is(svc.delete_account(pg_temp.uid('U-ACC'), now() + interval '11 days') ->> 'user_id', pg_temp.uid('U-ACC')::text,
+  'the passenger is deleted, though they held a live seat');
+select is((select count(*) from public.series_bookings where id = pg_temp.sb()), 0::bigint,
+  'the seat went with them, so the driver they blocked reads no pickup place after the block row is gone');
+select is(pg_temp.reads('U-DRV'), 0::bigint, 'and the driver reads nothing of it');
+
+-- 6. a member scheduled for deletion starts no standing seat (private.refuse_scheduled_deletion)
+select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '1 day'
+  where user_id = (select user_id from tests.personas where code = 'U-CXL') $q$);
+select throws_ok(format($q$ insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+  values ('a2900000-0000-4000-8000-000000000001', %L, %L, 2, 'Late', 0) $q$, pg_temp.uid('U-CXL'), pg_temp.uid('U-DRV')),
+  'PT403', 'account_inactive', 'a member scheduled for deletion starts no standing seat');
 
 select * from finish();
 rollback;

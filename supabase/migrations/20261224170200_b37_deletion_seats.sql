@@ -49,8 +49,9 @@ begin
     v_trips := v_trips + 1;
   end loop;
   -- B37 (03 §3.18, SB-4; §1.8 level 6, before the bookings; the result keeps its three counts, which the audit catalogue's
-  -- account.deletion_requested lists): the member's standing seats end with it (a live one needs its passenger, so the profile's
-  -- delete would fail on its check), and so do those on the series of a deleted driver, which end below. The other side is told.
+  -- account.deletion_requested lists): the member's standing seats end with it, and so do those on the
+  -- series of a deleted driver, which end below. The other side is told. A deleted passenger's seat rows go with the profile
+  -- (a trigger on profiles), so a block they made leaves no pickup behind for the one they blocked.
   -- The member's own series are locked above; a seat of theirs on another driver's series is locked here without that series
   -- (trips, user locks, then the seat: a subset of the §1.8 chain, which no path takes the other way round). The member's pending
   -- requests first (§1.8 level 5): a driver's deletion takes a passenger's request in deletion_cancel_trip and then its standing
@@ -62,9 +63,10 @@ begin
       and (sb.passenger_id = p_uid or sb.series_id in (select s.id from public.trip_series as s where s.driver_id = p_uid))
     order by sb.id for update of sb
   loop
-    update public.series_bookings as sb set status = 'ended', ended_at = p_now,
-      ended_reason = case when sb.passenger_id = p_uid then 'member_deleted' else 'series_ended' end
-    where sb.id = v_id returning * into v_sb;
+    select * into v_sb from public.series_bookings as sb where sb.id = v_id;
+    -- The reason says nothing about the account (03 §3.18): the passenger's own choice, or the series' end for the driver's.
+    perform private.end_standing_seat(v_id, case when v_sb.passenger_id = p_uid then 'ended_by_passenger' else 'series_ended' end,
+      p_now, false);
     v_other := case when v_sb.passenger_id = p_uid then v_sb.driver_id else v_sb.passenger_id end;
     perform private.tell_seat_ended(v_sb.id, v_other);
   end loop;
