@@ -46,8 +46,9 @@ const settled = async () => {
 /** The tab comes back: the registry is read again, and the answer is on the page. */
 const comeBack = async () => {
   const before = page.reads();
-  await act(async () => {
+  await act(() => {
     window.dispatchEvent(new Event('visibilitychange'));
+    return Promise.resolve();
   });
   await waitFor(() => expect(page.reads()).toBeGreaterThan(before));
   await settled();
