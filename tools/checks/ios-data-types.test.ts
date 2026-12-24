@@ -24,4 +24,19 @@ describe('the iOS privacy manifest and the data inventory (ADR 0006)', () => {
     const given = entries.filter((e) => e.source === 'member' || e.source === 'idp').map(column);
     expect(given.filter((name) => !declared.includes(name))).toEqual([]);
   });
+
+  // Member-given or place values the inventory labels `system` or `derived`, so the test above cannot see them.
+  it('places the twins of placed columns that the inventory does not call a member’s', () => {
+    expect(IOS_DATA_TYPES['PreciseLocation']).toContain('public.trip_series.home_label');
+    expect(IOS_DATA_TYPES['OtherUserContent']).toContain('public.bookings.cancel_reason_code');
+  });
+
+  // Apple reads only its own names: a misspelt one would pass both this list and app.config.ts.
+  it('uses only names Apple lists', () => {
+    const apple =
+      'Name EmailAddress PhoneNumber PhysicalAddress OtherUserContactInfo Health Fitness PaymentInfo CreditInfo OtherFinancialInfo PreciseLocation CoarseLocation SensitiveInfo Contacts EmailsOrTextMessages PhotosorVideos AudioData GameplayContent CustomerSupport OtherUserContent BrowsingHistory SearchHistory UserID DeviceID PurchaseHistory ProductInteraction AdvertisingData OtherUsageData CrashData PerformanceData OtherDiagnosticData EnvironmentScanning Hands Head OtherDataTypes'.split(
+        ' ',
+      );
+    expect(Object.keys(IOS_DATA_TYPES).filter((type) => !apple.includes(type))).toEqual([]);
+  });
 });
