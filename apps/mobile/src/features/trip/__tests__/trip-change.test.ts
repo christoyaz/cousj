@@ -2,7 +2,7 @@
 // passenger's own pickup as the new time only (the server sends no old pickup), and nothing for a field a
 // passenger has no line for (the seats, the note, the driver's own pin). Times are Beirut clock times.
 import type { TripChange } from '@cousj/api-client';
-import { changeRows } from '../trip-change';
+import { changeRows, isBackToAgreed } from '../trip-change';
 
 const base: TripChange = {
   changeId: 7,
@@ -105,5 +105,39 @@ describe('changeRows', () => {
       'from_campus',
     );
     expect(rows).toEqual({ departure: null, arrival: null, pickup: null });
+  });
+});
+
+describe('changeRows, a change that was changed back', () => {
+  it('keeps the pickup time on a trip to the campus, and has none on one from it', () => {
+    const change = { ...base, fields: [], newPickupEtaAt: '2026-12-28T05:49:00+00:00' };
+    expect(changeRows(change, 'to_campus').pickup).toEqual(new Date('2026-12-28T05:49:00Z'));
+    expect(changeRows(change, 'from_campus').pickup).toBeNull();
+  });
+});
+
+describe('isBackToAgreed', () => {
+  it('is true only when the merged change has no field left: every value is back', () => {
+    expect(isBackToAgreed({ ...base, fields: [] })).toBe(true);
+  });
+  it('is false while any field is still changed, shown to a passenger or not', () => {
+    expect(
+      isBackToAgreed({
+        ...base,
+        fields: [
+          {
+            name: 'departure_at',
+            old: '2026-12-28T05:25:00+00:00',
+            new: '2026-12-28T05:35:00+00:00',
+          },
+        ],
+      }),
+    ).toBe(false);
+    expect(isBackToAgreed({ ...base, fields: [{ name: 'seats_total', old: 2, new: 3 }] })).toBe(
+      false,
+    );
+    expect(
+      isBackToAgreed({ ...base, fields: [{ name: 'home_pin_moved_m', old: null, new: 300 }] }),
+    ).toBe(false);
   });
 });

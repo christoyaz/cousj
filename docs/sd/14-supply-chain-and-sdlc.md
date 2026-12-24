@@ -31,7 +31,7 @@ Design: [08 §18](../design/08-security-privacy.md) and [09](../design/09-engine
 
 Nightly (`nightly.yml`): gitleaks over the whole history, osv-scanner, zizmor, and the pull-request suite when `main` moved. Weekly (`weekly.yml`): docs PDFs and an iOS simulator run.
 
-No Android end-to-end run is part of the merge gate. A workflow started by hand runs the Maestro flows of `e2e/maestro/` on an emulator (`.github/workflows/android-e2e.yml`); no passing run is recorded here. The local test WAF (`pnpm waf:test`) is also run by hand. An Android build in Expo can be started by hand (`eas-android-build.yml`, `tools/ci/eas-build.test.ts`); no run is recorded here.
+No Android end-to-end run is part of the merge gate. A workflow started by hand runs the Maestro flows of `e2e/maestro/` on an emulator (`.github/workflows/android-e2e.yml`); some flows have passed on an emulator (Actions runs 51526829793 and 51526886920, Thu 24 Dec 2026, on branches); the whole set has not. The local test WAF (`pnpm waf:test`) is also run by hand. An Android build in Expo can be started by hand (`eas-android-build.yml`, `tools/ci/eas-build.test.ts`); no run is recorded here.
 
 ## Pipeline and supply-chain hardening
 

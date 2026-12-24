@@ -304,6 +304,8 @@
   "request.acceptLate.title": "Accept anyway?",
   "request.actions.accept": "Accept",
   "request.actions.decline": "Decline",
+  "request.detail.accepted": "Request accepted",
+  "request.detail.accepted.invite": "Invite accepted",
   "request.detail.asksForSeat": "asks for a seat",
   "request.detail.effect": "Adds {{minutes}} min · at {{campusCode}} {{time}}, your promise {{promise}}",
   "request.detail.invitesYou": "invites you",

@@ -433,6 +433,32 @@ describe('BootProvider: a run that a newer run superseded is dropped', () => {
   });
 });
 
+describe('BootProvider: a quiet recheck (05 §8, account.changed)', () => {
+  it('that cannot reach the server does not drop a SIGNED_OUT run still under way', async () => {
+    const fake = fakeBootClient(present, online());
+    await mount(fake);
+    await waitFor(() => expect(kind()).toBe('active'));
+    let release: (answer: SessionAnswer) => void = () => undefined;
+    fake.session = () => new Promise((resolve) => (release = resolve));
+    await act(() => {
+      fake.emit('SIGNED_OUT');
+    });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    fake.session = none;
+    fake.answers.get_public_config = () =>
+      Promise.resolve({ data: null, error: { message: 'boom' }, status: 500 });
+    await act(async () => {
+      current()?.recheck();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    fake.answers.get_public_config = () => Promise.resolve(ok(config()));
+    await act(() => {
+      release(none);
+    });
+    await waitFor(() => expect(kind()).toBe('signedOut'));
+  });
+});
+
 describe("BootProvider with the app's own client (auth-js 2.118, 05 §7.1's options)", () => {
   it('at a cold start, a stored session whose refresh the server refuses lands on M02 with auth.session_expired (M01 Accept)', async () => {
     const { createSupabase } = jest.requireActual<typeof SupabaseModule>('../../../lib/supabase');

@@ -72,6 +72,14 @@ export function parseSettingsHistory(answer: unknown): SettingVersion[] | null {
   return parsed.success ? parsed.data : null;
 }
 
+// JSON with every object's keys in one order, so two values compare as jsonb does.
+const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_key, v: unknown) =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : v,
+  );
+
 /** The first rule a value breaks, with the bound when it is a number bound; null when the value fits. */
 export type SettingIssue =
   { rule: 'type' | 'integer' | 'enum' } | { rule: 'minimum' | 'maximum'; bound: number };
@@ -89,10 +97,6 @@ export function settingValueIssue(
   if (type === 'integer' || type === 'number') {
     if (typeof value !== 'number' || !Number.isFinite(value)) return { rule: 'type' };
     if (type === 'integer' && !Number.isInteger(value)) return { rule: 'integer' };
-    const min = bound(schema, 'minimum');
-    if (min !== null && value < min) return { rule: 'minimum', bound: min };
-    const max = bound(schema, 'maximum');
-    if (max !== null && value > max) return { rule: 'maximum', bound: max };
   } else if (type === 'boolean' || type === 'string') {
     if (typeof value !== type) return { rule: 'type' };
   } else if (type === 'array') {
@@ -108,12 +112,17 @@ export function settingValueIssue(
     if (value === null || typeof value !== 'object' || Array.isArray(value))
       return { rule: 'type' };
   }
+  // As private.value_matches: a bound holds only for a number, and holds whether or not the schema names a type.
+  const min = bound(schema, 'minimum');
+  const max = bound(schema, 'maximum');
+  if (min !== null || max !== null) {
+    if (typeof value !== 'number') return { rule: 'type' };
+    if (min !== null && value < min) return { rule: 'minimum', bound: min };
+    if (max !== null && value > max) return { rule: 'maximum', bound: max };
+  }
   const allowed = schema['enum'];
   // jsonb equality, as the server compares: a list or object choice matches by content, not by reference.
-  if (
-    Array.isArray(allowed) &&
-    !allowed.some((option) => JSON.stringify(option) === JSON.stringify(value))
-  ) {
+  if (Array.isArray(allowed) && !allowed.some((option) => canonical(option) === canonical(value))) {
     return { rule: 'enum' };
   }
   return null;

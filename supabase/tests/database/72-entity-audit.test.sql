@@ -60,8 +60,9 @@ end;
 $$;
 create function pg_temp.apply(p_code text, p_user text, p_action text, p_reason text, p_report text) returns jsonb
 language sql as $$
-  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L, null, array[%L]::uuid[])',
-    pg_temp.uid(p_user), p_action, p_reason, p_report))
+  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L, null, array[%L]::uuid[], p_reason_code => %L)',
+    pg_temp.uid(p_user), p_action, p_reason, p_report,
+    case when p_action <> 'warn' then 'other' end))
 $$;
 
 -- 1. A report nobody has acted on: an empty trail.
@@ -196,7 +197,7 @@ select pg_temp.rep(8, 'in_review', 'ADM', 'MOD', 'U-UNR');
 select is(pg_temp.trail('MOD', 'a2000000-0000-4000-8000-000000000308') ->> 'message', 'not_found', 'the reporter reads no trail of their own report');
 select pg_temp.rep(9, 'in_review', 'ADM', 'U-REQ', 'MOD');
 select is(pg_temp.trail('MOD', 'a2000000-0000-4000-8000-000000000309') ->> 'message', 'not_found', 'nor does the target');
-select is(pg_temp.trail('MOD', 'a2000000-0000-4000-8000-000000000301', 'user') ->> 'message', 'invalid_input', 'an entity other than report is refused for now');
+select is(pg_temp.trail('MOD', 'a2000000-0000-4000-8000-000000000301', 'vehicle') ->> 'message', 'invalid_input', 'an entity with no trail is refused');
 select is(pg_temp.run_as('MOD', $$select public.admin_entity_audit(null, 'a2000000-0000-4000-8000-000000000301')$$) ->> 'message', 'invalid_input', 'so is no entity');
 
 select * from finish();

@@ -19,6 +19,16 @@ jest.mock('@maplibre/maplibre-react-native', () => ({
   },
 }));
 
+const mockServicesEnabled = jest.fn<Promise<boolean>, []>();
+const mockEnableProvider = jest.fn<Promise<void>, []>();
+const mockRealFix = jest.fn<Promise<unknown>, [unknown]>(() => Promise.reject(new Error('off')));
+jest.mock('expo-location', () => ({
+  Accuracy: { Balanced: 3 },
+  getCurrentPositionAsync: (options: unknown) => mockRealFix(options),
+  hasServicesEnabledAsync: () => mockServicesEnabled(),
+  enableNetworkProviderAsync: () => mockEnableProvider(),
+}));
+
 describe('platformLocationPorts', () => {
   afterEach(() => jest.restoreAllMocks());
 
@@ -60,6 +70,38 @@ describe('platformLocationPorts', () => {
     expect(MAP_LOCATION_ASKED_KEY).toBe('map_location_asked');
   });
 
+  describe('enableServices', () => {
+    beforeEach(() => {
+      mockEnableProvider.mockReset().mockResolvedValue();
+      mockServicesEnabled.mockReset().mockResolvedValue(false);
+    });
+
+    it('on Android with services off, shows the system prompt and says they are on', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      await expect(platformLocationPorts.enableServices?.()).resolves.toBe(true);
+      expect(mockEnableProvider).toHaveBeenCalled();
+    });
+
+    it('says no when the member refuses the prompt', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      mockEnableProvider.mockRejectedValue(new Error('denied'));
+      await expect(platformLocationPorts.enableServices?.()).resolves.toBe(false);
+    });
+
+    it('shows no prompt when services are on (no fix in time)', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      mockServicesEnabled.mockResolvedValue(true);
+      await expect(platformLocationPorts.enableServices?.()).resolves.toBe(false);
+      expect(mockEnableProvider).not.toHaveBeenCalled();
+    });
+
+    it('does nothing on iOS, which has no such prompt', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      await expect(platformLocationPorts.enableServices?.()).resolves.toBe(false);
+      expect(mockEnableProvider).not.toHaveBeenCalled();
+    });
+  });
+
   describe('position', () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
@@ -74,6 +116,20 @@ describe('platformLocationPorts', () => {
         accuracyM: 18,
       });
       expect(jest.getTimerCount()).toBe(0);
+    });
+
+    // MapLibre only reads the phone's last fix, which is empty just after location is turned on (05 §10.1).
+    it('asks for a real fix when the phone has no last one, without a system dialog', async () => {
+      mockCurrentPosition.mockResolvedValue(undefined);
+      mockRealFix.mockResolvedValueOnce({
+        coords: { latitude: 34.1, longitude: 35.6, accuracy: 30 },
+      });
+      await expect(platformLocationPorts.position()).resolves.toEqual({
+        lat: 34.1,
+        lng: 35.6,
+        accuracyM: 30,
+      });
+      expect(mockRealFix).toHaveBeenCalledWith({ accuracy: 3, mayShowUserSettingsDialog: false });
     });
 
     it('gives null when MapLibre has none, and when none comes within 10 s', async () => {

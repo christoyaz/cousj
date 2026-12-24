@@ -26,6 +26,7 @@ jest.mock('../trip-writes', () => ({
   useCancelTrip: () => ({ submitting: false, cancel: jest.fn() }),
   useBookingCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
   useCancelBooking: () => ({ submitting: false, cancel: jest.fn() }),
+  useRemovePassenger: () => ({ submitting: false, remove: jest.fn() }),
 }));
 jest.mock('../useTripChange', () => ({
   useTripChange: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
@@ -69,6 +70,7 @@ const driver = {
   route: 'wyzmEssnyE_@?',
   stops: [stop(0, 'origin', KASLIK), stop(1, 'pickup', OTHER), stop(2, 'destination', CST)],
   pendingRequestsCount: 0,
+  seats: [],
 } as unknown as DriverTrip;
 
 const requester = {
@@ -116,7 +118,9 @@ describe('the fixed route map behind M26', () => {
   });
 
   it("the driver's page draws the route, the start, the numbered stops and the campus", async () => {
-    await renderWithI18n(<DriverTripPage trip={driver} now={NOW} onChanged={jest.fn()} />);
+    await renderWithI18n(
+      <DriverTripPage trip={driver} now={NOW} onChanged={jest.fn()} onClosed={jest.fn()} />,
+    );
     expect(lastData()).toMatchObject({
       departure: KASLIK,
       stops: [{ at: OTHER, n: 1 }],
