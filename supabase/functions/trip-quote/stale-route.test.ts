@@ -135,20 +135,34 @@ Deno.test(
     const stops = q.stored.stops as { stop_id?: string; leg_duration_s?: number }[];
     assert.equal(stops[1]!.stop_id, id(2)); // the pin goes after B2
     assert.equal(stops[1]!.leg_duration_s, fallbackLeg(P.O!, P.B2!).durationS);
+    // Both sides of the detour drop the removed stop: the straight line into B2, then the stored 600 s.
+    const added = stops.reduce((a, x) => a + (x.leg_duration_s ?? 0), 0);
+    assert.equal(q.stored.detour_s, Math.max(0, added - fallbackLeg(P.O!, P.B2!).durationS - 600));
   },
 );
 
-Deno.test(
-  'a current route OSRM cannot draw leaves the stored totals to measure the detour against',
-  async () => {
-    const road = osrm();
-    const noCurrent: Osrm = {
-      nearest: road.nearest,
-      route: (points) =>
-        points.length === 3 ? Promise.reject(new OsrmError('no_route')) : road.route(points),
-    };
-    const q = await insertQuote(readInsertContext(raw()), noCurrent, ME);
-    // O→B2→N→C 1,800 s against the stored 1,800 s
-    assert.equal(q.view.detour_s, 0);
-  },
-);
+Deno.test('a current route OSRM cannot draw is measured on the legs that are left', async () => {
+  const road = osrm();
+  const noCurrent: Osrm = {
+    nearest: road.nearest,
+    route: (points) =>
+      points.length === 3 ? Promise.reject(new OsrmError('no_route')) : road.route(points),
+  };
+  const q = await insertQuote(readInsertContext(raw()), noCurrent, ME);
+  // never the stored 1,800 s, which still holds the removed stop
+  assert.equal(q.view.detour_s, Math.max(0, 1_800 - fallbackLeg(P.O!, P.B2!).durationS - 600));
+});
+
+Deno.test('each side of the detour is the sum of its legs, rounded the same way', async () => {
+  const road = osrm();
+  const rounded: Osrm = {
+    nearest: road.nearest,
+    route: async (points) => {
+      const r = await road.route(points);
+      // as osrmClient answers: each leg rounded up, the total rounded up once
+      return points.length === 3 ? { ...r, durationS: r.durationS - 2 } : r;
+    },
+  };
+  const q = await insertQuote(readInsertContext(raw()), rounded, ME);
+  assert.equal(q.view.detour_s, 300);
+});

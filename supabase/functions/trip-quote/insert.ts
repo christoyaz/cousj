@@ -237,7 +237,7 @@ export async function insertQuote(
   let estimated = false;
   let candidates: Candidate[] = [];
   let directM: number | null = null;
-  let current: { distanceM: number; durationS: number } | null = null;
+  let current: Leg[] | null = null;
   try {
     const snapM = await osrm.nearest(pin);
     if (snapM > s.max_snap_m) throw new QuoteError(400, 'pin_off_road', { field: 'pin' });
@@ -250,7 +250,7 @@ export async function insertQuote(
       });
     // Review round 1: awaited only after the positions, so a fault there must not leave this one unhandled.
     direct.catch(() => undefined);
-    // The route through the stops as they are. No road for it leaves the stored totals; down is down for all.
+    // The route through the stops as they are. No road for it leaves the kept legs; down is down for all.
     const through = osrm.route(points).catch((error: unknown) => {
       if (error instanceof OsrmError && error.kind !== 'unavailable') return null;
       throw error;
@@ -268,7 +268,7 @@ export async function insertQuote(
     }
     if (candidates.length === 0) throw new QuoteError(400, 'pin_off_road', { field: 'pin' });
     directM = await direct;
-    current = await through;
+    current = (await through)?.legs ?? null;
   } catch (error) {
     if (error instanceof OsrmError && error.kind === 'no_route') {
       throw new QuoteError(400, 'pin_off_road', { field: 'pin' });
@@ -329,15 +329,12 @@ export async function insertQuote(
     c.last < best.last || (c.last === best.last && c.maxShift < best.maxShift) ? c : best,
   );
 
-  // 03 §3.7 step 5: the detour against the trip's current free-flow totals, never below zero (the store's rule).
+  // 03 §3.7 step 5: the detour against the trip as it is now, never below zero (the store's rule).
   const distanceM = sum(win.legs, 'distanceM');
   const durationS = sum(win.legs, 'durationS');
-  // Both sides of the difference from the same source: OSRM's two routes, or the same stored and straight legs.
-  const kept = stops.slice(1).map((_, k) => keptLeg(k + 1));
-  const currentM = current?.distanceM ?? (estimated ? sum(kept, 'distanceM') : null);
-  const currentS = current?.durationS ?? (estimated ? sum(kept, 'durationS') : null);
-  const storedSum = (k: 'leg_distance_m' | 'leg_duration_s'): number =>
-    stops.slice(1).reduce((a, x) => a + (x[k] ?? 0), 0);
+  // Both sides of the difference summed leg by leg from the same source: OSRM's two routes, or, with no route through
+  // the stops as they are, the stored and straight legs.
+  const now = current ?? stops.slice(1).map((_, k) => keptLeg(k + 1));
   const lastAt = win.arrivals[win.arrivals.length - 1]!;
   const campusEtaAt = toCampus ? lastAt.toISOString() : null;
   const latest =
@@ -392,14 +389,8 @@ export async function insertQuote(
     route_line: { type: 'LineString', coordinates: simplified },
     distance_m: distanceM,
     duration_s: durationS,
-    detour_m: Math.max(
-      0,
-      distanceM - (currentM ?? ctx.route_distance_m ?? storedSum('leg_distance_m')),
-    ),
-    detour_s: Math.max(
-      0,
-      durationS - (currentS ?? ctx.route_duration_s ?? storedSum('leg_duration_s')),
-    ),
+    detour_m: Math.max(0, distanceM - sum(now, 'distanceM')),
+    detour_s: Math.max(0, durationS - sum(now, 'durationS')),
     campus_eta_at: campusEtaAt,
     breaks_promise: breaksPromise,
     late_by_s: lateByS,
