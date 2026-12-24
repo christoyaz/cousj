@@ -22,7 +22,7 @@ import { useTrip } from '../useTrip';
 import { useTripTopic } from '../useTripTopic';
 import { DriverTripPage } from './DriverTripPage';
 import { PassengerTrip } from './PassengerTrip';
-import { hasWrapUp, WrapUpHost } from './WrapUpHost';
+import { opensWrapUp, WrapUpHost } from './WrapUpHost';
 
 const REF = 'M26';
 
@@ -79,8 +79,18 @@ export function TripRoute() {
   const absent =
     trip?.relation === 'passenger' &&
     (trip.myBooking.status === 'no_show' || trip.myBooking.status === 'disputed');
+  // A driver whose « Driver didn't come » waits for a contest (or is under review) reads it while the trip runs too.
+  const driverMarked =
+    trip?.relation === 'driver' &&
+    trip.seats.some((seat) => seat.status === 'driver_no_show' || seat.status === 'disputed');
+  // Under review, who was marked is known only from the result: the title waits for it.
+  const review =
+    (trip?.relation === 'passenger' && trip.myBooking.status === 'disputed') ||
+    (trip?.relation === 'driver' &&
+      driverMarked &&
+      !trip.seats.some((s) => s.status === 'driver_no_show'));
   if (sheet !== 'wrapUp' || trip === null) return view;
-  if (!hasWrapUp(trip.status) && !(absent && trip.status === 'in_progress')) return view;
+  if (!opensWrapUp(trip.status, absent || driverMarked)) return view;
   const closed = closedFor === tripId;
   return (
     <>
@@ -95,6 +105,8 @@ export function TripRoute() {
         campus={trip.campus.shortName}
         closed={closed}
         absent={absent}
+        early={driverMarked}
+        review={review}
         onDone={() => setClosedFor(tripId)}
       />
     </>
