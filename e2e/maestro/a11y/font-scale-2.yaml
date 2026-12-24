@@ -10,6 +10,7 @@ appId: app.cousj.dev
 tags:
   - a11y
   - core
+  - scene:DS-12
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml

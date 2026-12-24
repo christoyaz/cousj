@@ -15,6 +15,7 @@ tags:
   - chat
   - core
   - scene:DS-05
+  - scene:DS-12
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml

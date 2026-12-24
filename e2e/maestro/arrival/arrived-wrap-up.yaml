@@ -19,6 +19,7 @@ tags:
   - scene:DS-07
   # Its own tag, to run this flow alone (android-e2e, suite arr-01).
   - arr-01
+  - scene:DS-12
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml

@@ -7,6 +7,7 @@
 appId: app.cousj.dev
 tags:
   - ios-ds12
+  - scene:DS-12
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml

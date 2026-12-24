@@ -11,6 +11,7 @@ tags:
   - ios-signed-in
   - core
   - scene:DS-01
+  - scene:DS-12
 ---
 - runFlow: ../common/start-dev-client.yaml
 - assertVisible: 'Carpool with the USJ community'

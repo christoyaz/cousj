@@ -15,6 +15,7 @@ tags:
   - core
   - scene:DS-03
   - scene:DS-07
+  - scene:DS-12
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml

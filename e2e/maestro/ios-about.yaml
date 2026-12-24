@@ -6,6 +6,7 @@
 appId: app.cousj.dev
 tags:
   - ios-evidence
+  - scene:DS-12
 ---
 - launchApp:
     clearState: true
