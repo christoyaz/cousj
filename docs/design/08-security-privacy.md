@@ -389,6 +389,10 @@ Exactly **one** sign-in provider is enabled in **production** (`azure`) and in l
 
 The config check runs in CI against `supabase/config.toml` and the compose `.env.example`, and on staging against the live Auth server's public `/auth/v1/settings` document (enabled providers, sign-up flags) [I: the exact fields are confirmed in S-AUTH-1]. It fails if a provider outside §5.1's list for that profile, e-mail sign-up or anonymous sign-in is on, if staging's two providers share an allowed domain, if a `.test` domain or a non-USJ tenant is allowed in the production profile, or if `wallet.provider = 'mock'` or the demo profile is set in production.
 
+*As built Thu 24 Dec 2026 (B16a part 5a):* `security/config-check.ts` reads `supabase/config.toml` and the compose
+auth service on every pull request. The rules on the host `.env` (`preflight.sh`) and on the live
+`/auth/v1/settings` (`smoke.sh`) follow as part 5b.
+
 ### 5.4 Sign-in flows
 **Mobile (Expo, RFC 8252-compliant) [V, 03 §4.2]:**
 1. The first screen has one action: « Sign in with your USJ account » (staging adds the "fictitious users" label). *Amended Fri 9 Oct 2026 (S0-59):* the map of the Beirut campuses on this screen (M02) is a still picture bundled in the app (rendered by `tools/map-lab`, job `welcome-full`), not a live map, so the screen asks no map server anything before the member signs in and can read the privacy notice.
