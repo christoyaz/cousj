@@ -5774,7 +5774,7 @@ entries:
     visible_to:
       [
         the target (without the internal reason and the moderator),
-        staff through audited RPCs (from the part that adds it to the member history; none returns it yet),
+        'staff (through admin_get_user, audited as user.view)',
       ]
     legal_basis: membership
     retention: '12 months after the sanction ends, after creation for warn, remove_content and security_cancel; a ban row is kept while the ban stands (02 §6.7.3, §10.1; 08 §20.7)'

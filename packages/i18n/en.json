@@ -820,6 +820,7 @@
   "console.users.row.since": "Member since",
   "console.users.row.until": "until",
   "console.users.sanctions.actor": "Moderator",
+  "console.users.sanctions.category": "Category shown to the member",
   "console.users.sanctions.hidden": "Reason and moderator are not shown.",
   "console.users.sanctions.lifted": "Lifted",
   "console.users.sanctions.newest": "The {{count}} newest are shown.",

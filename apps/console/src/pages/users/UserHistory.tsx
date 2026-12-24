@@ -12,7 +12,7 @@ import { DateTime } from '../../components/DateTime';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import { UserChip } from '../../components/UserChip';
 import { REPORT_STATUS_TONE } from '../reports/labels';
-import { stepLabel } from '../sanctions/labels';
+import { categoryName, stepLabel } from '../sanctions/labels';
 import { Block, Row } from './blocks';
 
 // The server sends at most 20 report links each way and 50 rows; a full list says it is the newest.
@@ -52,6 +52,7 @@ export function SanctionsBlock({ rows }: { rows: UserDetail['sanctions'] }) {
 
 function SanctionRow({ row }: { row: Sanction }) {
   const { t } = useTranslation();
+  const category = categoryName(t, row.reason_code);
   return (
     <li className="grid gap-1 rounded-md border border-border p-3">
       <h3 className="font-medium">{stepLabel(t, sanctionStep(row))}</h3>
@@ -72,6 +73,9 @@ function SanctionRow({ row }: { row: Sanction }) {
       ) : (
         <>
           <Row label={t('console.users.sanctions.reason')}>{row.reason}</Row>
+          {category === null ? null : (
+            <Row label={t('console.users.sanctions.category')}>{category}</Row>
+          )}
           <Row label={t('console.users.sanctions.actor')}>
             <UserChip
               member={
