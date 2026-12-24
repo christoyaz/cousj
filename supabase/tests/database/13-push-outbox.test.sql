@@ -286,8 +286,8 @@ select is((select array_agg(e ->> 'type' order by (e ->> 'id')::bigint) from cla
   array['request.created', 'invite.created', 'invite.accepted'], 'in id order');
 select is((select array_agg(k order by k) from claimed as c, jsonb_array_elements(c.v) as e, jsonb_object_keys(e) as k
     where (e ->> 'id')::bigint = (pg_temp.outbox('b13:claim:1')).id),
-  array['attempt', 'collapse_key', 'deep_link', 'generic_key', 'id', 'notification_id', 'priority', 'tokens', 'type'],
-  'a claimed row carries ids, keys and tokens, never the inbox ctx (03 §3.20: generic text only)');
+  array['attempt', 'collapse_key', 'deep_link', 'generic_key', 'id', 'notification_id', 'priority', 'role', 'tokens', 'trip_at', 'type'],
+  'a claimed row carries ids, keys, tokens and the trip''s time and role (B34), never the inbox ctx (03 §3.20)');
 select is((select e -> 'tokens' -> 0 ->> 'token' from claimed as c, jsonb_array_elements(c.v) as e
     where (e ->> 'id')::bigint = (pg_temp.outbox('b13:claim:1')).id),
   'ExponentPushToken[b13-req]', 'with the recipient''s tokens');
