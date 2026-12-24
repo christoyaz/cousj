@@ -4,8 +4,10 @@
 # screen and names every file with the commit SHA. Never started by a push: ios-sim.yml starts it through the
 # Codemagic builds API (tools/ci/codemagic-trigger.ts), or the student starts it by hand. 250 free macOS M2
 # minutes a month on the student's personal account (09 §5.10; Codemagic's pricing page, 500 when read on 21 Sep
-# 2026). No variable group yet: the two EXPO_PUBLIC_* values below are placeholders until the app talks to
-# staging (the `ios_lane` group of 09 §5.5 comes with that step).
+# 2026). The app's public build-time values come from the variable group `ios_lane` (09 §5.5), which the student
+# creates in the Codemagic app and which must exist before any run: Codemagic refuses a workflow that names a
+# missing group. EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY are needed,
+# EXPO_PUBLIC_IDP_END_SESSION_URL is optional. None is a secret, and none is written here.
 workflows:
   ios-sim-lane:
     name: iOS simulator lane
@@ -14,13 +16,11 @@ workflows:
     environment:
       xcode: 26.6
       node: 24
+      groups:
+        - ios_lane
       vars:
         APP_ENV: e2e
         SUITE: ios-evidence
-        # Public build-time values, fictitious on purpose: the app refuses to start without them (lib/env.ts),
-        # and the first flow reaches no server.
-        EXPO_PUBLIC_SUPABASE_URL: https://api.example.test
-        EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_0000000000000000
     cache:
       cache_paths:
         - $HOME/Library/Caches/CocoaPods
@@ -32,6 +32,20 @@ workflows:
     scripts:
       - name: Assert Xcode 26.6 (ADR 0003)
         script: node tools/ci/ios-sim-run.ts --check-xcode 26.6
+      # The app refuses to start on a missing or wrong value (lib/env.ts), which would show only after the
+      # whole build. No value is printed; a secret key is refused before it can be built into the app.
+      - name: Check the values of the ios_lane group
+        script: |
+          : "${EXPO_PUBLIC_SUPABASE_URL:?not set: add it to the variable group ios_lane in Codemagic}"
+          : "${EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?not set: add it to the variable group ios_lane in Codemagic}"
+          case "$EXPO_PUBLIC_SUPABASE_URL" in
+            https://*) ;;
+            *) echo "ios_lane: EXPO_PUBLIC_SUPABASE_URL must start with https://" >&2; exit 1 ;;
+          esac
+          case "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" in
+            sb_publishable_?*) ;;
+            *) echo "ios_lane: EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be the publishable key (sb_publishable_...)" >&2; exit 1 ;;
+          esac
       - name: Install
         script: corepack enable && pnpm install --frozen-lockfile
       - name: Prebuild the e2e profile
