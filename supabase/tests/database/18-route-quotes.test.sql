@@ -356,6 +356,7 @@ delete from public.arrival_events where trip_id = 'a2800000-0000-4000-8000-00000
 select set_config('cousj.retention_job', '', true);
 -- B38 part 1d: and T1's dispute (DP1, restrict too).
 delete from public.disputes where trip_id = 'a2800000-0000-4000-8000-000000000001';
+delete from public.ratings where trip_id = 'a2800000-0000-4000-8000-000000000001'; -- B75: RA1, RA2 (restrict too)
 delete from public.bookings where trip_id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.run($$delete from public.trips where id = 'a2800000-0000-4000-8000-000000000001'$$), 'ok',
   'the trip T1 is deleted');

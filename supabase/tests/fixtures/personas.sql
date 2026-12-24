@@ -456,6 +456,18 @@ select 'e4300000-0000-4000-8000-000000000004', p.user_id, 'requested', now() - i
   now() - interval '1 second'
 from tests.personas as p where p.code = 'U-DRV';
 
+-- B75 part 1 (02 §6.9.1): RA1, U-ACC's rating of U-DRV on B1, not revealed; RA2, U-DRV's of U-CXL on bx, revealed. Planted
+-- for the matrix's ratings rows (the writer is submit_rating).
+insert into public.ratings (id, booking_id, trip_id, rater_id, ratee_id, ratee_role, stars, window_closes_at, revealed_at)
+select v.id::uuid, b.id, b.trip_id, x.user_id, y.user_id, v.role::public.trip_role, 5, now() + interval '7 days', v.revealed
+from (values ('a3b00000-0000-4000-8000-000000000001', 'a3300000-0000-4000-8000-000000000001', 'U-ACC', 'U-DRV', 'driver',
+    null::timestamptz),
+  ('a3b00000-0000-4000-8000-000000000002', 'a3300000-0000-4000-8000-000000000002', 'U-DRV', 'U-CXL', 'passenger', now()))
+  as v (id, booking, rater, ratee, role, revealed)
+join public.bookings as b on b.id = v.booking::uuid
+join tests.personas as x on x.code = v.rater
+join tests.personas as y on y.code = v.ratee;
+
 -- The canary (08 §7.5): the harness's own table, with RLS on and no policy and no grant, as the matrix
 -- says. In the canary run the test-only supabase/canary/canary-wrong-policy.sql has created it first, with
 -- a wrong policy, and this keeps that one.
