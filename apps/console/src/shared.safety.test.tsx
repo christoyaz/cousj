@@ -2,7 +2,12 @@
 // all-clear; a refused overview is not asked every minute; a passing fault does not take a staff member's role
 // away; the contests queue polls; an empty list is announced; focus stays in the page; an audit entry of a rules
 // setting opens the page that shows it.
-import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
+import {
+  focusManager,
+  onlineManager,
+  QueryClientProvider,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -10,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from './api/query-client';
 import { AuthContext } from './auth/AuthProvider';
 import { fakeAuth } from './auth/test-auth';
+import { useStaff } from './auth/useStaff';
 import { AuditTrail } from './components/AuditTrail';
 import { DataTable } from './components/DataTable';
 import { consoleI18n } from './i18n';
@@ -23,6 +29,7 @@ import {
   ok,
   refused,
   renderPage,
+  staffWhoami,
   type Answer,
   type Call,
 } from './pages/reports/testing';
@@ -294,5 +301,135 @@ describe('the contests queue', () => {
     await screen.findByText(t('console.contests.empty'));
     const observer = queries.getQueryCache().findAll({ queryKey: ['contests'] })[0]?.observers[0];
     expect(observer?.options.refetchInterval).toBe(60_000);
+  });
+});
+
+// The console's own query client from here on: it is what drops what a refused caller had read.
+const lost: Answer = { data: null, error: { message: 'x' }, status: 0 };
+const reread = (queries: QueryClient, key: string) =>
+  act(async () => {
+    await queries.invalidateQueries({ queryKey: [key] });
+  });
+const console_ = () => {
+  const queries = createQueryClient();
+  queries.setDefaultOptions({ queries: { retry: false } });
+  return queries;
+};
+
+describe('what a refused caller had read is dropped, and stays dropped', () => {
+  it.each(['forbidden', 'mfa_required', 'reauth_required'])(
+    'the overview (%s, then a lost connection)',
+    async (code) => {
+      let answer: Answer = ok(quiet);
+      const { client } = fakeClient(() => answer);
+      const queries = console_();
+      renderPage(client, [{ path: '/', element: <OverviewPage /> }], '/', queries);
+      await screen.findByText(t('console.overview.needs.empty'));
+      for (const next of [refused(code, 403), lost]) {
+        answer = next;
+        await reread(queries, 'overview');
+        await pause();
+        expect(screen.queryByText(t('console.overview.needs.empty'))).toBeNull();
+        expect(screen.getByRole('alert')).toBeTruthy();
+      }
+    },
+  );
+
+  it('the admin role', async () => {
+    let answer: Answer = ok(staffWhoami(['admin']));
+    const { client } = fakeClient(() => answer);
+    const queries = console_();
+    const Role = () => <p>{useStaff()?.admin === true ? 'admin here' : 'no role'}</p>;
+    renderPage(client, [{ path: '/', element: <Role /> }], '/', queries);
+    await screen.findByText('admin here');
+    for (const next of [refused('forbidden', 403), lost]) {
+      answer = next;
+      await reread(queries, 'whoami');
+      await pause();
+      expect(screen.queryByText('admin here')).toBeNull();
+    }
+  });
+
+  it('the staff list', async () => {
+    let answer: Answer = ok([member(ADMIN, 'Rita Nader', 'admin')]);
+    const { client } = fakeClient(() => answer);
+    const queries = console_();
+    renderPage(client, [{ path: '/staff', element: <StaffPage /> }], '/staff', queries);
+    await screen.findByText('Rita Nader');
+    answer = refused('forbidden', 403);
+    await reread(queries, 'staff');
+    await pause();
+    expect(screen.queryByText('Rita Nader')).toBeNull();
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+});
+
+describe('a passing fault keeps what was read, and says so', () => {
+  it('on the overview', async () => {
+    let answer: Answer = ok(quiet);
+    const { client } = fakeClient(() => answer);
+    const queries = console_();
+    renderPage(client, [{ path: '/', element: <OverviewPage /> }], '/', queries);
+    await screen.findByText(t('console.overview.needs.empty'));
+    answer = lost;
+    await reread(queries, 'overview');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText(t('console.overview.needs.empty'))).toBeTruthy();
+  });
+
+  it('on the audit trail', async () => {
+    let answer: Answer = ok([]);
+    const { client } = fakeClient(() => answer);
+    const queries = console_();
+    renderPage(
+      client,
+      [{ path: '/', element: <AuditTrail entity="report" id="r1" /> }],
+      '/',
+      queries,
+    );
+    await screen.findByText(t('console.audit.empty.report'));
+    answer = lost;
+    await reread(queries, 'report');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText(t('console.audit.empty.report'))).toBeTruthy();
+  });
+});
+
+describe('a refused contests queue', () => {
+  it('is not asked again every minute', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { client, calls } = fakeClient(() => refused('forbidden', 403));
+    renderPage(client, [{ path: '/contests', element: <ContestsPage /> }], '/contests', console_());
+    await screen.findByRole('alert');
+    const before = calls.length;
+    await tick(185_000);
+    expect(calls.length - before).toBe(0);
+  });
+});
+
+describe('a code accepted but no session', () => {
+  it('puts the focus back in the code box', async () => {
+    const router = createMemoryRouter([{ path: '/', element: <MfaPage /> }]);
+    render(
+      <I18nextProvider i18n={consoleI18n}>
+        <AuthContext.Provider
+          value={fakeAuth({
+            staff: {} as never,
+            beginMfa: () => Promise.resolve({ kind: 'challenge', factorId: 'f' }),
+            verifyMfa: () => Promise.resolve('verified'),
+            startStaffSession: () => Promise.resolve('failed' as never),
+          })}
+        >
+          <RouterProvider router={router} />
+        </AuthContext.Provider>
+      </I18nextProvider>,
+    );
+    const box = await screen.findByLabelText('6-digit code');
+    fireEvent.change(box, { target: { value: '123456' } });
+    const verify = screen.getByRole('button', { name: 'Verify' });
+    verify.focus();
+    fireEvent.click(verify);
+    await screen.findByRole('alert');
+    await waitFor(() => expect(document.activeElement).toBe(box));
   });
 });
