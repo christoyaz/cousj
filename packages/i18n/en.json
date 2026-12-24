@@ -621,7 +621,7 @@
   "console.sanctions.ban.lift.done": "Ban lifted. Account: {{status}}.",
   "console.sanctions.ban.lift.summary": "The ban ends now and the member can sign in again. Cancelled trips and ended staff roles are not restored. The member is told.",
   "console.sanctions.ban.lift.title": "Lift the ban",
-  "console.sanctions.ban.summary": "A ban has no end. The member's sign-in is refused, future trips and bookings are cancelled, and any staff role ends. If the server asks, sign in again first.",
+  "console.sanctions.ban.summary": "A ban has no end. The member can still sign in but sees only the restricted page, and cannot open a new account. Future trips and bookings are cancelled, and any staff role ends. If the server asks, sign in again first.",
   "console.sanctions.ban.title": "Ban this member",
   "console.sanctions.button.suspend_30d": "Suspend for 30 days",
   "console.sanctions.button.suspend_7d": "Suspend for 7 days",
