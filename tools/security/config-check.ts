@@ -181,7 +181,8 @@ export function localAuthFindings(text: string): string[] {
     .filter((section) => section.startsWith('auth.external.'))
     .map((section) => ({
       name: section.slice('auth.external.'.length),
-      on: toml[section]?.['enabled'] === true,
+      // Only a plain false (or no key) is off: the CLI also reads a string or env(...).
+      on: (toml[section]?.['enabled'] ?? false) !== false,
     }));
   for (const { name, on } of providers) {
     if (on && name !== 'keycloak') {
@@ -214,7 +215,7 @@ export function localAuthFindings(text: string): string[] {
   for (const section of Object.keys(toml).filter(
     (s) => s.startsWith('auth.web3.') || s === 'auth.oauth_server' || s === 'auth.saml',
   )) {
-    if (toml[section]?.['enabled'] === true) {
+    if ((toml[section]?.['enabled'] ?? false) !== false) {
       findings.push(`${where}: [${section}] must be off (SSO only)`);
     }
   }
@@ -246,6 +247,9 @@ export function localAuthFindings(text: string): string[] {
 /** Set when an environment uses a Compose tag, an alias or a merge key: the plain merge would guess. */
 const NOT_PLAIN = '<not a plain map>';
 
+/** Set when a service takes variables from somewhere the environment map does not show. */
+const OTHER_SOURCE = '<env_file or extends>';
+
 /** One service's environment, map or list form, as strings. */
 function serviceEnv(text: string, service: string): Record<string, string> {
   const env = parseDocument(text, { logLevel: 'error' }).getIn(
@@ -256,6 +260,10 @@ function serviceEnv(text: string, service: string): Record<string, string> {
   const tagged = (node: unknown): boolean =>
     isAlias(node) || ((isMap(node) || isSeq(node)) && node.tag !== undefined);
   if (tagged(env)) out[NOT_PLAIN] = 'true';
+  const document = parseDocument(text, { logLevel: 'error' });
+  if (['env_file', 'extends'].some((key) => document.hasIn(['services', service, key]))) {
+    out[OTHER_SOURCE] = 'true';
+  }
   if (isMap(env)) {
     for (const pair of env.items) {
       if (tagged(pair.value) || (isScalar(pair.value) && pair.value.tag !== undefined)) {
@@ -303,6 +311,9 @@ export function deployedAuthFindings(env: Record<string, string>): string[] {
     findings.push(
       `${where}: the environment must be a plain map (no !override, !reset, alias or merge key)`,
     );
+  }
+  if (OTHER_SOURCE in env) {
+    findings.push(`${where}: no env_file or extends (they pass variables this check does not see)`);
   }
   for (const name of PINNED_OFF) {
     if (env[name] !== 'false') {
