@@ -57,7 +57,7 @@ export interface PassengerDayScreenProps {
   onMessage: (conversationId: string) => void;
   /** The driver's live car and its status line (B38a); left out, the line reads "On the way · live" and no car shows. */
   car?: LiveCarView | null;
-  /** False while another screen or a sheet covers this one: nothing is announced then. */
+  /** False while another screen covers this one: nothing is announced then. */
   focused?: boolean;
 }
 
