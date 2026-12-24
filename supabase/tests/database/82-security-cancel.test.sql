@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(54);
+select plan(65);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -52,6 +52,48 @@ select is((select count(*) from public.notifications as n where n.type = 'trip.s
 select is((select count(*) from private.notification_outbox as o where o.event_type = 'trip.security_cancelled'
   and o.recipient_id = pg_temp.uid('U-DRV')), 1::bigint, 'and one push');
 rollback to savepoint ops;
+-- 06 §9.11: an admin who is a party does not learn from the audit list who cancelled, or why.
+create function pg_temp.seen(p_filter text default '{"action":"trip.security_cancel"}') returns jsonb
+language sql as $$
+  select coalesce(jsonb_agg(distinct jsonb_build_array(x.r -> 'withheld', x.r -> 'actor' = 'null'::jsonb,
+    x.r -> 'reason' = 'null'::jsonb, x.r -> 'diff' = 'null'::jsonb)), '[]'::jsonb)
+  from jsonb_array_elements(pg_temp.run_as('ADM', format('select public.admin_list_audit(%L)', p_filter)) -> 'rows')
+    as x (r)
+$$;
+\set shown '[[false, false, false, false]]'
+\set hidden '[[true, true, true, true]]'
+savepoint audit;
+update public.trips set series_id = :'s1' where id in (:'t1', :'t2');
+select is(pg_temp.cancel('MOD', :'t2', 'series_future') ->> 'trips_cancelled', '2', 'a moderator cancels both');
+select is(pg_temp.seen(), :'shown'::jsonb, 'an admin with no part in it reads who and why');
+savepoint drives;
+update public.trips set driver_id = pg_temp.uid('ADM') where id = :'t2';
+select is(pg_temp.seen(), :'hidden'::jsonb, 'not the driver of one of them, on any of its rows');
+select is(pg_temp.seen(format('{"actor_id":"%s","action":"trip."}', pg_temp.uid('MOD'))), '[]'::jsonb,
+  'nor by asking for that moderator');
+rollback to savepoint drives;
+update public.bookings set passenger_id = pg_temp.uid('ADM') where trip_id = :'t1' and passenger_id = pg_temp.uid('U-ACC');
+select is(pg_temp.seen(), :'hidden'::jsonb, 'not a passenger');
+rollback to savepoint drives;
+update public.ride_requests set passenger_id = pg_temp.uid('ADM') where trip_id = :'t1';
+select is(pg_temp.seen(), :'hidden'::jsonb, 'not one who asked to ride');
+rollback to savepoint drives;
+update public.reports set reporter_id = pg_temp.uid('ADM'), trip_id = :'t2', booking_id = null, conversation_id = null
+where id = :'rep';
+select is(pg_temp.seen(), :'hidden'::jsonb, 'not one who reported one of the trips, named or not');
+rollback to savepoint drives;
+insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+values (gen_random_uuid(), :'s1', pg_temp.uid('ADM'), pg_temp.uid('U-DRV'), 2, 'Kaslik', 300);
+select is(pg_temp.seen(), :'hidden'::jsonb, 'not one with a weekly seat on the series');
+rollback to savepoint drives;
+update public.trips set driver_id = null where id = :'t2';
+select is(pg_temp.seen(), :'hidden'::jsonb, 'nor when a trip no longer names its driver');
+rollback to savepoint audit;
+select is(pg_temp.cancel('MOD', :'t1', 'occurrence', array[:'rep'::uuid]) ->> 'trips_cancelled', '1', 'naming a report');
+update public.reports set reporter_id = pg_temp.uid('ADM'), trip_id = null, booking_id = null, conversation_id = null
+where id = :'rep';
+select is(pg_temp.seen(), :'hidden'::jsonb, 'not the one who filed it');
+rollback to savepoint audit;
 -- Nor the series of a trip the actor filed a report about, even when that trip is no longer to come.
 update public.trips set series_id = :'s1' where id in (:'t1', :'t2');
 update public.trips set status = 'cancelled', cancelled_at = now(), cancelled_by = 'system', cancel_reason_code = 'moderation'
