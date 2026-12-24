@@ -10,13 +10,23 @@
 #   PUBLIC_BASE_DOMAIN (01 §7.1), or TRUSTED_PROXY_CIDRS trusts everyone (01 §7.2);
 # - EDGE_TLS_MODE is not acme, files or http, or the mode lacks what it needs: files, a certificate that covers
 #   the edge names, has not expired and matches an owner-only key; http, a named proxy and a bind address (01 §7.4);
-# - the AI assistant of Studio has a key (01 §5.4.3).
+# - the AI assistant of Studio has a key (01 §5.4.3);
+# - on the demo identity provider, the console staff personas' password (STAFF_PERSONA_PASSWORD; 08 §5.1) is the
+#   public one, holds it or is weak. An empty one only warns here, so a deploy goes on: no staff role is given
+#   without it, because `preflight.sh staff-password`, which demo-reset.sh runs, refuses an empty one too.
 # The last-backup age check arrives with the backups (B17). No value is ever printed.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 . "$SCRIPT_DIR/lib/common.sh"
+
+only=''
+case "$#:${1:-}" in
+0:) ;;
+1:staff-password) only=staff-password ;;
+*) die 'usage: preflight.sh [staff-password]' ;;
+esac
 
 # Before anything reads a value: a line Compose could read differently from env_get is refused (QG).
 env_lint || {
@@ -26,6 +36,31 @@ env_lint || {
 
 findings=()
 refuse() { findings+=("$1"); }
+
+# The staff personas sign in to the console with a password of the host's own, never the public persona password.
+staff_password() {
+  local value
+  value="$(env_get STAFF_PERSONA_PASSWORD)"
+  [[ -n "$value" ]] || return 0
+  [[ "${value,,}" != *cousj-demo* ]] || refuse 'STAFF_PERSONA_PASSWORD is, or holds, the public persona password'
+  [[ "$value" =~ ^[A-Za-z0-9._~+=-]{16,128}$ ]] ||
+    refuse 'STAFF_PERSONA_PASSWORD must be 16 to 128 characters: letters, digits and . _ ~ + = -'
+}
+report() {
+  if [[ "${#findings[@]}" -gt 0 ]]; then
+    printf 'preflight: refused (design 01 §5.4.4)\n' >&2
+    printf '  - %s\n' "${findings[@]}" >&2
+    exit 1
+  fi
+}
+
+if [[ "$only" == staff-password ]]; then
+  [[ -n "$(env_get STAFF_PERSONA_PASSWORD)" ]] || refuse 'STAFF_PERSONA_PASSWORD is empty'
+  staff_password
+  report
+  printf 'preflight: OK (staff password)\n' >&2
+  exit 0
+fi
 
 app_env="$(env_get APP_ENV)"
 profiles=",$(env_get COMPOSE_PROFILES),"
@@ -216,9 +251,11 @@ for name in EDGE_RATE_AUTH_PER_MIN EDGE_RATE_REALTIME_PER_MIN EDGE_RATE_API_PER_
   [[ -z "$value" || "$value" =~ ^[1-9][0-9]{0,5}$ ]] || refuse "$name must be a positive number"
 done
 
-if [[ "${#findings[@]}" -gt 0 ]]; then
-  printf 'preflight: refused (design 01 §5.4.4)\n' >&2
-  printf '  - %s\n' "${findings[@]}" >&2
-  exit 1
+if on idp-dev; then
+  staff_password
+  [[ -n "$(env_get STAFF_PERSONA_PASSWORD)" ]] ||
+    printf 'preflight: warning: STAFF_PERSONA_PASSWORD is empty: demo-reset.sh gives no staff role until it is set, and a staff role given before still opens with the public password (docs/runbooks/demo-reset.md)\n' >&2
 fi
+
+report
 printf 'preflight: OK (%s, profiles %s)\n' "$app_env" "${profiles:1:-1}" >&2
