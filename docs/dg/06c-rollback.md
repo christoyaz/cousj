@@ -75,7 +75,7 @@ Use this only when the data or the schema is damaged and a forward fix cannot re
 
 If a step fails halfway, the database is gone or partial and the services are stopped. The safety copy of step 2 is the way back, and it **was** taken with `--create`: drop the database only (the first command of step 4 with `drop database if exists`, and not the `create database`), then `pg_restore -U supabase_admin -d template1 --create --exit-on-error` from the copy, as `backups.md` does.
 
-**The nightly snapshot as the other source.** When there is no usable pre-deploy dump (it is older than the damage, or the host was rebuilt), `restore.sh <snapshot> --live` restores the database in one command, then leaves the other services stopped: run the SQL block of chapter 09 and start the stack with `deploy.sh` (chapter 09, item 2). Restored pushes still waiting are cancelled by that block, as chapter 09 explains. Its data is up to a day old.
+**The nightly snapshot as the other source.** When there is no usable pre-deploy dump (it is older than the damage, or the host was rebuilt), `restore.sh <snapshot> --live` restores the database in one command, then leaves the other services stopped: run the SQL block of `docs/runbooks/backups.md` ("Old data comes back with a restore"), and only then start the stack with `deploy.sh` (chapter 09, "Restoring", item 2; for a rebuilt host, item 5). Restored pushes still waiting are cancelled by that block, as chapter 09 explains. Its data is up to a day old.
 
 ## App compatibility: `app.min_version` and `app.maintenance`
 
