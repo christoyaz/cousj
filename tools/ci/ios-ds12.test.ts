@@ -26,22 +26,21 @@ describe('the DS-12 runs', () => {
       expect(existsSync(join(repoRoot, 'e2e/maestro', step.flow))).toBe(true);
   });
 
-  it('publish before the search that must find the trip, each as its persona', () => {
-    const flows = RUNS['ios-ds12-actions']?.[0]?.steps ?? [];
-    const at = (name: string): number => flows.findIndex((step) => step.flow === name);
-    expect(at('publish/ios-from-campus.yaml')).toBeGreaterThanOrEqual(0);
-    expect(at('find/ios-from-campus.yaml')).toBeGreaterThan(at('publish/ios-from-campus.yaml'));
-    expect(flows[at('find/ios-from-campus.yaml')]?.env).toEqual({
-      PERSONA_USERNAME: 'maya.khoury',
-    });
-    expect(flows[at('chat/quick-reply.yaml')]?.env).toEqual({ PERSONA_USERNAME: 'maya.khoury' });
-    expect(flows.filter((step) => step.flow === 'arrival/arrived-wrap-up.yaml')).toEqual([
-      { flow: 'arrival/arrived-wrap-up.yaml' },
-      {
-        flow: 'arrival/arrived-wrap-up.yaml',
-        env: { PERSONA_USERNAME: 'maya.khoury', ARR_SIDE: 'passenger' },
-      },
+  // Keycloak refuses a second persona in the same browser, so each persona has its own simulator, with its own files.
+  it('give each persona a simulator of its own, publish before the search that must find the trip', () => {
+    const passes = RUNS['ios-ds12-actions'] ?? [];
+    expect(passes.map((pass) => [pass.name, pass.steps.map((step) => step.flow)])).toEqual([
+      ['driver', ['arrival/arrived-wrap-up.yaml', 'publish/ios-from-campus.yaml']],
+      [
+        'passenger',
+        ['arrival/arrived-wrap-up.yaml', 'find/ios-from-campus.yaml', 'chat/quick-reply.yaml'],
+      ],
     ]);
+    expect(passes[0]?.steps.every((step) => step.env === undefined)).toBe(true);
+    expect(passes[1]?.steps.every((step) => step.env?.['PERSONA_USERNAME'] === 'maya.khoury')).toBe(
+      true,
+    );
+    expect(passes[1]?.steps[0]?.env?.['ARR_SIDE']).toBe('passenger');
   });
 
   it('show large text on iPhone 17 and the core on the small one', () => {
@@ -113,6 +112,7 @@ describe('the DS-12 runs', () => {
     expect(calls).toHaveLength(steps.length - (RUNS['ios-ds12-actions']?.[0]?.steps.length ?? 0));
     const flow = (args: string[]): string => (args[3] ?? '').replaceAll('\\', '/');
     expect(flow(calls[0] ?? [])).toBe('flows/a11y/font-scale-2.yaml');
+    expect(calls[0]).toContain('LARGE_TEXT=yes');
     expect(calls[0]).not.toContain('--include-tags');
     expect(simctl).toContain('simctl ui UDID content_size accessibility-large');
     expect(new Set(calls.map((args) => args[args.indexOf('--output') + 1])).size).toBe(
@@ -133,9 +133,26 @@ describe('the iPhone flows', () => {
     },
   );
 
-  it('close the keyboard before the password on iOS', () => {
+  // Only at large text: at the usual size nothing covers the field, and a "Done" elsewhere could close the page.
+  it('close the keyboard before the password on iOS at large text only', () => {
     expect(read('common/sign-in.yaml')).toMatch(
-      /platform: iOS\n\s+visible: 'Done'\n\s+commands:\n\s+- tapOn: 'Done'\n- tapOn: 'Password'/,
+      /platform: iOS\n\s+true: [^\n]*LARGE_TEXT[^\n]*\n\s+visible: 'Done'\n\s+commands:\n\s+- tapOn: 'Done'\n- tapOn: 'Password'/,
     );
+  });
+
+  it('scroll to what large text pushes off the screen', () => {
+    for (const [file, id] of [
+      ['common/sign-in.yaml', 'welcome.signIn'],
+      ['common/sign-in.yaml', 'home.howItWorks.gotIt'],
+      ['common/open-pin-picker.yaml', 'find.campus.'],
+    ] as const) {
+      expect(read(file)).toMatch(
+        new RegExp(`scrollUntilVisible:\\n\\s+element:\\n\\s+id: ["']${id.replaceAll('.', '\\.')}`),
+      );
+    }
+  });
+
+  it('answer "Open in" after the passenger’s link', () => {
+    expect(read('arrival/arrived-wrap-up.yaml')).toContain("- tapOn: 'Open'");
   });
 });
