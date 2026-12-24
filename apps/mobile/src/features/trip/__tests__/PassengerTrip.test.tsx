@@ -1293,7 +1293,15 @@ describe('PassengerTrip (M26): the car line follows the seat (B57; X1-2)', () =>
       useEffect(() => {
         show = set;
       }, []);
-      return <PassengerTrip tripId={TRIP} page={shown} onChanged={jest.fn()} now={NOW} />;
+      return (
+        <PassengerTrip
+          tripId={TRIP}
+          page={shown}
+          onChanged={jest.fn()}
+          onClosed={jest.fn()}
+          now={NOW}
+        />
+      );
     }
     mockCarRead.mockClear();
     await renderWithI18n(<Harness />);
