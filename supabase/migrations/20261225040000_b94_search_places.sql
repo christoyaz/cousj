@@ -570,6 +570,7 @@ declare
   -- First words that many places share. A close spelling is judged on what follows them.
   v_common constant text := '^((beit|deir|dayr|ain|kfar|el|al|ed|er|es|ech) )+';
   v_core text;
+  v_joined text;
 begin
   perform private.assert_active_member(v_uid);
   if not private.feature('place_search') then
@@ -597,17 +598,22 @@ begin
     order by private.place_key(p.name, '') like substr(v_like, 2) desc, char_length(p.name), p.name, p.id
     limit 8);
   -- Only when no name or area does: a common other spelling of a name ("Jouniyeh", "Ashrafieh"). Names are compared
-  -- whole and without their shared first words, so "Deir el Harf" does not offer "Deir el Qamar".
+  -- whole and without their shared first words, so "Deir el Harf" does not offer "Deir el Qamar"; and with every
+  -- space taken out, at a stricter score, for a name typed in one word ("beitmery", "deirelqamar").
   if cardinality(v_ids) = 0 and char_length(v_key) >= 5 then
     v_core := regexp_replace(v_key, v_common, '');
+    v_joined := replace(v_key, ' ', '');
     v_ids := array(
-      select p.id from public.places as p
-      where extensions.similarity(v_core, regexp_replace(private.place_key(p.name, ''), v_common, '')) >= 0.4
+      select p.id from public.places as p,
+        lateral (select
+          extensions.similarity(v_core, regexp_replace(private.place_key(p.name, ''), v_common, '')) as core,
+          extensions.similarity(v_joined, replace(private.place_key(p.name, ''), ' ', '')) as joined) as s
+      where (s.core >= 0.4 or s.joined >= 0.5)
         and p.active and p.kind <> 'campus_gate'
         and extensions.st_x(p.location::extensions.geometry) between 35.10 and 36.63
         and extensions.st_y(p.location::extensions.geometry) between 33.05 and 34.70
-      order by extensions.similarity(v_core, regexp_replace(private.place_key(p.name, ''), v_common, '')) desc,
-        char_length(p.name), p.name, p.id
+      order by greatest(s.core, s.joined) desc,
+        extensions.similarity(v_key, private.place_key(p.name, '')) desc, char_length(p.name), p.name, p.id
       limit 8);
   end if;
 

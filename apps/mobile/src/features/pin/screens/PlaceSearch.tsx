@@ -14,6 +14,7 @@ import { AppIcon } from '../../../ui/AppIcon';
 import { AppIconButton } from '../../../ui/AppIconButton';
 import { AppText, textStyle } from '../../../ui/AppText';
 import { FloatingSurface } from '../../../ui/FloatingSurface';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import { ListRow } from '../../../ui/ListRow';
 
 export type PlaceSearcher = (
@@ -49,6 +50,7 @@ export function PlaceSearch({
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const [answer, setAnswer] = useState<Answer | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const query = text.trim();
   const long = [...query].length >= MIN_LETTERS;
   const active = focused || text !== '';
@@ -56,6 +58,15 @@ export function PlaceSearch({
   useEffect(() => {
     onActiveChange?.(active);
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The keyboard closed by the system (Android back) leaves the field focused: it is let go.
+  useEffect(() => {
+    const hidden = Keyboard.addListener('keyboardDidHide', () => {
+      input.current?.blur();
+      setFocused(false);
+    });
+    return () => hidden.remove();
+  }, []);
 
   useEffect(() => {
     if (!long) return;
@@ -71,7 +82,13 @@ export function PlaceSearch({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, long, search]);
+  }, [query, long, search, attempt]);
+
+  const retry = () => {
+    if (answer === null || answer.result.error === null) return;
+    setAnswer(null);
+    setAttempt((count) => count + 1);
+  };
 
   const close = () => {
     setText('');
@@ -93,6 +110,9 @@ export function PlaceSearch({
     const { key, params } = errorText(current.error, 'M17');
     message = t(key, params);
   }
+
+  // Android reads the live card; VoiceOver is told the same: how many were found, or why none are shown.
+  useAnnounce(current === null ? null : (message ?? t('pin.search.found', { count: hits.length })));
 
   return (
     <View style={{ gap: theme.space['2'] }}>
@@ -120,19 +140,20 @@ export function PlaceSearch({
             maxLength={MAX_LETTERS}
             autoCorrect={false}
             returnKeyType="search"
+            onSubmitEditing={retry}
             style={[
               textStyle('body', Platform.OS === 'ios' ? 'ios' : 'android'),
               { flex: 1, minHeight: theme.size.touchMin, color: theme.colors.onSurface },
             ]}
           />
-          {text === '' ? null : (
+          {active ? (
             <AppIconButton
               icon="clearText"
               accessibilityLabel={t('pin.search.clear')}
               onPress={close}
               color="onSurface"
             />
-          )}
+          ) : null}
         </View>
       </FloatingSurface>
       {long ? (

@@ -2,6 +2,7 @@
 // member stops typing, shows a place with its area and a town as "Area, <district>", and hands the picked point
 // back. Fictitious places.
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, Keyboard, Platform } from 'react-native';
 import type { PlaceHit, RpcResult } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
 import { PlaceSearch, SEARCH_PAUSE_MS, type PlaceSearcher } from '../screens/PlaceSearch';
@@ -88,6 +89,49 @@ describe('PlaceSearch', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
     expect(box().props.value).toBe('');
     expect(screen.queryByRole('button', { name: /Zeb Quarry/u })).toBeNull();
+  });
+
+  it('can be closed while empty, and lets go of the field when the keyboard closes', async () => {
+    const listen = jest.spyOn(Keyboard, 'addListener');
+    const { box, onActiveChange } = await draw(() => Promise.resolve(found([])));
+    await fireEvent(box(), 'focus');
+    expect(onActiveChange).toHaveBeenLastCalledWith(true);
+    expect(screen.getByRole('button', { name: 'Clear search' })).toBeOnTheScreen();
+    const hidden = listen.mock.calls.find(([event]) => event === 'keyboardDidHide')?.[1];
+    expect(hidden).toBeDefined();
+    await act(() => Promise.resolve(hidden?.({} as never)));
+    expect(onActiveChange).toHaveBeenLastCalledWith(false);
+    listen.mockRestore();
+  });
+
+  it("asks again from the keyboard's search key after a failure", async () => {
+    let calls = 0;
+    const { box } = await draw(() => {
+      calls += 1;
+      return Promise.resolve(
+        calls === 1
+          ? { data: null, error: { code: 'unknown', params: {}, hint: null } }
+          : found([spot]),
+      );
+    });
+    await type(box, 'zeb');
+    await pause();
+    await fireEvent(box(), 'submitEditing');
+    await pause();
+    expect(calls).toBe(2);
+    expect(screen.getByRole('button', { name: 'Zeb Quarry Bridge, Zeb Hills' })).toBeOnTheScreen();
+  });
+
+  it('says what it found to VoiceOver, which has no live region', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const say = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation(() => undefined);
+    const { box } = await draw(() => Promise.resolve(found([spot, town])));
+    await type(box, 'zeb');
+    await pause();
+    expect(say).toHaveBeenLastCalledWith('2 places found', { queue: true });
+    say.mockRestore();
   });
 
   it('says it is searching, then that nothing was found', async () => {

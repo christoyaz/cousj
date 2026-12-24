@@ -256,6 +256,9 @@ export function PinPickerScreen({
   }
   const [sheetHeight, setSheetHeight] = useState(FIRST_SHEET);
   const [searching, setSearching] = useState(false);
+  // The full sheet hides the search bar, except where the sheet opens at full: a screen reader on, or no map, and
+  // the search is then a way to choose without it. Hidden, it keeps what was typed.
+  const searchShown = search !== undefined && (sheetIndex !== 2 || screenReader || mapFailed);
   const driver = isDriverPoint(purpose);
 
   // Use my location: centre on the point the route found, each time it gives a new one. With no map no camera moves
@@ -314,7 +317,7 @@ export function PinPickerScreen({
       />
       {mapFailed ? null : <PinPlacer driver={driver} />}
       {/* While the search field is in use it takes the whole top row (the M17 search board). */}
-      {search !== undefined && searching ? null : (
+      {searchShown && searching ? null : (
         <View
           style={{
             position: 'absolute',
@@ -461,12 +464,13 @@ export function PinPickerScreen({
           />
         </View>
       </AppBottomSheet>
-      {/* Drawn after the sheet, so that the results card lies over it. The full sheet hides it, except with a
-          screen reader on, where the sheet opens at full and the search is a way to choose without the map. */}
-      {search === undefined || (sheetIndex === 2 && !screenReader) ? null : (
+      {/* Drawn after the sheet, so that the results card lies over it. */}
+      {search === undefined ? null : (
         <View
+          testID="pin-search"
           pointerEvents="box-none"
           style={{
+            display: searchShown ? 'flex' : 'none',
             position: 'absolute',
             top: insets.top + theme.space['2'],
             start: searching ? edge : edge + BACK_ROOM,

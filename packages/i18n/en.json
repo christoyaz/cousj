@@ -1702,6 +1702,8 @@
   "pin.consent.again.confirm": "Agree",
   "pin.search.area": "Area, {{district}}",
   "pin.search.clear": "Clear search",
+  "pin.search.found_one": "{{count}} place found",
+  "pin.search.found_other": "{{count}} places found",
   "pin.search.label": "Search for a place",
   "pin.search.none": "No place found. You can still move the map.",
   "pin.search.searching": "Searching…",
