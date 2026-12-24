@@ -67,11 +67,13 @@ tags:
     timeout: 30000
 - takeScreenshot: trips-04-changes
 - assertVisible:
-    id: 'trip.changes.keep'
+    id: 'trip.changes.row'
+    text: '.*was 07:30, now 07:40.*'
 - tapOn:
     id: 'trip.changes.keep'
+# The sheet closes only once the server has taken the answer: a refusal leaves it open.
 - extendedWaitUntil:
-    visible: '.*Departure moved.*'
+    notVisible:
+      id: 'trip.changes.sheet'
     timeout: 30000
-    optional: true
 - takeScreenshot: trips-04-kept

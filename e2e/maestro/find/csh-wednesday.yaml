@@ -22,6 +22,12 @@ tags:
     env:
       CAMPUS_CODE: 'CSH'
       TO_CAMPUS: 'yes'
+# The picker draws a central start until the recent pins load: confirm only once it stands at Kaslik.
+- extendedWaitUntil:
+    visible:
+      id: 'pin-peek'
+      text: '.*Kaslik.*'
+    timeout: 60000
 - retry:
     maxRetries: 3
     commands:
@@ -58,7 +64,7 @@ tags:
     visible:
       id: 'results.list'
     timeout: 60000
-- assertVisible: '.*going to CSH Humanities.*'
+- assertVisible: '.*going to .*CSH Humanities.*'
 - assertVisible:
     id: 'results.row.0'
 - assertNotVisible: '.*CST Mar Roukoz.*'

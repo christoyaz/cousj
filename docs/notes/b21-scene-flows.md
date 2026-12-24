@@ -7,7 +7,7 @@ Notes as built:
 
 - None of the five has run on a device or an emulator. Four are tagged `core`, which lengthens the Android run.
 - `auth/first-run` needs published legal texts, which the bare local and CI stack has not, so it is not `core`.
-- The selector check's allow list gains the CSH search's results title (the campus name is data).
+- The selector check's allow list gains three data names: CSH Humanities, Kaslik and Zouk Mosbeh.
 
 ## CHANGELOG
 

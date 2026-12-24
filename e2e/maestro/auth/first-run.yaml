@@ -57,6 +57,10 @@ tags:
       - tapOn:
           id: 'about-you-faculty-(?!loading|error).*'
           index: 0
+      # The campus chips come after the 39 faculties.
+      - scrollUntilVisible:
+          element: 'CST.*|Science and Technology.*'
+          direction: DOWN
       - tapOn: 'CST.*|Science and Technology.*'
       - tapOn: 'Continue'
 - extendedWaitUntil:

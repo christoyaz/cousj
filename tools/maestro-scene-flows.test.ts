@@ -18,13 +18,17 @@ describe.each([
   [
     'find/csh-wednesday',
     'DS-06',
-    ["CAMPUS_CODE: 'CSH'", '.*going to CSH Humanities.*', "assertNotVisible: '.*CST Mar Roukoz.*'"],
+    [
+      "CAMPUS_CODE: 'CSH'",
+      '.*going to .*CSH Humanities.*',
+      "assertNotVisible: '.*CST Mar Roukoz.*'",
+    ],
   ],
   ['auth/first-run', 'DS-01', ['yara.rizk', "id: 'charter-adult'", "id: 'home'"]],
   [
     'trips/edit-time',
     'DS-09',
-    ["FIELD: 'trip.edit.leave-at'", '.*Departure moved.*', "id: 'trip.changes.keep'"],
+    ["FIELD: 'trip.edit.leave-at'", '.*was 07:30, now 07:40.*', "id: 'trip.changes.keep'"],
   ],
   [
     'privacy/pages-and-area',

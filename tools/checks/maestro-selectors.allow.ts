@@ -36,11 +36,12 @@ export const ALLOW: Allow[] = [
     'Rita',
     'Omar',
   ),
+  ...because('a place of the seed, as the pin page names it', 'Kaslik', 'Zouk Mosbeh'),
   ...because(
     'a campus of the campuses table',
     'CST',
     'CSM Medical Sciences',
-    'going to CSH Humanities',
+    'CSH Humanities',
     'CST Mar Roukoz',
     'Science and Technology',
     'find.campus.CST',
