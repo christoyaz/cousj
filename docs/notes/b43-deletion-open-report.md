@@ -22,6 +22,7 @@ student); a decision on such a report cannot be corrected (a reopened report fin
 reopened after the code is gone does not bring it back; the console has no control for `admin_sanction_departed` yet (owed to the console
 thread); the privacy notice text is the student's and is not changed here; the expiry of codes with a date is the deletion job's (part 6, every ten minutes).
 
+Lifting an older ordinary ban on the same identity after a departed ban was decided succeeds (its lift and audit rows are written) while the code of the departed ban stays: the person is still refused, as the decision says.
 Fixed after the Opus critique of the rest branch: a ban decided on a departed member's report takes a fresh action id, so the lift of an
 older ban on the same identity cannot remove it, and a suspension decided while a ban stands is refused (it would be lost with that ban).
 Accepted lows from the last Opus check and the security review (no high or medium open): the jobs of one run share a transaction, so the

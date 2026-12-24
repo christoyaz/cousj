@@ -335,7 +335,7 @@ begin
       if exists (select 1 from private.banned_subjects as b where b.subject_hash = v_hash and b.kind = 'ban') then
         -- A ban already stands on this identity: a suspension would add nothing and would be lost with that ban's lift.
         raise exception using errcode = 'PT409', message = 'invalid_state',
-          detail = json_build_object('state', 'banned', 'allowed', array['warn'])::text, hint = 'errors.invalid_state';
+          detail = json_build_object('state', 'banned', 'allowed', array['warn', 'ban'])::text, hint = 'errors.invalid_state';
       end if;
       -- The code stays until the suspension ends (or a later end it already had); closing the report releases the report's id only.
       update private.banned_subjects as b set until = greatest(coalesce(b.until, v_until), v_until) where b.subject_hash = v_hash and b.kind = 'kept';
@@ -356,3 +356,6 @@ revoke all on function public.admin_sanction_departed(uuid, text, text) from pub
 grant execute on function public.admin_sanction_departed(uuid, text, text) to authenticated;
 comment on function public.admin_sanction_departed(uuid, text, text) is
   'B43 part 5c (06 §9.3): decides a report about a member whose account was deleted while it was open (a warning, a suspension or a ban): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters; the kept code takes the suspension''s end, a ban''s stays; the reporter is told report.closed.';
+
+comment on column private.banned_subjects.action_id is
+  'the moderation_actions row of the ban or of the suspension kept after a deletion; a random id when none exists, and for a ban decided on a departed member''s report (so lifting an older ban on the identity cannot remove it) (no FK)';

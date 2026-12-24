@@ -5805,7 +5805,7 @@ entries:
     tag: Core
   - table: private.banned_subjects
     column: action_id
-    purpose: 'the moderation_actions row of the ban, or of the suspension kept after an account deletion (no foreign key)'
+    purpose: "the moderation_actions row of the ban, or of the suspension kept after an account deletion; a random id when none exists and for a ban decided on a departed member's report, so lifting an older ban cannot remove it (no foreign key)"
     sensitivity: S
     source: system
     visible_to: [system]

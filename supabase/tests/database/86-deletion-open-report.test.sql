@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(55);
+select plan(56);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -205,7 +205,7 @@ select is(pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000002', 'suspe
   'a suspension on another report is refused while a ban stands (it would be lost with the ban)');
 select is((select b.kind || ':' || coalesce(b.until::text, 'none') from private.banned_subjects as b where b.subject_hash = (select h from code)), 'ban:none',
   'a moderator''s suspension on the other report does not give the ban an end');
-select pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000002', 'warn');
+select is(pg_temp.sanction('MOD', 'a3900000-0000-4000-8000-000000000002', 'warn') ->> 'action', 'warn', 'and the report can still be closed with a warning');
 rollback to savepoint c11b;
 
 savepoint c12;
