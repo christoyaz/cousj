@@ -15,6 +15,7 @@ import { takePinResult, type PinPurpose } from '../../../lib/pin-result';
 import { useAppTheme } from '../../../theme/theme';
 import { ErrorState, Skeleton } from '../../../ui';
 import { useActiveCampuses } from '../../campuses';
+import { OfflineNotice } from '../../connection';
 import { FindTopBar } from '../components/FindTopBar';
 import { canSearch, findFormReducer, initialFindForm, type FindFormAction } from '../form';
 import { useRecentCampuses, useRecentPickup } from '../search-queries';
@@ -139,6 +140,7 @@ export function FindRoute() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <FindTopBar onBack={onBack} />
+      <OfflineNotice loaded={campuses.status === 'ready'} />
       <View style={{ flex: 1 }}>{body}</View>
     </View>
   );

@@ -8,6 +8,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { ErrorState, Skeleton } from '../../../ui';
+import { OfflineNotice } from '../../connection';
 import { useInviteAction } from '../useInviteAction';
 import { usePassengerPins } from '../usePassengerPins';
 import { useTrip } from '../useTrip';
@@ -54,6 +55,7 @@ export function FindPassengersRoute() {
   if (query.status === 'loading') {
     return (
       <DayStatePage onBack={goBack} testID="find-passengers.loading">
+        <OfflineNotice loaded={false} />
         <Skeleton
           screen={t('trip.passengers.loading.screen')}
           rows={2}
@@ -66,6 +68,7 @@ export function FindPassengersRoute() {
     const failure = errorText(query.error, REF);
     return (
       <DayStatePage onBack={goBack} testID="find-passengers.trip-error">
+        <OfflineNotice loaded={false} />
         <ErrorState
           text={t(failure.key, failure.params)}
           onRetry={refetch}

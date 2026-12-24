@@ -16,6 +16,7 @@ import { searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, ModalSheet } from '../../../ui';
 import { beirutInstant } from '../../publish';
+import { OfflineNotice } from '../../connection';
 import { useSearchTrips } from '../search-queries';
 import { usePostRequest } from '../usePostRequest';
 import { currentSearch, rememberResults, type FindSearch } from '../session';
@@ -98,6 +99,7 @@ function Results({ search }: { search: FindSearch }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <FindTopBar onBack={() => router.back()} />
+      <OfflineNotice loaded={query.status === 'ready'} />
       {map === null ? null : (
         <View style={{ flex: 1 }}>
           <TripRouteMap data={map} sheetHeight={sheetHeight} />
