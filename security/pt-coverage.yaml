@@ -555,3 +555,21 @@ rows:
       - supabase/tests/database/02-audit-log.test.sql
       - supabase/tests/rls/private.audit_log.test.sql
     note: 'Not even the owner updates, deletes or truncates the audit log; staff have no write on it.'
+  # ---- PT-AUTHZ, PT-EF: no session and no signature --------------------------------------------------------
+  - id: PT-AUTHZ-01
+    area: Anonymous
+    status: proven
+    proof:
+      - tools/pentest/authz/pt-authz-01.int.test.ts
+      - supabase/tests/database/09-member-places.test.sql
+    note: 'Tables and RPCs of the exposed schemas, GraphQL, Edge Functions, the four private Realtime topic kinds and Storage. An internal function with no secret here is shown only to run nothing.'
+  - id: PT-EF-01
+    area: Edge Functions
+    status: partial
+    proof:
+      - tools/pentest/ef/pt-ef-01.int.test.ts
+      - supabase/functions/export-my-data/export.test.ts
+      - supabase/functions/_shared/internal-auth.test.ts
+      - supabase/functions/_shared/internal-handler.test.ts
+      - supabase/functions/ops-health/health.test.ts
+    note: 'Tokens nobody signed and a user id in the body, live. The four internal functions are not configured on this stack, and the export function only under `pnpm dev:up`, not under CI’s bare start, so both its refusal and `internal` are accepted: their own checks are in their Deno tests.'

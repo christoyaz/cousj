@@ -295,6 +295,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_actor uuid := private.require_staff('moderator'); v_r public.reports;
 begin
   perform private.require_reason(p_reason);             -- trim, 10..500 chars → 'reason_required'
+                                                        -- as built, 23 Dec 2026: an e-mail, phone, coordinate or token → 'invalid_input' {reason, personal_data}
   select * into v_r from public.reports where id = p_report_id for update;
   if not found then raise exception using errcode='PT404', message='not_found'; end if;
   if v_r.status <> 'in_review' then                    -- report_status enum of section 02
@@ -568,6 +569,7 @@ actioned | dismissed ──reopen (admin, reason)──▶ in_review
 | Reopen | `admin_reopen_report(id, reason)` | admin | `actioned` or `dismissed` → `in_review` *(as built Thu 17 Dec 2026, B40 part 2: a report that was escalated before it closed reopens as `escalated`, so a moderator cannot decide it again; the closing is cleared and the assignee kept; as built Fri 18 Dec 2026: a reopening that returns it to `escalated` sends `staff.report_escalated` to the admins again, as an escalation does)* |
 | Warn / suspend / ban | `admin_apply_sanction(user_id, action, reason, user_message, report_ids, client_request_id)` after `admin_preview_sanction(user_id, action)` | warn, suspend: moderator; ban: admin; target is staff: admin | See the sanction table below. All listed reports (they must target this user) → `actioned`. The reporter of each gets "Your report was reviewed. Thank you." (never the outcome) |
 | Lift | `admin_lift_sanction(moderation_action_id, reason, client_request_id)` | suspension: moderator; ban: admin | Writes a **new** `moderation_actions` row `lift` (`lifts_action_id` = the original, 02) (the table is append-only, 02 DM-11); the account returns to `active`; cancelled trips are not restored; the member is notified |
+| Lift (departed member) | `admin_lift_departed_ban(report_id, reason)` | admin | Takes back a ban decided on a deleted member's report (03 §3): the code is deleted, or an ordinary ban that was under it comes back; audited; no notice, the account is gone |
 | Remove photo (X1) | `admin_remove_content(kind, target_id, reason, user_message, report_ids, client_request_id)` | moderator | `kind` = `profile_photo` (v1 has no car photo, 01 §11); the Storage object is deleted and the path cleared; a `moderation_actions` row `remove_content` (`content_kind = 'profile_photo'`, 02); the member is notified |
 | Cancel trip for safety | `admin_security_cancel(trip_id, scope, reason, user_message, report_ids, client_request_id)` | moderator | `scope` ∈ `occurrence`, `series_future` (03 `cancel_trip`'s values); only future occurrences; passengers notified "This trip was cancelled by CoUSJ moderation"; bookings get `cancel_reason = 'moderation'`; no reliability mark; full return of held money (X6); a `moderation_actions` row `security_cancel` (RQ-8) |
 
@@ -1016,7 +1018,7 @@ Reused from 03: `invalid_input` (with `detail.rule` ∈ `min_length`, `max`, `mi
 { "type": "string", "format": "email", "maxLength": 254 }
 { "type": "list", "item": "time_window_factor", "maxItems": 8 }      // named item shapes: time_window_factor, emergency_number, money_minor
 ```
-- Named item shapes are defined once in `packages/schemas` **and** in `private.validate_setting`; a shared fixture file (`packages/schemas/fixtures/settings-bounds.json`) of valid and invalid values runs in both Vitest and pgTAP, so the two validators cannot drift.
+- Named item shapes are defined once in `packages/schemas` **and** in `private.validate_setting`; a shared fixture file (`packages/schemas/fixtures/settings-bounds.json`) of valid and invalid values runs in both Vitest and pgTAP, so the two validators cannot drift. *As built Wed 23 Dec 2026 (B45):* the database side is the integration test `tools/db/settings-bounds.int.test.ts` (the pgTAP runner cannot read the file); the fixtures cover well-formed `value_schema`s; the per-key rules of `private.check_setting_rules` and the int4 limit are the server's alone.
 - `admin_update_settings` applies all changes of one save in one transaction (one version per key, one audit row per key, one shared reason), after `private.validate_setting` and the cross-key checks (for example `late.grace_s < late.full_refund_after_s`, presets ≤ max balance).
 - Keys with side effects have their own RPC and are `editable = false` for the generic RPC: `wallet.enabled`, `wallet.withdrawals_paused`, `features.pricing` when `full_cost_usd_per_km` is empty (checked), `profile` in production (checked).
 - The mobile app reads only the keys it needs through the settings view the data-model section defines; staff-only keys (`moderation.*`, `traffic.*`) are not in it.
