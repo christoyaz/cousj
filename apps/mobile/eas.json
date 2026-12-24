@@ -17,9 +17,20 @@
     "staging": {
       "distribution": "internal",
       "environment": "preview",
-      "env": { "APP_ENV": "staging" },
+      "env": {
+        "APP_ENV": "staging",
+        "EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH": "1",
+        "EXPO_UNSTABLE_TREE_SHAKING": "1"
+      },
       "android": { "buildType": "apk" }
     },
-    "production": { "environment": "production", "env": { "APP_ENV": "production" } }
+    "production": {
+      "environment": "production",
+      "env": {
+        "APP_ENV": "production",
+        "EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH": "1",
+        "EXPO_UNSTABLE_TREE_SHAKING": "1"
+      }
+    }
   }
 }

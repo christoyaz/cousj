@@ -17,6 +17,17 @@ describe('expoCommand: the Expo CLI with APP_ENV set, on Windows and Linux (revi
     expect(run.env['APP_ENV']).toBe('development');
   });
 
+  // Trial (B49, 05 §16): the release builds drop unused modules; development builds stay as they are.
+  it.each(['staging', 'production'])('turns Expo tree shaking on for %s', (profile) => {
+    const { env } = expoCommand(profile, ['export']);
+    expect(env['EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH']).toBe('1');
+    expect(env['EXPO_UNSTABLE_TREE_SHAKING']).toBe('1');
+  });
+
+  it.each(['development', 'e2e'])('leaves it off for %s', (profile) => {
+    expect(expoCommand(profile, ['start']).env['EXPO_UNSTABLE_TREE_SHAKING']).toBeUndefined();
+  });
+
   // Node 24 resolves "localhost" to ::1 first, so `expo start --localhost` listened on IPv6 only and the
   // phone's `adb reverse tcp:8081` (which connects to 127.0.0.1) never reached Metro (B04d).
   it('makes Node prefer IPv4, keeping any NODE_OPTIONS already set', () => {

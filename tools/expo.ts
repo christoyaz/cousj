@@ -27,6 +27,10 @@ export function expoCommand(profile: string, args: string[]): ExpoRun {
     env: {
       ...process.env,
       APP_ENV: profile,
+      // Trial (B49): Expo's experimental tree shaking for the release builds, to be proven by a phone run.
+      ...(profile === 'staging' || profile === 'production'
+        ? { EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH: '1', EXPO_UNSTABLE_TREE_SHAKING: '1' }
+        : {}),
       EXPO_NO_TELEMETRY: '1',
       // Node 24 resolves "localhost" to ::1 first, so Metro listened on IPv6 only and a phone's
       // `adb reverse tcp:8081`, which connects to 127.0.0.1, never reached it (B04d).
