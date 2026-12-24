@@ -2,7 +2,7 @@
 // request is asked its insert quote (the one M29 asks), one after the other, each under 10 s. A quote is kept
 // for the trip as it was read: a changed trip is asked again and its old effect dropped. A failed quote leaves
 // its card without the effect line and is asked again on the next read; M29 asks again and says what failed.
-// The quote limit (30 a minute, 03 §1.4) is shared with M29, publish and the pin picker, so one read asks at
+// The quote limit (30 a minute, 03 §4.3) is shared with M29, publish and the pin picker, so one read asks at
 // most QUOTES_PER_READ and stops at `rate_limited`; the next read asks the rest.
 import type { InsertQuote } from '@cousj/api-client';
 import { useEffect, useRef, useState } from 'react';
