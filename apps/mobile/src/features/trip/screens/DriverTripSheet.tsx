@@ -10,9 +10,9 @@
 // screen gives its action. Under the header, each confirmed passenger has a red "Remove {{name}}" row while the trip is
 // scheduled or boarding (B36, 03 §4.2 remove_passenger: 05 draws no such row, decisions log); it hands the booking
 // and the full name to `onRemovePassenger`.
-import type { ReactNode } from 'react';
 // Each rider of a seat is a PersonRow under the passengers' header (S0-110: the full name, the Verified mark only when true,
 // a button to the person card M35 through `onOpenRider`, plain text without it); the Remove row sits under its rider.
+import type { ReactNode } from 'react';
 // Under it, the pickup ("Pickup 07:41 · Stop one") when the trip still has that stop with a planned time. The rows scroll
 // when a full car, a request and the foot rows outgrow the screen (05 §1.2: landscape stays usable).
 import type { DriverTrip } from '@cousj/api-client';
