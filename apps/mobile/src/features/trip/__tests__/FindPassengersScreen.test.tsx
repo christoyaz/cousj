@@ -4,7 +4,7 @@
 import type { DriverTrip, PassengerPin } from '@cousj/api-client';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
-import { Pressable } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import {
   FindPassengersScreen,
@@ -360,5 +360,22 @@ describe('M28 without matches', () => {
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The refusal line is a live region, which only Android has.
+describe('M28 on iOS, an invite is refused', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('says the refusal, over what the reader is saying', async () => {
+    const said: unknown[] = [];
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation((words, options) => void said.push([words, options]));
+    await renderWithI18n(
+      <FindPassengersScreen {...props(ready([MAYA]), { invite: { failure: { kind: 'gone' } } })} />,
+    );
+    expect(said).toEqual([["This request isn't open any more.", { queue: false }]]);
   });
 });
