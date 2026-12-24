@@ -11,6 +11,8 @@ The app faults the B102 accessibility pass proved without a phone.
   notifications and consent sheets after publishing is out of the screen reader's reach.
 - B102: the pin has the four move actions, a request's name is read as a button, a history card is one stop, a
   changed departure is read without the arrow, and the report sheet's two checkboxes keep 48 dp.
+- B26: Help's answer about a driver who did not come says the server's contest window instead of a fixed
+  "24 hours" (before sign-in it says "for a limited time").
 
 ## AI-USAGE
 
