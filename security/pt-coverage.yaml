@@ -357,7 +357,7 @@ rows:
     status: proven
     proof:
       - tools/pentest/inj/pt-inj-04.int.test.ts
-    note: 'Text with line breaks of each kind starts no line in any log of the local stack (the hosts’ proxy is not in it), under the database log level the hosts set.'
+    note: 'Text with LF, CR and CRLF breaks starts no line in any log of the local stack (the hosts’ proxy is not in it), under the database log level the hosts set.'
   # ---- PT-XSS: markup in names, notes, messages and reports (08 §14.4) -------------------------------------------
   - id: PT-XSS-01
     area: XSS
