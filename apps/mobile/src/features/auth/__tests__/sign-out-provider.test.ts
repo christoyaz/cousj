@@ -13,6 +13,7 @@ let mockProvider: (signal?: AbortSignal) => Promise<{ provider: string } | null>
 let mockEndSessionUrl: string | undefined;
 let mockAppEnv = 'development';
 const mockBrowser = jest.fn();
+const mockRemoveExport = jest.fn();
 
 jest.mock('expo-constants', () => ({
   __esModule: true,
@@ -21,6 +22,9 @@ jest.mock('expo-constants', () => ({
       return { scheme: 'cousj-dev', extra: { appEnv: mockAppEnv } };
     },
   },
+}));
+jest.mock('../../../lib/export-file', () => ({
+  removeExportCopy: () => mockRemoveExport() as unknown,
 }));
 jest.mock('expo-web-browser', () => ({
   openAuthSessionAsync: (...args: unknown[]) => mockBrowser(...args) as unknown,
@@ -69,6 +73,12 @@ beforeEach(() => {
 });
 
 describe('the app’s Sign out and the sign-in server’s own session', () => {
+  it('removes a data export the phone still holds (05 M60)', async () => {
+    mockRemoveExport.mockClear();
+    await signOutOnThisPhone();
+    expect(mockRemoveExport).toHaveBeenCalledTimes(1);
+  });
+
   it('on the test server: the phone signs out, then Keycloak’s logout page opens with the way back', async () => {
     await signOutOnThisPhone();
     expect(mockOrder).toEqual(['signed out', 'page, 0 stored']);
