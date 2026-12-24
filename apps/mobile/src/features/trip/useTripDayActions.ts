@@ -74,8 +74,10 @@ export const staleTap = (error: { code: string }): boolean => error.code === 'in
 
 /**
  * `recorded` is for Absent and the arrival taps, whose repeat or late tap the server refuses as `invalid_state`
- * because the mark is already there (05 §4.4: « This was already recorded. »). Any other tap may be refused for a
- * seat or trip that was cancelled or closed, where that sentence would be false, so it keeps the generic one.
+ * because the mark is already there (05 §4.4: « This was already recorded. »). Those taps are also refused for a seat
+ * or trip cancelled meanwhile, where the sentence is not quite true: the design row has it without exception and the
+ * trip is read again either way. The other taps keep the generic sentence, as « already recorded » would be false
+ * for them in the common case (a cancelled seat or trip).
  */
 export function noticeOf(error: AppError, recorded = false): DayNotice {
   if (error.code === 'confirm_early_required') return { kind: 'early' };

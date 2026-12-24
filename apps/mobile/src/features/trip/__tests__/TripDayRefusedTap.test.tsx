@@ -267,6 +267,10 @@ describe('DS-07: a refused tap on a trip that changed meanwhile', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Arrived' }));
     }, 'report_arrival');
     expect(screen.queryByText("This can't be done any more. Refresh and try again.")).toBeNull();
+    // the re-read opens the wrap-up over the day, which hides it from the screen reader: look past that
+    expect(
+      screen.getByText('This was already recorded.', { includeHiddenElements: true }),
+    ).toBeTruthy();
   });
   it("I'm here refused as invalid_state reads the trip again", async () => {
     const reads = await run(async () => {

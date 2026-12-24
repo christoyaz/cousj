@@ -122,7 +122,7 @@ describe('useTripDayActions', () => {
 
   // DS-07, 05 §4.4: invalid_state means the trip or the seat changed meanwhile: the day reads it again; only the
   // arrival taps say « already recorded » (a cancelled trip or seat would make that false for these).
-  it('Arrived and Absent refused as invalid_state say it was already recorded and read the trip again', async () => {
+  it('Arrived refused as invalid_state says it was already recorded and reads the trip again', async () => {
     mockRespond = () => raised('invalid_state', { state: 'arrived' });
     const { onChanged, result } = await setup();
     await act(() => {
