@@ -1,3 +1,6 @@
+-- replaces: private.job_materialise_series 20261224151000
+-- replaces: svc.delete_account 20261224100000
+-- replaces: private.deletion_effects 20261224211200
 -- B37 part 3a (design 03 §3.6 SB-2, SB-3, SB-4): the standing weekly seats follow their series.
 --  * trip_series.status trigger: paused pauses the series' active standing seats (SB-2); active again resumes the paused
 --    ones whose passenger and driver are active members with no block between them (SB-3); ended ends the live ones with
