@@ -7,6 +7,7 @@
 // send without network or answer waits and goes again on the rejoin and every 10 s, under its client_msg_id.
 import type { Conversation, Message, MessagePage } from '@cousj/schemas';
 import { act, renderHook } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import {
   CONVERSATION_READ_TIMEOUT_MS,
   QUEUED_RETRY_MS,
@@ -478,5 +479,54 @@ describe('useConversation (B35 3c)', () => {
     await unmount();
     expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
     expect(sendSignal?.aborted).toBe(true);
+  });
+});
+
+describe('useConversation while the app is away (05 §8)', () => {
+  const listeners: ((state: AppStateStatus) => void)[] = [];
+  const go = async (state: AppStateStatus) => {
+    await act(async () => {
+      for (const listener of listeners) listener(state);
+      await Promise.resolve();
+    });
+  };
+
+  beforeEach(() => {
+    listeners.length = 0;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+      listeners.push(listener);
+      return { remove: jest.fn() };
+    });
+  });
+
+  it('does not mark a message read while the app is in the background, and does on return', async () => {
+    const hook = await opened();
+    mockMark.calls.length = 0;
+    await go('background');
+    await act(async () => {
+      mockTopic.onMessageCreated(3);
+      await Promise.resolve();
+    });
+    await answer(mockList.calls.at(-1), page([msg(3)]));
+    expect(ready(hook.result).messages.map((m) => m.id)).toEqual([1, 2, 3]);
+    expect(mockMark.calls).toHaveLength(0);
+    await go('active');
+    expect(mockMark.calls.at(-1)?.args.slice(1, 3)).toEqual([ID, 3]);
+  });
+
+  it('reads what is newer when the app comes back', async () => {
+    await opened();
+    const reads = mockList.calls.length;
+    await go('background');
+    await go('active');
+    expect(mockList.calls).toHaveLength(reads + 1);
+  });
+
+  it('reads again after a first read the app came back during', async () => {
+    await renderHook(() => useConversation(ID, true));
+    await go('background');
+    await go('active');
+    await answer(mockList.calls[0], page([msg(1)]));
+    expect(mockList.calls).toHaveLength(2);
   });
 });
