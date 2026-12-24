@@ -1,12 +1,19 @@
 # b43-deletion-route-quotes
 
-A route quote made for a driver held a deleted passenger's exact points; a completed deletion now takes those quotes.
+A route quote held a deleted member's exact points (a passenger's pickup, a driver's origin); a completed deletion now takes
+those quotes. Quotes that hold no point of a deleted member are not purged on this head: that arrives with the trip-data
+retention job.
+
+Owed, each separate from this change:
+
+- `apply_insertion_quote` should answer `quote_unknown` when its quote has vanished; its error detail could carry a pickup point.
+- `trips.route_line` of other drivers' finished trips still passes through a deleted passenger's pickup.
 
 ## CHANGELOG
 
 ### Fixed
 
-- B43: deleting an account also deletes the drivers' route quotes that hold the member's pickup, pin or booked stop.
+- B43: deleting an account also deletes the route quotes that hold the member's pickup, pin, booked stop or, for a driver, origin.
 
 ## AI-USAGE
 
@@ -16,6 +23,6 @@ A route quote made for a driver held a deleted passenger's exact points; a compl
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                                                    | Recorded in full                                            |
-| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Thu 24 Dec 2026 | B43 | Decided by Claude: a deletion deletes every quote of a trip the member had a seat on, by a trigger on profiles; `route_cache` stays (it never holds a member's pin). A quote lives 10 minutes, so a driver only asks again. | This note; 02 "Account deletion"; migration 20261225390000. |
+| Date            | Id  | Decision                                                                                                                                                                                                                              | Recorded in full                                            |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Thu 24 Dec 2026 | B43 | Decided by Claude: a deletion deletes every quote of a trip the member drove or had a seat on, by a trigger on profiles; `route_cache` stays (it never holds a member's pin). A quote lives 10 minutes, so its asker only asks again. | This note; 02 "Account deletion"; migration 20261225390000. |
