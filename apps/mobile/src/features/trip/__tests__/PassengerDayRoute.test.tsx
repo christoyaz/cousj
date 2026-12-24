@@ -266,26 +266,35 @@ describe('TripDayRoute for a booked passenger', () => {
       expect(screen.getByText('On the way · live')).toBeOnTheScreen();
     });
 
-    it('tells the passenger the live position is for this trip only (08 L-10)', async () => {
-      mockNow = at('07:30');
-      mockTrip = page({ status: 'in_progress' });
-      mockCar = liveTimes('07:47', '08:20');
-      await renderWithI18n(<TripDayRoute />);
-      expect(await screen.findByText('On the way · live')).toBeOnTheScreen();
-      expect(
-        screen.getByText(
-          "The driver's position is shown to you only for this trip. Don't record or share it.",
-        ),
-      ).toBeOnTheScreen();
+    const NOTICE =
+      "The driver's position is shown to you only for this trip. Don't record or share it.";
+    const car = (kind: 'live' | 'stale', marker: boolean) => ({
+      line: kind === 'live' ? { kind } : { kind, elapsedMs: 90_000 },
+      marker: marker ? { lat: 33.9, lng: 35.5, stale: kind === 'stale' } : null,
     });
 
-    it('shows no such notice once there is no position to show (08 L-10)', async () => {
+    it.each(['live', 'stale'] as const)(
+      'shows the passenger what a %s position is for, while it is on the map (08 L-10)',
+      async (kind) => {
+        mockNow = at('07:30');
+        mockTrip = page({ status: 'in_progress' });
+        mockCar = car(kind, true);
+        await renderWithI18n(<TripDayRoute />);
+        expect(await screen.findByText(NOTICE)).toBeOnTheScreen();
+      },
+    );
+
+    it.each([
+      ['before the first position', car('live', false)],
+      ['once sharing ended', { line: { kind: 'ended' as const }, marker: null }],
+      ['when not shared', { line: { kind: 'notShared' as const }, marker: null }],
+    ])('shows no notice %s (08 L-10)', async (_when, value) => {
       mockNow = at('07:30');
       mockTrip = page({ status: 'in_progress' });
-      mockCar = { line: { kind: 'ended' }, marker: null };
+      mockCar = value;
       await renderWithI18n(<TripDayRoute />);
-      expect(await screen.findByText('Sharing ended')).toBeOnTheScreen();
-      expect(screen.queryByText(/only for this trip/)).not.toBeOnTheScreen();
+      expect(await screen.findByTestId('tripday.sheet')).toBeOnTheScreen();
+      expect(screen.queryByText(NOTICE)).not.toBeOnTheScreen();
     });
 
     /** My trip with a second rider picked up at a place of the same name, earlier on the route. */
