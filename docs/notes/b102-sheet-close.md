@@ -1,6 +1,6 @@
 # b102-sheet-close
 
-A visible Close on the sheets that had none (B102, the part that needs no phone).
+A visible Close on Post my request, Request a seat and the driver card (B102, the part that needs no phone).
 
 ## CHANGELOG
 

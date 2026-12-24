@@ -94,3 +94,8 @@ it('has a visible Close, so no drag is needed to leave (05 M24; a11y P9, G8)', a
   await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
   expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+it('holds Close while the request is being sent (05 M24)', async () => {
+  await renderWithI18n(sheet({ onClose: jest.fn(), submitting: true }));
+  expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+});
