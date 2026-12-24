@@ -263,6 +263,68 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
+  it('a refused withdrawal of a request answered meanwhile says so and reads again (05 §4.4)', async () => {
+    const onChanged = jest.fn();
+    mockWithdraw.mockResolvedValue({
+      ok: false,
+      error: { code: 'invalid_state', params: { state: 'accepted' } },
+    });
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={page} onChanged={onChanged} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
+    expect(await screen.findByText('This request is no longer open.')).toBeOnTheScreen();
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('a withdrawal that got no answer reads nothing again', async () => {
+    const onChanged = jest.fn();
+    mockWithdraw.mockResolvedValue({ ok: false, error: { code: 'network', params: {} } });
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={page} onChanged={onChanged} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
+    expect(await screen.findByText(/^No connection/)).toBeOnTheScreen();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('a request already asked for (its first answer was lost) closes M27, says so and reads again (05 §4.4)', async () => {
+    searched();
+    const onChanged = jest.fn();
+    mockRequest.mockResolvedValue({ ok: false, error: { code: 'duplicate_request', params: {} } });
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={onChanged} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    expect(await screen.findByText('You already asked for this trip.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('trip.request.submit')).toBeNull();
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('M27 left open when the page turns to a pending request does not open again after a withdrawal', async () => {
+    searched();
+    mockRequest.mockResolvedValue({ ok: false, error: { code: 'network', params: {} } });
+    let setPage: (page: RequesterTrip | null) => void = () => undefined;
+    function Harness() {
+      const [shown, set] = useState<RequesterTrip | null>(null);
+      setPage = set;
+      return <PassengerTrip tripId={TRIP} page={shown} onChanged={jest.fn()} now={NOW} />;
+    }
+    await renderWithI18n(<Harness />);
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    expect(await screen.findByText(/^No connection/)).toBeOnTheScreen();
+    for (const next of [page, null]) {
+      await act(async () => {
+        setPage(next);
+        await Promise.resolve();
+      });
+    }
+    expect(screen.getByTestId('trip.action-primary')).toBeOnTheScreen();
+    expect(screen.queryByTestId('trip.request.submit')).toBeNull();
+  });
+
   it('a requester sees the other riders only as "Near … (approximate)" areas, with no name or time (DS-11)', async () => {
     const withAreas: RequesterTrip = {
       ...page,

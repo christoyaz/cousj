@@ -9,6 +9,8 @@
 // trip is read again; the page reads the trip again when it comes back into view (after M30).
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
+import { AppState } from 'react-native';
+import { signalNotification } from '../../../lib/notification-signal';
 import { renderWithI18n } from '../../../test/render';
 import { TripRoute } from '../screens/TripRoute';
 
@@ -172,6 +174,8 @@ const noAnswer: Answer = {
 const lastPassenger = () => mockPassenger.mock.lastCall?.[0];
 
 beforeEach(() => {
+  // jest's AppState has no subscription to hand back.
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
   mockCalls.length = 0;
   mockRespond = () => Promise.resolve(ok(driverPage));
   mockPush.mockClear();
@@ -351,6 +355,49 @@ describe('TripRoute (M26 wired)', () => {
       onChanged();
     });
     await waitFor(() => expect(mockCalls).toHaveLength(2));
+  });
+
+  describe("a requester's page while it stays open (05 §8: no trip topic, so the member's own)", () => {
+    it('reads again on a new notification: an accepted request shows the booked page', async () => {
+      mockRespond = () => Promise.resolve(ok(requesterPage));
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() =>
+        expect(lastPassenger()).toMatchObject({ page: { relation: 'requester' } }),
+      );
+      mockRespond = () => Promise.resolve(ok(passengerPage));
+      await act(() => signalNotification());
+      await waitFor(() =>
+        expect(lastPassenger()).toMatchObject({ page: { relation: 'passenger' } }),
+      );
+      expect(mockCalls).toHaveLength(2);
+    });
+
+    it('reads again when the app comes back to the front', async () => {
+      const listeners = new Set<(state: string) => void>();
+      jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+        _type: string,
+        listener: (state: string) => void,
+      ) => {
+        listeners.add(listener);
+        return { remove: () => listeners.delete(listener) };
+      }) as never);
+      mockRespond = () => Promise.resolve(ok(requesterPage));
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() =>
+        expect(lastPassenger()).toMatchObject({ page: { relation: 'requester' } }),
+      );
+      await act(() => listeners.forEach((listener) => listener('background')));
+      expect(mockCalls).toHaveLength(1);
+      await act(() => listeners.forEach((listener) => listener('active')));
+      await waitFor(() => expect(mockCalls).toHaveLength(2));
+    });
+
+    it("a driver's page does not: its trip topic says when it changed", async () => {
+      await renderWithI18n(<TripRoute />);
+      await screen.findByRole('button', { name: 'Edit trip' });
+      await act(() => signalNotification());
+      expect(mockCalls).toHaveLength(1);
+    });
   });
 
   it('makes no call for an id that is not a UUID, and shows no page', async () => {
