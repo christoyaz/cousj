@@ -65,10 +65,11 @@ describe('NotificationRow (05 M43, S0-121)', () => {
     expect(plain.fontWeight).toBe(tokens.font.role.body.ios.fontWeight);
   });
 
-  it('keeps the title and the description on one line each, the time beside the description', async () => {
+  // A time, a place or a warning must be read: at large text they wrap (07 §3.3).
+  it('lets the title and the description wrap, the time beside the description', async () => {
     await renderWithI18n(<NotificationRow {...base} />);
-    expect(screen.getByText(base.title)).toHaveProp('numberOfLines', 1);
-    expect(screen.getByText(base.description ?? '')).toHaveProp('numberOfLines', 1);
+    expect(screen.getByText(base.title).props.numberOfLines).toBeUndefined();
+    expect(screen.getByText(base.description ?? '').props.numberOfLines).toBeUndefined();
     expect(screen.getByText('07:05').parent).toBe(screen.getByText(base.description ?? '').parent);
   });
 
