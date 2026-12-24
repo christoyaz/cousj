@@ -7,6 +7,9 @@
 import { appendFileSync } from 'node:fs';
 
 export const WORKFLOW_ID = 'ios-sim-lane';
+/** The signed-in suite has its own workflow, the only one that takes the variable group `ios_lane`. */
+export const workflowFor = (suite: string): string =>
+  suite === 'ios-signed-in' ? 'ios-sim-signed-in' : WORKFLOW_ID;
 const API = 'https://api.codemagic.io/builds';
 
 const fail = (message: string): never => {
@@ -46,7 +49,7 @@ export function buildRequest(input: TriggerInput): {
       headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
       body: JSON.stringify({
         appId,
-        workflowId: WORKFLOW_ID,
+        workflowId: workflowFor(suite),
         branch,
         environment: { variables: { SUITE: suite } },
       }),
@@ -77,7 +80,7 @@ export const buildPage = (appId: string, id: string): string =>
   `https://codemagic.io/app/${appId}/build/${id}`;
 
 export const summary = (branch: string, suite: string, page: string): string =>
-  `### iOS simulator lane\n\nCodemagic workflow \`${WORKFLOW_ID}\`, branch \`${branch}\`, suite \`${suite}\`: ${page}\n`;
+  `### iOS simulator lane\n\nCodemagic workflow \`${workflowFor(suite)}\`, branch \`${branch}\`, suite \`${suite}\`: ${page}\n`;
 
 /* v8 ignore next -- @preserve */
 async function main(): Promise<void> {

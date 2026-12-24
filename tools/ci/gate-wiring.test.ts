@@ -2495,12 +2495,16 @@ describe('codemagic.yaml, the workflow ios-sim-lane (design 09 §5.5; ADR 0003)'
   const codemagic = (): Codemagic => parse(repoFile('codemagic.yaml')) as Codemagic;
   const workflow = () => codemagic().workflows['ios-sim-lane'];
 
-  it('is the one workflow, on the M2 Mac mini, within 60 minutes, never started by a push', () => {
-    expect(Object.keys(codemagic().workflows)).toEqual(['ios-sim-lane']);
-    expect(workflow()?.instance_type).toBe('mac_mini_m2');
-    expect(workflow()?.max_build_duration).toBeLessThanOrEqual(60);
-    expect(workflow()?.triggering?.events).toEqual([]);
-    expect(workflow()?.environment?.vars).toMatchObject({ APP_ENV: 'e2e', SUITE: 'ios-evidence' });
+  // Two workflows since the signed-in suite (B06): each is held to the same machine, cap and no-push rule.
+  it('has two workflows, each on the M2 Mac mini, within 60 minutes, never started by a push', () => {
+    expect(Object.keys(codemagic().workflows)).toEqual(['ios-sim-lane', 'ios-sim-signed-in']);
+    for (const each of Object.values(codemagic().workflows)) {
+      expect(each.instance_type).toBe('mac_mini_m2');
+      expect(each.max_build_duration).toBeLessThanOrEqual(60);
+      expect(each.triggering?.events).toEqual([]);
+      expect(each.environment?.vars).toMatchObject({ APP_ENV: 'e2e' });
+    }
+    expect(workflow()?.environment?.vars).toMatchObject({ SUITE: 'ios-evidence' });
   });
 
   it('selects Xcode 26.6 and asserts it before anything else (BUILD-STEPS B06)', () => {

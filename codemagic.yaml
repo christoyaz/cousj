@@ -21,22 +21,26 @@ workflows:
         # and the first flow reaches no server.
         EXPO_PUBLIC_SUPABASE_URL: https://api.example.test
         EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_0000000000000000
-    cache:
+    cache: &ios_cache
       cache_paths:
         - $HOME/Library/Caches/CocoaPods
         - $CM_BUILD_DIR/apps/mobile/ios/Pods
         - $HOME/Library/pnpm/store
         - $HOME/.cache/cousj-tools
-    triggering:
+    triggering: &ios_never
       events: []
     scripts:
-      - name: Assert Xcode 26.6 (ADR 0003)
+      - &assert_xcode
+        name: Assert Xcode 26.6 (ADR 0003)
         script: node tools/ci/ios-sim-run.ts --check-xcode 26.6
-      - name: Install
+      - &install
+        name: Install
         script: corepack enable && pnpm install --frozen-lockfile
-      - name: Prebuild the e2e profile
+      - &prebuild
+        name: Prebuild the e2e profile
         script: GIT_COMMIT="$CM_COMMIT" node tools/expo.ts e2e prebuild -p ios --clean
-      - name: Build for the simulator
+      - &build
+        name: Build for the simulator
         # GIT_COMMIT here too: expo-constants' script phase reads app.config.ts again during xcodebuild, and
         # that is the commit the About screen shows (B06 review R1-2).
         script: |
@@ -44,13 +48,40 @@ workflows:
           GIT_COMMIT="$CM_COMMIT" xcodebuild -workspace CoUSJE2E.xcworkspace -scheme CoUSJE2E -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO
-      - name: Privacy manifest, boot, install, test, record
+      - &run_suite
+        name: Privacy manifest, boot, install, test, record
         script: >-
           node tools/ci/ios-sim-run.ts --app apps/mobile/ios/build/Build/Products/Release-iphonesimulator
           --suite "$SUITE" --devices "iPhone 17,small" --record --junit out/junit.xml
-    artifacts:
+    artifacts: &ios_artifacts
       - out/ios/*.mp4
       - out/ios/*.png
       - out/ios/*.json
       - out/junit-*.xml
       - apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app
+  # The signed-in suite (DS-12): sign in, map, search and a trip page against staging, so it takes the secure group
+  # `ios_lane` (EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY, and MAESTRO_PERSONA_PASSWORD of a
+  # member persona, never a staff one). It sets none of them here. A workflow of its own, so the About run above
+  # needs no group; codemagic-trigger.ts picks it for the suite `ios-signed-in`. Not run yet.
+  ios-sim-signed-in:
+    name: iOS simulator lane, signed in
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      groups: [ios_lane]
+      xcode: 26.6
+      node: 24
+      vars:
+        APP_ENV: e2e
+        SUITE: ios-signed-in
+    cache: *ios_cache
+    triggering: *ios_never
+    scripts:
+      - name: Check the ios_lane variables
+        script: node tools/ci/ios-lane-env.ts
+      - *assert_xcode
+      - *install
+      - *prebuild
+      - *build
+      - *run_suite
+    artifacts: *ios_artifacts

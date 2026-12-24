@@ -8,6 +8,7 @@
 appId: app.cousj.dev
 tags:
   - home
+  - ios-signed-in
   - core
   - scene:DS-03
   - scene:DS-06
