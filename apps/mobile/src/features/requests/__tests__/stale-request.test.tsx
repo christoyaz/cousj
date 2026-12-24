@@ -1,6 +1,13 @@
 // Goes to apps/mobile/src/features/requests/__tests__/. M29 left open while the passenger takes the request back. 05 §7.2:
 // ['request', id] is read again on request.* notifications. The mocks and fixtures are RequestRoute.test.tsx's.
-import { act, cleanup, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  renderRouter,
+  screen,
+  waitFor,
+} from 'expo-router/testing-library';
 import { View } from 'react-native';
 import { signalNotification } from '../../../lib/notification-signal';
 import { TestRootLayout } from '../../../test/TestRootLayout';
@@ -185,6 +192,65 @@ it('a re-read that gets no answer keeps the request shown, and the next signal r
   });
   await act(() => jest.advanceTimersByTimeAsync(1_000));
   expect(screen.getByTestId('request.closed')).toBeOnTheScreen();
+});
+
+const BOOKING_ID = 'b0b0b0b0-1111-4222-8333-444444444444';
+const ACCEPTED = { ...DETAIL, status: 'accepted', decided_at: '2026-12-17T04:00:00+00:00' };
+const signalAndSettle = async () => {
+  await act(async () => {
+    signalNotification();
+    await Promise.resolve();
+  });
+  await act(() => jest.advanceTimersByTimeAsync(1_000));
+};
+
+it('my own Accept is on its way: a signal does not read the page as closed under it', async () => {
+  let answerAccept: (answer: Answer) => void = () => undefined;
+  mockRespond = (call) =>
+    call.name === 'get_ride_request'
+      ? ok(DETAIL)
+      : new Promise<Answer>((resolve) => {
+          answerAccept = resolve;
+        });
+  const rendered = renderRequest();
+  await Promise.resolve(rendered);
+  await fireEvent.press(await readyAccept());
+  mockRespond = (call) =>
+    call.name === 'get_ride_request'
+      ? ok(ACCEPTED)
+      : new Promise<Answer>((resolve) => {
+          answerAccept = resolve;
+        });
+  await signalAndSettle();
+  expect(screen.queryByTestId('request.closed')).toBeNull();
+  await act(async () => {
+    answerAccept({
+      data: { outcome: 'accepted', booking_id: BOOKING_ID },
+      error: null,
+      status: 200,
+    });
+    await Promise.resolve();
+  });
+  await waitFor(() => expect(rendered.getPathname()).toBe(`/trip/${TRIP_ID}`));
+});
+
+it('my own Accept got no answer, and the next read finds it accepted: the trip opens, not "no longer open"', async () => {
+  mockRespond = (call) =>
+    call.name === 'get_ride_request'
+      ? ok(DETAIL)
+      : Promise.resolve({
+          data: null,
+          error: { code: 'PT408', message: 'timeout', details: null, hint: 'errors.timeout' },
+          status: 408,
+        });
+  const rendered = renderRequest();
+  await Promise.resolve(rendered);
+  await fireEvent.press(await readyAccept());
+  await act(() => jest.advanceTimersByTimeAsync(1_000));
+  mockRespond = reads(ACCEPTED);
+  await signalAndSettle();
+  expect(screen.queryByTestId('request.closed')).toBeNull();
+  await waitFor(() => expect(rendered.getPathname()).toBe(`/trip/${TRIP_ID}`));
 });
 
 it('control: opened after the withdrawal, the page says it is no longer open', async () => {
