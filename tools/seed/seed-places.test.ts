@@ -65,7 +65,7 @@ describe('the reference places (02 §14.4)', () => {
       expect(demoPlaces().find((p) => p.name === name)?.point).toEqual(point);
   });
 
-  it('is within 1 to 100 km of at least one campus, and never on a campus point (not a gate)', () => {
+  it('is within 100 km of a campus and at least 150 m from every campus point (not a gate)', () => {
     const campuses = Object.values(demo.campuses);
     for (const place of all()) {
       const near = Math.min(...campuses.map((c) => km(place.point, c)));
@@ -84,6 +84,29 @@ describe('the reference places (02 §14.4)', () => {
     expect(area('CLN', ['Tripoli', 'Koura'], 25)).toBeGreaterThanOrEqual(6);
     expect(area('CLS', ['Saida'], 15)).toBeGreaterThanOrEqual(3);
     expect(area('CZB', ['Zahle'], 15)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('lies inside the rough box of its district (a wrong district or a mistyped point fails)', () => {
+    // [west, south, east, north] in degrees: generous boxes, enough to catch a swapped or mistyped coordinate.
+    const box: Record<string, [number, number, number, number]> = {
+      Beirut: [35.45, 33.85, 35.55, 33.93],
+      Metn: [35.5, 33.82, 35.75, 33.97],
+      Kesrouan: [35.55, 33.93, 35.8, 34.1],
+      Baabda: [35.48, 33.7, 35.78, 33.9],
+      Koura: [35.65, 34.2, 35.95, 34.4],
+      Tripoli: [35.75, 34.38, 35.9, 34.5],
+      Saida: [35.3, 33.45, 35.5, 33.65],
+      Zahle: [35.8, 33.75, 36.0, 33.95],
+    };
+    for (const place of all()) {
+      const b = box[place.district];
+      expect(b, place.name).toBeDefined();
+      const [w, s, e, n] = b ?? [0, 0, 0, 0];
+      expect(place.point[0], `${place.name} lon`).toBeGreaterThanOrEqual(w);
+      expect(place.point[0], `${place.name} lon`).toBeLessThanOrEqual(e);
+      expect(place.point[1], `${place.name} lat`).toBeGreaterThanOrEqual(s);
+      expect(place.point[1], `${place.name} lat`).toBeLessThanOrEqual(n);
+    }
   });
 
   it('keeps each place a kind, a district and a locality the table accepts', () => {

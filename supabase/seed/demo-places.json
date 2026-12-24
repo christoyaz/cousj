@@ -1,5 +1,5 @@
 {
-  "$comment": "Reference places of the demo seed beyond the demo layer's own points (design 02 §14.4, B23): public places only (a town centre, a neighbourhood), never a home and never a campus gate. Each point is the OpenStreetMap place node of that name, rounded to four decimals (about 10 m), so it is an approximate public point; the file is read by tools/seed/seed.ts and checked by tools/seed/seed-places.test.ts. Ajaltoun is in Kesrouan; Sodeco, in the design's list, has no place node in the extract, so Gemmayzeh (next to it) stands in; Sassine, Dora, Zalka, Antelias, Jal el Dib and the others of the list are already in demo.json.",
+  "$comment": "Reference places of the demo seed beyond the demo layer's own points (design 02 §14.4, B23): public places only (a town centre, a neighbourhood), never a home and never a campus gate. Each point is the OpenStreetMap place node of that name, rounded to four decimals (about 10 m), so it is an approximate public point; the file is read by tools/seed/seed.ts and checked by tools/seed/seed-places.test.ts. Ajaltoun is in Kesrouan; Mina, Bramiyeh and Ksara were chosen so that no regional place sits within about 250 m of an older one; Sodeco, in the design's list, has no place node in the extract, so Gemmayzeh (next to it) stands in; Sassine, Dora, Zalka, Antelias, Jal el Dib and the others of the list are already in demo.json.",
   "source": {
     "licence": "ODbL-1.0",
     "attribution": "© OpenStreetMap contributors",
@@ -192,12 +192,12 @@
       "lat": 33.8489
     },
     {
-      "name": "Tripoli centre",
+      "name": "Mina",
       "kind": "landmark",
-      "locality": "Tripoli",
+      "locality": "Mina",
       "district": "Tripoli",
-      "lon": 35.8349,
-      "lat": 34.4374
+      "lon": 35.8146,
+      "lat": 34.4511
     },
     {
       "name": "Amioun",
@@ -224,12 +224,12 @@
       "lat": 34.2834
     },
     {
-      "name": "Saida centre",
+      "name": "Bramiyeh",
       "kind": "landmark",
-      "locality": "Saida",
+      "locality": "Bramiyeh",
       "district": "Saida",
-      "lon": 35.3753,
-      "lat": 33.5642
+      "lon": 35.3922,
+      "lat": 33.574
     },
     {
       "name": "Haret Saida",
@@ -240,12 +240,12 @@
       "lat": 33.5563
     },
     {
-      "name": "Zahle centre",
+      "name": "Ksara",
       "kind": "landmark",
-      "locality": "Zahle",
+      "locality": "Ksara",
       "district": "Zahle",
-      "lon": 35.9025,
-      "lat": 33.8477
+      "lon": 35.8955,
+      "lat": 33.828
     }
   ]
 }

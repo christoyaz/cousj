@@ -1,9 +1,13 @@
 // The golden routes (design 04 §3.9, 09 §9.4, 01 OQ-8): golden/routes.json holds the three golden routes of the design
-// (Kaslik exit, Jounieh and Dora, each into CST) and one snapshot route per campus, from the nearest seed place at least
+// (Kaslik exit, Jounieh centre and Dora, each into CST) and one snapshot route per campus, from the nearest seed place at least
 // MIN_KM away in a straight line. The file is only ever this output (the tools test regenerates it and compares). A
-// distance is written only where the design recorded one (Kaslik exit → CST, 20.3 km); every other route has
-// `expected_km: null` until the route graph first answers it, when its distance is recorded and checked within the
-// tolerance afterwards: no value is invented. Reads the seed's places and campus points, so a place or a campus
+// distance is asserted (`expected_km`) only where the design recorded the distance together with its start and end
+// points (Kaslik exit → CST, 20.3 km). The design also recorded Jounieh → CST at 20.5 km and Dora → CST at 9.4 km
+// (04 §3.3, §7), but not their start points, so those two figures are carried as `recorded_km` (information) and
+// asserted only once the route graph first answers them from the start written here. Every snapshot route has
+// `expected_km: null` until the graph first answers it, when its distance is recorded and checked within the
+// tolerance afterwards: no value is invented. The step that records them must also fix the start place it measured
+// from, since a snapshot start is the nearest place at least MIN_KM away and moves when places are added. Reads the seed's places and campus points, so a place or a campus
 // that moves moves its route.
 // Usage: node tools/golden/routes.ts           (writes golden/routes.json)
 //        node tools/golden/routes.ts --check   (fails if the file is missing or differs)
@@ -18,13 +22,27 @@ export const ROUTES_FILE = 'golden/routes.json';
 export const MIN_KM = 2;
 /** The tolerance of 09 §9.4: a recorded distance must hold within 10 %. */
 export const TOLERANCE_PCT = 10;
-/** The golden routes of 04 §3.9; only the Kaslik distance was recorded by the design. */
-const GOLDEN: readonly { place: string; expectedKm: number | null; point?: Point }[] = [
-  // The recorded 20.3 km was measured from the design's own start (35.6195,33.9790, research 11 round 2), not from
-  // the seed's point of the same exit, so the route starts there.
-  { place: 'Kaslik exit', expectedKm: 20.3, point: [35.6195, 33.979] },
-  { place: 'Jounieh centre', expectedKm: null },
-  { place: 'Dora', expectedKm: null },
+const GOLDEN: readonly {
+  place: string;
+  expectedKm: number | null;
+  recordedKm: number | null;
+  point?: Point;
+  end?: Point;
+}[] = [
+  // The recorded 20.3 km was measured between the design's own points (35.6195,33.9790 and 35.5620,33.8660, 04
+  // §3.9, research 11 round 2; the same pair as tools/osrm/check.ts), not between the seed's points, so the route
+  // runs between them.
+  {
+    place: 'Kaslik exit',
+    expectedKm: 20.3,
+    recordedKm: 20.3,
+    point: [35.6195, 33.979],
+    end: [35.562, 33.866],
+  },
+  // Start points not recorded: the seed's own points are used. tools/osrm/check.ts uses a wider band for Dora and
+  // another start (35.5575,33.8975), 879 m from the seed's Dora (35.548,33.897); align them when Dora is answered.
+  { place: 'Jounieh centre', expectedKm: null, recordedKm: 20.5 },
+  { place: 'Dora', expectedKm: null, recordedKm: 9.4 },
 ];
 
 type Point = [number, number];
@@ -39,7 +57,10 @@ export interface Route {
   from: RouteEnd & { place: string };
   to: RouteEnd & { campus: string };
   straight_km: number;
+  /** Asserted within tolerance_pct; null until a distance with its own start and end points exists. */
   expected_km: number | null;
+  /** A distance the design recorded without its start point: information, never asserted. */
+  recorded_km: number | null;
   tolerance_pct: number;
 }
 export interface RoutesFile {
@@ -67,9 +88,11 @@ export function buildRoutes(): string {
     campus: string,
     expectedKm: number | null,
     start?: Point,
+    end?: Point,
+    recordedKm: number | null = null,
   ): Route => {
     const place = places.find((p) => p.name === placeName);
-    const to = campuses[campus];
+    const to = end ?? campuses[campus];
     const from = start ?? place?.point;
     if (place === undefined || from === undefined || to === undefined)
       throw new Error(`golden routes: no place ${placeName} or no campus ${campus}`);
@@ -85,10 +108,13 @@ export function buildRoutes(): string {
       to: { campus, lon: to[0], lat: to[1] },
       straight_km: km1(haversineM(from, to)),
       expected_km: expectedKm,
+      recorded_km: recordedKm,
       tolerance_pct: TOLERANCE_PCT,
     };
   };
-  const routes: Route[] = GOLDEN.map((g) => route('golden', g.place, 'CST', g.expectedKm, g.point));
+  const routes: Route[] = GOLDEN.map((g) =>
+    route('golden', g.place, 'CST', g.expectedKm, g.point, g.end, g.recordedKm),
+  );
   for (const campus of Object.keys(campuses).sort()) {
     const to = campuses[campus] as Point;
     const nearest = places
@@ -100,7 +126,7 @@ export function buildRoutes(): string {
   }
   const file: RoutesFile = {
     $comment:
-      'Generated by node tools/golden/routes.ts; never edited by hand. expected_km is written only where the design recorded a distance (Kaslik exit to CST); the others are set when the route graph first answers them and are checked within tolerance_pct afterwards.',
+      'Generated by node tools/golden/routes.ts; never edited by hand. expected_km is written only where the design recorded a distance with its start and end points (Kaslik exit to CST); recorded_km carries the two figures recorded without a start point (Jounieh, Dora); the snapshot distances are set when the route graph first answers them and are checked within tolerance_pct afterwards.',
     source:
       'Design 04 §3.9 (golden routes), 09 §9.4, 01 OQ-8; places from supabase/seed; map data © OpenStreetMap contributors (ODbL-1.0)',
     routes,
