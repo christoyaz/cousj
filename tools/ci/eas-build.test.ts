@@ -68,20 +68,39 @@ describe('the token', () => {
 describe('the build', () => {
   const scripts = steps.map((s) => s.run ?? '').join('\n');
 
-  it('installs the pinned eas-cli without its scripts, as of a fixed day, and checks its bytes', () => {
-    expect(scripts).toContain('--ignore-scripts --before=2026-12-17');
-    expect(scripts).toContain('eas-cli@28.2.0');
-    expect(scripts).toContain(
-      'sha512-kIee7JFvGiYG1jy2NIg82RR/L/1+4iK/PhOqbHbGYqS7nU7loxEh1H975zrY/i4/XgM+aJdHIjYEAFWiJUtXNQ==',
-    );
+  it('installs eas-cli 28.2.0 from a lockfile of its own, without install scripts', () => {
+    expect(scripts).toContain('npm ci --prefix tools/ci/eas-cli --ignore-scripts');
+    expect(scripts).not.toMatch(/npm (install|i) |npx /);
+    const lock = JSON.parse(
+      readFileSync(join(repoRoot, 'tools/ci/eas-cli/package-lock.json'), 'utf8'),
+    ) as {
+      packages: Record<
+        string,
+        { version?: string; integrity?: string; resolved?: string; link?: boolean }
+      >;
+    };
+    expect(lock.packages['node_modules/eas-cli']).toMatchObject({
+      version: '28.2.0',
+      integrity:
+        'sha512-kIee7JFvGiYG1jy2NIg82RR/L/1+4iK/PhOqbHbGYqS7nU7loxEh1H975zrY/i4/XgM+aJdHIjYEAFWiJUtXNQ==',
+    });
+    for (const [name, entry] of Object.entries(lock.packages)) {
+      if (name === '') continue;
+      expect(entry.integrity, name).toMatch(/^sha512-/);
+      expect(entry.resolved, name).toMatch(/^https:\/\/registry\.npmjs\.org\//);
+    }
   });
 
-  it('checks eas.json first, then starts one Android build without waiting or touching credentials', () => {
+  it('checks eas.json first, then starts one Android build without waiting', () => {
     const check = scripts.indexOf('node tools/ci/eas-check.ts "$PROFILE"');
     const build = scripts.indexOf('build --platform android --profile "$PROFILE"');
     expect(check).toBeGreaterThan(-1);
     expect(build).toBeGreaterThan(check);
     expect(scripts).toContain('--non-interactive --freeze-credentials --no-wait');
+    // Without pipefail the filter's success would hide a refused build.
+    expect(steps.at(-1)?.run).toContain('set -euo pipefail');
+    // The build page's address is kept out of the public log: by default anyone holding it can install the build.
+    expect(scripts).toContain("sed -u -E 's#https://expo\\.dev/");
     expect(text).not.toMatch(/eas (update|submit)|--resource-class|--auto-submit|@latest/);
   });
 });
