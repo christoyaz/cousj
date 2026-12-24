@@ -20,6 +20,7 @@ import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
+import { words } from './labels';
 import { CALL_LIMIT_MS } from './ReportActions';
 
 function failureCode(error: unknown): string {
@@ -228,7 +229,7 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
             <p>{t('console.reports.conversation.removeConsequence')}</p>
             {chosen === undefined ? null : (
               <blockquote className="max-h-40 overflow-y-auto border-s border-border ps-3 whitespace-pre-wrap">
-                {chosen.body}
+                {words(t, chosen.quickReply, chosen.body)}
               </blockquote>
             )}
             {error(remove.error)}
@@ -260,7 +261,7 @@ function Message({
         {m.removed ? ` (${t('console.reports.conversation.removed')})` : ''}
       </span>
       <span id={bodyId} className="max-w-prose whitespace-pre-wrap">
-        {m.body}
+        {words(t, m.quickReply, m.body)}
       </span>
       {onRemove === null ? null : (
         <Button
