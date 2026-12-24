@@ -7,7 +7,9 @@
 // driver_attestation_required opens M08; another refusal is a snackbar with its sentence. M21's Done opens the
 // trip's page (M26) and Add the return trip starts M16 again from the campus to the same point, the time
 // empty. The Supabase client is a fake that answers as postgrest-js does; the quote, the campus list and the
-// notice are fakes; the persona's point and the campus are fixtures. Queried by role and name.
+// notice are fakes; the persona's point and the campus are fixtures. Queried by role and name. Then what goes
+// wrong (B28 fixes): a refused or failed quote, no
+// campus yet and a campus list that cannot be read.
 import type { Campus, LegalDocument } from '@cousj/api-client';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
@@ -35,6 +37,8 @@ type Call = { name: string; args: unknown; signal: AbortSignal };
 
 const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
+const mockRetryCampuses = jest.fn();
+let mockCampuses: object;
 const mockPush = jest.fn<undefined, [unknown]>();
 const mockReplace = jest.fn<undefined, [unknown]>();
 const mockBack = jest.fn<undefined, []>();
@@ -75,8 +79,8 @@ jest.mock('../../legal', () => ({
 }));
 jest.mock('../../campuses', () => ({
   useActiveCampuses: () => ({
-    query: { status: 'ready', campuses: [mockCampus] },
-    retry: jest.fn(),
+    query: mockCampuses,
+    retry: mockRetryCampuses,
   }),
   useCampusPoints: () => mockCampusPoints,
 }));
@@ -194,6 +198,8 @@ function renderIn(page: ReactNode, initialForm?: PublishForm) {
 const sent = () => mockCalls.map(({ name, args }) => ({ name, args }));
 
 beforeEach(() => {
+  mockRetryCampuses.mockClear();
+  mockCampuses = { status: 'ready', campuses: [mockCampus] };
   mockCalls.length = 0;
   mockRespond = () => Promise.resolve(published);
   mockPush.mockClear();
@@ -620,5 +626,111 @@ describe('M21 wired', () => {
       leaveAt: null,
       arriveBy: null,
     });
+  });
+});
+
+const button = (name: string) => screen.getByRole('button', { name });
+/** Lets the 500 ms quote wait and its answer pass. */
+const settleQuote = () => act(() => new Promise<void>((done) => setTimeout(done, 700)));
+
+describe('M16: the point, the campus and the quote', () => {
+  it('with no campus yet, the point row leads somewhere', async () => {
+    await renderIn(<PublishRouteRoute />);
+    const row = screen.getByRole('button', { name: /^Where (do you start|are you heading)\?/ });
+    const state = row.props.accessibilityState as { disabled?: boolean } | undefined;
+    if (state?.disabled === true) return; // off would be honest too
+    await fireEvent.press(row);
+    const led =
+      mockPush.mock.calls.length > 0 ||
+      screen.queryAllByRole('radio', { name: /^CST Mar Roukoz/ }).length > 0;
+    expect(led).toBe(true);
+  });
+
+  it("starts with the member's last campus (05 M16 Shows, 5.B Offer a ride)", async () => {
+    mockRespond = () =>
+      Promise.resolve(ok([{ campus_id: mockCampus.id, last_chosen_at: '2026-12-01T08:00:00Z' }]));
+    await renderIn(<PublishRouteRoute />);
+    await waitFor(() => expect(mockCalls).toHaveLength(1));
+    await act(() => Promise.resolve());
+    expect(seen()?.campusId).toBe(mockCampus.id);
+  });
+
+  it('prefers the campus of the link to the last one', async () => {
+    const mockNear = { ...mockCampus, id: '1c6b4d2f-8e3a-4f9b-8d7c-2a3f4e5d6c7b', code: 'CXB' };
+    mockCampuses = { status: 'ready', campuses: [mockCampus, mockNear] };
+    mockParams = { campus: mockNear.id };
+    mockRespond = () =>
+      Promise.resolve(ok([{ campus_id: mockCampus.id, last_chosen_at: '2026-12-01T08:00:00Z' }]));
+    await renderIn(<PublishRouteRoute />);
+    await waitFor(() => expect(mockCalls).toHaveLength(1));
+    await act(() => Promise.resolve());
+    expect(seen()?.campusId).toBe(mockNear.id);
+  });
+
+  it('asks the quote again from Try again after no connection', async () => {
+    quoter.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'network', params: {}, hint: null, status: 0 },
+    });
+    await renderIn(<PublishRouteRoute />, filled());
+    await settleQuote();
+    expect(button('Next')).toBeDisabled();
+    await fireEvent.press(button('Try again'));
+    await waitFor(() => expect(button('Next')).toBeEnabled());
+    expect(quoter).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps Next off for a point the chosen campus refuses (05 M16 Accept)', async () => {
+    quoter.mockResolvedValue({
+      data: null,
+      error: { code: 'pin_out_of_area', params: { field: 'pin', rule: 'too_close' }, hint: null },
+    });
+    await renderIn(<PublishRouteRoute />, filled({ campusId: mockCampus.id }));
+    await settleQuote();
+    expect(quoter).toHaveBeenCalled();
+    expect(button('Next')).toBeDisabled();
+  });
+
+  it('says why when the chosen campus refuses the point', async () => {
+    quoter.mockResolvedValue({
+      data: null,
+      error: { code: 'pin_out_of_area', params: { field: 'pin', rule: 'too_close' }, hint: null },
+    });
+    await renderIn(<PublishRouteRoute />, filled({ campusId: mockCampus.id }));
+    await settleQuote();
+    expect(
+      screen.getByText('This point is outside the area CoUSJ serves for now.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('keeps Next off for "by 07:40" after 07:30 while the drive is still being asked', async () => {
+    quoter.mockImplementation(() => new Promise(() => undefined));
+    await renderIn(<PublishRouteRoute />, filled({ leaveAt: '07:30', arriveBy: '07:40' }));
+    await settleQuote();
+    expect(button('Next')).toBeDisabled();
+  });
+
+  it('keeps a way to read the campuses again after its snackbar has gone', async () => {
+    mockCampuses = {
+      status: 'error',
+      error: { code: 'network', params: {} },
+      retrying: false,
+    };
+    jest.useFakeTimers();
+    try {
+      await renderIn(<PublishRouteRoute />);
+      expect(button('Try again')).toBeOnTheScreen(); // control: offered at first
+      await act(() => jest.advanceTimersByTimeAsync(10_100)); // its 10 s
+      await act(() => jest.advanceTimersByTimeAsync(2_000)); // its fade
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull(); // control: gone by now
+      // The campus row is the only thing left to press.
+      await fireEvent.press(screen.getByRole('button', { name: /· campus$/ }));
+      expect(
+        mockRetryCampuses.mock.calls.length > 0 ||
+          screen.queryByRole('button', { name: 'Try again' }) !== null,
+      ).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
