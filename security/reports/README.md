@@ -4,6 +4,7 @@
 
 It runs on this repository and the local stack only. Before it: `pnpm dev:up` for the database checks, and
 `pnpm db:reset`, `node tools/ci/fetch-tool.ts gitleaks actionlint zizmor osv-scanner` for the pinned tools, and
-shellcheck for actionlint. A check that cannot run is
+shellcheck for actionlint. `bash security/demo-attacks.sh` adds the refused attempts (`demo-attacks.txt`) to the same
+day's folder. A check that cannot run is
 marked NOT RUN and the whole run fails. Each day's `README.md` lists the result of every check and what this command
 does not cover.
