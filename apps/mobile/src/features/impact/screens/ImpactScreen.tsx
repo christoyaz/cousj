@@ -147,7 +147,7 @@ export function ImpactScreen({
         <AppText role="secondary" style={[text, { color: theme.colors.onSurfaceVariant }]}>
           {t('impact.question.hint')}
         </AppText>
-        <View accessibilityRole="radiogroup">
+        <View accessibilityRole="radiogroup" accessibilityLabel={t('impact.question')}>
           {ANSWERS.map(([value, label]) => (
             <RadioRow
               key={value}
@@ -155,7 +155,8 @@ export function ImpactScreen({
               checked={chosen === value}
               disabled={saving}
               onPress={() => {
-                if (chosen !== value) onAnswer(value);
+                // After a failed save the server may hold another answer than the one shown.
+                if (chosen !== value || saveError !== null) onAnswer(value);
               }}
               testID={`impact-answer-${value}`}
             />
@@ -176,6 +177,7 @@ export function ImpactScreen({
         <AppButton
           label={t('impact.how')}
           variant="tertiary"
+          expanded={explained}
           onPress={() => setExplained((open) => !open)}
           testID="impact-how"
         />
