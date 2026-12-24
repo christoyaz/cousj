@@ -28,7 +28,7 @@ On the same commit, clean build, the same machine:
 | Before                                                         | 7,724,916 |
 | Zod's messages in English only (`apps/mobile/metro.config.js`) | 7,479,338 |
 
-**6 MB is not reached**, and no cut that certainly changes nothing for a member gets there. What is left, as the
+**The design's target is missed by 1,479,338 B.** **6 MB is not reached**, and no cut that certainly changes nothing for a member gets there. What is left, as the
 size of each part's JavaScript before minifying (the bytecode is roughly 0.6 of it), from Expo Atlas on the build before the cut:
 
 | Part                                                     | JavaScript | Can it go?                                                             |
@@ -43,8 +43,8 @@ size of each part's JavaScript before minifying (the bytecode is roughly 0.6 of 
 | Icon names (`@expo/vector-icons`, `expo-symbols` tables) | 329 KB     | A list of only the icons used, which every new icon would have to join |
 
 Expo's experimental tree shaking (`EXPO_UNSTABLE_TREE_SHAKING`) with the cut above gave **7,060,294 B** (about 0.4 MB
-less) in a trial. It is marked unstable and changes how every module is bundled, so it needs the app tried on an
-emulator or a phone before it is turned on. Even with it and every stub above, the bundle would stay over 6 MB.
+less) in a trial. It is marked unstable and changes how every module is bundled, so it is tried only after the Android
+lane (`e2e-android` in Actions) has a working emulator run. Even with it and every stub above, the bundle would stay over 6 MB.
 
 ## Console load time (measured once, not checked)
 
