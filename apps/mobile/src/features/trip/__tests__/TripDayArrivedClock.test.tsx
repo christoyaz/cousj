@@ -107,10 +107,12 @@ describe('« Arrived » on a trip the driver started, with the screen left open'
     expect(arrived()).toBeDisabled();
     await act(async () => {
       jest.advanceTimersByTime(30_000);
+      await Promise.resolve();
     });
     expect(arrived()).toBeDisabled();
     await act(async () => {
       jest.advanceTimersByTime(30_000);
+      await Promise.resolve();
     });
     expect(arrived()).toBeEnabled();
   });
@@ -119,6 +121,7 @@ describe('« Arrived » on a trip the driver started, with the screen left open'
     await renderWithI18n(<Day />);
     await act(async () => {
       jest.advanceTimersByTime(4 * 60_000);
+      await Promise.resolve();
     });
     expect(arrived()).toBeEnabled();
   });

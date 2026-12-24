@@ -43,7 +43,7 @@ const mockRefetch = jest.fn();
 let mockStatus: DriverTrip['status'] = 'boarding';
 jest.mock('../useTrip', () => {
   // one stable function, as the real hook's
-  const refetch = () => mockRefetch();
+  const refetch = () => void mockRefetch();
   return {
     useTrip: () => ({
       query: { status: 'ready', trip: mockTrip() },
@@ -128,14 +128,17 @@ describe('the open trip day around the departure', () => {
     expect(mockRefetch).not.toHaveBeenCalled();
     await act(async () => {
       jest.advanceTimersByTime(30_000);
+      await Promise.resolve();
     });
     expect(mockRefetch).not.toHaveBeenCalled();
     await act(async () => {
       jest.advanceTimersByTime(30_000);
+      await Promise.resolve();
     });
     expect(mockRefetch).toHaveBeenCalledTimes(1);
     await act(async () => {
       jest.advanceTimersByTime(30_000);
+      await Promise.resolve();
     });
     expect(mockRefetch).toHaveBeenCalledTimes(2);
   });
@@ -145,6 +148,7 @@ describe('the open trip day around the departure', () => {
     await renderWithI18n(<TripDayRoute />);
     await act(async () => {
       jest.advanceTimersByTime(120_000);
+      await Promise.resolve();
     });
     expect(mockRefetch).not.toHaveBeenCalled();
   });
