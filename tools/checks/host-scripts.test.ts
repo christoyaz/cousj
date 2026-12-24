@@ -2231,6 +2231,11 @@ case "$url" in https://console.${DOMAIN}/ | http://console.${DOMAIN}/) ${before}
       { csp: "frame-ancestors *; frame-ancestors 'none'" },
       ['csp'],
     ],
+    [
+      "names a site after 'none'",
+      { csp: "frame-ancestors 'none' https://x.example.test" },
+      ['csp'],
+    ],
     ['names no frame-ancestors', { csp: "default-src 'none'" }, ['csp']],
   ] as const)('fails when the console %s', (_, answer, failed) => {
     const { status, out } = consoleSmoke(consoleCurl(answer), consoleData(true));
