@@ -69,6 +69,11 @@ export function DecideControls({
   const admin = staff?.admin === true;
   // True from the click to the answer: the mutation's own pending flag reaches the screen a tick later.
   const inFlight = useRef(false);
+  // Called by the mutations themselves, not by mutate(): opening the next dialog resets a mutation, which drops
+  // mutate()'s callbacks while it still reads the member again, and Confirm would then send nothing.
+  const release = () => {
+    inFlight.current = false;
+  };
 
   // Warn, suspend and the lift of a suspension on a staff member are an admin's alone (06 §5.3; the server's
   // sanction_target): they are offered only once the caller is known to be an admin, so they stay hidden while the role
@@ -112,6 +117,7 @@ export function DecideControls({
       return answer.data;
     },
     onError: readAfter.failed,
+    onSettled: () => release(),
     onSuccess: async (data) => {
       readAfter.succeeded();
       setOutcome({ kind: 'applied', data });
@@ -139,6 +145,7 @@ export function DecideControls({
       return answer.data;
     },
     onError: readAfter.failed,
+    onSettled: () => release(),
     onSuccess: async (data) => {
       readAfter.succeeded();
       setOutcome({ kind: 'lifted', status: data.status, ban: isBan });
@@ -149,11 +156,7 @@ export function DecideControls({
   const run = (mutation: typeof apply | typeof lift) => (result: ReasonResult) => {
     if (inFlight.current) return;
     inFlight.current = true;
-    mutation.mutate(result, {
-      onSettled: () => {
-        inFlight.current = false;
-      },
-    });
+    mutation.mutate(result);
   };
   const failure = (error: unknown) => (error instanceof CallFailed ? error.message : 'unknown');
 

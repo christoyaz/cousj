@@ -87,6 +87,11 @@ export function StaffPage() {
         queryClient.invalidateQueries({ queryKey: ['sanction', 'member'] }),
       ]);
     },
+    // Here and not on mutate(): opening the next dialog resets the mutation, which drops mutate()'s callbacks
+    // while this one still reads the list again, and Confirm would then send nothing.
+    onSettled: () => {
+      inFlight.current = false;
+    },
     // The roles changed under this admin (another admin acted first): read the list again so the table is true.
     onError: async (error) => {
       if (
@@ -107,14 +112,7 @@ export function StaffPage() {
   const confirm = (result: ReasonResult) => {
     if (inFlight.current || change === null) return;
     inFlight.current = true;
-    save.mutate(
-      { change, result },
-      {
-        onSettled: () => {
-          inFlight.current = false;
-        },
-      },
-    );
+    save.mutate({ change, result });
   };
   const failure = save.error instanceof CallFailed ? save.error.message : 'unknown';
   const refusal =
