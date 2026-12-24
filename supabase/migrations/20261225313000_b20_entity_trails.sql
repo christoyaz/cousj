@@ -152,5 +152,7 @@ begin
   ), '[]'::jsonb);
 end;
 $function$;
+revoke all on function public.admin_entity_audit(text, uuid) from public, anon, service_role;
+grant execute on function public.admin_entity_audit(text, uuid) to authenticated;
 comment on function public.admin_entity_audit(text, uuid) is
   'The Audit trail of one report, contest or member (06 §8.2, §10): moderator or admin with MFA; the 20 newest audit rows, as {action, actor, at, diff, reason}, newest first, without page visits; a party to the report or contest gets not_found; role changes are an admin''s; decisions the reader may not learn are left out; not audited.';
