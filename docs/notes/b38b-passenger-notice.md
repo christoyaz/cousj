@@ -14,6 +14,6 @@
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                                               | Recorded in full                                             |
-| --------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Thu 24 Dec 2026 | B38b | Decided by Claude: the passenger notice (08 L-10, key `live.passenger_notice`) shows every time the driver's position is on the map, not only the first time (08 §21). | apps/mobile/src/features/trip/screens/PassengerDayScreen.tsx |
+| Date            | Id   | Decision                                                                                                                                                                                         | Recorded in full                                             |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Thu 24 Dec 2026 | B38b | Decided by Claude: the passenger notice (08 L-10, key `live.passenger_notice`) shows every time the driver's position is on the map, not only the first time (08 §20.8 still says "first time"). | apps/mobile/src/features/trip/screens/PassengerDayScreen.tsx |
