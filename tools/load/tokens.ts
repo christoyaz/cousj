@@ -13,6 +13,7 @@ import { resolve } from 'node:path';
 import { read, repoRoot } from '../checks/lib/repo.ts';
 import { PERSONA_PASSWORD } from '../keycloak/realm.ts';
 import { assertOutsideRepository, writePrivate } from './paths.ts';
+import { quietWindow } from './run.ts';
 
 /** The environment the Supabase CLI runs with here: its anonymous telemetry stays off (CLAUDE.md: no vendor reports). */
 export function cliEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -203,18 +204,46 @@ async function signIn(api: string, key: string, username: string): Promise<strin
   return ((await token.json()) as { access_token: string }).access_token;
 }
 
+export interface MintDeps {
+  key: string;
+  names: (count: number) => string[];
+  signIn: (api: string, key: string, user: string) => Promise<string>;
+  sleep: (ms: number) => Promise<void>;
+  now: () => Date;
+  write: (path: string, text: string) => void;
+}
+
+/**
+ * The sign-in loop. The token file's place is checked before anyone signs in; on staging the runner's quiet windows
+ * (the host's backup and nightly) are checked before every sign-in, so a slow run cannot slide into one.
+ */
+export async function mint(args: TokenArgs, deps: MintDeps): Promise<number> {
+  const out = assertOutsideRepository(args.out, 'the token file');
+  const rows: { user: string; token: string }[] = [];
+  for (const user of deps.names(args.count)) {
+    if (rows.length > 0 && args.pauseMs > 0) await deps.sleep(args.pauseMs);
+    if (isStagingApi(args.api)) {
+      const quiet = quietWindow(deps.now());
+      if (quiet !== null) throw new Error(`no sign-in on staging now: ${quiet}`);
+    }
+    rows.push({ user, token: await deps.signIn(args.api, deps.key, user) });
+  }
+  deps.write(out, tokenFileText(rows));
+  return rows.length;
+}
+
 async function main(): Promise<void> {
   const args = parseTokenArgs(process.argv.slice(2));
-  const out = assertOutsideRepository(args.out, 'the token file');
-  const key = publishableKey(args.api);
-  const rows: { user: string; token: string }[] = [];
-  for (const user of personaNames(args.count)) {
-    if (rows.length > 0 && args.pauseMs > 0) await new Promise((r) => setTimeout(r, args.pauseMs));
-    rows.push({ user, token: await signIn(args.api, key, user) });
-  }
-  writePrivate(out, tokenFileText(rows));
+  const count = await mint(args, {
+    key: publishableKey(args.api),
+    names: personaNames,
+    signIn,
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    now: () => new Date(),
+    write: writePrivate,
+  });
   process.stdout.write(
-    `tokens: ${String(rows.length)} fictitious members signed in on ${isStagingApi(args.api) ? 'our staging host' : 'the local stack'}\n`,
+    `tokens: ${String(count)} fictitious members signed in on ${isStagingApi(args.api) ? 'our staging host' : 'the local stack'}\n`,
   );
 }
 

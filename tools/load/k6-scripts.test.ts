@@ -382,6 +382,46 @@ describe('live.js', () => {
   });
 });
 
+describe('signed-in.js on the local profiles judges the answer, not only the status (review M1)', () => {
+  const run = async (n: number, answer: { status: number; json: () => unknown }) => {
+    const mod = await load('signed-in', { BASE_URL: LOCAL });
+    k6.state.exec.scenario.iterationInTest = n;
+    k6.state.answers.push({ ...answer, timings: { duration: 3 } });
+    const turn = (): void => {
+      (mod['default'] as (d: unknown) => void)({ ids: { CST: 'c', CSM: 'c', CLN: 'c' } });
+    };
+    expect(turn).not.toThrow();
+    return k6.state.checks.at(-1);
+  };
+
+  it('fails the check of a search answered 200 with something that is not a list, and of one that is not JSON', async () => {
+    // iteration 0 is a search (pick 3).
+    expect(await run(0, { status: 200, json: () => null })).toEqual({
+      name: 'search_trips answers 200',
+      ok: false,
+    });
+    expect(
+      await run(0, {
+        status: 200,
+        json: () => {
+          throw new Error('not json');
+        },
+      }),
+    ).toEqual({ name: 'search_trips answers 200', ok: false });
+    expect(await run(0, { status: 200, json: () => [] })).toEqual({
+      name: 'search_trips answers 200',
+      ok: true,
+    });
+  });
+
+  it('fails the check of another read answered 200 with no JSON body', async () => {
+    // iteration 2 is not a search (pick 17: list_conversations).
+    const empty = await run(2, { status: 200, json: () => null });
+    expect(empty?.ok).toBe(false);
+    expect((await run(2, { status: 200, json: () => ({}) }))?.ok).toBe(true);
+  });
+});
+
 describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5 minutes, reads only)', () => {
   const twenty = JSON.stringify(
     Array.from({ length: 20 }, (_, i) => ({

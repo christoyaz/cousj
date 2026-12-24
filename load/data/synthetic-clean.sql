@@ -3,6 +3,13 @@
 -- run (bookings, chats, audit rows) reset the database with `pnpm demo:reset --target local`.
 \set ON_ERROR_STOP on
 begin;
+do $guard$
+begin
+  if coalesce(current_setting('app.env', true), '') in ('staging', 'production') then
+    raise exception 'synthetic clean-up refused: app.env is %, this is a local-stack tool', current_setting('app.env', true);
+  end if;
+end
+$guard$;
 delete from private.route_quotes where trip_id in
   (select t.id from public.trips as t join auth.users as u on u.id = t.driver_id where u.email like '%@load.test');
 delete from public.ride_requests where passenger_id in (select id from auth.users where email like '%@load.test');
