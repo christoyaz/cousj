@@ -83,6 +83,9 @@ export interface TripsListProps {
   onEndReached?: () => void;
   /** A first load with nothing cached: the chips, "Upcoming" and the Skeleton (05 §4.1 S-LOAD). */
   loading?: boolean;
+  /** Under the empty Upcoming line (05 M12 S-EMPTY): M22 and M16. */
+  onFindRide?: () => void;
+  onOfferRide?: () => void;
 }
 
 const FILTERS: { filter: TripsFilter; key: string }[] = [
@@ -172,6 +175,8 @@ export function TripsList({
   onOfferRide,
   onEndReached,
   loading = false,
+  onFindRide,
+  onOfferRide,
 }: TripsListProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();

@@ -6,7 +6,7 @@
 // @cousj/api-client's; a client that throws reads as the `unknown` error.
 import { listConversations, type RpcResult } from '@cousj/api-client';
 import type { Conversation } from '@cousj/schemas';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
 import { beginTabRead, publishTabCount } from '../../lib/tab-count-store';
@@ -17,7 +17,8 @@ export const CHATS_READ_TIMEOUT_MS = 10_000;
 export type ChatsQuery =
   | { status: 'loading' }
   | { status: 'error'; error: AppError; retrying: boolean }
-  | { status: 'ready'; conversations: readonly Conversation[] };
+  /** `stale`: a later read failed, so these are the earlier chats (05 §4.1 S-ERR, S0-70). */
+  | { status: 'ready'; conversations: readonly Conversation[]; stale?: { retrying: boolean } };
 
 // A call that rejected (a client set to throw): nothing it said is kept.
 const FAILED: ChatsQuery = {
@@ -34,18 +35,13 @@ function chatsQuery(result: RpcResult<readonly Conversation[]>): ChatsQuery {
 
 /**
  * The caller's chats, a way to read them again after an error (`retry`), and `refresh`, which reads again
- * without touching what is shown (a failed refresh keeps the list) (a tab stays mounted while the member is elsewhere, so M14 asks for it
+ * without touching what is shown (a failed refresh keeps the list and marks it `stale`) (a tab stays mounted while the member is elsewhere, so M14 asks for it
  * whenever it comes back into focus: "a conversation appears the moment the booking is accepted", 05 M14).
  */
 export function useChats(): { query: ChatsQuery; retry: () => void; refresh: () => void } {
   const [query, setQuery] = useState<ChatsQuery>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  // The next read is a refresh: a failure of it leaves a list that is shown as it is.
-  const refreshing = useRef(false);
-
   useEffect(() => {
-    const quiet = refreshing.current;
-    refreshing.current = false;
     let live = true;
     const ticket = beginTabRead();
     const controller = new AbortController();
@@ -59,7 +55,9 @@ export function useChats(): { query: ChatsQuery; retry: () => void; refresh: () 
             publishTabCount('chats', unreadChatCount(next.conversations), ticket);
           }
           setQuery((last) =>
-            quiet && last.status === 'ready' && next.status === 'error' ? last : next,
+            last.status === 'ready' && next.status === 'error'
+              ? { ...last, stale: { retrying: false } }
+              : next,
           );
         }
       })
@@ -72,12 +70,16 @@ export function useChats(): { query: ChatsQuery; retry: () => void; refresh: () 
   }, [attempt]);
 
   const retry = useCallback(() => {
-    setQuery((last) => (last.status === 'error' ? { ...last, retrying: true } : last));
+    setQuery((last) => {
+      if (last.status === 'error') return { ...last, retrying: true };
+      return last.status === 'ready' && last.stale !== undefined
+        ? { ...last, stale: { retrying: true } }
+        : last;
+    });
     setAttempt((count) => count + 1);
   }, []);
 
   const refresh = useCallback(() => {
-    refreshing.current = true;
     setAttempt((count) => count + 1);
   }, []);
 
