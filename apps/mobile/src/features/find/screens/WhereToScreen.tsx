@@ -7,9 +7,9 @@
 // props: the form and its dispatch, the active campuses, the recent ones and the clock; the point comes
 // from M17 (B27) and Search hands the form to the caller, which calls `search-trips` (the server ranks).
 // Not built here, waiting (decisions log, Sat 28 Nov 2026): the top bar "Where to?" with Back (07's
-// `AppTopBar`), the "Every week" switch (no switch in `src/ui`), Saved rides (X7, off) and Search's icon.
+// `AppTopBar`), the "Every week" switch (no switch in `src/ui`) and Search's icon.
 import { tokens } from '@cousj/design-tokens';
-import { useState, type Dispatch } from 'react';
+import { useState, type Dispatch, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '../../../lib/time';
@@ -40,6 +40,8 @@ export interface WhereToScreenProps {
   onPressPlace: () => void;
   /** Runs the search with the form (→ M23). */
   onSearch: () => void;
+  /** M22's Saved rides (X7), drawn under Recent. */
+  saved?: ReactNode;
 }
 
 export function WhereToScreen({
@@ -50,6 +52,7 @@ export function WhereToScreen({
   now,
   onPressPlace,
   onSearch,
+  saved,
 }: WhereToScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -63,6 +66,7 @@ export function WhereToScreen({
           <CampusPicker
             campuses={campuses}
             recentIds={recentCampusIds}
+            between={saved}
             selectedId={campus?.id ?? null}
             onSelect={(campusId) => {
               dispatch({ type: 'campus', campusId });

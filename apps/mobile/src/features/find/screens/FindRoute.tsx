@@ -16,9 +16,12 @@ import { useAppTheme } from '../../../theme/theme';
 import { ErrorState, Skeleton } from '../../../ui';
 import { useActiveCampuses } from '../../campuses';
 import { FindTopBar } from '../components/FindTopBar';
+import { SavedRidesSection } from '../components/SavedRidesSection';
 import { canSearch, findFormReducer, initialFindForm, type FindFormAction } from '../form';
+import { savedRideLines } from '../saved-ride-text';
 import { useRecentCampuses, useRecentPickup } from '../search-queries';
 import { rememberDirection, rememberedDirection, startSearch } from '../session';
+import { useSavedRides } from '../useSavedRides';
 import { WhereToScreen } from './WhereToScreen';
 
 /** The code errors.unknown shows: the page's ID. */
@@ -59,15 +62,20 @@ export function FindRoute() {
   // One Search opens one results page: a second tap before M22 is focused again does nothing (search_trips is
   // rate-limited, 08 §14.2; review, Tue 15 Dec 2026).
   const leaving = useRef(false);
+  // M22 stays under the results page, where a ride may be saved: read the list again on coming back.
+  const { state: saved, retry: rereadSaved } = useSavedRides();
+  const focused = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
       leaving.current = false;
+      if (focused.current) rereadSaved();
+      focused.current = true;
       const point = takePinResult(purpose);
       if (point !== null) {
         dispatch({ type: 'place', place: { label: point.label, lat: point.lat, lng: point.lng } });
       }
-    }, [purpose, dispatch]),
+    }, [purpose, dispatch, rereadSaved]),
   );
 
   const onBack = () => {
@@ -115,8 +123,31 @@ export function FindRoute() {
       });
       router.push('/find/results');
     };
+    const rows =
+      saved.status === 'ready'
+        ? saved.rides.flatMap((ride) => {
+            const campus = list.find((c) => c.id === ride.campusId);
+            return campus === undefined
+              ? []
+              : [{ id: ride.id, ...savedRideLines(ride, campus.short_name, t) }];
+          })
+        : [];
+    const open = (to: () => void) => {
+      if (leaving.current) return;
+      leaving.current = true;
+      to();
+    };
     body = (
       <WhereToScreen
+        saved={
+          <SavedRidesSection
+            rides={rows}
+            onPressRide={(id) =>
+              open(() => router.push({ pathname: '/find/results', params: { saved: id } }))
+            }
+            onManage={() => open(() => router.push('/saved-searches'))}
+          />
+        }
         form={form}
         dispatch={dispatch}
         campuses={list}

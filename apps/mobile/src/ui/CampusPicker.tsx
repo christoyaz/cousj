@@ -19,7 +19,7 @@
 // the `campus` icon but no `history` icon name for a recent row and no 36 dp mark size.
 import type { Database } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   TextInput as NativeTextInput,
   StyleSheet,
@@ -53,6 +53,8 @@ export interface CampusPickerProps {
   recentIds?: readonly string[];
   selectedId?: string | null;
   onSelect: (campusId: string) => void;
+  /** Drawn between Recent and All campuses (M22's Saved rides), not while the field holds text. */
+  between?: ReactNode;
   testID?: string;
 }
 
@@ -88,6 +90,7 @@ export function CampusPicker({
   recentIds = [],
   selectedId = null,
   onSelect,
+  between,
   testID = 'campus-picker',
 }: CampusPickerProps) {
   const theme = useAppTheme();
@@ -229,6 +232,7 @@ export function CampusPicker({
         <View accessibilityRole="radiogroup" testID={`${testID}-list`}>
           {recent.length === 0 ? null : heading(t('find.campus.recent'))}
           {recent.map((campus) => row(campus, 'recent'))}
+          {searching ? null : between}
           {heading(t('find.campus.all'))}
           {all.map((campus) => row(campus, 'all'))}
         </View>
