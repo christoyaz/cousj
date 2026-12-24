@@ -22,12 +22,14 @@ import { getSupabase } from '../../../lib/supabase';
 import { TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { useCampusPoints } from '../../campuses';
+import { repeatFirstDay } from '../form';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { PageSnackbar } from '../components/PageSnackbar';
 import { usePublishFlow, type PublishFlowDeps } from '../publish-flow';
-import { seriesInput, tripInput } from '../publish-server';
+import { DEFAULT_PUBLISH_RULES, seriesInput, tripInput } from '../publish-server';
 import { usePublishDraft } from '../PublishDraftProvider';
 import { publishRouteMap } from '../publish-map';
+import { useClock } from '../useClock';
 import { PublishReviewScreen } from './PublishReviewScreen';
 
 const REF = 'M20';
@@ -46,6 +48,7 @@ export function PublishReviewRoute() {
   const theme = useAppTheme();
   const { form, campuses, quote, fresh, setPublished } = usePublishDraft();
   const campusPoints = useCampusPoints();
+  const now = useClock();
 
   const deps = useMemo<PublishFlowDeps>(
     () => ({
@@ -77,7 +80,7 @@ export function PublishReviewRoute() {
     if (handled.current === state) return;
     handled.current = state;
     if (state.step === 'published') {
-      setPublished({ tripId: state.tripId, form });
+      setPublished({ tripId: state.tripId, firstDepartureAt: state.firstDepartureAt, form });
       // M21 alone in the stack: back from it leaves the flow, never to a review that publishes again.
       if (router.canDismiss()) router.dismissAll();
       router.replace('/publish/done');
@@ -126,6 +129,7 @@ export function PublishReviewRoute() {
     <View style={{ flex: 1 }}>
       <PublishReviewScreen
         form={form}
+        firstDay={repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES)}
         campus={campus}
         map={
           mapData === null || mapData.parts.length === 0 || route === null ? null : (
