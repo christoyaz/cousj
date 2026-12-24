@@ -10,7 +10,7 @@
 // it, out of reach.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
@@ -22,6 +22,7 @@ import { NotFoundRoute } from '../../boot';
 import { usePersonCard } from '../../profile/profile-reads-queries';
 import { ReportSheet } from '../components/ReportSheet';
 import type { ReportSubmission } from '../types';
+import { CloseRow } from '../components/CloseRow';
 import { useReportMember, type ReportOutcome } from '../useReportMember';
 
 /** The reference errors.unknown shows: this screen's id, until a request id exists (05 §4.4). */
@@ -57,22 +58,26 @@ export function ReportRoute() {
   if (query.status !== 'ready') {
     const message = query.status === 'error' ? errorText(query.error, REF) : null;
     return (
-      <View style={{ flex: 1, justifyContent: 'center', backgroundColor: theme.colors.surface }}>
-        {message === null ? (
-          <View testID="report-loading" style={{ paddingHorizontal: theme.space['4'] }}>
-            <Skeleton screen={t('person.loading.screen')} rows={1} />
-          </View>
-        ) : (
-          <View style={{ paddingHorizontal: theme.space['4'] }}>
-            <ErrorState
-              text={t(message.key, message.params)}
-              onRetry={retry}
-              onHelp={() => router.push('/help')}
-              retrying={query.status === 'error' && query.retrying}
-              testID="report-error"
-            />
-          </View>
-        )}
+      <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+        <CloseRow onClose={goBack} />
+        {/* Scrolls, so a tall error at a large text size never lies over Close. */}
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+          {message === null ? (
+            <View testID="report-loading" style={{ paddingHorizontal: theme.space['4'] }}>
+              <Skeleton screen={t('person.loading.screen')} rows={1} />
+            </View>
+          ) : (
+            <View style={{ paddingHorizontal: theme.space['4'] }}>
+              <ErrorState
+                text={t(message.key, message.params)}
+                onRetry={retry}
+                onHelp={() => router.push('/help')}
+                retrying={query.status === 'error' && query.retrying}
+                testID="report-error"
+              />
+            </View>
+          )}
+        </ScrollView>
       </View>
     );
   }

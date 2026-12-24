@@ -215,3 +215,16 @@ describe('ReportRoute: what it will not report', () => {
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
   });
 });
+
+// 07 §9: the stack draws no header, so these pages carry their own way out, as M35 does.
+describe.each([
+  ['loading', { status: 'loading' }],
+  ['failed', { status: 'error', error: { code: 'unknown', params: {} }, retrying: false }],
+] as const)('ReportRoute while %s', (_name, query) => {
+  it('can be closed', async () => {
+    reads(query);
+    await renderWithI18n(<ReportRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+});
