@@ -66,9 +66,15 @@ jest.mock('../useTripChange', () => ({
 }));
 
 const mockPush = jest.fn();
+const mockDismissTo = jest.fn<undefined, [string]>();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
-  useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({
+    push: mockPush,
+    back: jest.fn(),
+    replace: jest.fn(),
+    dismissTo: mockDismissTo,
+  }),
 }));
 
 // M35 in the trip page reads the driver's card for the faculty (get_person_card).
@@ -272,6 +278,60 @@ describe('second check of 24 Dec: M26 for a passenger', () => {
       <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
     );
     expect(screen.queryByText('Request a seat')).toBeNull();
+  });
+
+  it('a page pushed over a pending request offers no seat', async () => {
+    searched();
+    function Host() {
+      const [gone, setGone] = useState(false);
+      return (
+        <>
+          <Pressable testID="driver-cancels" onPress={() => setGone(true)} />
+          <PassengerTrip tripId={TRIP} page={gone ? null : page} onChanged={jest.fn()} now={NOW} />
+        </>
+      );
+    }
+    await renderWithI18n(<Host />);
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(screen.queryByText('Request a seat')).toBeNull();
+  });
+
+  it('the same page: a pending request that disappears reads as unavailable', async () => {
+    searched();
+    function Host() {
+      const [gone, setGone] = useState(false);
+      return (
+        <>
+          <Pressable testID="driver-cancels" onPress={() => setGone(true)} />
+          <PassengerTrip tripId={TRIP} page={gone ? null : page} onChanged={jest.fn()} now={NOW} />
+        </>
+      );
+    }
+    await renderWithI18n(<Host />);
+    await fireEvent.press(screen.getByTestId('driver-cancels'));
+    expect(screen.queryByText('Request a seat')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Go to Home' }));
+    expect(mockDismissTo).toHaveBeenCalledWith('/');
+  });
+
+  it('a request seen, left, reopened and withdrawn can be asked for again', async () => {
+    searched();
+    mockWithdraw.mockResolvedValue({ ok: true, status: 'withdrawn' });
+    const first = await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />,
+    );
+    await first.unmount();
+    const second = await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={page} onChanged={jest.fn()} now={NOW} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw request' }));
+    await second.unmount();
+    await renderWithI18n(
+      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+    );
+    expect(screen.queryByText('Request a seat')).not.toBeNull();
   });
 
   it('a request withdrawn on the page can be asked for again', async () => {
