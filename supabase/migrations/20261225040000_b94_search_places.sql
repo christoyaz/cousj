@@ -612,7 +612,8 @@ begin
   end if;
 
   return coalesce((
-    select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'locality', p.locality, 'district', p.district,
+    select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'kind', p.kind, 'locality', p.locality,
+        'district', p.district,
         'point', jsonb_build_object('lat', extensions.st_y(p.location::extensions.geometry),
           'lng', extensions.st_x(p.location::extensions.geometry))) order by f.place)
     from unnest(v_ids) with ordinality as f (id, place)

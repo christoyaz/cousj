@@ -75,8 +75,9 @@ select is(pg_temp.names(pg_temp.search('zeb quarry')),
   array['Zeb Quarry', 'Zéb Quarry Bridge', 'Old Zeb Quarry'],
   'accents and case folded; names that start with the words first, the shorter first; no gate, nothing closed');
 select is(pg_temp.search('  ZÉB quarry  ') #> '{0}',
-  '{"id": "b9400000-0000-4000-8000-000000000003", "name": "Zeb Quarry", "locality": "Zeb Hills", "district": "Metn",
-    "point": {"lat": 33.9001, "lng": 35.6001}}'::jsonb, 'a label, its area and its point; no address');
+  '{"id": "b9400000-0000-4000-8000-000000000003", "name": "Zeb Quarry", "kind": "locality", "locality": "Zeb Hills",
+    "district": "Metn",
+    "point": {"lat": 33.9001, "lng": 35.6001}}'::jsonb, 'a label, its kind, its area and its point; no address');
 select is(jsonb_array_length(pg_temp.search('zeb hills')), 3, 'the area is searched too');
 select is(pg_temp.names(pg_temp.search('q_p')), array['Qq_Pass'], 'an underscore is a letter, not a wildcard');
 select is(pg_temp.search('q%p'), '[]'::jsonb, 'a percent sign is a letter');
