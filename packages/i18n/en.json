@@ -1135,6 +1135,8 @@
   "publish.title": "Offer a ride",
   "publish.done.addReturn": "Add the return trip",
   "publish.done.findPassengers": "Find passengers now",
+  "publish.done.summary.every.from": "Every {{day}} · From {{campus}}",
+  "publish.done.summary.every.to": "Every {{day}} · To {{campus}}",
   "publish.done.summary.repeat.from": "{{date}}, then every {{day}} · From {{campus}}",
   "publish.done.summary.repeat.to": "{{date}}, then every {{day}} · To {{campus}}",
   "publish.done.title": "Your trip is published",
