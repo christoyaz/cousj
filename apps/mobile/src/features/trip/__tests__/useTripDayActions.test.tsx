@@ -603,6 +603,24 @@ describe('useTripDayActions', () => {
             });
           });
 
+          it('a consent read that failed still opens the consent sheet when the server then needs the consent', async () => {
+            mockPromptDue = true;
+            mockRespond = answerWith(offline);
+            const { result } = await setup();
+            await act(() => {
+              result.current.start();
+            });
+            await waitFor(() =>
+              expect(result.current.consent).toEqual({ recording: false, notice: true }),
+            );
+            mockOutcome = { kind: 'not_shared', reason: 'consent_required' };
+            await act(() => {
+              result.current.acceptConsent('live_location@v2');
+            });
+            await waitFor(() => expect(result.current.consent).toEqual({ recording: false }));
+            expect(result.current.notice).toBeNull();
+          });
+
           it('a consent that is due too asks once: the consent sheet is the notice', async () => {
             mockPromptDue = true;
             mockRespond = answerWith(ok(consentRow('withdrawn', false)));
