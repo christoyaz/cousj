@@ -6,6 +6,7 @@
 import type { RideRequestRow, Conversation } from '@cousj/schemas';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
+import { signalNotification } from '../../../lib/notification-signal';
 import { beginTabRead, publishTabCount, resetTabCounts } from '../../../lib/tab-count-store';
 import { TAB_COUNTS_TIMEOUT_MS, useTabCounts } from '../useTabCounts';
 
@@ -80,6 +81,17 @@ describe('useTabCounts', () => {
     });
     await waitFor(() => expect(result.current).toEqual({ trips: 0, requests: 1, chats: 0 }));
     expect(mockListRideRequests).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads again when a new notification comes in (05 §8)', async () => {
+    const { result } = await renderHook(() => useTabCounts({ active: true }));
+    await waitFor(() => expect(result.current.requests).toBe(2));
+    mockListRideRequests.mockResolvedValue(ok([request('1')]));
+    await act(async () => {
+      signalNotification();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.requests).toBe(1));
   });
 
   it('keeps the count it has when a read fails, and shows nothing when it never had one', async () => {
