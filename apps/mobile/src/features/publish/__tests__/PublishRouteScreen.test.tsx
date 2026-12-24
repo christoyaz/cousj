@@ -40,14 +40,22 @@ const CAMPUSES: CampusOption[] = [
 const PLACE = 'Zouk Mosbeh, main road';
 const handlers = { onPressPlace: jest.fn(), onBack: jest.fn(), onNext: jest.fn() };
 
-function Screen({ initial, drive = 22 * 60 }: { initial: PublishForm; drive?: number | null }) {
+function Screen({
+  initial,
+  drive = 22 * 60,
+  now = NOW,
+}: {
+  initial: PublishForm;
+  drive?: number | null;
+  now?: Date;
+}) {
   const [form, dispatch] = useReducer(publishFormReducer, initial);
   return (
     <PublishRouteScreen
       form={form}
       dispatch={dispatch}
       campuses={CAMPUSES}
-      now={NOW}
+      now={now}
       rules={RULES}
       usualDurationS={drive ?? undefined}
       {...handlers}
@@ -332,5 +340,18 @@ describe('PublishRouteScreen (M16)', () => {
     );
     expect(screen.queryByText(/days ahead/)).toBeNull();
     expect(next()).toBeEnabled();
+  });
+
+  // At 03:00 no time the last chip offers is inside the horizon, so no "or earlier" time is named.
+  it('gives the general sentence when the last day has no time left', async () => {
+    const early = new Date('2026-10-12T00:00:00Z');
+    await renderWithI18n(
+      <Screen
+        initial={toCampus({ day: '2026-10-19', direction: 'from_campus', leaveAt: '08:00' })}
+        now={early}
+      />,
+    );
+    expect(screen.getByText('Trips can be published up to 7 days ahead.')).toBeOnTheScreen();
+    expect(screen.queryByText(/or earlier/)).toBeNull();
   });
 });

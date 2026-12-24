@@ -17,6 +17,7 @@ import { Link, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
+import { AuditTrail } from '../../components/AuditTrail';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { Button } from '../../components/ui/Button';
@@ -167,6 +168,7 @@ function Detail({ member }: { member: UserDetail }) {
               </ul>
             )}
           </Block>
+          <AuditTrail entity="user" id={member.user_id} />
         </div>
         <div className="grid gap-4 lg:sticky lg:top-4">
           <Block title={t('console.users.decide.title')}>
