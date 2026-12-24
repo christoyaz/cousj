@@ -96,7 +96,7 @@ describe('DeleteAccountRoute (M61)', () => {
   it('shows what still runs, and keeps the button off until the e-mail is typed', async () => {
     mockBlockers = [{ kind: 'trip_in_progress', id: TRIP, action: 'finish_trip' }];
     await renderWithI18n(<DeleteAccountRoute />);
-    expect(await screen.findByText(/A trip you are driving is in progress/u)).toBeOnTheScreen();
+    expect(await screen.findByText(/A trip you are on is in progress/u)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Delete my account' })).toBeDisabled();
     expect(mockRequest).not.toHaveBeenCalled();
   });
@@ -119,7 +119,7 @@ describe('DeleteAccountRoute (M61)', () => {
     expect(mockRequest).toHaveBeenCalledTimes(2);
   });
 
-  it('says in plain words that a passenger just joined, and lets the member press again', async () => {
+  it('says in plain words that one of the rides changed, and lets the member press again', async () => {
     mockRequest.mockResolvedValue(refused('invalid_state', { reason: 'seat_appeared' }));
     await fireEvent.press(await typedAndReady());
     expect(

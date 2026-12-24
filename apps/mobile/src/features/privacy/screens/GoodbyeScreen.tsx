@@ -1,5 +1,5 @@
 // The page after a scheduled deletion (05 M61, as built; B43): the member is already signed out on this phone. It
-// says the account is being deleted and by when (day 10 at the latest, in Beirut time), with one button to the
+// says the account is being deleted and by when (by day 10, in Beirut time, never before day 7), with one button to the
 // sign-in page. A missing or unreadable date leaves the date out; nothing here is a promise the server did not make.
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';

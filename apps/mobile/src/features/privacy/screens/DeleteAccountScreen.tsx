@@ -1,5 +1,5 @@
-// M61, Delete my account (05 M61; B43): a pure screen. It says what happens right away and what happens within
-// 10 days before the member confirms; what still runs (a trip in progress, an open dispute) is listed and does not
+// M61, Delete my account (05 M61; B43): a pure screen. It says what happens right away and what happens between day 7
+// and day 10 before the member confirms; what still runs (a trip in progress, an open dispute) is listed and does not
 // block the button (S0-143: a deletion can always be started); the button stays off until the typed USJ e-mail
 // matches the account's, whatever its case (S0-126). What each action does is the caller's. S-LOAD and S-ERR as
 // 05 §4.1.

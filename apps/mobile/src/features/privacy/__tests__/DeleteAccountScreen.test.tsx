@@ -80,7 +80,7 @@ describe('DeleteAccountScreen (M61)', () => {
     });
     await renderWithI18n(<DeleteAccountScreen {...p} />);
     expect(screen.getByText('Still going on')).toBeOnTheScreen();
-    expect(screen.getByText(/A trip you are driving is in progress/u)).toBeOnTheScreen();
+    expect(screen.getByText(/A trip you are on is in progress/u)).toBeOnTheScreen();
     expect(screen.getByText(/A disagreement you are part of is still open/u)).toBeOnTheScreen();
     expect(screen.getByText(/Your account is still deleted by day 10/u)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Delete my account' })).toBeEnabled();
