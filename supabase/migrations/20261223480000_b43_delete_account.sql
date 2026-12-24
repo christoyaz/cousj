@@ -108,6 +108,10 @@ comment on function private.deletion_effects(uuid, timestamptz) is
 -- still be open, or a contest stays open for staff after the tenth day. The state is widened by one value (arrived); a trip not yet
 -- arrived still has its driver. bookings_passenger_chk stays as it is (02 §6.4.5, tested in 31-bookings): a seat under a contest keeps
 -- its passenger, so the member waits for the contest (see svc.delete_account); widening it is the student's call.
+-- trips_home_pin_chk likewise: the deleted driver's pin is taken off a trip that has arrived (see svc.delete_account).
+alter table public.trips drop constraint trips_home_pin_chk;
+alter table public.trips add constraint trips_home_pin_chk
+  check (home_pin is not null or status in ('arrived', 'completed', 'cancelled', 'lapsed'));
 alter table public.trips drop constraint trips_driver_chk;
 alter table public.trips add constraint trips_driver_chk
   check (driver_id is not null or status in ('arrived', 'completed', 'cancelled', 'lapsed'));
@@ -235,7 +239,8 @@ begin
         and not private.is_blocked_between(v_uid, t.driver_id)
         -- A seat a block ended (cancelled_by_system with no reason, as block_user leaves it) stays hidden once the blocker is deleted:
         -- the block row is gone and the driver is null, which counted as "no block" (attack read, 24 Dec).
-        and not (t.driver_id is null and b.status = 'cancelled_by_system' and b.cancel_reason_code is null)
+        and not (t.driver_id is null and b.status = 'cancelled_by_system' and b.cancel_reason_code is null
+          and t.cancel_reason_code is distinct from 'moderation')
     ) as x), '[]');
 end;
 $$;
@@ -415,6 +420,14 @@ begin
   on conflict (subject_hash) do nothing;
 
   perform private.audit(null, 'account.deleted', 'user', p_user_id::text, v_effects);
+  -- The member's own exact locations do not stay on the rows that do (security review, 24 Dec): a block hid them from the member it
+  -- named, and the block row goes with the profile while the other id on these rows becomes null, which every reader counts as "no
+  -- block". The home pin of their trips and the stops they owned lose their point (the labels, a place or locality, stay); their ride
+  -- requests, which carry a pickup point, a label and a note, are deleted (a booking made from one only loses the link).
+  update public.trips as t set home_pin = null
+  where t.driver_id = p_user_id and t.status in ('arrived', 'completed', 'cancelled', 'lapsed');
+  update public.trip_stops as s set point = null where s.owner_id = p_user_id;
+  delete from public.ride_requests as r where r.passenger_id = p_user_id;
   -- Their weekly series first (the effects ended them): deleted with the profile, the cascade would set the series of a trip that
   -- still stands to null after the trip's own driver was set to null, and the trip's foreign key then finds no series. Deleted here, the
   -- trips' link is cleared by its own SET NULL while the trip still has its driver; the series' skipped dates cascade.

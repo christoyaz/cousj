@@ -43,6 +43,17 @@ member saw the thread again. `private.conversation_member` (text of 202612191300
 (`closed_reason = 'blocked'`) hidden when the other member is gone (test 88, red first, saved in `red-block-hidden.txt`). The seat the block ended (`cancelled_by_system`, no reason) in My trips came back the same way (driver null); `public.list_my_trips` (text of 20261223460000, B29, so this part must land after it) hides it, red in `red-block-seat.txt`. The
 price: a thread left read-only after an unblock also disappears from the remaining member when the other deletes. A minimum wait before completion is decided separately and built in the day-10 job.
 
+Security review (24 Dec, identification on head 12c79907): two mediums with one cause, the block row cascading away with the profile and
+the other id on kept rows becoming null (read as "no block"): a blocked passenger read the deleted driver's home pin of a finished trip,
+and a blocked driver read a deleted requester's pickup, label and note. Test 89 (red first, `red-block-locations.txt`) now passes:
+the completion nulls the pin and the owned stops' points of the member's trips (`trips_home_pin_chk` allows an arrived trip too, as
+`trips_driver_chk` does) and deletes their ride requests. Decided by Claude (technical; stricter than 02 for a deleted member's own exact
+locations; the labels, a place or locality, stay). Accepted lows: threads and seats that a block hid before they were closed or finished
+by another cause (their reason is not `blocked`) come back for the blocked member after the blocker goes, with the blocker's name, id,
+messages and exact locations gone; a request a block cancelled is deleted with its requester; a seat that moderation cancelled with a
+trip that was not cancelled for moderation stays hidden once the driver is deleted; the lift of a suspension after the account is gone
+(admin_lift_sanction needs a profile) belongs to the ban-lift part, before the first caller.
+
 ## CHANGELOG
 
 ### Added

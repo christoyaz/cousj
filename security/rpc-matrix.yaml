@@ -2428,7 +2428,7 @@ private:
     - private.deletion_effects(uuid, timestamp with time zone) # B43: what a scheduled deletion ends at once (trips, seats, requests, pins, series)
     - private.deletion_held(uuid, timestamp with time zone) # B43: a running suspension or an open report holds a requested deletion back
     - private.deletion_marks_open(uuid) # B43: a mark involving the member is still open to contest (the member waits for it)
-    - private.deletion_ready(uuid, timestamp with time zone) # B43: a requested deletion can complete (no trip running; before day 10 no open dispute)
+    - private.deletion_ready(uuid, timestamp with time zone) # B43: a requested deletion can complete (no trip running, no seat under a contest, no mark open to contest; before day 10 no open dispute; a suspension or an open report keeps a one-way code)
     - private.job_moderation_expiry(timestamp with time zone) # 03 §6 moderation-expiry
     - private.sanction_involved(uuid, uuid, timestamp with time zone) # 06 §5.3: a report filed or a trip shared with the target
     - private.sanction_notify(text, uuid, jsonb, text) # a notice sent as the system's own (no acting member)
