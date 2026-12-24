@@ -834,12 +834,15 @@ fi
 
 # The same for Storage: b43_data_export_request inserts into storage.buckets, which only the Storage service's own
 # migrations make, and it starts with the rest of the stack in step 5. On a fresh database it is started first, and
-# the script waits for the columns that migration writes. Where they exist (every later deploy), nothing changes.
+# the script waits for the columns that migration writes and for postgres's right to insert them (Storage grants it
+# later than it makes the columns, so a first start that stopped half way is started again). Storage v1.98.7 runs its
+# migrations before it listens, so a healthy container has made both: check that again when the image changes. Where
+# they exist (every later deploy), nothing is started.
 storage_wait="${COUSJ_STORAGE_WAIT_SECONDS:-300}"
 [[ "$storage_wait" =~ ^[0-9]{1,5}$ ]] || die 'COUSJ_STORAGE_WAIT_SECONDS must be a number of seconds'
 storage_schema_ready() {
   local answer
-  answer="$(psql_as supabase_admin -At -c "select count(*) = 5 from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' and column_name in ('id', 'name', 'public', 'file_size_limit', 'allowed_mime_types')")" ||
+  answer="$(psql_as supabase_admin -At -c "select count(*) = 5 and coalesce(has_table_privilege('postgres', to_regclass('storage.buckets'), 'insert'), false) from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' and column_name in ('id', 'name', 'public', 'file_size_limit', 'allowed_mime_types')")" ||
     die 'could not read the Storage tables from the database (psql failed: the log above says why)'
   [[ "$answer" == t ]]
 }
