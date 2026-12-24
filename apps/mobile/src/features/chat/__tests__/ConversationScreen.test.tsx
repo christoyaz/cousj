@@ -4,7 +4,7 @@
 // and no composer. A new message from the other member is announced, politely, while the screen is focused.
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, ScrollView } from 'react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import type { ChatMessage } from '../components/MessageThread';
 import { ConversationScreen, type ConversationScreenProps } from '../screens/ConversationScreen';
@@ -390,5 +390,30 @@ describe('ConversationScreen (05 M42)', () => {
     );
     await nextStep();
     expect(announce).not.toHaveBeenCalled();
+  });
+});
+
+// The "Reconnecting…" line is a live region, which only Android has.
+describe('ConversationScreen on iOS: the connection line (05 M42 S-OFF)', () => {
+  let said: string[];
+  beforeEach(() => {
+    said = [];
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation((words) => void said.push(words));
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('says "Reconnecting…" when the line appears', async () => {
+    await renderWithI18n(<Live steps={[{}, { reconnecting: true }]} />);
+    expect(said).toEqual([]);
+    await nextStep();
+    expect(said).toEqual(['Reconnecting…']);
+  });
+
+  it('says nothing while another screen covers this one', async () => {
+    await renderWithI18n(<ConversationScreen {...props({ reconnecting: true, focused: false })} />);
+    expect(said).toEqual([]);
   });
 });
