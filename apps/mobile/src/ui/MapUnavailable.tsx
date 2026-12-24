@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
 import { EmptyState } from './EmptyState';
+import { useAnnounce } from './useAnnounce';
 
 export interface MapUnavailableProps {
   /** The height the screen's card covers at the bottom. */
@@ -19,6 +20,9 @@ export function MapUnavailable({
 }: MapUnavailableProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const line = t('map.unavailable');
+  // It takes the map's place without a tap (05 §14 4.1.3): iOS is told, TalkBack reads the live region.
+  useAnnounce(line);
   return (
     <View
       testID={testID}
@@ -33,7 +37,9 @@ export function MapUnavailable({
         backgroundColor: theme.colors.background,
       }}
     >
-      <EmptyState icon="mapOff" text={t('map.unavailable')} testID={`${testID}-line`} />
+      <View testID={`${testID}-live`} accessibilityLiveRegion="polite">
+        <EmptyState icon="mapOff" text={line} testID={`${testID}-line`} />
+      </View>
     </View>
   );
 }

@@ -43,7 +43,9 @@ describe('AboutYouScreen (M06b)', () => {
   it('gives a one-row group of chips its 48 dp touch area', async () => {
     await renderWithI18n(<AboutYouScreen {...props()} />);
     for (const name of ['Faculty', 'Campus']) {
-      expect(screen.getByRole('radiogroup', { name })).toHaveStyle({ paddingVertical: 8 });
+      const group = screen.getByLabelText(name);
+      expect(group.props.accessibilityRole).toBe('radiogroup');
+      expect(group).toHaveStyle({ paddingVertical: 8 });
     }
   });
 
