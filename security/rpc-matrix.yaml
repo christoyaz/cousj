@@ -1728,6 +1728,28 @@ rpcs:
       late_without_a_reason_code: invalid_input # 03 §4.2: a late cancel needs a code; the text stays optional
       reason_code_outside_the_drivers_list_or_text_over_140: invalid_input
       same_key_other_arguments: idempotency_key_reused
+  # B37 part 4a (03 §3.6 SB-4, §4.6; 05 M34): ending a standing weekly seat and reading it. The seat's passenger and its
+  # series' driver (SB1, U-ACC on U-DRV's S1); assert_not_deleted only, so a suspended member may end their own seat. A
+  # stranger, an unknown id and a block between the two are never told apart. Proven by 89-seat-ending.test.sql.
+  end_series_booking: # 03 §4.6: the seat's passenger or its series' driver
+    call: "public.end_series_booking('a3700000-0000-4000-8000-000000000001')"
+    allow: [U-ACC, U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      unknown_seat_or_not_its_passenger_or_driver_or_a_block_either_way: not_found
+      an_ended_seat: ok # the first ending's answer, nothing written or sent again
+  get_series_booking: # 05 M34 (read): the seat's passenger or its series' driver
+    call: "public.get_series_booking('a3700000-0000-4000-8000-000000000001')"
+    allow: [U-ACC, U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      unknown_seat_or_not_its_passenger_or_driver_or_a_block_either_way: not_found
   cancel_trip: # 03 §4.2: the trip's driver
     call: "public.cancel_trip('a2800000-0000-4000-8000-000000000002')"
     allow: [U-DRV] # T2, in two days with no live booking: never late
@@ -2278,6 +2300,11 @@ private:
     - private.job_retention_exports(timestamp with time zone)
     - private.job_retention_chat(timestamp with time zone)
     - private.job_pseudonymise_history(timestamp with time zone)
+    # B37 part 4a, 03 SB-4: ends one standing seat; tells one side that a seat ended (the dedupe key is the seat's).
+    - private.end_standing_seat(uuid, text, timestamp with time zone, boolean)
+    - private.tell_seat_ended(uuid, uuid)
+    # B37 part 1b, 03 §3.18: the trigger function that deletes a deleted passenger's standing seats before the profile goes.
+    - private.delete_member_seats()
     - private.refix_conversations(uuid)
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)

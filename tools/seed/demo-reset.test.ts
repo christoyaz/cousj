@@ -1,7 +1,7 @@
 // B23 part a3: `pnpm demo:reset --target local`. Local only: staging's reset runs on its host
 // (infra/scripts/demo-reset.sh, the student's to run); any other target is refused before anything runs.
 import { describe, expect, it } from 'vitest';
-import { parseAgo, parseTarget, resetSteps } from './demo-reset.ts';
+import { LEGAL_TEXTS_SQL, parseAgo, parseTarget, resetSteps } from './demo-reset.ts';
 
 describe('demo:reset targets (02 §14.2: refuses production)', () => {
   it('accepts local only', () => {
@@ -39,6 +39,18 @@ describe('demo:reset steps', () => {
       expect(step.args.join(' ')).not.toMatch(/--linked|--db-url|staging|production/);
       expect(step.limitMs).toBeGreaterThan(0);
     }
+  });
+});
+
+// A new member cannot finish the first run without a current charter and privacy notice, and a local database's
+// migrations publish none (nothing sets app.env there).
+describe('demo:reset legal texts', () => {
+  it('says it runs locally for its own session only, then publishes the texts in their order', () => {
+    expect(LEGAL_TEXTS_SQL.trim().split('\n')).toEqual([
+      "set app.env = 'local';",
+      'select private.publish_demo_legal_texts();',
+      'select private.publish_demo_privacy_v2();',
+    ]);
   });
 });
 

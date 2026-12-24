@@ -592,6 +592,8 @@ In every case the camera's bottom padding is the "Where to?" card's height plus 
 
 ---
 
+*As built Thu 24 Dec 2026 (B14, §4.5 rule 2):* a last known position more than 0.5° from its nearest campus is ignored (rule 3 applies): one frame cannot show both at zoom 9.
+
 ## 5. Live location (core since Thu 8 Oct 2026, S0-58; was extra 2)
 
 ### 5.1 Policy (amended Thu 8 Oct 2026, S0-58)
