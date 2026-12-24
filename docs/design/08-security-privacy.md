@@ -1786,7 +1786,7 @@ Every fix gets a regression test (pgTAP, unit or Maestro) and a retest of the or
 
 ### 25.7 Reviewer kit
 - `pnpm security:all`: Semgrep, gitleaks, osv-scanner, pnpm audit, zizmor, Splinter, the pgTAP suite with the RLS matrix, the config check, the inventory check, and (with staging credentials) ZAP baseline and testssl; outputs to `security/reports/<date>/` with a `README.md` giving the command, the commit SHA and the date.
-- `security/demo-attacks.sh` (the SEC clip): runs a set of refused attempts against **our own staging** and prints each refusal: anonymous read, cross-member read, direct status write, self-granted role, forged and replayed wallet events, a double-spend race, a foreign live topic, an arrival event with a coordinate, a client-sent price.
+- `security/demo-attacks.sh` (the SEC clip): runs a set of refused attempts against **the local stack** (amended Thu 24 Dec 2026, decisions log; was: our own staging) and prints each refusal: anonymous read, cross-member read, direct status write, self-granted role, forged and replayed wallet events, a double-spend race, a foreign live topic, an arrival event with a coordinate, a client-sent price.
 
 ---
 
