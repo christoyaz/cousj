@@ -52,6 +52,17 @@ from tests.personas as p where p.user_id is not null;
 insert into private.identity_links (user_id, provider, issuer, tid, oid, email)
 select p.user_id, 'keycloak', 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev', p.tid, p.oid, p.email
 from tests.personas as p where p.user_id is not null;
+-- Each of those sessions stands in GoTrue's table, and the staff personas have a verified authenticator
+-- (06 §4.5): the staff guard reads both.
+insert into auth.sessions (id, user_id, created_at, updated_at, aal)
+select p.session_id, p.user_id, now(), now(), case when p.code in ('MOD', 'ADM') then 'aal2' else 'aal1' end::auth.aal_level
+from tests.personas as p where p.session_id is not null
+union all
+select p.stale_session_id, p.user_id, now(), now(), 'aal2'::auth.aal_level
+from tests.personas as p where p.stale_session_id is not null;
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+select gen_random_uuid(), p.user_id, 'CoUSJ console', 'totp', 'verified', now(), now()
+from tests.personas as p where p.code in ('MOD', 'ADM');
 -- Every member's session has a fresh SSO; ADM also has one 11 minutes old (the 10-minute step-up fails).
 insert into private.session_sso (session_id, user_id, sso_at)
 select p.session_id, p.user_id, now() from tests.personas as p where p.session_id is not null
@@ -425,6 +436,11 @@ insert into public.consents (user_id, purpose, action, text_version)
 select p.user_id, 'live_location', 'grant', 'live_location@v2' from tests.personas as p where p.code = 'U-DRV';
 -- B15 part 4a (02 §6.2.4): one cached route, the Kaslik corner to CST, as svc.store_route writes it. Nobody but
 -- the server reads it.
+-- 02 S0-124b: U-PAST's home point (a fictitious place), the one row the home-point reads are denied.
+insert into private.home_points (user_id, location)
+select p.user_id, extensions.st_setsrid(extensions.st_makepoint(35.62, 33.98), 4326)::extensions.geography
+from tests.personas as p where p.code = 'U-PAST';
+
 insert into private.route_cache (key, route_line, distance_m, duration_s, legs, source)
 select repeat('e', 64),
   extensions.st_makeline(extensions.st_geomfromtext('POINT(35.6267 33.9817)', 4326), c.location::extensions.geometry)::extensions.geography,
