@@ -8,6 +8,7 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../api/read-failure';
 import { Button } from './ui/Button';
 
 export const PAGE_SIZES = [25, 50] as const;
@@ -40,6 +41,8 @@ export interface DataTableProps<Row> {
   emptyText: string;
   /** False for a list whose every read is audited: no focus, reconnect, retry or page revisit reads again. */
   autoRefetch?: boolean;
+  /** A queue reads itself again this often while the tab is visible (06 §8.4). Never for an audited list. */
+  refetchInterval?: number;
 }
 
 const SKELETON_ROWS = 5;
@@ -52,6 +55,7 @@ export function DataTable<Row>({
   fetchPage,
   emptyText,
   autoRefetch = true,
+  refetchInterval,
 }: DataTableProps<Row>) {
   const { t } = useTranslation();
   const sizeId = useId();
@@ -65,6 +69,13 @@ export function DataTable<Row>({
   const query = useQuery({
     queryKey: [...queryKey, limit, cursor],
     queryFn: ({ signal }) => fetchPage({ cursor, limit, signal }),
+    // A refused queue is not asked again by itself.
+    ...(refetchInterval === undefined
+      ? {}
+      : {
+          refetchInterval: ({ state }: { state: { error: Error | null } }) =>
+            isRefusal(state.error) ? false : refetchInterval,
+        }),
     // A page already read is never stale then, so Previous draws it from the cache; a new mount reads it anew.
     ...(autoRefetch
       ? {}
@@ -104,7 +115,7 @@ export function DataTable<Row>({
                   </tr>
                 ))
               : null}
-            {query.isSuccess && query.data.rows.length === 0 ? (
+            {query.data?.rows.length === 0 ? (
               <tr>
                 <td
                   colSpan={columns.length}
@@ -114,7 +125,8 @@ export function DataTable<Row>({
                 </td>
               </tr>
             ) : null}
-            {query.isSuccess
+            {/* Rows already read stay under the error of a failed re-read (07 §5.11); a refusal drops them. */}
+            {query.data !== undefined
               ? query.data.rows.map((row) => (
                   <tr key={rowKey(row)} className="border-b border-border">
                     {columns.map((column) => (
@@ -130,7 +142,11 @@ export function DataTable<Row>({
       </div>
       {/* Always mounted, so a screen reader hears the change of text (review round 1). */}
       <p role="status" className="sr-only">
-        {query.isPending ? t('console.table.loading') : ''}
+        {query.isPending
+          ? t('console.table.loading')
+          : query.data?.rows.length === 0
+            ? t('console.table.empty')
+            : ''}
       </p>
       {query.isError ? (
         <div role="alert" className="flex items-center gap-3 text-destructive">

@@ -10,8 +10,11 @@
 // first read only while this provider makes the app's client (getSupabase() on first use). A refresh that
 // found no network (auth-js's AuthRetryableFetchError) keeps the session in storage, so it stays `present` and
 // the runner's own `network` reading routes on the account_state_cache. The session read has M01's 10 s
-// limit: a read that never answers is `unreachable`. The device's connection is not read (a network-state
-// library would be a new dependency): `online` is true and the runner finds offline itself.
+// limit: a read that never answers is `unreachable`, unless the app knows by then that it is offline
+// (lib/connection.ts): with an expired access token and no network, auth-js retries the refresh for longer than
+// the limit, and the stored session is not lost, so the runner routes on the account_state_cache (05 §9.1).
+// Otherwise `online` is true (a network-state library would be a new dependency) and the runner finds offline
+// itself.
 // onAuthStateChange's SIGNED_IN and SIGNED_OUT run the boot again (05 §6.1 "Any time"); a run that a newer
 // one superseded is dropped.
 import {
@@ -26,6 +29,7 @@ import {
 } from 'react';
 import { Platform } from 'react-native';
 import { getBuildInfo } from '../../lib/buildInfo';
+import { getConnection } from '../../lib/connection';
 import { getSupabase } from '../../lib/supabase';
 import type { CacheStore } from './account-cache';
 import type { BootInput, BootState } from './boot-machine';
@@ -50,6 +54,11 @@ export interface BootValue {
    * superseded it, so a page that changed the account (M06's Continue) moves on only once the gate knows.
    */
   retry: () => Promise<BootState | null>;
+  /**
+   * Runs the boot again behind the screen the member is on, for account.changed (05 §6.1 "Any time", §8): no
+   * splash, and a run that cannot reach the server leaves the state as it was.
+   */
+  recheck: () => void;
 }
 
 const BootContext = createContext<BootValue | null>(null);
@@ -98,6 +107,9 @@ export interface BootProviderProps {
 export function BootProvider({ children, client, cache }: BootProviderProps) {
   const [state, setState] = useState<BootState | null>(null);
   const latest = useRef(0);
+  /** The newest run that is not quiet, and the newest run whose state is up. */
+  const latestLoud = useRef(0);
+  const shown = useRef(0);
   const source = useRef<BootSessionClient | undefined>(client);
   /**
    * The first getSession() has answered; before it, SIGNED_OUT is auth-js dropping a stored session and
@@ -106,40 +118,52 @@ export function BootProvider({ children, client, cache }: BootProviderProps) {
   const answered = useRef(false);
   const dropped = useRef(false);
 
-  const run = useCallback(async (): Promise<BootState | null> => {
-    latest.current += 1;
-    const id = latest.current;
-    source.current ??= getSupabase();
-    const boot = source.current;
-    let next: BootState;
-    try {
-      const read = boot.auth.getSession();
-      void read
-        .finally(() => {
-          answered.current = true;
-        })
-        .catch(() => undefined);
-      const answer = await withinLimit(read);
-      const session = answer === undefined ? undefined : sessionKind(answer, dropped.current);
-      // A refusal answered here was a removal too (its SIGNED_OUT's re-run reads none): keep it expired.
-      if (session === 'expired') dropped.current = true;
-      next =
-        session === undefined
-          ? { kind: 'unreachable' }
-          : await runBoot({
-              client: boot,
-              session,
-              online: true,
-              build: readBuild(),
-              cache,
-            });
-    } catch {
-      next = { kind: 'unreachable' };
-    }
-    if (id !== latest.current) return null;
-    setState(next);
-    return next;
-  }, [cache]);
+  const run = useCallback(
+    async (quiet?: boolean) => {
+      latest.current += 1;
+      const id = latest.current;
+      if (!quiet) latestLoud.current = id;
+      source.current ??= getSupabase();
+      const boot = source.current;
+      let next: BootState;
+      try {
+        const read = boot.auth.getSession();
+        void read
+          .finally(() => {
+            answered.current = true;
+          })
+          .catch(() => undefined);
+        const answer = await withinLimit(read);
+        // Only a stored session keeps getSession() waiting on the network; one auth-js dropped is over.
+        const waiting = answer === undefined && getConnection().offline;
+        const kept = dropped.current ? 'expired' : 'present';
+        const session =
+          answer !== undefined ? sessionKind(answer, dropped.current) : waiting ? kept : undefined;
+        // A refusal answered here was a removal too (its SIGNED_OUT's re-run reads none): keep it expired.
+        if (session === 'expired') dropped.current = true;
+        next =
+          session === undefined
+            ? { kind: 'unreachable' }
+            : await runBoot({
+                client: boot,
+                session,
+                online: !waiting,
+                build: readBuild(),
+                cache,
+              });
+      } catch {
+        next = { kind: 'unreachable' };
+      }
+      // A newer run supersedes this one, but a quiet run only once it has a state to show: one that cannot reach
+      // the server says nothing, and the run under way (a SIGNED_OUT's) must still land.
+      if (id < latestLoud.current || id < shown.current) return null;
+      if (quiet && next.kind === 'unreachable') return null;
+      shown.current = id;
+      setState(next);
+      return next;
+    },
+    [cache],
+  );
 
   useEffect(() => {
     source.current ??= getSupabase();
@@ -168,7 +192,11 @@ export function BootProvider({ children, client, cache }: BootProviderProps) {
     return run();
   }, [run]);
 
-  const value = useMemo(() => ({ state, retry }), [state, retry]);
+  const recheck = useCallback(() => {
+    void run(true);
+  }, [run]);
+
+  const value = useMemo(() => ({ state, retry, recheck }), [state, retry, recheck]);
   return <BootContext.Provider value={value}>{children}</BootContext.Provider>;
 }
 

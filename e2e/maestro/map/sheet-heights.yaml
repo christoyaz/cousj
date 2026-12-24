@@ -40,14 +40,13 @@ tags:
     id: 'app-bottom-sheet-handle'
 - assertVisible: 'Show more'
 - assertVisible: 'Zoom in'
-# M28: Find passengers, from the driver's own trip on My trips (as find-02 does).
-- openLink: 'cousj-dev://trips'
-- extendedWaitUntil:
-    visible:
-      id: 'trips\.row\..*'
-    timeout: 30000
-- tapOn:
-    id: 'trips\.row\..*'
+# M28: Find passengers, from the driver's trip T1 (tomorrow or later), opened by its link: the first card of My trips is
+# today's trip, which is boarding within a minute of the reset and offers no Find passengers (03 §4.5).
+- runFlow:
+    file: ../common/open-trip.yaml
+    env:
+      TRIP_ID: 'a2800000-0000-4000-8000-000000000001'
+      WAIT_ID: 'trip.driver.sheet'
 - extendedWaitUntil:
     visible:
       id: 'trip.driver.find'

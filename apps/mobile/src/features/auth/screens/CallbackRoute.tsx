@@ -3,15 +3,20 @@
 // sign-in. The route shows "Signing you in…" and completes the sign-in once, with the URL rebuilt from the
 // route's own parameters (completeCallback reads it with @cousj/schemas, refuses a token or a second code,
 // and shares one exchange per code with M02). Signed in, it goes where the gate's new state lands: the path
-// is unguarded (05 §3.1), so the gate would leave the member here. Refused or broken, it goes back to M02,
-// which shows its own answer when its auth session is still waiting.
+// is unguarded (05 §3.1), so the gate would leave the member here. Refused or broken, it goes back to the M02
+// already in the stack (dismissTo), never a second one in front of the page that holds the answer. A refusal
+// goes with it as the app's own word WELCOME_REFUSED, the only thing this route hands on: nothing of the URL.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { getSupabase } from '../../../lib/supabase';
 import { BOOT_TIMEOUT_MS, bootHref, useBoot } from '../../boot';
-import { completeCallback } from '../sign-in';
+import { completeCallback, isStepUpRunning } from '../sign-in';
 import { signInBuild } from '../sign-in-build';
+import { WELCOME_REFUSED } from './welcome-answer';
 import { SigningInScreen } from './SigningInScreen';
+
+/** How long a refused callback waits for the stored session before it counts as none (B43). */
+const SESSION_READ_MS = 3000;
 
 /** The callback URL as the phone handed it over, from the route's parameters, every value of every name. */
 export function callbackUrl(
@@ -41,13 +46,40 @@ export function CallbackRoute() {
     started.current = true;
     const build = signInBuild();
     if (build === null) {
-      router.replace('/welcome');
+      router.dismissTo('/welcome');
       return;
     }
     const url = callbackUrl(build.redirectTo, params);
+    // A step-up (M61) is waiting for this link: the member is signed in already, so whatever the answer, the route
+    // goes back to the page that asked, which reads the result of its own sign-in (B43).
+    const stepUp = isStepUpRunning();
+    // A refused or broken callback goes back to M02, unless the member is signed in: a step-up whose sign-in settled
+    // before this effect ran (a refusal needs no network) has the page that asked for it underneath.
+    const leaveAfterRefusal = async (code: string) => {
+      // A session that cannot be read counts as none: the member leaves for the welcome page, never stays on the splash.
+      // A read that never answers (an expired session waiting on a refresh with no network) counts as none after a short wait.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const session = await Promise.race([
+        getSupabase()
+          .auth.getSession()
+          .then(({ data }) => data.session)
+          .catch(() => null),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), SESSION_READ_MS);
+        }),
+      ]);
+      clearTimeout(timer);
+      if (session !== null && router.canGoBack()) router.back();
+      else if (code === 'not_eligible') {
+        router.dismissTo({ pathname: '/welcome', params: { answer: WELCOME_REFUSED } });
+      } else router.dismissTo('/welcome');
+    };
     void completeCallback(getSupabase().auth, url).then((result) => {
-      if (result.kind === 'signedIn') setSignedIn(true);
-      else router.replace('/welcome');
+      if (stepUp) {
+        if (router.canGoBack()) router.back();
+        else router.replace('/privacy/delete');
+      } else if (result.kind === 'signedIn') setSignedIn(true);
+      else void leaveAfterRefusal(result.error.code);
     });
   }, [params, router]);
 
@@ -62,7 +94,7 @@ export function CallbackRoute() {
   }, [signedIn, waiting, state, router]);
   useEffect(() => {
     if (!waiting) return undefined;
-    const timer = setTimeout(() => router.replace('/welcome'), BOOT_TIMEOUT_MS);
+    const timer = setTimeout(() => router.dismissTo('/welcome'), BOOT_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [waiting, router]);
 

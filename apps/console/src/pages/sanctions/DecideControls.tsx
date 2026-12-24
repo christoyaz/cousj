@@ -13,6 +13,7 @@ import {
   SANCTION_ACTIONS,
   type SanctionAction,
   type SanctionApplied,
+  type SanctionReasonCode,
 } from '@cousj/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
@@ -20,15 +21,23 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { useStaff } from '../../auth/useStaff';
 import { BanControl } from './BanControl';
-import { CALL_LIMIT_MS, CallFailed, Impact, type DecideMember } from './decide-shared';
+import {
+  CALL_LIMIT_MS,
+  CallFailed,
+  Impact,
+  refreshMember,
+  useReadAfterFailure,
+  type DecideMember,
+} from './decide-shared';
 
 export type { DecideMember };
-import { statusLabel, stepLabel } from './labels';
+import { categoryChoice, statusLabel, stepLabel } from './labels';
 
 // What a staff member may sanction from here: ban, deleting and unknown states are refused by the server too.
 const SANCTIONABLE = ['active', 'suspended'];
@@ -62,6 +71,12 @@ export function DecideControls({
   const admin = staff?.admin === true;
   // True from the click to the answer: the mutation's own pending flag reaches the screen a tick later.
   const inFlight = useRef(false);
+  // Released as soon as the write is answered, by the mutations themselves and not by mutate(): opening the next
+  // dialog resets a mutation (dropping mutate()'s callbacks) while it still reads the member again, and Confirm
+  // would then send nothing.
+  const release = () => {
+    inFlight.current = false;
+  };
 
   // Warn, suspend and the lift of a suspension on a staff member are an admin's alone (06 §5.3; the server's
   // sanction_target): they are offered only once the caller is known to be an admin, so they stay hidden while the role
@@ -84,12 +99,8 @@ export function DecideControls({
   // A change of the account reads the preview again, and the member as either page read it: the Sanctions page's own
   // read (['sanction', 'member']) and the member page's (['user', 'detail']). A page that is not open reads it again on
   // the next visit, so it never shows or acts on the state from before the change.
-  const refresh = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['sanction'] }),
-      queryClient.invalidateQueries({ queryKey: ['user', 'detail'] }),
-    ]);
-  };
+  const refresh = () => refreshMember(queryClient);
+  const readAfter = useReadAfterFailure();
   const apply = useMutation({
     onMutate: (result: ReasonResult) => setReference(result.clientRequestId.slice(0, 8)),
     mutationFn: async (result: ReasonResult) => {
@@ -100,6 +111,9 @@ export function DecideControls({
           action,
           reason: result.reason,
           userMessage: result.userMessage,
+          ...(result.category === undefined
+            ? {}
+            : { reasonCode: result.category as SanctionReasonCode }),
           reportIds,
           clientRequestId: result.clientRequestId,
         },
@@ -108,7 +122,13 @@ export function DecideControls({
       if (answer.error !== null) throw new CallFailed(answer.error.code);
       return answer.data;
     },
+    onError: (error) => {
+      release();
+      readAfter.failed(error);
+    },
     onSuccess: async (data) => {
+      release();
+      readAfter.succeeded();
       setOutcome({ kind: 'applied', data });
       setDialog(null);
       onApplied?.();
@@ -133,7 +153,13 @@ export function DecideControls({
       if (answer.error !== null) throw new CallFailed(answer.error.code);
       return answer.data;
     },
+    onError: (error) => {
+      release();
+      readAfter.failed(error);
+    },
     onSuccess: async (data) => {
+      release();
+      readAfter.succeeded();
       setOutcome({ kind: 'lifted', status: data.status, ban: isBan });
       setDialog(null);
       await refresh();
@@ -142,11 +168,7 @@ export function DecideControls({
   const run = (mutation: typeof apply | typeof lift) => (result: ReasonResult) => {
     if (inFlight.current) return;
     inFlight.current = true;
-    mutation.mutate(result, {
-      onSettled: () => {
-        inFlight.current = false;
-      },
-    });
+    mutation.mutate(result);
   };
   const failure = (error: unknown) => (error instanceof CallFailed ? error.message : 'unknown');
 
@@ -226,10 +248,19 @@ export function DecideControls({
             <p>{t('console.sanctions.hint', { step: stepLabel(t, preview.data.suggested) })}</p>
           )}
           {preview.isError ? (
-            <ErrorMessage
-              code={preview.error instanceof ReadFailure ? preview.error.code : 'unknown'}
-              reference={reference}
-            />
+            <div className="grid justify-items-start gap-2">
+              <ErrorMessage
+                code={preview.error instanceof ReadFailure ? preview.error.code : 'unknown'}
+                reference={reference}
+              />
+              <Button
+                variant="outline"
+                onClick={() => void preview.refetch()}
+                disabled={preview.isFetching}
+              >
+                {t('console.table.retry')}
+              </Button>
+            </div>
           ) : null}
           {impact === null ? null : (
             <div className="grid gap-1">
@@ -264,12 +295,16 @@ export function DecideControls({
 
       <ReasonDialog
         open={dialog === 'apply'}
-        onOpenChange={(open) => setDialog(open ? 'apply' : null)}
+        onOpenChange={(open) => {
+          setDialog(open ? 'apply' : null);
+          if (!open) readAfter.closed();
+        }}
         title={step}
         confirmLabel={
           suspension ? t('console.sanctions.confirm.suspend') : t('console.sanctions.confirm.warn')
         }
         allowUserMessage
+        {...(suspension ? { category: categoryChoice(t) } : {})}
         pending={apply.isPending}
         consequence={
           <div className="grid gap-1">
@@ -277,7 +312,7 @@ export function DecideControls({
             {impact}
             <p>{t('console.sanctions.dialog.informed')}</p>
             {apply.error === null ? null : (
-              <ErrorMessage code={failure(apply.error)} reference={reference} />
+              <DialogRefusal code={failure(apply.error)} reference={reference} />
             )}
           </div>
         }
@@ -285,7 +320,10 @@ export function DecideControls({
       />
       <ReasonDialog
         open={dialog === 'lift'}
-        onOpenChange={(open) => setDialog(open ? 'lift' : null)}
+        onOpenChange={(open) => {
+          setDialog(open ? 'lift' : null);
+          if (!open) readAfter.closed();
+        }}
         title={isBan ? t('console.sanctions.ban.lift.title') : t('console.sanctions.lift.title')}
         confirmLabel={
           isBan ? t('console.sanctions.ban.lift.confirm') : t('console.sanctions.lift.confirm')
@@ -300,7 +338,7 @@ export function DecideControls({
                 : t('console.sanctions.lift.summary')}
             </p>
             {lift.error === null ? null : (
-              <ErrorMessage code={failure(lift.error)} reference={reference} />
+              <DialogRefusal code={failure(lift.error)} reference={reference} />
             )}
           </div>
         }

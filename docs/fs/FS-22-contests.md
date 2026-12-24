@@ -21,9 +21,11 @@
 
 Drafted Wed 23 Dec 2026 from main at c746a93.
 
-- A contest exists: a member contested a mark, two claims conflicted, or a trip was interrupted ([FS-14](FS-14-trip-day.md)).
-- Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`).
-- Pages: `apps/console/src/pages/contests/`. The console has `/login` and `/auth/callback`, but no `/mfa` page and no route guard yet ([FS-18](FS-18-console-sign-in-and-mfa.md)), so with the second factor required nobody can finish signing in through the UI. These pages have been exercised only by component tests and by Playwright against a fake staff API (`apps/console/e2e/`).
+- A contest exists: a member contested a mark, two claims conflicted, or a trip was interrupted ([FS-14](FS-14-trip-day.md)). (`39-no-shows`, `40-arrival`, `74-late-contest`)
+- Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`). (`51-console-disputes`)
+- Pages: `apps/console/src/pages/contests/`. The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP on (`supabase/config.toml`). These pages are exercised by component tests and by Playwright against a fake staff API (`apps/console/e2e/`). (`contests.spec.ts`)
+
+Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name is the test file of that name under `apps/`, `packages/` or `supabase/`; (no test) means none was found on main.
 
 <!-- /hand:preconditions -->
 
@@ -31,20 +33,20 @@ Drafted Wed 23 Dec 2026 from main at c746a93.
 
 <!-- hand:flows -->
 
-1. Staff get `staff.contest_new`.
-2. Queue (`admin_list_disputes`): open by default, oldest first, filters by subject, status and decision; overdue rows are flagged.
-3. Detail (`admin_get_dispute`, audited): the timeline with each event's source and server time, evidence as buckets (never a coordinate), the reason and note, each side's 12-month history, related contests.
-4. Decide (`admin_resolve_dispute`) with a reason and an optional message:
+1. Staff get `staff.contest_new`. (`39-no-shows`, `74-late-contest`)
+2. Queue (`admin_list_disputes`): open by default, oldest first, filters by subject, status and decision; overdue rows are flagged. (`51-console-disputes`, `ContestsPage.test.tsx`)
+3. Detail (`admin_get_dispute`, audited): the timeline with each event's source and server time, evidence as buckets (never a coordinate), the reason and note, each side's 12-month history, related contests. (`51-console-disputes`, `ContestDetailPage.test.tsx`)
+4. Decide (`admin_resolve_dispute`) with a reason and an optional message: (`52-console-resolve-dispute`, `DecidePanel.test.tsx`)
 
 | Subject | Decisions | Booking ends as |
 | --- | --- | --- |
-| Passenger or driver no-show | uphold, void | the claimed state, or completed or cancelled by system |
-| Conflicting claims | passenger absent, driver absent, both void | no-show, driver no-show, or completed or cancelled |
-| Interrupted trip | uphold, void | completed or cancelled by system |
-| Late arrival (trip-level, driver) | uphold, void | none |
-| Payment | none until X6 | |
+| Passenger or driver no-show | uphold, void | the claimed state, or completed or cancelled by system (`52-console-resolve-dispute`, `decide.test.ts`) |
+| Conflicting claims | passenger absent, driver absent, both void | no-show, driver no-show, or completed or cancelled (`52-console-resolve-dispute`, `decide.test.ts`) |
+| Interrupted trip | uphold, void | completed or cancelled by system (`decide.test.ts`) |
+| Late arrival (trip-level, driver) | uphold, void | none (`75-late-decision`) |
+| Payment | none until X6 | (`decide.test.ts`) |
 
-5. The marks are confirmed or voided together with the decision. Parties get `contest.resolved` (a late-arrival decision tells the driver).
+5. The marks are confirmed or voided together with the decision. Parties get `contest.resolved` (a late-arrival decision tells the driver). (`52-console-resolve-dispute`, `75-late-decision`)
 
 <!-- /hand:flows -->
 
@@ -54,13 +56,13 @@ Drafted Wed 23 Dec 2026 from main at c746a93.
 
 | Rule | Setting | Default |
 | --- | --- | --- |
-| Time a member has to contest | `contest.window` | 1440 min |
-| Target age before a contest is overdue | `moderation.contest_target_h` | 120 h, a fallback in SQL: no migration creates the setting |
+| Time a member has to contest | `contest.window` | 1440 min (`39-no-shows`) |
+| Target age before a contest is overdue | `moderation.contest_target_h` | 120 h, a fallback in SQL: no migration creates the setting (`51-console-disputes`) |
 
-- A staff member who is a party to the trip does not see the contest and cannot decide it.
-- No money moves: the driver amount field is refused until X6.
-- A completion through a decision can earn the Verified mark.
-- The legal hold on the conversation ends with the decision unless a report names it.
+- A staff member who is a party to the trip does not see the contest and cannot decide it. (`52-console-resolve-dispute`, `75-late-decision`)
+- No money moves: the driver amount field is refused until X6. (`52-console-resolve-dispute`)
+- A completion through a decision can earn the Verified mark. (`52-console-resolve-dispute`)
+- The legal hold on the conversation ends with the decision unless a report names it. (`52-dispute-hold`)
 
 <!-- /hand:rules -->
 
@@ -75,7 +77,7 @@ stateDiagram-v2
   open --> withdrawn
 ```
 
-The member side of `withdrawn` has a function (`withdraw_contest`) and no screen.
+The member who opened a contest can take it back from the wrap-up screen (`withdraw_contest`, `39-no-shows`, `WrapUpWithdraw.test.tsx`).
 
 <!-- /hand:states -->
 
@@ -93,15 +95,15 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `forbidden` | Not staff, or not the role needed |
-| `mfa_required` | No second factor on the session |
-| `reauth_required` | The single sign-on is too old |
-| `not_found` | Unknown contest, or the caller is a party to it (read) |
-| `self_action_forbidden` | Deciding a contest one is a party to |
-| `invalid_state` | Already decided or withdrawn |
-| `invalid_input` | Decision, booking state or marks that do not fit the subject |
-| `reason_required` | The reason is missing, or not 10 to 500 characters of clean text |
+| `forbidden` | Not staff, or not the role needed (`51-console-disputes`) |
+| `mfa_required` | No second factor on the session (`51-console-disputes`) |
+| `reauth_required` | The single sign-on is too old (`46-console-staff`) |
+| `not_found` | Unknown contest, or the caller is a party to it (read) (`51-console-disputes`) |
+| `self_action_forbidden` | Deciding a contest one is a party to (`52-console-resolve-dispute`) |
+| `invalid_state` | Already decided or withdrawn (`52-console-resolve-dispute`) |
+| `invalid_input` | Decision, booking state or marks that do not fit the subject (`52-console-resolve-dispute`) |
+| `reason_required` | The reason is missing, or not 10 to 500 characters of clean text (`52-console-resolve-dispute`) |
 
-No rate limit applies. Decisions are idempotent on a client request id.
+No rate limit applies. Decisions are idempotent on a client request id. (`52-console-resolve-dispute`)
 
 <!-- /hand:errors -->

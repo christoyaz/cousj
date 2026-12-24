@@ -303,6 +303,7 @@ const conversation = z.object({
       id: z.number().int().transform(String),
       sender: z.enum(['target', 'reporter', 'other', 'system']),
       body: z.string(),
+      quick_reply_code: z.string().nullable(),
       sent_at: at,
       removed: z.boolean(),
     }),
@@ -314,6 +315,8 @@ export interface ConversationMessage {
   id: string;
   sender: 'target' | 'reporter' | 'other' | 'system';
   body: string;
+  /** The code of a quick reply; null for typed text and system lines. */
+  quickReply: string | null;
   sentAt: string;
   removed: boolean;
 }
@@ -332,6 +335,7 @@ export function parseReportConversation(answer: unknown): ReportConversation | n
       id: m.id,
       sender: m.sender,
       body: m.body,
+      quickReply: m.quick_reply_code,
       sentAt: m.sent_at,
       removed: m.removed,
     })),

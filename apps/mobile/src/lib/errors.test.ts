@@ -23,6 +23,25 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
     expect(errorText({ code }, REF)).toEqual({ key, params: {} });
   });
 
+  it('says the pending-request cap in its own words, not "try again in a minute" (05 §4.4)', () => {
+    const params = { limit: 'request.max_pending_per_passenger', max: 5 };
+    expect(errorText({ code: 'rate_limited', params }, REF)).toEqual({
+      key: 'errors.rate_limited.pending_requests',
+      params: {},
+    });
+    expect(errorText({ code: 'rate_limited', params: { limit: 20 } }, REF).key).toBe(
+      'errors.rate_limited',
+    );
+  });
+
+  it('says a closed chat is read-only, not "refresh and try again" (05 §4.4)', () => {
+    expect(errorText({ code: 'invalid_state', params: { reason: 'read_only' } }, REF)).toEqual({
+      key: 'errors.invalid_state.read_only',
+      params: {},
+    });
+    expect(errorText({ code: 'invalid_state', params: {} }, REF).key).toBe('errors.invalid_state');
+  });
+
   // 03 §4.8 as built (B35 part 2c): send_message refuses a line of moderation.denylist with invalid_input,
   // rule community_rules, "visibly": M42 says why (B35 part 3c). Another rule of invalid_input keeps the code's.
   it('maps invalid_input with the rule community_rules to its own sentence', () => {
@@ -95,10 +114,17 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
         { code: 'horizon_exceeded', params: { rule: 'min_lead', minutes: 1, earliest: '07:52' } },
         REF,
       ).key,
+      errorText({ code: 'horizon_exceeded', params: { rule: 'past' } }, REF).key,
       errorText({ code: 'promise_impossible', params: { minutes: 1, earliest: '07:52' } }, REF).key,
       errorText({ code: 'edge_blocked', params: { supportId: '1234567890' } }, REF).key,
       errorText({ code: 'unknown', params: {} }, REF).key,
       errorText({ code: 'invalid_input', params: { rule: 'community_rules' } }, REF).key,
+      errorText({ code: 'invalid_state', params: { reason: 'read_only' } }, REF).key,
+      errorText(
+        { code: 'rate_limited', params: { limit: 'request.max_pending_per_passenger' } },
+        REF,
+      ).key,
+      errorText({ code: 'invalid_state', params: { rule: 'driver_not_started' } }, REF).key,
     ]);
     const keys = Object.keys(catalogue).filter((key) => key.startsWith('errors.'));
     expect(keys.length).toBeGreaterThan(0);
@@ -276,6 +302,11 @@ describe('the sentences of the design (05 §4.4, S0-73, S0-76; docs/design/copy/
       'errors.invalid_input.community_rules',
       "This message goes against the community rules, so it wasn't sent.",
     ],
+    [
+      'errors.rate_limited.pending_requests',
+      'You have too many open requests. Withdraw one first.',
+    ],
+    ['errors.invalid_state.read_only', 'This chat is read-only now.'],
   ])('%s reads as designed', (key, sentence) => {
     expect(catalogue[key]).toBe(sentence);
   });

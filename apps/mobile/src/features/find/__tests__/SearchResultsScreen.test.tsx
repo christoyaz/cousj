@@ -157,6 +157,10 @@ describe('SearchResultsScreen (M23)', () => {
     expect(
       await screen.findByLabelText('Loading drivers to CXA North Hill', {}, { timeout: 1000 }),
     ).toBeOnTheScreen();
+    // Shaped like the trip cards to come (07 §5.11).
+    expect(
+      screen.getAllByTestId('results.loading-driver', { includeHiddenElements: true }),
+    ).toHaveLength(1); // one: the loading sheet stays about the height the results open at
     expect(cardNames()).toEqual([]);
     expect(screen.queryByText(/No driver matches yet/)).toBeNull();
   });
@@ -332,5 +336,22 @@ describe('SearchResultsScreen, the three heights (05 §4.9, S0-66, S0-94; M23)',
     expect(
       (StyleSheet.flatten(strip.props.style as object) as { height: number }).height,
     ).toBeGreaterThan(0);
+  });
+});
+
+describe('estimated detours (04 §2.9)', () => {
+  const LINE = 'Detour estimated';
+
+  it('says so above the rows when the server could not refine', async () => {
+    await show({ state: { status: 'ready', results: [FIRST, SECOND], estimated: true } });
+    expect(screen.getByText(LINE)).toBeOnTheScreen();
+  });
+
+  it('says nothing of a refined list, nor with no result', async () => {
+    await show({ state: { status: 'ready', results: [FIRST] } });
+    expect(screen.queryByText(LINE)).not.toBeOnTheScreen();
+    await screen.unmount();
+    await show({ state: { status: 'ready', results: [], estimated: true } });
+    expect(screen.queryByText(LINE)).not.toBeOnTheScreen();
   });
 });
