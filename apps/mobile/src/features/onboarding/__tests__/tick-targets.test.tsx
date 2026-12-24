@@ -1,34 +1,33 @@
-// the two first-run tick rows are 36 dp with a 6 dp hitSlop above and below and no gap. The later
-// sibling wins the shared strip, so the first row's real target is 30 + 6 = 36 dp (07 §9.1 2.5.8: 48 dp).
+// Each first-run tick row keeps a 48 dp target: without a gap the later row takes the shared slop, leaving the
+// first 36 dp (07 §9.1 2.5.8: 48 dp).
 import { screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import { CharterScreen } from '../../../features/onboarding/screens/CharterScreen';
 import { DriverAttestationScreen } from '../../../features/onboarding/screens/DriverAttestationScreen';
 import { renderWithI18n } from '../../../test/render';
 
 type Node = ReturnType<typeof screen.getByRole>;
 
-function target(row: Node, next: Node) {
-  // Paper draws the row's size on the view inside the pressable.
+/** The height a finger can hit: the row, its slop above, and the part of the slop below the next row leaves. */
+function target() {
+  const [row, next] = screen.getAllByRole('checkbox', { checked: false });
+  if (row === undefined || next === undefined) throw new Error('two tick boxes');
   const inner = row.children[0] as Node;
-  const s = StyleSheet.flatten(inner.props.style);
-  const gap = Number(StyleSheet.flatten(row.parent!.props.style)?.gap ?? 0);
-  const height = Number(s.minHeight);
+  const style = StyleSheet.flatten(inner.props.style as ViewStyle);
+  const gap = Number(StyleSheet.flatten(row.parent?.props.style as ViewStyle)?.gap ?? 0);
   const slop = row.props.hitSlop as { top: number; bottom: number };
-  const nextTop = (next.props.hitSlop as { top: number }).top;
-  return height + slop.top + Math.min(slop.bottom, gap - nextTop);
+  const nextSlop = next.props.hitSlop as { top: number };
+  return Number(style.minHeight) + slop.top + Math.min(slop.bottom, gap - nextSlop.top);
 }
 
 it('tick boxes: the terms tick box keeps a 48 dp target (Before you start)', async () => {
   await renderWithI18n(
     <CharterScreen documents={[]} onContinue={() => undefined} onSignOut={() => undefined} />,
   );
-  const [first, second] = screen.getAllByRole('checkbox', { checked: false });
-  expect(target(first!, second!)).toBeGreaterThanOrEqual(48);
+  expect(target()).toBeGreaterThanOrEqual(48);
 });
 
 it('tick boxes: the licence tick box keeps a 48 dp target (Before you drive)', async () => {
   await renderWithI18n(<DriverAttestationScreen onConfirm={() => undefined} />);
-  const [first, second] = screen.getAllByRole('checkbox', { checked: false });
-  expect(target(first!, second!)).toBeGreaterThanOrEqual(48);
+  expect(target()).toBeGreaterThanOrEqual(48);
 });
