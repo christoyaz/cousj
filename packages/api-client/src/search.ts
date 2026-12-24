@@ -3,7 +3,7 @@
 // and settled as the first run's reads are (first-run-reads.ts). searchTrips calls the search-trips Edge Function
 // first (B30 part 2; 04 §2.5): the same rows, re-ranked by the server's refined detour, or exactly search_trips' rows
 // in its order when the refine could not run (`estimates_only`). Where the function cannot be used at all (not
-// deployed, a fault, a malformed answer) it reads the search_trips RPC as before, so a search never depends on it.
+// deployed, a fault, a malformed answer) it reads the search_trips RPC as before, so a search does not depend on it, except that its own 504 upstream_timeout is final (see viaFunction).
 // The server ranks the rows; the client never re-sorts them (05 M23), and refuses a row of another campus or
 // direction than the one asked for (T-CAMP-1), never showing it in its place.
 import {
@@ -60,6 +60,11 @@ export interface RecentCampusesClient {
   rpc(name: 'get_my_recent_campuses'): { abortSignal(signal: AbortSignal): Pending };
 }
 
+/** The part of a client getSearchTimeWindow uses. */
+export interface SearchTimeWindowClient {
+  rpc(name: 'get_search_time_window'): { abortSignal(signal: AbortSignal): Pending };
+}
+
 /**
  * How long the function may take before the search reads the RPC instead. The app's own limit for a whole search is
  * 10 s (find/search-queries.ts), so this leaves the RPC about 3 s; the function's own calls (search 2 s, refine 4.5 s
@@ -67,8 +72,11 @@ export interface RecentCampusesClient {
  */
 export const SEARCH_FUNCTION_TIMEOUT_MS = 7_000;
 
+/** The search's result. `estimated` when the rows are ranked by the server's estimated detours only (04 §2.9). */
+export type SearchTripsResult = RpcResult<readonly SearchTrip[]> & { estimated?: true };
+
 /** What the function gave: its answer or error, and whether searchTrips may still read the RPC instead. */
-type ViaFunction = { result: RpcResult<readonly SearchTrip[]>; final: boolean };
+type ViaFunction = { result: SearchTripsResult; final: boolean };
 
 async function textOf(response: Response): Promise<unknown> {
   try {
@@ -86,7 +94,7 @@ async function textOf(response: Response): Promise<unknown> {
 /**
  * The search-trips function's answer as a result: an answer only when it parses and every row is of the campus and
  * direction asked for. Anything else is an error that sends searchTrips to the RPC, except a refusal of ours
- * (a 4xx whose body is one of the design 03 §1.3 codes: the function passes search_trips' own through), which is
+ * (a 4xx, or the function's own 504 upstream_timeout, whose body is one of the design 03 §1.3 codes: the function passes search_trips' own through), which is
  * final: the RPC would only repeat it and count against the member's limit twice.
  */
 async function viaFunction(
@@ -95,8 +103,11 @@ async function viaFunction(
   caller: AbortSignal,
 ): Promise<ViaFunction> {
   const campusId = query.campusId.toLowerCase();
+  // Set by parse (a holder, so the check after settle is not narrowed to its first value).
+  const seen = { estimated: false };
   const parse = (data: unknown): readonly SearchTrip[] | null => {
     const answer = parseSearchAnswer(data);
+    seen.estimated = answer?.mode === 'estimates_only';
     return answer?.trips.every(
       (t) => t.campusId.toLowerCase() === campusId && t.direction === query.direction,
     )
@@ -142,13 +153,22 @@ async function viaFunction(
         parse,
       );
       // Ours only if the body itself is one of the design codes: a gateway's page or JSON (edge_blocked) is not.
+      // The function's own 504 upstream_timeout (its search_trips call ran out of 2 s, 03 §1.3) is ours too and
+      // final: the RPC would ask the same slow database again, which in a burst doubles the load that caused it
+      // (24 Dec 2026, 20 searches at once). The member sees the error and retries when they choose.
+      const code = parseRpcError(body).code;
       const ours =
-        response.status >= 400 && response.status < 500 && parseRpcError(body).code !== 'unknown';
+        (response.status >= 400 && response.status < 500 && code !== 'unknown') ||
+        (response.status === 504 && code === 'upstream_timeout');
       return { result, final: ours };
     }
     // functions-js hands a body that is not JSON over as text: at 2xx that is a filter's page (05 §4.4).
     const data = typeof sent.data === 'string' ? null : sent.data;
-    return { result: settle({ data, error: null, status: 200 }, own.signal, parse), final: false };
+    const result = settle({ data, error: null, status: 200 }, own.signal, parse);
+    return {
+      result: seen.estimated && result.error === null ? { ...result, estimated: true } : result,
+      final: false,
+    };
   } finally {
     clearTimeout(timer);
     caller.removeEventListener('abort', stop);
@@ -165,7 +185,7 @@ export async function searchTrips(
   client: SearchTripsClient,
   query: SearchTripsQuery,
   signal: AbortSignal,
-): Promise<RpcResult<readonly SearchTrip[]>> {
+): Promise<SearchTripsResult> {
   if (client.functions !== undefined) {
     const refined = await viaFunction(client.functions, query, signal);
     if (refined.result.error === null || refined.final || signal.aborted) return refined.result;
@@ -181,7 +201,7 @@ export async function searchTrips(
     })
     .abortSignal(signal);
   const campusId = query.campusId.toLowerCase();
-  return settle(answer, signal, (data) => {
+  const result = settle(answer, signal, (data) => {
     const trips = parseSearchTrips(data);
     return trips?.every(
       (t) => t.campusId.toLowerCase() === campusId && t.direction === query.direction,
@@ -189,6 +209,7 @@ export async function searchTrips(
       ? trips
       : null;
   });
+  return result.error === null ? { ...result, estimated: true } : result;
 }
 
 /** Up to three campuses the caller chose, newest first; none is []. */
@@ -200,5 +221,15 @@ export async function getMyRecentCampuses(
     await client.rpc('get_my_recent_campuses').abortSignal(signal),
     signal,
     parseRecentCampuses,
+  );
+}
+
+/** The minutes each side of the asked time that a search covers (04 §2.5): a whole number of at least 1. */
+export async function getSearchTimeWindow(
+  client: SearchTimeWindowClient,
+  signal: AbortSignal,
+): Promise<RpcResult<number>> {
+  return settle(await client.rpc('get_search_time_window').abortSignal(signal), signal, (data) =>
+    typeof data === 'number' && Number.isInteger(data) && data >= 1 ? data : null,
   );
 }

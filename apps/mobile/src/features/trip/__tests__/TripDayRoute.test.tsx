@@ -4,7 +4,9 @@ import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref 
 import { BackHandler, Dimensions } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { TripDayRoute } from '../screens/TripDayRoute';
+import * as ribbon from '../../../ui/RibbonFrame';
 
 type Answer = { data: unknown; error: unknown; status: number };
 type Call = { name: string; args: Record<string, unknown> };
@@ -591,6 +593,19 @@ describe('TripDayRoute: the sheet and the bar', () => {
     expect(mockBack).toHaveBeenCalled();
   });
 
+  it('opens the wrap-up on an interrupted trip on which a seat completed (TR-7)', async () => {
+    current = page({
+      status: 'cancelled',
+      seats: [{ ...seat(BOOKING, 1, '07:31', '07:51'), status: 'completed' }],
+    });
+    serve({
+      get_trip_wrap_up: () =>
+        ok({ trip_id: TRIP, trip_status: 'cancelled', arrived_at: null, bookings: [] }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('header', { name: 'Trip finished' })).toBeOnTheScreen();
+  });
+
   it.each(['arrived', 'completed', 'cancelled'])(
     'stops live sharing for the trip once it is over (%s)',
     async (status) => {
@@ -1160,22 +1175,20 @@ describe('TripDayRoute: the wrap-up sheet (M40, S0-116)', () => {
     expect(screen.queryByTestId('wrapup.error')).not.toBeOnTheScreen();
   });
 
-  it('stays closed after Done when a failed read of the trip and Try again bring the day back', async () => {
+  it('stays closed after Done, and the day stays, when a re-read of the trip fails (05 M36 S-OFF)', async () => {
     over();
     serve({ get_trip_wrap_up: () => ok(wrapUp()) });
     await renderWithI18n(<TripDayRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
-    let fail = true;
-    serve({
-      get_trip: () => (fail ? raised('internal', 500) : ok(current)),
-      get_trip_wrap_up: () => ok(wrapUp()),
-    });
+    const failed = jest.fn(() => raised('internal', 500));
+    serve({ get_trip: failed, get_trip_wrap_up: () => ok(wrapUp()) });
     await act(() => {
       mockTopicChanged?.();
     });
-    fail = false;
-    await fireEvent.press(await screen.findByRole('button', { name: /Try again/ }));
-    await screen.findByRole('button', { name: 'Close' });
+    await waitFor(() => expect(failed).toHaveBeenCalled());
+    // the loaded day is not replaced by the full-page error: Close is still there, and no Try again
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /Try again/ })).not.toBeOnTheScreen();
     expect(screen.queryByTestId('wrapup')).not.toBeOnTheScreen();
   });
 });
@@ -1362,6 +1375,22 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
     expect(screen.getByDisplayValue('I waited')).toBeOnTheScreen();
   });
 
+  it('bounds the contest sheet by the page under the ribbon (05 §4.7)', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    const height = async () => {
+      await open();
+      const style = screen.getByTestId('contest.sheet').props.style as { maxHeight: number };
+      await screen.unmount();
+      return style.maxHeight;
+    };
+    const without = await height();
+    const offset = jest.spyOn(ribbon, 'useTopOffset').mockReturnValue(72);
+    const under = await height();
+    offset.mockRestore();
+    expect(under).toBe(without - 72);
+  });
+
   it('leaves the contest for the result on the back button, and bounds its height', async () => {
     over();
     serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
@@ -1543,5 +1572,19 @@ describe('TripDayRoute: interrupting a running trip (03 TR-7; B38 leftovers)', (
     await waitFor(() => expect(calls('interrupt_trip')).toHaveLength(1));
     expect(calls('interrupt_trip')[0]?.args).toMatchObject({ p_trip_id: TRIP, p_reason: 'other' });
     await waitFor(() => expect(calls('get_trip').length).toBeGreaterThan(1));
+  });
+});
+
+describe('TripDayRoute: without network (05 §4.1 S-OFF, S0-70)', () => {
+  it("says offline on the driver's day, with the loaded trip kept", async () => {
+    current = page();
+    setConnection({ offline: true });
+    try {
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText(/You're offline/)).toBeOnTheScreen();
+      expect(screen.getByText('Jdeideh bridge')).toBeOnTheScreen();
+    } finally {
+      resetConnection();
+    }
   });
 });

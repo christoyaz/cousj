@@ -4,7 +4,7 @@
 // RPCs. Review R4-1: the provider makes that client in its effect, so its onAuthStateChange listener is in
 // place before the first session read answers, and a cold start's dropped session is auth.session_expired.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, waitFor } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { useEffect } from 'react';
 import About from '../app/(app)/settings/about';
@@ -48,6 +48,8 @@ jest.mock('../lib/supabase', () => {
     },
   };
 });
+const mockRemoveExport = jest.fn();
+jest.mock('../lib/export-file', () => ({ removeExportCopy: () => mockRemoveExport() as unknown }));
 const { mockClient } = jest.requireMock<{ mockClient: MockClientState }>('../lib/supabase');
 
 const Blank = () => null;
@@ -99,6 +101,13 @@ async function booted(fake: FakeBootClient) {
 }
 
 describe('the root layout hooks up the boot gate (05 §3.1)', () => {
+  it('removes a data export left in the cache by the last run (05 M60)', async () => {
+    mockRemoveExport.mockClear();
+    mockClient.fake = fakeBootClient(present, online());
+    await renderRouter(routes, { initialUrl: '/' });
+    await waitFor(() => expect(mockRemoveExport).toHaveBeenCalledTimes(1));
+  });
+
   it.each<[string, Parameters<typeof fakeBootClient>, string]>([
     [
       'updateRequired (maintenance) → M10',
@@ -121,6 +130,13 @@ describe('the root layout hooks up the boot gate (05 §3.1)', () => {
   ])('%s, from Home', async (_name, args, to) => {
     const rendered = await open(fakeBootClient(...args), '/');
     await waitFor(() => expect(rendered.getPathname()).toBe(to));
+  });
+
+  it('draws the environment ribbon over every screen of a non-production build (05 §4.7)', async () => {
+    const fake = fakeBootClient(present, online());
+    await open(fake, '/settings/about');
+    await booted(fake);
+    expect(screen.getByTestId('envRibbon')).toBeOnTheScreen();
   });
 
   it('active stays on Home, the first tab (B25; was the About stub until the tabs existed)', async () => {

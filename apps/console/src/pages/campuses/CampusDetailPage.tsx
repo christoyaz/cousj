@@ -17,13 +17,17 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
-import { unwrap } from '../../api/read-failure';
+import { ReadFailure, unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
+import { DialogRefusal, isSignInRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { CampusForm } from './CampusForm';
+import { CampusTabs } from './CampusTabs';
+import { GatesPanel } from './GatesPanel';
 import { campusChanges, checkDraft, draftOf, emptyDraft, movedMetres } from './draft';
+import { unanswered } from './lost';
 
 const CALL_LIMIT_MS = 20_000;
 const MOVE_LIMIT_M = 500;
@@ -74,7 +78,7 @@ export function CampusDetailPage() {
         </p>
       );
   } else {
-    body = (
+    const editor = (
       <CampusEditor
         key={id}
         campus={campus}
@@ -82,6 +86,12 @@ export function CampusDetailPage() {
         onNotice={(kind, about = id) => setSaid(kind === null ? null : { id: about, kind })}
       />
     );
+    body =
+      campus === null ? (
+        editor
+      ) : (
+        <CampusTabs key={id} details={editor} gates={<GatesPanel campusId={campus.id} />} />
+      );
   }
   return (
     <div className="grid gap-6">
@@ -127,6 +137,17 @@ function CampusEditor({
   const [reference, setReference] = useState(() => crypto.randomUUID().slice(0, 8));
   const inFlight = useRef(false);
   const ids = useId();
+  // A new campus sent with no answer: its code, and the campuses there were before it.
+  const unsettled = useRef<{ code: unknown; known: Set<string> } | null>(null);
+  const readCampuses = async () =>
+    unwrap(await adminListCampuses(client, AbortSignal.timeout(CALL_LIMIT_MS)));
+  const twinIn = (rows: CampusRow[]) =>
+    rows.find(
+      (row) => !unsettled.current?.known.has(row.id) && row.code === unsettled.current?.code,
+    );
+  // The code too: campusChanges leaves it out for a stored campus, where it cannot change.
+  const holdsTheForm = (row: CampusRow) =>
+    row.code === draft.code.trim() && Object.keys(campusChanges(row, draft)).length === 0;
 
   const startFrom = (row: CampusRow) => {
     setBase(row);
@@ -137,6 +158,21 @@ function CampusEditor({
     onMutate: ({ result }: { fields: CampusFields; result: ReasonResult }) =>
       setReference(result.clientRequestId.slice(0, 8)),
     mutationFn: async ({ fields, result }: { fields: CampusFields; result: ReasonResult }) => {
+      let known = new Set<string>();
+      if (base === null) {
+        if (unsettled.current !== null) {
+          const twin = twinIn(await readCampuses());
+          if (twin !== undefined) {
+            unsettled.current = null;
+            if (holdsTheForm(twin)) return twin;
+            throw new SaveFailed('maybe_saved', {});
+          }
+        }
+        const rows =
+          queryClient.getQueryData<CampusRow[]>(['campuses']) ??
+          (await readCampuses().catch(() => []));
+        known = new Set(rows.map((row) => row.id));
+      }
       const answer = await adminUpsertCampus(
         client,
         {
@@ -146,7 +182,12 @@ function CampusEditor({
         },
         AbortSignal.timeout(CALL_LIMIT_MS),
       );
-      if (answer.error !== null) throw new SaveFailed(answer.error.code, answer.error.params);
+      if (answer.error !== null) {
+        if (base === null && unanswered(answer.error.code)) {
+          unsettled.current = { code: fields.code, known };
+        }
+        throw new SaveFailed(answer.error.code, answer.error.params);
+      }
       return answer.data;
     },
     onSuccess: async (saved: CampusRecord) => {
@@ -167,6 +208,23 @@ function CampusEditor({
       else startFrom(row);
     },
     onError: async (error) => {
+      // Refused for the sign-in: nothing was written, and a read refused the same way would leave the dialog.
+      // The message is the code, whether the write was refused or the read a retry makes first.
+      if (isSignInRefusal(error.message)) return;
+      if (base === null && unsettled.current !== null) {
+        try {
+          await queryClient.refetchQueries({ queryKey: ['campuses'] }, { throwOnError: true });
+        } catch {
+          return; // the next try reads before it sends
+        }
+        const made = twinIn(queryClient.getQueryData<CampusRow[]>(['campuses']) ?? []);
+        if (made === undefined || !holdsTheForm(made)) return;
+        unsettled.current = null;
+        setAction(null);
+        onNotice('saved', made.id);
+        await navigate(`/campuses/${made.id}`);
+        return;
+      }
       if (!(error instanceof SaveFailed) || error.code !== 'version_conflict') return;
       setAction(null);
       onNotice('conflict');
@@ -225,7 +283,11 @@ function CampusEditor({
     const count = (key: string) =>
       typeof failed?.params[key] === 'number' ? failed.params[key] : 0;
     refusal =
-      failed?.code === 'campus_in_use' ? (
+      failed?.code === 'maybe_saved' ? (
+        <p role="alert" className="text-destructive">
+          {t('console.campuses.maybeSaved')}
+        </p>
+      ) : failed?.code === 'campus_in_use' ? (
         <p role="alert" className="text-destructive">
           {t('console.campuses.inUse', {
             trips: count('trips'),
@@ -234,7 +296,10 @@ function CampusEditor({
           })}
         </p>
       ) : (
-        <ErrorMessage code={failed?.code ?? 'unknown'} reference={reference} />
+        <DialogRefusal
+          code={failed?.code ?? (save.error instanceof ReadFailure ? save.error.code : 'unknown')}
+          reference={reference}
+        />
       );
   }
 

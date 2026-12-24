@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(148);
+select plan(152);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -353,11 +353,15 @@ select is((select pg_temp.ids(pg_temp.s(pg_temp.q('CST', 1, '08:00', st_y(c4.cen
 select is(pg_temp.ids(pg_temp.s(pg_temp.q('CST', 1, '08:00', 33.9817, 35.6267))) @> array['a2800000-0000-4000-8000-000000000001'],
   true, 'a pin on the visible line, at the start, finds it');
 select pg_temp.set('match.corridor_radius_m', '3000');
--- A removed pickup has no circle any more, so its trip stays out of search (fail closed; nothing removes a stop yet).
+-- A removed pickup leaves the route 'stale' (as private.release_booking does): the trip stays in search, and its line
+-- is the straight one between the two ends, not the stored one through the removed rider's stop (88-*).
 update public.trip_stops set status = 'removed' where trip_id = 'a2800000-0000-4000-8000-000000000001' and kind = 'pickup';
-select is((select jsonb_typeof(x) || ' ' || (pg_temp.ids(x) @> array['a2800000-0000-4000-8000-000000000001'])::text
-    from (select pg_temp.s(pg_temp.q('CST', 1, '08:00')) as x) as y), 'array false',
-  'a trip with a removed pickup or drop-off is not in search');
+update public.trips set route_status = 'stale' where id = 'a2800000-0000-4000-8000-000000000001';
+select cmp_ok((select st_distance(pg_temp.parts(r.x), c4.centre) from c4,
+    jsonb_array_elements(pg_temp.s(pg_temp.q('CST', 1, '08:00'))) as r (x)
+    where r.x ->> 'trip_id' = 'a2800000-0000-4000-8000-000000000001'), '>', 500::float8,
+  'a trip with a removed pickup stays in search, its line nowhere near the removed stop');
+update public.trips set route_status = 'ready' where id = 'a2800000-0000-4000-8000-000000000001';
 update public.trips as t set route_version = 1, route_line = st_makeline(st_setsrid(st_makepoint(35.6267, 33.9817), 4326),
     c.location::geometry)::geography
 from public.campuses as c where c.code = 'CST' and t.id = 'a2800000-0000-4000-8000-000000000001';
@@ -441,6 +445,13 @@ select is(pg_temp.has(44, pg_temp.q('CST', 4, '17:00', p_direction => 'from_camp
 select is((select string_agg(r.x ->> 'time_delta_s', ',' order by r.x ->> 'trip_id') from jsonb_array_elements(
     pg_temp.s(pg_temp.q('CST', 3, '08:00'))) as r (x) where r.x ->> 'trip_id' in (pg_temp.tid(31), pg_temp.tid(33))),
   '1800,-1800', 'time_delta_s is the promise minus the arrive-by, signed');
+-- 04 §2.5: get_search_time_window names this same window, so the two cannot drift apart unseen.
+select pg_temp.set('match.time_window_min', '45');
+select is(pg_temp.has(32, pg_temp.q('CST', 3, '08:00')), true, 'at 45 minutes the promise 1,801 s after fits');
+select is(pg_temp.s('select to_jsonb(public.get_search_time_window())'), '45'::jsonb,
+  'and get_search_time_window answers that 45');
+select is(pg_temp.has(34, pg_temp.q('CST', 3, '08:00')), true, 'as does the one 1,801 s before');
+select pg_temp.set('match.time_window_min', '30');
 select is(pg_temp.has(35, pg_temp.q('CST', 3, '08:00')), false,
   'a trip from the campus has no promise, so an arrive-by never fits it (E3)');
 select is(pg_temp.has(45, pg_temp.q('CST', 4, '17:00', p_direction => 'from_campus')), false,
@@ -655,7 +666,7 @@ select is(pg_temp.out(pg_temp.call('U-UNR', pg_temp.q('CST', 1, '08:00'), true))
   'the third in the Beirut day is rate_limited by the daily limit');
 
 -- Lane round 2 (doc item 19 (f)): a trip home is cut the same around a rider's drop-off, and every rider stop
--- with no circle (a removed drop-off, a stop with no point) keeps its trip out (fail closed). Trip 46, from CST on
+-- with no point (no circle can be cut) keeps its trip out (fail closed); a removed drop-off leaves the route stale. Trip 46, from CST on
 -- day 6 at 17:00, its line through U-REQ's drop-off at version 2 (the booking cancelled so no window clashes).
 select pg_temp.mk(46, 'U-UNR', 'CST', 'from_campus', pg_temp.at(6, '17:00'), null, (select st_makeline(array[
     c.location::geometry, 'SRID=4326;POINT(35.6012 33.9540)'::geometry, st_setsrid(st_makepoint(35.6267, 33.9817), 4326)])::geography
@@ -688,7 +699,13 @@ update public.trip_stops set point = null where trip_id = pg_temp.tid(46)::uuid 
 select is(pg_temp.r46(), null, 'a drop-off with no point has no circle: its trip stays out of search');
 update public.trip_stops set point = 'SRID=4326;POINT(35.6012 33.9540)', status = 'removed'
 where trip_id = pg_temp.tid(46)::uuid and kind = 'dropoff';
-select is(pg_temp.r46(), null, 'a removed drop-off: its trip stays out of search');
+update public.trips set route_status = 'stale' where id = pg_temp.tid(46)::uuid;
+select cmp_ok((select st_distance(pg_temp.parts(pg_temp.r46()), c46.centre) from c46), '>',
+  (select c46.radius_m + 15::float8 from c46),
+  'a removed drop-off: its trip is in search, its line away from the removed stop');
+select cmp_ok((select st_distance(st_startpoint(st_linefromencodedpolyline(pg_temp.r46() #>> '{route_parts,0}', 5))::geography,
+    c.location) from public.campuses as c where c.code = 'CST'), '<', 50::float8,
+  'a stale trip home: its straight line starts at the campus');
 
 select * from finish();
 rollback;

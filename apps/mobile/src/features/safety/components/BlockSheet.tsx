@@ -12,6 +12,9 @@ import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, StatusStrip } from '../../../ui';
 import type { BlockEffect, BlockEffectsStatus, BlockStatus } from '../types';
+import { SheetTitle } from '../../../ui/SheetTitle';
+import { useConnection } from '../../../lib/connection';
+import { OfflineReason } from '../../connection';
 
 export interface BlockSheetProps {
   /** The member's full name. */
@@ -39,6 +42,7 @@ export function BlockSheet({
 }: BlockSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { offline } = useConnection();
   const blocking = status === 'blocking';
   const title = t('block.title', { name: personName });
   return (
@@ -51,15 +55,7 @@ export function BlockSheet({
         gap: theme.space['3'],
       }}
     >
-      <View accessible accessibilityRole="header" accessibilityLabel={title}>
-        <AppText
-          role="screenTitle"
-          accessibilityRole="none"
-          style={{ color: theme.colors.onSurface }}
-        >
-          {title}
-        </AppText>
-      </View>
+      <SheetTitle title={title} />
       <AppText role="body" style={{ color: theme.colors.onSurface }}>
         {t('block.body')}
       </AppText>
@@ -114,10 +110,11 @@ export function BlockSheet({
           variant="destructive"
           label={t('block.confirm')}
           loading={blocking}
-          disabled={effectsStatus !== 'ready'}
+          disabled={effectsStatus !== 'ready' || offline}
           onPress={onConfirm}
           testID="block-sheet-confirm"
         />
+        <OfflineReason />
         <AppButton
           size="lg"
           variant="tertiary"

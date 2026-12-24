@@ -69,6 +69,7 @@ const KEYS = {
   too_early: tk('errors.too_early'),
   too_late: tk('errors.too_late'),
   trip_full: tk('errors.trip_full'),
+  upstream_timeout: tk('errors.upstream_timeout'),
   version_conflict: tk('errors.version_conflict'),
   not_eligible: tk('errors.not_eligible'),
   'auth.cancelled': tk('errors.auth.cancelled'),
@@ -84,19 +85,24 @@ const KEYS = {
  * that words it (05 §4.4); until then every case of a code reads as the code's sentence. The cases today: the
  * app's own, a blocked answer that gave no support ID, and M16's `horizon_exceeded` with `rule = 'min_lead'`
  * (S0-101), and send_message's refusal of a line against the community rules, `rule = 'community_rules'`
- * (03 §4.8 as built, B35 part 2c; worded by M42, part 3c).
+ * (03 §4.8 as built, B35 part 2c; worded by M42, part 3c), and confirm_arrival's refusal on a trip the driver
+ * never started, `rule = 'driver_not_started'` (03 §4.7).
  */
 const EDGE_BLOCKED_NO_ID = tk('errors.edge_blocked.no_id');
 const HORIZON_MIN_LEAD = tk('errors.horizon_exceeded.min_lead');
+const HORIZON_PAST = tk('errors.horizon_exceeded.past');
 const PROMISE_DRIVE = tk('errors.promise_impossible.drive');
 const COMMUNITY_RULES = tk('errors.invalid_input.community_rules');
+const DRIVER_NOT_STARTED = tk('errors.invalid_state.driver_not_started');
 
 export type ErrorKey =
   | typeof UNKNOWN
   | typeof EDGE_BLOCKED_NO_ID
   | typeof HORIZON_MIN_LEAD
+  | typeof HORIZON_PAST
   | typeof PROMISE_DRIVE
   | typeof COMMUNITY_RULES
+  | typeof DRIVER_NOT_STARTED
   | (typeof KEYS)[keyof typeof KEYS];
 
 export interface ErrorText {
@@ -124,8 +130,10 @@ export const ERROR_PARAMS: Record<ErrorKey, readonly string[]> = {
   [KEYS.edge_blocked]: ['supportId'],
   [EDGE_BLOCKED_NO_ID]: NONE,
   [COMMUNITY_RULES]: NONE,
+  [DRIVER_NOT_STARTED]: NONE,
   [PROMISE_DRIVE]: ['minutes', 'earliest'],
   [HORIZON_MIN_LEAD]: ['minutes', 'earliest'],
+  [HORIZON_PAST]: NONE,
   [UNKNOWN]: ['ref'],
 };
 
@@ -175,8 +183,15 @@ export function errorText(error: AppError, ref: string): ErrorText {
     const given = minutesAndEarliest(params);
     if (given !== undefined) return { key: HORIZON_MIN_LEAD, params: given };
   }
+  // search_trips and offers refuse a time already passed with the same code as one too far ahead (03 §4.4).
+  if (error.code === 'horizon_exceeded' && params['rule'] === 'past') {
+    return { key: HORIZON_PAST, params: {} };
+  }
   if (error.code === 'invalid_input' && params['rule'] === 'community_rules') {
     return { key: COMMUNITY_RULES, params: {} };
+  }
+  if (error.code === 'invalid_state' && params['rule'] === 'driver_not_started') {
+    return { key: DRIVER_NOT_STARTED, params: {} };
   }
   if (error.code === 'promise_impossible') {
     const given = minutesAndEarliest(params);

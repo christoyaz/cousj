@@ -62,6 +62,18 @@ describe('wrapUpView title', () => {
   });
 });
 
+describe('wrapUpView title of an interrupted trip (TR-7)', () => {
+  it('claims no arrival at the campus', () => {
+    const view = wrapUpView(wrapUp([seat()], { tripStatus: 'cancelled', arrivedAt: null }), {
+      viewer: 'driver',
+      campus: 'CST',
+      direction: 'to_campus',
+      now: NOW,
+    });
+    expect(view.title).toEqual({ key: 'wrapup.title.from.noTime', params: {} });
+  });
+});
+
 describe('wrapUpView seat lines', () => {
   it('a dropped-off seat that was not measured says only that', () => {
     expect(lineOf(wrapUp([seat()]), 'driver')).toEqual({ key: 'wrapup.seat.dropped', tone: 'ok' });
@@ -511,5 +523,73 @@ describe('wrapUpView withdraw offer (M41: the opener takes the contest back)', (
     for (const viewer of ['driver', 'passenger'] as const) {
       expect(view(viewer, rows, wrapUp([reviewed])).seats[0]?.line.key).toBe('wrapup.seat.review');
     }
+  });
+});
+
+describe('wrapUpView while the trip is still under way (05 M39, M40)', () => {
+  const underWay = (bookings: WrapUpBooking[], viewer: 'driver' | 'passenger') =>
+    wrapUpView(wrapUp(bookings, { tripStatus: 'in_progress', arrivedAt: null }), {
+      viewer,
+      campus: 'CST',
+      direction: 'to_campus',
+      now: NOW,
+    });
+  const mark = (by: 'driver' | 'passenger', status: 'pending' | 'disputed' = 'pending') => ({
+    by,
+    at: '2026-12-18T07:52:00+02:00',
+    contestUntil: '2026-12-19T07:52:00+02:00',
+    status,
+  });
+
+  it('tells a passenger marked absent so, whether or not the mark was contested', () => {
+    const pending = seat({ status: 'no_show', arrival: null, noShow: mark('passenger') });
+    expect(underWay([pending], 'passenger').title.key).toBe('wrapup.title.absent');
+    const contested = seat({
+      status: 'disputed',
+      arrival: null,
+      noShow: mark('passenger', 'disputed'),
+    });
+    expect(underWay([contested], 'passenger').title.key).toBe('wrapup.title.absent');
+  });
+
+  it("tells a driver the passenger's report, and does not say it of a mark the driver gave", () => {
+    const reported = seat({ status: 'driver_no_show', arrival: null, noShow: mark('driver') });
+    expect(underWay([reported], 'driver').title.key).toBe('wrapup.title.driverMark');
+    const gave = seat({ status: 'disputed', arrival: null, noShow: mark('passenger', 'disputed') });
+    expect(underWay([gave], 'driver').title.key).toBe('wrapup.title.underWay');
+  });
+
+  it('does not call a passenger absent who reported the driver and was contested', () => {
+    const seatOf = seat({ status: 'disputed', arrival: null, noShow: mark('driver', 'disputed') });
+    expect(underWay([seatOf], 'passenger').title.key).toBe('wrapup.title.underWay');
+  });
+
+  it('gives a passenger dropped off the usual title, without a time', () => {
+    expect(underWay([seat()], 'passenger').title).toEqual({
+      key: 'wrapup.title.noTime',
+      params: { campus: 'CST' },
+    });
+  });
+
+  it('lists only the seats that have an outcome for the driver, not the riders still ahead', () => {
+    const ahead = seat({
+      bookingId: 'a0000000-0000-4000-8000-000000000001',
+      status: 'confirmed',
+      arrival: null,
+    });
+    const aboard = seat({
+      bookingId: 'a0000000-0000-4000-8000-000000000002',
+      status: 'boarded',
+      arrival: null,
+    });
+    const reported = seat({
+      bookingId: 'a0000000-0000-4000-8000-000000000003',
+      status: 'driver_no_show',
+      arrival: null,
+      noShow: mark('driver'),
+    });
+    expect(underWay([ahead, aboard, reported], 'driver').seats.map((s) => s.bookingId)).toEqual([
+      'a0000000-0000-4000-8000-000000000003',
+    ]);
   });
 });
