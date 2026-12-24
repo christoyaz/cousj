@@ -12,19 +12,28 @@ const TRIP = '7a000000-0000-4000-8000-000000000001';
 const PIN = '9e000000-0000-4000-8000-000000000002';
 const ME = '5b000000-0000-4000-8000-000000000001';
 
-/** Every leg 800 s and 8 km, whatever its ends: the pin at the only position gives 1,600 s against 1,500 s. */
-const legOsrm: Osrm = {
+/**
+ * The stops as they are (the origin straight to the campus) drive 15 km in `currentS`; every other leg takes 800 s and
+ * 8 km, so the pin at the only position gives 1,600 s against 1,500 s.
+ */
+const road = (currentS: number): Osrm => ({
   nearest: () => Promise.resolve(10),
   route: (points) => {
-    const legs = points.slice(1).map(() => ({ distanceM: 8_000, durationS: 800 }));
+    const current = points.length === 2 && points[0]![0] === 35.6;
+    const legs = points
+      .slice(1)
+      .map(() =>
+        current ? { distanceM: 15_000, durationS: currentS } : { distanceM: 8_000, durationS: 800 },
+      );
     return Promise.resolve({
-      distanceM: 8_000 * legs.length,
-      durationS: 800 * legs.length,
+      distanceM: legs.reduce((a, l) => a + l.distanceM, 0),
+      durationS: legs.reduce((a, l) => a + l.durationS, 0),
       legs,
       line: points,
     });
   },
-};
+});
+const legOsrm = road(1_500);
 
 function context(over: Partial<InviteContext> = {}): InviteContext {
   return {
@@ -131,10 +140,10 @@ Deno.test('the pickup centre rounds half up to the minute', async () => {
 });
 
 Deno.test('a detour is rounded up to its bucket, a zero detour stays zero', async () => {
-  const exact = await inviteQuote(context({ route_duration_s: 1_600 }), legOsrm, ME);
+  const exact = await inviteQuote(context({ route_duration_s: 1_600 }), road(1_600), ME);
   assert.equal(exact.stored.detour_s, 0);
   assert.equal(exact.view.detour_s, 0);
-  const over = await inviteQuote(context({ route_duration_s: 1_459 }), legOsrm, ME);
+  const over = await inviteQuote(context({ route_duration_s: 1_459 }), road(1_459), ME);
   assert.equal(over.stored.detour_s, 141);
   assert.equal(over.view.detour_s, 240);
 });

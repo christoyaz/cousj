@@ -1,6 +1,7 @@
 // The Members pages in a real browser (design 06 §9.5, §13.3): find a member by name or by e-mail, open them, and
 // read the blocks; a moderator sees no e-mail. The staff API is a stand-in (fake-people-api.ts).
 import { en, expect, expectAccessible, test } from './fixtures';
+import { openSignedIn } from './rpc-stub';
 import { fakePeopleApi, MAYA, MAYA_EMAIL, MAYA_REPORT, PAST_REASON } from './fake-people-api';
 
 const title = (key: string) => en(`console.users.${key}`);
@@ -9,7 +10,7 @@ test('a moderator finds a member by name and reads their page, without the e-mai
   page,
 }) => {
   const api = await fakePeopleApi(page, ['moderator']);
-  await page.goto('/users');
+  await openSignedIn(page, '/users');
   await expect(page.getByRole('heading', { level: 1, name: title('title') })).toBeVisible();
   const search = page.getByRole('form', { name: title('search.title') });
   const query = search.getByRole('textbox', { name: title('search.query') });
@@ -55,7 +56,7 @@ test('a moderator finds a member by name and reads their page, without the e-mai
 
 test('an admin finds a member by e-mail address and sees it on their page', async ({ page }) => {
   const api = await fakePeopleApi(page, ['admin']);
-  await page.goto('/users');
+  await openSignedIn(page, '/users');
   const search = page.getByRole('form', { name: title('search.title') });
   await search
     .getByRole('combobox', { name: title('search.mode') })
@@ -75,7 +76,7 @@ test('an admin finds a member by e-mail address and sees it on their page', asyn
 
 test('an id no member has says so', async ({ page }) => {
   await fakePeopleApi(page, ['moderator']);
-  await page.goto('/users/00000000-0000-4000-8000-000000000000');
+  await openSignedIn(page, '/users/00000000-0000-4000-8000-000000000000');
   await expect(page.getByRole('alert')).toHaveText(title('detail.notFound'));
   await expectAccessible(page);
 });

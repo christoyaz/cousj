@@ -1,0 +1,8 @@
+{
+  "name": "cousj-eas-cli",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "eas-cli": "28.2.0"
+  }
+}
