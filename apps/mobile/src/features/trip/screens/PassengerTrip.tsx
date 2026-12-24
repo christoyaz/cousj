@@ -419,7 +419,7 @@ export function PassengerTrip({
   const weeklySeat = useWeeklySeat(bookingId ?? '', cancelling && bookingId !== null);
   /** "Stop my weekly seat" is chosen; each opening starts on this day alone. */
   const [stopWeekly, setStopWeekly] = useState(false);
-  const weekly = weeklySeat !== null && stopWeekly;
+  const weekly = weeklySeat.query.status === 'ready' && stopWeekly;
   // M32: the driver's change the passenger has not reviewed, on a confirmed seat only (get_trip's `changed`).
   const booked = page?.relation === 'passenger' ? page : null;
   const changed = booked !== null && booked.myBooking.changed && shown?.seat === 'confirmed';
@@ -730,8 +730,11 @@ export function PassengerTrip({
           error={cancelError === null ? undefined : t(cancelError.key, cancelError.params)}
           onConfirm={onConfirmCancel}
           onKeep={() => setCancelling(false)}
+          onRetry={cancelTerms.refetch}
+          weeklyRead={weeklySeat.query}
+          onRetryWeekly={weeklySeat.refetch}
           weekly={
-            weeklySeat === null
+            weeklySeat.query.status !== 'ready'
               ? undefined
               : {
                   date: formatDate(shown.trip.departureAt),
@@ -739,7 +742,6 @@ export function PassengerTrip({
                   onStop: setStopWeekly,
                 }
           }
-          onRetry={cancelTerms.refetch}
         />
       )}
       {snackbarAt(Math.max(sheetHeight, bottom))}
