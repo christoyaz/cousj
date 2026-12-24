@@ -36,6 +36,8 @@ export function useRowEffects(
 ): ToAnswerItem[] {
   const [quotes, setQuotes] = useState<ReadonlyMap<string, InsertQuote>>(new Map());
   const held = useRef(quotes);
+  // Asked and not answered with a quote: these wait behind the rows not yet tried.
+  const failed = useRef(new Set<string>());
   useEffect(() => {
     held.current = quotes;
   }, [quotes]);
@@ -43,6 +45,9 @@ export function useRowEffects(
     const wanted = items
       .filter((item): item is RequestItem => item.kind === 'request')
       .filter((item) => item.trip.direction === 'to_campus' && !held.current.has(quoteKey(item)))
+      .sort(
+        (a, b) => Number(failed.current.has(quoteKey(a))) - Number(failed.current.has(quoteKey(b))),
+      )
       .slice(0, QUOTES_PER_READ);
     if (wanted.length === 0) return undefined;
     let live = true;
@@ -51,11 +56,13 @@ export function useRowEffects(
       for (const item of wanted) {
         if (!live) return;
         controller = new AbortController();
+        let answered = false;
         const timer = setTimeout(() => controller.abort(), INSERT_QUOTE_LIMIT_MS);
         try {
           const result = await quoter(item.id, controller.signal);
           if (!live) return;
           if (result.error === null) {
+            answered = true;
             setQuotes((all) => new Map(all).set(quoteKey(item), result.data));
           } else if (result.error.code === 'rate_limited') {
             return;
@@ -64,6 +71,8 @@ export function useRowEffects(
           // The card stays without its effect line.
         } finally {
           clearTimeout(timer);
+          // A run cut short by a new read says nothing about the row.
+          if (live && !answered) failed.current.add(quoteKey(item));
         }
       }
     })();
