@@ -40,7 +40,7 @@ const DOCKER = [
 
 const now = Math.floor(Date.now() / 1000);
 const access = (uri: string, ts = now - 60, extra = ''): string =>
-  `{"level":"info","ts":${ts}.5,"request":{"uri":"${uri}"},"duration":34.123456${extra},"status":200}`;
+  `{"level":"info","ts":${String(ts)}.5,"request":{"uri":"${uri}"},"duration":34.123456${extra},"status":200}`;
 
 interface Options {
   env?: Record<string, string>;
