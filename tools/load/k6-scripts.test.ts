@@ -433,6 +433,21 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
     ]);
   });
 
+  it('is as long as STAGING_MINUTES says, 1 to 5 whole minutes and never longer', async () => {
+    tokenFile = twenty;
+    const lengthOf = async (minutes: string): Promise<unknown> => {
+      const mod = await load('signed-in', { ...env, STAGING_MINUTES: minutes });
+      return (mod['options'] as { scenarios: { signed_in: { duration: string } } }).scenarios
+        .signed_in.duration;
+    };
+    expect(await lengthOf('2')).toBe('2m');
+    expect(await lengthOf('5')).toBe('5m');
+    for (const bad of ['0', '6', '1.5', 'x', '-1'])
+      await expect(load('signed-in', { ...env, STAGING_MINUTES: bad })).rejects.toThrow(
+        /STAGING_MINUTES/,
+      );
+  });
+
   it('reads only: search, My trips, trip detail in turn, each member on its own token, 25 searches in the run', async () => {
     tokenFile = twenty;
     const mod = await load('signed-in', env);

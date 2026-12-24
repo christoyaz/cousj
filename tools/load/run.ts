@@ -57,6 +57,8 @@ export interface Options {
   live: string | null;
   /** The live scenario's driver positions a second, as typed; null for the default of its profile. */
   rate: string | null;
+  /** The staging profile's length in whole minutes, as typed (1 to 5); absent for its 5. */
+  minutes?: string | null;
 }
 
 export function parseArgs(argv: readonly string[]): Options {
@@ -69,6 +71,7 @@ export function parseArgs(argv: readonly string[]): Options {
   let connections: string | null = null;
   let live: string | null = null;
   let rate: string | null = null;
+  let minutes: string | null = null;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--target') {
@@ -99,13 +102,16 @@ export function parseArgs(argv: readonly string[]): Options {
     } else if (arg === '--rate') {
       rate = argv[(i += 1)] ?? null;
       if (rate === null) throw new Error('--rate needs a value');
+    } else if (arg === '--minutes') {
+      minutes = argv[(i += 1)] ?? null;
+      if (minutes === null) throw new Error('--minutes needs a value');
     } else if (arg === '--staging') staging = true;
     else if (arg === '--full') full = true;
     else throw new Error(`unknown argument ${String(arg)}`);
   }
   if (target === undefined)
     throw new Error('--target is required (the local stack or our staging host)');
-  return { target, profile, staging, full, scenario, tokens, connections, live, rate };
+  return { target, profile, staging, full, scenario, tokens, connections, live, rate, minutes };
 }
 
 export interface Plan {
@@ -121,6 +127,8 @@ export interface Plan {
   live: string | null;
   /** The live scenario's driver positions a second; null for the other scenarios. */
   rate: number | null;
+  /** The staging profile's length in whole minutes (1 to 5); absent or null for the script's 5. */
+  minutes?: number | null;
 }
 
 /** Tomorrow in Beirut as `YYYY-MM-DD`: the search reads a day in the publish horizon (03 §4.4). */
@@ -233,6 +241,13 @@ export function plan(
   } else if (options.rate !== null) {
     throw new Error('--rate belongs to the live scenario');
   }
+  let minutes: number | null = null;
+  if (options.minutes !== undefined && options.minutes !== null) {
+    if (options.profile !== 'staging') throw new Error('--minutes belongs to the staging profile');
+    if (!/^[1-5]$/.test(options.minutes))
+      throw new Error('--minutes is a whole number from 1 to 5');
+    minutes = Number(options.minutes);
+  }
   return {
     origin: checked.origin,
     profile: options.profile,
@@ -242,6 +257,7 @@ export function plan(
     connections,
     live,
     rate,
+    minutes,
   };
 }
 
@@ -276,6 +292,9 @@ export function dockerArgs(
     `PROFILE=${planned.profile}`,
     ...(planned.searchDate === null ? [] : ['-e', `SEARCH_DATE=${planned.searchDate}`]),
     ...(planned.connections === null ? [] : ['-e', `CONNECTIONS=${String(planned.connections)}`]),
+    ...(planned.minutes === undefined || planned.minutes === null
+      ? []
+      : ['-e', `STAGING_MINUTES=${String(planned.minutes)}`]),
     ...(planned.rate === null ? [] : ['-e', `POS_RATE=${String(planned.rate)}`]),
     K6_IMAGE,
     'run',

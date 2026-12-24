@@ -27,6 +27,7 @@ describe('parseArgs', () => {
       connections: null,
       live: null,
       rate: null,
+      minutes: null,
     });
     expect(
       parseArgs([
@@ -47,6 +48,7 @@ describe('parseArgs', () => {
       connections: null,
       live: null,
       rate: null,
+      minutes: null,
     });
   });
 
@@ -640,5 +642,44 @@ describe('the certificate authority file of a network with its own', () => {
     );
     expect(() => caFileFrom({ COUSJ_LOAD_CA_FILE: 'ca.pem' })).toThrow(/absolute/);
     expect(() => caFileFrom({ COUSJ_LOAD_CA_FILE: '/a:/b' })).toThrow(/absolute/);
+  });
+});
+
+describe('--minutes (the staging profile only, 1 to 5)', () => {
+  const base = [
+    '--target',
+    'https://api.cousj-staging.duckdns.org',
+    '--staging',
+    '--profile',
+    'staging',
+    '--scenario',
+    'signed-in',
+    '--tokens',
+    '/tmp/t.json',
+  ];
+  const at = new Date('2026-12-24T05:00:00Z');
+
+  it('shortens the staging run and reaches the script as STAGING_MINUTES', () => {
+    const planned = plan(parseArgs([...base, '--minutes', '2']), { COUSJ_LOAD_APIKEY: 'k' }, at);
+    expect(planned.minutes).toBe(2);
+    expect(dockerArgs(planned, '/repo', '1:1')).toContain('STAGING_MINUTES=2');
+    expect(
+      dockerArgs(plan(parseArgs(base), { COUSJ_LOAD_APIKEY: 'k' }, at), '/repo', '1:1').join(' '),
+    ).not.toContain('STAGING_MINUTES');
+  });
+
+  it('refuses a length that is not 1 to 5 whole minutes, and any other profile', () => {
+    for (const bad of ['0', '6', '2.5', 'abc'])
+      expect(() =>
+        plan(parseArgs([...base, '--minutes', bad]), { COUSJ_LOAD_APIKEY: 'k' }, at),
+      ).toThrow(/1 to 5/);
+    expect(() =>
+      plan(
+        parseArgs(['--target', 'http://127.0.0.1:54321', '--minutes', '2']),
+        { COUSJ_LOAD_APIKEY: 'k' },
+        at,
+      ),
+    ).toThrow(/staging profile/);
+    expect(() => parseArgs([...base, '--minutes'])).toThrow(/needs a value/);
   });
 });

@@ -64,7 +64,17 @@ const CASES = [
   { code: 'CZB-TAA', lat: 33.819, lng: 35.855, time: '07:55' },
 ];
 
-const STAGING = { executor: 'constant-vus', vus: STAGING_VUS, duration: '5m', gracefulStop: '5s' };
+// The run is 5 minutes, or 1 to 5 when the runner is given --minutes (the student's 24 Dec repeat is 2): never longer.
+const MINUTES = Number(__ENV.STAGING_MINUTES || 5);
+if (PROFILE === 'staging' && !(Number.isInteger(MINUTES) && MINUTES >= 1 && MINUTES <= 5)) {
+  throw new Error('STAGING_MINUTES: a whole number from 1 to 5');
+}
+const STAGING = {
+  executor: 'constant-vus',
+  vus: STAGING_VUS,
+  duration: `${String(MINUTES)}m`,
+  gracefulStop: '5s',
+};
 const SMOKE = {
   executor: 'constant-arrival-rate',
   rate: 5,

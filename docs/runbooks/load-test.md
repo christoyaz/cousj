@@ -42,6 +42,9 @@ Steps (the key stays in the environment, never on a command line):
 2. `node tools/load/tokens.ts --api https://api.cousj-staging.duckdns.org --out /tmp/lt/staging-tokens.json --count 20`
    (the minter's every hop stays on our staging API and identity provider; the sign-in is the app's own PKCE flow)
 3. Start, in the background: `node tools/load/run.ts --target https://api.cousj-staging.duckdns.org --staging --profile staging --scenario signed-in --tokens /tmp/lt/staging-tokens.json`
+   `--minutes 2` makes it 2 minutes (1 to 5 whole minutes, never longer; the 24 Dec repeat). Its search goes through the
+   `search-trips` Edge Function, as the app does since #784, with each member's first search timed apart from the later ones
+   (`search_first_ms`, `search_later_ms`).
 4. Stop at once: `docker stop cousj-load-k6`.
 
 In a cloud session whose network puts its own certificate authority in the path, k6's container does not trust it
