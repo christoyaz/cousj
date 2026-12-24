@@ -11,12 +11,13 @@
 // tried again by realtime-js. With `join` false nothing is joined, and the page still reads again on coming back
 // into view. `join` turning true after the first read (the read says who the viewer is) joins without a read of
 // its own: the join reads; nor does a new trip id (useTrip reads it).
+// It returns whether the screen is in view.
 import { subscribeTrip } from '@cousj/api-client';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSupabase } from '../../lib/supabase';
 
-export function useTripTopic(tripId: string, onChanged: () => void, join = true): void {
+export function useTripTopic(tripId: string, onChanged: () => void, join = true): boolean {
   // The newest callback is called, so a new `onChanged` does not leave and join the topic again.
   const latest = useRef(onChanged);
   useEffect(() => {
@@ -48,4 +49,5 @@ export function useTripTopic(tripId: string, onChanged: () => void, join = true)
     });
     return () => topic?.unsubscribe();
   }, [inView, join, tripId]);
+  return inView;
 }
