@@ -1521,6 +1521,7 @@ export type Database = {
           status: Database['public']['Enums']['ride_request_status'];
           trip_id: string;
           updated_at: string;
+          weekly_weekday: number | null;
         };
         ComputedFields: never;
         Insert: {
@@ -1548,6 +1549,7 @@ export type Database = {
           status?: Database['public']['Enums']['ride_request_status'];
           trip_id: string;
           updated_at?: string;
+          weekly_weekday?: number | null;
         };
         Update: {
           booking_id?: string | null;
@@ -1574,6 +1576,7 @@ export type Database = {
           status?: Database['public']['Enums']['ride_request_status'];
           trip_id?: string;
           updated_at?: string;
+          weekly_weekday?: number | null;
         };
         Relationships: [
           {
@@ -2211,6 +2214,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_lift_departed_ban: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
       admin_lift_sanction: {
         Args: { p_client_request_id?: string; p_moderation_action_id: string; p_reason: string };
         Returns: Json;
@@ -2285,6 +2289,17 @@ export type Database = {
         Returns: Json;
       };
       admin_search_users: { Args: { p_mode: string; p_query: string }; Returns: Json };
+      admin_security_cancel: {
+        Args: {
+          p_client_request_id?: string;
+          p_reason: string;
+          p_report_ids?: string[];
+          p_scope: string;
+          p_trip_id: string;
+          p_user_message?: string;
+        };
+        Returns: Json;
+      };
       admin_session_start: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_set_place_active: {
         Args: { p_active: boolean; p_place_id: string; p_reason: string };
@@ -2322,6 +2337,10 @@ export type Database = {
         Returns: Json;
       };
       begin_invite_quote_for_request: { Args: { p_request_id: string }; Returns: Json };
+      begin_pin_refine: {
+        Args: { p_passenger_request_ids: string[]; p_trip_id: string };
+        Returns: Json;
+      };
       begin_trip_quote: {
         Args: {
           p_campus_id: string;
@@ -2564,6 +2583,10 @@ export type Database = {
       };
       request_account_deletion: { Args: Record<PropertyKey, never>; Returns: Json };
       request_data_export: { Args: Record<PropertyKey, never>; Returns: Json };
+      restore_series_date: {
+        Args: { p_client_request_id?: string; p_local_date: string; p_series_id: string };
+        Returns: Json;
+      };
       resume_trip_series: {
         Args: { p_client_request_id?: string; p_series_id: string };
         Returns: Json;
@@ -2593,6 +2616,17 @@ export type Database = {
       set_my_home_point: { Args: { p_lat: number; p_lng: number }; Returns: Json };
       signal_at_pickup: {
         Args: { p_booking_id: string; p_client_event_id: string };
+        Returns: Json;
+      };
+      skip_series_date: {
+        Args: {
+          p_ack_late?: boolean;
+          p_client_request_id?: string;
+          p_local_date: string;
+          p_reason_code?: Database['public']['Enums']['cancel_reason'];
+          p_reason_text?: string;
+          p_series_id: string;
+        };
         Returns: Json;
       };
       start_live_session: { Args: { p_trip_id: string }; Returns: Json };

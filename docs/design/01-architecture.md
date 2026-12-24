@@ -505,7 +505,7 @@ The CoUSJ block added to `infra/compose/.env.example` (names are final; values a
 | `SUPABASE_PUBLIC_URL`, `API_EXTERNAL_URL` | `https://api.<PUBLIC_BASE_DOMAIN>`, `…/auth/v1` | no | Upstream names [V]; must be `https://` (preflight) |
 | `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `JWT_KEYS`, `JWT_JWKS` | generated | secret key and `JWT_KEYS` yes | The new opaque keys and **ES256** signing keys, made by upstream's `utils/generate-keys.sh` then `utils/add-new-auth-keys.sh` [V, `.env.example`]. Clients get only the publishable key |
 | `JWT_SECRET`, `ANON_KEY`, `SERVICE_ROLE_KEY` | generated | yes | Legacy HS256 values still required by upstream [V]. No client or function of ours uses them; `env:check` fails if code references them |
-| `AUTH_PROVIDER` | `keycloak` \| `azure` | no | Written into C4 by `deploy.sh`; production accepts `azure` only |
+| `AUTH_PROVIDER` | `keycloak` \| `azure` | no | Written into C4 by `deploy.sh`; production accepts `azure` only. *As built Thu 24 Dec 2026 (B16a): written on production only; staging keeps what is saved.* |
 | `KEYCLOAK_ENABLED`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_SECRET`, `KEYCLOAK_ISSUER_URL` | `true`, `cousj-supabase`, …, `https://idp.<domain>/realms/usj-dev` | secret yes | Mapped to `GOTRUE_EXTERNAL_KEYCLOAK_*` in our override: GoTrue's built-in `keycloak` provider, the one provider type for the mock (§8.2, 08 §5.1; amended Wed 7 Oct 2026, ADD-AUTH) [I: exact GoTrue names checked in the auth spike] |
 | `AZURE_ENABLED`, `AZURE_CLIENT_ID`, `AZURE_SECRET`, `AZURE_TENANT_URL` | `true`, GUID, …, `https://login.microsoftonline.com/<tenant-id>` | secret yes | Upstream exposes `GOTRUE_EXTERNAL_AZURE_ENABLED/CLIENT_ID/SECRET/REDIRECT_URI` [V, compose]; the tenant URL maps to the provider's URL setting [I] |
 | `AUTH_ALLOWED_TIDS` | comma-separated GUIDs | no | Written to `app.auth_allowed_tids` |
@@ -909,7 +909,7 @@ Every bucket is **private** (`public = false`). Access goes through RLS on `stor
 |---|---|---|
 | Caddy | §7.2 filter: masked IPs (/16 and /32), no query strings, no auth headers | IPs and OAuth codes are personal or secret data |
 | PostgREST | `PGRST_LOG_LEVEL=error` | At `info` it logs every request line [I] |
-| GoTrue | `GOTRUE_LOG_LEVEL=info`; our own security events go to `audit_log` with a user UUID only | GoTrue also writes `auth.audit_log_entries`, which holds the client IP of sign-in events [I]: a retention job keeps 30 days, and the data inventory lists it |
+| GoTrue | `GOTRUE_LOG_LEVEL=error` (amended Thu 24 Dec 2026, B50; `compose-guard` keeps it at `error`: at `warn` the 4xx line of a refused sign-in still names the member; a small known limit is tracked privately); our own security events go to `audit_log` with a user UUID only | GoTrue also writes `auth.audit_log_entries`, which holds the client IP of sign-in events [I]: a retention job keeps 30 days, and the data inventory lists it |
 | Postgres | `log_min_duration_statement = 1000`, **`log_parameter_max_length = 0`**, **`log_parameter_max_length_on_error = 0`**, `log_statement = 'ddl'`; `pg_stat_statements` for slow queries (it normalises constants) | Without the two parameter settings, slow-query and error lines print bind values, such as coordinates and names [I, Postgres documentation behaviour] |
 | Realtime | `error` | §12 |
 | Edge Functions | A shared `log()` helper that accepts only allow-listed fields (`fn`, `event`, `entity_id`, `status`, `duration_ms`, `user_id`); a Semgrep rule bans `console.log` of a request or a body | Research 09 §3.5 |

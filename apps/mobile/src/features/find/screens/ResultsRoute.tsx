@@ -182,8 +182,12 @@ function postErrorText(error: AppError) {
 }
 
 /** errors.horizon_exceeded is the driver's sentence ("Trips can be published…"): a passenger's search and post
- * get their own. A time already passed keeps errorText's. */
+ * get their own. A time already passed keeps errorText's. `not_found` on the campus is a campus closed since it
+ * was chosen, not a trip (03 `search_trips`). */
 function findErrorText(error: AppError, ref: string) {
+  if (error.code === 'not_found' && error.params?.['field'] === 'campus_id') {
+    return { key: tk('find.error.campusClosed'), params: {} };
+  }
   if (error.code === 'horizon_exceeded' && error.params?.['rule'] !== 'past') {
     const days = error.params?.['days'];
     return {

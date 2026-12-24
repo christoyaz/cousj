@@ -342,7 +342,7 @@ begin
   -- a series make no trip of this date behind the save. NO KEY UPDATE, so that a driver's cancel of a weekly trip,
   -- which needs KEY SHARE on its series, does not deadlock with it.
   perform 1 from public.trip_series as s where v_row.campus_id is null or s.campus_id = v_row.campus_id
-    order by s.driver_id, s.id for no key update;
+    order by s.id for no key update;
 
   if v_old.id is null then
     begin
@@ -440,7 +440,7 @@ begin
   -- Every series of the scope is held before the first driver's lock (a sanction holds a series and then waits for
   -- a passenger's lock).
   perform 1 from public.trip_series as s where v_old.campus_id is null or s.campus_id = v_old.campus_id
-    order by s.driver_id, s.id for no key update;
+    order by s.id for no key update;
   for v_series in
     select s.id from public.trip_series as s
     where (v_old.campus_id is null or s.campus_id = v_old.campus_id)
