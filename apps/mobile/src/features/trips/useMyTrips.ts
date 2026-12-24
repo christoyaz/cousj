@@ -4,10 +4,12 @@
 // (splitMyTrips). A read left behind (another chip, the page gone) is aborted and its answer dropped; refetch()
 // reads again, and an error stays, retrying, until the new answer comes (07 ErrorState), as useTrip does. The tab
 // stays mounted, so it reads again each time it comes back into view (after a publish, a request or a cancel),
-// keeping the shown rows until the new answer (review round 1).
+// keeping the shown rows until the new answer (review round 1). It also reads again on a notification, a join of
+// the topic (so after a reconnect) and a return to the app (05 §8), as Requests and Chats do.
 import { listMyTrips, type MyTrip, type RpcResult } from '@cousj/api-client';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadAgain } from '../../lib/app-active';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
 import type { TripsFilter, TripsItem } from './screens/TripsList';
@@ -80,6 +82,7 @@ export function useMyTrips(filter: TripsFilter): { query: MyTripsQuery; refetch:
     });
     setAttempt((count) => count + 1);
   }, []);
+  useReadAgain(refetch);
   // The first focus is the first read's; each later one reads again.
   const focused = useRef(false);
   useFocusEffect(
