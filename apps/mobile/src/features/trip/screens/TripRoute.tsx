@@ -22,6 +22,7 @@ import { useTrip } from '../useTrip';
 import { useTripTopic } from '../useTripTopic';
 import { DriverTripPage } from './DriverTripPage';
 import { PassengerTrip } from './PassengerTrip';
+import { driverSeatMarked, passengerSeatMarked } from '../trip-wrap-up';
 import { opensWrapUp, WrapUpHost } from './WrapUpHost';
 
 const REF = 'M26';
@@ -97,12 +98,11 @@ export function TripRoute() {
   const trip = query.status === 'ready' && query.trip.relation !== 'requester' ? query.trip : null;
   // Contesting turns the seat from no_show to disputed; the sheet stays, with "Under review" and Withdraw.
   const absent =
-    trip?.relation === 'passenger' &&
-    (trip.myBooking.status === 'no_show' || trip.myBooking.status === 'disputed');
+    trip?.relation === 'passenger' && passengerSeatMarked(trip.status, trip.myBooking.status);
   // A driver whose « Driver didn't come » waits for a contest (or is under review) reads it while the trip runs too.
   const driverMarked =
     trip?.relation === 'driver' &&
-    trip.seats.some((seat) => seat.status === 'driver_no_show' || seat.status === 'disputed');
+    trip.seats.some((seat) => driverSeatMarked(trip.status, seat.status));
   // Under review, who was marked is known only from the result: the title waits for it.
   const review =
     (trip?.relation === 'passenger' && trip.myBooking.status === 'disputed') ||

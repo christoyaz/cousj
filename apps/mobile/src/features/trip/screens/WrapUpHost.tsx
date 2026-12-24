@@ -61,13 +61,19 @@ export interface WrapUpHostProps {
   review?: boolean;
 }
 
-/** The sheet opens for a trip that has arrived; a cancelled or lapsed trip has no wrap-up. */
+/** The sheet opens for a trip that has arrived; a lapsed trip has no wrap-up, and a cancelled one only for a mark. */
 export const hasWrapUp = (status: string): boolean =>
   status === 'arrived' || status === 'completed';
 
-/** Whether the sheet is up for this trip: it has arrived, or it runs and the viewer's part is marked or over. */
+/**
+ * A trip the sheet may open for before it has arrived: it runs, or the driver interrupted it (`cancelled`) and the
+ * viewer's seat carries a no-show mark, which stays contestable for 24 h (03 §4.7).
+ */
+const opensEarly = (status: string): boolean => status === 'in_progress' || status === 'cancelled';
+
+/** Whether the sheet is up for this trip: it has arrived, or it runs (or was interrupted) and the viewer's part is marked or over. */
 export const opensWrapUp = (status: string, underWay: boolean): boolean =>
-  hasWrapUp(status) || (underWay && status === 'in_progress');
+  hasWrapUp(status) || (underWay && opensEarly(status));
 
 export function WrapUpHost({
   tripId,
@@ -82,7 +88,7 @@ export function WrapUpHost({
   review = false,
 }: WrapUpHostProps) {
   const { t } = useTranslation();
-  const underWay = (absent || early) && status === 'in_progress';
+  const underWay = (absent || early) && opensEarly(status);
   const over = hasWrapUp(status) || underWay;
   const { query, refetch } = useWrapUp(tripId, over ? status : null);
   const title = useRef<View>(null);
