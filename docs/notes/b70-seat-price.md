@@ -4,7 +4,7 @@ The price of one seat in extra X3 (B70 part 1, database only): the formula with 
 
 Still to come in B70, all after the car tables (B57) are on `main`: the trip and booking columns of design 02 marked X3, `private.seat_price(trip, passengers)`, and the wiring into publish, edit, request, invite, accept, renewal, the late-cancel fee and settlement, with L1 to L6 and PT-PRICE-01 to 03.
 
-Review findings deferred to part 2: L1 (settlement must price by the booking's row ids) and L5.
+Review findings deferred to part 2: L1 (settlement must price by the booking's row ids) and L5 (the ceiling figures of the audit copy, 04 §7.4, are not returned yet).
 
 ## CHANGELOG
 
