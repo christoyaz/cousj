@@ -3,7 +3,7 @@
 // and size. The project's own API goes through _shared/project-fetch.ts. Read from the syntax tree, over the
 // functions and the packages the deploy stages beside them. A finding is any use of `fetch` as a value (so no local
 // may carry that name), and any use of the global (globalThis, self, window) other than naming one of its other
-// members. Not seen: node:http and other modules that reach the network, `new Function`, WebSocket, EventSource,
+// members (so no local may be called `self` or `window` either). Not seen: node:http and other modules that reach the network, `new Function`, WebSocket, EventSource,
 // Deno.connect, and a file named *.test.ts that shipped code imports; review keeps those out.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -82,6 +82,16 @@ export function rawFetches(file: string, code: string): string[] {
   return [...lines].map((line) => `${file}:${String(line)}`);
 }
 
+/** True for a shipped source file: the deploy leaves the tests and vitest.config.ts out of the packages. */
+export function isScanned(path: string): boolean {
+  return (
+    /\.[cm]?[jt]sx?$/.test(path) &&
+    !/(\.test\.[jt]sx?|\/vitest\.config\.ts)$/.test(path) &&
+    !path.includes('node_modules/') &&
+    !ALLOWED.has(path)
+  );
+}
+
 export function scanEdgeFunctions(): { files: string[]; findings: string[] } {
   const folders = ['supabase/functions', ...STAGED_PACKAGES.map((name) => `packages/${name}`)];
   const files = folders
@@ -90,13 +100,7 @@ export function scanEdgeFunctions(): { files: string[]; findings: string[] } {
         .filter((e) => e.isFile())
         .map((e) => relative(ROOT, join(e.parentPath, e.name)).replaceAll('\\', '/')),
     )
-    .filter(
-      (path) =>
-        /\.[cm]?[jt]sx?$/.test(path) &&
-        !/\.(test\.[jt]sx?|config\.ts)$/.test(path) &&
-        !path.includes('node_modules/') &&
-        !ALLOWED.has(path),
-    );
+    .filter(isScanned);
   return {
     files,
     findings: files.flatMap((path) => rawFetches(path, readFileSync(join(ROOT, path), 'utf8'))),

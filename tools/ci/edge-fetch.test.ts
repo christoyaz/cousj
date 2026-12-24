@@ -121,8 +121,9 @@ describe('edge-fetch-safe', () => {
   it('finds no raw fetch in the Edge Functions of this repository', () => {
     const found = scanEdgeFunctions();
     expect(found.files.length).toBeGreaterThan(10);
-    expect(found.findings, 'call safeFetch (@cousj/net) or projectFetch, design 08 §15.5').toEqual(
-      [],
-    );
+    expect(
+      found.findings,
+      'call safeFetch (@cousj/net) or projectFetch, or rename a local called fetch, self or window (design 08 §15.5)',
+    ).toEqual([]);
   });
 });
