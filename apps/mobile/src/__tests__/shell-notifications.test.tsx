@@ -37,6 +37,7 @@ jest.mock('../lib/buildInfo', () => ({
 }));
 let mockFake: ReturnType<typeof fakeBootClient>;
 const mockBound: { event: string; callback: (message: object) => void }[] = [];
+let mockStatus: (status: string) => void = () => undefined;
 const mockNewChannel = () => {
   const channel = {
     on: (_type: string, filter: { event: string }, callback: (message: object) => void) => {
@@ -44,6 +45,7 @@ const mockNewChannel = () => {
       return channel;
     },
     subscribe: (callback?: (status: string) => void) => {
+      if (callback) mockStatus = callback;
       callback?.('SUBSCRIBED');
       return channel;
     },
@@ -137,4 +139,22 @@ it('stays where it is when the boot run after account.changed cannot reach the s
   mockFake.client.auth.getSession = () => Promise.reject(new Error('unreadable'));
   await send('account.changed', { status: 'suspended' });
   expect(screen.getByText('home page')).toBeOnTheScreen();
+});
+it('runs the boot again when the user: topic rejoins: an account.changed sent meanwhile is lost', async () => {
+  await start();
+  mockFake.answers.get_my_account_state = () =>
+    Promise.resolve(
+      ok(accountRow({ status: 'suspended', suspended_until: '2027-01-01T00:00:00+02:00' })),
+    );
+  await act(() => {
+    mockStatus('CHANNEL_ERROR');
+    mockStatus('SUBSCRIBED');
+    return Promise.resolve();
+  });
+  await settle();
+  await waitFor(() => expect(screen.getByText('restricted page')).toBeOnTheScreen());
+});
+it('does not run the boot again for the first join', async () => {
+  await start();
+  expect(mockFake.calls.filter((name) => name === 'get_my_account_state')).toHaveLength(1);
 });
