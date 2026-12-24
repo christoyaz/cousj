@@ -1,5 +1,6 @@
 // B32's driver pin refine (04 §2.6; 03 §4.3): getPinRefine sends the trip and the pin ids, never a coordinate, to
 // trip-quote's refine mode, and takes only an answer about the pins it asked. Fictitious ids only.
+import { parsePinRefine } from '@cousj/schemas';
 import { describe, expect, it } from 'vitest';
 import { getPinRefine, type TripQuoteClient } from '../index.ts';
 
@@ -72,6 +73,23 @@ describe('getPinRefine', () => {
       trip_id: TRIP,
       passenger_request_ids: ids.slice(0, 10),
     });
+  });
+
+  it('takes a pin with no campus time, as every trip from a campus answers', async () => {
+    const { client } = fnClient({
+      data: { mode: 'refined', results: [result({ campus_eta_at: null })] },
+    });
+    const answer = await getPinRefine(client, TRIP, [PIN], signal());
+    expect(answer.data?.results[0]).toMatchObject({ id: PIN, campusEtaAt: null });
+  });
+
+  it('refuses more rows than one call may ask', () => {
+    const rows = (count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        result({ passenger_request_id: `00000000-0000-4000-8000-0000000000${String(10 + i)}` }),
+      );
+    expect(parsePinRefine({ mode: 'refined', results: rows(10) })?.results).toHaveLength(10);
+    expect(parsePinRefine({ mode: 'refined', results: rows(11) })).toBeNull();
   });
 
   it.each([

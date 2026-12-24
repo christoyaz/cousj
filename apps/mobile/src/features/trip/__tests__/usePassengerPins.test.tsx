@@ -337,6 +337,68 @@ describe('usePassengerPins, refined', () => {
     expect(mockRefine).not.toHaveBeenCalled();
   });
 
+  const many = Array.from(
+    { length: 12 },
+    (_, i) => `2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e${String(10 + i)}`,
+  );
+
+  it('keeps the pins past the tenth, which it did not ask about, after the ranked ones', async () => {
+    mockSearch.mockResolvedValue(ok(many.map((id) => pin(id))));
+    mockRefine.mockResolvedValue({
+      data: {
+        mode: 'refined',
+        results: [refined(many[9] as string, 60), refined(many[0] as string, 120)],
+      },
+      error: null,
+    });
+    expect((await ready()).map((p) => p.id)).toEqual([many[9], many[0], many[10], many[11]]);
+  });
+
+  it('orders equal detours by the smaller time difference, early or late', async () => {
+    const at = (id: string, timeDeltaS: number) => ({ ...pin(id), timeDeltaS });
+    mockSearch.mockResolvedValue(ok([at(A, 600), at(B, -300), at(C, -900)]));
+    mockRefine.mockResolvedValue({
+      data: { mode: 'refined', results: [refined(A, 240), refined(B, 240), refined(C, 240)] },
+      error: null,
+    });
+    expect((await ready()).map((p) => p.id)).toEqual([B, A, C]);
+  });
+
+  it('matches an id written in another case', async () => {
+    mockSearch.mockResolvedValue(ok([pin(A.toUpperCase()), pin(B)]));
+    mockRefine.mockResolvedValue({
+      data: { mode: 'refined', results: [refined(A, 120)] },
+      error: null,
+    });
+    expect((await ready()).map((p) => p.id)).toEqual([A.toUpperCase()]);
+  });
+
+  it('cancels the refine when the page is left', async () => {
+    mockSearch.mockResolvedValue(ok([pin(A)]));
+    mockRefine.mockImplementation(() => new Promise(() => undefined));
+    const hook = await renderHook(() => usePassengerPins(TRIP));
+    await waitFor(() => expect(mockRefine).toHaveBeenCalled());
+    await hook.unmount();
+    expect(mockRefine.mock.calls[0]?.[3].aborted).toBe(true);
+  });
+
+  it('asks no refine for a page left before the search answered', async () => {
+    let answer: (r: Result) => void = () => undefined;
+    mockSearch.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const hook = await renderHook(() => usePassengerPins(TRIP));
+    await hook.unmount();
+    await act(async () => {
+      answer(ok([pin(A)]));
+      await Promise.resolve();
+    });
+    expect(mockRefine).not.toHaveBeenCalled();
+  });
+
   it('does not wait for a refine that stalls', async () => {
     jest.useFakeTimers();
     mockSearch.mockResolvedValue(ok([pin(A)]));
@@ -346,6 +408,7 @@ describe('usePassengerPins, refined', () => {
       await jest.advanceTimersByTimeAsync(PIN_REFINE_TIMEOUT_MS);
     });
     expect(hook.result.current.query).toEqual({ status: 'ready', pins: [pin(A)] });
+    expect(mockRefine.mock.calls[0]?.[3].aborted).toBe(true);
     jest.useRealTimers();
   });
 });
