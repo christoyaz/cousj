@@ -286,14 +286,15 @@ describe('set-staff-password.sh on a realm that already exists', { timeout: 180_
     const run = staffPassword('set', `${PRIVATE}\n`);
     expect(run.status, run.out).toBe(0);
     expect(run.out).not.toContain(PRIVATE);
-    // The form held since before: sending it now changes nothing.
+    // The form held since before: sending it now changes nothing. (The private password is tried first: two
+    // wrong tries in a row lock an account for a while, which would make any later check fail for that alone.)
     await held('fictitious-attacker-value-000000');
-    expect(await signsIn('joseph.chahine', 'fictitious-attacker-value-000000')).toBe(false);
+    expect(await signsIn('joseph.chahine', PRIVATE)).toBe(true);
     // Closing and opening an account keeps what its sign-in claims are made of.
     expect(await attributes()).toEqual(before);
     for (const username of STAFF) {
-      expect(await signsIn(username, PERSONA_PASSWORD), username).toBe(false);
       expect(await signsIn(username, PRIVATE), username).toBe(true);
+      expect(await signsIn(username, PERSONA_PASSWORD), username).toBe(false);
       expect(await credentialTypes(username)).toEqual(['password']);
     }
     expect(await signsIn(MEMBER, PERSONA_PASSWORD)).toBe(true);

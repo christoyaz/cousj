@@ -95,6 +95,8 @@ database restore_<time>"` when done.
   from the snapshot and tells you to deploy. Run `deploy.sh <sha of the current release>` to start everything, then
   replay the account deletions newer than the backup (01 §13.1; the domain routine is not built yet: list them from
   `audit_log` by hand). It refuses while a deploy runs (nothing is changed); wait for the deploy, or stop it first.
+  On staging, right after that `deploy.sh`, run `sudo /opt/cousj/bin/demo-reset.sh staff-password`: the restored
+  database can hold staff roles, and a rebuilt Keycloak has the public password on those accounts (`demo-reset.md`).
 - **A `--live` that failed:** the message says which state it left. If the database is "gone or only partly
   restored", everything but the database is stopped and the copy from before is
   `/opt/cousj/backups/pre-restore/<time>.dump`. In the compose project of the current release (`compose` below stands

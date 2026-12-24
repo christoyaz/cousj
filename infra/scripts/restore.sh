@@ -155,6 +155,8 @@ if ((live)); then
   dropped=1
   db pg_restore -U supabase_admin -d "$MAINT_DB" --create --exit-on-error <"$STAGE_RESTORED/postgres.dump"
   log 'the live database is restored: start the stack again (deploy.sh), then replay the account deletions'
+  [[ "$(env_get APP_ENV)" != staging ]] ||
+    log 'staging: after that deploy, run demo-reset.sh staff-password (the restored database can hold staff roles)'
 else
   target="${target:-restore_$stamp}"
   restore_scratch "$target"

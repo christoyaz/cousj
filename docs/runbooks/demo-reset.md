@@ -52,15 +52,22 @@ host's own, `STAFF_PERSONA_PASSWORD` in `/opt/cousj/.env`:
    this: 16 to 128 characters, letters, digits and `. _ ~ + = -` only. Keep it in the password manager.
 2. `sudo /opt/cousj/bin/demo-reset.sh` (or `... staff-password`, which changes the two passwords and nothing else).
 
-While the value is missing, or is or holds the public password, `demo-reset.sh` refuses every mode and changes
-nothing, so no staff role is given. A deploy goes on: its preflight warns when the value is empty, and refuses a
-value that is public or weak. The script sets the password on the realm that already exists (the import at start
-skips it), removes any other sign-in method of the two accounts, such as an authenticator, and ends their sessions
-in Keycloak. So after a reset you set up the console's authenticator again if the realm held one. The member
-personas keep the public password.
+While the value is missing, is or holds the public password, or is shorter than 16 characters, `demo-reset.sh`
+refuses every mode and changes nothing, so it gives no staff role. A deploy goes on: its preflight warns when the value
+is empty, and refuses a value that is public or short.
 
-A new host, or a restore onto one, imports the realm with the public password: run
-`demo-reset.sh staff-password` before anyone signs in to the console there.
+What the script does with it, on the realm that already exists (the import at start skips it): it disables the two
+accounts, restarts Keycloak (a sign-in in progress on staging has to start again; a password-change form opened with
+the public password ends), sets the password, removes any other sign-in method in the realm, ends their Keycloak
+sessions and enables them. If a step fails, the two accounts stay disabled: run it again. The member personas keep the
+public password.
+
+- **After the value is first set, run a full `reset`.** `staff-password` changes Keycloak only: a console session
+  opened earlier, and an authenticator enrolled for the console (both are the app's, not the realm's), stay until a
+  `reset` wipes them. So a full `reset` also means setting up the console's authenticator again.
+- **A new host, or a restore onto one,** imports the realm with the public password, and a restored database can hold
+  staff roles: run `demo-reset.sh staff-password` before the console is used (`backups.md`).
+- **Give no other persona a staff role on staging:** the other personas keep the public password.
 
 ## Steps
 
@@ -93,6 +100,8 @@ series make trips by the same job as production, and the holiday break of 24 Dec
   past this on a production host.
 - `a deploy is running`: wait for it; the script takes the deploy lock.
 - `STAFF_PERSONA_PASSWORD is ...`: see "The staff password". Nothing was changed.
+- A staff account refuses the right password: wrong tries, two in quick succession included, lock an account for a minute or
+  more, and anyone can try. Wait a few minutes.
 - `the staff accounts of Keycloak could not be prepared`: the line above says why. The database was not changed; run
   it again. `the Keycloak admin sign-in failed` means the host's `KC_BOOTSTRAP_ADMIN_PASSWORD` is not the one the
   admin account was made with, or that account is gone: tell the builder, and give no staff role meanwhile.

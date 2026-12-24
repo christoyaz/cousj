@@ -254,7 +254,7 @@ done
 if on idp-dev; then
   staff_password
   [[ -n "$(env_get STAFF_PERSONA_PASSWORD)" ]] ||
-    printf 'preflight: warning: STAFF_PERSONA_PASSWORD is empty: demo-reset.sh gives no staff role until it is set (docs/runbooks/demo-reset.md)\n' >&2
+    printf 'preflight: warning: STAFF_PERSONA_PASSWORD is empty: demo-reset.sh gives no staff role until it is set, and a staff role given before still opens with the public password (docs/runbooks/demo-reset.md)\n' >&2
 fi
 
 report

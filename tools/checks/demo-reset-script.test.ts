@@ -66,6 +66,8 @@ const DOCKER = [
   'fi',
   'if [[ "$1" == compose && " $* " == *" stop "* ]]; then exit "${STUB_STOP_STATUS:-0}"; fi',
   'if [[ "$1" == compose && " $* " == *" restart keycloak"* ]]; then exit "${STUB_RESTART_STATUS:-0}"; fi',
+  // The wait for Keycloak after its restart has its own status: the STUB_UP_* settings are the API services'.
+  'if [[ "$1" == compose && " $* " == *" up "* && "${*: -1}" == keycloak ]]; then exit "${STUB_KEYCLOAK_UP_STATUS:-0}"; fi',
   'if [[ "$1" == compose && " $* " == *" up "* ]]; then',
   // Like the real docker compose, a start of a few seconds handles INT and TERM itself and stops at once.
   '  if [[ "${STUB_UP_SLEEP:-0}" != 0 ]]; then',
@@ -911,7 +913,7 @@ describe('demo-reset.sh gives no staff role while the staff password is public',
   });
 
   it('a Keycloak that does not restart, or does not come back, leaves the database alone', () => {
-    for (const env of [{ STUB_RESTART_STATUS: '1' }, { STUB_UP_STATUS: '1' }]) {
+    for (const env of [{ STUB_RESTART_STATUS: '1' }, { STUB_KEYCLOAK_UP_STATUS: '1' }]) {
       const h = host();
       const run = h.run([], env);
       expect(run.status, JSON.stringify(env)).not.toBe(0);
