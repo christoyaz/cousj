@@ -1,6 +1,6 @@
 // The search through the search-trips function and its fall-back to the search_trips RPC, as the screen's hook
-// runs them (B30 part 2, #784). The 24 Dec 2026 staging load run (04:57Z) had all 20 first searches answered by
-// the function with 500 {"message":"internal"} after 1.1 to 2.9 s; these tests prove, with the real hook and the
+// runs them (B30 part 2, #784). The 24 Dec 2026 staging load run (04:57Z) had 3 of its 20 simultaneous first searches answered by
+// the function with 500 {"message":"internal"} after 2.25 to 2.32 s (3 of the 20; the other 17 answered 200); these tests prove, with the real hook and the
 // real api-client, what a member sees then: the rows come from the RPC, how long the wait is at most, and that a
 // spent search limit is the one thing that stops the fall-back (it is shown, never retried).
 // lib/supabase is a fake client with both a `functions.invoke` and an `rpc`; the persona and ids are fixtures.
@@ -107,8 +107,8 @@ describe('useSearchTrips when the search-trips function answers 500 {"message":"
     const { result } = await renderHook(() => useSearchTrips(search));
     expect(invoked).toHaveLength(1);
     expect(rpcCalls).toHaveLength(0);
-    // The slowest failure of the 04:57Z run: 2.85 s.
-    await advance(2_850);
+    // About the slowest 500 of the 04:57Z burst (server log: 2.25 to 2.32 s).
+    await advance(2_320);
     expect(rpcCalls).toHaveLength(0);
     await act(() => {
       invoked[0]?.settle(INTERNAL_500());

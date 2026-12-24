@@ -203,7 +203,9 @@ async function errorBody(response: Response): Promise<Record<string, string | nu
   try {
     const raw = (await response.json()) as unknown;
     if (typeof raw === 'object' && raw !== null) body = raw as Record<string, unknown>;
-  } catch {
+  } catch (error) {
+    // The 2 s limit also covers reading an error body: a stall there is the same upstream_timeout.
+    if (isTimeout(error)) throw error;
     // not JSON: the status alone
   }
   const pick = (k: string): string | null =>

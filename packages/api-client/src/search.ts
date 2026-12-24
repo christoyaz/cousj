@@ -3,7 +3,7 @@
 // and settled as the first run's reads are (first-run-reads.ts). searchTrips calls the search-trips Edge Function
 // first (B30 part 2; 04 §2.5): the same rows, re-ranked by the server's refined detour, or exactly search_trips' rows
 // in its order when the refine could not run (`estimates_only`). Where the function cannot be used at all (not
-// deployed, a fault, a malformed answer) it reads the search_trips RPC as before, so a search never depends on it.
+// deployed, a fault, a malformed answer) it reads the search_trips RPC as before, so a search does not depend on it, except that its own 504 upstream_timeout is final (see viaFunction).
 // The server ranks the rows; the client never re-sorts them (05 M23), and refuses a row of another campus or
 // direction than the one asked for (T-CAMP-1), never showing it in its place.
 import {

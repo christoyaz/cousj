@@ -508,3 +508,27 @@ Deno.test(
     assert.ok(!JSON.stringify([net.logs, bad.logs]).includes('10.0.0.9'));
   },
 );
+
+Deno.test('a refusal whose error body stalls past the limit is the same 504', async () => {
+  const slowRefusal = ((_input: string | URL | Request, init?: RequestInit) => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+      },
+    });
+    return Promise.resolve(new Response(stream, { status: 429 }));
+  }) as typeof fetch;
+  const { response, logs } = await run(body(), { fetcher: slowRefusal, calls: [] }, CONFIG, {
+    searchTimeoutMs: 20,
+  });
+  assert.equal(response.status, 504);
+  assert.deepEqual(logs, ['search-trips: upstream_timeout 504']);
+});
+
+Deno.test('the log names an error class only when it is plain letters, else unknown', async () => {
+  for (const name of ['Bad Name', 'Err0r', 'pin33.9,35.5', 'x'.repeat(41), '']) {
+    const odd = (() => Promise.reject(Object.assign(new Error('x'), { name }))) as typeof fetch;
+    const { logs } = await run(body(), { fetcher: odd, calls: [] });
+    assert.deepEqual(logs, ['search-trips: internal_unknown 500']);
+  }
+});

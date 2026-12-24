@@ -253,6 +253,19 @@ describe('searchTrips through the search-trips function', () => {
     expect(rpcCalls).toEqual([]);
   });
 
+  it('does not take upstream_timeout for ours on any status but 504', async () => {
+    const other = new Response(JSON.stringify({ message: 'upstream_timeout', details: null }), {
+      status: 500,
+    });
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: null, error: new Error('x'), response: other }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+
   it('still falls back on a 504 that is the platform gateway, not our function', async () => {
     const gateway = new Response(
       JSON.stringify({
