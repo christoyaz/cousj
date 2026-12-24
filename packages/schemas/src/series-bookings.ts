@@ -1,15 +1,8 @@
-// B37 part 4's answers (03 §3.6 SB-4, §4.6; 05 M34): get_series_booking, end_series_booking and the weekly scope of the
-// cancel (cancel_booking and get_cancel_terms with scope 'weekly'). The parsed values keep only the keys the screens use;
-// a malformed answer is null. A seat is read by its passenger and its series' driver (`as` says which), the other
+// B37 part 4's answers (03 §3.6 SB-4, §4.6; 05 M34): get_series_booking and end_series_booking. The parsed values keep
+// only the keys the screens use; a malformed answer is null. A seat is read by its passenger and its series' driver (`as` says which), the other
 // member is named in full and carries `verified` as a boolean (never a date), and the upcoming weeks are the seat's own
-// booked weeks (at most 8). A weekly cancel's terms are the server's, as an occurrence cancel's.
+// booked weeks (at most 8).
 import { z } from 'zod';
-import {
-  parseBookingCancelled,
-  parseCancelTerms,
-  type BookingCancelled,
-  type CancelTerms,
-} from './my-trips.ts';
 import { TRIP_DIRECTIONS, type TripDirection } from './search.ts';
 
 export const SERIES_BOOKING_STATUSES = ['active', 'paused', 'ended'] as const;
@@ -59,15 +52,6 @@ export interface SeriesBookingEnded {
   seriesBookingId: string;
   endedAt: string;
   endedReason: string;
-}
-
-export interface WeeklyCancelTerms extends CancelTerms {
-  weekly: { seriesBookingId: string; weekday: number };
-}
-
-export interface WeeklyBookingCancelled extends BookingCancelled {
-  /** The weekly seat ended with this booking. */
-  weekly: true;
 }
 
 const instant = z.iso.datetime({ offset: true });
@@ -168,28 +152,4 @@ export function parseSeriesBookingEnded(answer: unknown): SeriesBookingEnded | n
         endedReason: parsed.data.ended_reason,
       }
     : null;
-}
-
-const weeklyPart = z.object({
-  weekly: z.object({ series_booking_id: z.uuid(), weekday }),
-});
-
-export function parseWeeklyCancelTerms(answer: unknown): WeeklyCancelTerms | null {
-  const terms = parseCancelTerms(answer);
-  const weekly = weeklyPart.safeParse(answer);
-  return terms !== null && weekly.success
-    ? {
-        ...terms,
-        weekly: {
-          seriesBookingId: weekly.data.weekly.series_booking_id,
-          weekday: weekly.data.weekly.weekday,
-        },
-      }
-    : null;
-}
-
-export function parseWeeklyBookingCancelled(answer: unknown): WeeklyBookingCancelled | null {
-  const cancelled = parseBookingCancelled(answer);
-  const flag = z.object({ weekly: z.literal(true) }).safeParse(answer);
-  return cancelled !== null && flag.success ? { ...cancelled, weekly: true } : null;
 }

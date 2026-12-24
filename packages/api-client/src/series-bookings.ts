@@ -1,18 +1,12 @@
-// B37 part 4's typed calls (03 §3.6 SB-4, §4.6; 05 M34; 09 §2.6): getSeriesBooking, endSeriesBooking and the weekly scope
-// of the cancel (getWeeklyCancelTerms, cancelWeeklyBooking). Each is one call under the caller's abort signal, parsed with
+// B37 part 4's typed calls (03 §3.6 SB-4, §4.6; 05 M34; 09 §2.6): getSeriesBooking and endSeriesBooking. Each is one call under the caller's abort signal, parsed with
 // @cousj/schemas and settled as the first run's calls do (first-run-reads.ts): the server's parsed error, a fault on the
 // way, or `unknown` on a malformed answer. An answer about another seat or booking than the one sent is a fault, never
-// taken for this call's. Ending a seat is free and sends nothing but its id; the weekly cancel sends the member's
-// acknowledgement of the terms shown (never a fee) and is idempotent by the caller's key.
+// taken for this call's. Ending a seat is free and sends nothing but its id. (The weekly cancel goes through cancelBooking's weekly flag.)
 import {
   parseSeriesBooking,
   parseSeriesBookingEnded,
-  parseWeeklyBookingCancelled,
-  parseWeeklyCancelTerms,
   type SeriesBooking,
   type SeriesBookingEnded,
-  type WeeklyBookingCancelled,
-  type WeeklyCancelTerms,
 } from '@cousj/schemas';
 import type { Database } from './database.types.ts';
 import { settle, type Pending, type RpcResult } from './first-run-reads.ts';
@@ -57,38 +51,5 @@ export async function endSeriesBooking(
   return settle(answer, signal, (data) => {
     const done = parseSeriesBookingEnded(data);
     return done?.seriesBookingId.toLowerCase() === id ? done : null;
-  });
-}
-
-/** The terms of cancelling one booked week and its weekly seat with it (the same terms as that week alone). */
-export async function getWeeklyCancelTerms(
-  client: SeriesBookingsClient,
-  bookingId: string,
-  signal: AbortSignal,
-): Promise<RpcResult<WeeklyCancelTerms>> {
-  const answer = await client
-    .rpc('get_cancel_terms', { p_booking_id: bookingId, p_scope: 'weekly' })
-    .abortSignal(signal);
-  return settle(answer, signal, parseWeeklyCancelTerms);
-}
-
-/** The passenger cancels one booked week and ends its weekly seat; `ackLate` only once a late cancel's notice was shown. */
-export async function cancelWeeklyBooking(
-  client: SeriesBookingsClient,
-  input: { bookingId: string; ackLate: boolean; clientRequestId: string },
-  signal: AbortSignal,
-): Promise<RpcResult<WeeklyBookingCancelled>> {
-  const answer = await client
-    .rpc('cancel_booking', {
-      p_booking_id: input.bookingId,
-      p_scope: 'weekly',
-      p_ack_late: input.ackLate,
-      p_client_request_id: input.clientRequestId,
-    })
-    .abortSignal(signal);
-  const bookingId = input.bookingId.toLowerCase();
-  return settle(answer, signal, (data) => {
-    const done = parseWeeklyBookingCancelled(data);
-    return done?.bookingId.toLowerCase() === bookingId ? done : null;
   });
 }

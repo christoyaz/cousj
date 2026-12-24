@@ -456,14 +456,10 @@ export type {
   SeriesBookingMember,
   SeriesBookingStatus,
   SeriesBookingWeek,
-  WeeklyBookingCancelled,
-  WeeklyCancelTerms,
 } from '@cousj/schemas';
 export {
-  cancelWeeklyBooking,
   endSeriesBooking,
   getSeriesBooking,
-  getWeeklyCancelTerms,
   type SeriesBookingsClient,
 } from './src/series-bookings.ts';
 // B30: Home's read.

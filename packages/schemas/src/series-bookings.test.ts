@@ -1,11 +1,6 @@
-// B37 part 4's parsers (03 §3.6 SB-4, §4.6; 05 M34): what the app reads of a standing weekly seat and of its weekly cancel.
+// B37 part 4's parsers (03 §3.6 SB-4, §4.6; 05 M34): what the app reads of a standing weekly seat.
 import { describe, expect, it } from 'vitest';
-import {
-  parseSeriesBooking,
-  parseSeriesBookingEnded,
-  parseWeeklyBookingCancelled,
-  parseWeeklyCancelTerms,
-} from '../index.ts';
+import { parseSeriesBooking, parseSeriesBookingEnded } from '../index.ts';
 
 const SEAT = '3b7a1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
 const SERIES = '5c8b2d3e-6f70-4b8c-9d8e-0f1a2b3c4d5e';
@@ -141,53 +136,5 @@ describe('parseSeriesBookingEnded', () => {
     expect(parseSeriesBookingEnded({ ...ended, status: 'active' })).toBeNull();
     expect(parseSeriesBookingEnded({ ...ended, ended_at: null })).toBeNull();
     expect(parseSeriesBookingEnded(undefined)).toBeNull();
-  });
-});
-
-describe('the weekly cancel', () => {
-  const terms = {
-    free: true,
-    reason: 'window',
-    counts_as_late: false,
-    fee_pct: null,
-    fee_minor: null,
-    reason_required: false,
-    passengers_affected: null,
-    weekly: { series_booking_id: SEAT, weekday: 1 },
-  };
-  it('reads the terms with the seat they would end', () => {
-    expect(parseWeeklyCancelTerms(terms)).toEqual({
-      free: true,
-      reason: 'window',
-      countsAsLate: false,
-      feeMinor: null,
-      reasonRequired: false,
-      passengersAffected: null,
-      weekly: { seriesBookingId: SEAT, weekday: 1 },
-    });
-  });
-  it('refuses terms with no seat, or the occurrence terms', () => {
-    expect(parseWeeklyCancelTerms({ ...terms, weekly: null })).toBeNull();
-    expect(parseWeeklyCancelTerms({ ...terms, weekly: undefined })).toBeNull();
-    expect(
-      parseWeeklyCancelTerms({ ...terms, weekly: { series_booking_id: SEAT, weekday: 9 } }),
-    ).toBeNull();
-    expect(parseWeeklyCancelTerms({ ...terms, free: false })).toBeNull();
-  });
-  it('reads a cancel that ended the seat, and not one that did not', () => {
-    const done = {
-      booking_id: BOOKING,
-      status: 'cancelled_by_passenger',
-      late: false,
-      weekly: true,
-    };
-    expect(parseWeeklyBookingCancelled(done)).toEqual({
-      bookingId: BOOKING,
-      late: false,
-      weekly: true,
-    });
-    expect(parseWeeklyBookingCancelled({ ...done, weekly: undefined })).toBeNull();
-    expect(parseWeeklyBookingCancelled({ ...done, weekly: false })).toBeNull();
-    expect(parseWeeklyBookingCancelled({ ...done, status: 'cancelled_by_driver' })).toBeNull();
   });
 });
