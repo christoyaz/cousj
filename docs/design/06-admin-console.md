@@ -295,6 +295,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_actor uuid := private.require_staff('moderator'); v_r public.reports;
 begin
   perform private.require_reason(p_reason);             -- trim, 10..500 chars → 'reason_required'
+                                                        -- as built, 23 Dec 2026: an e-mail, phone, coordinate or token → 'invalid_input' {reason, personal_data}
   select * into v_r from public.reports where id = p_report_id for update;
   if not found then raise exception using errcode='PT404', message='not_found'; end if;
   if v_r.status <> 'in_review' then                    -- report_status enum of section 02

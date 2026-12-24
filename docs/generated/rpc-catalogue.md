@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 90.
+Functions: 91.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -25,6 +25,7 @@ Functions: 90.
 | `begin_insert_quote` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | not_the_trips_driver_or_blocked_either_way: `not_found`; request_not_pending: `invalid_state`; trip_not_scheduled: `invalid_state`; trip_full: `seat_unavailable`; more_than_limits_quotes_per_min_a_minute: `rate_limited` | — |
 | `begin_invite_quote` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | not_the_driver_or_the_invited_owner_or_blocked_either_way_or_pin_not_open: `not_found`; trip_not_scheduled: `invalid_state`; pin_not_matching_the_trip: `invalid_input`; trip_full: `trip_full`; more_than_limits_quotes_per_min_a_minute: `rate_limited` | — |
 | `begin_invite_quote_for_request` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | not_the_invites_passenger_or_not_a_pending_invite_or_blocked: `not_found`; more_than_limits_quotes_per_min_a_minute: `rate_limited` | — |
+| `begin_pin_refine` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | not_the_trips_driver_or_unknown_trip: `not_found`; trip_not_scheduled: `invalid_state`; no_ids_more_than_ten_a_repeat_or_a_null: `invalid_input`; more_than_limits_quotes_per_min_a_minute: `rate_limited` | — |
 | `begin_trip_quote` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | mode_other_than_publish_or_pin: `invalid_input`; campus_closed_missing_or_null: `not_found`; direction_not_to_or_from_campus: `invalid_input`; pin_not_lat_lng: `invalid_input`; pin_outside_lebanon_or_not_1_to_100_km: `pin_out_of_area`; more_than_limits_quotes_per_min_a_minute: `rate_limited` | — |
 | `block_user` | U-ACC, U-REQ, U-CXL, U-BLK | `42501`: anon, svc; `invalid_input`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_shared_history_or_an_unknown_id: `not_found`; a_block_the_other_way: `no effect on the answer`; the_51st_of_a_beirut_day: `rate_limited`; an_existing_block: `{blocked: true, cancelled_bookings: 0, cancelled_requests: 0}`; same_key_other_arguments: `idempotency_key_reused` | `block.system_cancel` |
 | `cancel_booking` | U-ACC | `42501`: anon, svc | `not_found` | unknown_booking_or_not_its_passenger: `not_found`; not_confirmed: `invalid_state`; trip_arrived_completed_cancelled_or_lapsed: `invalid_state`; scope_other_than_occurrence_or_weekly: `invalid_input`; weekly_without_a_live_weekly_seat: `invalid_input`; late_without_the_ack: `late_fee_not_acknowledged`; late_unless_free_cancel_until_or_the_grace: `late_fee_not_acknowledged`; same_key_other_arguments: `idempotency_key_reused` | — |
@@ -155,7 +156,7 @@ Functions: 38.
 
 ## Server functions (`svc`)
 
-Functions: 21.
+Functions: 22.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -177,6 +178,7 @@ Functions: 21.
 | `svc.quote_context` | svc | `42501`: anon | `42501` | campus_closed_missing_or_null: `not_found`; pin_not_lat_lng: `invalid_input`; departure_missing_or_infinite: `invalid_input` | — |
 | `svc.read_route` | svc | `42501`: anon | `42501` | a_missing_or_malformed_key: `null`; a_hit_touches_last_used_at: `last_used_at = now()` | — |
 | `svc.refine_context` | svc | `42501`: anon | `42501` | caller_not_an_active_member: `account_inactive`; campus_missing_or_closed: `not_found`; direction_or_pin_out_of_range: `invalid_input`; more_than_ten_trip_ids_or_no_list: `invalid_input` | — |
+| `svc.refine_pins_context` | svc | `42501`: anon | `42501` | caller_not_an_active_member: `account_inactive`; caller_does_not_drive_the_trip_or_unknown_trip: `not_found`; trip_not_scheduled: `invalid_state`; no_list_or_more_than_ten_ids: `invalid_input` | — |
 | `svc.store_edit_quote` | svc | `42501`: anon | `42501` | not_a_json_object: `invalid_input`; an_unknown_key_or_a_mode_other_than_edit: `invalid_input`; a_missing_or_mistyped_field: `invalid_input`; a_stale_route_version_or_a_requester_who_is_not_the_trips_driver: `invalid_input`; stops_not_the_trips_live_ones_in_order_each_at_its_own_point: `invalid_input`; route_line_not_a_geojson_linestring_of_2_to_10000_points: `invalid_input`; trip_not_scheduled: `invalid_state` | — |
 | `svc.store_route` | svc | `42501`: anon | `42501` | not_a_json_object: `invalid_input`; an_unknown_key: `invalid_input`; a_key_not_64_hex: `invalid_input`; a_distance_or_duration_not_a_positive_integer: `invalid_input`; legs_not_a_list_of_1_to_50_whole_distance_and_duration_pairs: `invalid_input`; route_line_not_a_geojson_linestring_of_2_to_10000_points: `invalid_input`; a_pinned_row_is_never_overwritten: `unchanged` | — |
 | `svc.store_route_quote` | svc | `42501`: anon | `42501` | not_a_json_object: `invalid_input`; an_unknown_key: `invalid_input`; a_mode_other_than_publish_insert_or_invite: `invalid_input`; an_invite_quote_naming_a_request_or_no_open_pin_of_the_trip: `invalid_input`; a_missing_or_mistyped_field: `invalid_input`; a_negative_distance_or_duration: `invalid_input`; publish_with_a_trip_route_version_or_shifts: `invalid_input`; publish_stops_not_origin_then_destination: `invalid_input`; insert_without_a_trip_its_current_version_or_a_pending_request_on_it: `invalid_input`; insert_stops_not_the_live_ones_in_order_plus_one_new_passenger_stop: `invalid_input`; a_shift_not_of_an_existing_stop: `invalid_input`; a_stop_point_not_a_lng_lat_pair: `invalid_input`; route_line_not_a_geojson_linestring_of_2_to_10000_points: `invalid_input` | — |

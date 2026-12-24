@@ -212,6 +212,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.tell_seat_ended(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.tell_seat_ended(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.tell_seat_ended(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_retention_standing_seats(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_retention_standing_seats(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_retention_standing_seats(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.delete_member_seats()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.delete_member_seats()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.delete_member_seats()', false);
@@ -620,6 +623,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.sanction_notify(text, uuid, jsonb, text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.sanction_notify(text, uuid, jsonb, text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.sanction_notify(text, uuid, jsonb, text)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.trip_notice_ctx(text, jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trip_notice_ctx(text, jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trip_notice_ctx(text, jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.scrub_driver_name()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.scrub_driver_name()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.scrub_driver_name()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.is_dispute_party(uuid, uuid, uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.is_dispute_party(uuid, uuid, uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.is_dispute_party(uuid, uuid, uuid, uuid)', false);
