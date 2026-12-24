@@ -203,7 +203,7 @@ describe('EditProfileRoute: M44', () => {
   it('the faculties still loading or failed: no chip, Save disabled; Try again reads them again', async () => {
     mockFaculties = { status: 'loading' };
     await renderWithI18n(<EditProfileRoute />);
-    expect(screen.queryByRole('radio', { name: 'School of Fixtures' })).toBeNull();
+    expect(screen.queryByLabelText('Faculty')).toBeNull();
     expect(saveButton()).toBeDisabled();
     mockFaculties = { status: 'error', error: { code: 'network', params: {} }, retrying: false };
     await screen.unmount();
