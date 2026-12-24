@@ -3,6 +3,7 @@
 // the direction and the campus, and the point M17 confirmed (lib/pin-result.ts) is taken when M22 is focused
 // again; Search keeps the search in the find session and pushes the results. Nothing calls the server on its own.
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
 import type { Campus } from '@cousj/api-client';
 import { putPinResult, takePinResult } from '../../../lib/pin-result';
 import { renderWithI18n } from '../../../test/render';
@@ -22,6 +23,7 @@ jest.mock('../../../lib/supabase', () => ({
     },
   }),
 }));
+const mockEffects: (() => unknown)[] = [];
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => ({
@@ -34,6 +36,7 @@ jest.mock('expo-router', () => ({
   // M22 takes the point when it is focused: the tests focus it by hand.
   useFocusEffect: (effect: () => void) => {
     mockFocus = effect;
+    mockEffects.push(effect);
   },
 }));
 
@@ -371,5 +374,42 @@ describe('FindRoute: times the server refuses, and Back from the campus list', (
     expect(mockBack).not.toHaveBeenCalled();
     expect(screen.getByText(POINT.label)).toBeOnTheScreen();
     expect(searchButton()).toBeEnabled();
+  });
+
+  it('Android’s Back from the campus list returns to the trip step too, only while M22 is focused', async () => {
+    const add = jest.spyOn(BackHandler, 'addEventListener');
+    await renderWithI18n(<FindRoute />);
+    await setTime('2026-12-16T14:00:00Z');
+    mockEffects.length = 0;
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'To CXA North Hill. Change the campus' }),
+    );
+    // Nothing listens until the screen's focus effect runs.
+    expect(add).not.toHaveBeenCalled();
+    await act(() => {
+      mockEffects.forEach((effect) => effect());
+    });
+    const listener = add.mock.calls.at(-1)?.[1] as () => boolean;
+    await act(() => {
+      expect(listener()).toBe(true);
+    });
+    expect(searchButton()).toBeEnabled();
+    add.mockRestore();
+  });
+
+  it('a time that passes while the page is open turns Search off', async () => {
+    // The page's own clock must be on the fake timers for this one.
+    jest.useFakeTimers({
+      now: new Date(),
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+    });
+    await renderWithI18n(<FindRoute />);
+    await setTime('2026-12-16T12:05:00Z'); // 14:05, five minutes ahead
+    expect(searchButton()).toBeEnabled();
+    await act(() => {
+      jest.advanceTimersByTime(10 * 60_000);
+    });
+    expect(screen.getByText('That time has passed. Choose a later one.')).toBeOnTheScreen();
+    expect(searchButton()).toBeDisabled();
   });
 });
