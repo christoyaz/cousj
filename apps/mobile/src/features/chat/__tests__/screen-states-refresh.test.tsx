@@ -1,7 +1,8 @@
 // M14: a failed re-read of a loaded list keeps the rows and says so (05 §4.1 S-ERR as amended S0-70, S0-71).
-import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, cleanup, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { View } from 'react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { TestRootLayout } from '../../../test/TestRootLayout';
 import { TabStack } from '../../shell';
 import { ChatsScreen } from '../screens/ChatsScreen';
@@ -44,7 +45,8 @@ jest.mock('@cousj/api-client', () => ({
 }));
 jest.mock('../../../lib/supabase', () => ({ getSupabase: () => ({}) }));
 
-it('keeps the list and shows a refresh strip', async () => {
+/** Loads the list, then fails the re-read that coming back to the tab makes. */
+async function failReRead() {
   await Promise.resolve(
     renderRouter(
       {
@@ -70,6 +72,27 @@ it('keeps the list and shows a refresh strip', async () => {
   await act(async () => {
     await Promise.resolve();
   });
+}
+
+beforeEach(() => {
+  mockFail = false;
+  mockReads = 0;
+});
+
+afterEach(async () => {
+  await cleanup();
+  resetConnection();
+});
+
+it('keeps the list and shows a refresh strip', async () => {
+  await failReRead();
   expect(screen.getByRole('button', { name: /Karim Haddad/ })).toBeOnTheScreen();
-  expect(screen.queryByText(/refresh/i)).not.toBeNull();
+  expect(screen.queryByText(/Couldn't refresh/)).not.toBeNull();
+});
+
+it('shows only the offline strip when the re-read fails offline (05 §4.1 S-OFF)', async () => {
+  setConnection({ offline: true });
+  await failReRead();
+  expect(screen.getByText(/You're offline/)).toBeOnTheScreen();
+  expect(screen.queryByText(/Couldn't refresh/)).toBeNull();
 });

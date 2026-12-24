@@ -30,7 +30,7 @@ afterEach(() => resetConnection());
 const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
 
-import { resetConnection } from '../../../lib/connection';
+import { resetConnection, setConnection } from '../../../lib/connection';
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string, args: Call['args']) => ({
@@ -174,5 +174,16 @@ describe('M12 states', () => {
     await fireEvent.press(again);
     await screen.findByRole('button', { name: /From CST Mar Roukoz/ });
     expect(screen.queryByRole('button', { name: /Couldn't refresh/ })).toBeNull();
+  });
+
+  it('shows only the offline strip when a re-read fails offline (05 §4.1 S-OFF)', async () => {
+    mockRespond = answerUpcoming([drive]);
+    await Promise.resolve(renderTrips());
+    await screen.findByRole('button', { name: /From CST Mar Roukoz/ });
+    mockRespond = boom;
+    setConnection({ offline: true });
+    await goAndReturn();
+    await screen.findByText(/You're offline/);
+    expect(screen.queryByText(/Couldn't refresh/)).toBeNull();
   });
 });
