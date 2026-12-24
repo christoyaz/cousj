@@ -226,13 +226,16 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
         ? { key: TITLE_DRIVER_MARK, params: {} }
         : underWay && marked.length > 0
           ? { key: TITLE_UNDER_WAY, params: {} }
-          : time === null
-            ? to
-              ? { key: TITLE_NO_TIME, params: { campus } }
-              : { key: TITLE_FROM_NO_TIME, params: {} }
-            : to
-              ? { key: TITLE, params: { campus, time } }
-              : { key: TITLE_FROM, params: { time } };
+          : // interrupted after a seat completed (TR-7): no arrival at the campus to claim
+            wrapUp.tripStatus === 'cancelled'
+            ? { key: TITLE_FROM_NO_TIME, params: {} }
+            : time === null
+              ? to
+                ? { key: TITLE_NO_TIME, params: { campus } }
+                : { key: TITLE_FROM_NO_TIME, params: {} }
+              : to
+                ? { key: TITLE, params: { campus, time } }
+                : { key: TITLE_FROM, params: { time } };
   return {
     title,
     // the driver's sheet mid-trip lists the seats that have an outcome, not the riders still ahead

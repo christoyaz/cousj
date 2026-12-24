@@ -247,6 +247,26 @@ describe('TripRoute (M26 wired)', () => {
     expect(mockCalls.map(({ name }) => name)).not.toContain('get_trip_wrap_up');
   });
 
+  it('opens it for a seat completed on an interrupted trip (TR-7)', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(
+        ok(
+          call.name === 'get_trip'
+            ? {
+                ...passengerPage,
+                status: 'cancelled',
+                my_booking: { ...passengerPage.my_booking, status: 'completed' },
+              }
+            : call.name === 'get_trip_wrap_up'
+              ? { trip_id: TRIP, trip_status: 'cancelled', arrived_at: null, bookings: [] }
+              : null,
+        ),
+      );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    await renderWithI18n(<TripRoute />);
+    expect(await screen.findByRole('header', { name: 'Trip finished' })).toBeOnTheScreen();
+  });
+
   it('opens it mid-trip for a passenger marked absent, titled so, with the contest (M41)', async () => {
     mockRespond = (call) =>
       Promise.resolve(
@@ -417,7 +437,7 @@ describe('TripRoute (M26 wired)', () => {
     expect(await screen.findByRole('button', { name: /^Contest the mark/ })).toBeOnTheScreen();
   });
 
-  it.each(['cancelled_by_driver', 'completed', 'disputed', 'confirmed'])(
+  it.each(['cancelled_by_driver', 'disputed', 'confirmed'])(
     'opens no wrap-up on an interrupted trip for a seat that reads %s (no mark the page can be sure of)',
     async (seat) => {
       mockRespond = (call) =>
@@ -439,7 +459,7 @@ describe('TripRoute (M26 wired)', () => {
     },
   );
 
-  it.each(['no_show', 'completed', 'disputed'])(
+  it.each(['no_show', 'disputed'])(
     "opens no wrap-up for the driver of an interrupted trip whose seat reads %s (the driver has no « didn't come » mark against them)",
     async (seat) => {
       mockRespond = (call) =>

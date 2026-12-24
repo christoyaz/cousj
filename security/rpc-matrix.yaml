@@ -2293,6 +2293,8 @@ private:
     - private.job_privacy_retention(timestamp with time zone)
     - private.job_retention_exports(timestamp with time zone)
     - private.job_retention_chat(timestamp with time zone)
+    - private.job_retention_moderation(timestamp with time zone)
+    - private.job_retention_consents(timestamp with time zone)
     - private.job_pseudonymise_history(timestamp with time zone)
     # B37 part 4a, 03 SB-4: ends one standing seat; tells one side that a seat ended (the dedupe key is the seat's).
     - private.check_booking_cancel_scope(text) # B37 part 4b, 03 §4.6: the scope check of cancel_booking, remove_passenger, get_cancel_terms (weekly allowed)
