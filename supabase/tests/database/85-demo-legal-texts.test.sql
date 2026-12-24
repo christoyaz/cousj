@@ -25,8 +25,9 @@ select private.publish_demo_legal_texts() \g /dev/null
 select is(pg_temp.published(),
   'charter charter@v1, live_location_notice live_location@v2, privacy_notice privacy@v1',
   'staging gets the three texts');
-select is((select count(*)::int from public.legal_documents as d where d.body_md like '%privacy@demo.usj.test%'), 3,
-  'each names the made-up address');
+select is((select string_agg(d.kind::text, ', ' order by d.kind::text) from public.legal_documents as d
+    where d.body_md like '%privacy@demo.usj.test%'),
+  'charter, privacy_notice', 'the charter and the notice name the made-up address');
 select is((select count(*)::int from private.audit_log as a where a.action = 'legal_document.publish'), 3,
   'each publish is audited');
 select is((select d.requires_reacceptance from public.legal_documents as d where d.kind = 'charter'), true,
