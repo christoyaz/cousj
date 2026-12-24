@@ -2,8 +2,10 @@
 // passenger once the seat is cancelled (02 §5.3), so the page asks the member's own Trips rows (list_my_trips,
 // the Trips tab's read, 05 M12: the next 31 days and the last 30) for the seat on this trip. Only a seat the
 // driver cancelled with a driver the member may still see counts: a seat the member cancelled, a trip no row
-// names and a read with no answer all say "none", and the page keeps "no longer available". The server lists
-// a cancelled seat for 24 hours after the cancel, or until its departure.
+// names and a read with no answer all say "none", and the page keeps what it showed ("no longer available", or
+// the trip the search remembers). The server lists a cancelled seat for 24 hours after the cancel, hides it
+// until the trip's departure, and lists it again after, for the 30 days of M12's Past. Switched off, it reads
+// nothing (the seat the member cancelled on this page is known).
 import { listMyTrips, type MyTrip } from '@cousj/api-client';
 import { useEffect, useState } from 'react';
 import { getSupabase } from '../../lib/supabase';
@@ -35,11 +37,12 @@ function cancelledSeat(rows: readonly MyTrip[], tripId: string): CancelledSeat |
   return null;
 }
 
-export function useCancelledSeat(tripId: string, now: Date): CancelledSeatQuery {
+export function useCancelledSeat(tripId: string, now: Date, enabled: boolean): CancelledSeatQuery {
   // The state names the trip it belongs to, so another trip's answer is never shown for this one.
   const [state, setState] = useState<{ tripId: string; query: CancelledSeatQuery } | null>(null);
   const [at] = useState(() => now.getTime());
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), READ_TIMEOUT_MS);
@@ -71,6 +74,7 @@ export function useCancelledSeat(tripId: string, now: Date): CancelledSeatQuery 
       clearTimeout(timer);
       controller.abort();
     };
-  }, [tripId, at]);
+  }, [tripId, at, enabled]);
+  if (!enabled) return NONE;
   return state !== null && state.tripId === tripId ? state.query : { status: 'loading' };
 }

@@ -119,7 +119,7 @@ describe('useCancelledSeat', () => {
     const hook = await settled();
     await waitFor(() => expect(hook.result.current.status).toBe('cancelled'));
     await act(async () => {
-      hook.rerender({ id: OTHER, on: true });
+      await hook.rerender({ id: OTHER, on: true });
       await Promise.resolve();
     });
     expect(hook.result.current.status).not.toBe('cancelled');

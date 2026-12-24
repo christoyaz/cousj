@@ -833,6 +833,9 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     mockCancel.mockReset();
     mockRefetch.mockReset();
     mockTerms = { status: 'ready', terms: freeTerms };
+    forgetFind();
+    mockMyTrips = [];
+    mockMyTripsCalls.length = 0;
   });
 
   it('a confirmed seat opens the sheet, and a free cancel sends the booking, tells the page and the driver was notified', async () => {
