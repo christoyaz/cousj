@@ -59,6 +59,9 @@ jest.mock('../../campuses', () => ({
 }));
 // The newest recent pin (get_my_recent_pins), as the hook gives it: null while loading, on failure and with none.
 let mockPickup: { label: string; lat: number; lng: number } | null = null;
+// The home point as the pin feature offers it (home-point.test.ts): none unless a test gives one.
+let mockHome: unknown = { status: 'none' };
+jest.mock('../../pin', () => ({ useHomePlace: () => mockHome }));
 jest.mock('../search-queries', () => ({
   useRecentCampuses: () => ({ query: { status: 'ready', campuses: [] }, retry: jest.fn() }),
   useRecentPickup: () => mockPickup,
@@ -282,8 +285,8 @@ describe('FindRoute: the direction of the session (demo gap 9, DS-03 and DS-06)'
   });
 });
 
-// 05 M22 Accept: "the last used values prefill (from get_my_recent_pins() ...)". No Home point exists (02 has no
-// row for it yet), so the newest recent point is the pickup: DS-03 and DS-06 start from Maya's "Kaslik exit".
+// 05 M22 Accept: "the last used values prefill (from get_my_recent_pins() ...)". The home point comes first (02
+// S0-124b); with none, the newest recent point is the pickup: DS-03 and DS-06 start from Maya's "Kaslik exit".
 describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
   const KASLIK = { label: 'Kaslik exit', lat: 33.9795, lng: 35.6191 };
   afterEach(() => jest.useRealTimers());
@@ -291,6 +294,7 @@ describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
     fakeDate(MORNING);
     mockParams = {};
     mockPickup = null;
+    mockHome = { status: 'none' };
     forgetFind();
     takePinResult('pickup');
     takePinResult('dropoff');
@@ -314,6 +318,23 @@ describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
       screen.getByRole('radio', { name: 'CXA North Hill, North Hill, Rue des Pins' }),
     );
     expect(await screen.findByText('Kaslik exit')).toBeOnTheScreen();
+  });
+
+  it('opens at the home point, before the last used one', async () => {
+    mockParams = { campus: CXA };
+    mockPickup = KASLIK;
+    mockHome = { status: 'ready', place: { label: 'Zouk Mosbeh', lat: 33.95, lng: 35.62 } };
+    await renderWithI18n(<FindRoute />);
+    expect(await screen.findByText('Zouk Mosbeh')).toBeOnTheScreen();
+    expect(screen.queryByText('Kaslik exit')).toBeNull();
+  });
+
+  it('waits for the home point before falling back to the last used one', async () => {
+    mockParams = { campus: CXA };
+    mockPickup = KASLIK;
+    mockHome = { status: 'loading' };
+    await renderWithI18n(<FindRoute />);
+    expect(screen.queryByText('Kaslik exit')).toBeNull();
   });
 
   it('shows no point when there is no recent one', async () => {
