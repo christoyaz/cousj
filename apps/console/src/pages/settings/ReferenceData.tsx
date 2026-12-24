@@ -13,16 +13,19 @@ import {
 } from '@cousj/api-client';
 import { FACULTY_KINDS, LEGAL_DOCUMENT_KINDS, type LegalDocumentKind } from '@cousj/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
 import { DateTime } from '../../components/DateTime';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
+import { takeLostFocus } from '../../components/focus';
 import { ReasonDialog } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { Input, Textarea } from '../../components/ui/Field';
+import { unanswered } from '../campuses/lost';
 
 const CALL_LIMIT_MS = 15_000;
 // A version is <prefix>@v<number>, the prefix fixed by the kind (the server refuses any other).
@@ -84,14 +87,18 @@ function ReferenceDataForAdmin() {
   );
 }
 
-function Refusal({ error }: { error: unknown }) {
+const codeOf = (error: unknown) =>
+  error instanceof Refused || error instanceof ReadFailure ? error.code : 'unknown';
+
+/** A refusal, on the page or (with the way on when it is about the sign-in) inside its dialog. */
+function Refusal({ error, inDialog = false }: { error: unknown; inDialog?: boolean }) {
   const { t } = useTranslation();
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
   const rule = error instanceof Refused ? error.params['rule'] : undefined;
   const known = RULES.find((r) => r === rule);
-  const code = error instanceof Refused || error instanceof ReadFailure ? error.code : 'unknown';
+  const Sentence = inDialog ? DialogRefusal : ErrorMessage;
   return known === undefined ? (
-    <ErrorMessage code={code} reference={reference} />
+    <Sentence code={codeOf(error)} reference={reference} />
   ) : (
     <p role="alert">{t(`console.reference.rule.${known}`)}</p>
   );
@@ -103,6 +110,11 @@ function Faculties() {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<{ old: AdminFaculty | null; draft: Draft } | null>(null);
   const [asking, setAsking] = useState(false);
+  // True from the click to the answer: the mutation's own pending flag reaches the screen a tick later.
+  const inFlight = useRef(false);
+  const release = () => {
+    inFlight.current = false;
+  };
 
   const query = useQuery({
     queryKey: ['faculties'],
@@ -114,11 +126,18 @@ function Faculties() {
       if (answer.error !== null) throw new Refused(answer.error.code, answer.error.params);
       return answer.data;
     },
+    // A refusal keeps the dialog, so what was typed is not lost (06 §4.2).
     onSuccess: async () => {
+      release();
+      setAsking(false);
       setEditing(null);
       await queryClient.invalidateQueries({ queryKey: ['faculties'] });
     },
-    onSettled: () => setAsking(false),
+    onError: async (error) => {
+      release();
+      if (unanswered(codeOf(error)))
+        await queryClient.invalidateQueries({ queryKey: ['faculties'] });
+    },
   });
 
   const open = (old: AdminFaculty | null) => {
@@ -148,10 +167,11 @@ function Faculties() {
   return (
     <div className="grid gap-3">
       <h3 className="font-semibold">{t('console.reference.faculties')}</h3>
-      {query.isError ? (
-        <Refusal error={query.error} />
-      ) : query.data === undefined ? (
-        <p role="status">{t('console.settings.loading')}</p>
+      {query.isError ? <Refusal error={query.error} /> : null}
+      {query.data === undefined ? (
+        query.isError ? null : (
+          <p role="status">{t('console.settings.loading')}</p>
+        )
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-start text-sm">
@@ -255,24 +275,34 @@ function Faculties() {
             <Button type="submit" disabled={!ready}>
               {t('console.reference.saveFaculty')}
             </Button>
-            <Button variant="outline" onClick={() => setEditing(null)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                save.reset();
+                setEditing(null);
+              }}
+            >
               {t('console.reason.cancel')}
             </Button>
           </div>
         </form>
       )}
       {save.isSuccess && editing === null ? (
-        <p role="status">{t('console.reference.facultySaved')}</p>
+        <p ref={takeLostFocus} tabIndex={-1} role="status">
+          {t('console.reference.facultySaved')}
+        </p>
       ) : null}
-      {save.isError ? <Refusal error={save.error} /> : null}
       <ReasonDialog
         open={asking}
         onOpenChange={setAsking}
         title={t('console.reference.saveFaculty')}
         confirmLabel={t('console.reference.saveFaculty')}
         pending={save.isPending}
+        consequence={save.isError ? <Refusal error={save.error} inDialog /> : undefined}
         onConfirm={(result) => {
-          if (fields !== null) save.mutate({ faculty: fields, reason: result.reason });
+          if (inFlight.current || fields === null) return;
+          inFlight.current = true;
+          save.mutate({ faculty: fields, reason: result.reason });
         }}
       />
     </div>
@@ -288,6 +318,11 @@ function LegalTexts() {
   const [kind, setKind] = useState<LegalDocumentKind>('charter');
   const [text, setText] = useState(EMPTY);
   const [asking, setAsking] = useState(false);
+  // True from the click to the answer, as above.
+  const inFlight = useRef(false);
+  const release = () => {
+    inFlight.current = false;
+  };
   // A charter or privacy notice: every member accepts again, the admin too (02 §5.2).
   const reaccept = kind === 'charter' || kind === 'privacy_notice';
   // A new live location notice stops trip publishing until each driver accepts it.
@@ -308,21 +343,37 @@ function LegalTexts() {
       return answer.data;
     },
     onSuccess: async () => {
+      release();
+      setAsking(false);
       setText(EMPTY);
       await queryClient.invalidateQueries({ queryKey: ['legal-versions'] });
     },
-    onSettled: () => setAsking(false),
+    // With no answer the text may be published: the list is read again, since a higher version number would make
+    // every member accept twice.
+    onError: async (error) => {
+      release();
+      if (unanswered(codeOf(error)))
+        await queryClient.invalidateQueries({ queryKey: ['legal-versions'] });
+    },
   });
+  const lost =
+    publish.isError && unanswered(codeOf(publish.error)) ? (
+      <p role="alert">{t('console.reference.maybePublished')}</p>
+    ) : null;
   const ready = text.version !== '' && text.title.trim() !== '' && text.body.trim() !== '';
-  const set = (patch: Partial<typeof EMPTY>) => setText((now) => ({ ...now, ...patch }));
+  const set = (patch: Partial<typeof EMPTY>) => {
+    if (publish.isSuccess) publish.reset();
+    setText((now) => ({ ...now, ...patch }));
+  };
 
   return (
     <div className="grid gap-3">
       <h3 className="font-semibold">{t('console.reference.legal')}</h3>
-      {query.isError ? (
-        <Refusal error={query.error} />
-      ) : query.data === undefined ? (
-        <p role="status">{t('console.settings.loading')}</p>
+      {query.isError ? <Refusal error={query.error} /> : null}
+      {query.data === undefined ? (
+        query.isError ? null : (
+          <p role="status">{t('console.settings.loading')}</p>
+        )
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-start text-sm">
@@ -405,23 +456,39 @@ function LegalTexts() {
         </div>
       </form>
       {publish.isSuccess ? <p role="status">{t('console.reference.published')}</p> : null}
-      {publish.isError ? <Refusal error={publish.error} /> : null}
+      {asking ? null : lost}
       <ReasonDialog
         open={asking}
         onOpenChange={setAsking}
         title={t('console.reference.publishTitle')}
         confirmLabel={t('console.reference.publish')}
-        {...(reaccept
-          ? { confirmWord: 'PUBLISH', consequence: <p>{t('console.reference.warning')}</p> }
-          : {
-              consequence: (
-                <p>
-                  {drivers ? t('console.reference.driversWarning') : t('console.reference.final')}
-                </p>
-              ),
-            })}
+        {...(reaccept ? { confirmWord: 'PUBLISH' } : {})}
+        consequence={
+          <div className="grid gap-2">
+            <p>
+              {t('console.reference.publishing', {
+                document: t(`console.reference.document.${kind}`),
+                version: text.version.trim(),
+                title: text.title.trim(),
+              })}
+            </p>
+            <p>
+              {reaccept
+                ? t('console.reference.warning')
+                : drivers
+                  ? t('console.reference.driversWarning')
+                  : t('console.reference.final')}
+            </p>
+            {publish.isError ? <Refusal error={publish.error} inDialog /> : null}
+            {lost}
+          </div>
+        }
         pending={publish.isPending}
-        onConfirm={(result) => publish.mutate(result.reason)}
+        onConfirm={(result) => {
+          if (inFlight.current) return;
+          inFlight.current = true;
+          publish.mutate(result.reason);
+        }}
       />
     </div>
   );

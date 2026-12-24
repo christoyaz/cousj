@@ -1,6 +1,6 @@
 // The reference data group of C10 (design 06 §9.9, §10): the faculty list and the legal text versions, admin only.
 // Queried by role and name (09 §4.10); the server's answers are faked at the client. Fictitious data.
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   asStaff,
@@ -219,4 +219,119 @@ it('warns what a new live location notice does to drivers (B45)', async () => {
     target: { value: 'live_location_notice' },
   });
   expect(screen.getByText(/Drivers must accept a new live location notice/)).toBeTruthy();
+});
+
+async function publishLicences() {
+  await screen.findByRole('cell', { name: 'charter@v1' });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Text' }), {
+    target: { value: 'licences' },
+  });
+  type('Version', 'licences@v2');
+  type('Title', 'Licences two');
+  type(/Text in Markdown/, 'A fictitious text.');
+  fireEvent.click(screen.getByRole('button', { name: 'Publish…' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByRole('textbox', { name: /Reason/ }), {
+    target: { value: 'A new test text' },
+  });
+  return { dialog, confirm: within(dialog).getByRole('button', { name: 'Publish' }) };
+}
+const onPublish = (answer: () => Answer) => (call: Call) =>
+  call.name === 'admin_publish_legal_document' ? answer() : reads(call);
+
+describe('ReferenceData, review of the final head', () => {
+  it('names what it publishes, and sends exactly that', async () => {
+    const { calls } = setup(onPublish(() => ok({ ...versions[0], version: 'licences@v2' })));
+    const { dialog, confirm } = await publishLicences();
+    expect(within(dialog).getByText(/licences@v2, Licences two/)).toBeTruthy();
+    fireEvent.click(confirm);
+    await waitFor(() => expect(sent(calls, 'admin_publish_legal_document')).toHaveLength(1));
+    expect(sent(calls, 'admin_publish_legal_document')[0]?.args).toEqual({
+      p_kind: 'licences',
+      p_version: 'licences@v2',
+      p_title: 'Licences two',
+      p_body_md: 'A fictitious text.',
+      p_reason: 'A new test text',
+    });
+  });
+
+  it('keeps the dialog and the text when the sign-in is refused', async () => {
+    setup(onPublish(() => refused('reauth_required', 403)));
+    const { dialog, confirm } = await publishLicences();
+    fireEvent.click(confirm);
+    expect(await within(dialog).findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('dialog')).toBe(dialog);
+  });
+
+  it('sends one publish for two clicks', async () => {
+    const { calls } = setup(onPublish(() => ok({ ...versions[0], version: 'licences@v2' })));
+    const { confirm } = await publishLicences();
+    act(() => {
+      confirm.click();
+      confirm.click();
+    });
+    expect(await screen.findByText(/Published/)).toBeTruthy();
+    expect(sent(calls, 'admin_publish_legal_document')).toHaveLength(1);
+  });
+
+  it('says a publish with no answer may have landed, and reads the versions again', async () => {
+    const { calls } = setup(onPublish(() => refused('network', 0)));
+    const { dialog, confirm } = await publishLicences();
+    fireEvent.click(confirm);
+    expect(await screen.findByText(/may have been published/)).toBeTruthy();
+    await waitFor(() => expect(sent(calls, 'admin_list_legal_documents')).toHaveLength(2));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText(/may have been published/)).toBeTruthy();
+  });
+
+  it('keeps the rows when a later read fails', async () => {
+    let lists = 0;
+    setup((call) => {
+      if (call.name === 'admin_publish_legal_document') return refused('network', 0);
+      if (call.name === 'admin_list_legal_documents' && ++lists > 1)
+        return refused('forbidden', 403);
+      return reads(call);
+    });
+    const { confirm } = await publishLicences();
+    fireEvent.click(confirm);
+    await waitFor(() => expect(lists).toBeGreaterThan(1));
+    await act(() => new Promise((done) => setTimeout(done, 1500)));
+    expect(screen.getByRole('cell', { name: 'charter@v1', hidden: true })).toBeTruthy();
+  });
+
+  it('adds a faculty, focuses the line that says so, and forgets a refusal on cancel', async () => {
+    let fail = true;
+    const { calls } = setup((call) =>
+      call.name === 'admin_upsert_faculty'
+        ? fail
+          ? refused('forbidden', 403)
+          : ok(faculty)
+        : reads(call),
+    );
+    await screen.findByRole('cell', { name: 'Test faculty' });
+    const save = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add a faculty' }));
+      type('Code', 'MXNEW');
+      type('Name', 'New faculty');
+      fireEvent.click(screen.getByRole('button', { name: 'Save faculty' }));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.change(within(dialog).getByRole('textbox'), {
+        target: { value: 'Added for this test' },
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save faculty' }));
+      return dialog;
+    };
+    const dialog = await save();
+    expect(await within(dialog).findByRole('alert')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    fail = false;
+    await save();
+    const done = await screen.findByText('Faculty saved.');
+    await waitFor(() => expect(document.activeElement).toBe(done));
+    expect(sent(calls, 'admin_upsert_faculty')[1]?.args).toMatchObject({
+      p_faculty: { code: 'MXNEW', name: 'New faculty', kind: 'faculty', active: true, sort: 0 },
+    });
+  });
 });
