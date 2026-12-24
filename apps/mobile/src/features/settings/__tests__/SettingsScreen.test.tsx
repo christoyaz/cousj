@@ -1,3 +1,4 @@
+import type { ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native';
 // M64 Settings (05 M64 as amended by S0-125; B26): two groups, "On this phone" (Notifications and Location with
 // the phone's state, Navigation app, Language) and "About CoUSJ" (Privacy notice, About). Emergency numbers is
@@ -127,7 +128,9 @@ describe('SettingsScreen, the navigation app choices (07 §9.4)', () => {
     // above and below, and 16 dp between rows keeps one row's slop off the next (07 §9.4).
     await renderWithI18n(<SettingsScreen {...props()} />);
     await fireEvent.press(screen.getByRole('button', { name: /^Navigation app/u }));
-    const style = StyleSheet.flatten(screen.getByTestId('settings-navApp-group').props.style);
+    const style = StyleSheet.flatten(
+      screen.getByTestId('settings-navApp-group').props.style as ViewStyle,
+    );
     expect(style).toMatchObject({ paddingVertical: 8, gap: 16 });
   });
 });
