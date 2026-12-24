@@ -106,6 +106,8 @@ In **Profile, Privacy centre** you can:
 
 **Deleting your account is not possible in the app yet**, even though the menu shows the option. To ask for deletion, write to the contact above.
 
+When account deletion is added, it will be completed within 10 days of your request. If on the tenth day your account is still suspended, or a report about you is still open, the account is deleted all the same, and we keep a one-way code of it (no name and no e-mail address) so that you cannot come back as a new account before the matter is over: until the suspension ends, or until the report is closed and, if it leads to a suspension or a ban, for as long as that stands. The code is removed within an hour after that.
+
 You can turn notifications off in your phone's settings. You can change or remove your faculty in your profile.
 
 Lebanon's Law No. 81 of 2018 gives you rights over your personal data, including to be informed, to get a copy, to have it corrected or erased, and to go to the courts. To use a right that the app does not offer, or to complain, write to privacy@demo.usj.test.
