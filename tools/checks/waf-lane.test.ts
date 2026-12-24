@@ -24,6 +24,11 @@ describe('the WAF image', () => {
     }
   });
 
+  it('runs as a user that is not root', () => {
+    const users = [...dockerfile().matchAll(/^USER (\S+)/gm)].map((m) => m[1]);
+    expect(users.at(-1)).toMatch(/^[1-9][0-9]*(:[1-9][0-9]*)?$/);
+  });
+
   it('pins the Coraza module version and the rule set by checksum', () => {
     expect(dockerfile()).toMatch(/github\.com\/corazawaf\/coraza-caddy\/v2@v2\.6\.\d+/);
     expect(dockerfile()).toMatch(
