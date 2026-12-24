@@ -86,8 +86,19 @@ export function ContestDetailPage() {
     );
   }
   if (query.data === undefined) return <p role="status">{t('console.contests.loading')}</p>;
-  // Keyed: the dialog, the choice and the outcome belong to one contest and never carry over to another.
-  return <Detail key={query.data.id} d={query.data} now={now} back={back} />;
+  // The wrapper stays, so a failed re-read says so above the contest without remounting what is under it.
+  return (
+    <div className="grid gap-4">
+      {query.isError ? (
+        <ErrorMessage
+          code={query.error instanceof ReadFailed ? query.error.message : 'unknown'}
+          reference={reference}
+        />
+      ) : null}
+      {/* Keyed: the dialog, the choice and the outcome belong to one contest and never carry over to another. */}
+      <Detail key={query.data.id} d={query.data} now={now} back={back} />
+    </div>
+  );
 }
 
 function History({ title, counts }: { title: string; counts: DisputeDetail['contester_history'] }) {
