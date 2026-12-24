@@ -13,8 +13,12 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
-  useFocusEffect: (effect: () => void) => {
-    jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    jest.requireActual<typeof import('react')>('react').useEffect(() => {
+      const cleanup = effect();
+      if (typeof cleanup === 'function') mockBlur = cleanup;
+      return cleanup;
+    }, [effect]);
   },
 }));
 jest.mock('../../profile', () => ({
@@ -27,6 +31,8 @@ jest.mock('../home-focus', () => ({
 }));
 jest.mock('../../../map', () => ({ CampusesMap: () => null }));
 
+// The focus effect's cleanup, which expo-router runs when another tab comes on top.
+let mockBlur: (() => void) | null = null;
 const mockCalls: string[] = [];
 let mockHome: unknown;
 let mockUnread = 0;
@@ -134,4 +140,15 @@ it('a signal raised before Home opened reads nothing more (one read on opening)'
   await renderWithI18n(<HomeScreen />);
   await settle();
   expect(mockCalls.filter((name) => name === 'get_home')).toHaveLength(1);
+});
+
+it('a signal while another tab is on top reads nothing; focus again reads once', async () => {
+  mockHome = home(null);
+  await renderWithI18n(<HomeScreen />);
+  await settle();
+  const before = mockCalls.filter((name) => name === 'get_home').length;
+  await act(() => void mockBlur?.());
+  await act(() => signalNotification());
+  await settle();
+  expect(mockCalls.filter((name) => name === 'get_home')).toHaveLength(before);
 });

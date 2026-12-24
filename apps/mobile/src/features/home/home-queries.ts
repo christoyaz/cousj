@@ -1,6 +1,6 @@
 // Home's read (05 M11 Reads, §7.2 ['home']; B30): get_home through @cousj/api-client, under the 10 s limit,
 // read again each time Home is focused, each time the app returns to the foreground with Home on top and each time
-// a notification arrives (the user: topic; a request answered, a seat booked, a trip edited or started elsewhere
+// a notification arrives or the user: topic joins (a request answered, a seat booked, a trip edited or started elsewhere
 // shows at once). A failed first read keeps nothing: Home then draws the card at rest, which needs no read (S0-88);
 // a failed re-read keeps the card shown.
 // useHomeBell is the bell's unread count (get_unread_counts, B25), read again on the same returns.
@@ -55,10 +55,12 @@ export function useHome(): HomeQuery {
           )
           .then((next) => {
             if (!live || controller !== own) return;
-            // A re-read on return to the foreground that fails leaves what Home already shows: the member may be
-            // offline at the kerb, and the next focus or return reads again. A failed read on focus keeps nothing.
-            if (foreground && next.status === 'error') return;
-            setQuery(next);
+            // A re-read (a return to the foreground, a notification) that fails leaves what Home already shows: the
+            // member may be offline at the kerb, and the next focus, return or signal reads again. A failed read on
+            // focus, with nothing shown yet, is the error.
+            setQuery((shown) =>
+              foreground && next.status === 'error' && shown.status === 'ready' ? shown : next,
+            );
           });
       };
       read(false);
