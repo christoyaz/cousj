@@ -186,10 +186,21 @@ describe('ExportRoute (M60 wired)', () => {
     expect(mockDownload).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['the download fails', () => mockDownload.mockRejectedValue(new Error('404'))],
-    ['the share sheet cannot open', () => mockShare.mockRejectedValue(new Error('no sheet'))],
-  ])('says so, and keeps no copy, when %s', async (_name, fail) => {
+  it.each(
+    (['ios', 'android'] as const).flatMap((phone) => [
+      [
+        phone,
+        'the download fails',
+        () => mockDownload.mockRejectedValue(new Error('404')),
+      ] as const,
+      [
+        phone,
+        'the share sheet cannot open',
+        () => mockShare.mockRejectedValue(new Error('no sheet')),
+      ] as const,
+    ]),
+  )('on %s says so, and keeps no copy, when %s', async (phone, _name, fail) => {
+    Platform.OS = phone;
     mockReads = [readOf('ready')];
     mockInvoke.mockResolvedValue(ready());
     fail();
@@ -211,6 +222,21 @@ describe('ExportRoute (M60 wired)', () => {
     await view.unmount();
     await renderWithI18n(<ExportRoute />);
     await waitFor(() => expect(mockFiles).toEqual([OTHER]));
+  });
+
+  it('on Android removes the last copy at the next export', async () => {
+    Platform.OS = 'android';
+    mockReads = [readOf('ready')];
+    mockInvoke.mockResolvedValue(ready());
+    await renderWithI18n(<ExportRoute />);
+    const share = await screen.findByRole('button', { name: 'Save or share' });
+    await fireEvent.press(share);
+    await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(1));
+    // The folder is named after the clock: let it move on.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await fireEvent.press(share);
+    await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(2));
+    expect(mockFiles).toEqual([OTHER, mockShare.mock.calls[1]?.[0]]);
   });
 
   it('removes a copy left by an app that was closed with the share sheet open', async () => {
