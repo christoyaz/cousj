@@ -70,6 +70,8 @@ services:
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false'
       GOTRUE_MAILER_AUTOCONFIRM: 'false'
       GOTRUE_SMS_AUTOCONFIRM: 'false'
+      # Auth's log level (01 §12, 08 §19): compose-guard keeps it at error; tools/pentest/log checks it live.
+      GOTRUE_LOG_LEVEL: error
       # The fictitious identity provider, GoTrue's built-in keycloak provider (01 §6.2, §8.2; 08 §5.1).
       GOTRUE_EXTERNAL_KEYCLOAK_ENABLED: ${KEYCLOAK_ENABLED:-false}
       GOTRUE_EXTERNAL_KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-}
