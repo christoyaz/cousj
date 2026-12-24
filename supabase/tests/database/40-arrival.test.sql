@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(173);
+select plan(176);
 set local search_path = "$user", public, extensions;
 
 -- T1, its stops, bookings and request, moved so that T1 departs at p_dep (as the owner).
@@ -534,6 +534,35 @@ select is((pg_temp.t1()).late_cancel, false,
   'with no seat on board the trip is not a late cancel, as no mark is written (review round 2, nit 4)');
 select is((select count(*)::int from public.reliability_events where trip_id = 'a2800000-0000-4000-8000-000000000001'
     and id > (select last_mark from baseline)), 0, 'and no mark');
+
+-- job_runs.error is capped at 1000 characters (02): with 30 failing trips the run still commits, closes the good
+-- trip, names the first 20 whole and counts the rest.
+select pg_temp.fresh(now() - interval '3 hours', 'in_progress', 'confirmed');
+set local session_replication_role = replica;
+insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label, departure_at,
+  latest_arrival_at, planned_arrival_at, window_end_at, seats_total, status, started_at)
+select ('a2800000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0'))::uuid,
+  ((now() - make_interval(days => n + 5)) at time zone 'Asia/Beirut')::date, t.driver_id, t.campus_id, t.direction,
+  t.home_pin, t.home_label, now() - make_interval(days => n + 5), now() - make_interval(days => n + 5, mins => -40),
+  now() - make_interval(days => n + 5, mins => -30),
+  now() - make_interval(days => n + 5, mins => -60), t.seats_total, 'in_progress', now() - make_interval(days => n + 5)
+from public.trips as t, generate_series(1, 30) as n where t.id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+create function tests.refuse_many_arrivals() returns trigger language plpgsql as $$
+begin
+  if new.trip_id::text like 'a2800000-0000-4000-8000-0000000001%' then
+    raise exception using errcode = 'P0001', message = 'planted';
+  end if;
+  return new;
+end;
+$$;
+create trigger refuse_many_arrivals before insert on public.arrival_events
+  for each row execute function tests.refuse_many_arrivals();
+select lives_ok($q$ select private.job_auto_close(now()) $q$, '30 failing trips do not fail the auto-close run');
+select is((pg_temp.t1()).status::text, 'arrived', 'the good trip is closed');
+select is((select r.error from private.job_runs as r where r.job = 'auto-close' order by r.id desc limit 1),
+  (select string_agg('a2800000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0') || ': P0001', '; ' order by n desc)
+    from generate_series(11, 30) as n) || '; +10 more', 'the first 20 failures are named, the rest counted');
 
 select * from finish();
 rollback;
