@@ -194,7 +194,7 @@ export function RequestRoute() {
     </View>
   );
 
-  if (mine) return <View style={page} />;
+  if (mine && outcome !== 'closed' && outcome !== 'stale') return <View style={page} />;
   if (outcome === 'closed' || outcome === 'stale' || query.status === 'notFound') return closed;
   // Answered: the route is leaving, and nothing on this page can send again.
   if (outcome === 'left') return <View style={page} />;
