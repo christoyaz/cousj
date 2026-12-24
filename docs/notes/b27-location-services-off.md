@@ -4,6 +4,8 @@ Location services off on the pin page now offers a way to turn them on (05 §10.
 
 ## CHANGELOG
 
+### Changed
+
 - B27: with location services off, "Use my location" shows Android's prompt to turn them on; on iOS the message has Open settings.
 
 ## AI-USAGE
