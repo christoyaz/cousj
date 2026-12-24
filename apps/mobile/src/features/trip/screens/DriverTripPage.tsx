@@ -9,10 +9,12 @@ import type { DriverTrip } from '@cousj/api-client';
 import { useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { errorText, type ErrorText } from '../../../lib/errors';
 import { driverTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
+import { useTopOffset } from '../../../ui/RibbonFrame';
 import {
   useBookingCancelTerms,
   useCancelTerms,
@@ -41,6 +43,13 @@ export interface DriverTripPageProps {
 export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: DriverTripPageProps) {
   const router = useRouter();
   const theme = useAppTheme();
+  const { top } = useSafeAreaInsets();
+  const ribbon = useTopOffset();
+  const { height: windowHeight } = useSafeAreaFrame();
+  // The page starts under the environment ribbon; the sheet may not grow under the status bar and the round Back (a touch
+  // target high) that floats over the page's top corner.
+  const maxHeight =
+    windowHeight - ribbon - top - theme.space['2'] - theme.size.touchMin - theme.space['2'];
   const { t } = useTranslation();
   const [cancelling, setCancelling] = useState(false);
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
@@ -111,7 +120,11 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
-      <View onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}>
+      <View
+        testID="trip.driver.page.sheet"
+        style={{ flexShrink: 1, maxHeight }}
+        onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}
+      >
         <DriverTripSheet
           trip={trip}
           now={now}
@@ -132,6 +145,9 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
             setRefusal(null);
             setCancelling(true);
           }}
+          onOpenRider={(userId) =>
+            router.push({ pathname: '/person/[userId]', params: { userId } })
+          }
           onRemovePassenger={(seat) => {
             setRemoveRefusal(null);
             setRemoving(seat);

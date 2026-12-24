@@ -344,7 +344,7 @@ rpcs:
       unknown_report: not_found
       caller_is_a_party: not_found # the reporter, the target, the driver or a passenger of the trip (06 R-11)
     audit: report.view
-  admin_entity_audit: # B20 (06 §8.2, §10): the 20 newest audit rows of one report; no audit row of its own
+  admin_entity_audit: # B20 (06 §8.2, §10): the 20 newest audit rows of one report, contest or member; no audit row of its own
     call: "public.admin_entity_audit('report', 'a3900000-0000-4000-8000-000000000001')"
     allow: [MOD, ADM]
     deny:
@@ -357,7 +357,10 @@ rpcs:
     rules:
       unknown_report: not_found
       caller_is_a_party: not_found # the reporter, the target, the driver or a passenger of the trip (06 R-11)
-      entity_other_than_report: invalid_input
+      unsupported_entity: invalid_input # report, dispute and user only
+      contest_party: not_found
+      unknown_contest_or_member: not_found
+      role_and_deletion_rows: admin only
   admin_list_audit: # B20 (06 §9.11): the whole trail, admins only; 08: the read itself is audited
     call: 'public.admin_list_audit()'
     allow: [ADM]
