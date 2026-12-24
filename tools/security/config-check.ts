@@ -261,7 +261,12 @@ function serviceEnv(text: string, service: string): Record<string, string> {
     isAlias(node) || ((isMap(node) || isSeq(node)) && node.tag !== undefined);
   if (tagged(env)) out[NOT_PLAIN] = 'true';
   const document = parseDocument(text, { logLevel: 'error' });
-  if (['env_file', 'extends'].some((key) => document.hasIn(['services', service, key]))) {
+  const node = document.getIn(['services', service], true);
+  // `<<` or an alias on the service would bring either one in where hasIn cannot see it.
+  const merged =
+    isAlias(node) ||
+    (isMap(node) && node.items.some((pair) => isScalar(pair.key) && pair.key.value === '<<'));
+  if (merged || ['env_file', 'extends'].some((key) => document.hasIn(['services', service, key]))) {
     out[OTHER_SOURCE] = 'true';
   }
   if (isMap(env)) {
