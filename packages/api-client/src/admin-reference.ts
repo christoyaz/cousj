@@ -18,6 +18,8 @@ export interface FacultyFields {
   code: string;
   name?: string;
   kind?: FacultyKind;
+  /** null clears it. */
+  campus_id?: string | null;
   active?: boolean;
   sort?: number;
 }
@@ -37,7 +39,7 @@ type Call<Name extends string, Args> = {
 export type ListFacultiesClient = Call<'admin_list_faculties', Record<string, never>>;
 export type UpsertFacultyClient = Call<
   'admin_upsert_faculty',
-  { p_faculty: Record<string, string | number | boolean>; p_reason: string }
+  { p_faculty: Record<string, string | number | boolean | null>; p_reason: string }
 >;
 export type ListLegalClient = Call<'admin_list_legal_documents', Record<string, never>>;
 export type PublishLegalClient = Call<

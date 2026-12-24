@@ -602,6 +602,10 @@ export {
   adminPublishLegal,
   adminUpsertFaculty,
   type FacultyFields,
+  type ListFacultiesClient,
+  type ListLegalClient,
+  type PublishLegalClient,
+  type UpsertFacultyClient,
   type PublishLegalInput,
 } from './src/admin-reference.ts';
 // C07: the console's Campuses and places calls.
