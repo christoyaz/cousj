@@ -614,9 +614,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.sanction_notify(text, uuid, jsonb, text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.sanction_notify(text, uuid, jsonb, text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.sanction_notify(text, uuid, jsonb, text)', false);
-insert into expected_execute (role, fn, allowed) values ('anon', 'private.security_cancel_notify(uuid, jsonb, text)', false);
-insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.security_cancel_notify(uuid, jsonb, text)', false);
-insert into expected_execute (role, fn, allowed) values ('service_role', 'private.security_cancel_notify(uuid, jsonb, text)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.security_cancel_notify(text, uuid, jsonb, text)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.security_cancel_notify(text, uuid, jsonb, text)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.security_cancel_notify(text, uuid, jsonb, text)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.is_dispute_party(uuid, uuid, uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.is_dispute_party(uuid, uuid, uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.is_dispute_party(uuid, uuid, uuid, uuid)', false);
