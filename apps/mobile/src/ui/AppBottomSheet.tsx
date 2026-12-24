@@ -24,6 +24,7 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
+import * as Reanimated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
@@ -48,6 +49,12 @@ export function SheetFlatList<T>({ contentContainerStyle, ...props }: FlatListPr
     />
   );
 }
+
+// TEMPORARY, never landed: some Jest suites stand in a Reanimated with no hooks.
+const useDiagValue: (value: number) => { value: number } =
+  typeof Reanimated.useSharedValue === 'function'
+    ? Reanimated.useSharedValue
+    : (value) => ({ value });
 
 /** The handle row's height: Material 3's drag handle centred in a 48 dp row (S0-66). */
 const HANDLE_ROW = 48;
@@ -130,6 +137,10 @@ export function AppBottomSheet({
   const screen = window - head; // the ribbon's head is above the sheet's page
   const insets = useSafeAreaInsets();
   const sheet = useRef<BottomSheet>(null);
+  // TEMPORARY, never landed: what the library believes, at each new peek height and 3 s and 8 s later.
+  const diagIndex = useDiagValue(-2);
+  const diagPosition = useDiagValue(-1);
+  const diagContainer = useRef(0);
   const [index, setIndex] = useState<SheetIndex>(initialIndex);
   // The height it opens at: the screen's, or full once a screen reader is known to be on.
   const [start, setStart] = useState<SheetIndex>(initialIndex);
@@ -220,12 +231,32 @@ export function AppBottomSheet({
     if (height > 0) set(height);
   };
 
+  useEffect(() => {
+    const say = (after: number) =>
+      // eslint-disable-next-line no-console
+      console.warn(
+        `SHEETDIAG after=${after} peek=${peekHeight} bar=${barHeight} index=${diagIndex.value} ` +
+          `position=${diagPosition.value} container=${diagContainer.current} snaps=${snapPoints.join(',')}`,
+      );
+    const timers = [0, 3000, 8000].map((after) => setTimeout(() => say(after), after));
+    return () => timers.forEach(clearTimeout);
+  }, [peekHeight, barHeight]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <View testID={testID} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+    <View
+      testID={testID}
+      pointerEvents="box-none"
+      style={StyleSheet.absoluteFill}
+      onLayout={(event) => {
+        diagContainer.current = event.nativeEvent.layout.height;
+      }}
+    >
       <BottomSheet
         // A new sheet for a new opening height: the library drops an index changed before it has mounted.
         key={start}
         ref={sheet}
+        animatedIndex={diagIndex as never}
+        animatedPosition={diagPosition as never}
         index={start}
         snapPoints={snapPoints}
         enableDynamicSizing={false}

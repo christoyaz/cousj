@@ -45,3 +45,9 @@ jest
     '@testing-library/react-native/pure',
   )
   .configure({ asyncUtilTimeout: 5_000 });
+
+// TEMPORARY, never landed: the diagnostic in AppBottomSheet takes two shared values; Jest loads no Reanimated.
+jest.mock('react-native-reanimated', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  return { useSharedValue: <T>(value: T) => React.useRef({ value }).current };
+});
