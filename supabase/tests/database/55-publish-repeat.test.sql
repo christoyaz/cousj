@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(56);
+select plan(57);
 set local search_path = "$user", public, extensions;
 
 -- The reference holidays could fall inside the week these tests publish; each test names its own.
@@ -295,6 +295,14 @@ create temp table rough3 as select pg_temp.rcall(pg_temp.rep(jsonb_build_object(
 select is((select row(ts.route_line is null, t.route_status)::text from public.trip_series as ts
     join public.trips as t on t.series_id = ts.id where ts.id = (select (r #>> '{ok,series_id}')::uuid from rough3)),
   '(t,estimated)', 'a fallback quote not marked estimated: the same');
+-- 04 E6: an estimated straight line counts, so search can find the occurrence (a one-off stores its line too).
+select ok((select extensions.st_equals(t.route_line::extensions.geometry,
+      extensions.st_makeline(o.point::extensions.geometry, d.point::extensions.geometry))
+    from public.trips as t
+    join public.trip_stops as o on o.trip_id = t.id and o.kind = 'origin'
+    join public.trip_stops as d on d.trip_id = t.id and d.kind = 'destination'
+    where t.series_id = (select (r #>> '{ok,series_id}')::uuid from rough)),
+  'an estimated occurrence has the straight line from its start to its end, so search finds it');
 
 -- 6. The one-off times stay out of a repeat (03 §4.2 step 6).
 select is(pg_temp.rtry('{}', '{}', '{"p_departure_at": "pg_temp.at(3, ''07:30'')"}'), 'invalid_input not_with_repeat',
