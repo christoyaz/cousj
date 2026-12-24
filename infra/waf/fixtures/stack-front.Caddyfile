@@ -1,0 +1,10 @@
+# Not part of any deployment: gives a test's request the API's host name before the WAF.
+{
+	auto_https off
+	admin off
+}
+:8090 {
+	reverse_proxy waf:8080 {
+		header_up Host api.waf.test
+	}
+}

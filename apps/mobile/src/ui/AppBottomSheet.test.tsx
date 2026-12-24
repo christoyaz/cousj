@@ -3,16 +3,18 @@
 // chevron, S0-93), so the sheet is resized with a single tap and never needs a drag (WCAG 2.5.7).
 import BottomSheet from '@gorhom/bottom-sheet';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, Text } from 'react-native';
 import { expectTouchTarget } from '../test/touch-target';
 import { renderWithI18n } from '../test/render';
 import { AppBottomSheet, SheetFlatList, sheetSnapPoints } from './AppBottomSheet';
+import { TopOffset } from './RibbonFrame';
 
 interface SheetProps {
   index: number;
   snapPoints: number[];
   enableDynamicSizing: boolean;
   onChange: (index: number) => void;
+  onAnimate?: (from: number, to: number) => void;
 }
 
 /** The props the sheet was last drawn with (Jest's sheet draws only its content). */
@@ -36,6 +38,13 @@ describe('sheetSnapPoints', () => {
     expect(peek).toBe(452);
     expect(half).toBeGreaterThan(peek);
     expect(full).toBeGreaterThan(half);
+    expect(full).toBeLessThanOrEqual(640);
+  });
+
+  it('stays in order when the peek alone is taller than the window', () => {
+    const [peek, half, full] = sheetSnapPoints({ screen: 640, insetTop: 0, bar: 104, peek: 500 });
+    expect(peek).toBeLessThan(half);
+    expect(half).toBeLessThan(full);
     expect(full).toBeLessThanOrEqual(640);
   });
 });
@@ -127,6 +136,32 @@ describe('AppBottomSheet', () => {
     expect(handle()).toHaveAccessibleName('Show more');
   });
 
+  it('leaves the ribbon out of the window it snaps to (05 §4.7)', async () => {
+    await renderSheet();
+    const full = lastSheet(draw).snapPoints[2] ?? 0;
+    draw.mockClear();
+    await renderWithI18n(
+      <TopOffset.Provider value={72}>
+        <AppBottomSheet peek={<Text>{PEEK}</Text>} bar={<Text>{BAR}</Text>} />
+      </TopOffset.Provider>,
+    );
+    expect(lastSheet(draw).snapPoints[2]).toBe(full - 72);
+  });
+
+  // 05 §4.9: the half's top is at mid-screen. The ribbon takes its head off the page, not off the screen, so a
+  // half measured in the page sits lower and shows less of the sheet above the bar.
+  it('keeps the half’s top at mid-screen under the ribbon', async () => {
+    await renderSheet();
+    const half = lastSheet(draw).snapPoints[1] ?? 0;
+    draw.mockClear();
+    await renderWithI18n(
+      <TopOffset.Provider value={72}>
+        <AppBottomSheet peek={<Text>{PEEK}</Text>} bar={<Text>{BAR}</Text>} />
+      </TopOffset.Provider>,
+    );
+    expect(lastSheet(draw).snapPoints[1]).toBe(half);
+  });
+
   it('reports the height a drag settles on, so the screen can hide its map buttons at full', async () => {
     const onIndexChange = await renderSheet();
     const sheet = lastSheet(draw);
@@ -162,5 +197,186 @@ describe('AppBottomSheet', () => {
     expect(screen.getByTestId('row-b')).toBeOnTheScreen();
     const style = screen.getByTestId('the-list').props.contentContainerStyle as unknown;
     expect(JSON.stringify(style)).toContain('"paddingBottom":104'); // the bar's first guess, until it is measured
+  });
+});
+
+describe('AppBottomSheet for a screen reader (07 §5.10; a11y annotations P7)', () => {
+  let announce: jest.SpyInstance;
+  beforeEach(() => {
+    announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+  });
+  const draw = jest.spyOn(BottomSheet.prototype, 'render');
+  const snap = jest.spyOn(BottomSheet.prototype, 'snapToIndex');
+  const handle = () => screen.getByRole('button', { name: /^Show (more|less)$/ });
+  const open = (name?: string) =>
+    renderWithI18n(<AppBottomSheet name={name} peek={<Text>{PEEK}</Text>} bar={null} />);
+  const act_ = (actionName: string) =>
+    fireEvent(handle(), 'accessibilityAction', { nativeEvent: { actionName } });
+
+  it('says nothing as it opens, then the new height after each step', async () => {
+    await open();
+    expect(announce).not.toHaveBeenCalled();
+    await fireEvent.press(handle());
+    await fireEvent.press(handle());
+    await fireEvent.press(handle());
+    expect(announce.mock.calls).toEqual([
+      ['Details, half height'],
+      ['Details, full height'],
+      ['Details, small height'],
+    ]);
+  });
+
+  it('names the sheet with the screen’s name for it, and says a dragged height once', async () => {
+    await open('Trip details');
+    await act(() => lastSheet(draw).onChange(1));
+    await act(() => lastSheet(draw).onChange(1));
+    expect(announce.mock.calls).toEqual([['Trip details, half height']]);
+  });
+
+  // Android would add its own expand and collapse actions for the state, which never reach the sheet.
+  it('on Android gives no expanded state', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    await open();
+    const state = handle().props.accessibilityState as { expanded?: boolean } | undefined;
+    expect(state?.expanded).toBeUndefined();
+    os.restore();
+  });
+
+  it('on iOS tells whether it is expanded', async () => {
+    await open();
+    expect(handle()).toBeCollapsed();
+    await fireEvent.press(handle());
+    expect(handle()).toBeExpanded();
+  });
+
+  // Not "expand" and "collapse": Android takes those for its own, and keeps the state they set.
+  it('offers the steps as actions, only the ones that can move it', async () => {
+    await open();
+    const names = () =>
+      (handle().props.accessibilityActions as { name: string }[]).map((action) => action.name);
+    expect(names()).toEqual(['showMore']);
+    await act_('showMore');
+    expect(snap).toHaveBeenLastCalledWith(1);
+    expect(names()).toEqual(['showMore', 'showLess']);
+    await act_('showMore');
+    expect(names()).toEqual(['showLess']);
+    await act_('showLess');
+    expect(snap).toHaveBeenLastCalledWith(1);
+  });
+});
+
+describe('AppBottomSheet with a screen reader on (05 §4.9: the list is the map’s text form)', () => {
+  const snap = jest.spyOn(BottomSheet.prototype, 'snapToIndex');
+  const draw = jest.spyOn(BottomSheet.prototype, 'render');
+  afterEach(() => jest.restoreAllMocks());
+
+  it('opens at full, without announcing it as a change', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    snap.mockClear();
+    draw.mockClear(); // the spy is shared with the sheets drawn before
+    const onIndexChange = jest.fn();
+    await renderWithI18n(
+      <AppBottomSheet peek={<Text>{PEEK}</Text>} bar={null} onIndexChange={onIndexChange} />,
+    );
+    // The index the sheet is given, not one snap: the library drops a snap made before its layout.
+    expect(lastSheet(draw).index).toBe(2);
+    // A new sheet, full from its first draw: the library also drops an index changed before it has mounted.
+    const full = draw.mock.contexts.at(-1) as object;
+    const drawnByIt = draw.mock.contexts.filter((context) => context === full);
+    expect(drawnByIt).toHaveLength(draw.mock.contexts.length - draw.mock.contexts.indexOf(full));
+    expect(draw.mock.contexts.indexOf(full)).toBeGreaterThan(0);
+    expect(onIndexChange).toHaveBeenLastCalledWith(2, expect.any(Number));
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('stays put when the question itself fails', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockRejectedValue(new Error('no'));
+    await renderWithI18n(<AppBottomSheet peek={<Text>{PEEK}</Text>} bar={null} />);
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeOnTheScreen();
+  });
+
+  it('stays at the screen’s height without one', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    snap.mockClear();
+    await renderWithI18n(<AppBottomSheet peek={<Text>{PEEK}</Text>} bar={null} />);
+    expect(snap).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeOnTheScreen();
+  });
+});
+
+describe('AppBottomSheet and the keyboard', () => {
+  const os = Platform.OS;
+  // Made before each test: an earlier block restores every mock.
+  let snap: jest.SpyInstance;
+  let draw: jest.SpyInstance;
+  const heard = new Map<string, () => void>();
+  beforeEach(() => {
+    heard.clear();
+    snap = jest.spyOn(BottomSheet.prototype, 'snapToIndex');
+    draw = jest.spyOn(BottomSheet.prototype, 'render');
+    snap.mockClear();
+    draw.mockClear();
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, run: () => void) => {
+      heard.set(name, run);
+      return { remove: () => heard.delete(name) };
+    }) as never);
+  });
+  afterEach(() => {
+    Platform.OS = os;
+  });
+
+  const open = async (platform: 'ios' | 'android') => {
+    Platform.OS = platform;
+    await renderWithI18n(<AppBottomSheet peek={<Text>{PEEK}</Text>} bar={<Text>{BAR}</Text>} />);
+  };
+  const change = (next: number) => act(() => lastSheet(draw).onChange(next));
+  const keyboard = (name: string) => act(() => heard.get(name)?.());
+
+  it('goes back to the height it had before the keyboard', async () => {
+    await open('ios');
+    await change(0);
+    await keyboard('keyboardWillShow');
+    await change(2); // the library raising the sheet above the keyboard
+    await keyboard('keyboardWillHide');
+    expect(snap).toHaveBeenCalledTimes(1);
+    expect(snap).toHaveBeenCalledWith(0);
+  });
+
+  // The library's order for a swipe down with the keyboard up: it closes the keyboard, then says where it
+  // animates to (onAnimate), and reports the new height (onChange) only once the animation ends.
+  it.each([
+    [1, 0],
+    [0, 1],
+  ])('from %d, a swipe to %d with the keyboard up stays there', async (before, to) => {
+    await open('ios');
+    await change(before);
+    await keyboard('keyboardWillShow');
+    await change(2);
+    await act(() => lastSheet(draw).onAnimate?.(2, to));
+    await keyboard('keyboardWillHide');
+    expect(snap.mock.calls).toEqual([[to]]);
+  });
+
+  it('does not take the library’s own raise for a drag', async () => {
+    await open('ios');
+    await change(0);
+    await keyboard('keyboardWillShow');
+    await act(() => lastSheet(draw).onAnimate?.(0, 2));
+    await keyboard('keyboardWillHide');
+    expect(snap.mock.calls).toEqual([[0]]);
+  });
+
+  // Android has no "will" events, and its edge-to-edge window does not resize either.
+  it('goes back on Android too, on the "did" events', async () => {
+    await open('android');
+    await change(0);
+    await keyboard('keyboardDidShow');
+    await change(2);
+    await keyboard('keyboardDidHide');
+    expect(snap.mock.calls).toEqual([[0]]);
   });
 });

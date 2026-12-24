@@ -28,7 +28,7 @@ export type RequestsBox = 'to_answer' | 'sent' | 'history';
 export type LinkRoute =
   | { pathname: '/auth/callback' }
   // `sheet` is set by the app for a notification's tap (openRoute); parseLink never yields it.
-  | { pathname: '/trip/[tripId]'; params: { tripId: string; sheet?: 'changes' } }
+  | { pathname: '/trip/[tripId]'; params: { tripId: string; sheet?: LinkSheet } }
   | { pathname: '/trip/[tripId]/day'; params: { tripId: string } }
   | { pathname: '/request/[requestId]'; params: { requestId: string } }
   | { pathname: '/chat/[conversationId]'; params: { conversationId: string } }

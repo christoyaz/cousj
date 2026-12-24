@@ -2,7 +2,7 @@
 
 > Sources: APP-CONCEPT §5 (later versions) and §6 (constraints), `docs/sd/known-issues.md`. Written at: B105 (complete), with the extras not shipped taken from B98's feature-freeze record. Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
-State of main on 23 Dec 2026. Step statuses in [steps.md](../steps.md) lag behind the code, so this list was checked against the code.
+State of main on 24 Dec 2026. Step statuses in [steps.md](../steps.md) lag behind the code, so this list was checked against the code.
 
 ## Limits of the product (by design)
 
@@ -19,21 +19,23 @@ State of main on 23 Dec 2026. Step statuses in [steps.md](../steps.md) lag behin
 
 ## Not finished in version 1
 
-| Area               | State                                                                                                                                                                                                             |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| USJ sign-in        | Keycloak stands in; no Entra registration has been made or tested                                                                                                                                                 |
-| Account deletion   | Half built (B43): a member call schedules it and ends what is ahead; nothing erases the account yet, the app has no screen, and there is no replay after a restore ([decisions log](../decisions-log.md), 23 Dec) |
-| Trip time or pin   | Changing a published trip's time or pin: the database part exists, the quote function and the screen do not (B36)                                                                                                 |
-| Console            | sign-in stops before the MFA page; no sign-out in the shell and no timeouts (B19); campuses are a read-only list; no places, holidays, audit or jobs page                                                         |
-| Routing on staging | the route server is in the compose file but off; its graph is not sent to the host (B15)                                                                                                                          |
-| Extras X1 to X7    | designed, behind flags, not enabled ([chapter 11](11-extras.md))                                                                                                                                                  |
-| Testing            | Maestro flows not yet run on a device; no iOS result; no load test (B101); no penetration test (B99); no accessibility results table (B102); no usability test (B103)                                             |
-| Operations         | no recorded backup or restore drill on the host; runbooks of B100 not written                                                                                                                                     |
-| Documentation      | generated catalogues (settings, RPC, notifications, licences, RCM) not built; [rcm.yaml](../rcm.yaml) statuses lag                                                                                                |
+| Area               | State                                                                                                                                                                                                                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| USJ sign-in        | Keycloak stands in; no Entra registration has been made or tested                                                                                                                                                                                                                              |
+| Account deletion   | Built in the database (B43): a member call schedules it and a job completes it between the seventh and the tenth day, with stated holds; the app has no screen, there is no web page and no replay after a restore ([decisions log](../decisions-log.md), 23 Dec)                              |
+| Trip pin           | Changing a published trip's pin: the database part exists, no app screen sends it (B36). Departure time and promised arrival can be changed on Edit trip                                                                                                                                       |
+| Repeating trips    | a driver can pause, resume or end a series in the database, with no screen; weekly bookings (B37) and skipping one date are not built                                                                                                                                                          |
+| Search             | the ranking by routed detour is not served yet, so results are ordered by the estimate (B30)                                                                                                                                                                                                   |
+| Console            | sign-in, route guard, Sign out and timeouts are built; sign-in with a one-time code was run on a local stack by hand, not in CI (#808), and Sign out and the timeouts are not recorded (B19); no places (beyond campus gates), holidays or jobs page                                           |
+| Routing on staging | a workflow can build and send the graph once `ROUTE_DATA_SEND` is `on`; no run that sent a graph to the host and no graph on the host is recorded (B15)                                                                                                                                        |
+| Extras X1 to X7    | designed, behind flags, not enabled ([chapter 11](11-extras.md))                                                                                                                                                                                                                               |
+| Testing            | no run of the whole Maestro set has passed (some flows have passed on an emulator); no recorded run of the Expo build workflow; no iOS result; no load test (B101); no penetration-test report (B99, local attack tests only); no accessibility results table (B102); no usability test (B103) |
+| Operations         | a scheduled staging backup passed on 24 Dec (reported by the project owner and logged in `docs/notes/b51-catch-up-3.md`; no run output is kept); restore drill run locally only, not on the host; runbooks of B100 not written                                                                 |
+| Documentation      | generated catalogues (settings, notifications, licences, RCM) not built; [rcm.yaml](../rcm.yaml) statuses lag                                                                                                                                                                                  |
 
 ## Accepted risks and open issues
 
-The register is [known-issues.md](../sd/known-issues.md). It currently has **no rows**, and will be filled at the fix rounds. An empty register is not a statement that there are no defects.
+The register is [known-issues.md](../sd/known-issues.md). It holds its first rows (KI-01 to KI-05: one fixed, three open low findings and one accepted risk), and will be completed at the fix rounds. It is not a statement that there are no other defects.
 
 TODO(docs): the open P2/P3 issues and accepted residual risks from known-issues.md (B98 to B106).
 

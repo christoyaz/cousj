@@ -15,13 +15,13 @@ import {
   BottomSheetBackdrop,
   BottomSheetHandle,
   BottomSheetModal,
-  BottomSheetView,
+  BottomSheetScrollView,
   type BottomSheetBackdropProps,
   type BottomSheetBackgroundProps,
   type BottomSheetHandleProps,
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, BackHandler, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, StyleSheet, View, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { AppButton } from './AppButton';
@@ -122,6 +122,14 @@ export function ConfirmSheet({
   useEffect(() => {
     latest.current = { visible, busy, onCancel };
   }, [visible, busy, onCancel]);
+  // The library ends the close of an unmounted sheet later: it has nothing left to report.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
   const focusTitle = useCallback(() => {
     if (heading.current !== null)
       AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
@@ -132,6 +140,7 @@ export function ConfirmSheet({
   useEffect(() => {
     if (!mounted) return;
     if (visible) {
+      Keyboard.dismiss(); // a sheet opened under the keyboard would not be lifted (B06)
       sheet.current?.present();
     } else {
       sheet.current?.dismiss();
@@ -151,7 +160,7 @@ export function ConfirmSheet({
   // end of the closing animation that `visible` false started.
   const dismissed = useCallback(() => {
     setMounted(false);
-    if (latest.current.visible) latest.current.onCancel();
+    if (!gone.current && latest.current.visible) latest.current.onCancel();
   }, []);
 
   const backdrop = useCallback(
@@ -185,6 +194,9 @@ export function ConfirmSheet({
       // Not one "Bottom Sheet, adjustable" element (the library's default): its content is read instead.
       // No role and no label (null removes the library's defaults): on Android a View with a role and no
       // label is named with its children's words, so the body was read twice (device, Tue 1 Dec).
+      topInset={insets.top}
+      // Back down once the keyboard goes (B06).
+      keyboardBlurBehavior="restore"
       accessible={false}
       accessibilityRole={null}
       accessibilityLabel={NO_LABEL}
@@ -198,7 +210,8 @@ export function ConfirmSheet({
         borderTopEndRadius: theme.radius.xl,
       }}
     >
-      <BottomSheetView>
+      {/* Scrolls when large text makes it taller than the window; a button works with the keyboard up. */}
+      <BottomSheetScrollView keyboardShouldPersistTaps="handled" bounces={false}>
         <View
           testID={testID}
           style={{
@@ -246,7 +259,7 @@ export function ConfirmSheet({
             />
           </View>
         </View>
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BottomSheetModal>
   );
 }

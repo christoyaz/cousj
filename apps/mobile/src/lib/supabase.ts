@@ -6,7 +6,10 @@ import Constants from 'expo-constants';
 import { CryptoDigestAlgorithm, digest, getRandomValues } from 'expo-crypto';
 import { AppState } from 'react-native';
 import { getEnv, type AppEnv, type Env } from './env';
+import { limitExchange } from './exchange-limit';
+import { keepSession } from './keep-session';
 import { LargeSecureStore, dropProviderTokens } from './large-secure-store';
+import { healthProbe, startConnectionWatch, watchFetch } from './connection';
 
 /** The auth options of 05 §7.1 (T-AUTH-UNIT-01). */
 export function authOptions(storage: SupportedStorage) {
@@ -92,7 +95,7 @@ export function createSupabase(
       ...authOptions(options.storage ?? new LargeSecureStore()),
       storageKey: SESSION_STORAGE_KEY,
     },
-    global: { fetch: withoutProviderTokens(base) },
+    global: { fetch: withoutProviderTokens(keepSession(limitExchange(base))) },
   });
 }
 
@@ -104,8 +107,14 @@ export function getSupabase(): Client {
   if (client === undefined) {
     installWebCrypto(globalThis);
     const extra: Record<string, unknown> = Constants.expoConfig?.extra ?? {};
-    client = createSupabase(getEnv(extra['appEnv'] as AppEnv));
+    const env = getEnv(extra['appEnv'] as AppEnv);
+    const base: typeof fetch = (input, init) => globalThis.fetch(input, init);
+    client = createSupabase(env, { fetch: watchFetch(base) });
     bindAutoRefresh(client.auth, AppState);
+    startConnectionWatch({
+      probe: healthProbe(env.supabaseUrl, env.supabasePublishableKey, base),
+      appState: AppState,
+    });
   }
   return client;
 }

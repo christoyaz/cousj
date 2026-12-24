@@ -30,22 +30,34 @@ trustPolicy: no-downgrade
 blockExoticSubdeps: true
 # Expo publishes its SDK 58 line with npm trusted publishing and its SDK 57 patches by hand (the same
 # maintainers), so no-downgrade would freeze us on old SDK 57 patches; Expo's own packages are trusted by
-# name. semver@6.3.1 is npm's 2023 backport, published after 7.5.2 had provenance (B04b; decisions log).
+# name, each one listed (no expo-* wildcard: a new Expo package the lockfile gains gets no exemption until a
+# pass lists it, and the pass proves the list by removing it, evidence/deps/g-f.md). semver@6.3.1 is npm's 2023 backport, published after 7.5.2 had provenance (B04b; decisions log).
 trustPolicyExclude:
   - expo
-  - expo-*
+  - expo-asset
+  - expo-build-properties
+  - expo-constants
+  - expo-crypto
+  - expo-dev-client
+  - expo-dev-launcher
+  - expo-dev-menu
+  - expo-glass-effect
+  - expo-linking
+  - expo-location
+  - expo-modules-autolinking
+  - expo-modules-core
+  - expo-modules-jsi
+  - expo-notifications
+  - expo-router
+  - expo-splash-screen
+  - expo-task-manager
   - '@expo/*'
   - babel-preset-expo
   - jest-expo
   - semver@6.3.1
 
 # A fixed version forced where a dependency's own range has none (08 §18.4: fix what can be fixed now).
-# xcode 3 (Expo's iOS project editor) pinned uuid ^7, which GHSA-w5hq-g745-h8pq affects; xcode called only
-# uuid.v4() without a buffer, which uuid 11 keeps (B04b; decisions log). Unused since Mon 16 Nov 2026: Expo
-# 57.0.32 moves to xcode 4.0.0, which has no uuid dependency, and pnpm installs with an override that matches
-# nothing, without an error. It goes in the next grouped pass (evidence/deps/osv-december.md).
 overrides:
-  'xcode>uuid': 11.1.1
   # expo-router 57 ships query-string 7, which pins decode-uri-component ^0.2 (GHSA-vcc3-ghjq-m6fr, in the
   # app's bundle). 0.5.1 is fixed (and fixes GHSA-qr28-fpjm-wq7f, Nov 2026) but ES modules only; a 2-line
   # patch gives it back the CommonJS export query-string requires, for Node, Metro and Jest alike. Expo
@@ -95,7 +107,9 @@ overrides:
 patchedDependencies:
   '@jest/reporters@29.7.0': patches/@jest__reporters@29.7.0.patch
   decode-uri-component@0.5.1: patches/decode-uri-component@0.5.1.patch
+  expo-task-manager@57.0.24: patches/expo-task-manager@57.0.24.patch
   jest-runtime@29.7.0: patches/jest-runtime@29.7.0.patch
+  react-native-screens@4.26.2: patches/react-native-screens@4.26.2.patch
   test-exclude@6.0.0: patches/test-exclude@6.0.0.patch
 
 # Advisories with no fix we can take (none exists, or only a major version outside the range our

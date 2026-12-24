@@ -2,7 +2,7 @@
 
 > Sources: design 01 §5.2.5 (`pnpm dev:down`); the root `package.json` scripts `dev:down`, `db:reset` and `setup:tools`; `supabase stop --help` (CLI 3.4.0); `infra/compose/docker-compose.dev.yml`; `tools/ci/fetch-tool.ts` (`sharedToolDir`, `toolsBinDir`); `tools/e2e-console.ts`; `.gitignore`; chapters 02 to 04, 07 and 09, on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete).
 
-**Draft status.** Written from the scripts and the CLI's help text. The commands below were **not run** for this chapter, and the sizes of what they free were not measured (UNVERIFIED). Everything here is local to your machine: the local run needs no account, creates nothing at an outside service and sends nothing anywhere (chapter 03), so cleaning up never involves anyone else.
+**Draft status.** Written from the scripts and the CLI's help text; `pnpm dev:down`, `supabase stop --no-backup`, `docker system df` and one `docker rmi` were run on a Linux cloud machine on Wed 23 Dec 2026 ([the Linux transcript](transcript-linux-cloud-2026-12-23.md)). Everything here is local to your machine: the local run needs no account and creates nothing at an outside service. The one thing it sends by default is the Supabase CLI's usage report, which chapter 02 (section 2.2) turns off.
 
 **Take care on a shared machine.** Docker, the Playwright browsers and the tool folders are shared with your other projects. Remove only what the lists below name, and look before you delete: `docker system prune` and similar commands remove other projects' leftovers too.
 
@@ -34,7 +34,7 @@ pnpm dev:down
 pnpm exec supabase stop --no-backup
 ```
 
-Only the volumes of this project (project id `cousj`) go. UNVERIFIED: that the second command still removes the volumes once the first has stopped the stack; if `docker volume ls` still lists volumes whose names end in `_cousj`, run `pnpm dev:up` and then `pnpm exec supabase stop --no-backup` instead. Nothing is recoverable afterwards: the data was the fictitious demo data and whatever you added by hand.
+Only the volumes of this project (project id `cousj`) go. The second command removes the volumes although the first has already stopped the stack (seen in the run of Wed 23 Dec 2026); `docker volume ls` then lists none ending in `_cousj`. Nothing is recoverable afterwards: the data was the fictitious demo data and whatever you added by hand.
 
 ## 10.3 Docker images
 

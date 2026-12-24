@@ -147,7 +147,8 @@ select is(pg_temp.run(), 0, 'the trip end is when it completed, not its planned 
 rollback to savepoint later_end;
 savepoint other_ends;
 update public.trips set status = 'lapsed', completed_at = null where id = pg_temp.t1();
-select is(pg_temp.run(), 1, 'a lapsed trip is pseudonymised too');
+-- A lapsed trip ends at its window: T1's is tomorrow morning, more than a day ahead just after midnight in Beirut.
+select is(pg_temp.run('2 days'), 1, 'a lapsed trip is pseudonymised too');
 rollback to savepoint other_ends;
 savepoint cancelled;
 update public.trips set status = 'cancelled', completed_at = null, cancelled_at = now(),

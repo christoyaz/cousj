@@ -19,14 +19,17 @@
 // the `campus` icon but no `history` icon name for a recent row and no 36 dp mark size.
 import type { Database } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   TextInput as NativeTextInput,
   StyleSheet,
   View,
   type StyleProp,
   type TextStyle,
+  Keyboard,
+  Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TextInput, TouchableRipple } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
@@ -34,6 +37,7 @@ import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { withAlpha } from './colour';
 import { NO_CAP, RIPPLE, hiddenFromAccessibility } from './state';
+import { useAnnounce } from './useAnnounce';
 
 type CampusRow = Database['public']['Tables']['campuses']['Row'];
 
@@ -102,6 +106,20 @@ export function CampusPicker({
         .filter((campus) => campus !== undefined)
         .slice(0, RECENT_CAMPUSES_MAX);
   const searchLabel = t('find.campus.search.placeholder');
+  const [keyboard, setKeyboard] = useState(0);
+  // Android reports the keyboard's height without the navigation bar under it.
+  const { bottom } = useSafeAreaInsets();
+  const room = keyboard === 0 || Platform.OS !== 'android' ? keyboard : keyboard + bottom;
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', (event) =>
+      setKeyboard(event.endCoordinates.height),
+    );
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
   const clearSize = theme.size.touchMin;
 
   const heading = (text: string) => (
@@ -155,8 +173,14 @@ export function CampusPicker({
     </TouchableRipple>
   );
 
+  // Said on iPhone as it appears (07 §9.2); Android reads the live line.
+  const none =
+    all.length === 0 && searching ? t('find.campus.empty', { query: query.trim() }) : null;
+  useAnnounce(none, { after: 800 }); // once the typing pauses
+
   return (
-    <View testID={testID}>
+    // Room to scroll the last rows above the keyboard: an edge-to-edge window does not resize (B06).
+    <View testID={testID} style={{ paddingBottom: room }}>
       <View style={{ paddingHorizontal: theme.space['4'], paddingTop: theme.space['2'] }}>
         <TextInput
           mode="outlined"
@@ -238,7 +262,7 @@ export function CampusPicker({
           accessibilityLiveRegion="polite"
           style={{ color: theme.colors.onSurface, padding: theme.space['4'] }}
         >
-          {t('find.campus.empty', { query: query.trim() })}
+          {none}
         </AppText>
       ) : null}
     </View>

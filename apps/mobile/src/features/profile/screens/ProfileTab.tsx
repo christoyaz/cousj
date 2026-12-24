@@ -18,6 +18,7 @@ import { ConfirmSheet, ErrorState, Skeleton } from '../../../ui';
 import { signOutHere } from '../../restricted';
 import { useMyProfile } from '../queries';
 import { ProfileScreen, type ProfileDestination } from './ProfileScreen';
+import { OfflineNotice } from '../../connection';
 
 /** The reference errors.unknown shows: this screen's id, until a request id exists (05 §4.4). */
 const REF = 'M15';
@@ -79,6 +80,7 @@ export function ProfileTab() {
           paddingBottom: theme.space['4'],
         }}
       >
+        <OfflineNotice loaded={false} />
         {state.kind === 'error' && message !== null ? (
           <ErrorState
             text={t(message.key, message.params)}

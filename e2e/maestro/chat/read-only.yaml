@@ -1,0 +1,45 @@
+# chat-02 (05 §19.2, S0-126; demo scene DS-05): a chat of a trip that ended more than 7 days ago is read-only: it sits
+# under "Past" in the Chats list with "Read-only · ..." on its row, opens with the banner "This chat is read-only. It will be
+# deleted on ..." (or "Kept for a report"), and has no composer. Run it signed in as the passenger:
+# MAESTRO_PERSONA_USERNAME=maya.khoury. The seed's T3 trip (Karim driving, Maya riding) is dated seven days before the reset
+# at 07:30, so its chat turns read-only the day of the reset after the trip's end: run this later than that morning,
+# or on a later day (the design says "8-day-old"; the seed is 7 days, so a run on the reset day before noon finds
+# the chat still open and stops at "Past"). The flow only reads: it sends nothing. UNVERIFIED: never run on a device;
+# the ids were checked against the code on 23 Dec. Not covered: the "Kept for a report" banner (a held chat).
+# Not in the `core` suite: it passes only later than the morning of the reset day.
+appId: app.cousj.dev
+tags:
+  - chat
+  - scene:DS-05
+---
+- runFlow: ../common/start-dev-client.yaml
+# Signs in as this persona itself: the Android lane runs each flow with no persona given.
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: maya.khoury
+- tapOn: 'Chats.*'
+- extendedWaitUntil:
+    visible:
+      id: 'chats'
+    timeout: 30000
+- assertNotVisible:
+    id: 'chats.empty'
+# The Past section holds the read-only rows, each with its own marker.
+- assertVisible: 'Past'
+- assertVisible: 'Read-only · .*'
+- takeScreenshot: chat-02-list
+- tapOn: 'Read-only · .*'
+- extendedWaitUntil:
+    visible:
+      id: 'conversation-screen'
+    timeout: 30000
+- assertVisible:
+    id: 'chat-read-only'
+- assertVisible: 'This chat is read-only\..*'
+# No composer and no quick replies on a read-only chat.
+- assertNotVisible:
+    id: 'chat-composer-field'
+- assertNotVisible:
+    id: 'quick-replies'
+- takeScreenshot: chat-02-banner

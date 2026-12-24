@@ -28,19 +28,21 @@
 
 <!-- hand:flows -->
 
+Tests cited below: `database/`, `hooks/` and `rpc/` are under `supabase/tests/`, `functions/` under `supabase/`; other `*/__tests__/` paths are under `apps/mobile/src/features/`.
+
 Passenger side (M24, M13):
 
-1. From the results the passenger posts the need: point, label, day, time, optional note (`create_passenger_request`).
-2. The open request is listed in Requests; removing it cancels its pending invites (`cancel_passenger_request`).
-3. An invite arrives (`invite.created`) and is opened from its notification; the Requests boxes (`list_ride_requests`) do not list pending invites. The passenger accepts (with their own route quote) or declines (FS-09).
+1. From the results the passenger posts the need: point, label, day, time, optional note (`create_passenger_request`). (`find/__tests__/usePostRequest.test.tsx`, `database/40-passenger-pins.test.sql`)
+2. The open request is listed in Requests; removing it cancels its pending invites (`cancel_passenger_request`). (`database/40-passenger-pin-reads.test.sql`, `database/58-invite-links.test.sql`)
+3. An invite arrives (`invite.created`) and is opened from its notification; it is also listed under To answer in Requests (`list_ride_requests`). The passenger accepts (with their own route quote) or declines (FS-09). (`database/58-invites.test.sql`, `database/25-request-reads.test.sql`, `database/59-request-kind-guards.test.sql`, `requests/__tests__/InviteAnswer.test.tsx`)
 
 Driver side (M28, `FindPassengersScreen`):
 
-1. From the trip, "Find passengers" lists matching requests with an approximate area, time difference and estimated detour (`search_passenger_requests`).
-2. The driver asks a route quote and sends the invite (`create_invite`); the late-arrival risk must be acknowledged if the stop breaks the promise.
-3. The server lets the driver withdraw a pending invite (`withdraw_ride_request`), but no screen on `main` lists a sent invite with that action.
+1. From the trip, "Find passengers" lists matching requests with an approximate area, time difference and estimated detour (`search_passenger_requests`). (`trip/__tests__/FindPassengersScreen.test.tsx`, `database/53-pin-search.test.sql`)
+2. The driver asks a route quote and sends the invite (`create_invite`); the late-arrival risk must be acknowledged if the stop breaks the promise. (`trip/__tests__/useInviteAction.test.tsx`, `database/58-invites-limits.test.sql`)
+3. A pending invite is listed under Sent in Requests, where the driver can withdraw it (`withdraw_ride_request`). (`database/58-invite-decline-withdraw.test.sql`, `database/87-invite-box.test.sql`)
 
-Alternative: posted requests expire by the minute job; a passenger who accepts one seat has other pending invites for that need withdrawn.
+Alternative: posted requests expire by the minute job; a passenger who accepts one seat has other pending invites for that need withdrawn. (`database/40-passenger-pin-expiry.test.sql`, `database/58-invite-respond.test.sql`)
 
 <!-- /hand:flows -->
 
@@ -48,23 +50,23 @@ Alternative: posted requests expire by the minute job; a passenger who accepts o
 
 <!-- hand:rules -->
 
-A request matches a trip when campus, direction and day are equal, the needed time is within `match.time_window_min` of the latest arrival (to campus) or departure (from campus), and the point lies within `match.corridor_radius_m` of the route.
+A request matches a trip when campus, direction and day are equal, the needed time is within `match.time_window_min` of the latest arrival (to campus) or departure (from campus), and the point lies within `match.corridor_radius_m` of the route. (`database/53-pin-search.test.sql`, `database/58-invites.test.sql`)
 
 | Rule | `app_settings` key and default |
 | --- | --- |
-| Open requests per passenger | `pin.max_open_per_passenger` = 5 |
-| Requests posted per day | `pin.max_created_per_day` = 10 |
-| A posted request expires 15 min before the needed time | `request.expiry_before_departure` |
-| Pending invites per trip | `invite.max_pending_per_trip` = 8 |
-| Pending invites per passenger | `invite.max_pending_per_passenger` = 5 |
-| Invites sent per day | `invite.max_created_per_day` = 20 |
-| Largest detour for an invite | `match.max_detour_s` = 1200 s |
-| Invite expiry | earliest of departure − 15 min, now + `request.ttl` (12 h), the request's expiry |
-| Cool-down after a decline | `request.decline_cooldown_days` = 7 |
-| Search calls | `limits.pin_search_per_10min` = 30, `limits.pin_search_per_day` = 200 |
-| Allowed point | `trip.pin_distance_km`, inside Lebanon |
+| Open requests per passenger | `pin.max_open_per_passenger` = 5 (`database/40-passenger-pins.test.sql`) |
+| Requests posted per day | `pin.max_created_per_day` = 10 (`database/40-passenger-pins.test.sql`) |
+| A posted request expires 15 min before the needed time | `request.expiry_before_departure` (`database/40-passenger-pins.test.sql`) |
+| Pending invites per trip | `invite.max_pending_per_trip` = 8 (`database/58-invites-limits.test.sql`) |
+| Pending invites per passenger | `invite.max_pending_per_passenger` = 5 (`database/58-invites-limits.test.sql`) |
+| Invites sent per day | `invite.max_created_per_day` = 20 (`database/58-invites-limits.test.sql`) |
+| Largest detour for an invite | `match.max_detour_s` = 1200 s (`database/58-invites.test.sql`) |
+| Invite expiry | earliest of departure − 15 min, now + `request.ttl` (12 h), the request's expiry (`database/58-invites.test.sql`) |
+| Cool-down after a decline | `request.decline_cooldown_days` = 7 (`database/58-invites-limits.test.sql`) |
+| Search calls | `limits.pin_search_per_10min` = 30, `limits.pin_search_per_day` = 200 (`database/53-pin-search.test.sql`) |
+| Allowed point | `trip.pin_distance_km`, inside Lebanon (`database/40-passenger-pins.test.sql`) |
 
-The driver never gets the passenger's exact point before acceptance. A passenger who already has a seat for that need is answered `not_found`, so the driver learns nothing.
+The driver never gets the passenger's exact point before acceptance. A passenger who already has a seat for that need is answered `not_found`, so the driver learns nothing. (`database/58-invites.test.sql`, `database/53-pin-search.test.sql`, `database/58-invites-limits.test.sql`)
 
 <!-- /hand:rules -->
 
@@ -100,16 +102,16 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `invalid_input` (`no_match`, field rules) | the request does not fit the trip, or a bad field |
-| `pin_out_of_area`, `horizon_exceeded`, `too_late` | point or time not allowed |
-| `booking_conflict` | the passenger already has a seat for that need |
-| `rate_limited` | a limit above or the cool-down |
-| `duplicate_request`, `trip_full` | already linked, or no seat |
-| `late_risk_not_acknowledged` | the stop would break the latest arrival |
-| `invalid_state` | the trip is not `scheduled`, or removing a posted request that is no longer open |
-| `driver_attestation_required` | inviting without a valid driver attestation |
-| `route_changed`, `quote_expired` | the invite's route quote is out of date or too old |
-| `not_found`, `account_inactive` | not visible or the posted request is closed, or caller not active |
+| `invalid_input` (`no_match`, field rules) | the request does not fit the trip, or a bad field (`database/58-invites.test.sql`, `database/40-passenger-pins.test.sql`) |
+| `pin_out_of_area`, `horizon_exceeded`, `too_late` | point or time not allowed (`database/40-passenger-pins.test.sql`, `database/58-invites-limits.test.sql`) |
+| `booking_conflict` | the passenger already has a seat for that need (`database/40-passenger-pins.test.sql`) |
+| `rate_limited` | a limit above or the cool-down (`database/40-passenger-pins.test.sql`, `database/58-invites-limits.test.sql`, `database/53-pin-search.test.sql`) |
+| `duplicate_request`, `trip_full` | already linked, or no seat (`database/58-invites.test.sql`) |
+| `late_risk_not_acknowledged` | the stop would break the latest arrival (`database/58-invites-limits.test.sql`) |
+| `invalid_state` | the trip is not `scheduled`, or removing a posted request that is no longer open (`database/58-invites.test.sql`, `database/40-passenger-pin-reads.test.sql`) |
+| `driver_attestation_required` | inviting without a valid driver attestation (`database/58-invites.test.sql`) |
+| `route_changed`, `quote_expired` | the invite's route quote is out of date or too old (`database/58-invites-limits.test.sql`) |
+| `not_found`, `account_inactive` | not visible or the posted request is closed, or caller not active (`database/58-invites.test.sql`) |
 
 Sources: `supabase/migrations/20261217016000_b32_create_pin.sql`, `20261219130000_b32_pin_search.sql`, `20261221060000_b32_create_invite.sql` and later replacements; tests `supabase/tests/database/40-passenger-pins.test.sql`, `53-pin-search.test.sql`, `58-invites.test.sql`.
 

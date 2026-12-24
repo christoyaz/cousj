@@ -4,8 +4,15 @@
 // and no composer. A new message from the other member is announced, politely, while the screen is focused.
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView } from 'react-native';
+import {
+  AccessibilityInfo,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+} from 'react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
+import { TopOffset } from '../../../ui/RibbonFrame';
 import type { ChatMessage } from '../components/MessageThread';
 import { ConversationScreen, type ConversationScreenProps } from '../screens/ConversationScreen';
 
@@ -109,6 +116,23 @@ describe('ConversationScreen (05 M42)', () => {
     await renderWithI18n(<ConversationScreen {...props({ side: 'driver', quickReplies: true })} />);
     expect(screen.getByRole('button', { name: "I'm at the pickup point" })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: "I'm in the car" })).toBeNull();
+  });
+
+  it('tips that no phone number is needed when the draft holds one, and still sends it (08 §9.3)', async () => {
+    const onSend = jest.fn();
+    // Made-up digits, joined here so that no line looks like a phone number (security/gitleaks.toml).
+    const draft = ['70 ', '000 000'].join('');
+    await renderWithI18n(<ConversationScreen {...props({ draft, onSend })} />);
+    expect(
+      screen.getByText("You don't need to share your phone number: keep chatting here."),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no phone tip for an ordinary draft', async () => {
+    await renderWithI18n(<ConversationScreen {...props({ draft: 'See you at 07:41' })} />);
+    expect(screen.queryByTestId('chat-phone-tip')).toBeNull();
   });
 
   it('sends the draft from the composer', async () => {
@@ -373,5 +397,57 @@ describe('ConversationScreen (05 M42)', () => {
     );
     await nextStep();
     expect(announce).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConversationScreen and the keyboard', () => {
+  it.each(['android', 'ios'] as const)('on %s pads the composer above it', async (os) => {
+    const before = Platform.OS;
+    Platform.OS = os;
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(<ConversationScreen {...props()} />);
+    Platform.OS = before;
+    const view = draw.mock.contexts.at(-1) as { props: { behavior?: string } };
+    expect(view.props.behavior).toBe('padding');
+    draw.mockRestore();
+  });
+});
+
+// The "Reconnecting…" line is a live region, which only Android has.
+describe('ConversationScreen on iOS: the connection line (05 M42 S-OFF)', () => {
+  let said: string[];
+  beforeEach(() => {
+    said = [];
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation((words) => void said.push(words));
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('says "Reconnecting…" when the line appears', async () => {
+    await renderWithI18n(<Live steps={[{}, { reconnecting: true }]} />);
+    expect(said).toEqual([]);
+    await nextStep();
+    expect(said).toEqual(['Reconnecting…']);
+  });
+
+  it('says nothing while another screen covers this one', async () => {
+    await renderWithI18n(<ConversationScreen {...props({ reconnecting: true, focused: false })} />);
+    expect(said).toEqual([]);
+  });
+});
+
+describe('ConversationScreen under the ribbon', () => {
+  it('counts what the ribbon takes when it clears the keyboard (05 §4.7)', async () => {
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(
+      <TopOffset.Provider value={72}>
+        <ConversationScreen {...props()} />
+      </TopOffset.Provider>,
+    );
+    const view = draw.mock.contexts.at(-1) as { props: { keyboardVerticalOffset?: number } };
+    expect(view.props.keyboardVerticalOffset).toBe(72);
+    draw.mockRestore();
   });
 });

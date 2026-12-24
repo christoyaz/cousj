@@ -49,7 +49,11 @@ export function UsersPage() {
     const refused = mode === 'name' && query.length < MIN_NAME;
     setTooShort(refused);
     // A refused query drops the earlier answer from view, so the alert is not read beside stale hits.
-    setSubmitted(refused ? null : { mode, query });
+    if (refused) setSubmitted(null);
+    // The same search again after a failure is the same query key, which alone would send nothing.
+    else if (found.isError && submitted?.mode === mode && submitted.query === query)
+      void found.refetch();
+    else setSubmitted({ mode, query });
   };
 
   return (
@@ -89,9 +93,20 @@ export function UsersPage() {
           reference={reference}
         />
       ) : null}
-      {found.data === undefined ? null : found.data.rows.length === 0 ? (
-        <p>{t('console.users.search.none')}</p>
-      ) : (
+      {/* Always mounted, so a screen reader hears the outcome of each search (06 §8.3). */}
+      <p
+        aria-live="polite"
+        className={found.isFetching || found.data?.rows.length === 0 ? undefined : 'sr-only'}
+      >
+        {found.isFetching
+          ? t('console.users.search.searching')
+          : found.data === undefined
+            ? ''
+            : found.data.rows.length === 0
+              ? t('console.users.search.none')
+              : t('console.users.search.count', { found: found.data.rows.length })}
+      </p>
+      {found.data === undefined || found.data.rows.length === 0 ? null : (
         <>
           <ul aria-label={t('console.users.search.results')} className="grid gap-3">
             {found.data.rows.map((hit) => (

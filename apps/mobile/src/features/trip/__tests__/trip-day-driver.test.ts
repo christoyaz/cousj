@@ -71,6 +71,7 @@ function trip(over: Partial<DriverTrip> = {}): DriverTrip {
     pendingRequestsCount: 0,
     boardingAt: null,
     startedAt: null,
+    driverStartedAt: null,
     arrivedAt: null,
     seats: [seat(1), seat(2, { hereOpensAt: T('07:40'), absentOpensAt: T('08:00') })],
     ...over,
@@ -204,16 +205,68 @@ describe('driverDay: the two buttons of the next stop', () => {
     expect(next?.absent).toBe('waiting');
   });
 
-  it('a stop to drop off has no button', () => {
-    const from = trip({
+  // A trip from the campus: everyone boards at the campus (03 line 487), so the campus is the pickup point of every
+  // seat; the server stores a seat's stop on its DROP-OFF (b33_accept), so the seat is read at the campus.
+  const fromCampus = (seats: DriverTripSeat[]) =>
+    trip({
       direction: 'from_campus',
       latestArrivalAt: null,
-      stops: [stop(0, 'origin', 'CST', '17:30'), stop(1, 'dropoff', 'Dbayeh', '17:50')],
-      seats: [seat(1)],
+      departureAt: T('17:30'),
+      stops: [
+        stop(0, 'origin', 'CST', '17:30'),
+        stop(1, 'dropoff', 'Dbayeh', '17:50'),
+        stop(2, 'dropoff', 'Jounieh', '18:00'),
+      ],
+      seats,
     });
-    const next = driverDay(from, at('17:40')).next;
-    expect(next?.here).toBe('none');
-    expect(next?.absent).toBe('none');
+
+  it('a stop to drop off has no button, the campus is where the seat is picked up', () => {
+    const day = driverDay(fromCampus([seat(1, { rider: null })]), at('17:40'));
+    expect(day.next?.stop.label).toBe('CST');
+    expect(day.next?.here).toBe('ready');
+    expect(day.next?.absent).toBe('ready');
+    expect(day.next?.code).toBe(true);
+    expect(day.later.map((s) => s.label)).toEqual(['Dbayeh', 'Jounieh']);
+  });
+
+  it('from the campus, every confirmed seat is waited for there, the one not reached first', () => {
+    const a = seat(1, { atPickupAt: T('17:28') });
+    const b = seat(2);
+    const day = driverDay(fromCampus([a, b]), at('17:40'));
+    expect(day.next?.stop.label).toBe('CST');
+    expect(day.next?.bookingId).toBe(b.bookingId);
+  });
+
+  it('from the campus, a seat that boarded leaves the campus: the next stop is a drop-off with no button', () => {
+    const boarded = seat(1, { status: 'boarded', codeState: 'used', boardedAt: T('17:31') });
+    const day = driverDay(fromCampus([boarded]), at('17:40'));
+    expect(day.next?.stop.label).toBe('Dbayeh');
+    expect(day.next?.here).toBe('none');
+    expect(day.next?.absent).toBe('none');
+    expect(day.next?.code).toBe(false);
+  });
+
+  it('from the campus, a seat the passenger boarded with its code open still holds the campus', () => {
+    const boarded = seat(1, { status: 'boarded', codeState: 'open', boardedAt: T('17:31') });
+    const day = driverDay(fromCampus([boarded]), at('17:40'));
+    expect(day.next?.stop.label).toBe('CST');
+    expect(day.next?.absent).toBe('none');
+    expect(day.next?.code).toBe(true);
+  });
+
+  it('from the campus, a seat that reported the driver does not hold the campus for the others', () => {
+    // report_driver_no_show releases the booking: to a campus the seat leaves with its stop, from one its seat stays
+    const gone = seat(1, { status: 'driver_no_show' });
+    const there = seat(2, { atPickupAt: T('17:28') });
+    const day = driverDay(fromCampus([gone, there]), at('17:40'));
+    expect(day.next?.bookingId).toBe(there.bookingId);
+    expect(day.next?.code).toBe(true);
+    expect(driverDay(fromCampus([gone]), at('17:40')).next?.stop.label).toBe('Dbayeh');
+  });
+
+  it('from the campus, an absent seat is left behind', () => {
+    const day = driverDay(fromCampus([seat(1, { status: 'no_show' })]), at('17:40'));
+    expect(day.next?.stop.label).toBe('Dbayeh');
   });
 });
 
@@ -228,10 +281,23 @@ describe('driverDay: the bar', () => {
   });
 
   it('Navigate once started, with Arrived from the departure time', () => {
-    const running = trip({ status: 'in_progress', startedAt: T('07:25') });
+    const running = trip({
+      status: 'in_progress',
+      startedAt: T('07:25'),
+      driverStartedAt: T('07:25'),
+    });
     expect(driverDay(running, at('07:20')).bar).toBe('navigate');
     expect(driverDay(running, at('07:20')).arrived).toBe(false);
     expect(driverDay(running, at('07:25')).arrived).toBe(true);
+  });
+
+  // TR-3, T-START-1: the clock starts a trip at its departure; start_trip still takes the driver's tap after that.
+  it('Start trip stays on a trip the clock started until the driver has tapped it', () => {
+    const byClock = trip({ status: 'in_progress', startedAt: T('07:25') });
+    expect(driverDay(byClock, at('07:26')).bar).toBe('start_running');
+    expect(driverDay(byClock, at('07:26')).arrived).toBe(true);
+    // The server asks for no live seat then (every passenger may already be on board or gone).
+    expect(driverDay({ ...byClock, seats: [] }, at('07:26')).bar).toBe('start_running');
   });
 
   it('nothing to do on a trip that is over', () => {

@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 01); 06 §1.1, §5.1. Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `supabase/migrations` (`private.require_staff`, the `admin_*` functions).
 
-**Draft status.** The two staff roles and their limits are enforced by the database. **Console sign-in is not finished** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. No screenshots yet.
+**Draft status.** The two staff roles and their limits are enforced by the database. **Console sign-in has been run only on a local stack** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. This chapter has no screenshot.
 
 ## Two staff roles
 
@@ -25,7 +25,7 @@ An admin can do everything a moderator can. Everyone else is a member and has no
 | Read the rules                                                      | yes                        | yes                        |
 | Change rules or app settings                                        | no                         | yes                        |
 | List staff, grant or revoke a role                                  | no                         | yes, after a fresh sign-in |
-| Campuses (read-only list) and places (server only)                  | read                       | read and change            |
+| Campuses (list and page) and places (server only)                   | read                       | read and change            |
 
 ## Limits on everyone
 

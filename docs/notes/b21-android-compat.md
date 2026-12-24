@@ -19,4 +19,4 @@ The Android flows run weekly on an older Android, with a small screen, large tex
 
 | Date            | Id  | Decision                                                                                                                                                                               | Recorded in full |
 | --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Wed 23 Dec 2026 | B21 | Decided by Claude (technical): `android-compat` runs on API 30, and its schedule waits for the repository variable `ANDROID_COMPAT` = `on`, so an unproven run cannot turn `main` red. | 09 §5.6          |
+| Wed 23 Dec 2026 | B21 | Decided by Claude (technical): `android-compat` runs on API 30, and its schedule waits for the repository variable `ANDROID_COMPAT` = `on`, so an unproven run cannot turn `main` red. | 09 §5.4          |
