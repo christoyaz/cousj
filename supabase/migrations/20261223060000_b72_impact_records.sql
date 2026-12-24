@@ -77,12 +77,13 @@ as $$
     where b.trip_id = p_trip_id and b.status = 'completed'
   ), legs as (
     -- Km on board: the legs after the passenger's pickup (to campus), or up to their drop-off (from campus).
-    -- While the route is stale a removed stop's leg is still part of it (20261220210000's rule).
+    -- While the route is stale, a stop removed since it was written is still part of it, and only such a stop still
+    -- has a leg (trips_drop_removed_legs below).
     select x.id, x.direct_m, x.s_p, x.riders, t.id as trip_id, t.campus_id, t.occurred_on, t.detour_m,
       (select case when pg_catalog.count(*) = pg_catalog.count(l.leg_distance_m)
           then pg_catalog.sum(l.leg_distance_m)::integer end
         from public.trip_stops as l
-        where l.trip_id = t.id and (l.status <> 'removed' or t.stale) and l.seq > 0
+        where l.trip_id = t.id and (l.status <> 'removed' or t.stale and l.leg_distance_m is not null) and l.seq > 0
           and case when t.direction = 'to_campus' then l.seq > x.seq else l.seq <= x.seq end) as on_board_m
     from seats as x cross join trip as t
   )
@@ -97,6 +98,22 @@ as $$
   on conflict (booking_id) do nothing;
 $$;
 revoke all on function private.freeze_impact(uuid, timestamptz) from public, anon, authenticated, service_role;
+
+-- A route written after a stop was removed no longer runs by that stop: drop its legs, so that a later cancel does
+-- not count them again in the km on board.
+create function private.drop_removed_legs() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  update public.trip_stops as s set leg_distance_m = null, leg_duration_s = null
+  where s.trip_id = new.id and s.status = 'removed';
+  return null;
+end;
+$$;
+revoke all on function private.drop_removed_legs() from public, anon, authenticated, service_role;
+create trigger trips_drop_removed_legs after update of route_status on public.trips
+  for each row when (old.route_status = 'stale' and new.route_status <> 'stale')
+  execute function private.drop_removed_legs();
 
 create or replace function private.apply_insertion_quote(
   p_trip_id uuid,

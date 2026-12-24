@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(22);
+select plan(23);
 set local search_path = "$user", public, extensions;
 
 -- The golden cases (04 §8.3). (direct_m, s_p, L_cf, k, detour share m, driver L/100 km)
@@ -90,6 +90,14 @@ select results_eq($$select on_board_m, detour_share_m from public.impact_records
 select pg_temp.released(null);
 select private.job_complete_trips(now());
 select is((select count(*)::int from public.impact_records), 0, 'a stale estimate writes no record');
+
+-- A route written since that cancel no longer runs by the removed stop, so a later cancel must not count its leg again.
+select pg_temp.released('2026-12-01');
+update public.trips set route_status = 'ready' where id = 'a2800000-0000-4000-8000-000000000001';
+update public.trips set route_status = 'stale' where id = 'a2800000-0000-4000-8000-000000000001';
+select private.job_complete_trips(now());
+select results_eq($$select on_board_m, detour_share_m from public.impact_records$$, $$values (20300, 1200)$$,
+  'a stop removed before the last route write is not counted');
 
 -- A passenger no longer known counts as not answered.
 select pg_temp.arrived('ready', 20300);
