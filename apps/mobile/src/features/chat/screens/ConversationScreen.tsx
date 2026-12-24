@@ -15,7 +15,6 @@ import { useEffect, useRef } from 'react';
 import {
   AccessibilityInfo,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   View,
   type NativeScrollEvent,
@@ -113,7 +112,7 @@ export function ConversationScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
       style={{ flex: 1, backgroundColor: theme.colors.surface }}
       testID="conversation-screen"
     >

@@ -34,6 +34,10 @@ describe('RequestSeatSheet (05 M27)', () => {
   it("opens with its title as a header, then the driver's full name, the day and the campus", async () => {
     await renderWithI18n(sheet());
     expect(screen.getByRole('header', { name: 'Request a seat' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Request a seat' })).toHaveProp(
+      'testID',
+      'sheet-title',
+    );
     expect(screen.getByText('Karim Haddad · Mon 12 Oct · To CST Mar Roukoz')).toBeOnTheScreen();
   });
 
@@ -118,6 +122,18 @@ describe('RequestSeatSheet (05 M27)', () => {
     expect(screen.getByText('Karim Haddad · Mon 12 Oct · From CST Mar Roukoz')).toBeOnTheScreen();
     expect(screen.queryByText(/adds/)).toBeNull();
   });
+});
+
+it('has a visible Close, so no drag is needed to leave (05 M27; a11y P9, G8)', async () => {
+  const onClose = jest.fn();
+  await renderWithI18n(sheet({ onClose }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it('holds Close while the request is being sent (05 M27)', async () => {
+  await renderWithI18n(sheet({ onClose: jest.fn(), submitting: true }));
+  expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
 });
 
 describe('offline (05 §4.1, S-OFF)', () => {

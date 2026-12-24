@@ -1,0 +1,11 @@
+# Sub-flow, NOT CALLED by any flow (the Android lane clears Chrome itself, and common/sign-in.yaml does with CLEAR_CHROME=yes): clear all of
+# Chrome's data, so that Keycloak does not refuse the next persona.
+# It runs only with CLEAR_CHROME=yes (`maestro test -e CLEAR_CHROME=yes`) or, for `pnpm e2e:android`,
+# MAESTRO_CLEAR_CHROME=yes: set it on an emulator only. Without it the flow fails here and Chrome is not touched.
+# NOT RUN: never run on a device or an emulator. Android only.
+appId: app.cousj.dev
+---
+- assertTrue:
+    condition: ${!!(typeof CLEAR_CHROME !== 'undefined' && CLEAR_CHROME == 'yes' || typeof MAESTRO_CLEAR_CHROME !== 'undefined' && MAESTRO_CLEAR_CHROME == 'yes')}
+    label: "CLEAR_CHROME=yes: set it only on an emulator, this deletes all of Chrome's data"
+- clearState: com.android.chrome

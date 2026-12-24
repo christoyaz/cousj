@@ -78,7 +78,7 @@ export function useTrip(
           query.status === 'error' &&
           NO_ANSWER.has(query.error.code) &&
           last?.tripId === tripId &&
-          last.query.status === 'ready'
+          (last.query.status === 'ready' || last.query.status === 'notFound')
             ? { ...last, stale: true }
             : { tripId, query, stale: false },
         );

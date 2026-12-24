@@ -1,5 +1,5 @@
 -- B57, review-log X1-7: publish_trip takes the caller's own car once features.vehicles is on; off, the car is
--- refused as before and a call without a car is unchanged. publish_trip is 20261223410000's text with the car
+-- refused as before and a call without a car is unchanged. publish_trip is 20261225025000's text with the car
 -- checked and stored; a series' trips take its car by a trigger, so the series job's text stays as it is.
 
 -- The car of a publish: none, or an active car of p_uid's while the extra is on. The caller holds p_uid's user

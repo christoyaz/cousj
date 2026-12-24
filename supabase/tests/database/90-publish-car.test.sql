@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(11);
+select plan(12);
 set local search_path = "$user", public, extensions;
 
 -- The reference holidays could fall inside the week these tests publish; each test names its own.
@@ -216,6 +216,11 @@ select is((select s.vehicle_id from public.trip_series as s where s.id = (select
 select is((select array_agg(distinct t.vehicle_id) from public.trips as t
   where t.series_id = (select (r #>> '{ok,series_id}')::uuid from many)),
   array['c5700000-0000-4000-8000-000000000001'::uuid], 'every trip made from the series holds it');
+
+-- 3. A deleted member's cars, and so their plates, go with the profile.
+select pg_temp.car('c5700000-0000-4000-8000-000000000004', 'U-NEW', 'X574');
+delete from public.profiles where id = pg_temp.uid('U-NEW');
+select is((select count(*)::int from public.vehicles where plate = 'X574'), 0, 'the car goes with its owner');
 
 select * from finish();
 rollback;
