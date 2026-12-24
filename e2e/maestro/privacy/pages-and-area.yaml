@@ -1,0 +1,133 @@
+# priv-03 (05 §19.2, M58, M59, M22, M23, M26; demo scene DS-11): the Privacy centre's "What CoUSJ keeps about you" and
+# Consents pages; then a member with no seat searches CST for T1's morning from Zouk Mosbeh and sees Maya's stop only as
+# an approximate area. One flow, two personas: the app is cleared and the second signs in with CLEAR_CHROME=yes (an
+# emulator only). The searcher is Rana Nassar, not the script's Elie Karam: Elie has no recent pin, and a tap on
+# the map cannot place him at Zouk Mosbeh, where Rana's recent pin is. A link to T1 would show nothing: only a member
+# with a seat or a request reads get_trip, everyone else reads the search's row.
+# State it needs: `pnpm demo:reset --target local` and a clean Chrome. T1 is on the first day after the reset that is not
+# a Monday; the phone's clock is taken as Beirut winter time. Not covered: "Delete my account" (no screen yet); the
+# export (privacy/export).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 24 Dec 2026. Android only.
+appId: app.cousj.dev
+tags:
+  - privacy
+  - core
+  - scene:DS-11
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'maya.khoury'
+- tapOn: 'Profile.*'
+- extendedWaitUntil:
+    visible:
+      id: 'profile-row-privacyCentre'
+    timeout: 30000
+- tapOn:
+    id: 'profile-row-privacyCentre'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-row-whatWeKeep'
+    timeout: 30000
+- tapOn:
+    id: 'privacy-row-whatWeKeep'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-kept'
+    timeout: 30000
+- takeScreenshot: priv-03-kept
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-row-consents'
+    timeout: 30000
+- tapOn:
+    id: 'privacy-row-consents'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-consent-charter'
+    timeout: 30000
+- takeScreenshot: priv-03-consents
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'rana.nassar'
+      CLEAR_CHROME: 'yes'
+- evalScript: "${var t = new Date(Date.now() + 2 * 3600 * 1000); var day = new Date(t.getTime() + 86400 * 1000); var ahead = 1; if (day.getUTCDay() == 1) { day = new Date(day.getTime() + 86400 * 1000); ahead = 2 } output.day = ahead == 1 ? 'Tomorrow' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][day.getUTCDay()] + ',? ' + day.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][day.getUTCMonth()]}"
+# The picker opens at Rana's recent pin, so the point is confirmed as it stands, once it has moved there from the
+# central start it draws before the recent pins load.
+- runFlow:
+    file: ../common/open-pin-picker.yaml
+    env:
+      TO_CAMPUS: 'yes'
+- extendedWaitUntil:
+    visible:
+      id: 'pin-peek'
+      text: '.*Zouk Mosbeh.*'
+    timeout: 60000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: 'find.time'
+    timeout: 30000
+- repeat:
+    times: 4
+    while:
+      notVisible: '${output.day}'
+    commands:
+      - swipe:
+          from:
+            id: 'find.day'
+          direction: LEFT
+- tapOn: '${output.day}'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'find.time'
+      HOUR: '07'
+      MINUTE: '45'
+      IOS_ACCEPT_SHOWN: 'yes'
+- tapOn:
+    id: 'find.action'
+- extendedWaitUntil:
+    visible:
+      id: 'results.list'
+    timeout: 60000
+# The driver's name opens the person card over the trip; Back closes it on the trip page (M26).
+- tapOn: 'Karim Haddad.*'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 30000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet'
+    timeout: 30000
+# The stop list sits under the action bar until the sheet is raised, and a row under the bar still counts as visible:
+# go to full first (as trips/late-passenger-cancel does).
+- tapOn:
+    id: 'trip.sheet-handle'
+- tapOn:
+    id: 'trip.sheet-handle'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet-handle'
+      text: 'Show less'
+    timeout: 30000
+- scrollUntilVisible:
+    element: '.*approximate.*'
+    direction: DOWN
+- assertVisible: '.*approximate.*'
+- assertNotVisible: '.*Maya Khoury.*'
+- takeScreenshot: priv-03-area
