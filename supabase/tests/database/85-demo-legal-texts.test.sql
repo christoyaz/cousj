@@ -6,7 +6,6 @@ begin;
 select plan(10);
 set local search_path = "$user", public, extensions;
 
-delete from public.consents;
 delete from public.legal_documents;
 
 create function pg_temp.published() returns text
