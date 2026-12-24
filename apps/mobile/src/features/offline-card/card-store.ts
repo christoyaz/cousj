@@ -44,9 +44,12 @@ export function writeOfflineCards(
 
 const sent = z.object({ owner: z.string(), sends: z.array(z.looseObject({ tripId: z.string() })) });
 
+// The messages first, and each tried whatever the other does.
 async function removeAll(store: CardStore): Promise<void> {
-  await store.removeItem(OFFLINE_CARDS_KEY);
-  await store.removeItem(OFFLINE_SENDS_KEY);
+  await Promise.allSettled([
+    store.removeItem(OFFLINE_SENDS_KEY),
+    store.removeItem(OFFLINE_CARDS_KEY),
+  ]);
 }
 
 /** Writes the cards, and drops the waiting messages of every trip that no longer has one. */
@@ -81,6 +84,15 @@ export async function readOfflineCards(
   } catch {
     return [];
   }
+}
+
+/** `readOfflineCards` once no write is under way, for a screen: never from inside a turn, which it would wait on. */
+export async function readSettledCards(owner: string, now: Date): Promise<OfflineCard[]> {
+  let cards: OfflineCard[] = [];
+  await inTurn(async () => {
+    cards = await readOfflineCards(owner, now);
+  });
+  return cards;
 }
 
 export function clearOfflineCards(store: CardStore = defaultStore()): Promise<void> {

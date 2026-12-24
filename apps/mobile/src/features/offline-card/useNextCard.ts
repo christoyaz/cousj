@@ -2,7 +2,7 @@
 // true. Undefined while reading, null with none.
 import { useEffect, useState } from 'react';
 import type { OfflineCard } from './card';
-import { readOfflineCards } from './card-store';
+import { readSettledCards } from './card-store';
 import { currentOwner } from './owner';
 
 const HOUR_MS = 3600 * 1000;
@@ -27,7 +27,7 @@ export function useNextCard(wanted: boolean): OfflineCard | null | undefined {
     void (async () => {
       const owner = await currentOwner();
       const now = new Date();
-      const found = owner === null ? null : nextCard(await readOfflineCards(owner, now), now);
+      const found = owner === null ? null : nextCard(await readSettledCards(owner, now), now);
       if (live) setCard(found);
     })();
     return () => {

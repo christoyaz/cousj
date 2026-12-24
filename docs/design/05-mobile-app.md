@@ -1485,7 +1485,7 @@ AppState.addEventListener('change', s =>
 | `prefs.navApp` | AsyncStorage | `'google' \| 'waze' \| null` | no | yes |
 | `prefs.pinHintSeen` | AsyncStorage | counter 0–3 | no | yes |
 | `prefs.notifBannerDismissedAt` | AsyncStorage | timestamp | no | yes |
-| X7 `offline.v1` | AsyncStorage, **AES-encrypted** with a key in SecureStore | the next 24 h of my booked trips (M70 fields only) + the durable send queue | yes | yes |
+| X7 `offline.v1` | AsyncStorage, **AES-encrypted** with a key in SecureStore | the next 24 h of my booked trips (M70 fields only, and the chat's id) + the durable send queue (`offline.v1.sends`) | yes | yes |
 
 `lib/prefs.ts` refuses any key not in this table (unit test). Android `android:allowBackup="false"` (config plugin) so AsyncStorage is not copied by device backups [I]. No SQLite, no files except the transient export download (§5 M60).
 

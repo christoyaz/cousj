@@ -86,6 +86,14 @@ function failAll(sends: readonly PendingSend[]) {
   return sends.map((p) => ({ ...p, failed: true }));
 }
 
+/** A message the server has, out of what is held. */
+function forget(id: string, clientMsgId: string): void {
+  const left = held.get(id)?.filter((p) => p.clientMsgId !== clientMsgId);
+  if (left === undefined) return;
+  if (left.length === 0) held.delete(id);
+  else held.set(id, left);
+}
+
 /** One chat's messages, in the order written; stops as soon as a screen or a sign-out took them. */
 async function flushOne(id: string): Promise<void> {
   let sends = held.get(id);
@@ -106,9 +114,15 @@ async function flushOne(id: string): Promise<void> {
     const result = await timed((signal) =>
       sendMessage(getSupabase(), id, next.content, next.clientMsgId, signal),
     );
-    if (held.get(id) !== sends || result === null) return;
+    if (result?.error === null) void dropSend(next.clientMsgId);
+    // Another message joined while this one went: the sent one leaves what is held now.
+    if (held.get(id) !== sends) {
+      if (result?.error === null) forget(id, next.clientMsgId);
+      return;
+    }
+    if (result === null) return;
     if (result.error !== null && unanswered(result.error.code)) return;
-    void (result.error === null ? dropSend(next.clientMsgId) : failSend(next.clientMsgId));
+    if (result.error !== null) void failSend(next.clientMsgId);
     sends =
       result.error === null
         ? sends.filter((p) => p.clientMsgId !== next.clientMsgId)
@@ -158,9 +172,12 @@ export async function queueQuickReply(
   };
   await putSend(conversationId, tripId, send);
   keepWaiting(conversationId, [send], since);
+  const own = () => held.get(conversationId)?.find((p) => p.clientMsgId === send.clientMsgId);
   await flushWaiting();
+  // That may have been the end of a run started before this message: one more for it.
+  if (own()?.failed === false) await flushWaiting();
   if (since !== epoch) return 'failed';
-  const left = held.get(conversationId)?.find((p) => p.clientMsgId === send.clientMsgId);
+  const left = own();
   if (left === undefined) return 'sent';
   return left.failed ? 'failed' : 'waiting';
 }

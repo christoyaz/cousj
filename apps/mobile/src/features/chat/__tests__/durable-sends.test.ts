@@ -109,6 +109,25 @@ it('does nothing at the root when nothing was kept', async () => {
   expect(mockSend).not.toHaveBeenCalled();
 });
 
+it('tries a quick reply tapped while an older message of that chat is going out', async () => {
+  let finish = () => {};
+  mockSend.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ data: { messageId: 1, createdAt: 'x' }, error: null });
+      }),
+  );
+  await restoreSends();
+  const older = flushWaiting();
+  await new Promise((resolve) => setImmediate(resolve));
+  const tapped = queueQuickReply('c1', 't1', 'on_my_way');
+  await new Promise((resolve) => setImmediate(resolve));
+  finish();
+  await older;
+  await expect(tapped).resolves.toBe('sent');
+  expect(mockSend.mock.calls.map((call: unknown[]) => call[3])).toEqual(['old-id', 'new-id']);
+});
+
 describe('an open chat keeps the disk copy in step', () => {
   const thread = {
     data: {

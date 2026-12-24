@@ -21,7 +21,7 @@ jest.mock('../../chat/waiting-sends', () => ({
 }));
 let mockCards: OfflineCard[] = [];
 jest.mock('../card-store', () => ({
-  readOfflineCards: () => Promise.resolve(mockCards),
+  readSettledCards: () => Promise.resolve(mockCards),
 }));
 let mockOwner: string | null = 'u1';
 jest.mock('../owner', () => ({ currentOwner: () => Promise.resolve(mockOwner) }));

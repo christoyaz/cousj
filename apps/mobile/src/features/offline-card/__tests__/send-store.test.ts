@@ -113,3 +113,35 @@ it('is removed on sign-out, and a message written while that happens is not kept
   await late;
   expect(store.held.size).toBe(0);
 });
+
+it('waits for a write under way, so a launch read never comes back empty', async () => {
+  const store = await withCard();
+  await putSend('c1', 't1', send('a'), store);
+  // A rewrite in two steps, as LargeSecureStore's (new key, then the sealed value): unreadable between them.
+  let finish = () => {};
+  const real = store.setItem;
+  store.setItem = (key, value) => {
+    store.held.set(key, 'sealed under another key');
+    return new Promise<undefined>((resolve) => {
+      finish = () => void real(key, value).then(resolve);
+    });
+  };
+  const rewrite = writeOfflineCards('u1', [card('t1')], store);
+  await new Promise((resolve) => setImmediate(resolve));
+  const read = readSends('u1', NOW, store);
+  await new Promise((resolve) => setImmediate(resolve));
+  store.setItem = real;
+  finish();
+  await rewrite;
+  expect((await read).map((s) => s.clientMsgId)).toEqual(['a']);
+});
+
+it('removes the messages even when removing the cards fails', async () => {
+  const store = await withCard();
+  await putSend('c1', 't1', send('a'), store);
+  const real = store.removeItem;
+  store.removeItem = (key) =>
+    key === 'offline.v1' ? Promise.reject(new Error('keystore')) : real(key);
+  await clearOfflineCards(store);
+  expect(store.held.has(OFFLINE_SENDS_KEY)).toBe(false);
+});

@@ -57,16 +57,23 @@ async function write(store: CardStore, owner: string, sends: readonly HeldSend[]
   else await store.setItem(OFFLINE_SENDS_KEY, JSON.stringify({ v: 1, owner, sends }));
 }
 
-/** `owner`'s messages of the trips whose card is still held. */
+/**
+ * `owner`'s messages of the trips whose card is still held. Read in turn: a value read while it is being written
+ * again cannot be opened.
+ */
 export async function readSends(
   owner: string,
   now: Date,
   store: CardStore = defaultStore(),
 ): Promise<HeldSend[]> {
-  const value = await parsed(store);
-  if (value?.owner !== owner) return [];
-  const trips = new Set((await readOfflineCards(owner, now, store)).map((c) => c.tripId));
-  return value.sends.filter((s) => trips.has(s.tripId));
+  let due: HeldSend[] = [];
+  await inTurn(async () => {
+    const value = await parsed(store);
+    if (value?.owner !== owner) return;
+    const trips = new Set((await readOfflineCards(owner, now, store)).map((c) => c.tripId));
+    due = value.sends.filter((s) => trips.has(s.tripId));
+  });
+  return due;
 }
 
 /** Keeps a message, or its new state, if its trip has a card. */

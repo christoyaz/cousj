@@ -19,8 +19,9 @@
 // - while focused, moves the read marker up to the newest id each time a message of theirs is newer than the
 //   last mark (mark_conversation_read never moves it back).
 // Everything still running when the screen goes is aborted and its answer dropped; the topic is left. What is
-// still unsent goes to waiting-sends.ts, in memory, which sends it while the chat is closed and gives it back
-// when it opens (05 §9.1; X7 brings the durable queue, §9.3). Nothing is sent that its bubble did not show.
+// still unsent goes to waiting-sends.ts, which sends it while the chat is closed and gives it back when it opens
+// (05 §9.1); for a trip with an offline card it is also kept on disk (§9.3). Nothing is sent that its bubble did
+// not show.
 import {
   listMessages,
   markConversationRead,
