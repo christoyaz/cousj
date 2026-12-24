@@ -28,7 +28,7 @@ Drafts for the project's student. **Nothing has been submitted to Google Play or
 
 The text is [`docs/runbooks/play-foreground-service-declaration.md`](../runbooks/play-foreground-service-declaration.md). The student approved it as a draft only. Before any submission:
 
-- add that the driver's position is also sent to our server, about once a minute or after 500 metres, to work out arrival times, including while it is hidden from passengers, and that the phone uses it to detect arrival;
+- the two location sentences (who sees the position on the map, and that it is also sent to our server to work out arrival times) are in it, approved by the student word for word on Thu 24 Dec 2026;
 - record the video on a real Android phone.
 
 ## Google Play: precise location declaration (draft)
@@ -62,14 +62,11 @@ It does not mention showing your own position on the home map, arrival detection
 
 > CoUSJ is a closed carpool app for the USJ community, a student competition project. Sign-in uses institutional accounts only, so Sign in with Apple is not offered (guideline 4.8). Demo account for review: [to be filled in by the project owner]. Drivers offer seats on trips they already make; no driver is dispatched and the app takes no payment. Location is used while the app is in use only; there is no background location mode. To see live sharing: sign in as a driver, open a published trip with an accepted passenger and tap Start trip; sign in as that passenger on a second device to see the car. Users can report and block other members.
 
-**Privacy labels (draft):** linked to the user, for app functionality, no tracking: name, e-mail address, user ID, device ID, precise location, messages and other user content. The app's privacy manifest also declares other data types; reconcile the two before submission.
-
-The manifest also declares **other data types** (faculty, home campus, consents, blocks and similar), which the draft labels above do not list: add them before any submission.
+**Privacy labels** (approved by the student on Thu 24 Dec 2026; not entered in any store): linked to the user, for app functionality, no tracking: name, e-mail address, user ID, device ID, precise location, messages, other user content and other data types (faculty, home campus, consents, blocks and similar). This is the list the app's privacy manifest declares.
 
 ## Open before any submission
 
 1. Build the account-deletion screen in the app and the web link.
 2. Fill the filter's word list, the support contact and the moderation contact.
-3. Bring the privacy labels into line with the privacy manifest.
-4. Record the video; run on devices. No iPhone behaviour of sharing has been checked.
-5. Demo review account, privacy notice web address and store accounts: [to be filled in by the project owner].
+3. Record the video; run on devices. No iPhone behaviour of sharing has been checked.
+4. Demo review account, privacy notice web address and store accounts: [to be filled in by the project owner].
