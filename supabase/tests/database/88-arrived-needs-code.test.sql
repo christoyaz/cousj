@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(21);
+select plan(26);
 set local search_path = "$user", public, extensions;
 
 -- T1, its stops, bookings and request, moved so that T1 departs at p_dep (as the owner).
@@ -244,6 +244,20 @@ select pg_temp.road('confirmed', true);
 select is(pg_temp.confirm(9), 'ok', 'started: a confirmed seat is accepted');
 select is(array[(pg_temp.b1()).status::text, (pg_temp.t1()).status::text], array['completed', 'arrived'],
   'started: the last seat ends the trip (TR-6)');
+
+-- The only passenger, boarded by code, confirms: nothing is left to interrupt, so the driver (never started) cannot
+-- cancel the trip over the completed seat, whatever the reason, and the passenger keeps the wrap-up.
+select pg_temp.road('boarded');
+select pg_temp.by_code('a3300000-0000-4000-8000-000000000001');
+select is(pg_temp.confirm(91), 'ok', 'control: the only seat completes');
+select is(pg_temp.run_as('U-DRV', $$select public.interrupt_trip('a2800000-0000-4000-8000-000000000001', 'other',
+  null, 'c6000000-0000-4000-8000-0000000000aa')$$), 'PT409:invalid_state', 'a finished ride cannot be interrupted');
+select is(pg_temp.run_as('U-DRV', $$select public.interrupt_trip('a2800000-0000-4000-8000-000000000001', 'breakdown',
+  null, 'c6000000-0000-4000-8000-0000000000ab')$$), 'PT409:invalid_state', 'for a breakdown either');
+select is((pg_temp.t1()).status::text || ':' || (pg_temp.b1()).status::text, 'in_progress:completed',
+  'the trip is not cancelled under a completed seat');
+select is(pg_temp.run_as('U-ACC', $$select public.get_trip_wrap_up('a2800000-0000-4000-8000-000000000001')$$), 'ok',
+  'the passenger still reads the wrap-up');
 
 select * from finish();
 rollback;
