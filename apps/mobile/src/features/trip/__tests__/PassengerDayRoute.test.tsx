@@ -3,6 +3,7 @@
 // didn't come and I've arrived each send one fresh event id; the quick replies go to the trip's conversation.
 // get_trip is read through useTrip (a fake here; its page goes through the real parsePassengerTrip); every other
 // call goes to a fake Supabase client.
+import { AccessibilityInfo } from 'react-native';
 import { parsePassengerTrip } from '@cousj/schemas';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
@@ -833,4 +834,13 @@ describe('TripDayRoute for a passenger: contesting the absent mark (M41, S0-116)
     await screen.findByTestId('wrapup.seat');
     expect(screen.queryByRole('button', { name: "Something's wrong?" })).not.toBeOnTheScreen();
   });
+});
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await renderWithI18n(<TripDayRoute />);
+  expect(await screen.findByText('Pickup')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Trip day, (half|full) height$/));
 });
