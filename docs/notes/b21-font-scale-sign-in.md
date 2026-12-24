@@ -7,7 +7,7 @@ before every core flow had run.
 
 ### Fixed
 
-- B21: the Android flows scroll to the sign-in password field at large text, and get 80 minutes, so the whole core suite
+- B21: the Android flows scroll to the sign-in password field at large text, and get 80 minutes, so more of the core suite
   can run.
 
 ## AI-USAGE
