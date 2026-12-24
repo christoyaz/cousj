@@ -618,7 +618,10 @@ describe('preflight.sh (01 §5.4.4)', () => {
     ).run('preflight.sh');
     expect(both.out).toContain('preflight: OK (staging');
     expect(both.status).toBe(0);
-    const production = host(productionEnv()).run('preflight.sh');
+    // A host with no database running yet: the production guard (02 §14.6) has nothing to ask.
+    const production = host(productionEnv(), {
+      docker: 'case "$*" in *" ps "*) ;; *) exit 1 ;; esac',
+    }).run('preflight.sh');
     expect(production.out).toContain('preflight: OK (production, profiles core,pooler,edge)');
     expect(production.status).toBe(0);
   });
@@ -2568,6 +2571,106 @@ describe('dns-update.sh (01 §5.6.3)', () => {
     ).toContain('PUBLIC_BASE_DOMAIN is not a <name>.duckdns.org name');
   });
 });
+
+// B23, 02 §14.6 (T-SEED): a production host refuses demo data. The database answers through private.production_guard().
+describe(
+  'the production guard in preflight.sh and smoke.sh (02 §14.6)',
+  { timeout: RUN_MS },
+  () => {
+    // `running` is what `compose ps` prints for db; `exists` and `rules` are psql's two answers.
+    const database = (running: string, exists: string, rules: string, status = 0): string => `
+case "$*" in
+  *" ps "*) printf '%s' '${running}' ;;
+  *to_regprocedure*) echo '${exists}' ;;
+  *production_guard*) echo '${rules}'; exit ${String(status)} ;;
+  *) exit 1 ;;
+esac`;
+    const run = (script: string, appEnv: string, docker: string): string =>
+      host(stagingEnv({ APP_ENV: appEnv }), { curl: 'exit 1', docker }).run(script).out;
+    const refused = 'the production database holds demo data or a demo setting';
+
+    it('preflight refuses a seeded production database, naming the rules only', () => {
+      const out = run('preflight.sh', 'production', database('abc', 't', 'demo_profile:40'));
+      expect(out).toContain(`${refused} (demo_profile:40)`);
+    });
+
+    it('preflight accepts a clean one, one not started yet and one without the guard yet', () => {
+      for (const docker of [
+        database('abc', 't', 'none'),
+        database('', 't', 'demo_profile:40'),
+        database('abc', 'f', 'demo_profile:40'),
+      ]) {
+        expect(run('preflight.sh', 'production', docker)).not.toContain('production database');
+      }
+    });
+
+    it('preflight refuses when the running database cannot be asked', () => {
+      for (const docker of [database('abc', 't', '', 1), database('abc', '', 'none'), 'exit 1']) {
+        expect(run('preflight.sh', 'production', docker)).toContain(
+          'the production database could not be checked for demo data',
+        );
+      }
+    });
+
+    // deploy.sh writes the database settings after preflight: a stale one must not stop the deploy that corrects it.
+    it('preflight asks about the data only; smoke asks about the settings too', () => {
+      const log = join(mkdtempSync(join(tmpdir(), 'cousj-guard-')), 'args.log');
+      const docker = `printf '%s\\n' "$*" >> '${log.split('\\').join('/')}'\n${database('abc', 't', 'none')}`;
+      run('preflight.sh', 'production', docker);
+      expect(readFileSync(log, 'utf8')).toContain('from private.production_guard(false)');
+      run('smoke.sh', 'production', docker);
+      expect(readFileSync(log, 'utf8')).toContain('from private.production_guard()');
+    });
+
+    it('preflight refuses the demo tenant and demo domains in the environment file', () => {
+      const out = host(
+        stagingEnv({
+          APP_ENV: 'production',
+          AUTH_ALLOWED_TIDS: '11111111-1111-4111-8111-111111111111',
+          AUTH_ALLOWED_EMAIL_DOMAINS: 'usj.edu.lb,NET.demo.usj.test',
+        }),
+        { curl: 'exit 1', docker: database('', 't', 'none') },
+      ).run('preflight.sh').out;
+      expect(out).toContain('production must not allow the demo tenant (AUTH_ALLOWED_TIDS)');
+      expect(out).toContain('production must not allow a demo domain (AUTH_ALLOWED_EMAIL_DOMAINS)');
+    });
+
+    // A demo domain is demo.usj.test itself or anything under it, wherever it stands in the list.
+    it.each([
+      ['demo.usj.test', true],
+      ['usj.edu.lb,DEMO.usj.test', true],
+      ['net.demo.usj.test,usj.edu.lb', true],
+      ['usj.edu.lb', false],
+      ['mydemo.usj.test', false],
+      ['demo.usj.test.example', false],
+      ['demoxusj.test', false],
+    ])('preflight reads %s as holding a demo domain: %s', (domains, refusedForIt) => {
+      const out = host(stagingEnv({ APP_ENV: 'production', AUTH_ALLOWED_EMAIL_DOMAINS: domains }), {
+        curl: 'exit 1',
+        docker: database('', 't', 'none'),
+      }).run('preflight.sh').out;
+      expect(out.includes('production must not allow a demo domain')).toBe(refusedForIt);
+    });
+
+    it('preflight does not ask on staging, which holds the demo data', () => {
+      const out = run('preflight.sh', 'staging', database('abc', 't', 'demo_profile:40'));
+      expect(out).toContain('preflight: OK');
+    });
+
+    it('smoke fails a production database with demo data, and any answer but none', () => {
+      for (const rules of ['demo_profile:40', '']) {
+        const out = run('smoke.sh', 'production', database('abc', 't', rules));
+        expect(out).toContain(`FAIL ${refused}`);
+      }
+      expect(run('smoke.sh', 'production', database('abc', 't', 'none'))).toContain(
+        'PASS no demo data or demo setting in the production database',
+      );
+      expect(run('smoke.sh', 'staging', database('abc', 't', 'demo_profile:40'))).not.toContain(
+        'demo data',
+      );
+    });
+  },
+);
 
 // Its tests run smoke.sh up to six times each; the same limit as the whole-run deploy tests (RUN_MS, above).
 describe('smoke.sh (01 §5.4.5)', { timeout: RUN_MS }, () => {

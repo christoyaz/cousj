@@ -197,7 +197,7 @@ select pg_temp.rep(8, 'in_review', 'ADM', 'MOD', 'U-UNR');
 select is(pg_temp.trail('MOD', 'a2000000-0000-4000-8000-000000000308') ->> 'message', 'not_found', 'the reporter reads no trail of their own report');
 select pg_temp.rep(9, 'in_review', 'ADM', 'U-REQ', 'MOD');
 select is(pg_temp.trail('MOD', 'a2000000-0000-4000-8000-000000000309') ->> 'message', 'not_found', 'nor does the target');
-select is(pg_temp.trail('MOD', 'a2000000-0000-4000-8000-000000000301', 'user') ->> 'message', 'invalid_input', 'an entity other than report is refused for now');
+select is(pg_temp.trail('MOD', 'a2000000-0000-4000-8000-000000000301', 'vehicle') ->> 'message', 'invalid_input', 'an entity with no trail is refused');
 select is(pg_temp.run_as('MOD', $$select public.admin_entity_audit(null, 'a2000000-0000-4000-8000-000000000301')$$) ->> 'message', 'invalid_input', 'so is no entity');
 
 select * from finish();
