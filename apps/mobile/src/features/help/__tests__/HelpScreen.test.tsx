@@ -54,6 +54,15 @@ describe('HelpScreen', () => {
     expect(p.onBack).toHaveBeenCalledTimes(1);
   });
 
+  it('says where reports go and how soon they are answered (the student, 24 Dec)', async () => {
+    await renderWithI18n(<HelpScreen {...props()} />);
+    expect(
+      screen.getByText(
+        'Report a problem or a person to privacy@demo.usj.test. We answer within 2 working days.',
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it('lists every question, closed, each a button with its expanded state', async () => {
     await renderWithI18n(<HelpScreen {...props()} />);
     expect(FAQ.length).toBeGreaterThanOrEqual(5);

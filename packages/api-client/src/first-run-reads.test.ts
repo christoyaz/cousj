@@ -67,6 +67,7 @@ describe('getMyAccountState', () => {
     expect(result.data).toEqual({
       status: 'active',
       suspendedUntil: null,
+      reasonCode: null,
       statusChangedAt: '2026-11-28T09:00:00+00:00',
       onboarded: false,
       onboardedAt: null,
