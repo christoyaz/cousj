@@ -106,7 +106,7 @@ describe('NavigateRoute: a second app refused while the sheet closes', () => {
     openURL.mockRejectedValue(new Error('no app'));
     await renderWithI18n(<NavigateRoute />);
     expect(await screen.findByText(SENTENCE)).toBeOnTheScreen();
-    // The second app takes a moment to be refused: the sheet is hidden while the phone is asked.
+    // The second app takes a moment to be refused: the sheet stays up, busy, while the phone is asked.
     let refuse: (reason: Error) => void = () => undefined;
     openURL.mockImplementationOnce(
       () =>
