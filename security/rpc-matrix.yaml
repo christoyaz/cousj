@@ -2297,6 +2297,7 @@ private:
     # B37 part 4a, 03 SB-4: ends one standing seat; tells one side that a seat ended (the dedupe key is the seat's).
     - private.check_booking_cancel_scope(text) # B37 part 4b, 03 §4.6: the scope check of cancel_booking, remove_passenger, get_cancel_terms (weekly allowed)
     - private.end_standing_seat(uuid, text, timestamp with time zone, boolean)
+    - private.trip_series_standing_seats() # B37 part 3a, 03 SB-2..SB-4: the trigger that moves the standing seats with their series
     - private.tell_seat_ended(uuid, uuid)
     # B37 part 1b, 03 §3.18: the trigger function that deletes a deleted passenger's standing seats before the profile goes.
     - private.delete_member_seats()
