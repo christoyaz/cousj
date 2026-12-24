@@ -108,8 +108,7 @@ describe('RequestsScreen: loading, error and empty (05 M13 States, §4.1)', () =
     expect(p.onFindRide).toHaveBeenCalledTimes(1);
   });
 
-  // Until a route to M22 exists (B30), the tab gives no Find a ride: no button is drawn, as the B25 shells
-  // drew none (05 M13 and 07 §5.11 as amended Sat 28 Nov 2026: a dead link is not allowed).
+  // Without the callback no button is drawn: a dead link is not allowed (07 §5.11).
   it('draws no Find a ride, on the empty screen or under an empty Sent, when there is none to give', async () => {
     const rest = props(EMPTY);
     delete rest.onFindRide;
