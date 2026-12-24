@@ -6,7 +6,7 @@
 
 Aux modérateurs et aux administrateurs de CoUSJ, et au STI. Il décrit seulement ce que le code fait aujourd'hui. Ce qui manque est marqué « NON CONSTRUIT ». Les chapitres 03, 04, 05 et 09 contiennent des captures d'écran faites avec des données de démonstration simulées, et non avec une connexion ni un serveur réels.
 
-**Point essentiel : personne ne s'est encore connecté à la console.** Les pages de connexion, de retour, de second facteur (MFA) et « accès refusé » existent ; la barre supérieure affiche le nom et la déconnexion, et la session se ferme après 15 minutes d’inactivité ou 8 heures. Les écrans décrits n'ont jamais été utilisés avec un vrai compte du personnel.
+**Point essentiel : la connexion à la console n'a jamais été essayée sur un serveur.** La page de connexion, la page de retour, la page « accès refusé » et la page de second facteur (MFA) existent, ainsi que la déconnexion. La connexion avec un compte du personnel de démonstration est testée en local seulement. La session se ferme après 15 minutes d’inactivité ou 8 heures.
 
 **En cas de danger pour une personne**, la console n'est pas l'outil : elle n'envoie aucune alerte. Appelez les secours et suivez la procédure de l'USJ, dont le circuit reste à définir.
 
@@ -20,6 +20,7 @@ Deux rôles : **modérateur** et **administrateur** (qui peut tout ce que peut u
 - **Signalements** : file, preuves figées au moment du signalement, prise en charge, classement, escalade, réouverture, avertissement, suspension et bannissement. Après un motif, lecture de toute la conversation signalée et retrait d’un message.
 - **Contestations** : file et décision. Une décision est définitive.
 - **Membres** : recherche par nom ou par e-mail complet, fiche, sanctions. L'e-mail n'est visible que des administrateurs.
+- **Journal d'audit** (`/audit`) : les actions inscrites, pour les administrateurs.
 - **Personnel et rôles** : attribution et retrait ; le dernier administrateur actif ne peut pas être retiré.
 - **Règles** et **Réglages** : modification avec motif. Toutes les options supplémentaires sont désactivées et en lecture seule.
 
