@@ -111,7 +111,8 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
     // Another moderator acted first: the report is read again so the buttons follow. The server refuses the state for
     // the report or for the message; if the report read now still takes a removal, the message is the one already gone.
     onError: async (error, { messageId }) => {
-      if (failureCode(error) !== 'invalid_state') return;
+      const code = failureCode(error);
+      if (code !== 'invalid_state' && code !== 'forbidden') return;
       try {
         await queryClient.invalidateQueries(
           { queryKey: ['report', d.id], exact: true },
@@ -121,7 +122,7 @@ export function ReportConversationPanel({ d }: { d: ReportDetail }) {
         return;
       }
       const status = queryClient.getQueryData<ReportDetail>(['report', d.id])?.status;
-      if (status === 'in_review' || status === 'escalated') {
+      if (code === 'invalid_state' && (status === 'in_review' || status === 'escalated')) {
         markRemoved(messageId);
         setRemoving(null);
       }

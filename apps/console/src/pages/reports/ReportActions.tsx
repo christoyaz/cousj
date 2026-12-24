@@ -20,6 +20,8 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { useStaff } from '../../auth/useStaff';
+import { CallFailed, useReadAfterFailure } from '../sanctions/decide-shared';
+import { useFocusWhen } from './use-focus-when';
 
 // Long enough for a slow link, short enough that a stuck call frees the dialog.
 export const CALL_LIMIT_MS = 20_000;
@@ -45,6 +47,9 @@ function useRefresh(reportId: string) {
   return async () => {
     // The Audit trail (['report', id, 'audit']) is re-read too, but nothing waits for it: a slow trail must not hold a button.
     void queryClient.invalidateQueries({ queryKey: ['report', reportId, 'audit'] });
+    // The member's pages list this report: marked stale, so their next visit reads again (no audited read here).
+    for (const key of ['user', 'sanction'])
+      void queryClient.invalidateQueries({ queryKey: [key], refetchType: 'none' });
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['report', reportId], exact: true }),
       queryClient.invalidateQueries({ queryKey: ['reports'] }),
@@ -137,6 +142,8 @@ export function DecidePanel({ d }: { d: ReportDetail }) {
   const inFlight = useRef(false);
   // The reference shown with an unknown error: a short random id for this panel's life.
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
+  const heading = useFocusWhen(done);
+  const readAfter = useReadAfterFailure();
 
   const choices = staff === undefined || staff === null ? [] : actionsFor(d.status, staff.admin);
   // A choice the report's new state no longer offers (another moderator acted first) is dropped with its dialog.
@@ -147,10 +154,20 @@ export function DecidePanel({ d }: { d: ReportDetail }) {
       const signal = AbortSignal.timeout(CALL_LIMIT_MS);
       return unwrap(await CALLS[action](client, d.id, result.reason, signal));
     },
-    // The report changed under the moderator: read it again so the choices follow. A choice that is still offered
-    // keeps its dialog and text; one that is not closes with it, and the refusal is shown in the panel.
-    onError: (error) => (failureCode(error) === 'invalid_state' ? refresh() : undefined),
+    // The report changed under the moderator (forbidden: a colleague escalated it): read it again so the choices
+    // follow. A choice that is still offered keeps its dialog and text; one that is not closes with it, and the refusal
+    // is shown in the panel. With no answer the step may be recorded: it is read again once the dialog is closed.
+    onError: (error) => {
+      const code = failureCode(error);
+      if (code === 'invalid_state' || code === 'forbidden') {
+        readAfter.succeeded(); // read now: an earlier lost answer leaves nothing owed
+        return refresh();
+      }
+      readAfter.failed(new CallFailed(code));
+      return undefined;
+    },
     onSuccess: async () => {
+      readAfter.succeeded();
       setDone(true);
       setOpen(false);
       setPicked(null);
@@ -202,7 +219,10 @@ export function DecidePanel({ d }: { d: ReportDetail }) {
         )}
         <ReasonDialog
           open={open && action !== null}
-          onOpenChange={setOpen}
+          onOpenChange={(next) => {
+            setOpen(next);
+            if (!next) readAfter.closed();
+          }}
           title={t('console.reports.decide.dialogTitle')}
           confirmLabel={label ?? t('console.reports.decide.idle')}
           pending={decide.isPending}
@@ -228,7 +248,7 @@ export function DecidePanel({ d }: { d: ReportDetail }) {
       aria-labelledby="decide-title"
       className="grid gap-4 rounded-md border border-border p-4"
     >
-      <h2 id="decide-title" className="text-lg font-semibold">
+      <h2 id="decide-title" ref={heading} tabIndex={-1} className="text-lg font-semibold">
         {t('console.reports.decide.title')}
       </h2>
       {done ? <p role="status">{t('console.reports.decide.done')}</p> : null}
