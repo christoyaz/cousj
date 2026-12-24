@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(14);
+select plan(17);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -98,6 +98,15 @@ language sql as $$
       else interval '0' end
   from public.trips as t where t.id = s.trip_id and s.trip_id = 'a2800000-0000-4000-8000-000000000001';
 $$;
+-- A departure_at change of T1 written as update_trip writes it: from and to are offsets from the departure it has.
+create function pg_temp.changed(p_from interval, p_to interval, p_seq integer, p_ago interval) returns void
+language sql as $$
+  insert into public.trip_changes (trip_id, edit_seq, changed_by, actor, fields, created_at)
+  select t.id, p_seq, t.driver_id, 'member',
+    jsonb_build_object('departure_at', jsonb_build_array(t.departure_at + p_from, t.departure_at + p_to)),
+    case when p_from = interval '-3 days' then t.departure_at + p_from - interval '1 hour' else now() - p_ago end
+  from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+$$;
 -- The setup of a case: T1 leaves p_in from now and its driver then moves it to noon four days ahead, a time every
 -- rule allows at any hour of the run.
 create function pg_temp.moved(p_in text) returns text
@@ -163,6 +172,19 @@ select is(pg_temp.run(pg_temp.cancel(false, 'holiday'), pg_temp.moved('3 hours')
     ;$s$, 'late'), 'late_fee_not_acknowledged',
   'a holiday on the new date does not excuse the old one');
 
+select is(pg_temp.call('U-DRV', pg_temp.cancel(true), $q$select to_jsonb(lead_s > 0) from public.reliability_events
+    where role = 'driver' and trip_id = 'a2800000-0000-4000-8000-000000000001'$q$, pg_temp.moved('3 hours'))
+  ->> 'probe', 'true', 'the mark''s lead is still counted to the departure the trip has');
+-- Moved here from a holiday: the new date is no holiday, so that reason excuses nothing.
+select is(pg_temp.run(pg_temp.cancel(false, 'holiday'), $s$select pg_temp.soon(interval '3 hours');
+    select pg_temp.changed(interval '-3 days', interval '0', 2, interval '4 days');
+    update public.bookings set created_at = now() - interval '10 days';
+    delete from public.holidays;
+    insert into public.holidays (local_date, campus_id, name, kind)
+    select ((t.departure_at - interval '3 days') at time zone 'Asia/Beirut')::date, t.campus_id, 'Fixture holiday',
+      'public' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';$s$, 'late'),
+  'late_fee_not_acknowledged', 'a holiday on the old date does not excuse the new one');
+
 -- Honest changes.
 select is(pg_temp.run(pg_temp.trip_terms(), pg_temp.moved('14 hours'), 'reason'), 'window',
   'a move made outside the window: the terms are free');
@@ -177,5 +199,11 @@ select is(pg_temp.run(pg_temp.remove(false), pg_temp.moved('3 hours') || $s$
     where id = 'a3300000-0000-4000-8000-000000000001';$s$, 'late'), 'false', 'and can be removed without a mark');
 select is(pg_temp.run(pg_temp.trip_terms(), 'select pg_temp.soon(interval ''14 hours'');', 'reason'), 'window',
   'no move: as before');
+-- Moved 3 hours earlier by mistake and put back: the seat was never held for the earlier time only.
+select is(pg_temp.run(pg_temp.trip_terms(), $s$select pg_temp.soon(interval '14 hours');
+    select pg_temp.changed(interval '0', interval '-3 hours', 2, interval '2 minutes');
+    select pg_temp.changed(interval '-3 hours', interval '0', 3, interval '1 minute');
+    update public.bookings set created_at = now() - interval '1 day';$s$, 'reason'), 'window',
+  'a move put back to the time the seat was taken for counts for nothing');
 select * from finish();
 rollback;

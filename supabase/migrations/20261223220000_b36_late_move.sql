@@ -3,26 +3,40 @@
 -- still counts: a later cancel or removal is late, and get_cancel_terms says so before. Read from trip_changes and
 -- bookings.created_at; nothing new is stored. A move made outside the window, and a seat taken after the move,
 -- change nothing. cancel_trip_core, remove_passenger and get_cancel_terms are re-created with only that reference.
-create function private.late_reference(p_trip_id uuid, p_hours integer, p_booking_id uuid) returns timestamptz
+create function private.late_reference(p_trip_id uuid, p_hours integer, p_booking_id uuid,
+  p_reason public.cancel_reason) returns timestamptz
 language sql stable set search_path = ''
 as $$
-  -- least ignores a null, so with no such move this is the departure.
-  select least(t.departure_at, (
-      select min((c.fields -> 'departure_at' ->> 0)::timestamptz)
-      from public.trip_changes as c
-      where c.trip_id = t.id and c.fields ? 'departure_at'
-        and (c.fields -> 'departure_at' ->> 1)::timestamptz > (c.fields -> 'departure_at' ->> 0)::timestamptz
-        and private.driver_cancel_is_late((c.fields -> 'departure_at' ->> 0)::timestamptz, p_hours, c.created_at)
-        -- A seat held now that was already held at the move (p_booking_id: that seat only).
-        and exists (select 1 from public.bookings as b
-          where b.trip_id = t.id and b.status in ('confirmed', 'boarded') and b.created_at <= c.created_at
-            and (p_booking_id is null or b.id = p_booking_id))
-    ))
+  -- The earliest departure that counts and that this reason does not excuse; else the trip's own, on which the
+  -- caller's holiday check then decides.
+  select coalesce(
+    min(d.departure_at) filter (where not private.holiday_exempt(p_reason, d.departure_at, t.campus_id)),
+    t.departure_at)
   from public.trips as t
+  cross join lateral (
+    select t.departure_at
+    union all
+    select (c.fields -> 'departure_at' ->> 0)::timestamptz
+    from public.trip_changes as c
+    where c.trip_id = t.id and c.fields ? 'departure_at'
+      and (c.fields -> 'departure_at' ->> 1)::timestamptz > (c.fields -> 'departure_at' ->> 0)::timestamptz
+      and private.driver_cancel_is_late((c.fields -> 'departure_at' ->> 0)::timestamptz, p_hours, c.created_at)
+      -- A seat held now that was already held at the move (p_booking_id: that seat only), moved later than the
+      -- departure it was taken for: putting a mistaken time back counts for nothing.
+      and exists (select 1 from public.bookings as b
+        where b.trip_id = t.id and b.status in ('confirmed', 'boarded') and b.created_at <= c.created_at
+          and (p_booking_id is null or b.id = p_booking_id)
+          and (c.fields -> 'departure_at' ->> 1)::timestamptz > (
+            select (f.fields -> 'departure_at' ->> 0)::timestamptz from public.trip_changes as f
+            where f.trip_id = t.id and f.fields ? 'departure_at' and f.created_at >= b.created_at
+            order by f.edit_seq limit 1))
+  ) as d
   where t.id = p_trip_id
+  group by t.id
 $$;
-revoke all on function private.late_reference(uuid, integer, uuid) from public, anon, authenticated;
-comment on function private.late_reference(uuid, integer, uuid) is
+revoke all on function private.late_reference(uuid, integer, uuid, public.cancel_reason)
+  from public, anon, authenticated;
+comment on function private.late_reference(uuid, integer, uuid, public.cancel_reason) is
   'B36: the departure a driver''s late cancel is counted from.';
 
 create or replace function private.cancel_trip_core(p_trip_id uuid, p_driver uuid, p_reason_code public.cancel_reason,
@@ -64,7 +78,8 @@ begin
   select count(*) into v_live from public.bookings as b
   where b.trip_id = v_trip.id and b.status in ('confirmed', 'boarded');
 
-  v_ref := private.late_reference(v_trip.id, (private.setting('cancel.driver_late_before') #>> '{}')::integer, null);
+  v_ref := private.late_reference(v_trip.id, (private.setting('cancel.driver_late_before') #>> '{}')::integer, null,
+    p_reason_code);
 
   v_late := v_live > 0 and private.driver_cancel_is_late(v_ref,
       (private.setting('cancel.driver_late_before') #>> '{}')::integer, v_now)
@@ -106,7 +121,7 @@ begin
     insert into public.reliability_events (user_id, role, kind, trip_id, booking_id, lead_s, reason_text, status,
       created_at)
     values (v_uid, 'driver', 'late_cancel', v_trip.id, null,
-      floor(extract(epoch from v_ref - v_now))::integer, p_reason_text, 'confirmed', v_now);
+      floor(extract(epoch from v_trip.departure_at - v_now))::integer, p_reason_text, 'confirmed', v_now);
   end if;
   perform private.broadcast('trip:' || v_trip.id::text, 'trip.updated',
     jsonb_build_object('trip_id', v_trip.id, 'edit_seq', v_trip.edit_seq,
@@ -162,7 +177,8 @@ begin
         'allowed', array['scheduled', 'boarding', 'in_progress'])::text, hint = 'errors.invalid_state';
   end if;
 
-  v_ref := private.late_reference(v_trip.id, private.booking_rule(v, 'cancel.driver_late_before'), v.id);
+  v_ref := private.late_reference(v_trip.id, private.booking_rule(v, 'cancel.driver_late_before'), v.id,
+    case when v_trip.status <> 'in_progress' then p_reason_code end);
   v_late := private.driver_cancel_is_late(v_ref, private.booking_rule(v, 'cancel.driver_late_before'), v_now)
     -- A driver already on the way gets no exemption: only a trip not yet started, as cancel_trip.
     and not (v_trip.status <> 'in_progress'
@@ -178,7 +194,7 @@ begin
     insert into public.reliability_events (user_id, role, kind, trip_id, booking_id, lead_s, reason_text, status,
       created_at)
     values (v_uid, 'driver', 'late_cancel', v_trip.id, v.id,
-      floor(extract(epoch from v_ref - v_now))::integer, p_reason_text, 'confirmed', v_now);
+      floor(extract(epoch from v_trip.departure_at - v_now))::integer, p_reason_text, 'confirmed', v_now);
   end if;
   if v.passenger_id is not null then
     perform private.emit('booking.removed_by_driver', v.passenger_id,
@@ -230,7 +246,7 @@ begin
     end if;
     if v_driver then
       v_reason := case when private.driver_cancel_is_late(
-        private.late_reference(v_trip.id, private.booking_rule(v, 'cancel.driver_late_before'), v.id),
+        private.late_reference(v_trip.id, private.booking_rule(v, 'cancel.driver_late_before'), v.id, null),
         private.booking_rule(v, 'cancel.driver_late_before'), v_now) then 'late' else 'window' end;
       v_live := 1;
     else
@@ -250,7 +266,7 @@ begin
     select count(*) into v_live from public.bookings as b
     where b.trip_id = v_trip.id and b.status in ('confirmed', 'boarded');
     v_reason := case when v_live > 0 and private.driver_cancel_is_late(
-      private.late_reference(v_trip.id, (private.setting('cancel.driver_late_before') #>> '{}')::integer, null),
+      private.late_reference(v_trip.id, (private.setting('cancel.driver_late_before') #>> '{}')::integer, null, null),
       (private.setting('cancel.driver_late_before') #>> '{}')::integer, v_now) then 'late' else 'window' end;
   end if;
 

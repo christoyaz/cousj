@@ -365,9 +365,9 @@ select ok(not has_function_privilege('service_role', 'private.driver_cancel_is_l
 select ok(not has_function_privilege('anon', 'private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)', 'execute'), 'anon may not execute private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)');
 select ok(not has_function_privilege('authenticated', 'private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)', 'execute'), 'authenticated may not execute private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)');
 select ok(not has_function_privilege('service_role', 'private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)', 'execute'), 'service_role may not execute private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)');
-select ok(not has_function_privilege('anon', 'private.late_reference(uuid, integer, uuid)', 'execute'), 'anon may not execute private.late_reference(uuid, integer, uuid)');
-select ok(not has_function_privilege('authenticated', 'private.late_reference(uuid, integer, uuid)', 'execute'), 'authenticated may not execute private.late_reference(uuid, integer, uuid)');
-select ok(not has_function_privilege('service_role', 'private.late_reference(uuid, integer, uuid)', 'execute'), 'service_role may not execute private.late_reference(uuid, integer, uuid)');
+select ok(not has_function_privilege('anon', 'private.late_reference(uuid, integer, uuid, cancel_reason)', 'execute'), 'anon may not execute private.late_reference(uuid, integer, uuid, cancel_reason)');
+select ok(not has_function_privilege('authenticated', 'private.late_reference(uuid, integer, uuid, cancel_reason)', 'execute'), 'authenticated may not execute private.late_reference(uuid, integer, uuid, cancel_reason)');
+select ok(not has_function_privilege('service_role', 'private.late_reference(uuid, integer, uuid, cancel_reason)', 'execute'), 'service_role may not execute private.late_reference(uuid, integer, uuid, cancel_reason)');
 select ok(not has_function_privilege('anon', 'private.not_found(text)', 'execute'), 'anon may not execute private.not_found(text)');
 select ok(not has_function_privilege('authenticated', 'private.not_found(text)', 'execute'), 'authenticated may not execute private.not_found(text)');
 select ok(not has_function_privilege('service_role', 'private.not_found(text)', 'execute'), 'service_role may not execute private.not_found(text)');
