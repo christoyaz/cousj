@@ -103,6 +103,13 @@ services:
   rest:
     image: postgrest/postgrest:v14.18@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf
     profiles: [core]
+    environment:
+      # PostgREST closes a pooled database connection after 30 s idle (its default), and a new connection compiles the
+      # search RPC and loads its catalogs again: 20 searches at once after 45 s idle took 187 to 265 ms each against
+      # 20 to 50 ms with the connections kept (evidence/load/2026-12-24-staging-reads.md). An hour keeps the pool warm
+      # between searches: no call, no member, nothing written; the cost is at most the pool's 10 idle backends.
+      # Remove the line, or set 30, to switch it off.
+      PGRST_DB_POOL_MAX_IDLETIME: '3600'
     # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
     # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
     # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,

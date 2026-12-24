@@ -668,6 +668,14 @@ services:
 });
 
 describe('the repository stack (B16a)', () => {
+  it("keeps PostgREST's idle database connections for an hour, so a search never meets a cold pool (B101)", () => {
+    const text = read(OVERRIDE);
+    const rest = /^ {2}rest:\n([\s\S]*?)^ {2}\S/m.exec(text)?.[1] ?? '';
+    expect(rest).toMatch(/^ {6}PGRST_DB_POOL_MAX_IDLETIME: '3600'$/m);
+    // The setting is not a secret and no value sits beside a member: nothing but this one name is added to `rest`.
+    expect(rest.match(/^ {6}PGRST_\w+:/gm)).toEqual(['      PGRST_DB_POOL_MAX_IDLETIME:']);
+  });
+
   it('gives every waited service a health window that survives a 13-container start (deploy 50810846294)', () => {
     const merged = (name: string): Service['healthcheck'] => {
       const up = services(read(UPSTREAM)).get(name)?.healthcheck;

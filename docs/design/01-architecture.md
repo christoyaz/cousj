@@ -975,7 +975,7 @@ Alert channel: the watchdog probe (GitHub's failed-workflow e-mail; Uptime Kuma 
 
 ### 15.2 Where the limits are
 - **Postgres:** trivial volume. The real risk is slow PostGIS matching, so search RPCs must be index-only where possible, with `EXPLAIN ANALYZE` evidence in the docs (research 03 §5.4). Start vertical (8 vCPU / 32 GB), and add a read replica only if search p95 degrades.
-- **Connections:** PostgREST, GoTrue, Storage and Realtime share Postgres's `max_connections` (100 in the image [I]). Keep PostgREST's pool small (10–20), and let Supavisor handle any external client.
+- **Connections:** PostgREST, GoTrue, Storage and Realtime share Postgres's `max_connections` (100 in the image [I]). Keep PostgREST's pool small (10–20), and let Supavisor handle any external client. *As built (Thu 24 Dec 2026, B101):* PostgREST closes a pooled connection after 30 s idle, and a new connection costs a search 150 to 250 ms more (compiling the RPC, loading the catalogs; 20 searches at once on the local stack: 187 to 265 ms after 45 s idle against 20 to 50 ms warm), so the compose override sets `PGRST_DB_POOL_MAX_IDLETIME=3600` for the `rest` service: the pool stays open, at most its 10 idle backends; remove the line to go back to 30 s.
 - **Realtime:** the component to watch. RLS on channel joins costs a query per join [V, research 03 §3.2], so topic policies must stay simple (research 09 §3.2). The tenant limits of §12 must be raised in production (the defaults would cap us at 200 users). Realtime is Elixir and can cluster across nodes [I].
 - **Stateless services** (PostgREST, GoTrue, Storage, Functions) scale by adding replicas behind Envoy.
 - **Expo Push:** 600 a second per project [V], ≈ 60× the busiest minute's need.
