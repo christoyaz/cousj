@@ -2917,8 +2917,12 @@ echo "adduser $*" >> "${log}"; touch "${marks}/user-\${!#}"`,
     expect(b.run(good(b)).status).toBe(0);
     const authorized = join(b.prefix, 'home/deploy/.ssh/authorized_keys');
     const forced = readFileSync(authorized, 'utf8');
-    const reset = `command="sudo -n ${b.root}/bin/demo-reset.sh reset",restrict ${KEY}\n`;
+    const RESET_KEY = `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5${'R'.repeat(48)}`;
+    const reset = `command="sudo -n ${b.root}/bin/demo-reset.sh reset",restrict ${RESET_KEY}\n`;
     const others = [
+      `${reset.trimEnd()} extra`,
+      // The deploy key on a reset line: its first line wins, so the reset key would deploy. Dropped.
+      `command="sudo -n ${b.root}/bin/demo-reset.sh reset",restrict ${KEY}`,
       `command="sudo -n ${b.root}/bin/demo-reset.sh reset" ${KEY}`,
       `command="sudo -n ${b.root}/bin/demo-reset.sh reset",restrict,pty ${KEY}`,
       `command="id",restrict ${KEY}`,

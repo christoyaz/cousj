@@ -12,6 +12,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -66,7 +67,7 @@ const DOCKER = [
   '  [[ "${STUB_PSQL_SLEEP:-0}" == 0 ]] || exec "$STUB_NODE" "$(dirname "$0")/psql-stub.js"',
   '  exit "${STUB_PSQL_STATUS:-0}"',
   'fi',
-  'if [[ "$1" == compose && " $* " == *" stop "* ]]; then exit "${STUB_STOP_STATUS:-0}"; fi',
+  'if [[ "$1" == compose && " $* " == *" stop "* ]]; then [[ -z "${STUB_STDIN_LOG:-}" ]] || cat >"$STUB_STDIN_LOG"; exit "${STUB_STOP_STATUS:-0}"; fi',
   'if [[ "$1" == compose && " $* " == *" restart keycloak"* ]]; then exit "${STUB_RESTART_STATUS:-0}"; fi',
   // The wait for Keycloak after its restart has its own status: the STUB_UP_* settings are the API services'.
   'if [[ "$1" == compose && " $* " == *" up "* && "${*: -1}" == keycloak ]]; then exit "${STUB_KEYCLOAK_UP_STATUS:-0}"; fi',
@@ -1051,13 +1052,18 @@ describe('demo-reset.sh allow-key', () => {
       `deploy ALL=(root) NOPASSWD: ${k.h.root}/bin/demo-reset.sh reset\n`,
     );
     expect(statSync(k.sudoers).mode & 0o777).toBe(0o440);
-    expect(k.h.calls()).toContain('visudo -cf');
+    // sshd reads the file as deploy: without this owner the deploy key stops working too. sudo wants root's rule.
+    expect(k.h.calls()).toContain(`chown deploy:deploy ${k.authorized}.new\n`);
+    expect(k.h.calls()).toContain(`chown root:root ${k.sudoers}.tmp\n`);
+    expect(k.h.calls()).toContain(`visudo -cf ${k.sudoers}.tmp\n`);
     expect(k.h.calls()).not.toContain('docker');
   });
 
   it('replaces the earlier reset key, so that only one is ever allowed', () => {
     const k = keyHost();
     expect(k.allow(`${RESET_KEY}\n`).status).toBe(0);
+    // Also a line that was edited by hand and indented: sshd would still take it.
+    writeFileSync(k.authorized, DEPLOY_LINE + `  \t${k.line(RESET_KEY)}`);
     expect(k.allow(`${key('S')}\n`).status).toBe(0);
     expect(k.keys()).toBe(DEPLOY_LINE + k.line(key('S')));
   });
@@ -1081,6 +1087,18 @@ describe('demo-reset.sh allow-key', () => {
     expect(existsSync(k.sudoers)).toBe(false);
   });
 
+  it('refuses a key the admin account holds: that key would also sign in with full sudo', () => {
+    const k = keyHost();
+    const admin = join(k.h.root, 'sys/home/admin/.ssh');
+    mkdirSync(admin, { recursive: true });
+    writeFileSync(join(admin, 'authorized_keys'), `${RESET_KEY}\n`);
+    const run = k.allow(`${RESET_KEY} mistake\n`);
+    expect(run.status).not.toBe(0);
+    expect(run.out).toMatch(NOTHING_CHANGED);
+    expect(k.keys()).toBe(DEPLOY_LINE);
+    expect(existsSync(k.sudoers)).toBe(false);
+  });
+
   it('refuses a caller that is not root, a host that is not staging and a host with no deploy account', () => {
     const notRoot = keyHost();
     expect(notRoot.allow(`${RESET_KEY}\n`, { FAKE_UID: '1000' }).out).toMatch(/root/);
@@ -1099,18 +1117,56 @@ describe('demo-reset.sh allow-key', () => {
   });
 
   it('writes nothing through a symbolic link, and nothing when visudo refuses the rule', () => {
-    const linked = keyHost();
-    const target = join(linked.h.root, 'elsewhere');
-    writeFileSync(target, DEPLOY_LINE);
-    rmSync(linked.authorized);
-    symlinkSync(target, linked.authorized);
-    expect(linked.allow(`${RESET_KEY}\n`).status).not.toBe(0);
-    expect(readFileSync(target, 'utf8')).toBe(DEPLOY_LINE);
-    expect(existsSync(linked.sudoers)).toBe(false);
+    for (const path of [
+      'home/deploy',
+      'home/deploy/.ssh',
+      'home/deploy/.ssh/authorized_keys',
+      'home/deploy/.ssh/authorized_keys.new',
+    ]) {
+      const k = keyHost();
+      const planted = join(k.h.root, 'sys', path);
+      const target = join(k.h.root, 'elsewhere');
+      if (existsSync(planted)) renameSync(planted, target);
+      else writeFileSync(target, 'untouched\n');
+      symlinkSync(target, planted);
+      const before = path.endsWith('.new') ? 'untouched\n' : DEPLOY_LINE;
+      const run = k.allow(`${RESET_KEY}\n`);
+      expect(run.status, path).not.toBe(0);
+      expect(run.out, path).toMatch(/symbolic link/);
+      expect(readFileSync(path.endsWith('.new') ? target : k.authorized, 'utf8'), path).toBe(
+        before,
+      );
+      expect(existsSync(k.sudoers), path).toBe(false);
+    }
 
     const refused = keyHost({}, 'exit 1');
     expect(refused.allow(`${RESET_KEY}\n`).status).not.toBe(0);
     expect(refused.keys()).toBe(DEPLOY_LINE);
     expect(readdirSync(dirname(refused.sudoers))).toEqual([]);
+  });
+});
+
+describe('demo-reset.sh reset from the nightly key', () => {
+  it('passes nothing the caller sends on its standard input to what it starts', () => {
+    const h = host();
+    const seen = join(h.root, 'stop-stdin.txt');
+    const result = spawnSync('bash', [SCRIPT, 'reset'], {
+      encoding: 'utf8',
+      input: 'text from the client\n',
+      env: {
+        ...process.env,
+        PATH: `${join(h.root, 'stubs')}:${process.env['PATH'] ?? ''}`,
+        COUSJ_ROOT: h.root,
+        STUB_LOG: join(h.root, 'calls.log'),
+        STUB_PSQL_INPUT: join(h.root, 'psql-input.sql'),
+        STUB_STORAGE_INPUT: join(h.root, 'storage-input.js'),
+        STUB_KEYCLOAK_INPUT: join(h.root, 'keycloak-input.txt'),
+        STUB_NODE: process.execPath,
+        STUB_SEED: join(repoRoot, 'tools/seed/seed.ts'),
+        STUB_STDIN_LOG: seen,
+      },
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(seen, 'utf8')).toBe('');
   });
 });
