@@ -1,6 +1,6 @@
 // M40 over the trip day (05 M40, S0-116; B38): the wrap-up opens as a sheet once the trip has arrived (or completed),
 // for the driver and for a booked passenger alike, and Done closes it. It reads get_trip_wrap_up (useWrapUp) only
-// while the trip is over, and not at all before. Reopening the trip day reads it again and shows it again: the
+// while the trip is over (or, for a seat marked absent, under way or interrupted), and not at all before. Reopening the trip day reads it again and shows it again: the
 // finished trip keeps its result. The route owns the trip and whether the sheet was closed (it outlives a failed
 // trip read, which unmounts this host, and it hides the day from TalkBack while the sheet is up: the sheet's
 // contract); this takes only what it needs of it. A seat the viewer may contest (M41) shows ContestSheet in this same

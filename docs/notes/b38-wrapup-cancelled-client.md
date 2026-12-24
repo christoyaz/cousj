@@ -13,7 +13,7 @@ Notes as built:
 
 ### Fixed
 
-- Trip day: a passenger marked absent can still contest after the driver interrupts the trip (with the matching server change).
+- Trip day: a passenger marked absent, or a driver whose « Driver didn't come » waits for a contest, can still contest after the driver interrupts the trip (with the matching server change).
 
 ## AI-USAGE
 

@@ -439,6 +439,44 @@ describe('TripRoute (M26 wired)', () => {
     },
   );
 
+  it.each(['no_show', 'completed', 'disputed'])(
+    "opens no wrap-up for the driver of an interrupted trip whose seat reads %s (the driver has no « didn't come » mark against them)",
+    async (seat) => {
+      mockRespond = (call) =>
+        Promise.resolve(
+          ok(
+            call.name === 'get_trip'
+              ? {
+                  ...driverPage,
+                  status: 'cancelled',
+                  seats: [
+                    {
+                      booking_id: REQUEST,
+                      status: seat,
+                      pickup_seq: 1,
+                      at_pickup_at: null,
+                      boarded_at: null,
+                      here_opens_at: '2026-12-16T05:20:00+00:00',
+                      absent_opens_at: '2026-12-16T05:36:00+00:00',
+                      rider: {
+                        id: DRIVER,
+                        first_name: 'Jad',
+                        last_name: 'Tannous',
+                        verified: true,
+                      },
+                    },
+                  ],
+                }
+              : null,
+          ),
+        );
+      mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+      await renderWithI18n(<TripRoute />);
+      await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('get_trip'));
+      expect(mockCalls.map(({ name }) => name)).not.toContain('get_trip_wrap_up');
+    },
+  );
+
   it('keeps it mid-trip once contested: the seat reads disputed', async () => {
     mockRespond = (call) =>
       Promise.resolve(
