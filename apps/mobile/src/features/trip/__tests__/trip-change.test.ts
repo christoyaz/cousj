@@ -108,6 +108,14 @@ describe('changeRows', () => {
   });
 });
 
+describe('changeRows, a change that was changed back', () => {
+  it('keeps the pickup time on a trip to the campus, and has none on one from it', () => {
+    const change = { ...base, fields: [], newPickupEtaAt: '2026-12-28T05:49:00+00:00' };
+    expect(changeRows(change, 'to_campus').pickup).toEqual(new Date('2026-12-28T05:49:00Z'));
+    expect(changeRows(change, 'from_campus').pickup).toBeNull();
+  });
+});
+
 describe('isBackToAgreed', () => {
   it('is true only when the merged change has no field left: every value is back', () => {
     expect(isBackToAgreed({ ...base, fields: [] })).toBe(true);
