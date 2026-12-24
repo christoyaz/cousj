@@ -132,7 +132,6 @@ as $$
 declare
   v_actor constant uuid := private.require_staff('admin');
   v_reason constant text := private.require_reason(p_reason);
-  v_now constant timestamptz := now();
   v_report public.reports;
   v_found boolean;
   v_row private.banned_subjects;

@@ -15,8 +15,9 @@ B43 part 5d (the coordinator's ask, 24 Dec 2026). A ban decided on a deleted mem
   decided with a suspension, or a report with no such ban refuses with `invalid_state` (`not_in_force`); an unknown report is `not_found`.
   The report may be purged by then: the lift still works from the id (no party check is possible), but the console cannot open a purged
   report, so it needs the id from the audit trail (accepted low);
-  The answer says `still_banned` (true when another decision or the restored ordinary ban still holds the identity), so the console does not show
-  "lifted" for a person who stays refused. `admin_lift_sanction` clears `underlying_action_id` of a departed ban decided over the ban it lifts
+  The answer says `still_banned`: true when another decision or the restored ordinary ban still holds the identity. It
+  does not count a code that another open report still waits for: that kept code also keeps the person from signing up
+  again, and the answer is then false. `admin_lift_sanction` clears `underlying_action_id` of a departed ban decided over the ban it lifts
   (before its delete): with two lifts at once the code row orders them, and a lifted ordinary ban can never be brought back (Opus review, M2).
 - `admin_get_report` (re-created, the console thread asked) adds `departed: {code_waiting, ban_in_force}` to a report with no target id;
   a report about a member who is here keeps its old shape;
