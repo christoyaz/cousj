@@ -149,7 +149,9 @@ if (import.meta.main) {
       atPickup: async () => {
         if (!options.wait) return;
         const rl = createInterface({ input: process.stdin, output: process.stdout });
-        await rl.question('Car parked at Kaslik exit. Board Maya, then press Enter to drive. ');
+        await rl.question(
+          'Car parked at Kaslik exit. Board Maya; once the departure time has passed, press Enter to drive. ',
+        );
         rl.close();
       },
     });

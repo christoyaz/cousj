@@ -1,8 +1,8 @@
 // The scene-coverage check (design 09 §4.12; demo script OQ-DS-2): every core scene of
 // docs/presentation/demo-script.md (DS-01 to DS-12) has a Maestro flow tagged `scene:DS-nn` for its app part, and
 // the two console scenes also have their Playwright spec. The extras' scenes (DS-X…) are behind flags that are off.
-// A flow counts when a suite runs it (the folders e2e/maestro/config.yaml lists) and it has a command. Scenes without
-// a test today are listed below: a listed scene that gets its test fails until it is taken off, and any other scene
+// A flow counts when a suite runs it (e2e/maestro/config.yaml lists its folder or file), it has a command and it is
+// not tagged `manual`. Scenes without a test today are listed in KNOWN_MISSING: a listed scene that gets its test fails until it is taken off, and any other scene
 // without one fails; a new entry in the list is seen in review. `pnpm test` runs it (scene-coverage.test.ts).
 // Usage: node tools/checks/scene-coverage.ts   (prints the missing list)
 import { read, walk } from './lib/repo.ts';
@@ -34,15 +34,16 @@ const scenes = (script: string): string[] =>
 function tags(flow: string): string[] {
   const [header = '', ...body] = flow.split(/^---$/m);
   if (!/^\s*- /m.test(body.join('\n'))) return [];
+  if (/^\s*-\s*manual\s*$/m.test(header)) return [];
   const list = /^tags:[^\n]*\n((?:[ \t]*(?:-[^\n]*|#[^\n]*)\n)*)/m.exec(`${header}\n`)?.[1] ?? '';
   return [...list.matchAll(/^\s*-\s*scene:(\S+)\s*$/gm)].map((m) => m[1] ?? '');
 }
 
-/** Whether a suite runs the flow: `*` is the top folder's files, `name/*` one folder's. */
+/** Whether a suite runs the flow: `*` is the top folder's files, `name/*` one folder's, or a file by name. */
 function run(path: string, suites: string[]): boolean {
   const file = path.replace(/^e2e\/maestro\//, '');
   const folder = file.includes('/') ? `${file.slice(0, file.lastIndexOf('/'))}/*` : '*';
-  return suites.includes(folder);
+  return suites.includes(folder) || suites.includes(file);
 }
 
 const ran = (inputs: Inputs): [string, string][] =>
