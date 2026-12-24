@@ -253,6 +253,28 @@ it('my own Accept got no answer, and the next read finds it accepted: the trip o
   await waitFor(() => expect(rendered.getPathname()).toBe(`/trip/${TRIP_ID}`));
 });
 
+it('accepted on another phone first: my Accept is refused, the page stays closed when a read finds it accepted', async () => {
+  mockRespond = (call) =>
+    call.name === 'get_ride_request'
+      ? ok(DETAIL)
+      : Promise.resolve({
+          data: null,
+          error: {
+            code: 'PT409',
+            message: 'invalid_state',
+            details: null,
+            hint: 'errors.invalid_state',
+          },
+          status: 409,
+        });
+  await renderRequest();
+  await fireEvent.press(await readyAccept());
+  expect(await screen.findByTestId('request.closed')).toBeOnTheScreen();
+  mockRespond = reads(ACCEPTED);
+  await signalAndSettle();
+  expect(screen.getByTestId('request.closed')).toBeOnTheScreen();
+});
+
 it('control: opened after the withdrawal, the page says it is no longer open', async () => {
   mockRespond = reads({ ...DETAIL, status: 'withdrawn', decided_at: '2026-12-17T04:00:00+00:00' });
   await renderRequest();
