@@ -255,3 +255,37 @@ rows:
       - supabase/tests/database/23-stop-view.test.sql
       - supabase/tests/database/21-search-trips.test.sql
     note: The snapped switch, one campus never returning another's trips, and a closed campus.
+  # ---- PT-MOB: the mobile build ----------------------------------------------------------------------------
+  - id: PT-MOB-01
+    area: Mobile
+    status: not_local
+    note: MobSF static analysis needs a built APK; run on the release candidate.
+  - id: PT-MOB-02
+    area: Mobile
+    status: partial
+    proof:
+      - tools/pentest/mob/pt-mob.int.test.ts
+    note: 'A staging Android bundle exported here holds no secret key, token, private key or service account. It carries only this machine’s public variables: what an EAS build inlines, the APK and the iOS bundle are not seen.'
+  - id: PT-MOB-03
+    area: Mobile
+    status: partial
+    proof:
+      - tools/checks/cleartext-guard.test.ts
+      - tools/checks/native-guard.test.ts
+    note: 'cleartext-guard and native-guard refuse cleartext for staging and production in CI. Traffic of an installed app is not observed.'
+  - id: PT-MOB-04
+    area: Mobile
+    status: partial
+    proof:
+      - tools/pentest/mob/pt-mob.int.test.ts
+    note: 'The app’s own manifest exports the launcher activity only. Library components enter at Gradle’s manifest merge and are checked by MobSF on an APK.'
+  - id: PT-MOB-05
+    area: Mobile
+    status: not_local
+    note: adb logcat needs a device or emulator running the build.
+  - id: PT-MOB-06
+    area: Mobile
+    status: partial
+    proof:
+      - tools/pentest/mob/pt-mob.int.test.ts
+    note: 'Android backup is off in the generated manifest. An installed build is not inspected.'
