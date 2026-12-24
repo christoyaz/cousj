@@ -3,6 +3,7 @@
 import type * as SecureStoreFakesModule from '../test/secure-store-fakes';
 import { digest, getRandomValues } from 'expo-crypto';
 import { webcrypto } from 'node:crypto';
+import { completeCallback } from '../features/auth/sign-in';
 import { EXCHANGE_TIMEOUT_MS } from './exchange-limit';
 import { LargeSecureStore } from './large-secure-store';
 import { createSupabase, installWebCrypto } from './supabase';
@@ -69,7 +70,7 @@ function client() {
     if (request === undefined) throw new Error('no request');
     return { done, request };
   };
-  return { supabase, exchange };
+  return { supabase, exchange, held };
 }
 
 const member = async (supabase: ReturnType<typeof client>['supabase']) =>
@@ -99,5 +100,28 @@ describe('the code exchange’s time limit', () => {
     await jest.advanceTimersByTimeAsync(100);
     expect((await first.done).error).not.toBeNull();
     expect(await member(supabase)).toBe('member-b');
+  });
+
+  it('counts the 15 s from the page’s start, not from the request’s', async () => {
+    const { supabase, held } = client();
+    await supabase.auth.signInWithOAuth({
+      provider: 'keycloak',
+      options: { skipBrowserRedirect: true },
+    });
+    const read = supabase.auth.getSession.bind(supabase.auth);
+    jest.spyOn(supabase.auth, 'getSession').mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10_000));
+      return read();
+    });
+    const done = completeCallback(
+      supabase.auth,
+      'cousj-dev://auth/callback?code=6f0c1d2e-0000-4000-8000-00000000c0de',
+    );
+    await jest.advanceTimersByTimeAsync(EXCHANGE_TIMEOUT_MS);
+    await expect(done).resolves.toEqual({ kind: 'failed', error: { code: 'timeout' } });
+    expect(held).toHaveLength(1);
+    held[0]?.resolve(answerFor('member-a'));
+    await jest.advanceTimersByTimeAsync(100);
+    expect(await member(supabase)).toBeNull();
   });
 });
