@@ -1,8 +1,7 @@
 // The Requests tab (M13) as its route shows it (05 §2: a route file only re-exports a screen): the tab's
 // large title for its stack, and the pure RequestsScreen fed by useRideRequests (B33, Z2). A card will open its
-// request (M29, `/request/<id>`, B33 Z3); Withdraw on a request I sent takes it back and reads the boxes again. With
-// no rows, M13's empty state shows with no Find a ride: M22 has no link from here until B30 gives the action
-// with its navigation test (05 M13, 07 §5.11 as amended Sat 28 Nov 2026); no card's action can be pressed then.
+// request (M29, `/request/<id>`, B33 Z3); Withdraw on a request I sent takes it back and reads the boxes again. Find a
+// ride, on the empty screen and under an empty Sent, opens M22 (05 M13).
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +34,7 @@ export function RequestsTab() {
           });
         }}
         onRemoveRideRequest={noRow}
+        onFindRide={() => router.push('/find')}
         onRetry={refetch}
         onHelp={() => router.push('/help')}
       />
