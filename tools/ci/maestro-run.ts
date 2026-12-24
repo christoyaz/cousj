@@ -57,6 +57,20 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   return { PERSONA_USERNAME: 'rana.nassar', SEARCH_DAY: skipped ? written : 'Tomorrow' };
 }
 
+/**
+ * The reset before each flow. The flows start today's trip and arrive within minutes of the reset, so it leaves 220 s
+ * after it here; the demo's own reset leaves it later (tools/seed, demo.json).
+ */
+export const RESET_ARGS = [
+  'tools/dev/lan-env.ts',
+  process.execPath,
+  'tools/seed/demo-reset.ts',
+  '--target',
+  'local',
+  '--today-in',
+  '220',
+];
+
 /** The local stack's database pointed at the test map (test-map.ts); a reset empties the URLs again. */
 export const MAP_SETTING_ARGS = [
   'exec',
@@ -325,11 +339,8 @@ async function main(): Promise<void> {
     // Through lan-env, as dev:up starts the stack: the reset restarts services that read the issuer.
     if (
       options.reset &&
-      spawnSync(
-        process.execPath,
-        ['tools/dev/lan-env.ts', process.execPath, 'tools/seed/demo-reset.ts', '--target', 'local'],
-        { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 },
-      ).status !== 0
+      spawnSync(process.execPath, RESET_ARGS, { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 })
+        .status !== 0
     ) {
       console.error(`maestro-run: the demo reset before ${name} failed`);
       return false;
