@@ -16,6 +16,7 @@ const RULES: PublishRules = {
   minLeadMinutes: 30,
   localTimeWindow: { start: '05:00', end: '22:59' },
   maxPromiseSpanHours: 3,
+  publishHorizonDays: 7,
 };
 // Mon 12 Oct 2026, 09:41 in Beirut (UTC+3).
 const NOW = new Date('2026-10-12T06:41:00Z');
