@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(34);
+select plan(37);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -222,6 +222,19 @@ select is(pg_temp.says('U-DRV', pg_temp.weekly()), 'true', 'the driver''s weekly
 select is(pg_temp.says('U-DRV', pg_temp.weekly('paused')), 'false', 'not once the series is paused');
 select is(pg_temp.says('U-DRV', pg_temp.weekly('active', true)), 'false', 'nor a day edited on its own');
 select is(pg_temp.says('U-ACC', pg_temp.weekly()), 'false', 'a one-day seat on it is not a weekly seat');
+
+-- 05 M12: a drive says who rode, not the seats still taken: seats_booked falls back to 0 as each passenger is
+-- dropped off. The finished trip a1 holds one completed seat and no taken seat.
+create function pg_temp.carried(p_setup text default null) returns text
+language sql as $$
+  select pg_temp.pick(pg_temp.list('U-DRV', now() - interval '7 days', now(), 'driving', p_setup),
+    'a3700000-0000-4000-8000-0000000000a1') ->> 'passengers'
+$$;
+select is(pg_temp.carried(), '1', 'a finished drive counts the passenger who was dropped off');
+select is(pg_temp.carried($x$update public.bookings set status = 'no_show', completed_at = null
+    where id = 'a3700000-0000-4000-8000-0000000000b1'$x$), '0', 'not one who did not come');
+select is(pg_temp.carried($x$update public.bookings set status = 'disputed', status_before_dispute = 'completed'
+    where id = 'a3700000-0000-4000-8000-0000000000b1'$x$), '1', 'a disputed completed seat still counts');
 
 select * from finish();
 rollback;
