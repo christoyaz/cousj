@@ -36,6 +36,29 @@ const RUN_MS = 30_000;
 vi.setConfig({ testTimeout: RUN_MS });
 const DOMAIN = 'cousj-staging.duckdns.org';
 const TENANT = '00000000-0000-4000-8000-000000000001';
+// Our own Entra test directory on staging (01 §8.3): a fictitious tenant id and directory name.
+const TEST_DIRECTORY = '00000000-0000-4000-8000-000000000002';
+// USJ's Entra tenant id is public (its OpenID metadata; 08 §5.1); production allows it alone.
+const USJ_TENANT = ['2ad96934-43e5-41c2-', '9761-f335fe214cc3'].join('');
+/** A good production file: staging's, with USJ's Entra as the only way in (08 §5.1, 01 §8.4). */
+function productionEnv(overrides: Record<string, string> = {}): Record<string, string> {
+  return stagingEnv({
+    APP_ENV: 'production',
+    COMPOSE_PROFILES: 'core,pooler,edge',
+    CADDY_IDP_SITE: 'off',
+    AUTH_PROVIDER: 'azure',
+    AUTH_ALLOWED_PROVIDERS: 'azure',
+    AUTH_ALLOWED_TIDS: USJ_TENANT,
+    AUTH_ALLOWED_EMAIL_DOMAINS: 'usj.edu.lb,net.usj.edu.lb',
+    KEYCLOAK_ENABLED: 'false',
+    AZURE_ENABLED: 'true',
+    AZURE_CLIENT_ID: TENANT,
+    AZURE_SECRET: SECRET,
+    AZURE_TENANT_URL: `https://login.microsoftonline.com/${USJ_TENANT}`,
+    ADDITIONAL_REDIRECT_URLS: `cousj://auth/callback,https://console.${DOMAIN}/auth/callback`,
+    ...overrides,
+  });
+}
 // Fictitious values, 32+ characters where the script asks for it; never real secrets.
 const SECRET = 'fictitious-test-value-0123456789abcdef';
 // The one key the console may carry (06 R-1): a publishable key, public by design.
@@ -70,6 +93,7 @@ function stagingEnv(overrides: Record<string, string> = {}): Record<string, stri
     POSTGRES_DB: 'postgres',
     POSTGRES_PORT: '5432',
     JWT_EXPIRY: '3600',
+    ADDITIONAL_REDIRECT_URLS: `cousj-staging://auth/callback,https://console.${DOMAIN}/auth/callback`,
     PGRST_DB_SCHEMAS: 'public',
     STORAGE_TENANT_ID: 'stub',
     REGION: 'local',
@@ -85,6 +109,7 @@ function stagingEnv(overrides: Record<string, string> = {}): Record<string, stri
     AUTH_ALLOWED_EMAIL_DOMAINS: 'demo.usj.test',
     GOTRUE_SESSIONS_TIMEBOX: '720h',
     KEYCLOAK_ENABLED: 'true',
+    AZURE_ENABLED: 'false',
     KEYCLOAK_CLIENT_ID: 'cousj-supabase',
     KEYCLOAK_ISSUER_URL: `https://idp.${DOMAIN}/realms/usj-dev`,
     KC_DB_URL: 'jdbc:postgresql://db:5432/keycloak',
@@ -580,6 +605,177 @@ describe('preflight.sh (01 §5.4.4)', () => {
     expect(out).not.toContain(SECRET);
   });
 
+  // B16a part 5: the host half of 08 §5.3's config check, where the .env lives (the host has no Node).
+  it('accepts staging with Keycloak and our Entra test directory on disjoint domains, and production', () => {
+    const both = host(
+      stagingEnv({
+        AUTH_ALLOWED_PROVIDERS: 'keycloak,azure',
+        AUTH_ALLOWED_TIDS: `${TENANT},${TEST_DIRECTORY}`,
+        AUTH_ALLOWED_EMAIL_DOMAINS: 'demo.usj.test,net.demo.usj.test,cousjtest.onmicrosoft.com',
+        AZURE_ENABLED: 'true',
+        AZURE_TENANT_URL: `https://login.microsoftonline.com/${TEST_DIRECTORY}`,
+      }),
+    ).run('preflight.sh');
+    expect(both.out).toContain('preflight: OK (staging');
+    expect(both.status).toBe(0);
+    const production = host(productionEnv()).run('preflight.sh');
+    expect(production.out).toContain('preflight: OK (production, profiles core,pooler,edge)');
+    expect(production.status).toBe(0);
+  });
+
+  it('refuses staging providers out of step, USJ tenant or domains, and domains no provider owns', () => {
+    const { status, out } = host(
+      stagingEnv({
+        AUTH_ALLOWED_PROVIDERS: 'azure,google',
+        AUTH_PROVIDER: 'keycloak',
+        AUTH_ALLOWED_TIDS: `${TENANT},${USJ_TENANT},not-a-guid`,
+        AUTH_ALLOWED_EMAIL_DOMAINS: 'demo.usj.test,usj.edu.lb,cousjtest.onmicrosoft.com',
+        AZURE_ENABLED: 'false',
+      }),
+    ).run('preflight.sh');
+    expect(status).toBe(1);
+    for (const finding of [
+      'AUTH_ALLOWED_PROVIDERS may hold keycloak and azure only',
+      'AUTH_PROVIDER must be one of AUTH_ALLOWED_PROVIDERS',
+      'KEYCLOAK_ENABLED must be true exactly when AUTH_ALLOWED_PROVIDERS holds keycloak',
+      'AZURE_ENABLED must be true exactly when AUTH_ALLOWED_PROVIDERS holds azure',
+      'staging must allow keycloak (AUTH_ALLOWED_PROVIDERS)',
+      'AUTH_ALLOWED_TIDS must hold lower-case tenant GUIDs',
+      "staging must never allow USJ's tenant (AUTH_ALLOWED_TIDS; 08 §5.1)",
+      'AUTH_ALLOWED_EMAIL_DOMAINS on staging: each domain belongs to one enabled provider (demo.usj.test and net.demo.usj.test for keycloak, <directory>.onmicrosoft.com for azure)',
+    ]) {
+      expect(out).toContain(finding);
+    }
+  });
+
+  it('refuses a staging Entra directory whose tenant or domain is missing from the allow lists', () => {
+    const { status, out } = host(
+      stagingEnv({
+        AUTH_ALLOWED_PROVIDERS: 'keycloak,azure',
+        AZURE_ENABLED: 'true',
+        AZURE_TENANT_URL: 'https://login.microsoftonline.com/common/v2.0',
+      }),
+    ).run('preflight.sh');
+    expect(status).toBe(1);
+    expect(out).toContain(
+      'AZURE_TENANT_URL must be https://login.microsoftonline.com/<a tenant of AUTH_ALLOWED_TIDS>',
+    );
+    expect(out).toContain(
+      'AUTH_ALLOWED_EMAIL_DOMAINS on staging needs a domain for each enabled provider',
+    );
+  });
+
+  it("refuses production with another tenant, a test domain, staging's app scheme or a wildcard", () => {
+    const { status, out } = host(
+      productionEnv({
+        AUTH_ALLOWED_TIDS: `${USJ_TENANT},${TENANT}`,
+        AZURE_TENANT_URL: `https://login.microsoftonline.com/${TENANT}`,
+        AUTH_ALLOWED_EMAIL_DOMAINS: 'usj.edu.lb,demo.usj.test',
+        ADDITIONAL_REDIRECT_URLS: 'cousj-staging://auth/callback,https://*.example.test/**',
+      }),
+    ).run('preflight.sh');
+    expect(status).toBe(1);
+    for (const finding of [
+      "production allows USJ's tenant only (AUTH_ALLOWED_TIDS)",
+      "AZURE_TENANT_URL must name USJ's tenant in production",
+      'production allows usj.edu.lb and net.usj.edu.lb only (AUTH_ALLOWED_EMAIL_DOMAINS)',
+      'ADDITIONAL_REDIRECT_URLS may hold cousj://auth/callback and https://console.<PUBLIC_BASE_DOMAIN>/auth/callback only',
+    ]) {
+      expect(out).toContain(finding);
+    }
+  });
+
+  it("refuses a token lifetime or session time-box other than the design's, and a foreign redirect", () => {
+    const { status, out } = host(
+      stagingEnv({
+        JWT_EXPIRY: '86400',
+        GOTRUE_SESSIONS_TIMEBOX: '8760h',
+        ADDITIONAL_REDIRECT_URLS: 'cousj-staging://auth/callback,cousj://auth/callback',
+      }),
+    ).run('preflight.sh');
+    expect(status).toBe(1);
+    for (const finding of [
+      'JWT_EXPIRY must be 3600 (08 §5.3)',
+      'GOTRUE_SESSIONS_TIMEBOX must be 720h (the 30-day re-SSO, 08 §5.3)',
+      'ADDITIONAL_REDIRECT_URLS may hold cousj-staging://auth/callback and https://console.<PUBLIC_BASE_DOMAIN>/auth/callback only',
+    ]) {
+      expect(out).toContain(finding);
+    }
+  });
+
+  // Second review (lows 1 and 4): GoTrue also redirects anywhere on SITE_URL's host; deploy.sh reads the raw lists.
+  it('refuses a SITE_URL off this domain and a list with spaces or empty entries', () => {
+    const { status, out } = host(
+      stagingEnv({
+        SITE_URL: 'https://www.example.test',
+        AUTH_ALLOWED_EMAIL_DOMAINS: 'demo.usj.test,,net.demo.usj.test',
+      }),
+    ).run('preflight.sh');
+    expect(status).toBe(1);
+    expect(out).toContain('SITE_URL must be https://www.<PUBLIC_BASE_DOMAIN>');
+    expect(out).toContain(
+      'AUTH_ALLOWED_EMAIL_DOMAINS must be a comma-separated list without spaces or empty entries',
+    );
+  });
+
+  // Auth gets the issuer whenever keycloak is on, with or without the profile that runs it here.
+  it('refuses another issuer when keycloak is allowed without the idp-dev profile', () => {
+    const { status, out } = host(
+      stagingEnv({
+        COMPOSE_PROFILES: 'core,pooler,edge',
+        CADDY_IDP_SITE: 'off',
+        KEYCLOAK_ISSUER_URL: 'https://idp.example.test/realms/x',
+      }),
+    ).run('preflight.sh');
+    expect(status).toBe(1);
+    expect(out).toContain(
+      'KEYCLOAK_ISSUER_URL must be https://idp.<PUBLIC_BASE_DOMAIN>/realms/usj-dev',
+    );
+  });
+
+  it('refuses a redirect list with an empty entry', () => {
+    for (const urls of [
+      `cousj-staging://auth/callback,,https://console.${DOMAIN}/auth/callback`,
+      `cousj-staging://auth/callback,https://console.${DOMAIN}/auth/callback,`,
+    ]) {
+      const { status, out } = host(stagingEnv({ ADDITIONAL_REDIRECT_URLS: urls })).run(
+        'preflight.sh',
+      );
+      expect(status).toBe(1);
+      expect(out).toContain(
+        'ADDITIONAL_REDIRECT_URLS must be a comma-separated list without spaces or empty entries',
+      );
+    }
+  });
+
+  // Review round 1 (lows 1 and 2): staging allows the realm's tenant and, with Entra, the directory's only;
+  // the redirect list holds this environment's app scheme.
+  it('refuses a third staging tenant and a redirect list without the app scheme', () => {
+    const { status, out } = host(
+      stagingEnv({
+        AUTH_ALLOWED_TIDS: `${TENANT},${TEST_DIRECTORY}`,
+        ADDITIONAL_REDIRECT_URLS: `https://console.${DOMAIN}/auth/callback`,
+      }),
+    ).run('preflight.sh');
+    expect(status).toBe(1);
+    expect(out).toContain(
+      "AUTH_ALLOWED_TIDS on staging: the realm's tenant, and the test directory's with azure (no other)",
+    );
+    expect(out).toContain('ADDITIONAL_REDIRECT_URLS must hold cousj-staging://auth/callback');
+  });
+
+  // Security review (medium 1): GoTrue reads 1, t and TRUE as true, so a switch is true or false, nothing else.
+  it('refuses a provider switch that is neither true nor false', () => {
+    for (const env of [
+      productionEnv({ KEYCLOAK_ENABLED: '1' }),
+      stagingEnv({ AZURE_ENABLED: 'TRUE' }),
+    ]) {
+      const { status, out } = host(env).run('preflight.sh');
+      expect(status).toBe(1);
+      expect(out).toMatch(/(KEYCLOAK|AZURE)_ENABLED must be true or false/);
+    }
+  });
+
   it('accepts narrow proxy lists', () => {
     const { status } = host(
       stagingEnv({ TRUSTED_PROXY_CIDRS: "'10.0.0.0/8 192.168.1.10/32 2001:db8::/32'" }),
@@ -650,7 +846,7 @@ describe('preflight.sh: the staff personas have a private password', () => {
     for (const args of [['other'], ['staff-password', 'x']]) {
       const { status, out } = run(GOOD, args);
       expect(status).not.toBe(0);
-      expect(out).toContain('usage: preflight.sh [staff-password]');
+      expect(out).toContain('usage: preflight.sh [staff-password|signin-check]');
     }
   });
 });
@@ -2355,7 +2551,7 @@ case "$path" in
       printf 'HTTP/2 503\\r\\n\\r\\n{"ok":false,"env":"staging","version":"%s","checks":{"db":true}}' "\${OPS_VERSION:-${releaseName}}"
     else printf 'HTTP/2 401\\r\\n\\r\\n{"error":"forbidden"}'; fi ;;
   /functions/v1/search-trips|/functions/v1/trip-quote) printf 'HTTP/2 401\\r\\n\\r\\n{"message":"BODYMARKER"}' ;;
-  /auth/v1/settings) printf 'HTTP/2 200\\r\\n\\r\\n{"external":{"email":false,"phone":false,"anonymous_users":false,"keycloak":true,"azure":false}}' ;;
+  /auth/v1/settings) printf 'HTTP/2 200\\r\\n\\r\\n{"external":{"email":false,"phone":false,"anonymous_users":false,"keycloak":true,"azure":false},"disable_signup":false,"mailer_autoconfirm":false,"phone_autoconfirm":false,"saml_enabled":false,"passkeys_enabled":false}' ;;
   /realms/usj-dev/.well-known/openid-configuration) printf 'HTTP/2 200\\r\\n\\r\\n{"issuer":"https://idp.${DOMAIN}/realms/usj-dev"}' ;;
   *) printf 'HTTP/2 404\\r\\n\\r\\n' ;;
 esac`;
@@ -2609,6 +2805,138 @@ esac`;
       expect(status).toBe(1);
       expect(out).toContain(line);
     }
+  });
+
+  // B16a part 5: the live half of 08 §5.3's config check, against Auth's public settings after each deploy.
+  it("fails when Auth's live settings enable another provider, SAML or auto-confirm, or the wrong one", () => {
+    const azure: [string, string][] = [
+      ['"keycloak":true', '"keycloak":false'],
+      ['"azure":false', '"azure":true'],
+    ];
+    const broken: [Record<string, string>, [string, string][]][] = [
+      [stagingEnv(), [['"azure":false', '"azure":false,"google":true']]],
+      [stagingEnv(), [['"saml_enabled":false', '"saml_enabled":true']]],
+      [stagingEnv(), [['"mailer_autoconfirm":false', '"mailer_autoconfirm":true']]],
+      [stagingEnv(), [['"phone_autoconfirm":false', '"phone_autoconfirm":true']]],
+      [stagingEnv(), [['"passkeys_enabled":false', '"passkeys_enabled":true']]],
+      [stagingEnv(), [['"email":false', '"email":"false"']]],
+      [stagingEnv(), azure],
+      [productionEnv(), []],
+    ];
+    // A field that is missing proves nothing: an Auth that renames one must fail here, not pass.
+    for (const field of [
+      'mailer_autoconfirm',
+      'phone_autoconfirm',
+      'saml_enabled',
+      'passkeys_enabled',
+    ]) {
+      broken.push([stagingEnv(), [[`"${field}":false`, `"was_${field}":false`]]]);
+    }
+    for (const field of ['email', 'phone', 'anonymous_users']) {
+      broken.push([stagingEnv(), [[`"${field}":false`, `"was_${field}":false`]]]);
+    }
+    for (const [env, changes] of broken) {
+      let curl = healthyCurl();
+      for (const [from, to] of changes) {
+        expect(curl).toContain(from);
+        curl = curl.replace(from, to);
+      }
+      const { status, out } = host(env, { curl, docker: healthyDocker }).run('smoke.sh');
+      expect(status, JSON.stringify(changes)).toBe(1);
+      expect(out).toContain(
+        "FAIL Auth settings: only this environment's providers on (08 §5.1); e-mail, phone, anonymous, SAML, passkeys and auto-confirm off",
+      );
+    }
+    const production = healthyCurl()
+      .replace('"keycloak":true', '"keycloak":false')
+      .replace('"azure":false', '"azure":true');
+    const ok = host(productionEnv(), { curl: production, docker: healthyDocker }).run('smoke.sh');
+    expect(ok.out).toContain(
+      "PASS Auth settings: only this environment's providers on; e-mail, phone, anonymous, SAML, passkeys and auto-confirm off",
+    );
+  });
+
+  // The student runs this on the host before the rules land: rule names only, and nothing changes.
+  describe('preflight.sh signin-check', () => {
+    const RULES = [
+      'app-env',
+      'list-format',
+      'providers',
+      'provider-switches',
+      'tenants',
+      'azure-tenant-url',
+      'email-domains',
+      'redirect-urls',
+      'site-url',
+      'issuer-url',
+      'token-lifetime',
+      'session-timebox',
+      'live-settings',
+    ];
+
+    it('prints PASS for every rule and no value', () => {
+      const { status, out } = host(stagingEnv(), { curl: healthyCurl() }).run('preflight.sh', [
+        'signin-check',
+      ]);
+      expect(out.trim().split('\n')).toEqual(RULES.map((rule) => `PASS ${rule}`));
+      expect(status).toBe(0);
+    });
+
+    // Targeted check: a PASS here must mean the deploy's sign-in rules pass.
+    it.each([
+      [stagingEnv({ AUTH_ALLOWED_TIDS: '' }), ['list-format']],
+      [stagingEnv({ KEYCLOAK_ISSUER_URL: 'https://example.test' }), ['issuer-url']],
+      [
+        productionEnv({
+          AUTH_ALLOWED_PROVIDERS: 'keycloak,azure',
+          AUTH_PROVIDER: 'keycloak',
+          KEYCLOAK_ENABLED: 'true',
+        }),
+        ['providers', 'provider-switches'],
+      ],
+    ])('fails what the deploy would refuse (%#)', (env, rules) => {
+      const curl = healthyCurl().replace(
+        '"keycloak":true,"azure":false',
+        env['APP_ENV'] === 'production'
+          ? '"keycloak":false,"azure":true'
+          : '"keycloak":true,"azure":false',
+      );
+      const { status, out } = host(env, { curl }).run('preflight.sh', ['signin-check']);
+      expect(status).toBe(1);
+      expect(out.match(/^FAIL .*$/gm)).toEqual(rules.map((rule) => `FAIL ${rule}`));
+    });
+
+    // Auth appends /oauth2/v2.0 and /v2.0 to the tenant URL itself (GoTrue v2.199.0, provider/azure.go).
+    it.each([`https://login.microsoftonline.com/${TEST_DIRECTORY}/v2.0`, TEST_DIRECTORY])(
+      'refuses the tenant URL %s',
+      (url) => {
+        const { out } = host(
+          stagingEnv({
+            AUTH_ALLOWED_PROVIDERS: 'keycloak,azure',
+            AUTH_ALLOWED_TIDS: `${TENANT},${TEST_DIRECTORY}`,
+            AUTH_ALLOWED_EMAIL_DOMAINS: 'demo.usj.test,cousjtest.onmicrosoft.com',
+            AZURE_ENABLED: 'true',
+            AZURE_TENANT_URL: url,
+          }),
+          { curl: healthyCurl() },
+        ).run('preflight.sh', ['signin-check']);
+        expect(out).toContain('FAIL azure-tenant-url');
+      },
+    );
+
+    it('marks only the rules that fail, whatever else is wrong with the file', () => {
+      const { status, out } = host(
+        stagingEnv({ JWT_EXPIRY: '86400', AZURE_ENABLED: 'yes', OPENAI_API_KEY: SECRET }),
+        { curl: healthyCurl().replace('"azure":false', '"azure":false,"google":true') },
+      ).run('preflight.sh', ['signin-check']);
+      expect(status).toBe(1);
+      const failed = ['provider-switches', 'token-lifetime', 'live-settings'];
+      expect(out.trim().split('\n')).toEqual(
+        RULES.map((rule) => `${failed.includes(rule) ? 'FAIL' : 'PASS'} ${rule}`),
+      );
+      expect(out).not.toContain(SECRET);
+      expect(out).not.toContain('86400');
+    });
   });
 
   it('sends the ops token on stdin, never on the command line, and prints no value', () => {
