@@ -623,6 +623,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.sanction_notify(text, uuid, jsonb, text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.sanction_notify(text, uuid, jsonb, text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.sanction_notify(text, uuid, jsonb, text)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.security_cancel_notify(text, uuid, jsonb, text)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.security_cancel_notify(text, uuid, jsonb, text)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.security_cancel_notify(text, uuid, jsonb, text)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.trip_notice_ctx(text, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trip_notice_ctx(text, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trip_notice_ctx(text, jsonb)', false);
