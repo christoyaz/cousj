@@ -116,7 +116,7 @@ export function SettingsView({
           </p>
         ) : null}
         {conflict === null ? null : (
-          <p role="alert" tabIndex={-1} ref={takeLostFocus}>
+          <p role="alert" tabIndex={-1} ref={takeLostFocus} className="wrap-anywhere">
             {t('console.settings.conflict', {
               key: typeof conflict.params['key'] === 'string' ? conflict.params['key'] : '',
             })}

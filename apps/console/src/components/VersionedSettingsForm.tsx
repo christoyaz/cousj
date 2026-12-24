@@ -99,7 +99,9 @@ export function VersionedSettingsForm({
                 .map((row) => (
                   <div key={row.key} className="flex flex-wrap gap-2">
                     <dt className="font-medium wrap-anywhere">{row.key}</dt>
-                    <dd className="font-mono text-muted-foreground">{showValue(row.value)}</dd>
+                    <dd className="font-mono wrap-anywhere text-muted-foreground">
+                      {showValue(row.value)}
+                    </dd>
                   </div>
                 ))}
             </dl>
@@ -120,7 +122,7 @@ export function VersionedSettingsForm({
       {lost
         .filter((key) => key !== toldKey)
         .map((key) => (
-          <p key={key} role="alert" tabIndex={-1} ref={takeLostFocus}>
+          <p key={key} role="alert" tabIndex={-1} ref={takeLostFocus} className="wrap-anywhere">
             {t('console.settings.conflict', { key })}
           </p>
         ))}
@@ -167,7 +169,7 @@ export function VersionedSettingsForm({
               {edits.map(({ row, parsed }) => (
                 <li key={row.key} className="flex flex-wrap gap-2">
                   <span className="font-medium wrap-anywhere">{row.key}</span>
-                  <span className="font-mono">
+                  <span className="font-mono wrap-anywhere">
                     {t('console.settings.diff', {
                       old: showValue(row.value),
                       new: parsed.issue === null ? showValue(parsed.value) : '',

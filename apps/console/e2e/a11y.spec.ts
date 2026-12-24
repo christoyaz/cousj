@@ -21,15 +21,15 @@ const ADMIN = {
   roles: ['admin'],
 };
 
-// The longest keys of the registry, which must wrap on a narrow screen.
+// Long keys, some of the registry's and one made up, which must wrap on a narrow screen.
 const VISIBILITY_KEY = 'visibility.departure_pin_before_acceptance';
 const CONTEST_KEY = 'contest.response_window_minutes_after_report';
 const SETTING_KEYS = [VISIBILITY_KEY, 'wallet.max_paid_trips_per_driver_day', CONTEST_KEY];
 
-/** The audit trail and the settings registry, as an admin reads them. */
-const registry = (page: Page) =>
+/** The audit trail and the settings registry, as an admin or a moderator reads them. */
+const registry = (page: Page, role = 'admin') =>
   serveRpc(page, (name) => {
-    const boot = bootAnswer(name, ADMIN);
+    const boot = bootAnswer(name, { ...ADMIN, roles: [role] });
     if (boot !== undefined) return boot;
     if (name === 'admin_list_audit') {
       return ok({
@@ -51,11 +51,12 @@ const registry = (page: Page) =>
     }
     if (name === 'admin_list_staff') return ok([]);
     if (name === 'admin_list_settings') {
+      const window = { start: '05:00', end: '22:59' };
       return ok(
-        SETTING_KEYS.map((key) => ({
+        [...SETTING_KEYS, 'trip.local_time_window'].map((key) => ({
           key,
-          value: 30,
-          value_schema: { type: 'integer', minimum: 0 },
+          value: key === 'trip.local_time_window' ? window : 30,
+          value_schema: { type: key === 'trip.local_time_window' ? 'object' : 'integer' },
           editable: true,
           group: key.split('.')[0],
           phase: 'v1',
@@ -93,6 +94,12 @@ const PAGES: [string, string, (page: Page) => Promise<unknown>, Ready][] = [
     '/rules',
     registry,
     (page) => [en('console.rules.title'), page.getByLabel(CONTEST_KEY)],
+  ],
+  [
+    'Rules, read only',
+    '/rules',
+    (page) => registry(page, 'moderator'),
+    (page) => [en('console.rules.title'), page.getByText(CONTEST_KEY)],
   ],
   [
     'App settings',
