@@ -17,6 +17,7 @@ import { tokens } from '@cousj/design-tokens';
 import { useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
+import { usePinWithdrawn } from '../../../lib/pin-consent';
 import { CampusesMap, type CousjMapHandle } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { MandatorySheet, MapControls, MapUnavailable, WhereToCard } from '../../../ui';
@@ -30,6 +31,7 @@ import { useHomeFocus } from '../home-focus';
 import { useHome, useHomeBell } from '../home-queries';
 import { useClockSince } from '../useClockSince';
 import { useHowItWorksIntro } from '../how-it-works-intro';
+import { OfflineNotice } from '../../connection';
 
 const ATTENTION_HREF = {
   requests: '/requests',
@@ -60,6 +62,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   const [cardHeight, setCardHeight] = useState(0);
   const [styleFailed, setStyleFailed] = useState(false);
   const map = useRef<CousjMapHandle>(null);
+  const pinWithdrawn = usePinWithdrawn();
   const focus = useHomeFocus(points.status === 'ready' ? points.points : null);
   const intro = useHowItWorksIntro();
   const title = useRef<View>(null);
@@ -90,7 +93,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
             ref={map}
             campuses={points.points}
             focus={focus.focus}
-            showPosition={focus.position}
+            showPosition={focus.position && !pinWithdrawn}
             padding={MAP_PADDING}
             attributionBottom={cardHeight + theme.space['2']}
             onLoadState={(state) => setStyleFailed(state === 'failed')}
@@ -122,6 +125,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
             onWhereTo={() => router.push('/find')}
             onOffer={() => router.push('/publish')}
           >
+            <OfflineNotice line={false} loaded={home !== null} />
             {home === null ? null : (
               <AttentionLine
                 attention={home.attention}

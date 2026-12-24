@@ -9,7 +9,8 @@
 # One more request uses the same key and line (B18c): "console-rollback" puts the previous console back. The console
 # itself is built by a deploy, on the host, from the commit (see build_console below).
 # The same key may also send "mapdata tiles <yyyymmdd> <sha256>" with a tar on standard input: the monthly map files
-# (B15, RD; see mapdata_main below). Nothing else is accepted.
+# (B15, RD; see mapdata_main below), or "mapdata graph ..." the same way for the routing graph (graph_main). Nothing
+# else is accepted.
 #
 # Steps: fetch the commit and refuse it unless it is on main → preflight.sh → check its host files → build its console
 # → a pre-deploy dump → the
@@ -169,6 +170,171 @@ PY
   log "the app reads it once the setting map.tiles_url is pmtiles://https://tiles.$domain/lebanon-$date.pmtiles"
 }
 
+# --- mapdata graph: the routing graph arrives the same way (B15; design 01 §9.1; ADR 0024) ---
+# `mapdata graph <yyyymmdd> <sha256>` reads ONE tar (tools/osrm/build.ts's current/ folder: the graph's files and
+# dataset.txt, which must hold that date) and installs it as $COUSJ_DATA_DIR/osrm/<date>, with `current` pointing at
+# it. lib/common.sh's compose() runs the routing profile whenever `current` exists. When a release is deployed, the
+# routing service is restarted on the new graph and must answer a route between two campus areas, and the functions
+# and the setting must take it. If any of that fails, the last graph recorded in mapdata.log is put back (routing goes
+# off again if there is none) and nothing is recorded; a recorded graph sent again stays. That graph and the one
+# recorded before it stay on disk; a date already installed is never replaced by other bytes.
+GRAPH_MAX_BYTES="${COUSJ_GRAPH_MAX_BYTES:-1610612736}"
+# Two public places (design/campuses.json): the answer only has to be a route.
+GRAPH_CHECK_ROUTE='35.508722,33.863111;35.611389,33.975278'
+
+# graph_route_ok RELEASE: the running routing service answers the check route.
+graph_route_ok() {
+  compose "$1" exec -T osrm bash -c 'exec 3<>/dev/tcp/127.0.0.1/5000; printf "GET /route/v1/driving/%s?overview=false HTTP/1.0\r\n\r\n" "$1" >&3; cat <&3' \
+    route "$GRAPH_CHECK_ROUTE" </dev/null | grep '"code":"Ok"' >/dev/null
+}
+
+graph_link() {
+  ln -sfn "$2" "$1/current.next"
+  mv -T "$1/current.next" "$1/current"
+}
+
+# graph_start RELEASE DATE: routing on the linked graph, one route, the functions, then the setting.
+graph_start() {
+  # --force-recreate: the container holds the folder `current` named when it started.
+  compose "$1" up -d --wait --force-recreate --no-deps osrm || return 1
+  graph_route_ok "$1" || return 1
+  # Recreated only when its settings changed, which is the first graph (OSRM_URL).
+  compose "$1" up -d --wait --no-deps functions || return 1
+  # The quotes record which extract they came from (04 §2.3); the date is digits only, checked by the caller.
+  # Saved and audited like a console save (08 §13.4). The audit row takes the date in ISO form: eight
+  # digits read as a phone number and are refused there.
+  compose "$1" exec -T db psql -X -q -o /dev/null -v ON_ERROR_STOP=1 -U supabase_admin -d postgres \
+    -v date="$2" -v iso="${2:0:4}-${2:4:2}-${2:6:2}" <<'SQL' || return 1
+with previous as (
+  select key, value #>> '{}' as value from public.app_settings where key = 'route.osrm_dataset_version' for update
+), saved as (
+  update public.app_settings as s
+     set value = to_jsonb(:'date'::text), version = s.version + 1, updated_by = null,
+         reason = 'mapdata graph ' || :'iso'
+    from previous as p
+   where s.key = p.key and p.value is distinct from :'date'
+  returning s.key, s.version, p.value as old
+)
+select private.audit(null, 'settings.update', 'setting', key,
+  jsonb_build_object('key', key, 'new', :'iso', 'version', version,
+    'old', case when private.diff_ok(to_jsonb(was)) then was else 'withheld' end),
+  'mapdata graph ' || :'iso')
+from saved, regexp_replace(old, '^([0-9]{4})([0-9]{2})([0-9]{2})$', '\1-\2-\3') as was;
+SQL
+}
+
+# graph_logged [OTHER]: the last date recorded for a graph; with a date, the last one that is not it.
+graph_logged() {
+  [[ -f "$COUSJ_ROOT/mapdata.log" ]] || return 0
+  awk -v d="${1:-}" '$2 == "graph" && $3 != d { p = $3 } END { print p }' "$COUSJ_ROOT/mapdata.log"
+}
+
+graph_main() {
+  local date="$1" want="$2" data_dir graphs size got good other release=''
+  [[ "$(date -u -d "${date:0:4}-${date:4:2}-${date:6:2}" +%Y%m%d 2>/dev/null)" == "$date" ]] ||
+    die 'usage: deploy.sh mapdata graph <yyyymmdd of a real day> <sha256 of the tar>'
+  exec 9>"$COUSJ_ROOT/deploy.lock"
+  flock -n 9 || die 'another deploy is running'
+  env_lint || die 'the environment file is not in the strict subset (lines above): nothing was changed'
+  data_dir="$(env_get COUSJ_DATA_DIR)"
+  [[ "$data_dir" == /* ]] || die 'COUSJ_DATA_DIR must be an absolute path'
+  [[ "$GRAPH_MAX_BYTES" =~ ^[1-9][0-9]{0,11}$ ]] || die 'COUSJ_GRAPH_MAX_BYTES must be a plain number'
+  if [[ -L "$COUSJ_ROOT/current" ]]; then
+    release="$(readlink -f "$COUSJ_ROOT/current")"
+    grep -qx '  osrm:' "$release/infra/compose/docker-compose.cousj.yml" ||
+      die 'the deployed release has no routing service: deploy first (nothing was changed)'
+  fi
+  umask 022
+  if [[ -f "$COUSJ_ROOT/mapdata.log" ]] &&
+    awk -v d="$date" -v h="$want" '$2 == "graph" && $3 == d && $4 != h { found = 1 } END { exit !found }' \
+      "$COUSJ_ROOT/mapdata.log"; then
+    die "graph $date was installed with other bytes: send a new date (nothing was changed)"
+  fi
+  graphs="$data_dir/osrm"
+  mkdir -p "$data_dir"
+  MAPDATA_WORK="$(mktemp -d "$data_dir/.mapdata.XXXXXX")"
+  trap 'rm -rf "$MAPDATA_WORK"' EXIT
+
+  head -c "$((GRAPH_MAX_BYTES + 1))" >"$MAPDATA_WORK/in.tar"
+  size="$(stat -c %s "$MAPDATA_WORK/in.tar")"
+  ((size <= GRAPH_MAX_BYTES)) || die "the stream is larger than $GRAPH_MAX_BYTES bytes: nothing was changed"
+  got="$(sha256sum <"$MAPDATA_WORK/in.tar")"
+  [[ "${got%% *}" == "$want" ]] || die 'the archive digest is not the one asked for: nothing was changed'
+
+  python3 -I - "$MAPDATA_WORK/in.tar" "$MAPDATA_WORK/set" "$date" <<'PY' ||
+import os, shutil, sys, tarfile
+tar_path, out, date = sys.argv[1], sys.argv[2], sys.argv[3]
+EXTENSIONS = ("cell_metrics cells cnbg cnbg_to_ebg datasource_names ebg ebg_nodes edges enw fileIndex geometry icd "
+              "maneuver_overrides mldgr names nbg_nodes partition properties ramIndex restrictions timestamp tld tls "
+              "turn_duration_penalties turn_penalties_index turn_weight_penalties").split()
+files = {"lebanon.osrm." + e for e in EXTENSIONS} | {"dataset.txt"}
+
+def fail(why):
+    sys.exit("mapdata: " + why)
+
+seen, total = {}, 0
+try:
+    tf = tarfile.open(tar_path, "r:")
+    for m in tf:
+        if m.type not in (tarfile.REGTYPE, tarfile.AREGTYPE):
+            fail("a member is not a plain file: " + ascii(m.name)[:80])
+        if m.sparse is not None or any(k.startswith("GNU.sparse") for k in m.pax_headers):
+            fail("a sparse member is not accepted: " + ascii(m.name)[:80])
+        if m.name not in files:
+            fail("not a name of a graph build: " + ascii(m.name)[:80])
+        if m.name in seen:
+            fail("a member appears twice: " + ascii(m.name)[:80])
+        seen[m.name] = m
+        total += m.size
+except (tarfile.TarError, OSError, EOFError):
+    fail("not a tar archive (a plain, uncompressed one is expected)")
+if total > os.path.getsize(tar_path):
+    fail("the members claim more bytes than the stream holds")
+if set(seen) != files:
+    fail("incomplete: %d of %d files" % (len(seen), len(files)))
+if tf.extractfile(seen["dataset.txt"]).read(16) != (date + "\n").encode():
+    fail("dataset.txt does not hold the date of the request")
+os.makedirs(out)
+for name, m in seen.items():
+    fd = os.open(os.path.join(out, name), os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+    with os.fdopen(fd, "wb") as dst, tf.extractfile(m) as src:
+        shutil.copyfileobj(src, dst)
+print("mapdata: %d files, %d bytes checked" % (len(seen), total), file=sys.stderr)
+PY
+    die 'the archive was refused: nothing was changed'
+
+  mkdir -p "$graphs"
+  # `good` is what served last with success; `other` is the one before this date, which retention keeps.
+  good="$(graph_logged)"
+  other="$(graph_logged "$date")"
+  if [[ -d "$graphs/$date" ]]; then
+    diff -rq "$MAPDATA_WORK/set" "$graphs/$date" >/dev/null ||
+      die "graph $date is already on disk with other bytes: send a new date (nothing was changed)"
+  else
+    mv -T "$MAPDATA_WORK/set" "$graphs/$date"
+  fi
+  graph_link "$graphs" "$date"
+
+  if [[ -n "$release" ]] && ! graph_start "$release" "$date"; then
+    [[ "$good" != "$date" ]] || die "graph $date did not start cleanly: it was recorded before, so it stays"
+    if [[ -n "$good" && -d "$graphs/$good" ]]; then
+      graph_link "$graphs" "$good"
+      graph_start "$release" "$good" || log 'the previous graph did not come back cleanly'
+      rm -rf "${graphs:?}/$date"
+      die "graph $date did not work: the previous graph was put back"
+    fi
+    rm -f "$graphs/current"
+    compose "$release" --profile routing rm -sf osrm || log 'the routing service could not be removed'
+    compose "$release" up -d --wait --no-deps functions || log 'the functions did not come back cleanly'
+    rm -rf "${graphs:?}/$date"
+    die "graph $date did not work and there is none before it: routing is off"
+  fi
+  printf '%s graph %s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$date" "$want" "$size" >>"$COUSJ_ROOT/mapdata.log"
+  find "$graphs" -mindepth 1 -maxdepth 1 -type d -name '????????' ! -name "$date" ! -name "${other:-none}" \
+    -exec rm -rf {} + || die 'installed and logged, but an old graph could not be removed'
+  log "graph $date installed$([[ -n "$release" ]] || printf ' (no release is deployed: routing starts with the first deploy)')"
+}
+
 # push-test (B13c): the one other request the forced command allows. It queues one `request.created` event
 # for one of a fixed list of fictitious personas (the Keycloak `sub` of packages/test-fixtures/personas.json), so the
 # student's phone, signed in as that persona, gets one test push. The list is here, never taken from the request, and
@@ -215,6 +381,10 @@ SQL
 request="${SSH_ORIGINAL_COMMAND:-${1:-}}"
 if [[ "$request" =~ ^mapdata\ tiles\ ([0-9]{8})\ ([0-9a-f]{64})$ ]]; then
   mapdata_main "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+  exit 0
+fi
+if [[ "$request" =~ ^mapdata\ graph\ ([0-9]{8})\ ([0-9a-f]{64})$ ]]; then
+  graph_main "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
   exit 0
 fi
 [[ "$request" =~ ^[0-9a-f]{40}$ ]] && request="deploy $request"

@@ -2099,6 +2099,10 @@ export type Database = {
       admin_escalate_report: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
       admin_get_dispute: { Args: { p_dispute_id: string }; Returns: Json };
       admin_get_report: { Args: { p_report_id: string }; Returns: Json };
+      admin_get_report_conversation: {
+        Args: { p_reason: string; p_report_id: string };
+        Returns: Json;
+      };
       admin_get_user: { Args: { p_user_id: string }; Returns: Json };
       admin_grant_role: {
         Args: {
@@ -2110,6 +2114,10 @@ export type Database = {
       };
       admin_lift_sanction: {
         Args: { p_client_request_id?: string; p_moderation_action_id: string; p_reason: string };
+        Returns: Json;
+      };
+      admin_list_audit: {
+        Args: { p_cursor?: Json; p_filter?: Json; p_limit?: number };
         Returns: Json;
       };
       admin_list_campuses: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -2129,6 +2137,15 @@ export type Database = {
       admin_list_staff: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_overview: { Args: { p_campus_id?: string }; Returns: Json };
       admin_preview_sanction: { Args: { p_action: string; p_user_id: string }; Returns: Json };
+      admin_remove_message: {
+        Args: {
+          p_client_request_id?: string;
+          p_message_id: number;
+          p_reason: string;
+          p_report_id: string;
+        };
+        Returns: Json;
+      };
       admin_reopen_report: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
       admin_resolve_dispute: {
         Args: {
@@ -2277,6 +2294,7 @@ export type Database = {
         Returns: Json;
       };
       get_data_export: { Args: { p_export_id?: string }; Returns: Json };
+      get_deletion_blockers: { Args: Record<PropertyKey, never>; Returns: Json };
       get_home: { Args: Record<PropertyKey, never>; Returns: Json };
       get_last_trip_change: { Args: { p_booking_id: string }; Returns: Json };
       get_legal_document: { Args: { p_kind: string }; Returns: Json };
@@ -2391,6 +2409,7 @@ export type Database = {
         Args: { p_booking_id: string; p_client_event_id: string };
         Returns: Json;
       };
+      request_account_deletion: { Args: Record<PropertyKey, never>; Returns: Json };
       request_data_export: { Args: Record<PropertyKey, never>; Returns: Json };
       search_passenger_requests: { Args: { p_trip_id: string }; Returns: Json };
       search_trips: {

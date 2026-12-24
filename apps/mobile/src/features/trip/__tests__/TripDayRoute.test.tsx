@@ -191,6 +191,7 @@ function page(over: Record<string, unknown> = {}) {
     boarding_at: T('07:10'),
     started_at: null,
     arrived_at: null,
+    driver_started_at: over.started_at ?? null,
     seats: [
       seat(BOOKING, 1, '07:31', '07:51', person('Jad', 'Tannous', true)),
       seat(OTHER, 2, '07:43', '08:03'),
@@ -513,6 +514,54 @@ describe('TripDayRoute: the sheet and the bar', () => {
       expect(calls('record_consent')).toHaveLength(0);
       expect(mockBegin).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('a trip the clock started still offers Start trip, with Navigate and Arrived, and shares after it', async () => {
+    mockNow = new Date('2026-12-18T07:26:00+02:00');
+    current = page({ status: 'in_progress', started_at: T('07:25'), driver_started_at: null });
+    serve({
+      start_trip: () => {
+        current = page({ status: 'in_progress', started_at: T('07:25') });
+        return ok({ trip_id: TRIP, status: 'in_progress', started_at: T('07:25') });
+      },
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Navigate' }));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Arrived' })).toBeEnabled();
+    // Sharing is refused until the tap (live sessions, 04 §5.1), so it is not offered yet.
+    expect(screen.queryByText("You're not sharing your position")).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start trip' }));
+    await waitFor(() => expect(mockBegin).toHaveBeenCalledTimes(1));
+    expect(calls('start_trip')).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Start trip' })).toBeNull());
+  });
+
+  it('counts the 2 h sharing limit from the driver tap, not from when the clock started the trip', async () => {
+    mockNow = new Date('2026-12-18T09:26:00+02:00');
+    current = page({
+      status: 'in_progress',
+      started_at: T('07:25'),
+      driver_started_at: T('09:20'),
+      latest_arrival_at: T('10:30'),
+    });
+    serve();
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText("You're not sharing your position")).toBeOnTheScreen();
+  });
+
+  it('offers no sharing once arrival + 30 min has passed, the server refusing it then', async () => {
+    mockNow = new Date('2026-12-18T09:01:00+02:00');
+    current = page({
+      status: 'in_progress',
+      started_at: T('07:25'),
+      driver_started_at: T('07:27'),
+      latest_arrival_at: T('08:30'),
+    });
+    serve();
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('button', { name: 'Navigate' })).toBeOnTheScreen();
+    expect(screen.queryByText("You're not sharing your position")).toBeNull();
   });
 
   it('Start trip cannot be tapped with no live seat', async () => {

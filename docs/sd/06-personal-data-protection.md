@@ -1,5 +1,101 @@
 # 06 · Personal data protection
 
 > Sources: 08 §24 (chapter 6); 08 §20, §20.14; `docs/data-inventory.yaml` (⚙ by `tools/docs/inventory.ts`, 09 §9.3). Written at: B51 (core), B106 (USJ's policies, the processors for the DPO, the WAF-log row, the Law 81/2018 re-check; complete).
+> Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
-TODO(docs): the Law 81 mapping, USJ's own policies and the DPO approvals (08 §20.14), the GDPR benchmark, ⚙ the inventory, the not-collected list, third parties, retention, consents, export, deletion, the DPIA-lite summary.
+This chapter is not legal advice. It gives USJ's legal service what it needs to decide. The design is [08 §20](../design/08-security-privacy.md); this chapter says what the code does today.
+
+**Summary of the gaps.** Access and export are built. Account deletion can only be requested in the database, not completed (B43), several retention periods have no job yet (B43), and no legal text is published. All data used so far is fictitious (08 §22).
+
+## Roles and law
+
+In the competition build no real personal data is processed, so no controller duty arises. If USJ adopts CoUSJ, USJ is the controller and STI the operator (08 §20.1). The reference law is Lebanon's Law 81/2018, with the GDPR as the benchmark. The design records a re-check of the law on 7 Oct 2026, with its sources (08 §20.2); it is to be repeated at B106.
+
+| Law 81/2018 article (short)         | What main does                                                                                                                                                                                                       |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 85 rights apply to all              | Export is self-service. Deletion: the request exists in the database, completion and screen do not (B43).                                                                                                            |
+| 86 no solely automated judgement    | Sanctions and late-arrival contests are decided by staff (`supabase/tests/database/55-sanctions.test.sql`, `75-late-decision.test.sql`). Late marks are recorded automatically and can be contested; no money moves. |
+| 87, 91 minimisation, sensitive data | No column for phone, gender, birth date or health (see "Not collected"). Every column is listed in the inventory, checked in CI (`security/inventory-check.ts`).                                                     |
+| 88, 89 information                  | The privacy notice text is not published yet (the student's to write).                                                                                                                                               |
+| 90 retention                        | Partly built (see "Retention").                                                                                                                                                                                      |
+| 93 security                         | This dossier.                                                                                                                                                                                                        |
+| 94(7) consent                       | Versioned, append-only consent records (below). Whether this exempts from declaration is for USJ's counsel.                                                                                                          |
+| 95, 96 declaration                  | Not written yet: [Annex C](annex-c-law-81-declaration.md) is a placeholder.                                                                                                                                          |
+| 99, 100 access and copy             | Built: the data export, with the staff reads of the member's data.                                                                                                                                                   |
+| 101 correction and erasure          | Profile edit is built. Erasure is not built (B43), so the 10-day period is not met by the software.                                                                                                                  |
+
+## USJ's policies and the DPO
+
+The design lists USJ's data-protection-by-design policy (18 Oct 2022), its retention policy (22 Feb 2023) and its staff confidentiality commitment (23 Feb 2022), with what each requires of CoUSJ and their sources: [08 §20.14](../design/08-security-privacy.md).
+
+- **The repository records no DPO approval, requested or given.** The design records the student's decision that production would start with the external services on while approval is pending, and that the dossier states this as a deviation for STI to accept (08 §20.6).
+- The retention row for USJ's « Calendrier de conservation » is drafted in 08 §20.14. It describes the target schedule, not what runs today.
+- USJ's retention policy keeps backup tapes for 5 years. The design's default is to keep CoUSJ's backups off those tapes and asks STI to confirm (08 §20.14).
+
+## GDPR benchmark
+
+The article-by-article design is 08 §20.3. Built today: purpose per column in the inventory, export (Art. 15, 20), profile correction (Art. 16), consent withdrawal (Art. 7(3)), private-by-default choices such as no phone number and live positions never stored (Art. 25). Not built: erasure (Art. 17), several storage-limitation jobs (Art. 5(1)(e)), a breach runbook (Art. 33; see [chapter 15](15-logging-audit-and-incident-response.md)), a signed DPIA (Art. 35).
+
+## Data inventory
+
+The source of truth is [`docs/data-inventory.yaml`](../data-inventory.yaml): one entry per column, for 42 tables in the `public` and `private` schemas, with purpose, sensitivity, source, who sees it, legal basis, retention, the job that enforces it and what happens on deletion. CI fails on a column without an entry. A retention or deletion value in that file states the intent; where the job is named as "to add" or is `svc.delete_account`, nothing runs yet.
+
+TODO(docs): the generated inventory table in this chapter (`tools/docs/inventory.ts` is not written; 09 §9.3, B106).
+
+## Not collected
+
+Date of birth, national ID, licence or insurance documents or numbers (attestations only), phone numbers, gender, health or accessibility needs, contacts, the photo library, background location, stored live positions, advertising identifiers, analytics or tracking events (08 §20.5). The app has no analytics or crash-reporting library (`apps/mobile/package.json`). It stores a push token per device, which the iOS privacy manifest declares as a device identifier, not used for tracking (`apps/mobile/app.config.ts`).
+
+## Third parties
+
+| Recipient                                         | What it gets                                                                      | State on main                                                                                                                     |
+| ------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Expo Push, then FCM or APNs                       | Push token; a generic text with no name, place or message; ids                    | Built (`supabase/functions/_shared/push-text.ts`). APNs not tried.                                                                |
+| Google Maps or Waze (« Naviguer »)                | Stop coordinates, from the driver's phone, when the driver taps                   | Built (`apps/mobile/src/features/trip/navigate.ts`)                                                                               |
+| Map tiles                                         | The phone's IP address and the area viewed                                        | Self-hosted by default (`map.tiles_source = self`). An admin can switch to the public OpenFreeMap tiles, which then receive both. |
+| Traffic provider                                  | Rounded stop coordinates, no member id                                            | Not built; the code always uses `none`                                                                                            |
+| Backup storage (Azure, the student's own account) | An encrypted copy of the database and stored files, without the data export files | Scripts built (`infra/scripts/backup.sh`); no run on a host is recorded                                                           |
+| Staging host (cloud VM)                           | Fictitious data only                                                              | ADR 0017                                                                                                                          |
+| E-money partner                                   | None                                                                              | Not built (X6)                                                                                                                    |
+
+## Retention
+
+`private.job_privacy_retention` runs nightly at 00:15 UTC (migration `20261222230000_b43_privacy_retention.sql`).
+
+| Data                                                   | Period                                                                                                                                                                       | State                                                                                |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Data exports                                           | File 24 h (removed hourly by `export-sweep`); row 30 days after expiry; failed exports 30 days (decided 23 Dec)                                                              | Built (`78-privacy-retention.test.sql`), except failed rows, which are never deleted |
+| Rate-limit counters, idempotency keys                  | 48 h after the window; 7 days                                                                                                                                                | Built                                                                                |
+| Sign-in records of ended sessions                      | Deleted by the nightly job                                                                                                                                                   | Built                                                                                |
+| Chat messages                                          | Read-only 7 days after the trip; deleted at 30 days, kept while an open report or contest holds the thread, and a reported thread until 30 days after its last report closes | Built (`private.job_retention_chat`, `81-retention-chat.test.sql`)                   |
+| Exact coordinates of past trips and pins               | Removed 30 days after the trip                                                                                                                                               | Not built (B43)                                                                      |
+| Closed ride requests; live sessions and arrival events | 30 days                                                                                                                                                                      | Not built (B43)                                                                      |
+| Trips and bookings                                     | Member ids removed after 12 months, with the stops and change history; a trip with any report or contest row is left whole                                                   | Built (`private.job_pseudonymise_history`, `82-retention-history.test.sql`)          |
+| Notifications, reports, reliability events, audit log  | 90 days to 12 months                                                                                                                                                         | Not built (B43)                                                                      |
+| Database backups                                       | 7 daily and 4 weekly snapshots                                                                                                                                               | Scripted; no run recorded                                                            |
+| Pre-deploy dumps on the host                           | The last 5 deploys, no time limit                                                                                                                                            | Scripted (`infra/scripts/deploy.sh`), not encrypted                                  |
+
+The in-app page "What CoUSJ keeps about you" states the chat and 12-month periods. Both jobs are on main, with two differences: an open contest also holds a chat (and a reported chat stays 30 days after its last report closes), and a trip with a report or contest row keeps its member ids after 12 months.
+
+## Consents and attestations
+
+- `public.consents` is append-only; each row has a purpose, a text version, grant or withdraw, and a time. Purposes: charter, privacy notice, pin location, live location, notifications, wallet terms. `record_consent` is limited per day.
+- The Consents page shows and withdraws them (`apps/mobile/src/features/privacy/screens/ConsentsScreen.tsx`). Withdrawing live location blocks future publishing; it does not stop a trip under way.
+- 18+ and driver attestations are stored with their text version.
+- **The legal texts are the student's to write.** No migration or deploy step publishes any; only the local stack has a placeholder live-location notice (`supabase/seed/local-placeholders.sql`).
+
+## Export
+
+Built (B43). The member asks on the "Download my data" page; `export-my-data` builds a zip (a JSON file and a script-free HTML summary), stores it in the private `exports` bucket for 24 hours and returns a link valid 15 minutes. One request a day. It holds the member's own rows and no other member's name or id, and lists staff reads of the member's data with the staff role and reason, never the staff member (`private.export_data`; `52-export-account.test.sql`, `supabase/functions/export-my-data/export.test.ts`). Reads of a report about the member are left out, so that the member does not learn it exists. The app opens the link in the phone's browser and keeps no copy. Not checked on a device.
+
+## Account deletion
+
+The database part of the request is built (`request_account_deletion`, `get_deletion_blockers`, `supabase/migrations/20261222410000_b43_account_deletion_request.sql`); the completion (day-10 job, account erasure, Edge Function, app screens) is **not built** (step B43). A request needs a sign-in no older than 10 minutes. At once it cancels the member's trips and seats that have not started, their pending requests, open pins and repeating trips, signs them out (an access token already issued still lives until it expires, at most an hour) and records an audit row; a trip in progress is kept until it is over. The account is then _scheduled_, due ten days after the request: it can start nothing (refusal `account_inactive`, reason `deletion_scheduled`), it has no staff powers, and the last admin who can act cannot request it (`last_admin`). Suspended and banned members can request it too. No screen calls it: the Privacy centre shows a "Delete my account" row, but there is no deletion page. The design is 08 §20.11 (deletion can always be started; what is open is settled first; some records are kept pseudonymised). The web deletion page is not built either. The store-compliance texts ([Annex F](annex-f-store-compliance.md)) are not written yet.
+
+Decided by the project owner on Wed 23 Dec 2026 (the request follows this; the goodbye message, the completion by day 10 and the keeping of a dispute without the name are not built): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec). The record of failed exports: records of failed exports are to be kept 30 days (decided Wed 23 Dec 2026, **not built**: the job never deletes failed rows). Where [design 03 §3.18](../design/03-domain-logic.md) differs (for example, a wallet balance blocks there), the newer decision applies and the design is still to be updated.
+
+TODO(docs): the deletion flow as built, with PT-PRIV-02 (B43).
+
+## DPIA-lite
+
+The design follows the CNIL method (08 §20.12): home inference, stalking, harassment, live location and money are the risks examined. The assessment and its sign-off by USJ's DPO are in [Annex E](annex-e-dpia-lite.md); it is not signed.

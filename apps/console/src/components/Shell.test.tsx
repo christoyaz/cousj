@@ -6,27 +6,67 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { act } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConsoleClient } from '../api/client';
 import { ConsoleClientProvider } from '../api/client-context';
 import type { AppEnv } from '../config';
 import { consoleI18n } from '../i18n';
 import { createRoutes } from '../router';
 
-// The index route is the Overview, which reads through the console's client: one that never answers, since
-// these tests are about the shell around the page.
-const idleClient = {
-  rpc: () => ({ abortSignal: () => new Promise(() => undefined) }),
-} as unknown as ConsoleClient;
+// The shell reads admin_whoami (which links to offer) and admin_overview (the queue badges); the pages' own reads
+// never answer, since these tests are about the shell around the page.
+function client({
+  roles = ['admin'],
+  reports = 0,
+  contests = 0,
+}: { roles?: string[] | null; reports?: number; contests?: number } = {}): ConsoleClient {
+  const never = new Promise(() => undefined);
+  const answers: Record<string, unknown> = {
+    admin_whoami:
+      roles === null
+        ? undefined
+        : {
+            user_id: '5e6f7a8b-9c0d-4e1f-a2b3-4c5d6e7f8a9b',
+            display_name: 'Lina Fares',
+            roles,
+            account_status: 'active',
+            aal: 'aal2',
+            mfa: { required: true, enrolled: true },
+            environment: null,
+            wallet_provider: null,
+            flags: {},
+          },
+    admin_overview: {
+      campus_id: null,
+      reports: {
+        open_unassigned: 0,
+        assigned_to_me: 0,
+        escalated: 0,
+        queue_total: reports,
+        oldest_open_at: null,
+        overdue: 0,
+      },
+      contests: { open: contests, overdue: 0 },
+      campuses: [],
+    },
+  };
+  return {
+    rpc: (name: string) => ({
+      abortSignal: () =>
+        answers[name] === undefined
+          ? never
+          : Promise.resolve({ data: answers[name], error: null, status: 200 }),
+    }),
+  } as unknown as ConsoleClient;
+}
 
-async function renderAt(path: string, env: AppEnv = 'local'): Promise<void> {
+async function renderAt(path: string, env: AppEnv = 'local', api = client()): Promise<QueryClient> {
   const router = createMemoryRouter(createRoutes(env), { initialEntries: [path] });
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={queries}>
       <I18nextProvider i18n={consoleI18n}>
-        <ConsoleClientProvider client={idleClient}>
+        <ConsoleClientProvider client={api}>
           <RouterProvider router={router} />
         </ConsoleClientProvider>
       </I18nextProvider>
@@ -35,11 +75,49 @@ async function renderAt(path: string, env: AppEnv = 'local'): Promise<void> {
   // The routes load lazily; under `pnpm verify`'s parallel load the first render took over the default
   // 1 s three times on Thu 12 Nov 2026 (B01b), so the wait is longer. The assertion is the same.
   await screen.findByRole('banner', {}, { timeout: 10_000 });
+  return queries;
 }
+
+/** The counts as admin_overview answers them now; `refused` makes every later read fail. */
+function changing() {
+  const state = { reports: 3, refused: false, failing: false, reads: 0 };
+  const api = {
+    rpc: (name: string) => ({
+      abortSignal: () => {
+        if (name !== 'admin_overview')
+          return client()
+            .rpc(name as never)
+            .abortSignal(noSignal);
+        state.reads += 1;
+        if (state.refused || state.failing) {
+          const [code, message, status] = state.refused
+            ? ['PT403', 'forbidden', 403]
+            : ['', 'Failed to fetch', 0];
+          return Promise.resolve({ data: null, error: { code, message }, status });
+        }
+        return client({ reports: state.reports })
+          .rpc(name as never)
+          .abortSignal(noSignal);
+      },
+    }),
+  } as unknown as ConsoleClient;
+  return { state, api };
+}
+const noSignal = new AbortController().signal;
+
+/** What every decision page does: a mutation through the console's query client. */
+const decide = (queries: QueryClient) =>
+  act(() =>
+    queries
+      .getMutationCache()
+      .build(queries, { mutationFn: () => Promise.resolve(null) })
+      .execute(undefined),
+  );
 
 describe('the console shell (design 06 §8.1)', () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     localStorage.clear();
     sessionStorage.clear();
   });
@@ -86,7 +164,7 @@ describe('the console shell (design 06 §8.1)', () => {
   it('links the sidebar to the Staff page, and opening it shows the page (06 §9.6)', async () => {
     await renderAt('/');
     const nav = screen.getByRole('navigation', { name: 'Console sections' });
-    const link = within(nav).getByRole('link', { name: 'Staff and roles' });
+    const link = await within(nav).findByRole('link', { name: 'Staff and roles' });
     expect(link.getAttribute('href')).toBe('/staff');
     expect(link.getAttribute('aria-current')).toBeNull();
     act(() => {
@@ -94,6 +172,109 @@ describe('the console shell (design 06 §8.1)', () => {
     });
     expect(await screen.findByRole('heading', { level: 1, name: 'Staff and roles' })).toBeTruthy();
     expect(link.getAttribute('aria-current')).toBe('page');
+  });
+
+  it.each([
+    ['Overview', '/'],
+    ['Reports', '/reports'],
+    ['Contests', '/contests'],
+    ['Members', '/users'],
+    ['Campuses', '/campuses'],
+    ['Sanctions', '/sanctions'],
+    ['Staff and roles', '/staff'],
+    ['Rules', '/rules'],
+    ['Audit log', '/audit'],
+    ['App settings', '/settings'],
+  ])('offers an admin %s in the sidebar', async (name, href) => {
+    await renderAt('/wallet');
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    expect((await within(nav).findByRole('link', { name })).getAttribute('href')).toBe(href);
+  });
+
+  it('marks only the page shown as current, not the Overview too', async () => {
+    await renderAt('/reports');
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    expect(within(nav).getByRole('link', { name: 'Reports' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(
+      within(nav).getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+    ).toBeNull();
+  });
+
+  it.each([
+    ['a moderator', ['moderator']],
+    ['a caller who cannot be read yet', null],
+  ])('does not offer %s the admin pages (06 §5.1)', async (_, roles) => {
+    await renderAt('/wallet', 'local', client({ roles, reports: 1 }));
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    // The badge shows the reads have answered.
+    await within(nav).findByRole('link', { name: 'Reports 1 waiting' });
+    expect(within(nav).queryByRole('link', { name: 'Staff and roles' })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'App settings' })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'Audit log' })).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'Rules' })).toBeTruthy();
+    expect(within(nav).getByRole('link', { name: 'Sanctions' })).toBeTruthy();
+  });
+
+  it('reads the counts again once a decision has been sent', async () => {
+    const { state, api } = changing();
+    const queries = await renderAt('/wallet', 'local', api);
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
+    state.reports = 2;
+    await decide(queries);
+    expect(await within(nav).findByRole('link', { name: 'Reports 2 waiting' })).toBeTruthy();
+  });
+
+  it('drops the counts and stops asking once the caller is refused', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { state, api } = changing();
+    await renderAt('/wallet', 'local', api);
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
+    state.refused = true;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(await within(nav).findByRole('link', { name: 'Reports' })).toBeTruthy();
+    const reads = state.reads;
+    expect(reads).toBe(2); // the poll asked once more
+    await act(() => vi.advanceTimersByTimeAsync(180_000));
+    expect(state.reads).toBe(reads);
+  });
+
+  it('asks again after a failure that is not a refusal', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { state, api } = changing();
+    await renderAt('/wallet', 'local', api);
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
+    state.failing = true;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(await within(nav).findByRole('link', { name: 'Reports' })).toBeTruthy();
+    state.failing = false;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(await within(nav).findByRole('link', { name: 'Reports 3 waiting' })).toBeTruthy();
+  });
+
+  it('shares one counts read with the Overview page', async () => {
+    const { state, api } = changing();
+    await renderAt('/', 'local', api);
+    await screen.findByRole('heading', { name: 'Needs you' });
+    expect(state.reads).toBe(1);
+  });
+
+  it('counts what waits in each queue on its link (06 §8.1)', async () => {
+    await renderAt('/wallet', 'local', client({ reports: 3, contests: 2 }));
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    expect(await within(nav).findByRole('link', { name: 'Reports 3 waiting' })).toBeTruthy();
+    expect(within(nav).getByRole('link', { name: 'Contests 2 waiting' })).toBeTruthy();
+  });
+
+  it('shows no count on an empty queue', async () => {
+    await renderAt('/wallet', 'local', client({ reports: 0, contests: 2 }));
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    await within(nav).findByRole('link', { name: 'Contests 2 waiting' });
+    expect(within(nav).getByRole('link', { name: 'Reports' })).toBeTruthy();
   });
 
   it('opens and closes the sidebar from the menu button, which names what it controls', async () => {
