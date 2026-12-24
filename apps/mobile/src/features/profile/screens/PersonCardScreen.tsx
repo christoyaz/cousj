@@ -13,6 +13,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppIcon, AppText, Avatar, VerifiedBadge } from '../../../ui';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 export interface PersonCardScreenProps {
   fullName: string;
@@ -26,6 +27,8 @@ export interface PersonCardScreenProps {
   onReport?: () => void;
   /** Left out for a prospect, who has nothing to block yet (05 M35). */
   onBlock?: () => void;
+  /** As a sheet: its visible Close (a11y P9, G8: no drag-only way out). */
+  onClose?: () => void;
 }
 
 function Line({ icon, text }: { icon: AppIconName; text: string }) {
@@ -47,6 +50,7 @@ export function PersonCardScreen({
   weeklyDays,
   onReport,
   onBlock,
+  onClose,
 }: PersonCardScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -58,9 +62,7 @@ export function PersonCardScreen({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['4'] }}>
           <Avatar name={fullName} size="lg" />
           <View style={{ flex: 1, gap: theme.space['1'] }}>
-            <AppText role="screenTitle" style={{ color: theme.colors.onSurface }}>
-              {fullName}
-            </AppText>
+            <SheetTitle title={fullName} />
             {verified ? (
               <View accessible accessibilityLabel={verifiedName}>
                 <VerifiedBadge verified variant="card" />
@@ -106,6 +108,17 @@ export function PersonCardScreen({
               />
             </View>
           )}
+        </View>
+      )}
+      {onClose === undefined ? null : (
+        <View style={{ paddingHorizontal: tokens.layout.gutter, paddingTop: theme.space['4'] }}>
+          <AppButton
+            variant="tertiary"
+            size="lg"
+            label={t('common.close')}
+            onPress={onClose}
+            testID="person-close"
+          />
         </View>
       )}
     </View>

@@ -45,6 +45,7 @@ const UNKNOWN: AppError = { code: 'unknown', params: {} };
 
 const REF = 'M36';
 const TOO_EARLY = tk('tripday.tooEarly');
+const ALREADY_RECORDED = tk('tripday.alreadyRecorded');
 const WILL_SEND = tk('tripday.willSend');
 const CODE_WRONG = tk('tripday.code.wrong');
 const CODE_LOCKED = tk('tripday.code.locked.driver');
@@ -66,8 +67,22 @@ const STOPPED: Record<LiveStopReason, string> = {
 export type DayNotice =
   { kind: 'error'; key: string; params: Record<string, string | number> } | { kind: 'early' };
 
-export function noticeOf(error: AppError): DayNotice {
+/**
+ * A tap the server refused as `invalid_state` was about a trip or a seat that changed meanwhile: the day reads the
+ * trip again, since it has no refresh to offer (05 §4.4).
+ */
+export const staleTap = (error: { code: string }): boolean => error.code === 'invalid_state';
+
+/**
+ * `recorded` is for Absent and the arrival taps, whose repeat or late tap the server refuses as `invalid_state`
+ * because the mark is already there (05 §4.4: « This was already recorded. »). Those taps are also refused for a seat
+ * or trip cancelled meanwhile, where the sentence is not quite true: the design row has it without exception and the
+ * trip is read again either way. The other taps keep the generic sentence, as « already recorded » would be false
+ * for them in the common case (a cancelled seat or trip).
+ */
+export function noticeOf(error: AppError, recorded = false): DayNotice {
   if (error.code === 'confirm_early_required') return { kind: 'early' };
+  if (recorded && staleTap(error)) return { kind: 'error', key: ALREADY_RECORDED, params: {} };
   if (error.code === 'too_early') {
     const opens = error.params?.['opens_at'];
     const at = typeof opens === 'string' ? new Date(opens) : undefined;
@@ -93,8 +108,11 @@ export function useArrivalTaps(
   // a refusal shown once does not come back with the screen
   useEffect(() => () => forgetRefusal(tripId), [tripId]);
   useEffect(() => {
-    if (taps.refused !== null) onRefused(null);
-  }, [taps.refused, onRefused]);
+    if (taps.refused === null) return;
+    onRefused(null);
+    // a trip that changed meanwhile: the day reads it again (05 §4.4); a refused quick reply is about the chat
+    if (staleTap(taps.refused) && !taps.refusedQuiet) onChanged();
+  }, [taps.refused, taps.refusedQuiet, onRefused, onChanged]);
   const seen = useRef(taps.delivered);
   useEffect(() => {
     if (taps.delivered > seen.current) onChanged();
@@ -102,7 +120,7 @@ export function useArrivalTaps(
   }, [taps.delivered, onChanged]);
   return {
     sending: taps.sending,
-    refused: taps.refused === null ? null : noticeOf(taps.refused),
+    refused: taps.refused === null ? null : noticeOf(taps.refused, !taps.refusedQuiet),
     waiting: taps.waiting ? { kind: 'error', key: WILL_SEND, params: {} } : null,
   };
 }
@@ -353,7 +371,9 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
       }
       if (answer === null) return;
       if (answer.error !== null) {
-        setNotice(noticeOf(appError(answer.error)));
+        const error = appError(answer.error);
+        setNotice(noticeOf(error));
+        if (staleTap(error)) onChanged();
         return;
       }
       onChanged();
@@ -391,7 +411,11 @@ export function useTripDayActions(tripId: string, onChanged: () => void): TripDa
         if (closed) {
           setCodeLocked((was) => new Set(was).add(bookingId));
           setNotice({ kind: 'error', key: CODE_LOCKED, params: {} });
-        } else setNotice(noticeOf(appError(answer.error)));
+        } else {
+          const error = appError(answer.error);
+          setNotice(noticeOf(error));
+          if (staleTap(error)) onChanged();
+        }
         return;
       }
       if (answer.data.matched) {
