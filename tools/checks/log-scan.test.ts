@@ -7,6 +7,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   symlinkSync,
   writeFileSync,
@@ -19,7 +20,8 @@ import { read, repoRoot } from './lib/repo.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const SCRIPT = join(repoRoot, 'infra/scripts/log-scan.sh');
+const SCRIPT_PATH = 'infra/scripts/log-scan.sh';
+const SCRIPT = join(repoRoot, SCRIPT_PATH);
 // Put together at run time, so the repository itself holds no address or number the secret scan would refuse.
 const j = (...parts: string[]): string => parts.join('');
 const EMAIL = 'maya.khoury@students.cousj.test';
@@ -30,10 +32,11 @@ const MESSAGE = 'I will be at the Kaslik exit around eight.';
 // the needles the database would.
 const DOCKER = [
   'echo "docker $*" >> "$STUB_DIR/calls.log"',
-  'if [[ "$1" == ps ]]; then cat "$STUB_DIR/containers"; exit 0; fi',
+  'if [[ "$1" == ps ]]; then [[ -z "${STUB_PS_FAIL:-}" ]] || { echo "tool detail" >&2; exit 1; }; cat "$STUB_DIR/containers"; exit 0; fi',
   'if [[ "$1" == logs ]]; then [[ -z "${STUB_LOGS_FAIL:-}" ]] || { echo "leaked detail"; exit 1; }',
   '  cat "$STUB_DIR/logs-${*: -1}" 2>/dev/null; exit 0; fi',
   'if [[ "$1" == compose && " $* " == *" exec -T db psql "* ]]; then',
+  '  [[ -z "${STUB_PSQL_FAIL:-}" ]] || { echo "tool detail" >&2; exit 1; }',
   '  cat > "$STUB_DIR/sql"; cat "$STUB_DIR/needles"; exit 0; fi',
   'exit 9',
 ].join('\n');
@@ -120,6 +123,93 @@ describe('log-scan.sh: clean logs pass', () => {
   });
 });
 
+describe('log-scan.sh: the forms a real log takes', () => {
+  const found = (line: string, needles?: string[]) =>
+    scan({ logs: { 'cousj-rest-1': [line] }, ...(needles ? { needles } : {}) });
+
+  it.each([
+    ['coordinate', '{"fn":"x","lat":33.97421,"lng":35.62011}'],
+    ['coordinate', 'body lat=33.9 ok'],
+    ['seeded value', 'GET /x/maya.khoury%40students.cousj.test'],
+    ['test e-mail', 'GET /x/someone%40students.cousj.test'],
+    ['seeded value', 'GET /x?q=Maya%20Khoury'],
+    ['seeded value', 'GET /x?q=Maya+Khoury'],
+    ['test e-mail', 'failed for someone@students.cousj.test. retry'],
+    ['phone number', j('GET /x?p=%2B961%203', '%20000%20000')],
+  ])('finds a %s (%#)', (kind, line) => {
+    const run = found(line);
+    expect(run.status).toBe(1);
+    expect(run.out).toMatch(new RegExp(`cousj-rest-1: ${kind}: 1 line`));
+  });
+
+  it('finds a message whose quotes are escaped in JSON', () => {
+    const run = found('{"b":"say \\"hello\\" at the gate now"}', ['say "hello" at the gate now']);
+    expect(run.status).toBe(1);
+  });
+
+  it('finds a name whatever its case, also when the caller has no locale', () => {
+    const run = scan(
+      { logs: { 'cousj-rest-1': ['user ZO\u00c9 HADDAD'] }, needles: ['Zo\u00e9 Haddad'] },
+      { env: { LC_ALL: 'C' } },
+    );
+    expect(run.status).toBe(1);
+  });
+
+  it('does not take a short line of a longer note as a value to search for', () => {
+    const run = found('LOG:  token refreshed', [
+      'He was late.',
+      'ok',
+      ' the ',
+      'Thanks for reading',
+    ]);
+    expect(run.status).toBe(0);
+  });
+
+  it('does not take a duration for a place', () => {
+    const run = found('{"responseTime":34.123456,"duration_ms":34.12345,"elapsed": 35.00012}');
+    expect(run.status).toBe(0);
+  });
+
+  it('searches back further than a day, so that a late night leaves no gap', () => {
+    const run = scan({ access: [access(`/late/${EMAIL}`, now - 90_000), access('/new')] });
+    expect(run.status).toBe(1);
+    expect(read(SCRIPT_PATH)).toContain('docker logs --since 26h');
+  });
+});
+
+describe('log-scan.sh: what it searches for', () => {
+  const script = read(SCRIPT_PATH);
+
+  it('asks for every free text a member or a moderator writes', () => {
+    const dir = join(repoRoot, 'supabase/migrations');
+    const sql = readdirSync(dir).map((file) => read(`supabase/migrations/${file}`));
+    const written = new Set<string>();
+    for (const text of sql) {
+      for (const table of text.matchAll(/create table (public\.\w+) \(([\s\S]*?)\n\);/g)) {
+        for (const column of (table[2] ?? '').matchAll(
+          /^\s+(note|notes|body|reason_text|cancel_reason_text|resolution_reason)\s+text\b/gm,
+        )) {
+          written.add(`${table[1] ?? ''} ${column[1] ?? ''}`);
+        }
+      }
+    }
+    expect(written.size).toBeGreaterThan(8);
+    for (const entry of written) {
+      const [table, column] = entry.split(' ');
+      expect(script, entry).toMatch(new RegExp(`select ${column} from ${table}\\b`));
+    }
+    expect(script).toContain("lower(first_name || '.' || last_name)");
+  });
+
+  it('keeps the errors of its own tools out of the job log', () => {
+    for (const env of [{ STUB_PSQL_FAIL: '1' }, { STUB_PS_FAIL: '1' }]) {
+      const run = scan({}, { env });
+      expect(run.status).not.toBe(0);
+      expect(run.out).not.toContain('tool detail');
+    }
+  });
+});
+
 describe('log-scan.sh: what it finds', () => {
   it.each([
     ['seeded value', `user ${EMAIL} signed in`],
@@ -150,7 +240,7 @@ describe('log-scan.sh: what it finds', () => {
   });
 
   it('leaves out access lines older than 24 hours', () => {
-    const run = scan({ access: [access(`/old/${EMAIL}`, now - 90_000), access('/new')] });
+    const run = scan({ access: [access(`/old/${EMAIL}`, now - 100_000), access('/new')] });
     expect(run.status).toBe(0);
   });
 });
@@ -158,7 +248,7 @@ describe('log-scan.sh: what it finds', () => {
 describe('log-scan.sh: a scan that saw nothing does not pass', () => {
   it.each([
     ['no access log', { access: null }, /no access log line/],
-    ['only old access lines', { access: [access('/old', now - 90_000)] }, /no access log line/],
+    ['only old access lines', { access: [access('/old', now - 100_000)] }, /no access log line/],
     ['no container', { logs: {} }, /no container/],
     ['an empty database', { needles: [] }, /no seeded value/],
   ])('%s', (_what, options, message) => {
