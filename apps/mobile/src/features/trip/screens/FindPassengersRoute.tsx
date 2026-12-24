@@ -14,6 +14,7 @@ import { useInviteAction } from '../useInviteAction';
 import { usePassengerPins } from '../usePassengerPins';
 import { useTrip } from '../useTrip';
 import { FindPassengersScreen } from './FindPassengersScreen';
+import { OfflineNoticeAtTop } from '../../connection';
 
 const REF = 'M28';
 
@@ -52,12 +53,17 @@ export function FindPassengersRoute() {
   const { query, refetch } = useTrip(tripId);
 
   if (query.status === 'loading') {
-    return <View style={{ flex: 1, backgroundColor: theme.colors.surface }} />;
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+        <OfflineNoticeAtTop loaded={false} />
+      </View>
+    );
   }
   if (query.status === 'error') {
     const failure = errorText(query.error, REF);
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+        <OfflineNoticeAtTop loaded={false} />
         <ErrorState
           text={t(failure.key, failure.params)}
           onRetry={refetch}

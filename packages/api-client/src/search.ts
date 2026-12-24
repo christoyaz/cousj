@@ -3,7 +3,7 @@
 // and settled as the first run's reads are (first-run-reads.ts). searchTrips calls the search-trips Edge Function
 // first (B30 part 2; 04 §2.5): the same rows, re-ranked by the server's refined detour, or exactly search_trips' rows
 // in its order when the refine could not run (`estimates_only`). Where the function cannot be used at all (not
-// deployed, a fault, a malformed answer) it reads the search_trips RPC as before, so a search never depends on it.
+// deployed, a fault, a malformed answer) it reads the search_trips RPC as before, so a search does not depend on it, except that its own 504 upstream_timeout is final (see viaFunction).
 // The server ranks the rows; the client never re-sorts them (05 M23), and refuses a row of another campus or
 // direction than the one asked for (T-CAMP-1), never showing it in its place.
 import {
@@ -86,7 +86,7 @@ async function textOf(response: Response): Promise<unknown> {
 /**
  * The search-trips function's answer as a result: an answer only when it parses and every row is of the campus and
  * direction asked for. Anything else is an error that sends searchTrips to the RPC, except a refusal of ours
- * (a 4xx whose body is one of the design 03 §1.3 codes: the function passes search_trips' own through), which is
+ * (a 4xx, or the function's own 504 upstream_timeout, whose body is one of the design 03 §1.3 codes: the function passes search_trips' own through), which is
  * final: the RPC would only repeat it and count against the member's limit twice.
  */
 async function viaFunction(
@@ -142,8 +142,13 @@ async function viaFunction(
         parse,
       );
       // Ours only if the body itself is one of the design codes: a gateway's page or JSON (edge_blocked) is not.
+      // The function's own 504 upstream_timeout (its search_trips call ran out of 2 s, 03 §1.3) is ours too and
+      // final: the RPC would ask the same slow database again, which in a burst doubles the load that caused it
+      // (24 Dec 2026, 20 searches at once). The member sees the error and retries when they choose.
+      const code = parseRpcError(body).code;
       const ours =
-        response.status >= 400 && response.status < 500 && parseRpcError(body).code !== 'unknown';
+        (response.status >= 400 && response.status < 500 && code !== 'unknown') ||
+        (response.status === 504 && code === 'upstream_timeout');
       return { result, final: ours };
     }
     // functions-js hands a body that is not JSON over as text: at 2xx that is a filter's page (05 §4.4).
