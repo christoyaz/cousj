@@ -8,6 +8,7 @@
 // unavailable and invite_stale outcomes, and invalid_state, trip_full or not_found from either write. route_changed and quote_expired stay S-STALE in RequestAnswer and InviteAnswer. get_ride_request carries no role:
 // only To answer cards open this route, and a passenger on a sent request's id gets a refused quote.
 import { quoteInsert, quoteInviteForRequest } from '@cousj/api-client';
+import { tokens } from '@cousj/design-tokens';
 import type { RideRequestDetail } from '@cousj/schemas';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -17,7 +18,7 @@ import type { AppError } from '../../../lib/errors';
 import { errorText } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
 import { useAppTheme } from '../../../theme/theme';
-import { EmptyState, ErrorState } from '../../../ui';
+import { EmptyState, ErrorState, Skeleton } from '../../../ui';
 import { useTrip } from '../../trip/useTrip';
 import { useRideRequest } from '../request-query';
 import { useAnswerRequest } from '../request-mutations';
@@ -175,7 +176,14 @@ export function RequestRoute() {
 
   if (outcome === 'closed' || outcome === 'stale' || query.status === 'notFound') return closed;
   // Answered: the route is leaving, and nothing on this page can send again.
-  if (outcome === 'left' || query.status === 'loading') return <View style={page} />;
+  if (outcome === 'left') return <View style={page} />;
+  if (query.status === 'loading') {
+    return (
+      <View style={{ ...page, padding: tokens.layout.gutter }}>
+        <Skeleton screen={t('requests.title')} rows={3} />
+      </View>
+    );
+  }
   if (query.status === 'error') {
     const failure = errorText(query.error, REF);
     return (

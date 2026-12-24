@@ -38,11 +38,18 @@ export function TripsScreen() {
     />
   );
 
+  const strip =
+    !offline && query.status === 'ready' && query.stale !== undefined ? (
+      <ErrorState loaded onRetry={refetch} retrying={query.stale.retrying} testID="trips.stale" />
+    ) : null;
+
+  // A failed re-read of an empty list keeps the page below, under its strip.
   if (
     query.status === 'ready' &&
     filter === 'all' &&
     query.upcoming.length === 0 &&
-    query.past.length === 0
+    query.past.length === 0 &&
+    query.stale === undefined
   ) {
     return (
       <>
@@ -74,6 +81,7 @@ export function TripsScreen() {
         }}
       >
         <OfflineNotice loaded={query.status === 'ready'} />
+        {strip}
         {query.status === 'error' && failure !== null ? (
           <ErrorState
             text={t(failure.key, failure.params)}
@@ -90,6 +98,8 @@ export function TripsScreen() {
             past={query.status === 'ready' ? query.past : []}
             now={new Date()}
             loading={query.status === 'loading'}
+            onFindRide={() => router.push('/find')}
+            onOfferRide={() => router.push('/publish')}
             onOpenTrip={(tripId) => router.push({ pathname: '/trip/[tripId]', params: { tripId } })}
           />
         )}

@@ -21,7 +21,8 @@ const PAST_DAYS = 30;
 export type MyTripsQuery =
   | { status: 'loading' }
   | { status: 'error'; error: AppError; retrying: boolean }
-  | { status: 'ready'; upcoming: TripsItem[]; past: TripsItem[] };
+  /** `stale`: a later read failed, so these rows are the earlier ones (05 §4.1 S-ERR, S0-70). */
+  | { status: 'ready'; upcoming: TripsItem[]; past: TripsItem[]; stale?: { retrying: boolean } };
 
 const FAILED: AppError = { code: 'unknown', params: {} };
 
@@ -53,7 +54,12 @@ export function useMyTrips(filter: TripsFilter): { query: MyTripsQuery; refetch:
         (): MyTripsQuery => ({ status: 'error', error: FAILED, retrying: false }),
       )
       .then((query) => {
-        if (live) setState({ filter, query });
+        if (!live) return;
+        setState((last) =>
+          query.status === 'error' && last?.filter === filter && last.query.status === 'ready'
+            ? { filter, query: { ...last.query, stale: { retrying: false } } }
+            : { filter, query },
+        );
       })
       .finally(() => clearTimeout(timer));
     return () => {
@@ -63,11 +69,15 @@ export function useMyTrips(filter: TripsFilter): { query: MyTripsQuery; refetch:
     };
   }, [filter, attempt]);
   const refetch = useCallback(() => {
-    setState((last) =>
-      last !== null && last.query.status === 'error'
-        ? { ...last, query: { ...last.query, retrying: true } }
-        : last,
-    );
+    setState((last) => {
+      if (last === null) return last;
+      if (last.query.status === 'error') {
+        return { ...last, query: { ...last.query, retrying: true } };
+      }
+      return last.query.status === 'ready' && last.query.stale !== undefined
+        ? { ...last, query: { ...last.query, stale: { retrying: true } } }
+        : last;
+    });
     setAttempt((count) => count + 1);
   }, []);
   // The first focus is the first read's; each later one reads again.
