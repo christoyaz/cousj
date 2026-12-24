@@ -1,0 +1,121 @@
+// M26's first read (05 §4.1 S-LOAD): with nothing cached the page shows a placeholder after 300 ms, "Loading the trip",
+// not a blank page. The Supabase client is a fake that never answers. Queried by role and name.
+import { screen } from '@testing-library/react-native';
+import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
+import { renderWithI18n } from '../../../test/render';
+import { TripRoute } from '../screens/TripRoute';
+
+type Answer = { data: unknown; error: unknown; status: number };
+type Call = { name: string; args: unknown; signal: AbortSignal };
+
+const mockCalls: Call[] = [];
+let mockRespond: (call: Call) => Promise<Answer>;
+const mockPush = jest.fn<undefined, [unknown]>();
+let mockParams: Record<string, string> = {};
+const mockPassenger = jest.fn<null, [Record<string, unknown>]>(() => null);
+let mockKeys = 0;
+
+// The library's modal draws its children in place and, once dismissed, says so as the library does at the end
+// of its closing animation (the ConfirmSheet tests cover the sheet itself).
+function MockBottomSheetModal({
+  ref,
+  children,
+  onDismiss,
+}: {
+  ref?: Ref<unknown>;
+  children?: ReactNode;
+  onDismiss?: () => void;
+}) {
+  useImperativeHandle(ref, () => ({ present: jest.fn(), dismiss: () => onDismiss?.() }));
+  return createElement(Fragment, null, children);
+}
+jest.mock('@gorhom/bottom-sheet', () => ({
+  ...jest.requireActual<Record<string, unknown>>('@gorhom/bottom-sheet/mock'),
+  BottomSheetModal: MockBottomSheetModal,
+}));
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => {
+    mockKeys += 1;
+    return `0000000${String(mockKeys)}-0000-4000-8000-000000000000`;
+  },
+}));
+
+// The live refresh joins trip:<id> (subscribeTrip is tested in @cousj/api-client, useTripTopic in its own test):
+// here the test drives the handlers the page hands over.
+type TopicHandlers = { onUpdated: (u: unknown) => void; onStatus: (s: 'joined' | 'lost') => void };
+const mockSubscribe = jest.fn<{ unsubscribe: () => void } | null, [string, TopicHandlers]>();
+jest.mock('@cousj/api-client', () => ({
+  ...jest.requireActual<object>('@cousj/api-client'),
+  subscribeTrip: (_client: unknown, id: string, handlers: TopicHandlers) =>
+    mockSubscribe(id, handlers),
+}));
+jest.mock('../../../lib/supabase', () => ({
+  getSupabase: () => ({
+    rpc: (name: string, args?: unknown) => ({
+      abortSignal: (signal: AbortSignal) => {
+        const call = { name, args, signal };
+        mockCalls.push(call);
+        return mockRespond(call);
+      },
+    }),
+  }),
+}));
+jest.mock('../screens/PassengerTrip', () => ({
+  PassengerTrip: (props: Record<string, unknown>) => mockPassenger(props),
+}));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual<object>('expo-router'),
+  useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
+  useLocalSearchParams: () => mockParams,
+  useFocusEffect: () => undefined,
+}));
+
+const TRIP = '6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f';
+const CAMPUS = '0b5a3c1e-7d2f-4e8a-9c6b-1f2e3d4c5b6a';
+const DRIVER = '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f';
+
+/** get_trip's driver page as the B28 migration builds it. */
+const driverPage = {
+  relation: 'driver',
+  id: TRIP,
+  status: 'scheduled',
+  is_full: false,
+  direction: 'to_campus',
+  campus: { id: CAMPUS, code: 'CST', short_name: 'CST Mar Roukoz' },
+  departure_at: '2026-12-16T05:30:00+00:00',
+  latest_arrival_at: '2026-12-16T06:10:00+00:00',
+  planned_arrival_at: '2026-12-16T05:52:00+00:00',
+  seats_total: 3,
+  seats_left: 2,
+  edit_seq: 1,
+  route_version: 0,
+  route_status: 'ready',
+  notes: null,
+  route: null,
+  driver: { id: DRIVER, first_name: 'Maya', last_name: 'Khoury', verified: false },
+  stops: [],
+  co_riders: [],
+  pending_requests_count: 1,
+};
+
+const ok = (data: unknown): Answer => ({ data, error: null, status: 200 });
+
+beforeEach(() => {
+  mockCalls.length = 0;
+  mockRespond = () => Promise.resolve(ok(driverPage));
+  mockPush.mockClear();
+  mockPassenger.mockClear();
+  mockParams = { tripId: TRIP };
+  mockKeys = 0;
+  mockSubscribe.mockReset();
+  mockSubscribe.mockReturnValue({ unsubscribe: jest.fn() });
+});
+
+// Proof (states-main 24 Dec): 05 §4.1 S-LOAD, a placeholder after 300 ms and "Loading <screen title>".
+describe('M26 first load', () => {
+  it('shows a placeholder after 300 ms', async () => {
+    mockRespond = () => new Promise(() => undefined);
+    await renderWithI18n(<TripRoute />);
+    expect(await screen.findByLabelText(/^Loading /, {}, { timeout: 1500 })).toBeOnTheScreen();
+  });
+});

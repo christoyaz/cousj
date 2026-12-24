@@ -265,6 +265,7 @@ tables:
       # reads it from the table; the driver gets it through get_trip. Interim, fail closed; waits for the student
       # (doc item 19 (f)): ◐ for every reader.
       route_line: { select: [] }
+      cancel_reason_code: { select: [] } # 02 §6.3.3 Grants: members get the reason worded by the list RPCs only
   public.trip_stops: # 02 §6.3.4: the trip's participants; a requester reads none (B31 round 2: legs and seq place pickups)
     rls: required
     rows:
@@ -360,6 +361,14 @@ tables:
       bblk: [] # round 2 (DM-7): across a block neither member reads it, as ride_requests (B31). Suggested; waits for the student (doc item 21 (j))
   private.route_cache: # B15 part 4a, 02 §6.2.4: system only; trip-quote reads and writes it through svc.read_route
     # and svc.store_route (the design's default: RLS on, no policy, no grant)
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
+  private.home_points: # B26, 02 S0-124b: owner-only, through get_my_home_point and set_my_home_point
     rls: required
     policies: none
     grants: none

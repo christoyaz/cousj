@@ -28,6 +28,7 @@ import { useActiveCampuses } from '../../campuses';
 import type { NotificationCtx } from '../inbox-text';
 import { useInbox } from '../queries';
 import { InboxScreen, type InboxRow, type InboxState } from './InboxScreen';
+import { OfflineNotice } from '../../connection';
 
 /** The reference errors.unknown shows (as RestrictedRoute's): the time the inbox opened, in base 36. */
 const errorRef = () => Date.now().toString(36).toUpperCase();
@@ -157,6 +158,7 @@ export function InboxRoute() {
           {t('notifications.title')}
         </AppText>
       </View>
+      <OfflineNotice loaded={state.kind === 'ready'} />
       {/* The rows stay mounted under M68, so Back finds the list, with its scroll place
           (05 M43). M68 covers them and hides them from a screen reader. */}
       <View style={{ flex: 1 }}>

@@ -186,6 +186,7 @@ export {
   type RecentCampusesClient,
   type SearchTripsClient,
   type SearchTripsQuery,
+  type SearchTripsResult,
 } from './src/search.ts';
 // B28: the publish write, the driver's trip page and the live-location grant.
 export type {
@@ -399,6 +400,12 @@ export const createClient = ((
   bindRealtimeAuth(client);
   return client;
 }) as typeof createSupabaseClient;
+export {
+  getMyHomePoint,
+  setMyHomePoint,
+  type HomePointClient,
+  type SetHomePointClient,
+} from './src/home-point.ts';
 export {
   getMyProfile,
   updateMyProfile,
