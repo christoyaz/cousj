@@ -56,9 +56,8 @@ describe('who can open the gallery', () => {
 });
 
 describe('what the gallery shows', () => {
-  it('names only components of the ui barrel', () => {
-    expect(components).toEqual(expect.arrayContaining(Object.keys(catalogue)));
-    expect(components).toEqual(expect.arrayContaining(NOT_SHOWN));
+  it('has a section for every component of the ui barrel, but the listed ones', () => {
+    expect([...Object.keys(catalogue), ...NOT_SHOWN].sort()).toEqual(components.sort());
   });
 
   it.each(Object.entries(catalogue))('draws %s', async (_name, Section) => {
