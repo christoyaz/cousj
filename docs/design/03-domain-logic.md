@@ -503,6 +503,8 @@ end loop;
 | SB-3 | `paused` → `active` | series resumed · suspension lifted | Renewals resume at the next materialisation |
 | SB-4 | `active`/`paused` → `ended` | `end_series_booking` (passenger or driver, always free) · `cancel_booking(scope = 'weekly')` · `remove_passenger(scope = 'weekly')` · series ended · block · ban · deletion · 2 consecutive unfunded renewals | Future renewals stop. Already-materialised bookings are **not** touched (they follow the normal cancel rules if someone cancels them). `series_booking.ended` (push to the other side) |
 
+*As built Thu 24 Dec 2026 (B37 part 4a; decisions log):* `end_series_booking(p_series_booking_id)` returns `{series_booking_id, status, ended_at, ended_reason}` (`ended_by_passenger` or `ended_by_driver`); a stranger, an unknown id and a block between the two are `not_found`; ending an ended seat answers with the first ending and writes and sends nothing; the other side gets `series_booking.ended`. `get_series_booking(p_series_booking_id)` returns the seat (`id`, `status`, `weekday`, `as`, `pickup_label`, `pickup_offset_s`, `ended_at`, `ended_reason`), its `series` (campus, direction, `local_departure_time`, `tz`, status, `paused_until`, `ends_on`), the other `member` (full name and `verified`) and `upcoming`, the seat's own next booked weeks (confirmed or boarded, trip not finished, at most 8, by `bookings.series_booking_id`).
+
 **Renewal step** (`private.renew_series_bookings(trip, p_now)`, inside the materialisation transaction, DL-8), for each `active` standing booking of the series whose weekday matches:
 1. Take the passenger's advisory lock (§1.8 level 4).
 2. Skip this week, with an in-app notice to both sides, when: the passenger is not an active member (a suspension pauses the standing booking instead); a block separates them; the passenger already has an overlapping active booking or trip; no seat is free.
@@ -1243,6 +1245,7 @@ return private.idem_finish(v_uid, p_client_request_id,
 | `mark_notifications_read` | `p_ids uuid[]` (null = all) | own rows | `read_at = now()` |
 
 - **Notes as built (B35 part 2b, Tue 15 Dec 2026):** `mark_conversation_read` returns `{ read_at }`, moves the marker to the message's time and never back, and answers `not_found` for a thread the caller cannot read or a message of another thread; a suspended member may call it (a read). `list_conversations()` and `list_messages(p_conversation_id, p_before, p_after, p_limit)` are the reads of 05 M14 and M42; a removed message (`hidden_at`) comes with `removed: true` and no body.
+- *As built, noted Thu 24 Dec 2026 (B35):* `list_conversations`, `list_messages` and `mark_conversation_read` admit any onboarded member whose account is `active` or `suspended` without the other checks of `assert_active_member`, so a member whose account deletion is scheduled can still read their own threads and move their read marker; §3.18 refuses only what starts something.
 
 #### `submit_rating` (client RPC, X4)
 - **Inputs:** `p_booking_id`, `p_stars smallint` (1–5), `p_tags text[]` (≤ 4, from the ratee's list, §3.14), `p_client_request_id`.
