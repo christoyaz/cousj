@@ -2,7 +2,8 @@
 -- departure was moved later while the trip was already inside that window, with a seat held, the departure it had
 -- still counts: a later cancel or removal is late, and get_cancel_terms says so before. Read from trip_changes and
 -- bookings.created_at; nothing new is stored. A move made outside the window, and a seat taken after the move,
--- change nothing. cancel_trip_core, remove_passenger and get_cancel_terms are re-created with only that reference.
+-- change nothing. cancel_trip_core (B29's, which the pause and end calls use too), remove_passenger and get_cancel_terms are re-created
+-- with only that reference.
 create function private.late_reference(p_trip_id uuid, p_hours integer, p_booking_id uuid,
   p_reason public.cancel_reason) returns timestamptz
 language sql stable set search_path = ''
@@ -40,7 +41,7 @@ comment on function private.late_reference(uuid, integer, uuid, public.cancel_re
   'B36: the departure a driver''s late cancel is counted from.';
 
 create or replace function private.cancel_trip_core(p_trip_id uuid, p_driver uuid, p_reason_code public.cancel_reason,
-  p_reason_text text, p_ack_late boolean, p_now timestamptz) returns jsonb
+  p_reason_text text, p_ack_late boolean, p_now timestamptz, p_push_operation uuid default null) returns jsonb
 language plpgsql volatile set search_path = ''
 as $$
 declare
@@ -80,7 +81,6 @@ begin
 
   v_ref := private.late_reference(v_trip.id, (private.setting('cancel.driver_late_before') #>> '{}')::integer, null,
     p_reason_code);
-
   v_late := v_live > 0 and private.driver_cancel_is_late(v_ref,
       (private.setting('cancel.driver_late_before') #>> '{}')::integer, v_now)
     and not private.holiday_exempt(p_reason_code, v_ref, v_trip.campus_id);
@@ -103,7 +103,8 @@ begin
   loop
     perform private.end_booking(v_id, 'cancelled_by_driver', 'trip_cancelled', p_reason_text, v_late, v_now);
     if v_who is not null and not (v_who = any (v_told)) then
-      perform private.emit('trip.cancelled', v_who, v_ctx, 'trip.cancelled:' || v_trip.id::text || ':' || v_who::text);
+      perform private.emit('trip.cancelled', v_who, v_ctx, 'trip.cancelled:' || v_trip.id::text || ':' || v_who::text,
+        p_push_key => 'series:' || p_push_operation::text || ':' || v_who::text); -- null outside a bulk call
       v_told := v_told || v_who;
     end if;
   end loop;
@@ -113,7 +114,8 @@ begin
   loop
     perform private.cancel_request(v_id, 'trip_cancelled', v_now);
     if v_who is not null and not (v_who = any (v_told)) then
-      perform private.emit('trip.cancelled', v_who, v_ctx, 'trip.cancelled:' || v_trip.id::text || ':' || v_who::text);
+      perform private.emit('trip.cancelled', v_who, v_ctx, 'trip.cancelled:' || v_trip.id::text || ':' || v_who::text,
+        p_push_key => 'series:' || p_push_operation::text || ':' || v_who::text); -- null outside a bulk call
       v_told := v_told || v_who;
     end if;
   end loop;

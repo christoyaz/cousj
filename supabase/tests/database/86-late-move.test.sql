@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(19);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -205,5 +205,19 @@ select is(pg_temp.run(pg_temp.trip_terms(), $s$select pg_temp.soon(interval '14 
     select pg_temp.changed(interval '-3 hours', interval '0', 3, interval '1 minute');
     update public.bookings set created_at = now() - interval '1 day';$s$, 'reason'), 'window',
   'a move put back to the time the seat was taken for counts for nothing');
+-- B29's pause and end cancel through the same rule: T1 as a date of S1, 14 hours away and moved there from 3.
+create function pg_temp.series(p_call text, p_field text) returns text
+language sql as $$
+  select pg_temp.run(format($q$select public.%s('a2900000-0000-4000-8000-000000000001', p_cancel_materialised => true,
+      p_reason_code => 'car_problem')$q$, p_call), $s$select pg_temp.soon(interval '14 hours');
+    update public.trips set series_id = 'a2900000-0000-4000-8000-000000000001',
+      occurrence_date = (departure_at at time zone 'Asia/Beirut')::date
+    where id = 'a2800000-0000-4000-8000-000000000001';
+    update public.bookings set created_at = now() - interval '1 day';
+    select pg_temp.changed(interval '-11 hours', interval '0', 2, interval '1 minute');$s$, p_field)
+$$;
+select is(pg_temp.series('pause_trip_series', 'late'), 'late_fee_not_acknowledged',
+  'pausing a series counts the moved date as late');
+select is(pg_temp.series('end_trip_series', 'late'), 'late_fee_not_acknowledged', 'and so does ending it');
 select * from finish();
 rollback;
