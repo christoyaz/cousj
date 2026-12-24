@@ -63,7 +63,8 @@ vi.mock('k6/http', () => {
         k6.state.answers.shift() ?? {
           status: 200,
           timings: { duration: 5 },
-          json: () => [],
+          // The search-trips function answers an object with a list of trips, the RPCs a list.
+          json: () => (url.endsWith('/search-trips') ? { trips: [] } : []),
         }
       );
     };
@@ -462,16 +463,20 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
     }
     for (const call of k6.state.calls) {
       expect(call.method).toBe('post');
-      expect(call.url.startsWith(`${STAGING_API}/rest/v1/rpc/`)).toBe(true);
+      expect(
+        call.url.startsWith(`${STAGING_API}/rest/v1/rpc/`) ||
+          call.url === `${STAGING_API}/functions/v1/search-trips`,
+      ).toBe(true);
       expect(call.params['redirects']).toBe(0);
       expect(call.params['timeout']).toBe('5s');
       names.push(call.url.split('/').pop() ?? '');
       seen.add(String((call.params['headers'] as Record<string, string>)['authorization']));
     }
-    expect([...new Set(names)].sort()).toEqual(['get_trip', 'list_my_trips', 'search_trips']);
+    // The search goes through the search-trips function, as the app does since #784, never the direct RPC.
+    expect([...new Set(names)].sort()).toEqual(['get_trip', 'list_my_trips', 'search-trips']);
     expect(seen.size).toBe(20);
     // One virtual user is one member: 75 turns of 4 s, a search in every third, far under 60 in 10 minutes.
-    expect(names.filter((n) => n === 'search_trips')).toHaveLength(20 * 25);
+    expect(names.filter((n) => n === 'search-trips')).toHaveLength(20 * 25);
     const detail = k6.state.calls.filter((c) => c.url.endsWith('/get_trip'));
     expect(detail.length).toBe(20 * 25);
   });
@@ -512,10 +517,10 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
       expect(k6.state.sleeps, JSON.stringify(body.status)).toEqual([4]);
       expect(k6.state.checks.some((c) => !c.ok)).toBe(true);
     }
-    // And a list that is fine passes both checks.
+    // And an answer that is fine passes both checks.
     k6.state.sleeps.length = 0;
     k6.state.checks.length = 0;
-    k6.state.answers.push(answer([]));
+    k6.state.answers.push(answer({ trips: [] }));
     run(data);
     expect(k6.state.sleeps).toEqual([4]);
     expect(k6.state.checks.every((c) => c.ok)).toBe(true);
@@ -555,7 +560,7 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
     const data = { ids: { CFDSS: 'c1', CIS: 'c2', CLN: 'c3' } };
     for (const iteration of [0, 3, 6]) {
       k6.state.exec.vu.iterationInScenario = iteration;
-      k6.state.answers.push(answer([]));
+      k6.state.answers.push(answer({ trips: [] }));
       run(data);
     }
     expect(recorded('search_first_ms')).toEqual([7]);
@@ -596,10 +601,13 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
     const mod = await load('signed-in', env);
     const run = mod['default'] as (data: unknown) => void;
     const data = { ids: { CFDSS: 'c1' } };
-    // search answers an object, My trips answers a list with a null row, get_trip answers a list or a page that is html.
+    // search answers an object with a list of trips (a bare list or an object without it fails), My trips answers a list
+    // with a null row, get_trip answers a page object.
     const cases: [number, ReturnType<typeof answer>, boolean][] = [
       [0, answer({ a: 1 }), false],
-      [0, answer([]), true],
+      [0, answer([]), false],
+      [0, answer({ trips: 'x' }), false],
+      [0, answer({ trips: [], mode: 'estimates_only' }), true],
       [1, answer([null]), true],
     ];
     for (const [turn, body, ok] of cases) {

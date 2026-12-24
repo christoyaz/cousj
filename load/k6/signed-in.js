@@ -146,6 +146,18 @@ function rpc(name, body, token, kind) {
   });
 }
 
+// The staging run searches the way the app does since #784: the search-trips Edge Function, with the member's token
+// (it reads search_trips, then one refine, then ranks). Its answer is an object with a `trips` list.
+function fn(name, body, token, kind) {
+  return http.post(`${BASE_URL}/functions/v1/${name}`, JSON.stringify(body), {
+    headers: headers(token),
+    tags: { kind, rpc: name },
+    redirects: 0,
+    responseCallback: http.expectedStatuses(200, 429),
+    timeout: '5s',
+  });
+}
+
 // The staging run's trip detail follows the first trip of this member's own My trips answer that get_trip accepts (it is
 // the trip page of a member linked to the trip: a trip a search found, or a cancelled seat, answers not_found); k6
 // gives each VU its own copy.
@@ -170,6 +182,12 @@ function objectOf(response) {
 }
 
 /** The answer's rows when its body is a JSON list, else null (a 200 that is not the server's answer is a failed check). */
+// The search-trips function's answer: an object whose `trips` is a list (the rows, ranked).
+function tripsOf(response) {
+  const value = objectOf(response);
+  return value !== null && Array.isArray(value.trips) ? value.trips : null;
+}
+
 function listOf(response) {
   try {
     const value = response.json();
@@ -190,15 +208,14 @@ function stagingTurn(data) {
     if (step === 0) {
       const c =
         CASES[(exec.vu.idInTest + Math.floor(exec.vu.iterationInScenario / 3)) % CASES.length];
-      response = rpc(
-        name,
+      response = fn(
+        'search-trips',
         {
-          p_direction: 'to_campus',
-          p_campus_id: data.ids[c.code],
-          p_pin_lat: c.lat,
-          p_pin_lng: c.lng,
-          p_local_date: DAY,
-          p_local_time: c.time,
+          direction: 'to_campus',
+          campus_id: data.ids[c.code],
+          pin: { lat: c.lat, lng: c.lng },
+          local_date: DAY,
+          local_time: c.time,
         },
         member.token,
         'search',
@@ -221,7 +238,12 @@ function stagingTurn(data) {
       rateLimited.add(1);
       return;
     }
-    const rows = name !== 'get_trip' && response.status === 200 ? listOf(response) : null;
+    const rows =
+      name === 'search_trips' && response.status === 200
+        ? tripsOf(response)
+        : name === 'list_my_trips' && response.status === 200
+          ? listOf(response)
+          : null;
     const page = name === 'get_trip' && response.status === 200 ? objectOf(response) : null;
     if (response.status === 200) {
       if (name === 'search_trips') {
