@@ -646,6 +646,7 @@ create policy profile_private_select on public.profile_private for select to aut
 | `until` | timestamptz | yes | — | *(B43 part 5b)* the end of a suspension kept after an account deletion (the member waits up to ten days for a suspension to end; one that outlasts them leaves this code, so they cannot return as a fresh, active account); null for a ban. The hourly deletion job deletes the row once the date has passed |
 | `report_ids` | uuid[] | no | `'{}'` | *(B43 part 5c)* the open reports a code kept after an account deletion waits for: a report that closes leaves the list (trigger on `public.reports`), and a code of kind `kept` with no end date that waits for nothing else is deleted; a ban's code (kind `ban`) is never deleted by a report closing, and a ban lifted while a report is open becomes a `kept` code instead of going |
 | `kind` | text | no | `'ban'` | *(B43 part 5c)* `ban` (a ban's code, B40) or `kept` (a code kept after an account deletion for a suspension or open reports) |
+| `decided_report_id` | uuid | yes | — | *(B43 part 5d)* the report whose decision (`admin_sanction_departed`, ban) made a kept code a ban; null for every other code. `admin_lift_departed_ban` finds the ban by it (no FK: a report can be purged first) |
 
 - **RLS:** enabled, no policy. **Grants:** none. **Retention:** deleted when the ban is lifted; otherwise kept while the ban stands; a row with an `until` goes when the date has passed. **Inventory:** safety · **S** (a keyed hash, not an identifier) · system only · membership.
 
