@@ -728,7 +728,7 @@ Section 02 §6.8.1 stores a mark as `kind` (`late_cancel`, `no_show`, `late_arri
 |---|---|
 | `warn` | `moderation.warned` (push "Account notice", in-app text with the reason) *(as built Thu 17 Dec 2026, B40 part 3: the notice carries the staff's optional `user_message`, never the internal reason (06 R-3), and no category)* |
 | `suspend` | Until `ends_at`: `assert_active_member` fails with `suspended`. Future trips as a driver departing before `ends_at` → `cancelled_by_system` (passengers refunded, no marks); the driver's series → `paused` until `ends_at`; bookings as a passenger before `ends_at` → `cancelled_by_system`; standing bookings → `paused`; pending requests, invites and pins → `cancelled`; live sessions ended. A trip already `in_progress` may finish. Read, export, delete and withdraw stay possible |
-| `ban` | As `suspend` without an end; series and standing bookings → `ended`; the RPC emits an internal `account.revoke_sessions` event and an Edge Function signs the member out through the Auth admin API [I]; a `banned_subjects` row stores `hmac(tid ‖ oid)`, so the Before-User-Created hook refuses a new sign-up even after the account is deleted |
+| `ban` | As `suspend` without an end; series and standing bookings → `ended`; the RPC signs the member out in its own transaction (`private.end_user_sessions`, 08 §5.8; *as built Wed 23 Dec 2026, B40: a suspension too; no event or Edge Function*); a `banned_subjects` row stores `hmac(tid ‖ oid)`, so the Before-User-Created hook refuses a new sign-up even after the account is deleted |
 | `lift` | Ends a suspension early (appeal); paused series and standing bookings resume |
 | `remove_content` | The message (or photo) is hidden from both participants (`messages.hidden_at`) and kept only in the report evidence |
 
@@ -1239,6 +1239,7 @@ return private.idem_finish(v_uid, p_client_request_id,
 | `mark_notifications_read` | `p_ids uuid[]` (null = all) | own rows | `read_at = now()` |
 
 - **Notes as built (B35 part 2b, Tue 15 Dec 2026):** `mark_conversation_read` returns `{ read_at }`, moves the marker to the message's time and never back, and answers `not_found` for a thread the caller cannot read or a message of another thread; a suspended member may call it (a read). `list_conversations()` and `list_messages(p_conversation_id, p_before, p_after, p_limit)` are the reads of 05 M14 and M42; a removed message (`hidden_at`) comes with `removed: true` and no body.
+- *As built, noted Thu 24 Dec 2026 (B35):* `list_conversations`, `list_messages` and `mark_conversation_read` admit any onboarded member whose account is `active` or `suspended` without the other checks of `assert_active_member`, so a member whose account deletion is scheduled can still read their own threads and move their read marker; §3.18 refuses only what starts something.
 
 #### `submit_rating` (client RPC, X4)
 - **Inputs:** `p_booking_id`, `p_stars smallint` (1–5), `p_tags text[]` (≤ 4, from the ratee's list, §3.14), `p_client_request_id`.
