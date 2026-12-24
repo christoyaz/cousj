@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(149);
+select plan(152);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -445,6 +445,13 @@ select is(pg_temp.has(44, pg_temp.q('CST', 4, '17:00', p_direction => 'from_camp
 select is((select string_agg(r.x ->> 'time_delta_s', ',' order by r.x ->> 'trip_id') from jsonb_array_elements(
     pg_temp.s(pg_temp.q('CST', 3, '08:00'))) as r (x) where r.x ->> 'trip_id' in (pg_temp.tid(31), pg_temp.tid(33))),
   '1800,-1800', 'time_delta_s is the promise minus the arrive-by, signed');
+-- 04 §2.5: get_search_time_window names this same window, so the two cannot drift apart unseen.
+select pg_temp.set('match.time_window_min', '45');
+select is(pg_temp.has(32, pg_temp.q('CST', 3, '08:00')), true, 'at 45 minutes the promise 1,801 s after fits');
+select is(pg_temp.s('select to_jsonb(public.get_search_time_window())'), '45'::jsonb,
+  'and get_search_time_window answers that 45');
+select is(pg_temp.has(34, pg_temp.q('CST', 3, '08:00')), true, 'as does the one 1,801 s before');
+select pg_temp.set('match.time_window_min', '30');
 select is(pg_temp.has(35, pg_temp.q('CST', 3, '08:00')), false,
   'a trip from the campus has no promise, so an arrive-by never fits it (E3)');
 select is(pg_temp.has(45, pg_temp.q('CST', 4, '17:00', p_direction => 'from_campus')), false,

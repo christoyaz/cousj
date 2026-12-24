@@ -40,8 +40,9 @@ create function pg_temp.preview(p_code text, p_user text, p_action text) returns
     pg_temp.uid(p_user), p_action)) $$;
 create function pg_temp.apply(p_code text, p_user text, p_action text, p_reason text default 'Repeated rude messages.',
   p_message text default null, p_reports text default '{}', p_key text default null) returns jsonb language sql as $$
-  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L, %L, %L::uuid[], %L::uuid)',
-    pg_temp.uid(p_user), p_action, p_reason, p_message, p_reports, p_key)) $$;
+  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L, %L, %L::uuid[], %L::uuid, %L)',
+    pg_temp.uid(p_user), p_action, p_reason, p_message, p_reports, p_key,
+    case when p_action <> 'warn' then 'other' end)) $$;
 create function pg_temp.lift(p_code text, p_action text, p_reason text default 'The appeal was upheld.')
 returns jsonb language sql as $$
   select pg_temp.run_as(p_code, format('select public.admin_lift_sanction(%L::uuid, %L)', p_action, p_reason)) $$;

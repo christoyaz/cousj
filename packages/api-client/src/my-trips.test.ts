@@ -9,6 +9,7 @@ import {
   getCancelTerms,
   getLastTripChange,
   listMyTrips,
+  removePassenger,
   updateTrip,
   type MyTripsClient,
 } from '../index.ts';
@@ -176,6 +177,69 @@ describe('cancelBooking', () => {
       signal(),
     );
     expect(result.error?.code).toBe('unknown');
+  });
+});
+
+describe('removePassenger', () => {
+  const done = { booking_id: BOOKING, status: 'cancelled_by_driver', late: true };
+  const input = {
+    bookingId: BOOKING,
+    reasonCode: null,
+    reasonText: '',
+    ackLate: false,
+    clientRequestId: IDEMPOTENCY,
+  } as const;
+
+  it('sends the booking, the acknowledgement and the key, and the reason only when there is one', async () => {
+    const { client, sent } = rpcClient(ok(done));
+    await removePassenger(client, input, signal());
+    await removePassenger(
+      client,
+      { ...input, reasonCode: 'car_problem', reasonText: 'Flat tyre', ackLate: true },
+      signal(),
+    );
+    expect(sent[0]).toMatchObject({ name: 'remove_passenger' });
+    expect(sent[0]?.args).toEqual({
+      p_booking_id: BOOKING,
+      p_scope: 'occurrence',
+      p_ack_late: false,
+      p_client_request_id: IDEMPOTENCY,
+    });
+    expect(sent[1]?.args).toEqual({
+      p_booking_id: BOOKING,
+      p_scope: 'occurrence',
+      p_reason_code: 'car_problem',
+      p_reason_text: 'Flat tyre',
+      p_ack_late: true,
+      p_client_request_id: IDEMPOTENCY,
+    });
+  });
+
+  it('reads the answer and refuses one about another booking', async () => {
+    const good = await removePassenger(rpcClient(ok(done)).client, input, signal());
+    expect(good.data).toEqual({ bookingId: BOOKING, late: true });
+    const other = await removePassenger(
+      rpcClient(ok({ ...done, booking_id: OTHER })).client,
+      input,
+      signal(),
+    );
+    expect(other.error?.code).toBe('unknown');
+  });
+
+  it('passes the server error on', async () => {
+    const refused: Answer = () =>
+      Promise.resolve({
+        data: null,
+        error: {
+          code: 'PT409',
+          message: 'late_fee_not_acknowledged',
+          details: '{}',
+          hint: 'errors.late_fee_not_acknowledged',
+        },
+        status: 409,
+      });
+    const result = await removePassenger(rpcClient(refused).client, input, signal());
+    expect(result.error?.code).toBe('late_fee_not_acknowledged');
   });
 });
 
