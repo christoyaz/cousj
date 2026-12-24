@@ -6,6 +6,8 @@ Found by the stale-screens read of 24 Dec (audits/stale-screens-24dec.md, faults
 - M29 (the request page) reads again on each notification and on the return to the front, never on mount, as 05 §7.2
   already says for `['request', id]`: a request its passenger took back no longer keeps Accept. A re-read that gets no
   answer keeps the request shown (the next signal reads again); the Try again button still shows the error.
+  A read does not start while my own Accept or Decline is on its way, and a later read that finds the request answered
+  as I tried to answer it is my answer arriving (the trip opens), not "no longer open".
 - M42 (the thread): a read of newer messages that got no answer is made again after 10 s (one timer, none while reads
   answer), so the message that asked for it is not left unseen until the next one arrives. The first join of the topic
   reads once, as each rejoin does, since a message stored between the first read and the first join is never announced.
