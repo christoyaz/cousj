@@ -31,9 +31,10 @@ jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useLocalSearchParams: () => mockParams,
   useRouter: () => mockRouter,
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocus.on,
 }));
 
+const mockFocus = { on: true };
 const mockHook = {
   retry: jest.fn(),
   send: jest.fn(),
@@ -154,6 +155,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   mockParams.conversationId = ID;
   mockRouter.canGoBack.mockReturnValue(true);
+  mockFocus.on = true;
   mockReportHook.submit.mockResolvedValue('sent');
 });
 
@@ -430,6 +432,45 @@ describe('ConversationRoute: the ⋯ menu and the report (B39 part 3b, S0-127, D
     await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
     await act(() => jest.advanceTimersByTimeAsync(60_000));
     expect(mockRouter.dismissTo.mock.calls).toEqual(times === 1 ? [['/chats']] : []);
+    jest.useRealTimers();
+  });
+
+  async function sendReport(block: boolean) {
+    await openReport();
+    await fireEvent.press(screen.getByRole('button', { name: 'Other' }));
+    if (block) {
+      await fireEvent.press(screen.getByRole('checkbox', { name: 'Also block Karim Haddad' }));
+    }
+    await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
+  }
+
+  // The header stays tappable under the confirmation: its end must not pull the member off that page.
+  it('after a block, waits with leaving while another page is on top', async () => {
+    jest.useFakeTimers();
+    reads();
+    mockReportHook.submit.mockResolvedValue('sent_blocked');
+    const view = await renderWithI18n(<ConversationRoute />);
+    await sendReport(true);
+    mockFocus.on = false;
+    await view.rerender(<ConversationRoute />);
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    mockFocus.on = true;
+    await view.rerender(<ConversationRoute />);
+    expect(mockRouter.dismissTo.mock.calls).toEqual([['/chats']]);
+    jest.useRealTimers();
+  });
+
+  it('after a block, a second report under the confirmation does not cancel the exit', async () => {
+    jest.useFakeTimers();
+    reads();
+    mockReportHook.submit.mockResolvedValue('sent_blocked');
+    await renderWithI18n(<ConversationRoute />);
+    await sendReport(true);
+    mockReportHook.submit.mockResolvedValue('sent');
+    await sendReport(false);
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    expect(mockRouter.dismissTo.mock.calls).toEqual([['/chats']]);
     jest.useRealTimers();
   });
 
