@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(37);
+select plan(38);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -183,6 +183,9 @@ select pg_temp.callk('U-PIN', $$select public.create_ride_request(p_trip_id => '
 select is((select r.scope::text || ' ' || r.status::text from public.ride_requests as r
   where r.passenger_id = pg_temp.uid('U-PIN') and r.trip_id = 'a2800000-0000-4000-8000-000000000001'), 'weekly pending',
   'the request row keeps scope weekly');
+select is((select private.export_data(pg_temp.uid('U-PIN')) -> 'requests' -> 0 -> 'weekly_weekday')::int,
+  extract(isodow from (select t.departure_at at time zone 'Asia/Beirut' from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'))::int,
+  'the member''s export names the weekday a weekly request asked for');
 rollback to savepoint keep_weekly;
 
 -- 2. accept_ride_request, a weekly request (SB-1): RQ1 (U-REQ on T1) made weekly, accepted with Q1.
