@@ -6,7 +6,7 @@
 import type { Session, SupabaseClient, SupportedStorage } from '@cousj/api-client';
 import { parseAuthCallback } from '@cousj/schemas';
 import type { AppEnv } from '../../lib/env';
-import { EXCHANGE_TIMEOUT_MS } from '../../lib/exchange-limit';
+import { EXCHANGE_TIMEOUT_MS, giveUpWith } from '../../lib/exchange-limit';
 import type { AppError } from '../../lib/errors';
 
 /** The scopes the app asks for: no offline_access, no Microsoft Graph permission (08 §5.2). */
@@ -167,6 +167,7 @@ async function exchangeOnce(auth: Auth, code: string, page: AbortSignal): Promis
     // A session already made for this attempt: a second exchange of the used code would only fail.
     if ((await auth.getSession()).data.session !== null) return { kind: 'signedIn' };
     if (page.aborted) return failed('timeout');
+    giveUpWith(page);
     await exchangeCode(auth, code);
     return { kind: 'signedIn' };
   } catch (error) {

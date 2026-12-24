@@ -3,6 +3,14 @@
 // or because a newer one starts, is aborted, so its answer never reaches auth-js.
 export const EXCHANGE_TIMEOUT_MS = 15_000;
 
+// The sign-in page's own 15 s starts before the request does: when it ends, the request ends with it.
+let page: AbortSignal | undefined;
+
+/** The next exchange is given up as soon as `signal` aborts. */
+export function giveUpWith(signal: AbortSignal): void {
+  page = signal;
+}
+
 function isExchange(input: Parameters<typeof fetch>[0]): boolean {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   const { pathname, searchParams } = new URL(url);
@@ -16,6 +24,8 @@ export function limitExchange(base: typeof fetch): typeof fetch {
     current?.abort();
     const attempt = new AbortController();
     current = attempt;
+    if (page?.aborted === true) attempt.abort();
+    else page?.addEventListener('abort', () => attempt.abort());
     const timer = setTimeout(() => attempt.abort(), EXCHANGE_TIMEOUT_MS);
     try {
       const response = await base(input, { ...init, signal: attempt.signal });
