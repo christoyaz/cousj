@@ -431,3 +431,71 @@ describe('a first read that fails', () => {
     expect(screen.queryByRole('button', { name: t('console.table.retry') })).toBeNull();
   });
 });
+
+// A colleague acted first (the server answers forbidden), or the answer to a recorded step was lost.
+const LOST: Answer = {
+  data: null,
+  error: { code: '', message: 'TypeError: Failed to fetch', details: null, hint: null },
+  status: 0,
+};
+const cancel = () =>
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: t('console.reason.cancel') }),
+  );
+const badge = (status: string) => screen.queryAllByText(t(`console.reports.status.${status}`));
+
+describe('a report a colleague escalated while the moderator was writing', () => {
+  async function refusedStep(rpc: string, choose: () => Promise<void>) {
+    let status = 'in_review';
+    const { named } = start(
+      {
+        ...base,
+        admin_get_report: () => ok(report(status)),
+        [rpc]: () => {
+          status = 'escalated';
+          return refused('forbidden', 403);
+        },
+      },
+      `/reports/${RID}`,
+    );
+    await choose();
+    await waitFor(() => expect(named(rpc)).toHaveLength(1));
+    await settle();
+    if (screen.queryByRole('dialog') !== null) cancel();
+    await settle();
+    expect(badge('escalated').length).toBeGreaterThan(0);
+  }
+  it('is read again after a refused Dismiss', () =>
+    refusedStep('admin_dismiss_report', async () => {
+      fireEvent.click(await screen.findByRole('radio', { name: 'Dismiss' }));
+      await decide('Dismiss', 'Dismiss');
+    }));
+  it('is read again once a refused warning is closed', () =>
+    refusedStep('admin_apply_sanction', () =>
+      decide(t('console.sanctions.button.warn'), t('console.sanctions.confirm.warn')),
+    ));
+});
+
+describe('a dismissal that was recorded but not answered', () => {
+  it('shows after Cancel', async () => {
+    let status = 'in_review';
+    start(
+      {
+        ...base,
+        admin_get_report: () => ok(report(status)),
+        admin_dismiss_report: () => {
+          status = 'dismissed';
+          return LOST;
+        },
+      },
+      `/reports/${RID}`,
+    );
+    fireEvent.click(await screen.findByRole('radio', { name: 'Dismiss' }));
+    await decide('Dismiss', 'Dismiss');
+    await settle();
+    expect(badge('dismissed')).toHaveLength(0); // not read under the open dialog
+    cancel();
+    await settle();
+    expect(badge('dismissed').length).toBeGreaterThan(0);
+  });
+});
