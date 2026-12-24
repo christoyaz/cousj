@@ -469,7 +469,7 @@ entries:
     tag: P1
   - table: public.profiles
     column: faculty_code
-    purpose: the optional faculty, set by the member (S0-20)
+    purpose: the faculty, required at first run and set by the member (S0-124b)
     sensitivity: M
     source: member
     visible_to: [self, person_card]
@@ -524,7 +524,7 @@ entries:
     tag: P1
   - table: public.profiles
     column: home_campus_id
-    purpose: "the member's own campus, optional, picked in Edit profile (02 §6.1.1, S0-124)"
+    purpose: "the member's own campus, required at first run (02 §6.1.1, S0-124b)"
     sensitivity: P
     source: member
     visible_to: [self (get_my_profile only)]
@@ -937,7 +937,7 @@ entries:
     visible_to: [self, admins (through an audited RPC)]
     legal_basis: legal
     retention: account lifetime + 12 months (a withdraw row for each purpose still granted is written at deletion)
-    retention_job: 'the weekly retention job deletes the rows of deleted members 12 months later (02 §6.1.7, Core)'
+    retention_job: 'private.job_retention_consents, a step of the nightly privacy-retention job: 12 months after the account.deleted audit row (02 §6.1.7)'
     on_account_deletion: kept (12 months, then the retention job)
     tag: P1
   - table: public.consents
@@ -948,7 +948,7 @@ entries:
     visible_to: [self, admins (through an audited RPC)]
     legal_basis: legal
     retention: account lifetime + 12 months (a withdraw row for each purpose still granted is written at deletion)
-    retention_job: 'the weekly retention job deletes the rows of deleted members 12 months later (02 §6.1.7, Core)'
+    retention_job: 'private.job_retention_consents, a step of the nightly privacy-retention job: 12 months after the account.deleted audit row (02 §6.1.7)'
     on_account_deletion: kept (12 months, then the retention job)
     tag: P1
   - table: public.consents
@@ -959,7 +959,7 @@ entries:
     visible_to: [self, admins (through an audited RPC)]
     legal_basis: legal
     retention: account lifetime + 12 months (a withdraw row for each purpose still granted is written at deletion)
-    retention_job: 'the weekly retention job deletes the rows of deleted members 12 months later (02 §6.1.7, Core)'
+    retention_job: 'private.job_retention_consents, a step of the nightly privacy-retention job: 12 months after the account.deleted audit row (02 §6.1.7)'
     on_account_deletion: kept (12 months, then the retention job)
     tag: P1
   - table: public.consents
@@ -970,7 +970,7 @@ entries:
     visible_to: [self, admins (through an audited RPC)]
     legal_basis: legal
     retention: account lifetime + 12 months (a withdraw row for each purpose still granted is written at deletion)
-    retention_job: 'the weekly retention job deletes the rows of deleted members 12 months later (02 §6.1.7, Core)'
+    retention_job: 'private.job_retention_consents, a step of the nightly privacy-retention job: 12 months after the account.deleted audit row (02 §6.1.7)'
     on_account_deletion: kept (12 months, then the retention job)
     tag: P1
   - table: public.consents
@@ -981,7 +981,7 @@ entries:
     visible_to: [self, admins (through an audited RPC)]
     legal_basis: legal
     retention: account lifetime + 12 months (a withdraw row for each purpose still granted is written at deletion)
-    retention_job: 'the weekly retention job deletes the rows of deleted members 12 months later (02 §6.1.7, Core)'
+    retention_job: 'private.job_retention_consents, a step of the nightly privacy-retention job: 12 months after the account.deleted audit row (02 §6.1.7)'
     on_account_deletion: kept (12 months, then the retention job)
     tag: P1
   - table: public.consents
@@ -992,7 +992,7 @@ entries:
     visible_to: [self, admins (through an audited RPC)]
     legal_basis: legal
     retention: account lifetime + 12 months (a withdraw row for each purpose still granted is written at deletion)
-    retention_job: 'the weekly retention job deletes the rows of deleted members 12 months later (02 §6.1.7, Core)'
+    retention_job: 'private.job_retention_consents, a step of the nightly privacy-retention job: 12 months after the account.deleted audit row (02 §6.1.7)'
     on_account_deletion: kept (12 months, then the retention job)
     tag: P1
   - table: public.consents
@@ -1003,7 +1003,7 @@ entries:
     visible_to: [self, admins (through an audited RPC)]
     legal_basis: legal
     retention: account lifetime + 12 months (a withdraw row for each purpose still granted is written at deletion)
-    retention_job: 'the weekly retention job deletes the rows of deleted members 12 months later (02 §6.1.7, Core)'
+    retention_job: 'private.job_retention_consents, a step of the nightly privacy-retention job: 12 months after the account.deleted audit row (02 §6.1.7)'
     on_account_deletion: kept (12 months, then the retention job)
     tag: P1
   - table: public.legal_documents
