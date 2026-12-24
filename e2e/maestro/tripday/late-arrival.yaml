@@ -3,12 +3,14 @@
 # ago and its promise passed 9 minutes ago (a mark needs more than 5): `pnpm demo:reset --target local --ago 53`, wait a
 # minute (the trip-tick moves the trip to in progress; Home does not offer it before), then this flow. The wrap-up then reads about 10 minutes late. The contest opens for 3 minutes in the demo seed; this flow
 # does not send it (arr-02 covers the contest sheet).
-# Not tagged core: it needs its own reset. Android only (the permission dialogs of Start trip).
+# A RACE as it stands: the demo's auto-close (planned arrival + 5 min) is already due, so Arrived has to be tapped
+# before the next five-minute tick. Not tagged core: it needs its own reset. Android only (the permission dialogs of Start trip).
 # NOT RUN: never run on a device or an emulator. The server side was checked on the local stack on 24 Dec 2026: the
 # trip is in progress, Home offers it, Arrived records `late` with a mark.
 appId: app.cousj.dev
 tags:
-  - tripday
+  # Not in a suite of maestro-run: see the header. Run it by hand.
+  - manual
   - scene:DS-10
 ---
 - runFlow: ../common/start-dev-client.yaml

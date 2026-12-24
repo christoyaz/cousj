@@ -120,6 +120,17 @@ describe('what a flow is given', () => {
     expect(flowEnv('publish/one-day-to-campus.yaml', now)).toEqual({});
   });
 
+  it('lets the two-persona contest flow clear the browser between them', () => {
+    expect(flowEnv('arrival/contest-no-show.yaml', now)).toEqual({ CLEAR_CHROME: 'yes' });
+  });
+
+  it.each([
+    ['2026-08-30T09:00:00Z', 'Tue,? 1 Sept'],
+    ['2026-12-27T09:00:00Z', 'Tue,? 29 Dec'],
+  ])('writes a later day as the app does (%s)', (at, day) => {
+    expect(flowEnv('find/search-request.yaml', new Date(at))).toEqual(searcher(day));
+  });
+
   // Run 51509266795 searched two days on, a day of the closure with no trip of Karim's to CST: an empty list.
   it.each([
     '2026-12-24T05:00:00Z', // the run's Thursday

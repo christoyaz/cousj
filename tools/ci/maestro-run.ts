@@ -30,6 +30,8 @@ export const CLEAR_BROWSER = ['shell', 'pm', 'clear', 'com.android.chrome'];
 /** The flows that need another persona than the driver, or a value only the run knows (their headers). */
 export function flowEnv(file: string, now: Date): Record<string, string> {
   if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
+  // Its second persona signs in on the same browser (its header).
+  if (file === 'arrival/contest-no-show.yaml') return { CLEAR_CHROME: 'yes' };
   if (file !== 'find/search-request.yaml') return {};
   // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
   // today in Beirut that is not a Monday (02 §14.2). Maya holds a seat on it, so Rana searches: no seat, and a recent
