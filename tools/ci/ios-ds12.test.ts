@@ -1,11 +1,12 @@
 // The rest of the iPhone evidence set (DS-12; design 05 §19.2 "A + i"), in runs that each stay under the lane's cap.
 // The flows run one at a time, so that each can have its persona.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { workflowFor } from './codemagic-trigger.ts';
-import { RUNS, parseArgs, runLane, type Deps } from './ios-sim-run.ts';
+import { parse } from 'yaml';
+import { RUNS, parseArgs, planDevices, runLane, textEnv, type Deps } from './ios-sim-run.ts';
 
 const read = (path: string): string => readFileSync(join(repoRoot, 'e2e/maestro', path), 'utf8');
 const steps = Object.values(RUNS).flatMap((passes) => passes.flatMap((pass) => pass.steps));
@@ -51,8 +52,28 @@ describe('the DS-12 runs', () => {
     ]);
   });
 
+  // `ios-ds12` is a tag on flows, not a run: built as the About run it could never sign in.
+  it.each(['ios-ds12', 'ios-ds12-typo'])('%s is no run, so it starts nothing', (suite) => {
+    expect(() => workflowFor(suite)).toThrow(/ios-ds12-actions, ios-ds12-sizes/);
+  });
+
   it.each(['ios-ds12-actions', 'ios-ds12-sizes'])('%s starts the signed-in workflow', (suite) => {
     expect(workflowFor(suite)).toBe('ios-sim-signed-in');
+  });
+
+  it('tells the flows the text is large on the small device that stands in at the largest size', () => {
+    const [small] = planDevices(['small'], {
+      identifier: 'r',
+      version: '26.5',
+      platform: 'iOS',
+      isAvailable: true,
+      supportedDeviceTypes: [{ name: 'iPhone 16e', identifier: 't16e' }],
+    });
+    expect(textEnv(small?.contentSize, { PERSONA_USERNAME: 'a' })).toEqual({
+      PERSONA_USERNAME: 'a',
+      LARGE_TEXT: 'yes',
+    });
+    expect(textEnv(undefined, undefined)).toBeUndefined();
   });
 
   it('runs one flow per call on the pass’s simulator, with its values, and fails when one fails', async () => {
@@ -162,8 +183,35 @@ describe('the iPhone flows', () => {
   it('collect the screenshots only from the debug folders, whose logs may hold the password', () => {
     const yaml = readFileSync(join(repoRoot, 'codemagic.yaml'), 'utf8');
     expect(yaml).toContain('- out/ios/debug/**/*.png');
+    // The whole list: a wider pattern added later would take Maestro's logs with it.
+    const signedIn = (parse(yaml) as { workflows: Record<string, { artifacts?: string[] }> })
+      .workflows['ios-sim-signed-in'];
+    expect(signedIn?.artifacts).toEqual([
+      'out/ios/*.mp4',
+      'out/ios/*.png',
+      'out/ios/*.json',
+      'out/junit-*.xml',
+      'out/ios/debug/**/*.png',
+      'apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app',
+    ]);
     expect(yaml).not.toMatch(/- out\/ios\/debug\/\*\*\/\*(?!\.png)/);
     expect(yaml).not.toContain("- '*.png'");
+  });
+
+  // My trips shows a trip's status as "Open": on Android the unguarded tap would open that trip.
+  it('tap "Open" on iOS only, in every flow', () => {
+    const root = join(repoRoot, 'e2e/maestro');
+    const loose = readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.yaml'))
+      .flatMap((file) => {
+        const text = read(file);
+        const taps = text.match(/tapOn: 'Open'$/gm)?.length ?? 0;
+        const guarded =
+          text.match(/platform: iOS\n\s+visible: 'Open'\n\s+commands:\n\s+- tapOn: 'Open'$/gm)
+            ?.length ?? 0;
+        return taps === guarded ? [] : [file];
+      });
+    expect(loose).toEqual([]);
   });
 
   it('answer "Open in" after the passenger’s link', () => {

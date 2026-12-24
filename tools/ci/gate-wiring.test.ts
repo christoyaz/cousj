@@ -2528,6 +2528,8 @@ describe('codemagic.yaml, the workflow ios-sim-lane (design 09 §5.5; ADR 0003)'
       expect(each.instance_type).toBe('mac_mini_m2');
       expect(each.max_build_duration).toBeLessThanOrEqual(60);
       expect(each.triggering?.events).toEqual([]);
+      expect(String(each.environment?.xcode)).toBe('26.6');
+      expect(String(each.environment?.node)).toBe('24');
     }
     expect(workflow()?.environment?.vars).toMatchObject({ APP_ENV: 'e2e', SUITE: 'ios-evidence' });
     // The signed-in run is the staging app: staging allows its sign-in callback.
