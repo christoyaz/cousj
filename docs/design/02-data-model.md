@@ -643,8 +643,9 @@ create policy profile_private_select on public.profile_private for select to aut
 | `subject_hash` | bytea | no | — | PK; `HMAC-SHA256(ban_hash_key, tid ‖ ':' ‖ oid)`, key in Supabase Vault |
 | `action_id` | uuid | no | — | the `moderation_actions` row of the ban (no FK) |
 | `banned_at` | timestamptz | no | now() | |
+| `until` | timestamptz | yes | — | *(B43 part 5b)* the end of a suspension kept after an account deletion (the member waits up to ten days for a suspension to end; one that outlasts them leaves this code, so they cannot return as a fresh, active account); null for a ban. The hourly deletion job deletes the row once the date has passed |
 
-- **RLS:** enabled, no policy. **Grants:** none. **Retention:** deleted when the ban is lifted; otherwise kept while the ban stands. **Inventory:** safety · **S** (a keyed hash, not an identifier) · system only · membership.
+- **RLS:** enabled, no policy. **Grants:** none. **Retention:** deleted when the ban is lifted; otherwise kept while the ban stands; a row with an `until` goes when the date has passed. **Inventory:** safety · **S** (a keyed hash, not an identifier) · system only · membership.
 
 ### 6.2 Places and calendar
 

@@ -5825,6 +5825,17 @@ entries:
     retention_job: 'admin_lift_sanction deletes it at once (B40 part 2)'
     on_account_deletion: 'kept for the duration of the ban: it is the point of the table (a keyed hash, not an identifier; disclosed in the privacy notice)'
     tag: Core
+  - table: private.banned_subjects
+    column: until
+    purpose: 'when a suspension kept after an account deletion ends; null for a ban (the one-way code of a suspended member who deleted the account stays until then, so they cannot return as a fresh account)'
+    sensitivity: S
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'a row with a date is deleted by the hourly deletion job once the date has passed (B43 part 6); a ban row has none (02 §6.1.11; 08 §13.3)'
+    retention_job: 'private.job_complete_deletions (B43 part 6)'
+    on_account_deletion: 'kept until the suspension ends, at most the length of the suspension (a keyed hash, not an identifier; disclosed in the privacy notice)'
+    tag: Core
   - table: public.live_sessions
     column: id
     purpose: "the session's key and the suffix of its live: topic (unguessable)"

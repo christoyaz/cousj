@@ -32,6 +32,12 @@ alter table public.trips drop constraint trips_driver_chk;
 alter table public.trips add constraint trips_driver_chk
   check (driver_id is not null or status in ('arrived', 'completed', 'cancelled', 'lapsed'));
 
+-- A suspension that outlasts the tenth day: the deletion completes anyway, and a one-way code of the identity (the ban's keyed hash,
+-- private.banned_subjects) stays until the suspension ends, so the member cannot come back as a fresh, active account meanwhile
+-- (the student, 24 Dec 2026). `until` is that end; a ban has none. The hourly deletion job removes a row past its `until`.
+alter table private.banned_subjects add column until timestamptz;
+comment on column private.banned_subjects.until is 'when a suspension kept after an account deletion ends (null: a ban, kept while it stands)';
+
 -- A mark still open to contest (pending) that involves the member as the claimant of a seat or as the driver of a trip (an arrived
 -- one, or a cancelled one whose seat was marked before it was interrupted; any kind of mark, for at most the contest window):
 -- the driver's contest and the passenger's counter-claim both need the other side's id, so such a member waits for the mark to be
@@ -48,6 +54,24 @@ revoke all on function private.deletion_marks_open(uuid) from public, anon, auth
 comment on function private.deletion_marks_open(uuid) is
   'B43, 03 §3.18: true while a mark still open to contest involves the member as the seat''s passenger (no-show either way) or the trip''s driver (any trip: an interrupted one keeps its marks too).';
 
+-- What holds a requested deletion back until the tenth day, and not beyond it (the student, 24 Dec 2026): a running suspension (the
+-- suspension may end first; if it outlasts the day, a code of the identity is kept, see svc.delete_account) and a report still open
+-- against the member (it stays for staff, with no target id). Returns the reason, or null.
+create function private.deletion_held(p_uid uuid, p_now timestamptz) returns text
+language sql stable security definer set search_path = ''
+as $$
+  select case
+    when pp.deletion_requested_at is null or p_now >= private.deletion_due_at(pp.deletion_requested_at) then null
+    when pp.account_status = 'suspended' and pp.suspended_until > p_now then 'suspended'
+    when exists (select 1 from public.reports as r
+        where r.target_user_id = p_uid and r.status in ('open', 'in_review', 'escalated')) then 'open_report'
+  end
+  from public.profile_private as pp where pp.user_id = p_uid
+$$;
+revoke all on function private.deletion_held(uuid, timestamptz) from public, anon, authenticated, service_role;
+comment on function private.deletion_held(uuid, timestamptz) is
+  'B43, 03 §3.18: why a requested deletion waits before the tenth day (a running suspension, or a report still open against the member), else null.';
+
 create function private.deletion_ready(p_uid uuid, p_now timestamptz) returns boolean
 language sql stable security definer set search_path = ''
 as $$
@@ -58,6 +82,7 @@ as $$
       and not exists (select 1 from private.running_trips(p_uid))
       and not exists (select 1 from public.bookings as b where b.passenger_id = p_uid and b.status = 'disputed')
       and not private.deletion_marks_open(p_uid)
+      and private.deletion_held(p_uid, p_now) is null
       and (p_now >= private.deletion_due_at(pp.deletion_requested_at)
            or jsonb_array_length(private.deletion_blockers(p_uid)) = 0))
 $$;
@@ -73,6 +98,7 @@ declare
   v_effects jsonb;
   v_id uuid;
   v_seats integer := 0;
+  v_held text;
 begin
   if p_user_id is null or p_now is null then
     raise exception using errcode = 'PT400', message = 'invalid_input',
@@ -129,6 +155,11 @@ begin
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('reason', 'blockers')::text, hint = 'errors.invalid_state';
   end if;
+  v_held := private.deletion_held(p_user_id, p_now);
+  if v_held is not null then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', v_held)::text, hint = 'errors.invalid_state';
+  end if;
   -- A seat under a contest keeps its passenger (the seat must be 'disputed' for staff to decide it, and a disputed seat needs its
   -- passenger, 02 §6.4.5): the member waits for the decision, whatever the day.
   if exists (select 1 from public.bookings as b where b.passenger_id = p_user_id and b.status = 'disputed') then
@@ -158,6 +189,10 @@ begin
 
   v_effects := jsonb_set(v_effects, '{seats_cancelled}', to_jsonb((v_effects ->> 'seats_cancelled')::integer + v_seats));
 
+  -- The reminders written to passengers carry the driver's full name in their text: it goes with the driver.
+  update public.notifications as n set ctx = n.ctx - 'driver_name'
+  where n.ctx ? 'driver_name' and n.ctx ->> 'trip_id' in (select t.id::text from public.trips as t where t.driver_id = p_user_id);
+
   delete from private.idempotency_keys as k where k.user_id = p_user_id;
   delete from private.rate_limit_counters as c where c.subject = p_user_id::text;
   delete from private.route_quotes as q where q.requested_by = p_user_id;
@@ -166,6 +201,16 @@ begin
   from (select distinct on (c.purpose) c.user_id, c.purpose, c.action, c.text_version
         from public.consents as c where c.user_id = p_user_id order by c.purpose, c.created_at desc, c.id desc) as l
   where l.action = 'grant';
+
+  -- A suspension still running on the day: the identity's keyed code stays until it ends (a missing ban_hash_key stops the
+  -- deletion, as it stops a ban: the member waits and the job reports it).
+  insert into private.banned_subjects (subject_hash, action_id, until)
+  select private.subject_hash(l.tid, l.oid),
+    coalesce((select m.id from public.moderation_actions as m where m.target_user_id = p_user_id and m.action = 'suspend'
+      order by m.created_at desc limit 1), gen_random_uuid()), pp.suspended_until
+  from public.profile_private as pp join private.identity_links as l on l.user_id = pp.user_id
+  where pp.user_id = p_user_id and pp.account_status = 'suspended' and pp.suspended_until > p_now
+  on conflict (subject_hash) do nothing;
 
   perform private.audit(null, 'account.deleted', 'user', p_user_id::text, v_effects);
   delete from public.profiles as p where p.id = p_user_id;

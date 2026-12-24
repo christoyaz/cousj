@@ -72,6 +72,8 @@ $$;
 create temp table facts as
 select pg_temp.uid('U-DRV') as drv, pg_temp.uid('U-INV') as inv, pg_temp.uid('U-ACC') as acc;
 grant select on facts to public;
+-- The report about U-DRV is closed (a report still open holds the member back, tested in 84).
+select pg_temp.flip($q$ update public.reports set status = 'actioned', closed_at = now() where id = 'a3900000-0000-4000-8000-000000000001' $q$);
 
 -- ================================================================================================================
 -- 1. Who may call it, and what it refuses
@@ -133,6 +135,11 @@ select is(pg_temp.refusal(format('select svc.delete_account(%L, now())', (select
 -- ================================================================================================================
 -- 4. A driver with an open dispute, on the tenth day
 -- ================================================================================================================
+-- A reminder the job wrote to a passenger
+-- carries the driver's full name in its text, and goes with them.
+insert into public.notifications (user_id, type, ctx, dedupe_key)
+select (select acc from facts), 'reminder.t60', jsonb_build_object('trip_id', 'a2800000-0000-4000-8000-000000000001', 'role', 'passenger',
+  'booking_id', 'a3300000-0000-4000-8000-000000000001', 'driver_name', 'Karim Haddad'), 'b43-del-reminder';
 -- A trip back ahead of them (as if one slipped past the request): completing ends it too, since a trip with no driver must be over.
 select pg_temp.flip($q$ update public.trips set status = 'scheduled', cancelled_at = null, cancelled_by = null, cancel_reason_code = null,
   late_cancel = false where id = 'a2800000-0000-4000-8000-000000000001' $q$);
