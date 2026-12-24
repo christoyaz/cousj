@@ -94,6 +94,8 @@ const HORIZON_MIN_LEAD = tk('errors.horizon_exceeded.min_lead');
 const HORIZON_PAST = tk('errors.horizon_exceeded.past');
 const PROMISE_DRIVE = tk('errors.promise_impossible.drive');
 const COMMUNITY_RULES = tk('errors.invalid_input.community_rules');
+// B37: accept_ride_request on a weekly request whose series no longer serves that weekday.
+const WEEKLY_ENDED = tk('errors.invalid_state.weekly_gone');
 const PENDING_REQUESTS = tk('errors.rate_limited.pending_requests');
 const CHAT_READ_ONLY = tk('errors.invalid_state.read_only');
 const DRIVER_NOT_STARTED = tk('errors.invalid_state.driver_not_started');
@@ -105,6 +107,7 @@ export type ErrorKey =
   | typeof HORIZON_PAST
   | typeof PROMISE_DRIVE
   | typeof COMMUNITY_RULES
+  | typeof WEEKLY_ENDED
   | typeof PENDING_REQUESTS
   | typeof CHAT_READ_ONLY
   | typeof DRIVER_NOT_STARTED
@@ -135,6 +138,7 @@ export const ERROR_PARAMS: Record<ErrorKey, readonly string[]> = {
   [KEYS.edge_blocked]: ['supportId'],
   [EDGE_BLOCKED_NO_ID]: NONE,
   [COMMUNITY_RULES]: NONE,
+  [WEEKLY_ENDED]: NONE,
   [PENDING_REQUESTS]: NONE,
   [CHAT_READ_ONLY]: NONE,
   [DRIVER_NOT_STARTED]: NONE,
@@ -196,6 +200,9 @@ export function errorText(error: AppError, ref: string): ErrorText {
   }
   if (error.code === 'invalid_input' && params['rule'] === 'community_rules') {
     return { key: COMMUNITY_RULES, params: {} };
+  }
+  if (error.code === 'invalid_state' && params['field'] === 'series') {
+    return { key: WEEKLY_ENDED, params: {} };
   }
   if (error.code === 'rate_limited' && params['limit'] === 'request.max_pending_per_passenger') {
     return { key: PENDING_REQUESTS, params: {} };

@@ -23,6 +23,8 @@ SDK.
    `xcodebuild … -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO`, both with `GIT_COMMIT` set to the commit
    Codemagic built: expo-constants reads `app.config.ts` again during `xcodebuild`, and that run sets the
    commit the About screen shows. It never starts on a push (`triggering.events: []`).
+   _Added Thu 24 Dec 2026 (B06): the signed-in workflow `ios-sim-signed-in` builds the staging app and signs it ad hoc
+   (`CODE_SIGN_IDENTITY=-`, no Apple account), so the sign-in can use the Keychain; no run has proven it._
 2. **Xcode 26.6**, the newest Codemagic offers and its default, selected in `codemagic.yaml` and asserted as
    the first script (`node tools/ci/ios-sim-run.ts --check-xcode 26.6`), so a changed image fails in seconds,
    not after a 30-minute build. 26.6 patch releases pass; any other version fails.

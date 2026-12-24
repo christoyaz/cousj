@@ -994,6 +994,7 @@ create policy passenger_requests_select on public.passenger_requests for select 
 | `closed_reason` | text | yes | null | e.g. `sibling_accepted`, `pin_matched`, `stale_invite`, `trip_cancelled`, `blocked`, `party_inactive` |
 | `expires_at` | timestamptz | no | — | `least(trips.departure_at − 15 min, created_at + 12 h)` (APP-CONCEPT; 03 DL-11); recomputed on a trip edit |
 | `invite_quote_id`, `latest_quote_id` | uuid | yes | null | no FK (quotes are purged daily) |
+| `weekly_weekday` | smallint | yes | null | *(as built Thu 24 Dec 2026, B37 part 2, round 2)* ISO weekday 1..7 of the occurrence's Beirut date when a `weekly` request was made; set only with `scope = 'weekly'` (CHECK); the accept refuses a weekly request whose occurrence has since moved to another day |
 | `detour_m`, `detour_s` | integer | yes | null | from the latest quote (shown to the driver) |
 | `pickup_eta_at`, `campus_eta_at` | timestamptz | yes | null | |
 | `breaks_promise` | boolean | no | false | |
@@ -2323,6 +2324,8 @@ X1 the cars and photos (initials only) · X2 nothing (since S0-58 the core seed 
 
 ### 14.6 Production guard (config test in CI and in `preflight.sh`)
 Production must contain **no** `profiles.is_demo = true`, no identity whose e-mail domain is or ends with `demo.usj.test`, no demo tenant id, no Keycloak identity, no `wallet_provider = 'mock'` account unless `WALLET_ALLOW_MOCK=true`, and `app.env = 'production'` with `profile <> 'demo'`.
+
+As built (B23): `private.production_guard(p_settings)` returns one row per broken rule (`app_env`, `timing_profile`, `demo_profile`, `demo_domain`, `demo_tenant`, `keycloak_identity`) and no row when the database passes. `preflight.sh` passes false, which leaves out the two settings `deploy.sh` writes after it, and checks the environment file for them. The mock wallet rule comes with X6.
 
 ---
 

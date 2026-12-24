@@ -1,7 +1,7 @@
 -- B40, 03 DL-17 and §1.8: the cancellations of one suspension, ban or deletion request give each recipient one push,
 -- and a suspension stops whole when a seat appeared while it waited for its locks. Grants are unchanged.
 -- replaces: private.sanction_notify 20261219230000
--- replaces: private.suspend_effects 20261224111000
+-- replaces: private.suspend_effects 20261225335500
 -- replaces: private.deletion_effects 20261225303000
 -- replaces: private.deletion_cancel_trip 20261222410000
 create or replace function private.sanction_notify(p_event text, p_to uuid, p_ctx jsonb, p_key text) returns void
@@ -24,13 +24,18 @@ language plpgsql volatile set search_path = ''
 as $$
 declare
   v_id uuid;
+  v_seat record;
   v_locked uuid[];
 begin
   -- 03 §1.8: the member's series (2) first, as materialise_series takes it, then the trips (3) in ascending id before the
   -- member's own lock (4) and what hangs below it.
   -- NO KEY UPDATE on the series: it still shuts out materialise_series, and a driver's cancel that holds the trip can
   -- still take the foreign key's KEY SHARE on the series.
-  perform 1 from public.trip_series as s where s.driver_id = p_uid and s.status in ('active', 'paused') order by s.id for no key update;
+  -- B37 (03 §1.8 level 2): and every series where the member holds a live standing seat, in the same ascending pass.
+  perform 1 from public.trip_series as s
+  where (s.driver_id = p_uid and s.status in ('active', 'paused'))
+    or s.id in (select sb.series_id from public.series_bookings as sb where sb.passenger_id = p_uid and sb.status in ('active', 'paused'))
+  order by s.id for no key update of s;
   v_locked := array(select private.sanction_trips(p_uid, p_until)
     union select s.trip_id from private.sanction_seats(p_uid, p_until) as s);
   perform 1 from public.trips as t where t.id = any (v_locked) order by t.id for update;
@@ -72,6 +77,23 @@ begin
     perform private.cancel_request(v_id, 'party_inactive', p_now);
   end loop;
   update public.passenger_requests as p set status = 'cancelled' where p.passenger_id = p_uid and p.status = 'open';
+  -- B37 (SB-4): a ban ends the member's own standing seats as a passenger, the driver told as for any ended seat; a suspension
+  -- changes none (see the header). The series of the seats are held above. A seat already ended keeps its first ending.
+  if p_until = 'infinity' then
+    for v_seat in
+      select sb.id, sb.driver_id from public.series_bookings as sb
+      where sb.passenger_id = p_uid and sb.status in ('active', 'paused') order by sb.id for no key update of sb
+    loop
+      perform private.end_standing_seat(v_seat.id, 'ended_by_passenger', p_now, false);
+      -- Sent as the other sanction notices are (private.sanction_notify clears the caller's claims for the call): through
+      -- private.emit directly, a driver who had blocked the moderator, or the moderator as the driver, would get no notice.
+      perform private.sanction_notify('series_booking.ended', v_seat.driver_id,
+        jsonb_build_object('series_booking_id', sb.id, 'series_id', sb.series_id, 'campus_id', s.campus_id, 'direction', s.direction),
+        'series_booking.ended:' || sb.id::text)
+      from public.series_bookings as sb join public.trip_series as s on s.id = sb.series_id
+      where sb.id = v_seat.id and v_seat.driver_id is not null;
+    end loop;
+  end if;
   -- Series: active ones pause until the day after the end (Beirut); one already paused keeps its date (the driver's own pause
   -- is never ended early by a lift, and materialise_series makes nothing for a member who is not active).
   if p_until = 'infinity' then
