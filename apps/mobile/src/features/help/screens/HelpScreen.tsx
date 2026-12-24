@@ -136,6 +136,16 @@ export function HelpScreen({ contact, onBack, onContact, onReport }: HelpScreenP
             </View>
           );
         })}
+        <AppText
+          role="secondary"
+          style={{
+            color: theme.colors.onSurfaceVariant,
+            paddingHorizontal: gutter,
+            paddingVertical: theme.space['3'],
+          }}
+        >
+          {t('common.reportsContact')}
+        </AppText>
       </ScrollView>
       {unavailable ? (
         <View

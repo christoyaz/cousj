@@ -82,6 +82,9 @@ export function AboutScreen() {
             </AppText>
           </View>
         ) : null}
+        <AppText role="body" style={[ink, { paddingTop: theme.space['4'] }]}>
+          {t('common.reportsContact')}
+        </AppText>
       </View>
     </ScrollView>
   );
