@@ -288,6 +288,10 @@ select matches(pg_temp.run_as('U-INV', $$select public.confirm_arrival('a3300000
     'c7000000-0000-4000-8000-000000000001', null)$$), '^PT404:not_found$', 'nor a co-passenger');
 select matches(pg_temp.run_as('U-ACC', $$select public.confirm_arrival('a3300000-0000-4000-8000-000000000001',
     null, null)$$), '^PT400:invalid_input$', 'no client_event_id: invalid_input');
+-- The driver had tapped Start trip: the passenger's tap ends such a trip (88-arrived-needs-code has the other case).
+set local session_replication_role = replica;
+update public.trips set driver_started_at = departure_at where id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
 select is(pg_temp.run_as('U-ACC', $$select public.confirm_arrival('a3300000-0000-4000-8000-000000000001',
     'c7000000-0000-4000-8000-000000000001', now() - interval '1 minute')$$), 'ok', 'U-ACC confirms their arrival');
 select is((pg_temp.b1()).status::text, 'completed', 'BK-6: B1 is completed');

@@ -78,6 +78,7 @@ begin
   select now() - interval '20 minutes' - t.departure_at into d from public.trips as t
   where t.id = 'a2800000-0000-4000-8000-000000000001';
   update public.trips set status = 'in_progress', started_at = now() - interval '20 minutes', boarding_at = null,
+    driver_started_at = now() - interval '20 minutes', -- the driver tapped Start trip: I've arrived may end it
     arrived_at = null, completed_at = null, arrival_source = null, late_status = null, late_by_s = null,
     seats_booked = 1, departure_at = departure_at + d, planned_arrival_at = planned_arrival_at + d,
     window_end_at = window_end_at + d, occurrence_date = ((departure_at + d) at time zone 'Asia/Beirut')::date,
