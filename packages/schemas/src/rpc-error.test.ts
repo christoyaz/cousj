@@ -183,6 +183,7 @@ describe('RPC_ERROR_CODES', () => {
       'booking_conflict',
       'campus_in_use',
       'confirm_early_required',
+      'conversation_not_attached',
       'driver_attestation_required',
       'duplicate_holiday',
       'duplicate_request',
