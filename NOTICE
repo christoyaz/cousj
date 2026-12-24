@@ -30,6 +30,9 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
   (design 07 §6.3). The licence notices are in `tools/map-style/LICENSES.txt`; the
   app will show them on its open-source licences page (M66b, B26; 07 §6.1 (4)). The map's tiles are in the
   OpenMapTiles schema (© OpenMapTiles, © OpenStreetMap contributors).
+- Console map preview (B44): MapLibre GL JS (`maplibre-gl`, BSD 3-Clause License) and `pmtiles` (BSD 3-Clause
+  License, Protomaps) are shipped in the console's build (ADR 0025). The preview shows the attribution
+  © OpenStreetMap contributors © OpenMapTiles.
 In the repository only, not shipped in the app: the vendored AI-assistant skills in `.claude/skills`
 (B04d): `expo-router`, Copyright (c) 2025-present 650 Industries, Inc. (aka Expo), MIT; `react-native-testing`,
 Copyright (c) 2018 Callstack and Rally Health, MIT. Each folder holds its LICENSE file.

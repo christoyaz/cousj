@@ -47,4 +47,26 @@ describe('the person card route (05 §3.2, M35; B26)', () => {
     expect(mockRpc).toHaveBeenCalledWith('get_person_card', { p_user_id: MAYA_ID });
     expect(rendered.getPathname()).toBe(`/person/${MAYA_ID}`);
   });
+
+  it('PT-XSS-01: a name carrying markup shows as the text it is', async () => {
+    const name = '<img src=x onerror=alert(1)>';
+    mockRpc.mockReturnValue({
+      abortSignal: () =>
+        Promise.resolve({
+          data: {
+            id: MAYA_ID,
+            first_name: name,
+            last_name: '<b>Khoury</b>',
+            verified: false,
+            faculty: null,
+            is_demo: false,
+          },
+          error: null,
+          status: 200,
+        }),
+    });
+    const rendered = renderRouter(ROUTES, { initialUrl: `/person/${MAYA_ID}` });
+    await Promise.resolve(rendered);
+    expect(await screen.findByText(`${name} <b>Khoury</b>`)).toBeOnTheScreen();
+  });
 });

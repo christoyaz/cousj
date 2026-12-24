@@ -51,7 +51,7 @@ const ANDROID = 'http://schemas.android.com/apk/res/android';
 const TOOLS = 'http://schemas.android.com/tools';
 
 /** The file as XML (namespaces resolved, comments ignored), or null when it is not well-formed. */
-function parseXml(text: string): XmlDocument | null {
+export function parseXml(text: string): XmlDocument | null {
   // xmldom reports every problem to onError; anything above a warning stops the parse
   const parser = new DOMParser({
     onError: (level) => {
@@ -267,7 +267,7 @@ const CACHE = join(repoRoot, 'node_modules/.cache/native-guard');
 const COPIED = ['app.config.ts', 'package.json', 'tsconfig.json', 'plugins', 'assets'];
 
 /** Runs `expo prebuild` for one profile in a fresh copy of the app and returns the copy's folder. */
-function prebuild(env: string, platform: string): string {
+export function prebuild(env: string, platform: string): string {
   const dir = join(CACHE, env);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });

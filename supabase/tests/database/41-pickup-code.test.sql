@@ -293,6 +293,10 @@ select is(pg_temp.verified('U-ACC'), now(), 'T-VER-11: a seat boarded by code ve
 select pg_temp.fresh(now() - interval '10 minutes', 'confirmed');
 select is(pg_temp.run_as('U-ACC', $$select public.mark_boarded('a3300000-0000-4000-8000-000000000001',
     'c2000000-0000-4000-8000-000000000051')$$), 'ok', 'U-ACC taps « I''m on board »');
+-- On a started trip (a trip never started refuses a seat without its code: 88-arrived-needs-code).
+set local session_replication_role = replica;
+update public.trips set driver_started_at = departure_at where id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
 select is(pg_temp.run_as('U-ACC', $$select public.confirm_arrival('a3300000-0000-4000-8000-000000000001',
     'c7000000-0000-4000-8000-000000000051', null)$$), 'ok', 'and « I''ve arrived safely »');
 select is((pg_temp.b1()).status::text, 'completed', 'B1 is completed');
