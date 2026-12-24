@@ -198,6 +198,35 @@ describe('CalendarPage', () => {
     expect(await screen.findByText('Saved Saint Maron.')).toBeTruthy();
   });
 
+  it('gives the focus back to Add a date after a save (06 §8.3)', async () => {
+    setup();
+    const add = await screen.findByRole('button', { name: 'Add a date' });
+    add.focus();
+    fireEvent.click(add);
+    type('Date', '2027-02-09');
+    type('Name', 'Saint Maron');
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    await screen.findByRole('checkbox', { name: 'Also cancel the booked trips' });
+    type(/^Reason/, REASON);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved Saint Maron.');
+    await waitFor(() => expect(document.activeElement).toBe(add));
+  });
+
+  it('gives the focus back to the row button after a cancelled review (06 §8.3)', async () => {
+    setup();
+    const edit = await screen.findByRole('button', { name: 'Edit Campus closed: security' });
+    edit.focus();
+    fireEvent.click(edit);
+    type('Note (optional)', 'Gate works');
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    await screen.findByRole('checkbox', { name: 'Also cancel the booked trips' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(edit));
+  });
+
   it('ticks the box for a closure and then asks for CANCEL DAY', async () => {
     const { calls } = setup();
     fireEvent.click(await screen.findByRole('button', { name: 'Add a date' }));

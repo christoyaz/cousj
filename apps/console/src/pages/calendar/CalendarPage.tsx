@@ -14,7 +14,7 @@ import {
   type HolidaySaved,
 } from '@cousj/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
@@ -171,7 +171,21 @@ export function CalendarPage() {
     },
   });
 
-  const open = (row: HolidayRow | null) => {
+  // The review dialog takes the form's place, so neither can give the focus back by itself: the button that opened the
+  // form gets it when both are gone (06 §8.3). After the dialog's own focus return, which finds its opener gone.
+  const opener = useRef<HTMLElement | null>(null);
+  const formShown = editing !== null || review !== null;
+  const wasShown = useRef(false);
+  useEffect(() => {
+    const closed = wasShown.current && !formShown;
+    wasShown.current = formShown;
+    if (!closed) return;
+    const timer = setTimeout(() => opener.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [formShown]);
+
+  const open = (row: HolidayRow | null, from: HTMLElement) => {
+    opener.current = from;
     preview.reset();
     save.reset();
     setDone(null);
@@ -234,7 +248,11 @@ export function CalendarPage() {
       <h1 className="text-2xl font-semibold">{t('console.calendar.title')}</h1>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <CampusFilter campuses={campuses} value={campusId} onChange={setCampusId} />
-        {admin ? <Button onClick={() => open(null)}>{t('console.calendar.add')}</Button> : null}
+        {admin ? (
+          <Button onClick={(event) => open(null, event.currentTarget)}>
+            {t('console.calendar.add')}
+          </Button>
+        ) : null}
       </div>
       {done === null ? null : (
         <p role="status" className="rounded-md border border-border p-4">
@@ -353,7 +371,7 @@ function Month({
   rows: HolidayRow[];
   today: string;
   admin: boolean;
-  onEdit: (row: HolidayRow) => void;
+  onEdit: (row: HolidayRow, from: HTMLElement) => void;
   onDelete: (row: HolidayRow) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -422,7 +440,7 @@ function Month({
                         <Button
                           variant="outline"
                           aria-label={t('console.calendar.edit', { name: row.name })}
-                          onClick={() => onEdit(row)}
+                          onClick={(event) => onEdit(row, event.currentTarget)}
                         >
                           {t('console.calendar.editShort')}
                         </Button>
