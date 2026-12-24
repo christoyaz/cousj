@@ -32,8 +32,10 @@ import {
 } from '../../../ui';
 import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { quickReplyKey, quickReplySet } from '../../chat';
+import { OfflineNotice } from '../../connection';
 import type { LiveCarView } from '../../live/live-car';
 import { passengerDay } from '../trip-day-passenger';
+import { useAnnounceChange } from '../useAnnounceChange';
 import type { PassengerDayActions } from '../usePassengerDayActions';
 import type { PickupCodeView } from '../usePickupCode';
 import { PickupCodeCard } from './PickupCodeCard';
@@ -63,6 +65,8 @@ const TRIP_OVER: Record<string, string> = {
   lapsed: tk('trip.state.cancelled'),
 };
 
+/** The late time is read out again only when it moves by this much (05 M36 A11y). */
+const ANNOUNCE_CHANGE_MS = 2 * 60_000;
 const DOT = 8;
 
 const latLng = (point: { lat: number; lng: number } | null | undefined): LatLng | undefined =>
@@ -133,6 +137,10 @@ export function PassengerDayScreen({
     liveCampusAt > day.arrivesBy.getTime()
       ? new Date(liveCampusAt)
       : null;
+  // The late line is announced when it first shows and when it moves by 2 min or more from what was announced
+  // (05 M36 A11y): a drift of a minute is not read out, and the changes add up until they reach 2 min.
+  const lateMs = lateAt === null ? null : lateAt.getTime();
+  const announce = useAnnounceChange(lateMs, ANNOUNCE_CHANGE_MS);
   const card = {
     campus: trip.campus,
     driver: { name, verified: driver?.verified ?? false },
@@ -203,6 +211,7 @@ export function PassengerDayScreen({
         onIndexChange={(_index, height) => setSheetHeight(height)}
         peek={
           <View style={{ paddingBottom: theme.space['3'], gap: theme.space['2'] }}>
+            <OfflineNotice />
             <View style={{ paddingHorizontal: edge, gap: theme.space['2'] }}>
               {over === undefined ? null : (
                 <StatusStrip kind="neutral" icon="time" text={t(over)} />
@@ -254,7 +263,9 @@ export function PassengerDayScreen({
                 <View
                   accessible
                   // not while the line counts seconds up: a reader would say it again and again
-                  accessibilityLiveRegion={liveLine.kind === 'stale' ? 'none' : 'polite'}
+                  accessibilityLiveRegion={
+                    liveLine.kind === 'stale' || !announce ? 'none' : 'polite'
+                  }
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -264,7 +275,9 @@ export function PassengerDayScreen({
                 >
                   {lateAt !== null ? (
                     <AppIcon name="promise.risk" size="sm" color="warning" />
-                  ) : liveLine.kind === 'ended' || liveLine.kind === 'notShared' ? null : (
+                  ) : liveLine.kind === 'ended' ||
+                    liveLine.kind === 'endedLimit' ||
+                    liveLine.kind === 'notShared' ? null : (
                     <View
                       style={{
                         width: DOT,
@@ -283,20 +296,26 @@ export function PassengerDayScreen({
                     >
                       {liveLine.kind === 'ended'
                         ? t('tripday.live.ended')
-                        : liveLine.kind === 'notShared'
-                          ? t('tripday.live.notShared')
-                          : lateAt !== null
-                            ? t('tripday.live.late', {
-                                campus: trip.campus.code,
-                                time: formatTime(lateAt),
-                              })
-                            : (staleText ?? t('tripday.live'))}
+                        : liveLine.kind === 'endedLimit'
+                          ? t('tripday.live.endedTimeLimit')
+                          : liveLine.kind === 'notShared'
+                            ? t('tripday.live.notShared')
+                            : lateAt !== null
+                              ? t('tripday.live.late', {
+                                  campus: trip.campus.code,
+                                  time: formatTime(lateAt),
+                                })
+                              : (staleText ?? t('tripday.live'))}
                     </AppText>
                     {lateAt === null || staleText === null ? null : (
                       <AppText role="caption">{staleText}</AppText>
                     )}
                   </View>
                 </View>
+              ) : null}
+              {day.status === 'live' && carAt !== undefined ? (
+                // the driver's position is on screen: what the passenger may do with it (08 L-10)
+                <AppText role="caption">{t('live.passenger_notice')}</AppText>
               ) : null}
             </View>
             {pickupCode.kind === 'none' ? null : (

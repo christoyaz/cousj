@@ -137,6 +137,7 @@ select is(
   'another member''s sign-in is not counted');
 
 -- 3. MFA enrolled: a verified TOTP factor only.
+delete from auth.mfa_factors where user_id = pg_temp.uid('MOD');
 select is(
   pg_temp.rows_of(pg_temp.run_as('ADM', 'select public.admin_list_staff()'), 'MOD') -> 'mfa_enrolled', 'false'::jsonb,
   'no factor: not enrolled');
@@ -150,11 +151,13 @@ select is(
   pg_temp.rows_of(pg_temp.run_as('ADM', 'select public.admin_list_staff()'), 'MOD') -> 'mfa_enrolled', 'true'::jsonb,
   'a verified TOTP factor: enrolled');
 
--- A verified factor of another type is not enrolled TOTP (review round 1, low 1).
+-- A verified factor of another type is not enrolled TOTP (review round 1, low 1). Read on MOD: the caller
+-- (ADM) needs its own authenticator to read the list.
+delete from auth.mfa_factors where user_id = pg_temp.uid('MOD');
 insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
-values ('f0000000-0000-4000-8000-000000000042', pg_temp.uid('ADM'), 'a phone factor', 'phone', 'verified', now(), now());
+values ('f0000000-0000-4000-8000-000000000042', pg_temp.uid('MOD'), 'a phone factor', 'phone', 'verified', now(), now());
 select is(
-  pg_temp.rows_of(pg_temp.run_as('ADM', 'select public.admin_list_staff()'), 'ADM') -> 'mfa_enrolled', 'false'::jsonb,
+  pg_temp.rows_of(pg_temp.run_as('ADM', 'select public.admin_list_staff()'), 'MOD') -> 'mfa_enrolled', 'false'::jsonb,
   'a verified factor that is not TOTP is not enrolled');
 -- Only console.session_start counts as a console sign-in (review round 1, low 1).
 select private.audit(

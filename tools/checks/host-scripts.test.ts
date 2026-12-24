@@ -592,6 +592,69 @@ describe('preflight.sh (01 §5.4.4)', () => {
  * A fictitious certificate and key in `dir`, as STI would supply them (never a real one, never committed):
  * a self-signed EC pair whose names are `names`, valid for `days`, the key readable by its owner only.
  */
+// 08 §5.1, the B16 card: the console staff personas' password on staging is the host's own.
+describe('preflight.sh: the staff personas have a private password', () => {
+  const NAME = 'STAFF_PERSONA_PASSWORD';
+  const GOOD = 'fictitious-staff-value-0123456789';
+  // undefined: the host's file has no such line at all, which is its state before the value is typed.
+  const run = (value: string | undefined, args: string[] = []) => {
+    const env = stagingEnv(value === undefined ? {} : { [NAME]: value });
+    const file =
+      value === undefined
+        ? Object.fromEntries(Object.entries(env).filter(([name]) => name !== NAME))
+        : env;
+    return host(file).run('preflight.sh', args);
+  };
+
+  it('takes a private value', () => {
+    for (const args of [[], ['staff-password']]) {
+      const { status, out } = run(GOOD, args);
+      expect(status, out).toBe(0);
+      expect(out).toContain('preflight: OK');
+      expect(out).not.toContain(NAME);
+      expect(out).not.toContain(GOOD);
+    }
+  });
+
+  it('refuses the public password, a value that holds it, a short one or odd characters, unprinted', () => {
+    for (const value of [
+      'cousj-demo',
+      'my-cousj-demo-password-2027',
+      'My-Cousj-Demo-password-2027',
+      'fifteen-chars-x',
+      'a-value-with-a!sign-in-it',
+      'a'.repeat(129),
+    ]) {
+      for (const args of [[], ['staff-password']]) {
+        const { status, out } = run(value, args);
+        expect(status, value).not.toBe(0);
+        expect(out).toContain(NAME);
+        if (value !== 'cousj-demo') expect(out).not.toContain(value);
+      }
+    }
+  });
+
+  it('a missing value: a deploy goes on with a warning, and the staff check refuses', () => {
+    for (const value of [undefined, '']) {
+      const deploy = run(value);
+      expect(deploy.status, deploy.out).toBe(0);
+      expect(deploy.out).toContain('preflight: OK');
+      expect(deploy.out).toMatch(/warning: STAFF_PERSONA_PASSWORD is empty/);
+      const strict = run(value, ['staff-password']);
+      expect(strict.status).not.toBe(0);
+      expect(strict.out).toContain('STAFF_PERSONA_PASSWORD is empty');
+    }
+  });
+
+  it('takes no other argument', () => {
+    for (const args of [['other'], ['staff-password', 'x']]) {
+      const { status, out } = run(GOOD, args);
+      expect(status).not.toBe(0);
+      expect(out).toContain('usage: preflight.sh [staff-password]');
+    }
+  });
+});
+
 function makeCert(dir: string, names: string[], days = 30): void {
   mkdirSync(dir, { recursive: true });
   const key = join(dir, 'privkey.pem');
@@ -1029,6 +1092,33 @@ const REALTIME_STUB = [
 ];
 
 /**
+ * The same for the Storage service and its storage.buckets table, which a migration inserts into (01 §5.4.5): there
+ * unless the marker `storage-absent` is (a fresh database); starting the storage service makes it, unless
+ * `storage-stuck` is also there.
+ */
+const STORAGE_STUB = [
+  'if [[ "$*" == *"table_schema = \'storage\'"* ]]; then',
+  '  echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
+  '  [[ -e "$COUSJ_ROOT/storage-psql-fails" ]] && exit 1',
+  '  if [[ -e "$COUSJ_ROOT/storage-absent" ]]; then echo f; else echo t; fi',
+  '  exit 0',
+  'fi',
+  'if [[ "$*" == *" up -d --wait storage" && ! -e "$COUSJ_ROOT/storage-stuck" ]]; then',
+  '  rm -f "$COUSJ_ROOT/storage-absent"',
+  'fi',
+];
+
+/** deploy.sh's question whether BAN_HASH_KEY differs from the Vault's while bans stand: no, unless a case says so. */
+const BAN_GUARD_STUB = [
+  'if grep -q "private.banned_subjects" <<<"$input"; then',
+  '  echo "BAN-KEY-CHECK" >> "$COUSJ_ROOT/calls.log"',
+  '  [[ -e "$COUSJ_ROOT/ban-check-fails" ]] && exit 1',
+  '  if [[ -e "$COUSJ_ROOT/ban-key-changed" ]]; then echo t; else echo f; fi',
+  '  exit 0',
+  'fi',
+];
+
+/**
  * The files of this repository a function needs on the host: the functions, the packages they import, and upstream's
  * router and import map (deploy 50810846294: none of the last three was staged, so no function could start).
  */
@@ -1132,8 +1222,10 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
           'if [[ "$*" == "compose version --short" ]]; then echo "${COMPOSE_STUB_VERSION:-2.30.1}"; exit 0; fi',
           ...DOCKER_RUN_STUB,
           ...REALTIME_STUB,
+          ...STORAGE_STUB,
           'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
           'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
+          ...BAN_GUARD_STUB,
           // A marker in the call log where a statement writes the Realtime tenant row, to read the order of the run.
           'if grep -q "update _realtime.tenants" <<<"$input"; then echo "TENANT-ROW-WRITTEN" >> "$COUSJ_ROOT/calls.log"; fi',
           'if [[ -s "$COUSJ_ROOT/docker-fails" ]] && grep -qEf "$COUSJ_ROOT/docker-fails" <<<"$*"; then exit 1; fi',
@@ -1172,7 +1264,7 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(calls().indexOf(raise)).toBeLessThan(calls().indexOf('-U postgres'));
     expect(version()).toBe('A');
     expect(calls()).toContain(
-      `releases/${a}/infra/compose/docker-compose.yml restart realtime auth functions`,
+      `releases/${a}/infra/compose/docker-compose.yml restart realtime auth rest functions`,
     );
 
     // 1. `up` fails for B: A's functions and stack come back, and `current` stays on A.
@@ -1192,7 +1284,16 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(calls()).toContain(
       `releases/${a}/infra/compose/docker-compose.yml up -d --wait --remove-orphans`,
     );
-    expect(calls()).toContain(`smoke ${a}`);
+    // The rollback restarts PostgREST too (its pooled connections died with the database container B recreated), then
+    // waits for health, then smoke-tests: `restart` alone does not wait, and the smoke test asks PostgREST once.
+    const composeA = `releases/${a}/infra/compose/docker-compose.yml`;
+    const rollbackUp = calls().indexOf(`${composeA} up -d --wait --remove-orphans`);
+    const rollbackRestart = calls().indexOf(`${composeA} restart rest functions`);
+    const rollbackWait = calls().indexOf(`${composeA} up -d --wait\n`, rollbackRestart);
+    expect(rollbackUp).toBeGreaterThan(-1);
+    expect(rollbackRestart).toBeGreaterThan(rollbackUp);
+    expect(rollbackWait).toBeGreaterThan(rollbackRestart);
+    expect(calls().indexOf(`smoke ${a}`, rollbackRestart)).toBeGreaterThan(rollbackWait);
 
     // 2. B's smoke test fails: the same rollback.
     writeFileSync(join(h.root, 'docker-fails'), '');
@@ -1267,6 +1368,36 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(stdin).toContain('set log_min_error_statement = panic;');
   });
 
+  it('asks about the ban list before the first migration (B40)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    expect(h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir }).status).toBe(0);
+    const stdin = readFileSync(join(h.root, 'stdin.log'), 'utf8');
+    expect(stdin.indexOf('private.banned_subjects')).toBeGreaterThan(-1);
+    expect(stdin.indexOf('private.banned_subjects')).toBeLessThan(
+      stdin.indexOf('schema_migrations'),
+    );
+  });
+
+  it.each([
+    ['ban-key-changed', 'BAN_HASH_KEY differs from the key of the standing bans'],
+    ['ban-check-fails', 'could not check BAN_HASH_KEY against the ban list'],
+  ])('stops before any migration or Vault write on %s (B40)', (marker, message) => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, marker), '');
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(message);
+    expect(run.out).not.toContain(SECRET);
+    const stdin = readFileSync(join(h.root, 'stdin.log'), 'utf8');
+    expect(stdin).not.toContain('schema_migrations');
+    expect(stdin).not.toContain('vault.update_secret');
+    expect(readFileSync(h.log, 'utf8')).not.toContain(SECRET);
+  });
+
   it('starts Realtime before the migrations on a fresh database, where its tables are not there yet (B16c)', () => {
     const repo = origin();
     const a = repo.commit('A');
@@ -1309,9 +1440,18 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     const written = calls.indexOf('TENANT-ROW-WRITTEN');
     expect(written).toBeGreaterThan(-1);
     expect(calls.indexOf('TENANT-ROW-WRITTEN', written + 1)).toBe(-1);
+    // The deploy that lands the pool setting still runs the OLD script, which restarts no `rest`: it is safe because the
+    // whole stack comes up (`up -d --wait --remove-orphans`) after `db` is up and before the smoke test, and Compose
+    // recreates `rest` there since its own definition changed (hash 9901225b... before, 7a907b65... after, B101 note). The order is the same in
+    // the old script and the new one; this test pins it in the new one.
+    const dbUp = calls.indexOf(`${compose} up -d --wait db`);
+    const stackUp = calls.indexOf(`${compose} up -d --wait --remove-orphans`);
+    expect(dbUp).toBeGreaterThan(-1);
+    expect(stackUp).toBeGreaterThan(dbUp);
+    expect(stackUp).toBeLessThan(calls.indexOf(`smoke ${a}`));
     // After the restart and the wait for the whole stack, and before the smoke test.
-    const restart = calls.indexOf(`${compose} restart realtime auth functions`);
-    expect(restart).toBeGreaterThan(-1);
+    const restart = calls.indexOf(`${compose} restart realtime auth rest functions`);
+    expect(restart).toBeGreaterThan(stackUp);
     expect(written).toBeGreaterThan(calls.indexOf(`${compose} up -d --wait\n`, restart));
     expect(written).toBeLessThan(calls.indexOf(`smoke ${a}`));
   });
@@ -1389,6 +1529,85 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(run.out).toContain('could not read the Realtime tables from the database');
     expect(readFileSync(h.log, 'utf8')).not.toContain('up -d --wait realtime');
     expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('schema_migrations');
+  });
+
+  // A migration inserts into storage.buckets, which only the Storage service's own migrations make: on a fresh host
+  // the deploy stopped there (found by a fresh install, 24 Dec 2026).
+  it('starts Storage before the first migration on a fresh database, and waits for its table', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'storage-absent'), '');
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_STORAGE_WAIT_SECONDS: '0',
+    });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    const compose = `releases/${a}/infra/compose/docker-compose.yml`;
+    const up = calls.indexOf(`${compose} up -d --wait storage`);
+    expect(up).toBeGreaterThan(-1);
+    expect(calls.indexOf(`${compose} up -d --wait storage`, up + 1)).toBe(-1);
+    expect(calls.indexOf(`${compose} up -d --wait db`)).toBeLessThan(up);
+    expect(up).toBeLessThan(calls.indexOf('-U postgres'));
+    const asks = calls.split('\n').filter((line) => line.includes("table_schema = 'storage'"));
+    expect(asks.length).toBeGreaterThanOrEqual(2);
+    // The whole question, pinned: the five columns the migration writes, which Storage adds one migration at a time,
+    // and postgres's right to insert, which a later Storage migration grants (a half-made schema answers no).
+    expect(asks[0]?.split(' -At -c ')[1]).toBe(
+      'select count(*) = 5 ' +
+        "and coalesce(has_table_privilege('postgres', to_regclass('storage.buckets'), 'insert'), false) " +
+        "from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' " +
+        "and column_name in ('id', 'name', 'public', 'file_size_limit', 'allowed_mime_types')",
+    );
+    expect(calls.indexOf(asks[0] ?? '')).toBeLessThan(up);
+    expect(calls.lastIndexOf(asks[asks.length - 1] ?? '')).toBeGreaterThan(up);
+  });
+
+  it('leaves Storage alone when its table is already there (a later deploy)', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], { COUSJ_REPO_URL: repo.dir });
+    expect(run.status, run.out).toBe(0);
+    const calls = readFileSync(h.log, 'utf8');
+    expect(calls).toContain("table_schema = 'storage'");
+    expect(calls).not.toContain('up -d --wait storage');
+  });
+
+  it.each([
+    ['never make their table', 'storage-stuck', 'Storage did not create storage.buckets'],
+    [
+      'cannot be asked about',
+      'storage-psql-fails',
+      'could not read the Storage tables from the database',
+    ],
+  ])('stops before any migration when the Storage tables %s', (_, marker, message) => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    writeFileSync(join(h.root, 'storage-absent'), '');
+    writeFileSync(join(h.root, marker), '');
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_STORAGE_WAIT_SECONDS: '0',
+    });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(message);
+    expect(readFileSync(join(h.root, 'stdin.log'), 'utf8')).not.toContain('schema_migrations');
+    expect(existsSync(join(h.root, 'current'))).toBe(false);
+  });
+
+  it('refuses a Storage wait that is not a number of seconds', () => {
+    const repo = origin();
+    const a = repo.commit('A');
+    const h = deployHost();
+    const run = h.run('deploy.sh', [a], {
+      COUSJ_REPO_URL: repo.dir,
+      COUSJ_STORAGE_WAIT_SECONDS: 'soon',
+    });
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('COUSJ_STORAGE_WAIT_SECONDS must be a number of seconds');
   });
 
   it('changes nothing when the Realtime tables are already there (a later deploy)', () => {
@@ -1566,8 +1785,10 @@ describe(
             'if [[ "$*" == "compose version --short" ]]; then echo 2.30.1; exit 0; fi',
             ...DOCKER_RUN_STUB,
             ...REALTIME_STUB,
+            ...STORAGE_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
-            'cat >> "$COUSJ_ROOT/stdin.log"',
+            'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
+            ...BAN_GUARD_STUB,
             'exit 0',
           ].join('\n'),
           // Logs the swaps, then does them, so a test can see how the bin link changes.
@@ -2985,8 +3206,10 @@ describe(
             'if [[ "$*" == "compose version --short" ]]; then echo 2.30.1; exit 0; fi',
             ...DOCKER_RUN_STUB,
             ...REALTIME_STUB,
+            ...STORAGE_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
-            'cat >> "$COUSJ_ROOT/stdin.log"',
+            'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
+            ...BAN_GUARD_STUB,
             'exit 0',
           ].join('\n'),
         },

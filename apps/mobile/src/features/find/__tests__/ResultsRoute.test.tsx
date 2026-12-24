@@ -117,6 +117,19 @@ describe('ResultsRoute (M23 wired)', () => {
     ).toBeOnTheScreen();
   });
 
+  it.each([
+    [true, true],
+    [undefined, false],
+  ])(
+    'says the detours are estimates only when the search answer does (%s)',
+    async (estimated, shown) => {
+      startSearch(SEARCH);
+      mockQuery = { status: 'ready', trips: [FIRST], estimated };
+      await renderWithI18n(<ResultsRoute />);
+      expect(screen.queryByText('Detour estimated') !== null).toBe(shown);
+    },
+  );
+
   it("shows the rows in the server's order, keeps them for the trip page, and opens the trip or its driver", async () => {
     startSearch(SEARCH);
     mockQuery = { status: 'ready', trips: [FIRST, SECOND] };
@@ -259,4 +272,13 @@ describe('ResultsRoute (M23 wired)', () => {
       await screen.findByText('You have posted too many requests today. Try again tomorrow.'),
     ).toBeOnTheScreen();
   });
+});
+
+it('closes Post my request from its Close button', async () => {
+  startSearch(SEARCH);
+  mockQuery = { status: 'ready', trips: [FIRST] };
+  await renderWithI18n(<ResultsRoute />);
+  await fireEvent.press(screen.getByTestId('results.action-primary'));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
+  expect(screen.queryByTestId('find.post.submit')).toBeNull();
 });

@@ -1,0 +1,8 @@
+# The one accepted exception for the lockfile in this folder (design 08 §18.4; the PC manager, Thu 24 Dec 2026).
+# osv-scanner reads this file for that lockfile alone. tools/checks/advisory-exceptions.test.ts holds it to
+# this one id: any other advisory in the lockfile turns the scan red.
+
+[[IgnoredVulns]]
+id = "GHSA-87mf-gv2c-c62c"
+ignoreUntil = 2027-01-22
+reason = "ts-deepmerge: the fixed 8.0.0 breaks a call in `eas new`, which the build never runs. Look again in the next dependency pass."
