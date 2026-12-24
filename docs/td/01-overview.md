@@ -50,7 +50,7 @@ Member roles are not shown to other members.
 | Changes                | Editing the seats and note of one trip date, cancelling it, cancelling a seat                                | `*_b36_*`                                                                       |
 | Safety                 | Reports, blocks, warnings, suspensions, bans                                                                 | `features/safety`, `*_b39_*`, `*_b40_*`                                         |
 | Privacy centre         | Consents, "what we keep", data export, part of the retention job                                             | `features/privacy`, `*_b43_*`                                                   |
-| Console pages          | Overview, reports, contests, sanctions, users, staff, settings, campuses                                     | `apps/console/src/pages`                                                        |
+| Console pages          | Overview, reports, contests, sanctions, users, staff, settings, campuses, audit                              | `apps/console/src/pages`                                                        |
 | Operations             | Staging host scripts, automatic staging deploy, health probe                                                 | `infra/`, `.github/workflows`                                                   |
 
 ## Not built, or not proven

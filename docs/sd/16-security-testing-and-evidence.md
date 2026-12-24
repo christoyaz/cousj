@@ -28,7 +28,7 @@ The testing is done by the project itself. No independent or human penetration t
 
 No results pack exists, so no pass counts are reported here. The evidence today is the CI run on each merged commit, visible in the repository's Actions history. Manual device and host records are under `evidence/`.
 
-TODO(docs): the generated results section (`security-summary`, 09 §9.3) once the script exists and `security:all` has a committed run (B50, B106).
+TODO(docs): the generated results section (`security-summary`, 09 §9.3) once the `security-summary` script exists and `security:all` has a committed run (B50, B106).
 
 ## Penetration test
 
