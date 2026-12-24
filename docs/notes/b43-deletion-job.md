@@ -9,6 +9,11 @@ block: a failure never stops the others or undoes a member already done, and a m
 No Edge Function and no secret: `svc.delete_account` removes the sign-in account in its own transaction. Fictitious data only; run
 on the local stack only. The M61 screen and the web delete-account page come in later parts.
 
+The same job removes the one-way codes a deletion kept (parts 5b, 5c): a `kept` code whose end has passed and that waits for no report
+is deleted; one that still waits for an open report only loses its date and goes when the report closes; a ban's code is never touched.
+A failure there is named `codes_failed: <sqlstate>` in the run's row. Migration renumbered to the date 20261223 followed by 100000 (a
+draft until landing). Red output: `/mnt/project-files/lanes/B43-deletion/part-5b/red-job-codes.txt`.
+
 ## CHANGELOG
 
 ### Added

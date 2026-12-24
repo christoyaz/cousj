@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(15);
+select plan(20);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -42,6 +42,10 @@ select is(has_function_privilege('authenticated', 'private.job_complete_deletion
 select is(has_function_privilege('service_role', 'private.job_complete_deletions(timestamptz)', 'execute'), false, 'nor the service: only the schedule does');
 select is((select count(*) from cron.job as j where j.jobname = 'complete-deletions' and j.schedule = '40 * * * *'
     and j.command = 'select private.job_complete_deletions(now())'), 1::bigint, 'it runs hourly, at 40 past');
+
+-- The fixture driver has a report still open about them: completing them keeps a one-way code of their identity (parts 5b, 5c),
+-- which needs the ban list's key.
+select vault.create_secret('fictitious-test-key-b43-job', 'ban_hash_key', 'B43 pgTAP only; rolled back');
 
 -- 2. U-INV (a pin only) and U-DRV (open dispute, a trip in progress) ask; U-ACC does not.
 insert into auth.sessions (id, user_id) select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-DRV');
@@ -83,6 +87,25 @@ select pg_temp.flip($q$ update public.trips set driver_id = (select user_id from
   status = 'in_progress', completed_at = null, started_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
 select is(private.job_complete_deletions(now()), 0, 'a member whose trip is still running is not completed');
 select is(pg_temp.last_run(), '0|deletions_overdue: 1|true', 'and the run says one is overdue');
+
+-- 4. The codes a deletion kept: removed past their end when no report waits for them; a code that still waits for a report loses only
+-- its date; a ban's code and a code still running stay.
+insert into private.banned_subjects (subject_hash, action_id, until, report_ids, kind) values
+  (pg_catalog.sha256('fixture:code-ended'::bytea), gen_random_uuid(), '2027-03-01 00:00+00', '{}', 'kept'),
+  (pg_catalog.sha256('fixture:code-running'::bytea), gen_random_uuid(), '2027-03-20 00:00+00', '{}', 'kept'),
+  (pg_catalog.sha256('fixture:code-waiting'::bytea), gen_random_uuid(), '2027-03-01 00:00+00', array['a3900000-0000-4000-8000-000000000001']::uuid[], 'kept'),
+  (pg_catalog.sha256('fixture:code-ban'::bytea), gen_random_uuid(), null, '{}', 'ban');
+select private.job_complete_deletions('2027-03-10 00:00+00');
+select is((select count(*) from private.banned_subjects as b where b.subject_hash = pg_catalog.sha256('fixture:code-ended'::bytea)), 0::bigint,
+  'a code whose suspension has ended and that waits for no report is removed');
+select is((select count(*) from private.banned_subjects as b where b.subject_hash = pg_catalog.sha256('fixture:code-running'::bytea)), 1::bigint,
+  'a code whose suspension is still running stays');
+select is((select b.until from private.banned_subjects as b where b.subject_hash = pg_catalog.sha256('fixture:code-waiting'::bytea)), null,
+  'a code that waits for an open report stays, with no date any more');
+select is((select b.report_ids from private.banned_subjects as b where b.subject_hash = pg_catalog.sha256('fixture:code-waiting'::bytea)),
+  array['a3900000-0000-4000-8000-000000000001']::uuid[], 'and still waits for it');
+select is((select count(*) from private.banned_subjects as b where b.subject_hash = pg_catalog.sha256('fixture:code-ban'::bytea)), 1::bigint,
+  'a ban''s code is never touched');
 
 select * from finish();
 rollback;

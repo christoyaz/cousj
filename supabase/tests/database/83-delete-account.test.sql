@@ -11,7 +11,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(41);
+select plan(45);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -72,6 +72,8 @@ $$;
 create temp table facts as
 select pg_temp.uid('U-DRV') as drv, pg_temp.uid('U-INV') as inv, pg_temp.uid('U-ACC') as acc;
 grant select on facts to public;
+-- The report about U-DRV is closed (a report still open holds the member back, tested in 84).
+select pg_temp.flip($q$ update public.reports set status = 'actioned', closed_at = now() where id = 'a3900000-0000-4000-8000-000000000001' $q$);
 
 -- ================================================================================================================
 -- 1. Who may call it, and what it refuses
@@ -133,6 +135,16 @@ select is(pg_temp.refusal(format('select svc.delete_account(%L, now())', (select
 -- ================================================================================================================
 -- 4. A driver with an open dispute, on the tenth day
 -- ================================================================================================================
+-- A reminder the job wrote to a passenger
+-- carries the driver's full name in its text, and goes with them.
+insert into public.notifications (user_id, type, ctx, dedupe_key)
+select (select acc from facts), 'reminder.t60', jsonb_build_object('trip_id', 'a2800000-0000-4000-8000-000000000001', 'role', 'passenger',
+  'booking_id', 'a3300000-0000-4000-8000-000000000001', 'driver_name', 'Karim Haddad'), 'b43-del-reminder';
+insert into public.notifications (user_id, type, ctx, dedupe_key)
+select (select acc from facts), 'reminder.t60', jsonb_build_object('trip_id', 'a2800000-0000-4000-8000-0000000000ff', 'role', 'passenger',
+  'booking_id', 'a3300000-0000-4000-8000-000000000001', 'driver_name', 'Zed Qwerty'), 'b43-del-reminder-other';
+-- Their trip belongs to their weekly series (S1): the series goes with them, the trip stays with no series.
+select pg_temp.flip($q$ update public.trips set series_id = 'a2900000-0000-4000-8000-000000000001' where id = 'a2800000-0000-4000-8000-000000000001' $q$);
 -- A trip back ahead of them (as if one slipped past the request): completing ends it too, since a trip with no driver must be over.
 select pg_temp.flip($q$ update public.trips set status = 'scheduled', cancelled_at = null, cancelled_by = null, cancel_reason_code = null,
   late_cancel = false where id = 'a2800000-0000-4000-8000-000000000001' $q$);
@@ -153,11 +165,17 @@ select is((select count(*) from public.consents as c where c.user_id = (select d
   (select count(distinct c.purpose) from public.consents as c where c.user_id = (select drv from facts) and c.action = 'grant'),
   'each purpose they had granted has a withdraw row');
 select is((select count(*) from public.profiles as p where p.id = (select acc from facts)), 1::bigint, 'nobody else is touched');
+select is((select count(*) from public.trip_series as s where s.id = 'a2900000-0000-4000-8000-000000000001'), 0::bigint, 'their weekly series is gone');
+select is((select count(*) from public.trip_series_exceptions as e where e.series_id = 'a2900000-0000-4000-8000-000000000001'), 0::bigint, 'with its skipped dates');
+select is((select count(*) from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001' and t.series_id is null), 1::bigint,
+  'and the trip it made stays, with no series');
 select is((select answer - 'user_id' from done_drv), '{"trips_cancelled": 1, "seats_cancelled": 0, "requests_cancelled": 0}'::jsonb,
   'the driver''s answer counts the trip the request left ahead');
 select is(pg_temp.found((select drv::text from facts)),
   array['private.audit_log', 'public.arrival_events', 'public.consents', 'public.reports', 'public.trip_changes']::text[],
   'their id is left only where 02 §6 keeps it: the audit trail, the consent proof, the arrival and change trails, a report''s frozen evidence');
+select is((select count(*) from public.notifications as n where n.ctx ->> 'driver_name' = 'Zed Qwerty'), 1::bigint,
+  'another driver''s name stays in the reminder of their own trip');
 select is(pg_temp.found('Karim'), array['public.reports']::text[], 'their name is left only in a report''s frozen evidence snapshot (06 §9.3)');
 select is(pg_temp.found('Haddad'), array['public.reports']::text[], 'nor is their family name anywhere else');
 select is(pg_temp.found('karim.haddad'), '{}'::text[], 'or their e-mail address');

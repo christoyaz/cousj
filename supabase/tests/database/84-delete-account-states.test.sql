@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(24);
+select plan(44);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -49,6 +49,9 @@ insert into public.reliability_events (id, user_id, role, kind, trip_id, booking
 overriding system value
 select 9000001, pg_temp.uid('U-ACC'), 'passenger', 'no_show', 'a2800000-0000-4000-8000-000000000001', 'a3300000-0000-4000-8000-000000000001', 'disputed';
 update public.disputes set reliability_event_id = 9000001 where id = 'a3800000-0000-4000-8000-0000000000d1';
+
+-- The report about U-DRV is closed here (an open one holds them back, section 7).
+select pg_temp.flip($q$ update public.reports set status = 'dismissed', closed_at = now() where id = 'a3900000-0000-4000-8000-000000000001' $q$);
 
 savepoint s1;
 -- 1. The driver of an arrived trip, on the tenth day.
@@ -125,6 +128,94 @@ select is(pg_temp.del('U-ACC'), 'PT409:invalid_state:mark_pending', 'and so does
 update public.reliability_events set status = 'voided' where trip_id = 'a2800000-0000-4000-8000-000000000001' and status = 'pending';
 select is(pg_temp.del('U-DRV'), 'ok', 'both go once the mark is decided');
 rollback to savepoint s6;
+
+savepoint s7;
+select vault.create_secret('fictitious-test-key-b43', 'ban_hash_key', 'B43 pgTAP only; rolled back');
+-- 7. A running suspension and an open report hold the completion back until the tenth day, not beyond it (the student, 24 Dec 2026).
+-- A suspension that outlasts the tenth day leaves a one-way code of the identity (the ban's keyed hash) until it ends, so the member
+-- cannot come back as a fresh, active account in the meantime; a report still open then stays for staff, with no target id.
+select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '5 days'
+  where user_id = (select user_id from tests.personas where code = 'U-SUS') $q$);
+select is(pg_temp.refusal(format('select svc.delete_account(%L, now() + interval ''3 days'')', pg_temp.uid('U-SUS'))),
+  'PT409:invalid_state:suspended', 'a member under a running suspension waits, before the tenth day');
+select is(private.deletion_ready(pg_temp.uid('U-SUS'), now() + interval '3 days'), false, 'and is not ready');
+select is(pg_temp.refusal(format('select svc.delete_account(%L, now() + interval ''6 days'')', pg_temp.uid('U-SUS'))), 'ok',
+  'on the tenth day (the suspension has a day left) they go');
+select is((select count(*) from private.banned_subjects as b
+    where b.subject_hash = private.subject_hash('11111111-1111-4111-8111-111111111111', '0d000000-0000-4000-8000-000000000008')
+      and b.until is not null and b.until > now() + interval '6 days' and b.until < now() + interval '8 days'), 1::bigint,
+  'and a code of their identity is kept until the suspension ends');
+rollback to savepoint s7;
+
+savepoint s8;
+select vault.create_secret('fictitious-test-key-b43', 'ban_hash_key', 'B43 pgTAP only; rolled back');
+select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '5 days'
+  where user_id = (select user_id from tests.personas where code = 'U-SUS') $q$);
+select is(pg_temp.refusal(format('select svc.delete_account(%L, now() + interval ''8 days'')', pg_temp.uid('U-SUS'))), 'ok',
+  'a member whose suspension has ended goes');
+select is((select count(*) from private.banned_subjects as b
+    where b.subject_hash = private.subject_hash('11111111-1111-4111-8111-111111111111', '0d000000-0000-4000-8000-000000000008')), 0::bigint, 'and no code is kept');
+rollback to savepoint s8;
+
+savepoint s9;
+select vault.create_secret('fictitious-test-key-b43', 'ban_hash_key', 'B43 pgTAP only; rolled back');
+update public.disputes set status = 'withdrawn' where id = 'a3800000-0000-4000-8000-0000000000d1';
+select pg_temp.flip($q$ update public.reports set status = 'in_review', closed_at = null where id = 'a3900000-0000-4000-8000-000000000001' $q$);
+select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '5 days'
+  where user_id = pg_temp.uid('U-DRV') $q$);
+select is(pg_temp.refusal(format('select svc.delete_account(%L, now() + interval ''3 days'')', pg_temp.uid('U-DRV'))),
+  'PT409:invalid_state:open_report', 'a member with an open report against them waits, before the tenth day');
+select is(private.deletion_ready(pg_temp.uid('U-DRV'), now() + interval '3 days'), false, 'and is not ready');
+select is(pg_temp.del('U-DRV'), 'ok', 'after the tenth day they go, and the report stays for staff');
+select is((select count(*) from public.reports as r where r.id = 'a3900000-0000-4000-8000-000000000001' and r.target_user_id is null and r.status = 'in_review'),
+  1::bigint, 'with no target id');
+rollback to savepoint s9;
+
+savepoint s10;
+select vault.create_secret('fictitious-test-key-b43', 'ban_hash_key', 'B43 pgTAP only; rolled back');
+-- 10. Boundaries and corners of the hold (review of the 24 Dec rework).
+-- (a) a suspension that ended but is still on the profile, before the tenth day, holds nothing.
+select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '5 days'
+  where user_id = (select user_id from tests.personas where code = 'U-SUS') $q$);
+select pg_temp.flip($q$ update public.profile_private set suspended_until = now() + interval '1 day'
+  where user_id = (select user_id from tests.personas where code = 'U-SUS') $q$);
+select is(private.deletion_held(pg_temp.uid('U-SUS'), now() + interval '2 days'), null,
+  'a suspension that ended (still on the profile) holds nothing before the tenth day');
+select is(private.deletion_held(pg_temp.uid('U-SUS'), now() + interval '12 hours'), 'suspended', 'a running one holds, before the tenth day');
+select pg_temp.flip($q$ update public.profile_private set suspended_until = now() + interval '7 days'
+  where user_id = (select user_id from tests.personas where code = 'U-SUS') $q$);
+-- (c) the exact moment of the tenth day: nothing holds any more.
+select is(private.deletion_held(pg_temp.uid('U-SUS'), now() - interval '5 days' + interval '10 days'), null, 'at the tenth day exactly nothing holds');
+select is(private.deletion_held(pg_temp.uid('U-SUS'), now() - interval '5 days' + interval '10 days' - interval '1 second'), 'suspended',
+  'and a second before it, the suspension still holds');
+-- (b) every report state that is not closed holds.
+select pg_temp.flip($q$ update public.reports set status = 'open', closed_at = null where id = 'a3900000-0000-4000-8000-000000000001' $q$);
+select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() where user_id = pg_temp.uid('U-DRV') $q$);
+select is(private.deletion_held(pg_temp.uid('U-DRV'), now()), 'open_report', 'an open report holds');
+select pg_temp.flip($q$ update public.reports set status = 'escalated' where id = 'a3900000-0000-4000-8000-000000000001' $q$);
+select is(private.deletion_held(pg_temp.uid('U-DRV'), now()), 'open_report', 'an escalated report holds');
+select pg_temp.flip($q$ update public.reports set status = 'dismissed', closed_at = now() where id = 'a3900000-0000-4000-8000-000000000001' $q$);
+select is(private.deletion_held(pg_temp.uid('U-DRV'), now()), null, 'a closed report holds nothing');
+-- (e) a code that already stands (a ban) is left as it is: no end date is written over it.
+insert into private.banned_subjects (subject_hash, action_id)
+  values (private.subject_hash('11111111-1111-4111-8111-111111111111', '0d000000-0000-4000-8000-000000000008'), gen_random_uuid());
+select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '10 days'
+  where user_id = (select user_id from tests.personas where code = 'U-SUS') $q$);
+select is(pg_temp.refusal(format('select svc.delete_account(%L, now())', pg_temp.uid('U-SUS'))), 'ok', 'a member with a ban code on file goes');
+select is((select b.until from private.banned_subjects as b
+    where b.subject_hash = private.subject_hash('11111111-1111-4111-8111-111111111111', '0d000000-0000-4000-8000-000000000008')), null,
+  'and the ban code keeps no end date');
+rollback to savepoint s10;
+
+savepoint s11;
+-- A member whose suspension runs past the tenth day but who has no identity on file cannot go (no code could be kept).
+select vault.create_secret('fictitious-test-key-b43', 'ban_hash_key', 'B43 pgTAP only; rolled back');
+select pg_temp.flip($q$ update public.profile_private set deletion_requested_at = now() - interval '10 days'
+  where user_id = (select user_id from tests.personas where code = 'U-SUS') $q$);
+select pg_temp.flip($q$ delete from private.identity_links where user_id = (select user_id from tests.personas where code = 'U-SUS') $q$);
+select is(pg_temp.refusal(format('select svc.delete_account(%L, now())', pg_temp.uid('U-SUS'))), 'PT409:invalid_state:identity_missing',
+  'a running suspension and no identity: the deletion waits');
+rollback to savepoint s11;
 
 -- The widened CHECK stays narrow: a trip in progress (or any state but arrived and the final ones) still has its driver.
 select pg_temp.flip($q$ update public.trips set status = 'in_progress', started_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
