@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(10);
+select plan(13);
 set local search_path = "$user", public, extensions;
 
 delete from public.legal_documents;
@@ -35,6 +35,12 @@ select is((select d.requires_reacceptance from public.legal_documents as d where
 
 select private.publish_demo_legal_texts() \g /dev/null
 select is((select count(*)::int from public.legal_documents), 3, 'a second run adds nothing');
+
+-- Demo scenes 1, 2 and 7: first run reads the current charter and notice, and publishing a trip asks for consent
+-- to the current live-location notice.
+select is(private.legal_version('charter'), 'charter@v1', 'the current charter');
+select is(private.legal_version('privacy_notice'), 'privacy@v1', 'the current privacy notice');
+select is(private.consent_version('live_location'), 'live_location@v2', 'the current live-location version');
 
 delete from public.legal_documents;
 insert into public.legal_documents (kind, version, title, body_md, published_at)
