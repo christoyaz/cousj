@@ -1,8 +1,8 @@
 // The idle and 8-hour limits (06 §4.4) keep running on /mfa while a session has started: a read refused with
 // mfa_required sends a running session there (06 §4.2 step 6), and an unattended tab must not stay open on it.
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext } from '../../auth/AuthProvider';
 import { fakeAuth } from '../../auth/test-auth';
@@ -46,7 +46,8 @@ describe('the MFA page of a session that has started', () => {
     );
   });
 
-  it('runs no timers for a sign-in that has not started a session', () => {
+  it('runs no timers for a sign-in that has not started a session', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const auth = fakeAuth({
       staff: STAFF,
       startedAt: null,
@@ -62,6 +63,31 @@ describe('the MFA page of a session that has started', () => {
         </AuthContext.Provider>
       </I18nextProvider>,
     );
+    await act(() => vi.advanceTimersByTimeAsync(20 * 60_000));
     expect(auth.endLocal).not.toHaveBeenCalled();
   });
+
+  it('keeps the reason a session ended with when the page sends the member to /login', () => {
+    const auth = fakeAuth({ staff: null, startedAt: null, endReason: 'idle' });
+    const router = createMemoryRouter(
+      [
+        { path: '/mfa', element: <MfaPage /> },
+        { path: '/login', element: <Where /> },
+      ],
+      { initialEntries: ['/mfa'] },
+    );
+    render(
+      <I18nextProvider i18n={consoleI18n}>
+        <AuthContext.Provider value={auth}>
+          <RouterProvider router={router} />
+        </AuthContext.Provider>
+      </I18nextProvider>,
+    );
+    expect(screen.getByTestId('where').textContent).toBe('/login?reason=idle');
+  });
 });
+
+function Where() {
+  const { pathname, search } = useLocation();
+  return <p data-testid="where">{pathname + search}</p>;
+}

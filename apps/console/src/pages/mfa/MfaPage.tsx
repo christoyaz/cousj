@@ -24,7 +24,7 @@ const PROBLEMS = {
 export function MfaPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { staff, beginMfa, verifyMfa, startStaffSession, endLocal } = useAuth();
+  const { staff, endReason, beginMfa, verifyMfa, startStaffSession, endLocal } = useAuth();
   const [begun, setBegun] = useState<Begun | 'loading' | 'unavailable'>('loading');
   const [code, setCode] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -44,7 +44,10 @@ export function MfaPage() {
   }, [signedIn, beginMfa]);
 
   // A reload loses the in-memory session (06 §4.3): nobody is signed in, so start again.
-  if (!signedIn && !accepted) return <Navigate to="/login" replace />;
+  // The reason the last session ended with (a time-out on this very page, 06 §4.4) rides along, as the guard's does.
+  if (!signedIn && !accepted) {
+    return <Navigate to={endReason === null ? '/login' : `/login?reason=${endReason}`} replace />;
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
