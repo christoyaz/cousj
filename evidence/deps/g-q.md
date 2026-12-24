@@ -37,10 +37,11 @@ deploy and lands in the server order. Its proof is in that pull request.
 - Two majors, not proposed: `@maplibre/maplibre-gl-style-spec` 26.11.0 → 27.5.0 and `@react-native-async-storage/async-storage`
   2.2.0 → 3.2.1 (the second is Expo's).
 - Keycloak 26.8.4 (23 Dec) is under 7 days old.
-- GitHub Actions pins: `actions/setup-node` has v7.2.0 (`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`) and
-  `actions/create-github-app-token` has v3.5.0 (`acaece7d8da19e4b5d04e168913c70a76932682e`, released Fri 18 Dec, under
-  7 days at this run). Their release dates cannot be read from this session (the GitHub API refuses `actions/*`), so
-  no workflow pin moves here.
+- GitHub Actions pins: `actions/setup-node` has v7.2.0 (`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`, tagged commit
+  dated Tue 1 Dec 2026) and `actions/create-github-app-token` has v3.5.0 (`acaece7d8da19e4b5d04e168913c70a76932682e`,
+  tagged commit dated Fri 18 Dec 2026, under 7 days at this run). The GitHub API refuses `actions/*` from this session,
+  so no release date could be read; only the tagged commit's date came from `git`. No workflow pin moves in this pull
+  request: a workflow change is a critical change of its own, and for setup-node only a commit date is known.
 
 ## Container images: a second look for security fixes (nothing changed)
 
@@ -75,5 +76,5 @@ stays: the fix 8.0.0 breaks a call in `eas new`, and eas-cli 28.5.0 still asks f
 `pnpm lint`, `pnpm typecheck` and `pnpm format:check` clean. Console 993 tests (80 files), tools 3390 (138 files)
 and mobile 5285 (382 suites) passed. `pnpm console:build` finished (initial gzip 282281 B) and `pnpm mobile:bundle`
 finished; it prints the known warning that the JS bundle (7549416 B) is over design 05 §16's 6000000 B budget, as it
-did before this pass. `pnpm licences` shows the same three data-licence lines for review as before. No policy or check
+did before this pass. `pnpm licences` passes and lists four data, style or font licences for review (inter OFL-1.1, caniuse-lite CC-BY-4.0, mdn-data CC0-1.0, type-fest). No policy or check
 config changed, so no planted-failure proof is added (the G-F ones still stand).
