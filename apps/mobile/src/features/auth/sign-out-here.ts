@@ -15,6 +15,7 @@ import type { SupabaseClient, SupportedStorage } from '@cousj/api-client';
 import { removeExportCopy } from '../../lib/export-file';
 import { LargeSecureStore } from '../../lib/large-secure-store';
 import { unregisterPush } from '../../lib/push-native';
+import { clearWaitingSends } from '../chat/waiting-sends';
 import { SESSION_STORAGE_KEY, getSupabase } from '../../lib/supabase';
 import { endLiveSharing, liveSharingTripId } from '../live/live-start';
 import { stopLiveSharing } from '../live/live-task';
@@ -89,6 +90,8 @@ export async function signOutOnThisPhone(
   ports: SignOutHerePorts = productionPorts(),
   now: () => number = Date.now,
 ): Promise<void> {
+  // A message still waiting to be sent is this member's: dropped before anything can send it.
+  clearWaitingSends();
   // Sharing first: nothing below may keep the position going.
   await clean(() => ports.endSharing(), STEP_WAIT_MS);
   await clean(() => ports.removeChannels(), STEP_WAIT_MS);
