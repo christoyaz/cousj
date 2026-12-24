@@ -1190,7 +1190,13 @@ describe("PassengerTrip, the driver's change (05 M32, S0-67, S0-111; B36)", () =
   it('closes M27 and the driver card from their Close buttons', async () => {
     searched();
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByTestId('trip.action-primary'));
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
