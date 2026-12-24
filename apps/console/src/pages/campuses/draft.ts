@@ -64,7 +64,8 @@ export function degrees(text: string, [low, high]: readonly [number, number]): n
   return value >= low && value <= high ? value : null;
 }
 
-function pointOf(draft: CampusDraft): [number, number] | null {
+/** [longitude, latitude] as the server would keep it, or null while either field is not usable. */
+export function pointOf(draft: CampusDraft): [number, number] | null {
   const longitude = degrees(draft.longitude, LONGITUDE);
   const latitude = degrees(draft.latitude, LATITUDE);
   return longitude === null || latitude === null ? null : [rounded(longitude), rounded(latitude)];
@@ -73,8 +74,13 @@ function pointOf(draft: CampusDraft): [number, number] | null {
 /** The server keeps 5 decimals, so more of them is not a change. */
 export const rounded = (value: number): number => Number(value.toFixed(5));
 
+/** Numbers, on the globe: the map library throws at a latitude past 90. */
 const isPosition = (value: unknown): boolean =>
-  Array.isArray(value) && value.length >= 2 && value.every((part) => typeof part === 'number');
+  Array.isArray(value) &&
+  value.length >= 2 &&
+  value.every((part) => typeof part === 'number') &&
+  Math.abs(value[0] as number) <= 180 &&
+  Math.abs(value[1] as number) <= 90;
 
 /** The outline the text holds: null for none, undefined when the text is not a polygon the server would take. */
 export function outlineOf(text: string): GeoPolygon | null | undefined {

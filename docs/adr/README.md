@@ -42,6 +42,7 @@ An ADR is required for:
 | [0027](0027-export-share-dependencies.md)         | The data export's share sheet: expo-file-system and expo-sharing (native)                                                                         | accepted, Wed 23 Dec 2026 | B43                    |
 | [0029](0029-eas-cli-in-actions.md)                | `eas-cli` 28.2.0 in GitHub Actions, from a lockfile of its own, to start Android builds in Expo                                                   | accepted, Thu 24 Dec 2026 | B04                    |
 | [0030](0030-task-manager-patch.md)                | A pnpm patch for expo-task-manager 57.0.24: its Android job is not persisted, so the app needs no boot permission                                 | accepted, Thu 24 Dec 2026 | B38a                   |
+| [0031](0031-screens-mounting-patch.md)            | A pnpm patch for react-native-screens 4.26.2: upstream's fix for a cold-start crash on Android                                                    | accepted, Thu 24 Dec 2026 | B21                    |
 
 ## Named by the design, not written yet
 
