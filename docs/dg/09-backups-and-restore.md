@@ -67,7 +67,7 @@ If a `--live` restore fails, its message says which state it left: the database 
 
 ### After a restore
 
-Re-run the account deletions newer than the backup: list the `account.deleted` entries in `audit_log` newer than the snapshot and delete those accounts again. The data export and a nightly retention job of B43 are built, the account-deletion routine is not, so until it exists and the restore script calls it there is nothing to replay and this is a known gap.
+Re-run the account deletions newer than the backup: list the `account.deleted` entries in `audit_log` newer than the snapshot and delete those accounts again. The account-deletion routine is built (`svc.delete_account`, audited as `account.deleted`), but no restore script replays it: do this step by hand. This is a known gap.
 
 ## Verification
 
