@@ -27,7 +27,7 @@ $migration$;
 -- B43 part 5b: private.deletion_effects (as 20261222650000_b43_deletion_lock_order.sql has it) with its trip set read before the
 -- locks and checked again after the user locks: a seat accepted while the deletion waited for a user lock would otherwise be ended
 -- under a trip lock taken after the user locks, which can deadlock with the driver's cancel of that trip (found by the ban-sessions
--- review, 24 Dec 2026). The call then stops with 40001 and rolls back whole; the caller tries again.
+-- review, 24 Dec 2026). The call then stops with invalid_state (reason seat_appeared) and rolls back whole; the caller tries again.
 create or replace function private.deletion_effects(p_uid uuid, p_now timestamptz) returns jsonb
 language plpgsql volatile set search_path = ''
 as $$
@@ -59,11 +59,12 @@ begin
   end loop;
   -- A seat or a trip that appeared while a user lock was awaited (an accept that held the member's lock committed first) is on a
   -- trip not locked above, and a trip lock taken now would come after the user locks (03 §1.8 puts trips first): it could deadlock
-  -- with a driver's cancel of that trip, which holds the trip and wants the member's lock. The whole call is rolled back and tried
-  -- again instead (the job runs hourly; a request is retried by the app): nothing is left half done.
+  -- with a driver's cancel of that trip, which holds the trip and wants the member's lock. The whole call is rolled back (a refusal, invalid_state
+  -- with the reason seat_appeared) and tried again instead (the job runs hourly; a request is retried by the app): nothing is left half done.
   if exists (select 1 from (select private.sanction_trips(p_uid, 'infinity') as x
         union select s.trip_id from private.sanction_seats(p_uid, 'infinity') as s) as n where not (n.x = any (v_locked))) then
-    raise exception using errcode = '40001', message = 'deletion_retry';
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'seat_appeared')::text, hint = 'errors.invalid_state';
   end if;
   for v_id in select x from private.sanction_trips(p_uid, 'infinity') as x
     where x not in (select r from private.running_trips(p_uid) as r) order by 1 loop
@@ -98,7 +99,7 @@ end;
 $$;
 revoke all on function private.deletion_effects(uuid, timestamptz) from public, anon, authenticated, service_role;
 comment on function private.deletion_effects(uuid, timestamptz) is
-  'B43, 03 §3.18: ends what a scheduled deletion ends at once (trips and seats not yet started, requests, pins, series), taking the series locks FOR NO KEY UPDATE, the trips, then the user locks in one ascending pass (03 §1.8); a trip or seat that appeared meanwhile stops the call with 40001 (retry).';
+  'B43, 03 §3.18: ends what a scheduled deletion ends at once (trips and seats not yet started, requests, pins, series), taking the series locks FOR NO KEY UPDATE, the trips, then the user locks in one ascending pass (03 §1.8); a trip or seat that appeared meanwhile stops the call with invalid_state, reason seat_appeared (retry).';
 
 -- trips_driver_chk refuses the null driver that deleting a member sets (SET NULL) on a trip that has arrived: its contest window may
 -- still be open, or a contest stays open for staff after the tenth day. The state is widened by one value (arrived); a trip not yet

@@ -16,7 +16,7 @@ report (12 months after closure); only the row's own target id is set null. Revi
 (no other Storage bucket holds member data on main).
 
 Lock order, found by the ban-sessions review: `private.deletion_effects` is replaced again (its trip set is read before the locks and
-checked again after the user locks; a seat or trip that appeared meanwhile stops the call with 40001 `deletion_retry`, rolled back whole,
+checked again after the user locks; a seat or trip that appeared meanwhile stops the call with `invalid_state` (reason `seat_appeared`), rolled back whole,
 for the job or the app to try again), with a race test `tools/races/b43-deletion-race.int.test.ts` (an accept holds the member's lock and
 commits a seat on a trip the deletion did not lock, while the driver's cancel holds that trip and wants the member's lock). The deadlock
 itself depends on which waiter wakes first, so the test asserts the property: no seat is ended on an unlocked trip, and nobody is a

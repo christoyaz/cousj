@@ -2,9 +2,9 @@
 // the driver's cancel. The member P's deletion (private.deletion_effects) waits for P's lock, which an accept holds; the accept
 // then commits a seat of P on the driver Q's trip T (a trip the deletion had not locked); the driver's cancel of T holds T and
 // wants P's lock. Before the fix the deletion went on, ended the seat and wanted T: a deadlock. Now it finds the seat on a trip
-// it did not lock and stops with 40001 (deletion_retry), rolled back whole, for its caller to try again.
+// it did not lock and stops with invalid_state (seat_appeared), rolled back whole, for its caller to try again.
 // Whether the deadlock itself happens depends on which waiter wakes first, so the case asserts the property that prevents it: the
-// deletion never ends a seat on a trip it did not lock (it stops with 40001), and neither session is ever chosen as a deadlock victim.
+// deletion never ends a seat on a trip it did not lock (it stops with invalid_state), and neither session is ever chosen as a deadlock victim.
 // The accept and the cancel are written out as the lock orders they take (the trip, then the users in ascending id), so the case
 // does not depend on the RPCs' other rules. Fictitious members (ids b43a0000-…), removed before and after. Needs the local stack.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
@@ -60,11 +60,14 @@ class Session {
     if (this.waiting !== null) throw new Error(`${this.name}: a run is still pending`);
     return new Promise((resolve, reject) => {
       this.waiting = (text) => {
-        if (this.err !== '') {
-          const err = this.err;
-          this.err = '';
-          reject(new Error(`${this.name}: ${err}`));
-        } else resolve(text);
+        // psql's error text comes on its own stream: give it a moment to arrive.
+        setTimeout(() => {
+          if (this.err !== '') {
+            const err = this.err;
+            this.err = '';
+            reject(new Error(`${this.name}: ${err}`));
+          } else resolve(text);
+        }, 150);
       };
       this.proc.stdin.write(`${sql}\n\\echo ${END}\n`);
     });
@@ -187,7 +190,7 @@ update public.trips set seats_booked = 1 where id = '${TRIP}';`);
     expect(deletionAnswer).not.toMatch(/deadlock/);
     expect(cancelAnswer).not.toMatch(/deadlock/);
     // The deletion saw a seat on a trip it had not locked and stopped whole, for the caller to try again.
-    expect(deletionAnswer).toMatch(/deletion_retry/);
+    expect(deletionAnswer).toMatch(/seat_appeared/);
     await deletion.run('rollback;');
     await cancel.run('rollback;');
     expect(
