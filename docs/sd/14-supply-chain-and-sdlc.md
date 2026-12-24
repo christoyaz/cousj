@@ -54,13 +54,23 @@ Exceptions are recorded in `osv-scanner.toml` with an expiry of at most 30 days,
 
 ## Not built yet
 
-| Item (08 §18.1)                       | State                                                                                                                                                       |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SBOM                                  | Tool chosen (`pnpm sbom`, [ADR 0004](../adr/0004-sbom-tool.md)); no release workflow generates it. A lockfile SBOM does not list the app's native libraries |
-| Trivy, ZAP, testssl, MobSF            | Not built (B50)                                                                                                                                             |
-| WAF test lane                         | Local lane built, not in CI; weekly job and staging names not built (B50a); see [Annex I](annex-i-waf-integration-summary.md)                               |
-| k6 load test                          | Not built (B101)                                                                                                                                            |
-| OpenSSF Scorecard                     | Not built                                                                                                                                                   |
-| Release workflow with manual approval | Not built                                                                                                                                                   |
+| Item (08 §18.1)                       | State                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| SBOM                                  | Tool chosen (`pnpm sbom`, [ADR 0004](../adr/0004-sbom-tool.md)); run by hand on Thu 24 Dec 2026 at main `3b2b38a2`: 1,004 npm components (713 without development dependencies), none without a licence field; the output is not in the repository and no release workflow generates it. It does not list container images, the Edge Functions' Deno imports or the app's native libraries |
+| Trivy, ZAP, testssl, MobSF            | Not built (B50)                                                                                                                                                                                                                                                                                                                                                                            |
+| WAF test lane                         | Local lane built, not in CI; weekly job and staging names not built (B50a); see [Annex I](annex-i-waf-integration-summary.md)                                                                                                                                                                                                                                                              |
+| k6 load test                          | Not built (B101)                                                                                                                                                                                                                                                                                                                                                                           |
+| OpenSSF Scorecard                     | Not built                                                                                                                                                                                                                                                                                                                                                                                  |
+| Release workflow with manual approval | Not built                                                                                                                                                                                                                                                                                                                                                                                  |
 
-TODO(docs): SBOM, scanner results and the release workflow (B50, B106).
+## Making the SBOM and the licence list
+
+```
+pnpm sbom --sbom-format cyclonedx            # add --prod to leave out development dependencies
+pnpm -r licenses list --prod --json          # production dependencies, grouped by licence
+node tools/checks/licences.ts                # the licence rule, also run in pr-checks
+```
+
+On Thu 24 Dec 2026 the licence check passed for 863 packages (603 shipped in the app or the console); four data, style or font licences are listed for review.
+
+TODO(docs): scanner results and the release workflow (B50, B106).

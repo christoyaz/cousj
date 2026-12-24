@@ -24,7 +24,7 @@ ASVS applies to the API and the console; MASVS to the app.
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | A01 Broken access control      | RLS, writes through functions, access matrices and attack tests in CI, private Realtime channels                    |                                                          |
 | A02 Security misconfiguration  | Console CSP and headers, splinter in CI, `preflight.sh`                                                             | Live Auth-settings check not built; GraphQL not disabled |
-| A03 Software supply chain      | Pinned Actions and images, frozen lockfile, osv-scanner, pnpm audit, zizmor                                         | No container scan, no SBOM                               |
+| A03 Software supply chain      | Pinned Actions and images, frozen lockfile, osv-scanner, pnpm audit, zizmor                                         | No container scan; SBOM by hand only                     |
 | A04 Cryptographic failures     | HTTPS and HSTS at the edge, encrypted session on the phone                                                          | No TLS scan recorded                                     |
 | A05 Injection                  | Static SQL in functions, typed API client, React escaping, CSP, injection attack tests on the local stack (partial) | No scanner-based dynamic test                            |
 | A06 Insecure design            | Threat model, seat locking, idempotency keys, per-user limits                                                       | [Chapter 3](03-threat-model.md) lists the open items     |

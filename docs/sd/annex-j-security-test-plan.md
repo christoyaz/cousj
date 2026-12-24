@@ -69,7 +69,7 @@ Partial coverage only, not a substitute for running the catalogue.
 | PT-LIVE (05 and 06 partial)               | database and Realtime tests, `native-guard`, the location lint rule (`packages/config/eslint.js`) |
 | PT-RATE, INJ, XSS, ERR, ARR, PRIV, DL     | in part, per case: `security/pt-coverage.yaml`                                                    |
 | PT-CONF                                   | database configuration check, Splinter                                                            |
-| PT-SC (part)                              | dependency audit and secret scan in CI; no SBOM                                                   |
+| PT-SC (part)                              | dependency audit and secret scan in CI; SBOM by hand (chapter 14)                                 |
 | PT-EDGE-01 (configuration only)           | `tools/checks/caddyfile.test.ts`; not run against a server                                        |
 
 Not covered: PT-LOG-01 over the whole stack, PT-MOB, PT-NET, the other PT-WAF cases, the cases the register marks partial, not local or not built, PT-DL on a device.
