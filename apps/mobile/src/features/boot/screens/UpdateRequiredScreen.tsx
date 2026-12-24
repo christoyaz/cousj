@@ -2,7 +2,7 @@
 // USJ's full logo in the middle (160 wide, decorative: the sentence carries the meaning), the sentence
 // under it in ink, then its filled 48 dp button across the page, 32 dp from each side, as the S4-Blocked
 // boards draw it: Update (the download icon) or Try again (the refresh icon). It scrolls at a large text.
-// Emergency (X5) joins at the bottom with its extra. A pure screen: the actions are the caller's.
+// Emergency (X5) is a red text button at the bottom while its flag is on. A pure screen: the actions are the caller's.
 import { Image, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,7 +15,10 @@ const LOGO_WIDTH = 160; // S0-82: "USJ's full logo in the middle (160)"
 // aspectRatio derive the width from that height, which drew the logo 1024 wide on the device.
 const LOGO_HEIGHT = (LOGO_WIDTH * 408) / 1024; // the picture's own height over its width
 
-export type UpdateRequiredScreenProps =
+export type UpdateRequiredScreenProps = {
+  /** X5: "Emergency" at the bottom, while features.urgence is on (S0-82). */
+  onEmergency?: () => void;
+} & (
   | {
       kind: 'update';
       /** Called when Update is pressed; the caller decides what it does (a store link, or the boot again). */
@@ -30,7 +33,8 @@ export type UpdateRequiredScreenProps =
       onRetry: () => void;
       /** True while the retry runs: Try again is busy and disabled. */
       retrying?: boolean;
-    };
+    }
+);
 
 export function UpdateRequiredScreen(props: UpdateRequiredScreenProps) {
   const theme = useAppTheme();
@@ -85,6 +89,14 @@ export function UpdateRequiredScreen(props: UpdateRequiredScreenProps) {
           />
         )}
       </View>
+      {props.onEmergency === undefined ? null : (
+        <AppButton
+          variant="destructiveText"
+          label={t('emergency.button.a11y')}
+          onPress={props.onEmergency}
+          testID="update.emergency"
+        />
+      )}
     </ScrollView>
   );
 }

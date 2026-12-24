@@ -16,7 +16,7 @@ import { useAppTheme } from '../../../theme/theme';
 import { ErrorState } from '../../../ui';
 import { useTrip } from '../useTrip';
 import { useTripTopic } from '../useTripTopic';
-import { EmergencyButton } from '../../emergency';
+import { EmergencyButton, emergencyEntry } from '../../emergency';
 import { DriverTripPage } from './DriverTripPage';
 import { PassengerTrip } from './PassengerTrip';
 
@@ -57,7 +57,7 @@ export function TripRoute() {
     return (
       <>
         <DriverTripPage trip={query.trip} now={new Date()} onChanged={refetch} />
-        <EmergencyButton tripId={tripId} />
+        <EmergencyButton tripId={tripId} entry={emergencyEntry(query.trip, new Date())} />
       </>
     );
   }
@@ -70,7 +70,12 @@ export function TripRoute() {
         showDriver={show === 'driver'}
         openChanges={sheet === 'changes'}
       />
-      {relation === 'passenger' ? <EmergencyButton tripId={tripId} /> : null}
+      {query.status === 'ready' && query.trip.relation === 'passenger' ? (
+        <EmergencyButton
+          tripId={tripId}
+          entry={emergencyEntry(query.trip, new Date(), query.trip.myBooking.status)}
+        />
+      ) : null}
     </>
   );
 }

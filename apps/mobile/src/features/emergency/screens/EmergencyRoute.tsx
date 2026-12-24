@@ -4,9 +4,9 @@
 // the trip it was opened from and opens the OS share sheet with text only; nothing goes anywhere else.
 import { getTripShareCard } from '@cousj/api-client';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Linking, Share, View } from 'react-native';
+import { Alert, Linking, Share } from 'react-native';
 import { getSupabase } from '../../../lib/supabase';
 import { shareText } from '../share-text';
 import { EMERGENCY_TIMEOUT_MS, useEmergency } from '../useEmergency';
@@ -19,6 +19,10 @@ export function EmergencyRoute() {
   const { status, numbers } = useEmergency();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  // The read in flight: left with the screen, so no share sheet opens over another page.
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
 
   useEffect(() => {
     if (status === 'off') router.replace('/');
@@ -34,10 +38,12 @@ export function EmergencyRoute() {
     setBusy(true);
     setFailed(false);
     const controller = new AbortController();
+    pending.current = controller;
     const timer = setTimeout(() => controller.abort(), EMERGENCY_TIMEOUT_MS);
     try {
       const card = await getTripShareCard(getSupabase(), id, controller.signal);
-      if (card.error !== null) setFailed(true);
+      // Left, or given up: nothing is shared.
+      if (controller.signal.aborted || card.error !== null) setFailed(true);
       // A dismissed or refused share sheet leaves the screen as it is.
       else await Share.share({ message: shareText(card.data, t) }).catch(() => undefined);
     } catch {
@@ -48,14 +54,17 @@ export function EmergencyRoute() {
     }
   };
 
-  if (status !== 'on') return <View style={{ flex: 1 }} />;
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  // Still reading: the title and the way back, and no number until the flag says on.
   return (
     <EmergencyScreen
-      numbers={numbers}
-      share={tripId === undefined ? null : { busy, onPress: () => void share(tripId) }}
+      numbers={status === 'on' ? numbers : []}
+      share={
+        status !== 'on' || tripId === undefined ? null : { busy, onPress: () => void share(tripId) }
+      }
       shareFailed={failed}
       onCall={call}
-      onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+      onBack={back}
     />
   );
 }

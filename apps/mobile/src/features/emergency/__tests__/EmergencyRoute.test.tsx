@@ -87,4 +87,25 @@ describe('EmergencyRoute (05 M50)', () => {
     ).toBeOnTheScreen();
     await act(async () => {});
   });
+
+  it('has a way back while it is still reading', async () => {
+    mockSettings.mockReturnValue(new Promise(() => undefined));
+    await renderWithI18n(<EmergencyRoute />);
+    expect(screen.getByRole('button', { name: 'Back' })).toBeOnTheScreen();
+  });
+
+  it('opens no share sheet after the screen was left', async () => {
+    mockParams = { tripId: 't1' };
+    let answer: (value: unknown) => void = () => undefined;
+    mockCard.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    const view = await renderWithI18n(<EmergencyRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Share trip details' }));
+    await view.unmount();
+    await act(() => {
+      answer({ data: card, error: null });
+      return Promise.resolve();
+    });
+    expect(share).not.toHaveBeenCalled();
+  });
 });

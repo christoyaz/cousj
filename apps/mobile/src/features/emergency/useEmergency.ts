@@ -41,8 +41,13 @@ export function useEmergency(): Emergency {
       // A saved "on" shows at once; a saved "off" waits for the server's answer.
       if (live && saved?.enabled === true) setState(view(saved));
       // No network, or no client: the saved copy stands.
-      const fresh = await (async () =>
-        getEmergencySettings(getSupabase(), controller.signal))().catch(() => null);
+      // The race also ends a wait the abort signal does not reach (a token refresh with no network).
+      const fresh = await Promise.race([
+        (async () => getEmergencySettings(getSupabase(), controller.signal))().catch(() => null),
+        new Promise<null>((resolve) =>
+          controller.signal.addEventListener('abort', () => resolve(null)),
+        ),
+      ]);
       clearTimeout(timer);
       if (fresh !== null) {
         AsyncStorage.setItem(EMERGENCY_KEY, JSON.stringify(fresh)).catch(() => undefined);

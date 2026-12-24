@@ -2,3 +2,4 @@
 export { EmergencyButton } from './components/EmergencyButton';
 export { EmergencyRoute } from './screens/EmergencyRoute';
 export { useEmergency } from './useEmergency';
+export { emergencyEntry } from './window';

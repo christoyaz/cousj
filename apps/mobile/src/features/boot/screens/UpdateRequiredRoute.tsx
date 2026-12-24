@@ -6,6 +6,7 @@
 // is booting the page stays as it was, and so it does when the re-run cannot reach the server (`unreachable`):
 // BootRedirect does not move away from it and M01's unreachable splash is not drawn here, so the button stays
 // free and the member can try again. Any other state draws nothing, since BootRedirect moves it away.
+import { useRouter } from 'expo-router';
 import * as Application from 'expo-application';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
@@ -13,7 +14,7 @@ import { Platform } from 'react-native';
 import { getBuildInfo } from '../../../lib/buildInfo';
 import { useBoot } from '../BootProvider';
 import { UpdateRequiredScreen } from './UpdateRequiredScreen';
-import { EmergencyButton } from '../../emergency';
+import { useEmergency } from '../../emergency';
 
 type Reason = 'version' | 'maintenance';
 
@@ -33,6 +34,9 @@ function storeUrl(): string | null {
 export function UpdateRequiredRoute() {
   const boot = useBoot();
   const { state } = boot;
+  const router = useRouter();
+  const emergencyProps =
+    useEmergency().status === 'on' ? { onEmergency: () => router.push('/emergency') } : {};
   // Fire and forget: the screen's handlers return nothing, and the busy state comes from the boot state.
   const retry = () => {
     void boot.retry();
@@ -56,23 +60,23 @@ export function UpdateRequiredRoute() {
       Linking.openURL(url).catch(() => undefined);
     };
     return (
-      <>
-        <UpdateRequiredScreen kind="update" onUpdate={onUpdate} retrying={state === null} />
-        <EmergencyButton />
-      </>
+      <UpdateRequiredScreen
+        kind="update"
+        onUpdate={onUpdate}
+        retrying={state === null}
+        {...emergencyProps}
+      />
     );
   }
   if (current === 'maintenance') {
     return (
-      <>
-        <UpdateRequiredScreen
-          kind="maintenance"
-          until={MAINTENANCE_END_UNKNOWN}
-          onRetry={retry}
-          retrying={state === null}
-        />
-        <EmergencyButton />
-      </>
+      <UpdateRequiredScreen
+        kind="maintenance"
+        until={MAINTENANCE_END_UNKNOWN}
+        onRetry={retry}
+        retrying={state === null}
+        {...emergencyProps}
+      />
     );
   }
   return null;

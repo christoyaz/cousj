@@ -8,13 +8,21 @@ import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton } from '../../../ui';
 import { useEmergency } from '../useEmergency';
 
-export function EmergencyButton({ tripId }: { tripId?: string }) {
+export function EmergencyButton({
+  tripId,
+  entry = 'trip',
+}: {
+  tripId?: string;
+  /** emergencyEntry's answer for the trip page it sits on. */
+  entry?: 'hidden' | 'trip' | 'plain';
+}) {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top } = useSafeAreaInsets();
   const { status } = useEmergency();
-  if (status !== 'on') return null;
+  if (status !== 'on' || entry === 'hidden') return null;
+  const withTrip = entry === 'trip' ? tripId : undefined;
   return (
     <View
       style={{
@@ -30,7 +38,9 @@ export function EmergencyButton({ tripId }: { tripId?: string }) {
         accessibilityLabel={t('emergency.button.a11y')}
         onPress={() =>
           router.push(
-            tripId === undefined ? '/emergency' : { pathname: '/emergency', params: { tripId } },
+            withTrip === undefined
+              ? '/emergency'
+              : { pathname: '/emergency', params: { tripId: withTrip } },
           )
         }
         color="error"
