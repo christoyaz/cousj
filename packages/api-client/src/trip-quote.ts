@@ -9,16 +9,19 @@ import {
   parseInsertQuote,
   parseInviteQuote,
   parsePinQuote,
+  parsePinRefine,
+  PIN_REFINE_MAX,
   parsePublishQuote,
   type EditQuote,
   type InsertQuote,
   type InviteQuote,
   type PinQuote,
+  type PinRefineAnswer,
   type PublishQuote,
 } from '@cousj/schemas';
 import { settle, type RpcResult } from './first-run-reads.ts';
 
-export type { EditQuote, InsertQuote, InviteQuote, PinQuote, PublishQuote };
+export type { EditQuote, InsertQuote, InviteQuote, PinQuote, PinRefineAnswer, PublishQuote };
 
 /** The caller rounds the pin before it is sent. */
 export interface PublishQuoteInput {
@@ -179,6 +182,29 @@ export async function quotePin(
     },
     signal,
     parsePinQuote,
+  );
+}
+
+/**
+ * The driver's refine of the passenger pins along their trip (B32, 04 §2.6; M28): mode `refine` with the trip and
+ * the first ten pin ids, never a coordinate. An answer about a pin that was not asked is a fault.
+ */
+export async function getPinRefine(
+  client: TripQuoteClient,
+  tripId: string,
+  pinIds: readonly string[],
+  signal: AbortSignal,
+): Promise<RpcResult<PinRefineAnswer>> {
+  const asked = pinIds.slice(0, PIN_REFINE_MAX);
+  const known = new Set(asked.map((id) => id.toLowerCase()));
+  return invokeQuote(
+    client,
+    { mode: 'refine', trip_id: tripId, passenger_request_ids: asked },
+    signal,
+    (answer) => {
+      const parsed = parsePinRefine(answer);
+      return parsed?.results.every((r) => known.has(r.id.toLowerCase())) ? parsed : null;
+    },
   );
 }
 
