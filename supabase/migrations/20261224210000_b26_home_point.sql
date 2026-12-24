@@ -36,7 +36,8 @@ grant execute on function public.get_my_home_point() to authenticated;
 comment on function public.get_my_home_point() is 'B26, 02 S0-124b: the caller''s own home point, or null.';
 
 -- "Kept until you remove it": Offer a ride fills the point in and quotes it on its own, so a drive quoted and not
--- published would keep a copy. They go with the point; the app simply quotes again.
+-- published would keep a copy. They go with the point; a draft left open quotes again once its quote has expired or
+-- its form changes.
 create function private.drop_draft_quotes(p_uid uuid) returns void
 language sql volatile set search_path = ''
 as $$

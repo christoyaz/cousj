@@ -68,6 +68,12 @@ export function initialPublishForm(now: Date, campusId: string | null): PublishF
   };
 }
 
+/**
+ * The points the app filled in by itself (the home point, 02 S0-124b). Not the member's choice, so a swap of
+ * direction drops them: home never becomes the far end of a ride from campus.
+ */
+const filledIn = new WeakSet<PublishPlace>();
+
 const withoutTimes = (form: PublishForm): PublishForm => ({
   ...form,
   leaveAt: null,
@@ -83,7 +89,11 @@ export function publishFormReducer(form: PublishForm, action: PublishFormAction)
     case 'direction':
       return action.direction === form.direction
         ? form
-        : withoutTimes({ ...form, direction: action.direction });
+        : withoutTimes({
+            ...form,
+            direction: action.direction,
+            place: form.place !== null && filledIn.has(form.place) ? null : form.place,
+          });
     case 'place':
       return {
         ...form,
@@ -93,10 +103,12 @@ export function publishFormReducer(form: PublishForm, action: PublishFormAction)
           lng: round5(action.place.lng),
         },
       };
-    case 'prefill':
-      return form.place === null
-        ? publishFormReducer(form, { type: 'place', place: action.place })
-        : form;
+    case 'prefill': {
+      if (form.place !== null) return form;
+      const filled = publishFormReducer(form, { type: 'place', place: action.place });
+      if (filled.place !== null) filledIn.add(filled.place);
+      return filled;
+    }
     case 'day':
       return { ...form, day: action.day };
     case 'leaveAt':
@@ -117,7 +129,9 @@ export function publishFormReducer(form: PublishForm, action: PublishFormAction)
  * same seats and weekly choice, the time empty (never copied: the driver chooses it).
  */
 export function returnTripForm(form: PublishForm): PublishForm {
-  return withoutTimes({ ...form, direction: 'from_campus' });
+  // The point has been used on a trip by now: it is the member's own, so a copy that is not marked as filled in.
+  const place = form.place === null ? null : { ...form.place };
+  return withoutTimes({ ...form, direction: 'from_campus', place });
 }
 
 /**
