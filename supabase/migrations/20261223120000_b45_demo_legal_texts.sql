@@ -8,10 +8,14 @@ as $fn$
 declare
   v_env constant text := lower(btrim(coalesce(pg_catalog.current_setting('app.env', true), '')));
   v_reason constant text := 'The student approved this text for the demo with invented data, 24 Dec 2026.';
+  v_onboarded uuid[];
 begin
   if v_env not in ('staging', 'local') then
     return;
   end if;
+  -- Publishing a charter or notice sends every member back through first run. Those who had already accepted these
+  -- very versions (the demo's seeded members) are put back.
+  v_onboarded := array(select pp.user_id from public.profile_private as pp where pp.onboarded_at is not null);
   if not exists (select 1 from public.legal_documents as l where l.kind = 'charter' and l.version = 'charter@v1') then
     perform private.publish_legal_document(null, 'charter', 'charter@v1', 'Charter', $legal$This charter is the set of rules members accept to use CoUSJ, the carpool app for the USJ community. CoUSJ is a student competition project. This text is a draft that USJ has not approved. Questions: privacy@demo.usj.test.
 
@@ -196,6 +200,7 @@ $legal$, v_reason);
     perform private.publish_legal_document(null, 'live_location_notice', 'live_location@v2', 'Live location while you drive', $legal$To offer rides, you share your live location while you drive. Only the booked passengers of the trip see your position on the map, from when you tap Start trip until the trip ends: arrival at the campus, the last drop-off, or the time limit (30 minutes after your latest arrival time, and never more than 2 hours). Near where you start, your position is hidden from them. Your position is also sent to our server to work out arrival times, which your booked passengers receive, also while your position is hidden. Your location is never stored. During the trip only: on Android the app keeps using your location when it is in the background or the screen is off; on iPhone it uses it only while the app is open on screen. Your phone also uses your location to detect arrival at the campus and tells us that you arrived. If you don't accept, you can still ride as a passenger, but you can't offer rides. If your phone's location is off during a trip, the trip still goes ahead and your passengers see that your location isn't shared. You can withdraw this in the Privacy centre; it then applies from your next trip.
 $legal$, v_reason);
   end if;
+  perform private.complete_onboarding(m.id) from unnest(v_onboarded) as m (id);
 end;
 $fn$;
 revoke all on function private.publish_demo_legal_texts() from public, anon, authenticated, service_role;
