@@ -549,6 +549,7 @@ describe('compose auth: the values of settings the check knows', () => {
     'GOTRUE_SITE_URL: ${SITE_URL}',
     'GOTRUE_JWT_SECRET: ${SIGNING_SECRET:?set it}',
     'GOTRUE_JWT_KEYS: ${JWT_KEYS:-}',
+    'GOTRUE_LOG_LEVEL: error',
   ])('accepts %s', (line) => {
     expect(withOverride(line)).toEqual([]);
   });
