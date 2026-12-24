@@ -30,6 +30,17 @@ const view = (settings: EmergencySettings | null): Emergency => ({
   numbers: settings?.numbers ?? DEFAULT_NUMBERS,
 });
 
+/**
+ * The read's answer, or null once the signal aborts: the abort does not reach every wait (a token refresh with
+ * no network).
+ */
+export function endedBy<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T | null> {
+  return Promise.race([
+    (async () => read())(),
+    new Promise<null>((resolve) => signal.addEventListener('abort', () => resolve(null))),
+  ]);
+}
+
 export function useEmergency(): Emergency {
   const [state, setState] = useState<Emergency>({ status: 'loading', numbers: DEFAULT_NUMBERS });
   useEffect(() => {
@@ -41,13 +52,9 @@ export function useEmergency(): Emergency {
       // A saved "on" shows at once; a saved "off" waits for the server's answer.
       if (live && saved?.enabled === true) setState(view(saved));
       // No network, or no client: the saved copy stands.
-      // The race also ends a wait the abort signal does not reach (a token refresh with no network).
-      const fresh = await Promise.race([
-        (async () => getEmergencySettings(getSupabase(), controller.signal))().catch(() => null),
-        new Promise<null>((resolve) =>
-          controller.signal.addEventListener('abort', () => resolve(null)),
-        ),
-      ]);
+      const fresh = await endedBy(controller.signal, () =>
+        getEmergencySettings(getSupabase(), controller.signal),
+      ).catch(() => null);
       clearTimeout(timer);
       if (fresh !== null) {
         AsyncStorage.setItem(EMERGENCY_KEY, JSON.stringify(fresh)).catch(() => undefined);

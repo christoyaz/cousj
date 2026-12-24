@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Linking, Share } from 'react-native';
 import { getSupabase } from '../../../lib/supabase';
 import { shareText } from '../share-text';
-import { EMERGENCY_TIMEOUT_MS, useEmergency } from '../useEmergency';
+import { EMERGENCY_TIMEOUT_MS, endedBy, useEmergency } from '../useEmergency';
 import { EmergencyScreen } from './EmergencyScreen';
 
 export function EmergencyRoute() {
@@ -41,9 +41,11 @@ export function EmergencyRoute() {
     pending.current = controller;
     const timer = setTimeout(() => controller.abort(), EMERGENCY_TIMEOUT_MS);
     try {
-      const card = await getTripShareCard(getSupabase(), id, controller.signal);
+      const card = await endedBy(controller.signal, () =>
+        getTripShareCard(getSupabase(), id, controller.signal),
+      );
       // Left, or given up: nothing is shared.
-      if (controller.signal.aborted || card.error !== null) setFailed(true);
+      if (card === null || controller.signal.aborted || card.error !== null) setFailed(true);
       // A dismissed or refused share sheet leaves the screen as it is.
       else await Share.share({ message: shareText(card.data, t) }).catch(() => undefined);
     } catch {

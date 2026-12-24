@@ -15,6 +15,7 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { ErrorState } from '../../../ui';
 import { useTrip } from '../useTrip';
+import { useNow } from '../useNow';
 import { useTripTopic } from '../useTripTopic';
 import { EmergencyButton, emergencyEntry } from '../../emergency';
 import { DriverTripPage } from './DriverTripPage';
@@ -26,6 +27,8 @@ export function TripRoute() {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const router = useRouter();
+  // Ticks, so Emergency appears at T-60 on a page left open (05 M26).
+  const now = useNow();
   const {
     tripId = '',
     show,
@@ -57,7 +60,7 @@ export function TripRoute() {
     return (
       <>
         <DriverTripPage trip={query.trip} now={new Date()} onChanged={refetch} />
-        <EmergencyButton tripId={tripId} entry={emergencyEntry(query.trip, new Date())} />
+        <EmergencyButton tripId={tripId} entry={emergencyEntry(query.trip, now)} />
       </>
     );
   }
@@ -73,7 +76,7 @@ export function TripRoute() {
       {query.status === 'ready' && query.trip.relation === 'passenger' ? (
         <EmergencyButton
           tripId={tripId}
-          entry={emergencyEntry(query.trip, new Date(), query.trip.myBooking.status)}
+          entry={emergencyEntry(query.trip, now, query.trip.myBooking.status)}
         />
       ) : null}
     </>
