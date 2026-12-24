@@ -61,7 +61,7 @@ The counts move with every change. The run on the head commit of a pull request 
 
 ## Security tests
 
-Attack tests for sign-in, sessions, access to other members' data and Realtime channels run against the local stack (`tools/pentest/`, part of `pnpm int:test` in `pr-checks`). `security/pt-coverage.yaml` names, for each attack id it covers, the test that proves it or why none can run there; `tools/checks/pt-coverage.test.ts` fails when a named file is missing. The local test WAF has its own run, `pnpm waf:test`, which no workflow calls ([ADR 0026](../adr/0026-test-waf.md)).
+Attack tests for sign-in, sessions, access to other members' data and Realtime channels run against the local stack (`tools/pentest/`, `tools/keycloak/`, `tools/realtime/` and `supabase/tests/`). `security/pt-coverage.yaml` names, for each attack id it covers, the test that proves it or why none can run there; `tools/checks/pt-coverage.test.ts` fails when a named file is missing. The local test WAF has its own run, `pnpm waf:test`, which no workflow calls ([ADR 0026](../adr/0026-test-waf.md)).
 
 ## What is not yet proven
 

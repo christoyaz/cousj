@@ -81,7 +81,7 @@ These are proven by unit tests. No inspection of a real device is recorded.
 | Staff calls            | A sign-in in that session within 8 hours, checked by the server (`private.require_staff`)                                                                               |
 | Console time-outs      | Sign-out after 15 minutes without a click or key (warning at 13) and 8 hours after the staff session starts (`SessionTimers.tsx`, component tests)                      |
 | Sign out               | Ends the session on this phone, stops position sharing, unregisters the push token and asks the server to end that session, on a best-effort basis (`sign-out-here.ts`) |
-| Sign out everywhere    | **Not built**, by decision (decisions log, 24 Dec 2026). The Auth service’s global sign-out is exercised by `tools/pentest/sess/pt-sess.int.test.ts`                    |
+| Sign out everywhere    | **Not built**, by decision (decisions log, 27 Nov 2026). The Auth service’s global sign-out is exercised by `tools/pentest/sess/pt-sess.int.test.ts`                    |
 | End on suspension, ban | **Not built**: the account is refused by the functions, but its sessions are not ended                                                                                  |
 
 **Shared phones.** On the test server, Sign out also opens Keycloak's logout page after the phone has signed out, and the person confirms it there (B47; tested, not yet seen on a device). With no network, or if the page is left without confirming, and with Microsoft Entra, the provider's session stays in the phone's browser. Sign out should not be relied on to protect a shared phone.

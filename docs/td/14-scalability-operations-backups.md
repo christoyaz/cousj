@@ -66,7 +66,7 @@ The logging rules (what a log line may contain) are in design 01 §14.1 and §14
 | Restore                 | into a scratch database by default; `--live` needs a typed phrase (`restore.sh`)                                             |
 | Recovery point, staging | 24 hours                                                                                                                     |
 
-- The first scheduled staging backup that passed ran on 24 Dec 2026 at 00:30 UTC, as reported by the project owner; the repository holds no record of it.
+- The first scheduled staging backup that passed ran on 24 Dec 2026 at 00:30 UTC, as reported by the project owner on 24 Dec 2026 (decisions log); no output of that run is kept in the repository.
 - A restore drill on the local stack (`pnpm drill:restore`: back up, restore into a scratch database, replace the local database, check it) passed on 24 Dec 2026 ([record](../../evidence/steps/b17/restore-drill-local.md)). It does not prove the staging host, the Azure repository, the timers or a restore of the storage files.
 - **No record shows a restore drill on the staging host**, and no restore time there is known. The scripts are tested by `tools/checks/backup-scripts.test.ts`.
 - After a live restore, the [runbook](../runbooks/backups.md) has the retention job run by hand and unsent pushes cancelled before the deploy.
