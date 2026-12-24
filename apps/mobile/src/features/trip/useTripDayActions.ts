@@ -82,7 +82,9 @@ export const staleTap = (error: { code: string }): boolean => error.code === 'in
  */
 export function noticeOf(error: AppError, recorded = false): DayNotice {
   if (error.code === 'confirm_early_required') return { kind: 'early' };
-  if (recorded && staleTap(error)) return { kind: 'error', key: ALREADY_RECORDED, params: {} };
+  // a refusal that names its rule keeps its own sentence: nothing was recorded for a trip never started
+  if (recorded && staleTap(error) && error.params?.['rule'] !== 'driver_not_started')
+    return { kind: 'error', key: ALREADY_RECORDED, params: {} };
   if (error.code === 'too_early') {
     const opens = error.params?.['opens_at'];
     const at = typeof opens === 'string' ? new Date(opens) : undefined;

@@ -8,10 +8,10 @@
 // topic while in view and reads again when the topic says the trip changed or joins (useTripTopic, B38; 05 §8,
 // the same refresh as the trip day's), so a booking, a cancel or an edit shows without a pull, for the driver and
 // a booked passenger only: nobody else is let into the topic (08 §6.8), so a requester joins none:
-// their page, while in view, reads again on their own notifications and on a return to the app
-// (useRequesterRefresh). With
+// their page reads again on their own notifications and on a return to the app (useRequesterRefresh), as does the
+// driver's (a new request waiting) and a booked passenger's after a gap. With
 // `sheet=wrapUp` (a notice's tap) the wrap-up (M40, with the contest) opens over a finished trip, or over a trip
-// under way for the passenger marked absent on it.
+// under way for the passenger marked absent on it, or over an interrupted trip on which a seat had completed.
 import { tokens } from '@cousj/design-tokens';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -28,6 +28,7 @@ import { useTripTopic } from '../useTripTopic';
 import { DayStatePage } from './DayStatePage';
 import { DriverTripPage } from './DriverTripPage';
 import { PassengerTrip } from './PassengerTrip';
+import { driverSeatMarked, passengerSeatMarked } from '../trip-wrap-up';
 import { opensWrapUp, WrapUpHost } from './WrapUpHost';
 
 const REF = 'M26';
@@ -74,9 +75,13 @@ export function TripRoute() {
   // Only the trip's driver and a booked passenger are let into the topic (08 §6.8); the first read says which.
   const relation = query.status === 'ready' ? query.trip.relation : null;
   const inView = useTripTopic(tripId, refetch, relation === 'driver' || relation === 'passenger');
-  // A request just sent shows as pending also while its read got no answer (PassengerTrip's `unreadWrite`).
-  const waiting = relation === 'requester' || (stale && query.status === 'notFound');
-  useRequesterRefresh(refetch, inView && waiting);
+  // Every viewer: the topic carries trips only (a new request for the driver reaches the user: topic alone), and
+  // an event sent while the app was away is never replayed. A request just sent shows as pending also while its
+  // read got no answer (PassengerTrip's `unreadWrite`), so that page reads too.
+  useRequesterRefresh(
+    refetch,
+    inView && (relation !== null || (stale && query.status === 'notFound')),
+  );
   // Done on the wrap-up is kept for the trip it was pressed on, so a re-read does not open it again.
   const [closedFor, setClosedFor] = useState<string | null>(null);
 
@@ -151,14 +156,14 @@ export function TripRoute() {
   // A notice about the arrival, a no-show or a contest asks for M40 here (05 §3.2): the driver and a booked
   // passenger only, once the trip is over; a passenger marked absent also while it is under way, to contest (M41).
   const trip = query.status === 'ready' && query.trip.relation !== 'requester' ? query.trip : null;
-  // Contesting turns the seat from no_show to disputed; the sheet stays, with "Under review" and Withdraw.
+  // Contesting turns the seat from no_show to disputed; the sheet stays, with "Under review" and Withdraw, while the
+  // trip runs (on an interrupted trip a disputed seat does not open it: see passengerSeatMarked).
   const absent =
-    trip?.relation === 'passenger' &&
-    (trip.myBooking.status === 'no_show' || trip.myBooking.status === 'disputed');
+    trip?.relation === 'passenger' && passengerSeatMarked(trip.status, trip.myBooking.status);
   // A driver whose « Driver didn't come » waits for a contest (or is under review) reads it while the trip runs too.
   const driverMarked =
     trip?.relation === 'driver' &&
-    trip.seats.some((seat) => seat.status === 'driver_no_show' || seat.status === 'disputed');
+    trip.seats.some((seat) => driverSeatMarked(trip.status, seat.status));
   // Under review, who was marked is known only from the result: the title waits for it.
   const review =
     (trip?.relation === 'passenger' && trip.myBooking.status === 'disputed') ||
@@ -166,7 +171,11 @@ export function TripRoute() {
       driverMarked &&
       !trip.seats.some((s) => s.status === 'driver_no_show'));
   if (sheet !== 'wrapUp' || trip === null) return view;
-  if (!opensWrapUp(trip.status, absent || driverMarked)) return view;
+  const completedSeat =
+    trip.relation === 'passenger'
+      ? trip.myBooking.status === 'completed'
+      : trip.seats.some((seat) => seat.status === 'completed');
+  if (!opensWrapUp(trip.status, absent || driverMarked, completedSeat)) return view;
   const closed = closedFor === tripId;
   return (
     <>
@@ -183,6 +192,7 @@ export function TripRoute() {
         absent={absent}
         early={driverMarked}
         review={review}
+        completedSeat={completedSeat}
         onDone={() => setClosedFor(tripId)}
       />
     </>

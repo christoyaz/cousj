@@ -32,6 +32,7 @@ export function HelpRoute() {
           ? { status: 'loading' }
           : { status: 'ready', available: address !== null }
       }
+      onRetry={support.status === 'ready' && support.failed ? support.retry : undefined}
       onBack={() => {
         if (router.canGoBack()) router.back();
         else router.replace('/');
