@@ -53,6 +53,13 @@ export function MemberPanel({
             reference={reference}
           />
         )}
+        <Button
+          variant="outline"
+          onClick={() => void member.refetch()}
+          disabled={member.isFetching}
+        >
+          {t('console.table.retry')}
+        </Button>
         <Button variant="outline" onClick={onChange}>
           {t('console.sanctions.member.change')}
         </Button>

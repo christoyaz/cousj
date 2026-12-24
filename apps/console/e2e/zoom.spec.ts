@@ -5,7 +5,6 @@ import { en, expect, test } from './fixtures';
 import { openSignedIn } from './rpc-stub';
 import { fakeContestsApi, NO_SHOW } from './fake-contests-api';
 import { fakePeopleApi, MAYA } from './fake-people-api';
-import { fakeStaffApi } from './fake-staff-api';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -18,7 +17,12 @@ const sideways = (page: Page) =>
 /** The area two headings' own words share, in px². */
 async function shared(page: Page, a: string, b: string) {
   const box = async (name: string) =>
-    (await page.getByRole('heading', { name, exact: true }).boundingBox())!;
+    (await page.getByRole('heading', { name, exact: true }).boundingBox()) ?? {
+      x: 0,
+      y: 0,
+      width: Infinity,
+      height: Infinity,
+    };
   const [p, q] = [await box(a), await box(b)];
   return (
     Math.max(0, Math.min(p.x + p.width, q.x + q.width) - Math.max(p.x, q.x)) *

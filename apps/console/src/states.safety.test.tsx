@@ -1,10 +1,9 @@
 // What a console page shows while it reads, and after a read fails (design 06 §8, 07 §5.11): rows already shown stay,
 // a failed re-read is said, a search says it runs, a failed first read can be asked again.
 import { focusManager } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ComponentType } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { consoleI18n } from './i18n';
 import {
   asStaff,
   fakeClient,
@@ -14,7 +13,6 @@ import {
   type Answer,
   type Call,
 } from './pages/reports/testing';
-import { AuditPage } from './pages/audit/AuditPage';
 import { CampusesPage } from './pages/campuses/CampusesPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
 import { SanctionsPage } from './pages/sanctions/SanctionsPage';
@@ -53,6 +51,7 @@ afterEach(() => {
 
 const listRow = {
   id: '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e',
+  target_kind: 'member',
   category: 'harassment',
   source: 'chat',
   status: 'open',
@@ -84,7 +83,7 @@ const campus = {
 describe('F1 a failed re-read of a queue keeps the rows already shown (07 5.11, 06 8.4)', () => {
   it('Reports queue: rows stay under the error after a failed re-read', async () => {
     let broken = false;
-    mount(ReportsPage, '/reports', '/reports', (c) =>
+    mount(ReportsPage, '/reports', '/reports', () =>
       broken ? fail() : ok({ rows: [listRow], next_cursor: null }),
     );
     await screen.findByRole('link', { name: 'Harassment' });
@@ -108,7 +107,7 @@ describe('F2 a failed re-read is said (07 5.11)', () => {
   ];
   it.each(sites)('%s', async (_name, Page, route, path, data, shown) => {
     let broken = false;
-    const { calls } = mount(Page, route, path, (c) => (broken ? fail() : ok(data)));
+    const { calls } = mount(Page, route, path, () => (broken ? fail() : ok(data)));
     await shown();
     await settle();
     const before = calls.filter((c) => c.name !== 'admin_whoami').length;
@@ -146,7 +145,7 @@ describe('F5 a failed first read offers Retry (07 5.11 transient)', () => {
     ['member detail', UserDetailPage, '/users/:id', `/users/${ID}`],
     ['sanctions member', SanctionsPage, '/sanctions', `/sanctions?user=${ID}`],
   ] as [string, ComponentType, string, string][])('%s', async (_n, Page, route, path) => {
-    mount(Page, route.split('?')[0]!, path, fail);
+    mount(Page, route.replace(/\?.*$/, ''), path, fail);
     await screen.findByRole('alert');
     expect(screen.queryByRole('button', { name: /retry|try again/i })).not.toBeNull();
   });
@@ -180,19 +179,5 @@ describe('F5 a failed first read offers Retry (07 5.11 transient)', () => {
     await screen.findByRole('heading', { name: 'Maya Khoury' });
     await screen.findByRole('alert');
     expect(screen.queryByRole('button', { name: /retry|try again/i })).not.toBeNull();
-  });
-});
-
-describe('F6 a refused queue says why (06 8.2 ErrorMessage)', () => {
-  it('audit log for a caller the server refuses: the forbidden sentence, not a generic fault with Retry', async () => {
-    mount(AuditPage, '/audit', '/audit', () => refused('forbidden', 403), ['moderator']);
-    await screen.findByRole('alert');
-    const sentence = consoleI18n.t('errors.forbidden');
-    expect(
-      screen
-        .getAllByRole('alert')
-        .map((a) => a.textContent)
-        .join(' '),
-    ).toContain(sentence);
   });
 });

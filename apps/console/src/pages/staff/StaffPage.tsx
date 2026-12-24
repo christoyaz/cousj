@@ -214,58 +214,60 @@ function StaffTable({
 }) {
   const { t } = useTranslation();
   return (
-    <table className="w-full max-w-5xl border-collapse text-start">
-      <caption className="sr-only">{t('console.staff.caption')}</caption>
-      <thead>
-        <tr className="border-b border-border">
-          {(['name', 'account', 'roles', 'signIn', 'mfa'] as const).map((column) => (
-            <th key={column} scope="col" className="p-2 text-start">
-              {t(`console.staff.col.${column}`)}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {staff.map((member) => (
-          <tr key={member.user_id} className="border-b border-border align-top">
-            <th scope="row" className="p-2 text-start font-medium">
-              {member.display_name}
-            </th>
-            <td className="p-2">{statusLabel(t, member.account_status)}</td>
-            <td className="p-2">
-              <ul className="grid gap-2">
-                {member.roles.map((role) => (
-                  <li key={role.role} className="grid">
-                    <span className="font-medium">{roleLabel(t, role.role)}</span>
-                    {isStaffRole(role.role) ? (
-                      <RevokeButton member={member} role={role.role} onRevoke={onRevoke} />
-                    ) : null}
-                    <span className="text-muted-foreground">
-                      {role.granted_by === null
-                        ? t('console.staff.grantedByNone')
-                        : t('console.staff.grantedBy', { name: role.granted_by.display_name })}
-                    </span>
-                    <span className="text-muted-foreground">
-                      <DateTime at={role.granted_at} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </td>
-            <td className="p-2">
-              {member.last_sign_in_at === null ? (
-                t('console.staff.neverSignedIn')
-              ) : (
-                <DateTime at={member.last_sign_in_at} />
-              )}
-            </td>
-            <td className="p-2">
-              {member.mfa_enrolled ? t('console.staff.mfa.yes') : t('console.staff.mfa.no')}
-            </td>
+    <div className="overflow-x-auto">
+      <table className="w-full max-w-5xl border-collapse text-start">
+        <caption className="sr-only">{t('console.staff.caption')}</caption>
+        <thead>
+          <tr className="border-b border-border">
+            {(['name', 'account', 'roles', 'signIn', 'mfa'] as const).map((column) => (
+              <th key={column} scope="col" className="p-2 text-start">
+                {t(`console.staff.col.${column}`)}
+              </th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {staff.map((member) => (
+            <tr key={member.user_id} className="border-b border-border align-top">
+              <th scope="row" className="p-2 text-start font-medium">
+                {member.display_name}
+              </th>
+              <td className="p-2">{statusLabel(t, member.account_status)}</td>
+              <td className="p-2">
+                <ul className="grid gap-2">
+                  {member.roles.map((role) => (
+                    <li key={role.role} className="grid">
+                      <span className="font-medium">{roleLabel(t, role.role)}</span>
+                      {isStaffRole(role.role) ? (
+                        <RevokeButton member={member} role={role.role} onRevoke={onRevoke} />
+                      ) : null}
+                      <span className="text-muted-foreground">
+                        {role.granted_by === null
+                          ? t('console.staff.grantedByNone')
+                          : t('console.staff.grantedBy', { name: role.granted_by.display_name })}
+                      </span>
+                      <span className="text-muted-foreground">
+                        <DateTime at={role.granted_at} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </td>
+              <td className="p-2">
+                {member.last_sign_in_at === null ? (
+                  t('console.staff.neverSignedIn')
+                ) : (
+                  <DateTime at={member.last_sign_in_at} />
+                )}
+              </td>
+              <td className="p-2">
+                {member.mfa_enrolled ? t('console.staff.mfa.yes') : t('console.staff.mfa.no')}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

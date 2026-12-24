@@ -115,7 +115,7 @@ export function DataTable<Row>({
                   </tr>
                 ))
               : null}
-            {query.isSuccess && query.data.rows.length === 0 ? (
+            {query.data?.rows.length === 0 ? (
               <tr>
                 <td
                   colSpan={columns.length}
@@ -125,7 +125,8 @@ export function DataTable<Row>({
                 </td>
               </tr>
             ) : null}
-            {query.isSuccess
+            {/* Rows already read stay under the error of a failed re-read (07 §5.11); a refusal drops them. */}
+            {query.data !== undefined
               ? query.data.rows.map((row) => (
                   <tr key={rowKey(row)} className="border-b border-border">
                     {columns.map((column) => (
@@ -143,7 +144,7 @@ export function DataTable<Row>({
       <p role="status" className="sr-only">
         {query.isPending
           ? t('console.table.loading')
-          : query.isSuccess && query.data.rows.length === 0
+          : query.data?.rows.length === 0
             ? t('console.table.empty')
             : ''}
       </p>

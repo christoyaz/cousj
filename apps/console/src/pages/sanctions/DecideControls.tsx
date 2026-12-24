@@ -233,10 +233,19 @@ export function DecideControls({
             <p>{t('console.sanctions.hint', { step: stepLabel(t, preview.data.suggested) })}</p>
           )}
           {preview.isError ? (
-            <ErrorMessage
-              code={preview.error instanceof ReadFailure ? preview.error.code : 'unknown'}
-              reference={reference}
-            />
+            <div className="grid justify-items-start gap-2">
+              <ErrorMessage
+                code={preview.error instanceof ReadFailure ? preview.error.code : 'unknown'}
+                reference={reference}
+              />
+              <Button
+                variant="outline"
+                onClick={() => void preview.refetch()}
+                disabled={preview.isFetching}
+              >
+                {t('console.table.retry')}
+              </Button>
+            </div>
           ) : null}
           {impact === null ? null : (
             <div className="grid gap-1">
