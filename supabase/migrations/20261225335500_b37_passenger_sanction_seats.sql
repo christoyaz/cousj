@@ -1,19 +1,30 @@
 -- replaces: private.suspend_effects 20261224111000
--- B37 part 8h (design 03 §3.6 SB-2, SB-4, §3.17, §1.8): a member's own standing weekly seats (as the passenger) follow the member's
--- sanction. A ban ends them (SB-4, the reason ended_by_passenger: the driver reads the reason, and it must not say why the seat
--- ended; the passenger is not told, a sanction already tells them), a suspension pauses them (SB-2; the way back is the renewal's,
--- part 8e, as the series' own resume brings back only seats of active members). The member's series (as driver) were already
--- handled: a ban ends them and their seats with them, a suspension pauses them and their seats with them (the trigger of part 3a).
--- Lock order (03 §1.8): the series where the member holds a live seat are locked FOR NO KEY UPDATE with the member's own, in one
--- ascending pass, before any trip or user lock (the seats are then locked, ascending, as the series' own hooks do).
--- private.suspend_effects is 20261224111000's text (checked 25 Dec: no later migration re-creates it) with the changes marked B37.
--- Whoever lands after another migration re-creating it rebuilds from the first one's text.
+-- replaces: public.admin_apply_sanction 20261225328000
+-- B37 part 8h (design 03 §3.6 SB-4, §3.17, §1.8): a ban reaches the member's own standing weekly seats (as the passenger).
+--  * private.suspend_effects: a ban ends them, with the reason ended_by_passenger (the driver reads the reason, and it must not
+--    say why) and the driver told like for any ended seat (series_booking.ended; a ban that ended the seat with no notice would
+--    be the one thing that tells the driver). The passenger is not told by this step: the sanction already tells them.
+--    A suspension changes no seat of the passenger: a seat paused on a series that is still active would show the driver that the
+--    passenger is suspended, so the seat stays as it is and the renewal (part 8e) makes nothing for a passenger who is not an
+--    active member (SB-2 "no renewals" is met there; SB-2 as written, a paused seat, now holds for a suspended driver only, whose
+--    series pause pauses the seats, and design 03 says so). Nothing is left paused by a sanction on a passenger, so nothing needs
+--    a way back.
+--  * Lock order (03 §1.8 level 2): the series where the member holds a live seat are locked FOR NO KEY UPDATE with the member's own
+--    series, in one ascending pass, before any trip or user lock; the seats are then locked, ascending, as the series' own hooks do.
+--  * public.admin_apply_sanction takes the same series first (the statement it already had, widened to the same predicate), before
+--    the profile row and the reports it locks: a member's deletion locks the series and then the profile, and a security cancel
+--    locks the series and then the reports, so a sanction that took the seats' series only inside suspend_effects, after those rows,
+--    could meet them in the opposite order (found in review).
+-- Both functions are the newest earlier text (suspend_effects 20261224111000, admin_apply_sanction 20261225328000, both checked 25 Dec:
+-- no later migration re-creates them) with the changes marked B37. Whoever lands after another migration re-creating one of them
+-- rebuilds from the first one's text.
 
 create or replace function private.suspend_effects(p_uid uuid, p_until timestamptz, p_now timestamptz) returns void
 language plpgsql volatile set search_path = ''
 as $$
 declare
   v_id uuid;
+  v_seat record;
 begin
   -- 03 §1.8: the member's series (2) first, as materialise_series takes it, then the trips (3) in ascending id before the
   -- member's own lock (4) and what hangs below it.
@@ -57,18 +68,16 @@ begin
     perform private.cancel_request(v_id, 'party_inactive', p_now);
   end loop;
   update public.passenger_requests as p set status = 'cancelled' where p.passenger_id = p_uid and p.status = 'open';
-  -- B37 (SB-2, SB-4): the member's own standing seats as a passenger: a ban ends them, a suspension pauses them (no renewals; the
-  -- renewal brings them back, part 8e). The series of the seats are held above. A seat already ended keeps its first ending.
+  -- B37 (SB-4): a ban ends the member's own standing seats as a passenger, the driver told as for any ended seat; a suspension
+  -- changes none (see the header). The series of the seats are held above. A seat already ended keeps its first ending.
   if p_until = 'infinity' then
-    for v_id in
-      select sb.id from public.series_bookings as sb
+    for v_seat in
+      select sb.id, sb.driver_id from public.series_bookings as sb
       where sb.passenger_id = p_uid and sb.status in ('active', 'paused') order by sb.id for no key update of sb
     loop
-      perform private.end_standing_seat(v_id, 'ended_by_passenger', p_now, false);
+      perform private.end_standing_seat(v_seat.id, 'ended_by_passenger', p_now, false);
+      perform private.tell_seat_ended(v_seat.id, v_seat.driver_id);
     end loop;
-  else
-    perform 1 from public.series_bookings as sb where sb.passenger_id = p_uid and sb.status = 'active' order by sb.id for no key update of sb;
-    update public.series_bookings as sb set status = 'paused' where sb.passenger_id = p_uid and sb.status = 'active';
   end if;
   -- Series: active ones pause until the day after the end (Beirut); one already paused keeps its date (the driver's own pause
   -- is never ended early by a lift, and materialise_series makes nothing for a member who is not active).
@@ -107,3 +116,159 @@ begin
 end;
 $$;
 revoke all on function private.suspend_effects(uuid, timestamptz, timestamptz) from public, anon, authenticated, service_role;
+
+-- admin_apply_sanction, re-created with one widened statement (marked B37); everything else is 20261225328000.
+create or replace function public.admin_apply_sanction(p_user_id uuid, p_action text, p_reason text, p_user_message text default null,
+  p_report_ids uuid[] default '{}', p_client_request_id uuid default null,
+  p_reason_code text default null) returns jsonb
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_actor constant uuid := private.require_staff('moderator');
+  v_reason constant text := private.require_reason(p_reason);
+  v_now constant timestamptz := now();
+  v_days constant integer := private.sanction_days(p_action);
+  v_ban constant boolean := v_days < 0;
+  v_until constant timestamptz := case when v_days > 0 then v_now + make_interval(hours => v_days * 24) end;
+  v_reports constant uuid[] := (select coalesce(array_agg(distinct x order by x), '{}') from unnest(coalesce(p_report_ids, '{}')) as x
+    where x is not null);
+  v_suggested text;
+  v_response jsonb;
+  v_impact jsonb;
+  v_action uuid;
+  v_audit bigint;
+  v_report public.reports;
+  v_found integer := 0;
+  v_closed integer := 0;
+  v_role record;
+  v_link record;
+begin
+  -- 06 §9.3, DL-10: a ban is an admin's, with a fresh sign-in (08 §5.9's step-up, 10 minutes), like granting a role.
+  if v_ban then
+    if not private.has_role(v_actor, 'admin') then
+      raise exception using errcode = 'PT403', message = 'forbidden', hint = 'errors.forbidden';
+    end if;
+    perform private.assert_recent_sso(interval '10 minutes');
+    -- 06 §5.7: at least one admin stays active. Every ban takes the admin rows first, as admin_grant_role and
+    -- admin_revoke_role do, then asks again whether the actor is still an active admin: two admins banning each other, or
+    -- a ban racing a revoke, run one after the other, and the second finds itself refused.
+    perform 1 from public.user_roles as ur where ur.role = 'admin' order by ur.user_id for update;
+    if not private.has_role(v_actor, 'admin') then
+      raise exception using errcode = 'PT403', message = 'forbidden', hint = 'errors.forbidden';
+    end if;
+  elsif v_days > 0 then
+    -- A suspension takes the admin rows first too, whoever the target is: a suspended admin is no longer an active admin, so two
+    -- admins suspending each other would leave none, and a role granted to the target meanwhile (admin_grant_role holds these
+    -- rows) is then seen by sanction_target, which reads the roles only after this lock. Then the actor's standing again: the
+    -- second of two such calls finds itself suspended and refused. Who may suspend a staff member stays sanction_target's rule.
+    perform 1 from public.user_roles as ur where ur.role = 'admin' order by ur.user_id for update;
+    if not private.has_role(v_actor, 'moderator') then
+      raise exception using errcode = 'PT403', message = 'forbidden', hint = 'errors.forbidden';
+    end if;
+  end if;
+  if p_user_message is not null and not private.is_clean_text(p_user_message, 300) then
+    perform private.invalid_input('user_message', 'clean_text_300');
+  end if;
+  -- S0-82: the category the member is shown, the moderator's own pick. It is never read from a report.
+  if p_reason_code is not null and v_days = 0 then
+    perform private.invalid_input('reason_code', 'suspend_or_ban_only');
+  end if;
+  if p_reason_code is not null
+    and p_reason_code not in ('unsafe_driving', 'harassment', 'false_information', 'repeated_no_shows', 'other') then
+    perform private.invalid_input('reason_code', 'one_of');
+  end if;
+  if cardinality(v_reports) > 20 then
+    perform private.invalid_input('report_ids', 'max_20');
+  end if;
+  v_response := private.idem_begin(v_actor, 'admin_apply_sanction', p_client_request_id, jsonb_build_object('user_id', p_user_id,
+    'action', p_action, 'reason', v_reason, 'user_message', p_user_message, 'report_ids', v_reports)
+    || jsonb_strip_nulls(jsonb_build_object('reason_code', p_reason_code)));
+  if v_response is not null then
+    return v_response;
+  end if;
+  -- 03 §1.8 (the Opus review of the lift, 24 Dec 2026): the member's series first, FOR NO KEY UPDATE in id order, as a deletion and a lift take
+  -- them, before the profile row sanction_target locks; suspend_effects then finds them held. A warning touches no series.
+  if v_days <> 0 then
+    -- B37 (03 §1.8 level 2): and the series where the member holds a live standing seat, the predicate suspend_effects locks by.
+    perform 1 from public.trip_series as s
+    where (s.driver_id = p_user_id and s.status in ('active', 'paused'))
+      or s.id in (select sb.series_id from public.series_bookings as sb where sb.passenger_id = p_user_id and sb.status in ('active', 'paused'))
+    order by s.id for no key update of s;
+  end if;
+  perform private.sanction_target(v_actor, p_user_id, true);
+  v_suggested := private.sanction_suggestion(p_user_id, v_now);
+  for v_report in select r.* from public.reports as r where r.id = any (v_reports) order by r.id for update loop
+    v_found := v_found + 1;
+    if v_report.target_user_id is distinct from p_user_id then
+      perform private.invalid_input('report_ids', 'target');
+    end if;
+    perform private.refuse_report_party(v_actor, v_report.reporter_id, v_report.target_user_id, v_report.trip_id);
+    if v_report.status not in ('in_review', 'escalated') then
+      raise exception using errcode = 'PT409', message = 'invalid_state',
+        detail = json_build_object('state', v_report.status, 'allowed', array['in_review', 'escalated'])::text,
+        hint = 'errors.invalid_state';
+    end if;
+    if v_report.status = 'escalated' and not private.has_role(v_actor, 'admin') then
+      raise exception using errcode = 'PT403', message = 'forbidden', hint = 'errors.forbidden';
+    end if;
+  end loop;
+  if v_found <> cardinality(v_reports) then
+    perform private.not_found('report_ids');
+  end if;
+
+  v_impact := private.sanction_impact(p_user_id, case when v_ban then 'infinity'::timestamptz else v_until end);
+  insert into public.moderation_actions (target_user_id, moderator_id, action, suspend_days, starts_at, ends_at, report_ids,
+    reason, user_message, client_request_id, reason_code)
+  values (p_user_id, v_actor, case when v_days = 0 then 'warn' when v_ban then 'ban' else 'suspend' end::public.moderation_action_kind,
+    case when v_days > 0 then v_days end, v_now, v_until, v_reports, v_reason, p_user_message, p_client_request_id,
+    p_reason_code)
+  returning id into v_action;
+
+  if v_days <> 0 then
+    perform private.suspend_effects(p_user_id, case when v_ban then 'infinity'::timestamptz else v_until end, v_now);
+    -- 08 §5.8: the member is signed out; the next refresh fails and they sign in again to the restricted state.
+    perform private.end_user_sessions(p_user_id);
+  end if;
+  if v_ban then
+    -- 06 §9.3: staff roles go with the ban (audited as role.revoke); the keyed hash of the identity stays refused at
+    -- sign-in after the account is deleted (02 §6.1.11). A missing ban_hash_key refuses the whole ban (fails closed).
+    for v_role in select ur.role from public.user_roles as ur where ur.user_id = p_user_id order by ur.role for update loop
+      delete from public.user_roles as ur where ur.user_id = p_user_id and ur.role = v_role.role;
+      perform private.audit(v_actor, 'role.revoke', 'user', p_user_id::text, jsonb_build_object('role', v_role.role), v_reason);
+    end loop;
+    for v_link in select l.tid, l.oid from private.identity_links as l where l.user_id = p_user_id loop
+      insert into private.banned_subjects (subject_hash, action_id) values (private.subject_hash(v_link.tid, v_link.oid), v_action)
+      on conflict (subject_hash) do nothing;
+    end loop;
+  end if;
+
+  v_audit := private.audit(v_actor, case when v_days = 0 then 'moderation.warn' when v_ban then 'moderation.ban' else 'moderation.suspend' end, 'user',
+    p_user_id::text, case when v_days = 0 then jsonb_build_object('suggested', v_suggested, 'reports', cardinality(v_reports))
+      when v_ban then jsonb_build_object('suggested', v_suggested, 'trips_cancelled', v_impact -> 'trips_cancelled',
+        'bookings_cancelled', v_impact -> 'bookings_cancelled', 'reports', cardinality(v_reports))
+      else jsonb_build_object('suggested', v_suggested, 'ends_at', v_until, 'trips_cancelled', v_impact -> 'trips_cancelled',
+        'bookings_cancelled', v_impact -> 'bookings_cancelled', 'reports', cardinality(v_reports)) end, v_reason);
+  for v_report in select r.* from public.reports as r where r.id = any (v_reports) order by r.id loop
+    update public.reports as r set status = 'actioned', closed_by = v_actor, closed_at = v_now, resolution_reason = v_reason
+    where r.id = v_report.id;
+    v_closed := v_closed + 1;
+    if v_report.reporter_id is not null then
+      perform private.sanction_notify('report.closed', v_report.reporter_id, jsonb_build_object('report_id', v_report.id),
+        'report.closed:' || v_report.id::text || ':' || v_audit::text);
+    end if;
+  end loop;
+  perform private.sanction_notify(case when v_days = 0 then 'moderation.warned' when v_ban then 'moderation.banned'
+      else 'moderation.suspended' end, p_user_id,
+    jsonb_strip_nulls(jsonb_build_object('action_id', v_action, 'ends_at', v_until, 'user_message', p_user_message)),
+    case when v_days = 0 then 'moderation.warned:' when v_ban then 'moderation.banned:' else 'moderation.suspended:' end || v_action::text);
+  return private.idem_finish(v_actor, p_client_request_id, jsonb_build_object('action_id', v_action, 'action', p_action,
+    'ends_at', v_until, 'status', (select pp.account_status from public.profile_private as pp where pp.user_id = p_user_id),
+    'trips_cancelled', case when v_days <> 0 then v_impact -> 'trips_cancelled' else to_jsonb(0) end,
+    'bookings_cancelled', case when v_days <> 0 then v_impact -> 'bookings_cancelled' else to_jsonb(0) end,
+    'reports_actioned', v_closed));
+end;
+$$;
+revoke all on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) from public, anon, service_role;
+grant execute on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) to authenticated;
+comment on function public.admin_apply_sanction(uuid, text, text, text, uuid[], uuid, text) is
+  'Warns, suspends or bans a member (06 §9.3, 03 §3.17): moderator with MFA (a ban: admin with a step-up), a reason of 10 to 500 characters, never oneself, staff only by an admin; ends what the suspension or ban covers and signs the member out, closes the reports it names, tells the member and the reporters; one audit row. A suspension or a ban may carry the reason category the member is shown (S0-82). A ban or a suspension locks the admin rows first and checks the actor''s standing again under the lock (one admin stays active).';
