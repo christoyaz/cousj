@@ -13,6 +13,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { OfflineNoticeAtTop } from '../../connection';
 import type { AppError } from '../../../lib/errors';
 import { errorText } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
@@ -136,7 +137,13 @@ export function RequestRoute() {
         sending.current = false;
       }
       if (result === null || answered.current) return null;
-      if (!result.ok && !CLOSED_CODES.has(result.error.code)) return result.error;
+      // A weekly request whose weekly trip is gone stays pending: the driver can still decline it (B37).
+      if (
+        !result.ok &&
+        (!CLOSED_CODES.has(result.error.code) || result.error.params?.['field'] === 'series')
+      ) {
+        return result.error;
+      }
       if (result.ok && result.outcome === 'accepted') {
         finish('left', () => router.replace(`/trip/${tripId}`));
       } else if (result.ok && result.outcome === 'invite_stale') {
@@ -176,11 +183,20 @@ export function RequestRoute() {
 
   if (outcome === 'closed' || outcome === 'stale' || query.status === 'notFound') return closed;
   // Answered: the route is leaving, and nothing on this page can send again.
-  if (outcome === 'left' || query.status === 'loading') return <View style={page} />;
+  if (outcome === 'left') return <View style={page} />;
+  // The strip goes below the status bar: these pages have no bar of their own.
+  if (query.status === 'loading') {
+    return (
+      <View style={{ ...page }}>
+        <OfflineNoticeAtTop loaded={false} />
+      </View>
+    );
+  }
   if (query.status === 'error') {
     const failure = errorText(query.error, REF);
     return (
-      <View style={page}>
+      <View style={{ ...page }}>
+        <OfflineNoticeAtTop loaded={false} />
         <ErrorState
           text={t(failure.key, failure.params)}
           onRetry={retry}

@@ -32,6 +32,8 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
     };
     expect(errorText(held, 'M27').key).toBe('errors.booking_conflict.weekly_seat');
     expect(errorText(gone, 'M27').key).toBe('errors.invalid_input.weekly_unavailable');
+    const ended = { code: 'invalid_state' as const, params: { field: 'series' } };
+    expect(errorText(ended, 'M29').key).toBe('errors.invalid_state.weekly_gone');
     expect(errorText({ code: 'booking_conflict', params: {} }, 'M27').key).toBe(
       'errors.booking_conflict',
     );
@@ -111,6 +113,7 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
         { code: 'horizon_exceeded', params: { rule: 'min_lead', minutes: 1, earliest: '07:52' } },
         REF,
       ).key,
+      errorText({ code: 'horizon_exceeded', params: { rule: 'past' } }, REF).key,
       errorText({ code: 'promise_impossible', params: { minutes: 1, earliest: '07:52' } }, REF).key,
       errorText({ code: 'edge_blocked', params: { supportId: '1234567890' } }, REF).key,
       errorText({ code: 'unknown', params: {} }, REF).key,
@@ -118,6 +121,7 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
       errorText({ code: 'invalid_input', params: { field: 'scope', rule: 'not_available' } }, REF)
         .key,
       errorText({ code: 'invalid_input', params: { rule: 'community_rules' } }, REF).key,
+      errorText({ code: 'invalid_state', params: { field: 'series' } }, REF).key,
     ]);
     const keys = Object.keys(catalogue).filter((key) => key.startsWith('errors.'));
     expect(keys.length).toBeGreaterThan(0);
