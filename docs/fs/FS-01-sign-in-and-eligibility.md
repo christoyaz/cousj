@@ -44,7 +44,7 @@ Alternative flows:
 - Offline at start: the boot routes on the cached account state.
 - The build is older than `app.min_version`, or `app.maintenance` is on: M10, update required or maintenance.
 - Suspended or banned member: M09 (restricted).
-- Sign out ends live sharing, removes the realtime channels and the push token, then ends the session (`features/auth/sign-out-here.ts`). On the test login server the provider's own session stays open: a function that also opens its logout page exists, but no screen calls it yet (B08b).
+- Sign out ends live sharing, removes the realtime channels and the push token, then ends the session (`features/auth/sign-out-here.ts`). On the test login server Sign out then opens its logout page, where the person confirms; with no network, or if the page is left, the provider's session stays open (B47).
 
 <!-- /hand:flows -->
 

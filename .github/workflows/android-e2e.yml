@@ -61,10 +61,18 @@ jobs:
       - name: Build the development app (debug, the emulator's processor only)
         run: |
           set -euo pipefail
+          # Also kept with the run's files: the job's own log is not always readable afterwards.
+          mkdir -p out/logs
+          exec > >(tee "$GITHUB_WORKSPACE/out/logs/build.log") 2>&1
           export JAVA_HOME="$JAVA_HOME_17_X64"
           node tools/expo.ts development prebuild -p android --no-install
           cd apps/mobile/android
-          APP_ENV=development ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon
+          # Gradle itself is a download from GitHub's release files, which sometimes answer 403 for a while.
+          for wait in 30 60 90; do ./gradlew --version && break; sleep "$wait"; done
+          # As native-guard does: Maven Central has answered 429 to the shared runners.
+          APP_ENV=development ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon \
+            --init-script "$GITHUB_WORKSPACE/tools/checks/gradle/maven-central-mirror.init.gradle" \
+            -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000
 
       - name: Start the local stack and load the demo data
         run: |
@@ -124,14 +132,16 @@ jobs:
           MAESTRO_PERSONA_PASSWORD: cousj-demo
         run: node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 60 --out out
 
+      # Every command here has a limit: `adb logcat` waits for ever when no emulator was made.
       - name: Keep the logs
         if: always()
+        timeout-minutes: 5
         run: |
           mkdir -p out/logs
           cp "$RUNNER_TEMP"/metro.log "$RUNNER_TEMP"/emulator.log out/logs/ 2>/dev/null || true
-          "$ANDROID_HOME/platform-tools/adb" logcat -d > out/logs/logcat.txt 2>/dev/null || true
+          timeout 30 "$ANDROID_HOME/platform-tools/adb" logcat -d > out/logs/logcat.txt 2>/dev/null || true
           for name in supabase_auth_cousj supabase_edge_runtime_cousj cousj-dev-keycloak-1; do
-            docker logs "$name" > "out/logs/$name.log" 2>&1 || true
+            timeout 30 docker logs "$name" > "out/logs/$name.log" 2>&1 || true
           done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
