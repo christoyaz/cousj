@@ -1153,7 +1153,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 #### M49 · Ratings & reliability · X4
 - **Amended (S0-131, Fri 16 Oct 2026)** a grey summary card (the average beside its stars and the count; "after 3 ratings" until then), "What went well" as the same round tiles with counts, then "Reliability" as three rows; the "Counts only" line moves to the Help FAQ.
 - **Route** `app/(app)/profile/ratings.tsx` · ns `ratings.mine` · `myRatings`
-- **Reads** `get_my_rating_summary()` → average (null until 3 revealed ratings: "Your average appears after 3 ratings (2 so far)"), count, tag counts, reliability counts (late cancellations, no-shows, late arrivals). Pending ratings to give come from `list_pending_ratings()` *(as built Thu 24 Dec 2026, B76)*.
+- **Reads** `get_my_rating_summary()` → average (null until 3 revealed ratings: "Your average appears after 3 ratings (2 so far)"), count, tag counts, reliability counts (late cancellations, no-shows, late arrivals). Pending ratings to give come from `list_pending_ratings()`; this screen does not list them yet *(as built Fri 25 Dec 2026, B76: the wrap-up offers them)*.
 - **Shows** also the sentence "Counts only: nothing happens automatically." (APP-CONCEPT §2 Reliability).
 
 #### M50 · Emergency (« Urgence ») · X5

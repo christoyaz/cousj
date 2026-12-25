@@ -225,7 +225,9 @@ export function WrapUpHost({
   // tail (Send, Close) is clipped on a small phone or at a large text size, and this sheet has no other way out.
   const window = useWindowDimensions();
   // Not read while the sheet is closed, so it is read again when the sheet comes back from M48.
-  const pending = usePendingRatings(hasWrapUp(status) && !closed && onRate !== undefined).query;
+  // A completed seat can be rated before the trip arrives, or after it is interrupted (03 §3.14).
+  const rateable = hasWrapUp(status, completedSeat) || (underWay && completedSeat);
+  const pending = usePendingRatings(rateable && !closed && onRate !== undefined, status).query;
   const toRate = pending.status === 'ready' ? pending.rides.filter((r) => r.tripId === tripId) : [];
   const insets = useSafeAreaInsets();
   const head = useTopOffset(); // the ribbon's head, status bar included, is above the sheet's page

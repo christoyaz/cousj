@@ -1,5 +1,5 @@
 // The rides still to rate (05 M48, M40; B75): list_pending_ratings through @cousj/api-client under 05 §4.4's 10 s, as
-// useWrapUp reads. It reads while `on`, again after `refetch`; a read left behind is aborted and its answer dropped.
+// useWrapUp reads. It reads while `on`, again after `refetch` or a new `key`; a read left behind is aborted and its answer dropped.
 // The list is empty while features.ratings is off, so nothing offers to rate.
 import { listPendingRatings, type PendingRating, type RpcResult } from '@cousj/api-client';
 import { useCallback, useEffect, useState } from 'react';
@@ -20,7 +20,10 @@ const queryOf = (result: RpcResult<PendingRating[]>): PendingRatingsQuery =>
     ? { status: 'ready', rides: result.data }
     : { status: 'error', error: result.error };
 
-export function usePendingRatings(on: boolean): {
+export function usePendingRatings(
+  on: boolean,
+  key = '',
+): {
   query: PendingRatingsQuery;
   refetch: () => void;
 } {
@@ -42,7 +45,7 @@ export function usePendingRatings(on: boolean): {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [on, attempt]);
+  }, [on, attempt, key]);
   const refetch = useCallback(() => {
     setQuery({ status: 'loading' });
     setAttempt((count) => count + 1);

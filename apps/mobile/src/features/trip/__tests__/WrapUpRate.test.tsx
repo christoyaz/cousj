@@ -1,8 +1,9 @@
 // M40's way to M48 (05 M40; B75): once the trip is over the wrap-up offers "Rate <full name>" for each ride of this
 // trip still to rate, and nothing when there is none (features.ratings off).
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { useState } from 'react';
 import { renderWithI18n } from '../../../test/render';
-import { WrapUpHost } from '../screens/WrapUpHost';
+import { WrapUpHost, type WrapUpHostProps } from '../screens/WrapUpHost';
 
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
 const BOOKING = '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c';
@@ -36,19 +37,21 @@ const answer = (rides: unknown[]) =>
       : ok({ trip_id: TRIP, trip_status: 'arrived', arrived_at: null, bookings: [] }),
   );
 
-const render = (onRate: (bookingId: string) => void) =>
-  renderWithI18n(
-    <WrapUpHost
-      tripId={TRIP}
-      status="arrived"
-      viewer="passenger"
-      direction="to_campus"
-      campus="CST"
-      closed={false}
-      onDone={jest.fn()}
-      onRate={onRate}
-    />,
-  );
+const host = (onRate: (bookingId: string) => void, props: Partial<WrapUpHostProps> = {}) => (
+  <WrapUpHost
+    tripId={TRIP}
+    status="arrived"
+    viewer="passenger"
+    direction="to_campus"
+    campus="CST"
+    closed={false}
+    onDone={jest.fn()}
+    onRate={onRate}
+    {...props}
+  />
+);
+const render = (onRate: (bookingId: string) => void, props: Partial<WrapUpHostProps> = {}) =>
+  renderWithI18n(host(onRate, props));
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -67,5 +70,29 @@ describe('the wrap-up offers to rate', () => {
     await waitFor(() => expect(mockRpc).toHaveBeenCalledWith('list_pending_ratings'));
     await screen.findByRole('button', { name: 'Done' });
     expect(screen.queryByRole('button', { name: /^Rate / })).toBeNull();
+  });
+
+  it.each([
+    ['a trip interrupted after the seat completed', 'cancelled', false],
+    ['a seat completed while the trip still runs', 'in_progress', true],
+  ])('offers it on %s', async (_case, status, early) => {
+    answer([ride(TRIP)]);
+    await render(jest.fn(), { status, early, completedSeat: true });
+    expect(await screen.findByRole('button', { name: 'Rate Karim Haddad' })).toBeOnTheScreen();
+  });
+
+  it('reads the rides again when the trip’s status changes', async () => {
+    answer([]);
+    let arrive = (): void => {};
+    function Trip() {
+      const [status, setStatus] = useState('in_progress');
+      arrive = () => setStatus('arrived');
+      return host(jest.fn(), { status, early: true, completedSeat: true });
+    }
+    await renderWithI18n(<Trip />);
+    await waitFor(() => expect(mockRpc).toHaveBeenCalledWith('list_pending_ratings'));
+    answer([ride(TRIP)]);
+    await act(() => Promise.resolve(arrive()));
+    expect(await screen.findByRole('button', { name: 'Rate Karim Haddad' })).toBeOnTheScreen();
   });
 });
