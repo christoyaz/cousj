@@ -10,6 +10,7 @@ import { listMyPassengerRequests, listRideRequests, type RpcResult } from '@cous
 import type { MyPassengerRequest, RideRequestBox, RideRequestRow } from '@cousj/schemas';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadAgain } from '../../lib/app-active';
 import { getSupabase } from '../../lib/supabase';
 import { beginTabRead, publishTabCount } from '../../lib/tab-count-store';
 import type {
@@ -22,6 +23,9 @@ import type {
 } from './types';
 
 export const RIDE_REQUESTS_TIMEOUT_MS = 10_000;
+const EXPIRY_MARGIN_MS = 1_000;
+/** Longer than the read's own limit, so a second ask never cuts off the first. */
+const EXPIRY_AGAIN_MS = 30_000;
 
 export interface RideRequestBoxes {
   toAnswer: readonly RideRequestRow[];
@@ -136,6 +140,8 @@ function settled(
 export function useRideRequests(): { state: RequestsState; refetch: () => void } {
   const [state, setState] = useState<RequestsState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  /** When the pending rows of the last good read expire, in ms. */
+  const [expiries, setExpiries] = useState<readonly number[]>([]);
   useEffect(() => {
     let live = true;
     const ticket = beginTabRead();
@@ -150,14 +156,34 @@ export function useRideRequests(): { state: RequestsState; refetch: () => void }
       listMyPassengerRequests(client, controller.signal),
     ])
       .then(
-        ([toAnswer, sent, history, pins]) => settled(toAnswer, sent, history, pins),
+        ([toAnswer, sent, history, pins]) => {
+          if (
+            live &&
+            toAnswer.error === null &&
+            sent.error === null &&
+            history.error === null &&
+            pins.error === null
+          ) {
+            setExpiries(
+              [...toAnswer.data, ...sent.data, ...pins.data].map((row) =>
+                Date.parse(row.expiresAt),
+              ),
+            );
+          }
+          return settled(toAnswer, sent, history, pins);
+        },
         (): RequestsState => ({ status: 'error' }),
       )
       .then((next) => {
         if (live) {
           // The Requests badge follows the To answer list on screen; a failed read leaves it as it was.
           if (next.status === 'ready') publishTabCount('requests', next.toAnswer.length, ticket);
-          setState(next);
+          // A failed read leaves rows already shown, under the refresh strip (05 §4.1 S-ERR).
+          setState((last) =>
+            next.status === 'error' && last.status === 'ready'
+              ? { ...last, stale: { retrying: false } }
+              : next,
+          );
         }
       })
       .finally(() => clearTimeout(timer));
@@ -167,8 +193,22 @@ export function useRideRequests(): { state: RequestsState; refetch: () => void }
       controller.abort();
     };
   }, [attempt]);
+  // 05 M13 Accept: a request leaves at its expiry without a reload. The server judges the expiry, so the boxes
+  // are only read again then; a row the phone already counts as expired (a clock ahead, a read that failed) is
+  // asked about again after a while.
+  useEffect(() => {
+    if (expiries.length === 0) return undefined;
+    const now = Date.now();
+    const waits = expiries.map((at) => (at > now ? at - now + EXPIRY_MARGIN_MS : EXPIRY_AGAIN_MS));
+    const timer = setTimeout(() => setAttempt((count) => count + 1), Math.min(...waits));
+    return () => clearTimeout(timer);
+  }, [expiries, attempt]);
   const refetch = useCallback(() => {
-    setState((last) => (last.status === 'error' ? { status: 'error', retrying: true } : last));
+    setState((last) => {
+      if (last.status === 'error') return { status: 'error', retrying: true };
+      if (last.status === 'ready' && last.stale) return { ...last, stale: { retrying: true } };
+      return last;
+    });
     setAttempt((count) => count + 1);
   }, []);
   // The first focus is the first read's; each later one reads again.
@@ -179,5 +219,6 @@ export function useRideRequests(): { state: RequestsState; refetch: () => void }
       focused.current = true;
     }, []),
   );
+  useReadAgain(refetch);
   return { state, refetch };
 }

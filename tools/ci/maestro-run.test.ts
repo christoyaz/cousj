@@ -8,7 +8,11 @@ import { parse } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
 import {
   CLEAR_BROWSER,
+  RESET_ARGS,
   flowEnv,
+  flowTimeoutMs,
+  flowSql,
+  sceneVideos,
   parseArgs,
   parseQuarantine,
   partFlows,
@@ -58,6 +62,7 @@ describe('the arguments', () => {
       out: 'out',
       reset: false,
       minutes: 60,
+      fontScale: '1.0',
     });
     expect(parseArgs(['--suite', 'core', '--reset', '--minutes', '45'])).toMatchObject({
       reset: true,
@@ -70,6 +75,7 @@ describe('the arguments', () => {
       out: 'out',
       reset: false,
       minutes: 60,
+      fontScale: '1.0',
     });
   });
 
@@ -123,6 +129,41 @@ describe('what a flow is given', () => {
     expect(flowEnv('publish/one-day-to-campus.yaml', now)).toEqual({});
   });
 
+  it.each(['requests/declined.yaml', 'requests/withdrawn.yaml', 'requests/expired.yaml'])(
+    '%s signs in a second persona, so the browser is cleared between them',
+    (flow) => {
+      expect(flowEnv(flow, now)).toEqual({ CLEAR_CHROME: 'yes' });
+    },
+  );
+
+  it('gives the campus flow both trip days and lets it clear the browser', () => {
+    const env = flowEnv('find/campus-separation.yaml', new Date('2026-12-24T08:00:00Z'));
+    expect(env).toEqual({
+      PERSONA_USERNAME: 'rana.nassar',
+      SEARCH_DAY: 'Tomorrow',
+      SECOND_DAY: 'Sat,? 26 Dec',
+      CLEAR_CHROME: 'yes',
+    });
+    // A second day is the next that is not a Monday: from Saturday, Sunday then Tuesday.
+    expect(
+      flowEnv('find/campus-separation.yaml', new Date('2026-12-26T08:00:00Z'))['SECOND_DAY'],
+    ).toBe('Tue,? 29 Dec');
+  });
+
+  it('gives the flow that signs in and searches three times longer than the others', () => {
+    expect(flowTimeoutMs('find/campus-separation.yaml')).toBe(900_000);
+    expect(flowTimeoutMs('find/search-request.yaml')).toBe(600_000);
+  });
+
+  // No flow can wait out a request's life: the expiry job runs with a later time, after the reset.
+  it('runs the expiry job with a later time for the expiry flow alone', () => {
+    expect(flowSql('requests/expired.yaml')).toBe(
+      "select private.job_expire_requests(now() + interval '3 days');\n",
+    );
+    expect(flowSql('requests/withdrawn.yaml')).toBeUndefined();
+    expect(flowSql('requests/accept-with-warning.yaml')).toBeUndefined();
+  });
+
   it('lets the two-persona contest flow clear the browser between them', () => {
     expect(flowEnv('arrival/contest-no-show.yaml', now)).toEqual({ CLEAR_CHROME: 'yes' });
   });
@@ -160,6 +201,14 @@ describe('what a flow is given', () => {
       expect(day.replace(',?', '')).toBe(written.replace(',', ''));
       expect(day).toContain(',? ');
     }
+  });
+});
+
+describe('the font scale of the device', () => {
+  it('is 1.0 unless the run names another, which the runner puts back after the large-text flow', () => {
+    expect(parseArgs(['--suite', 'core']).fontScale).toBe('1.0');
+    expect(parseArgs(['--suite', 'core', '--font-scale', '2.0']).fontScale).toBe('2.0');
+    expect(() => parseArgs(['--suite', 'core', '--font-scale', 'big'])).toThrow(/maestro-run/);
   });
 });
 
@@ -370,5 +419,24 @@ describe('the map of a run with no tile server', () => {
     expect(wantsMap({ file: 'a.yaml', tags: ['core'] }, 'test')).toBe(true);
     expect(wantsMap({ file: 'b.yaml', tags: ['core', 'nomap'] }, 'test')).toBe(false);
     expect(wantsMap({ file: 'a.yaml', tags: ['core'] }, undefined)).toBe(false);
+  });
+});
+
+describe('the reset before each flow', () => {
+  it("dates today's trip 220 s ahead, as the flows' steps expect, whatever the demo uses", () => {
+    expect(RESET_ARGS.slice(-4)).toEqual(['--target', 'local', '--today-in', '220']);
+  });
+});
+
+describe('sceneVideos (the demo wants one green video per scene, B111)', () => {
+  it('names a folder for each scene the passing flow is tagged with', () => {
+    const tagged = flow('tripday/board-by-code.yaml', 'core', 'scene:DS-07');
+    expect(sceneVideos(tagged, 'tripday-board-by-code-2')).toEqual([
+      'scenes/DS-07/tripday-board-by-code-2',
+    ]);
+  });
+
+  it('keeps nothing for a flow of no scene', () => {
+    expect(sceneVideos(flow('launch.yaml', 'core'), 'launch-1')).toEqual([]);
   });
 });

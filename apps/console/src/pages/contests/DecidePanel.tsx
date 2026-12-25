@@ -86,6 +86,8 @@ export function DecidePanel({
     setOpen(next);
     if (next || !owed.current) return;
     owed.current = false;
+    // Nothing waits for the trail: a slow one must not hold the panel.
+    void queryClient.invalidateQueries({ queryKey: ['audit', 'dispute', d.id] });
     void queryClient.invalidateQueries({ queryKey: ['contest', d.id] });
     void queryClient.invalidateQueries({ queryKey: ['contests'] });
   };
@@ -119,12 +121,15 @@ export function DecidePanel({
       if (
         error instanceof DecisionFailed &&
         (error.message === 'invalid_state' || error.message === 'invalid_input')
-      )
+      ) {
+        void queryClient.invalidateQueries({ queryKey: ['audit', 'dispute', d.id] });
         await queryClient.invalidateQueries({ queryKey: ['contest', d.id] });
+      }
     },
     onSuccess: async () => {
       owed.current = false;
       onDecided();
+      void queryClient.invalidateQueries({ queryKey: ['audit', 'dispute', d.id] });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['contest', d.id] }),
         queryClient.invalidateQueries({ queryKey: ['contests'] }),
