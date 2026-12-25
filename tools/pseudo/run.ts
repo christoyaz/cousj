@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { read, repoRoot, walk } from '../checks/lib/repo.ts';
-import { analyze, type Finding, type Harvest, sourceStrings } from './analyze.ts';
+import { analyze, DEV_ONLY, type Finding, type Harvest, sourceStrings } from './analyze.ts';
 
 const root = repoRoot;
 const out = mkdtempSync(join(tmpdir(), 'cousj-pseudo-'));
@@ -40,7 +40,7 @@ for (const [app, ...command] of RUNS) {
     .reduce((sum, harvest) => sum + harvest.texts.length, 0);
   if (texts === 0) lostApp = true;
   console.log(`pseudo:check: ${app}: ${String(read.length)} test files, ${String(texts)} texts`);
-  harvests.push(...read);
+  harvests.push(...read.filter((harvest) => !DEV_ONLY.test(harvest.file)));
 }
 rmSync(out, { recursive: true, force: true });
 
@@ -48,7 +48,8 @@ const SKIP = /__tests__|\.test\.|\/test\/|test-setup|testing\.tsx/;
 const files = ['apps/mobile/src', 'apps/console/src', 'packages']
   .flatMap((folder) => walk(folder))
   .filter((file) => /\/src\/.*\.tsx?$/.test(`/${file}`) && !file.includes('pseudo-harvest'));
-const sources = new Map(files.filter((f) => !SKIP.test(f)).map((file) => [file, read(file)]));
+const shipped = files.filter((f) => !SKIP.test(f) && !DEV_ONLY.test(f));
+const sources = new Map(shipped.map((file) => [file, read(file)]));
 const fixtures = files.filter((f) => SKIP.test(f)).map(read);
 const catalogue = JSON.parse(read('packages/i18n/en.json')) as Record<string, string>;
 const literals = sourceStrings(sources);

@@ -27,6 +27,22 @@ export interface Findings {
   mayBeCut: (Finding & { key: string; longer: number })[];
 }
 
+/** The developer gallery (05 §2): its screens and sample texts never ship. */
+export const DEV_ONLY = /[\\/]features[\\/]gallery[\\/]/;
+
+/** 02 §6.2.2's districts: stored with a gate and shown as stored, so not the catalogue's. */
+export const STORED_DATA = [
+  'Beirut',
+  'Metn',
+  'Kesrouan',
+  'Baabda',
+  'Koura',
+  'Tripoli',
+  'Saida',
+  'Zahle',
+  'Other',
+];
+
 /** The string, template and JSX texts of the sources (file → content), each with the files that hold it. */
 export function sourceStrings(sources: Map<string, string>): Map<string, string[]> {
   const found = new Map<string, string[]>();
@@ -105,7 +121,7 @@ export function analyze(
           const longer = pseudoLocalize(text).length;
           mayBeCut.set(cut, { key: match.key, screen, text, longer });
         }
-      } else if (written) {
+      } else if (written && !STORED_DATA.includes(text)) {
         hardCoded.set(id, { screen, text });
       }
     }

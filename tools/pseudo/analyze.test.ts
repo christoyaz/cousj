@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { analyze, screenName, sourceStrings } from './analyze.ts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { repoRoot } from '../checks/lib/repo.ts';
+import { analyze, DEV_ONLY, screenName, sourceStrings, STORED_DATA } from './analyze.ts';
 
 const catalogue = {
   'trip.seats': '{{count}} seats left',
@@ -130,5 +133,35 @@ describe('pseudo check: what a rendered text says about the catalogue', () => {
       'trip.lost',
       'trip.tit',
     ]);
+  });
+});
+
+describe('pseudo check: what is not a shipped label', () => {
+  it('leaves out the developer gallery, its screens and its sample texts', () => {
+    expect(DEV_ONLY.test('apps/mobile/src/features/gallery/samples.ts')).toBe(true);
+    expect(DEV_ONLY.test('apps/mobile/src/features/gallery/__tests__/gallery.test.tsx')).toBe(true);
+    expect(DEV_ONLY.test('C:\\r\\apps\\mobile\\src\\features\\gallery\\x.tsx')).toBe(true);
+    expect(DEV_ONLY.test('apps/mobile/src/features/home/Home.tsx')).toBe(false);
+  });
+
+  it('takes a stored district (02 §6.2.2) as data, not as a label written in the source', () => {
+    const source = readFileSync(
+      join(repoRoot, 'apps/console/src/pages/campuses/gate-draft.ts'),
+      'utf8',
+    );
+    const list = /DISTRICTS = \[([^\]]*)\]/.exec(source)?.[1] ?? '';
+    expect(STORED_DATA).toEqual([...list.matchAll(/'([^']+)'/g)].map((match) => match[1]));
+    const found = analyze(
+      [
+        {
+          file: 'apps/console/src/a.test.tsx',
+          texts: [{ text: 'Metn' }, { text: 'Leaving soon' }],
+        },
+      ],
+      catalogue,
+      sourceStrings(new Map([['a.ts', "const d = 'Metn'; const l = 'Leaving soon';"]])),
+      '',
+    );
+    expect(found.hardCoded.map((finding) => finding.text)).toEqual(['Leaving soon']);
   });
 });
