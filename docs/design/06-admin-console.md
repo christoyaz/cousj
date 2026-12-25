@@ -359,26 +359,26 @@ grant execute on function public.admin_dismiss_report(uuid, text) to authenticat
 ### 6.2 Response headers (Caddy)
 ```caddyfile
 {$CONSOLE_HOST} {
-	root * /srv/console
-	encode zstd gzip
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "no-referrer"
-		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
-		Cross-Origin-Opener-Policy "same-origin"
-		Cross-Origin-Resource-Policy "same-origin"
-		X-Robots-Tag "noindex, nofollow"
-		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: {$API_ORIGIN} {$TILES_ORIGIN}; font-src 'self'; connect-src {$API_ORIGIN} {$TILES_ORIGIN}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; {$CSP_UPGRADE:upgrade-insecure-requests}"
-		-Server
-	}
-	@html path /index.html
-	header @html Cache-Control "no-store"
-	header /assets/* Cache-Control "public, max-age=31536000, immutable"
-	try_files {path} /index.html
-	templates @html
-	file_server
-	import pii_free_log        # section 01 §7.2 filtered access-log block as a Caddy snippet (snippet name proposed)
+root * /srv/console
+encode zstd gzip
+header {
+Strict-Transport-Security "max-age=31536000; includeSubDomains"
+X-Content-Type-Options "nosniff"
+Referrer-Policy "no-referrer"
+Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
+Cross-Origin-Opener-Policy "same-origin"
+Cross-Origin-Resource-Policy "same-origin"
+X-Robots-Tag "noindex, nofollow"
+Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: {$API_ORIGIN} {$TILES_ORIGIN}; font-src 'self'; connect-src {$API_ORIGIN} {$TILES_ORIGIN}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; {$CSP_UPGRADE:upgrade-insecure-requests}"
+-Server
+}
+@html path /index.html
+header @html Cache-Control "no-store"
+header /assets/* Cache-Control "public, max-age=31536000, immutable"
+try_files {path} /index.html
+templates @html
+file_server
+import pii_free_log        # section 01 §7.2 filtered access-log block as a Caddy snippet (snippet name proposed)
 }
 ```
 - This block lives in section 01's template `infra/caddy/Caddyfile.tmpl`; the headers on every site (01 §7.2) are a subset of these.
@@ -802,7 +802,7 @@ Admin only. `VersionedSettingsForm` groups, plus read-only system facts.
 - **Row:** time, actor (`UserChip` or "system" / "deployment"), action, entity, reason (truncated).
 - **Detail sheet:** the full reason and the `diff` as escaped JSON; a link to the entity when a console page exists for it.
 - **Not in v1:** export, deletion, editing (none exists), alerting.
-- *As built Wed 23 Dec 2026, B20:* `p_filter` is `{from, to, actor_id, action, entity, entity_id}` (Beirut dates; `action` is a prefix), `p_cursor` is `{at, id}`, at most 50 rows; a row is `{id, at, actor, action, entity, entity_id, reason, diff, withheld}`. Each read writes `audit.view` with the filter used (`entity_id` only when it is a uuid). An admin who is a party (R-11) does not get the rows of a report or contest about them, nor the cancellation a block made of their booking, nor an `audit.view` that asked for one of those (no admin gets a block's cancellation, or a read asking for it, once the 12-month job has removed the booking's members); a decision about them (with the role a ban revoked), or one that closed their report, is `withheld` (no actor, reason or diff, and no match on the actor filter). *As built Thu 24 Dec 2026, B43:* once the 12-month job has deleted a report, nobody can tell who was a party to it, so no admin gets its rows or a search that named it, and every decision that closed it (or whose own row is gone) is `withheld`; the member page and a report's audit rows withhold that decision the same way, and a report kept past its 12 months shows its resolution reason only to whoever closed it. Whoever made a decision still reads it: a standing ban's reason after its report is deleted is visible only to the admin who gave it, which bears on lift decisions. Another admin's search by an id that names nothing is left out.
+- *As built Wed 23 Dec 2026, B20:* `p_filter` is `{from, to, actor_id, action, entity, entity_id}` (Beirut dates; `action` is a prefix), `p_cursor` is `{at, id}`, at most 50 rows; a row is `{id, at, actor, action, entity, entity_id, reason, diff, withheld}`. Each read writes `audit.view` with the filter used (`entity_id` only when it is a uuid). An admin who is a party (R-11) does not get the rows of a report or contest about them, nor the cancellation a block made of their booking, nor an `audit.view` that asked for one of those (no admin gets a block's cancellation, or a read asking for it, once the 12-month job has removed the booking's members); a decision about them (with the role a ban revoked), or one that closed their report, is `withheld` (no actor, reason or diff, and no match on the actor filter). *As built Thu 24 Dec 2026, B43:* once the 12-month job has deleted a report or contest, nobody can tell who was a party to it, so no admin gets its rows or another admin's search that named it, and every decision that closed it (or whose own row is gone) is `withheld`; the member page and a report's audit rows withhold that decision the same way, and a report kept past its 12 months shows its resolution reason only to whoever closed it. Whoever made a decision still reads it: a standing ban's reason after its report is deleted is visible only to the admin who gave it, which bears on lift decisions. Another admin's search by an id that names nothing is left out.
 - *As built Thu 24 Dec 2026, B40:* a `trip.security_cancel` row is `withheld` from an admin who drove, rode, asked to ride, held a weekly seat or filed a report in any trip that action took, or is a party to a report it named.
   With `series_future` the series' standing weekly seats end too, and their holders get `series_booking.ended` in the same single push.
 - *As built Wed 23 Dec 2026, B20 (the page):* filters apply on Apply only and a focus never reads again, since each read is audited; the action filter offers one prefix per area; the sheet links to a report, member, contest, campus or the settings, and to nothing for other entities.

@@ -2,7 +2,7 @@
 // it. "Review" sends the dry run; the reason and the saving follow in the page's ReasonDialog. The server checks every
 // rule again.
 import type { HolidayFields, HolidayKind, HolidayRow } from '@cousj/api-client';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/Button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '../../components/ui/Dialog';
@@ -99,7 +99,11 @@ function Fields({
   const { t } = useTranslation();
   const [started] = useState(() => row !== null);
   const set = (part: Partial<Draft>) => onChange({ ...draft, ...part });
-  const complete = draft.localDate !== '' && draft.name.trim().length >= 3;
+  // The server takes an https address only (06 R-6); said here, since its refusal does not name the field.
+  const source = draft.sourceUrl.trim();
+  const badSource = source !== '' && !/^https:\/\/\S+$/.test(source);
+  const sourceHint = useId();
+  const complete = draft.localDate !== '' && draft.name.trim().length >= 3 && !badSource;
 
   return (
     <DialogContent onCloseAutoFocus={onCloseAutoFocus} aria-describedby={undefined}>
@@ -181,9 +185,16 @@ function Fields({
               value={draft.sourceUrl}
               maxLength={500}
               autoComplete="off"
+              aria-invalid={badSource}
+              aria-describedby={badSource ? sourceHint : undefined}
               onChange={(event) => set({ sourceUrl: event.target.value })}
             />
           </label>
+          {badSource ? (
+            <p id={sourceHint} className="text-sm text-destructive">
+              {t('console.calendar.form.sourceHttps')}
+            </p>
+          ) : null}
           <label className="grid gap-1 text-sm font-medium">
             {t('console.calendar.form.note')}
             <Textarea

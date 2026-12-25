@@ -300,7 +300,7 @@ Likelihood / impact on a 1–3 scale, before → after the mitigations. Each row
 | AC-03 | **Targeting a specific person's commute** (repeated searches around their pin, watching their weekly trips) | Open visibility + recurring trips | 2/3 | Everything in AC-01/02; the target can **block**, which removes each from the other's search, pins, requests and invites without telling the blocked member; searches show occurrences only (*amended Wed 23 Dec 2026, S0-58: a row also says the weekdays its driver repeats that trip on; residual risk to be confirmed by the student with this change*); a report category "stalking or unwanted contact"; moderator can suspend at once | 1/2 | PT-VIS-05, T-BLK-01..06 |
 | AC-04 | **Harassment through invites, requests and notes** (unwanted repeated contact) | Two-sided pins and invites | 3/2 | One open invite per (driver, passenger); after a decline, no new invite or request between the pair for 7 days; per-day caps; notes ≤ 200 chars, plain text, reportable; block and report on every invite and request card; no chat before acceptance | 1/2 | T-REQ-*, PT-BIZ-06 |
 | AC-05 | **Spam invites or requests** to flood drivers or passengers | Two-sided pins and invites | 3/1 | Caps in §14; max pending per passenger and per trip [03-domain-logic §1.6]; expiry rules (15 min before departure or 12 h, 03 DL-11) | 1/1 | PT-RATE-03 |
-| AC-06 | **Chat harassment** after a trip | 1:1 chat | 2/3 | Chat exists only for an accepted booking; read-only at trip + 24 h (a week since S0-126, as built in B35); block closes it at once; report snapshots the thread into `reports.evidence` (legal hold); message rate limits | 1/2 | PT-BOLA-05, T-CHAT-* |
+| AC-06 | **Chat harassment** after a trip | 1:1 chat | 2/3 | Chat exists only for an accepted booking; read-only a week after the trip (168 h; S0-126, as built in B35); block closes it at once; report snapshots the thread into `reports.evidence` (legal hold); message rate limits | 1/2 | PT-BOLA-05, T-CHAT-* |
 | AC-07 | **Impersonation or outsider access** | Full-name display | 2/2 | Name from the IdP, not editable; every member has passed the tenant, guest, domain and ban checks, which the app states once as "Signed in with a USJ account" (S0-35); no other sign-in path; "impersonation" report category | 1/2 | PT-AUTH-03 |
 | AC-08 | **Account takeover** (phished USJ credentials, stolen phone) | — | 2/3 | USJ's MFA policy [U]; system-browser SSO; 1 h tokens with rotation; secure storage; step-up before deletion, withdrawal and admin actions | 1/3 | PT-SESS-01..05 |
 | AC-09 | **Following the driver after the trip** through the live map | Live location (core since S0-58, required of drivers) | 2/3 | Sharing ends at arrival at the trip's campus or at the last drop-off; hard cap; a new topic per session and per roster change; no trail, no history; passengers only see the current dot while the session runs | 1/1 | PT-LIVE-01..06 |
@@ -896,7 +896,7 @@ APP-CONCEPT: the driver's live position is shown on the in-app map to everyone i
 - Text ≤ 1,000 characters and ≤ 30 messages per minute per sender [03 §1.6]; ≤ 300 per day per sender (§14); quick replies carry a code (`at_pickup`, `running_5_late`, …; 02 list) that the penalty evidence can use (§12.2) without reading free text.
 - No attachments, no images (APP-CONCEPT). Links are shown as plain text; tapping one shows the full host and asks for confirmation; only `https:` opens.
 - A Lebanese mobile-number pattern in a draft shows the tip "You don't need to share your phone number: keep chatting here." Nothing is blocked (BR-06.2).
-- Read-only 24 h after the trip; purged 30 days after unless a report holds it; a block makes it read-only at once.
+- Read-only a week (168 h) after the trip's window ends (S0-126; 2 h after a cancellation); purged 30 days after unless a report holds it; a block makes it read-only at once.
 - Report on every message: the report freezes the message into `reports.evidence` (legal hold), with the 10 before and after only on the reporter's yes (03 §3.17; amended Thu 24 Dec 2026, B40).
 - Push text is generic ("New message about your 07:30 trip"); the body never leaves the database except to the two participants' apps.
 
@@ -1456,7 +1456,7 @@ The law has no breach-notification duty, no DPO duty and no explicit transfer ru
 | `passenger_requests` | pickup pin, the campus and direction, time needed, note | Matching | owner; matching drivers (V-3) | deleted 7 days after the time needed | deleted |
 | `ride_requests` | who asked or invited whom, note, status | Request handling | the two parties | declined/expired/withdrawn: 30 days; accepted: with the booking | withdrawn; the member's own requests as passenger deleted (B43 part 5b) |
 | `bookings`, `series_bookings` | passenger, trip, status, locked price, rules snapshot | Seat management, penalties; the first completed one sets the Verified mark (S0-38) | the two parties | pseudonymised at 12 months | future cancelled; past pseudonymised |
-| `conversations`, `messages` | message text, quick-reply codes, times | Coordination | the two participants | read-only at trip + 24 h; deleted at trip + 30 days unless held | own messages deleted ("message deleted" shown) |
+| `conversations`, `messages` | message text, quick-reply codes, times | Coordination | the two participants | read-only a week after the trip (168 h); deleted at trip + 30 days unless held | own messages deleted ("message deleted" shown) |
 | `reports.evidence` | frozen conversation copy | Moderation | any moderator, every read audited (amended Thu 17 Dec 2026, the student's decision) | report closure + 12 months, unless USJ requires otherwise [U] | kept pseudonymised under legal hold |
 | `reports`, `moderation_actions` | category, text, decision, reason, subject hash (bans) | Safety (no input to the Verified mark since S0-38) | §6.3 | 12 months after closure / after the sanction ends | reports against the member kept pseudonymised until closure + retention |
 | `blocks` | who blocked whom | Safety | the blocker | until unblocked | deleted |
@@ -1495,7 +1495,7 @@ Date of birth; national ID; driving-licence or insurance documents or numbers (a
 ### 20.7 Retention jobs (`pg_cron`, nightly, times in UTC; each job takes `p_now`)
 | Job | Rule |
 |---|---|
-| `private.job_retention_chat` | conversations read-only at trip + 24 h (a week since S0-126, as built in B35) (a state, enforced by `send_message`); messages and conversations deleted at trip + 30 days unless an open report or contest holds them; a held thread 30 days after its last report closes (02 §10.1; amended Wed 23 Dec 2026, B43 part 7b) |
+| `private.job_retention_chat` | conversations read-only a week after the trip (168 h; S0-126, as built in B35) (a state, enforced by `send_message`); messages and conversations deleted at trip + 30 days unless an open report or contest holds them; a held thread 30 days after its last report closes (02 §10.1; amended Wed 23 Dec 2026, B43 part 7b) |
 | `private.job_retention_locations` | trip + 30 days: null the exact coordinates of `trip_stops`, the departure pin of past `trips`, and past `passenger_requests` pins (keep the place, campus and km); delete `passenger_requests` 7 days after the time needed |
 | `private.job_retention_requests` | delete declined, expired and withdrawn `ride_requests` after 30 days |
 | `private.job_retention_trip_events` | delete `live_sessions` and `arrival_events` at trip + 30 days unless a dispute or report holds them |
@@ -1507,8 +1507,10 @@ Date of birth; national ID; driving-licence or insurance documents or numbers (a
 | `private.job_purge_counters` | rate-limit counters 48 h after their window ends (amended Fri 13 Nov 2026, B11b cross-check); idempotency keys after 7 days |
 | `private.job_retention_exports` *(as built Tue 22 Dec 2026, B43 part 7; 02 §10.1)* | export files and rows (§20.10): a ready export is expired at `expires_at`, its file removed by the hourly Edge Function `export-sweep`, its row deleted 30 days after `expires_at`; a failed export's row deleted 30 days after its request (the student's decision, 23 Dec 2026); `session_sso` rows of ended sessions |
 | `private.job_retention_standing_seats` *(as built Thu 24 Dec 2026, B37 part 3c; 02 §10.1)* | the standing weekly seat (§20.10): an ended seat's `pickup_point` is removed 720 hours after `ended_at`; its row is deleted 12 Beirut calendar months after it (the bookings that named it lose `series_booking_id`); a live seat is never touched |
+| `private.job_retention_signin_log` *(Thu 24 Dec 2026, B43)* | the sign-in service's log (`auth.audit_log_entries`: names, e-mails, addresses) after 30 days (§20.14; 01 §14.1) |
 
 *As built Thu 24 Dec 2026, B43:* `private.job_retention_moderation` keeps a report while its trip has an open contest or its held chat exists, and a sanction while an open report names it; a lifted ban's subject hashes already go at the lift. The consents of deleted members have their own step, `private.job_retention_consents`, 12 Beirut calendar months after the `account.deleted` audit row.
+
 
 Tests T-RET-01..10: back-dated fixtures, run the job with `p_now`, assert counts; a held item survives; a job run twice changes nothing more.
 
@@ -1600,7 +1602,7 @@ The addendum asks for compatibility with « les exigences applicables en matièr
 | Data (CoUSJ) | Retention | Then |
 |---|---|---|
 | Account and profile (name, USJ e-mail, `tid`/`oid`, settings, photo, car) | the account's lifetime; deleted within 10 days of a deletion request (Art. 101) | deleted (§20.11) |
-| Chat messages | read-only at trip + 24 h; trip + 30 days | deleted, unless a report holds them |
+| Chat messages | read-only a week after the trip (168 h); trip + 30 days | deleted, unless a report holds them |
 | Exact pins and stops | trip + 30 days | coordinates nulled |
 | Trips and bookings | 12 months | pseudonymised |
 | Reports, evidence, sanctions | 12 months after closure or after the sanction ends | deleted |

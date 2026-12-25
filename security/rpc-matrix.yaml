@@ -2470,9 +2470,17 @@ private:
     # B43 part 7, 03 §6, 02 §10.1: the nightly privacy-retention job and its sub-steps (each takes the clock).
     - private.job_privacy_retention(timestamp with time zone)
     - private.job_retention_exports(timestamp with time zone)
+    - private.job_retention_signin_log(timestamp with time zone)
     - private.job_retention_chat(timestamp with time zone)
+    - private.job_retention_notifications(timestamp with time zone)
     - private.job_retention_moderation(timestamp with time zone)
+    - private.job_retention_reliability(timestamp with time zone)
+    - private.job_retention_audit(timestamp with time zone)
+    - private.job_retention_reference(timestamp with time zone)
     - private.job_retention_consents(timestamp with time zone)
+    - private.job_retention_locations(timestamp with time zone)
+    - private.job_retention_requests(timestamp with time zone)
+    - private.job_retention_trip_events(timestamp with time zone)
     - private.job_pseudonymise_history(timestamp with time zone)
     # B37 part 4a, 03 SB-4: ends one standing seat; tells one side that a seat ended (the dedupe key is the seat's).
     - private.check_booking_cancel_scope(text) # B37 part 4b, 03 §4.6: the scope check of cancel_booking, remove_passenger, get_cancel_terms (weekly allowed)
@@ -2484,6 +2492,8 @@ private:
     # B37 part 1b, 03 §3.18: the trigger function that deletes a deleted passenger's standing seats before the profile goes.
     - private.delete_member_seats()
     - private.clear_member_route_quotes()
+    # B43, PT-PRIV-02: the trigger function that clears a deleted member's own words and typed place names from the trips and seats that stay.
+    - private.clear_member_free_text()
     - private.refix_conversations(uuid)
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
@@ -2562,6 +2572,10 @@ private:
     - private.copy_series_route(uuid, uuid)
     - private.materialise_series(uuid, timestamp with time zone)
     - private.job_materialise_series(timestamp with time zone)
+    # B37 part 8e, 03 §3.6: the standing passengers' renewal of one occurrence, called only by materialise_series
+    # in its transaction (internal helper family, owner only).
+    - private.renew_series_bookings(uuid, timestamp with time zone, boolean)
+    - private.lock_series_renewal(uuid[], timestamp with time zone)
     # B29 part 3, 03 §1.5, §6 (drafted by Claude from 03 §1.1 "Internal: other functions and pg_cron (owner)"):
     # the two triggers that keep each occurrence's wall time and the nightly job that restores it.
     - private.anchor_series_trip()
@@ -2602,6 +2616,7 @@ private:
     - private.passenger_cancel_terms(bookings, trips, timestamp with time zone)
     - private.driver_cancel_is_late(timestamp with time zone, integer, timestamp with time zone)
     - private.holiday_exempt(cancel_reason, timestamp with time zone, uuid) # B36 follow-up, 03 §4.2
+    - private.late_reference(uuid, integer, uuid, cancel_reason) # B36: the departure a driver's late cancel is counted from
     - private.not_found(text)
     - private.late_not_acknowledged()
     # B36 part 3a (03 §3.8, §4.2 update_trip): the edit itself, shared with B29's series edits (L15).
