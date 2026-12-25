@@ -105,7 +105,7 @@
 | NETWORK-2 | **Deferred** with justification (§16.4) | Dossier §7 |
 | PLATFORM-1 | Deep links validated (UUID + authorization on fetch); only the launcher and the auth-callback / trip links exported | MobSF, `adb shell am start` fuzz (PT-DL-01) |
 | PLATFORM-2 | No WebView for login, payment pages or user content | MobSF, Semgrep rule `no-webview` |
-| PLATFORM-3 | Masked plate until acceptance, generic notifications, no phone shown anywhere | UI tests |
+| PLATFORM-3 | No plate until acceptance (X1-2), generic notifications, no phone shown anywhere | UI tests |
 | CODE-1 | The app's minimums: Android 8.0 (API 26, section 05 §1.2) and iOS 16.4; Expo SDK 57's own floors are Android 7 and iOS 16.4 [V, 04 V] | Build config |
 | CODE-2 | Server-side minimum app version (`app_settings['app.min_version']`, checked at start; below it the app shows "Update required") [I] | Unit test |
 | CODE-3 | SCA in CI (§18) | Reports |
