@@ -93,7 +93,7 @@ database restore_<time>"` when done.
   `sudo /opt/cousj/current/infra/scripts/restore.sh <snapshot id> --live`, then type the phrase it shows. It stops
   every service except the database, saves the live database to `/opt/cousj/backups/pre-restore/`, recreates it
   from the snapshot and tells you to deploy. Run `deploy.sh <sha of the current release>` to start everything, then
-  replay the account deletions newer than the backup (01 §13.1; the domain routine is not built yet: the restored `audit_log` is the backup's and
+  replay the account deletions newer than the backup (01 §13.1; nothing replays them: the restored `audit_log` is the backup's and
   does not hold them: list them from the copy in `backups/pre-restore/<time>.dump`). It refuses while a deploy runs (nothing is changed); wait for the deploy, or stop it first.
   On staging the restored database holds its staff roles: see "A rebuilt host" below before restoring onto one.
 - **Old data comes back with a restore.** A backup holds what was stored when it was taken, so rows that the

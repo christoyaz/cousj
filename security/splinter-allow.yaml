@@ -104,6 +104,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_begin_trip_quote_p_mode text, p_campus_id uuid, p_direction text, p_pin_lat double precision, p_pin_lng double precision
     reason: by design (03 §4.3), the trip-quote function's call with the member's own token, so the token is checked by PostgREST and the caller is auth.uid(); an active caller, a known mode, an active campus, a pin inside E11's area and limits.quotes_per_min a minute; it answers only the caller's own id, proved by 34-trip-quote and the generated matrix (B15)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_begin_pin_refine_p_trip_id uuid, p_passenger_request_ids uuid[]
+    reason: by design (03 §4.3; 04 §2.6), the trip-quote function's pin refine call with the driver's own token, so the token is checked by PostgREST and the caller is auth.uid(); an active caller who drives the trip (else not_found), the trip scheduled, one to ten distinct ids and limits.quotes_per_min a minute shared with the other quotes; it answers only the caller's own id and the trip's, proved by 83-refine-pins-context and the generated matrix (B32)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_begin_edit_quote_p_trip_id uuid
     reason: by design (03 §4.3), the trip-quote function's edit-mode call with the member's own token, so the token is checked by PostgREST and the caller is auth.uid(); an active caller who drives the trip (else not_found), the trip scheduled, and limits.quotes_per_min a minute shared with the other quotes; it answers only the caller's own id and the trip's, proved by 40-edit-quote and the generated matrix (B36)
   - name: authenticated_security_definer_function_executable
@@ -121,6 +124,9 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_list_places_p_campus_id uuid
     reason: by design (05 M17; 02 §6.2.2), the pin picker's Common spots, a reference list every member already reads through places_select; any member but a deleting one, the active places that can be a point for one active campus (no campus gate, inside trip.pin_distance_km), a fixed set of fields, proved by 45-places-pins and the generated matrix (B27)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_search_time_window_
+    reason: by design (04 §2.5), the minutes each side of the asked time that search_trips searches, so M23 can name them; an active caller, one integer, the setting stays staff, proved by 89-search-time-window, 21-search-trips and the generated matrix (B30)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_my_recent_pins_
     reason: by design (05 M17; 02 §7.1), the pin picker's Recent pins are derived from the caller's own rows only (its trips as driver and its requests until B29, B32 and B37), an active caller, at most 3 points with their labels and a date, proved by 45-places-pins and the generated matrix (B27)
@@ -260,6 +266,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_get_trip_wrap_up_p_trip_id uuid
     reason: by design (03 §1.1, §4.7; 05 M40), the driver (every live seat) or a booked passenger (their own seat) reads the wrap-up through this SECURITY DEFINER RPC since arrival_events, reliability_events and the booking's arrival columns have no direct read for the other side; the caller is an active auth.uid(), else not_found, proved by 48-trip-day-reads and the generated matrix (B38 trip-day reads)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_privacy_summary_
+    reason: by design (03 §4.10; 05 M58), a member reads the retention times through this SECURITY DEFINER RPC since the chat settings are staff-only rows; the caller is an auth.uid() not being deleted and no member data is read, proved by 84-privacy-summary and the generated matrix (B43)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_list_my_consents_
     reason: by design (03 §1.1, §4.10; 05 M59), a member reads their own consents through this SECURITY DEFINER RPC since each purpose's current text version comes from private helpers no client may call; the caller is an active or suspended auth.uid() and not one being deleted, only the caller's own rows are read, proved by 50-privacy-consents and the generated matrix (B43 part a)
   - name: authenticated_security_definer_function_executable
@@ -275,6 +284,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_admin_dismiss_report_p_report_id uuid, p_reason text
     reason: dismisses a report (06 §9.3); it begins with private.require_staff('moderator'), takes a reason of 10 to 500 characters, refuses the report's target and its other parties, leaves an escalated report to an admin, tells the reporter report.closed and writes one report.dismiss audit row, proved by supabase/tests/database/53-report-triage.test.sql (B40)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_lift_departed_ban_p_report_id uuid, p_reason text
+    reason: "lifts a ban decided on a deleted member's report (06 §9.3, B43 part 5d); it begins with private.require_staff('admin') and a recent sign-in (10 minutes), takes a reason of 10 to 500 characters, refuses a party of the report, deletes only a code marked as decided by that report, and writes one moderation.departed_lift audit row"
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_sanction_departed_p_report_id uuid, p_action text, p_reason text
     reason: "decides a report about a member whose account was deleted while it was open (06 §9.3, B43 part 5c); it begins with private.require_staff('moderator') (a ban: an admin with a step-up), takes a reason of 10 to 500 characters, refuses the report's other parties, an escalated report to a moderator, a report whose member is still here and a report no kept code waits for; it writes one moderation.departed audit row, proved by the same pgTAP and the matrix test"
   - name: authenticated_security_definer_function_executable
@@ -283,6 +295,9 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_remove_message_p_report_id uuid, p_message_id bigint, p_reason text, p_client_request_id uuid
     reason: removes a message of a report's conversation (06 §9.3); it begins with private.require_staff('moderator'), takes a reason, refuses a party to the report, leaves escalated and staff cases to an admin and writes one moderation.remove_message audit row, proved by supabase/tests/database/81-report-conversation.test.sql (B40)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_security_cancel_p_trip_id uuid, p_scope text, p_reason text, p_user_message text, p_report_ids uuid[], p_client_request_id uuid
+    reason: cancels a trip or a series' coming trips for safety (06 §9.3); it begins with private.require_staff('moderator'), takes a reason, refuses the driver and riders of the trip, leaves a staff driver's trip to an admin and writes one trip.security_cancel audit row per trip, proved by supabase/tests/database/82-security-cancel.test.sql (B40)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_escalate_report_p_report_id uuid, p_reason text
     reason: escalates a report to the admins (06 §9.3, §12); it begins with private.require_staff('moderator'), takes a reason of 10 to 500 characters, refuses the report's target and its other parties, tells every admin who is no party and writes one report.escalate audit row, proved by supabase/tests/database/54-report-escalate-reopen.test.sql (B40)
@@ -323,7 +338,7 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_admin_preview_sanction_p_user_id uuid, p_action text
     reason: previews a sanction (06 §9.3); it begins with private.require_staff('moderator'), refuses the actor's own account, a banned or deleting member and a staff target for a moderator, and writes nothing, proved by supabase/tests/database/55-sanctions.test.sql (B40)
   - name: authenticated_security_definer_function_executable
-    cache_key: authenticated_security_definer_function_executable_public_admin_apply_sanction_p_user_id uuid, p_action text, p_reason text, p_user_message text, p_report_ids uuid[], p_client_request_id uuid
+    cache_key: authenticated_security_definer_function_executable_public_admin_apply_sanction_p_user_id uuid, p_action text, p_reason text, p_user_message text, p_report_ids uuid[], p_client_request_id uuid, p_reason_code text
     reason: warns or suspends a member (06 §9.3, 03 §3.17); it begins with private.require_staff('moderator'), takes a reason of 10 to 500 characters, refuses the actor's own account and a staff target for a moderator, leaves an escalated report to an admin, closes the reports it names and ends what a suspension covers (trips, seats, requests, pins, series, live sharing) and writes one moderation.warn or moderation.suspend audit row, proved by supabase/tests/database/55-sanctions.test.sql and 56-sanctions-suspend.test.sql (B40)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_lift_sanction_p_moderation_action_id uuid, p_reason text, p_client_request_id uuid
@@ -356,6 +371,15 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_get_data_export_p_export_id uuid
     reason: by design (03 §1.1, §4.10; 05 M60), the member reads the state of their own export; it reads only auth.uid()'s rows (another member's export id is not_found, like a missing one) and refuses a member being deleted, proved by supabase/tests/database/51-privacy-export.test.sql (B43)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_list_holidays_p_campus_id uuid
+    reason: the console's calendar list (06 §9.8); it begins with private.require_staff('moderator') (a live staff role, good standing, aal2 MFA), so any other caller gets forbidden or mfa_required, and it returns calendar fields only, never a member, proved by supabase/tests/database/80-admin-holidays.test.sql (B44)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_upsert_holiday_p_holiday jsonb, p_cancel_booked boolean, p_reason text, p_dry_run boolean
+    reason: saves a calendar row (06 §9.8, §10); it begins with private.require_staff('admin') (a live admin, aal2 MFA, recent SSO), takes a reason of 10 to 500 characters for any write and writes audit rows; any other caller gets forbidden or mfa_required, proved by supabase/tests/database/80-admin-holidays.test.sql (B44)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_delete_holiday_p_id uuid, p_reason text
+    reason: deletes a calendar row (06 §9.8, §10); it begins with private.require_staff('admin') (a live admin, aal2 MFA, recent SSO), takes a reason of 10 to 500 characters and writes one calendar.delete audit row, proved by supabase/tests/database/80-admin-holidays.test.sql (B44)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_request_account_deletion_
     reason: by design (03 §3.18, §4.10; 08 §20.11), the member asks to delete their own account; it takes no member id (auth.uid() only), needs a fresh sign-in (assert_recent_sso, reauth_required), refuses an account already being deleted (account_inactive), ends only the caller's own seats, trips, requests, pins and series, signs the caller out and audits account.deletion_requested, proved by supabase/tests/database/80-account-deletion-request.test.sql (B43)
   - name: authenticated_security_definer_function_executable
@@ -376,3 +400,24 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_end_trip_series_p_series_id uuid, p_cancel_materialised boolean, p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_client_request_id uuid
     reason: by design (03 §1.1, §4.2), the driver ends their own weekly series; the caller is auth.uid() and another member's series is not_found, proved by the same pgTAP file (B29)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_skip_series_date_p_series_id uuid, p_local_date date, p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_client_request_id uuid
+    reason: by design (03 §1.1, §4.2), the driver skips one date of their own weekly series; the caller is auth.uid() and another member's series is not_found, proved by supabase/tests/database/82-series-skip.test.sql (B29)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_restore_series_date_p_series_id uuid, p_local_date date, p_client_request_id uuid
+    reason: by design (03 §1.1, §4.2), the driver restores one date of their own weekly series; the caller is auth.uid(), must still be allowed to drive and another member's series is not_found, proved by the same pgTAP file (B29)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_update_trip_series_p_series_id uuid, p_expected_edit_seq integer, p_patch jsonb, p_client_request_id uuid
+    reason: by design (03 §1.1, §4.2), the driver edits their own weekly series since it has no client write; the caller is auth.uid() and another member's series is not_found, proved by supabase/tests/database/83-series-update.test.sql and supabase/tests/rpc/update_trip_series.test.sql (B29)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_end_series_booking_p_series_booking_id uuid
+    reason: by design (03 §1.1, §3.6 SB-4), the seat's passenger or its series' driver ends a standing weekly seat since it has no client write; the caller is auth.uid() and must be one of the two (any other member, or a pair separated by a block, gets not_found), and an account being deleted is refused by private.assert_not_deleted; the access rules are proved by supabase/tests/rpc/end_series_booking.test.sql, supabase/tests/database/89-seat-ending.test.sql and PT-BOPLA-03 (B37)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_list_my_series_
+    reason: by design (05 M12, 03 §1.1), a member reads their own weekly trips and weekly seats, the seat naming the other member, which no table read can give; every row is chosen by auth.uid(), a seat across a block is left out, proved by supabase/tests/rpc/list_my_series.test.sql and supabase/tests/database/95-series-reads.test.sql (B29)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_trip_series_p_series_id uuid
+    reason: by design (05 M33, 03 §1.1), the driver of a weekly trip reads its rule, coming dates and standing passengers; the caller is auth.uid() and must be the series driver, any other member gets not_found, proved by supabase/tests/rpc/get_trip_series.test.sql and supabase/tests/database/95-series-reads.test.sql (B29)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_series_booking_p_series_booking_id uuid
+    reason: by design (03 §1.1, §3.6), a party of a standing weekly seat reads it with the dates still ahead; the caller is auth.uid() and must be the passenger or the series' driver, any other member gets not_found, proved by supabase/tests/rpc/get_series_booking.test.sql, supabase/tests/database/89-seat-ending.test.sql and PT-BOPLA-03 (B37)

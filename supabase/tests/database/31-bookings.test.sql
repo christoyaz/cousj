@@ -81,8 +81,8 @@ select columns_are('public', 'bookings', array['id', 'trip_id', 'passenger_id', 
   'confirmed_at', 'edit_seq_seen', 'free_cancel_until', 'cancelled_at', 'leg_duration_s', 'payment_mode', 'currency',
   'rules_snapshot', 'created_at', 'updated_at', 'at_pickup_at', 'boarded_at', 'completed_at', 'arrival_source',
   'absent_marked_at', 'driver_no_show_reported_at', 'cancel_reason_code', 'cancel_reason_text', 'cancel_lead_s',
-  'late_cancel', 'pickup_code_at', 'late_by_s'],
-  'this part''s Core columns, B38 part 1a''s trip-day ones (34-trip-day-columns), B36''s cancellation ones (36-cancel), B38''s pickup_code_at (41-pickup-code) and B38c''s late_by_s (57-late-marks); B37 and X3 add theirs');
+  'late_cancel', 'pickup_code_at', 'late_by_s', 'series_booking_id'],
+  'this part''s Core columns, B38 part 1a''s trip-day ones (34-trip-day-columns), B36''s cancellation ones (36-cancel), B38''s pickup_code_at (41-pickup-code) and B38c''s late_by_s (57-late-marks) and B37''s series_booking_id (83-series-bookings); X3 adds its own');
 select col_type_is('public', 'bookings', 'status', 'booking_status', 'status is a booking_status');
 select col_default_is('public', 'bookings', 'status', 'confirmed', 'a booking starts confirmed');
 select col_type_is('public', 'bookings', 'currency', 'character(3)', 'currency is char(3)');
@@ -162,8 +162,9 @@ select is((select jsonb_object_agg(indexname, regexp_replace(indexdef, '^.* USIN
     'bookings_trip_status_idx', '(trip_id, status)',
     'bookings_trip_passenger_idx', '(trip_id, passenger_id)',
     'bookings_passenger_trip_idx', '(passenger_id, trip_id)',
-    'bookings_clock_idx', '(status, window_start_at) WHERE (status = ANY (ARRAY[''confirmed''::booking_status, ''boarded''::booking_status]))'),
-  'the live-seat key and the six indexes of 02 §6.4.5, with their columns and the live predicate');
+    'bookings_clock_idx', '(status, window_start_at) WHERE (status = ANY (ARRAY[''confirmed''::booking_status, ''boarded''::booking_status]))',
+    'bookings_series_booking_idx', '(series_booking_id)'),
+  'the live-seat key and the seven indexes of 02 §6.4.5, with their columns and the live predicate (series_booking_id is B37''s)');
 select is((select indexdef ~ '^CREATE UNIQUE' from pg_catalog.pg_indexes where indexname = 'bookings_live_key'), true,
   'the live-seat key is unique');
 -- Round 1: a boarded seat is live too, for the key and the exclusion; a completed or a no-show one for neither.
@@ -190,8 +191,8 @@ select is((select jsonb_object_agg(c.conrelid::regclass::text || '.' || a.attnam
     where c.contype = 'f' and ((c.conrelid = 'public.bookings'::regclass)
       or (c.conrelid in ('public.ride_requests'::regclass, 'public.trip_stops'::regclass) and a.attname = 'booking_id'))),
   '{"bookings.trip_id": "r", "bookings.passenger_id": "n", "bookings.driver_id": "n", "bookings.ride_request_id": "n",
-    "bookings.pickup_stop_id": "n", "ride_requests.booking_id": "n", "trip_stops.booking_id": "c"}'::jsonb,
-  'restrict to the trip, set null for the people, the request and the stop, cascade for a stop''s booking');
+    "bookings.pickup_stop_id": "n", "ride_requests.booking_id": "n", "trip_stops.booking_id": "c", "bookings.series_booking_id": "n"}'::jsonb,
+  'restrict to the trip, set null for the people, the request, the stop and the standing booking, cascade for a stop''s booking');
 
 -- 2. The related columns and CHECKs (02 §6.3.4, §6.4.2, §6.4.3).
 select col_type_is('public', 'trip_stops', 'booking_id', 'uuid', 'trip_stops.booking_id');
@@ -231,7 +232,7 @@ select is(pg_temp.state2('delete from public.bookings where id = ''a3300000-0000
 select columns_are('public', 'ride_requests', array['id', 'kind', 'trip_id', 'passenger_id', 'driver_id', 'scope',
   'pickup_point', 'pickup_label', 'note', 'status', 'closed_reason', 'expires_at', 'decided_at', 'created_at', 'updated_at',
   'booking_id', 'latest_quote_id', 'detour_m', 'detour_s', 'pickup_eta_at', 'campus_eta_at', 'breaks_promise',
-  'passenger_request_id', 'invite_quote_id'],
+  'passenger_request_id', 'invite_quote_id', 'weekly_weekday'],
   'ride_requests gains the booking, the latest quote''s numbers and B32''s pin and invite quote (02 §6.4.3)');
 select col_not_null('public', 'ride_requests', 'breaks_promise', 'breaks_promise is not null');
 select col_default_is('public', 'ride_requests', 'breaks_promise', 'false', 'and false by default');

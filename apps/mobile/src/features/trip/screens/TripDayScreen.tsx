@@ -33,6 +33,7 @@ import { driverDay, type DayStop } from '../trip-day-driver';
 import { AbsentSheet } from './AbsentSheet';
 import { CodeEntry } from './CodeEntry';
 import { InterruptTripHost } from './InterruptTripHost';
+import { useContestWindow } from '../useContestWindow';
 import type { TripDayActions } from '../useTripDayActions';
 
 export interface TripDayScreenProps {
@@ -70,6 +71,8 @@ export function TripDayScreen(props: TripDayScreenProps) {
   const [open, setOpen] = useState(false);
   // Interrupt trip asks first too (03 TR-7): its sheet is drawn beside the day, like Absent's.
   const [interrupting, setInterrupting] = useState(false);
+  // The contest window the server applies, read once with the day so Absent's sheet has it when the driver taps.
+  const contestMinutes = useContestWindow(true);
   const { actions } = props;
   return (
     <>
@@ -94,6 +97,7 @@ export function TripDayScreen(props: TripDayScreenProps) {
       <AbsentSheet
         visible={open}
         name={absentFor?.name ?? null}
+        contestMinutes={contestMinutes}
         onConfirm={() => {
           // One tap sends: `open` is false at once, so a second tap while the sheet closes sends nothing.
           if (open && absentFor !== null) actions.absent(absentFor.bookingId);
@@ -155,6 +159,38 @@ function TripDayView({
       const at = pointOf(trip, s.seq);
       return at === undefined ? [] : [{ at, n: index + 1 }];
     });
+  // The time chips (07 §5.3): each passenger stop's time with who it is for ("Maya K. · 07:44", S0-34), and "CST by
+  // 07:55" at the campus on the way there. A seat's stop is its pickup, or from a campus its drop-off (pickupSeq).
+  const chipText = (s: { seq: number }, time: string) => {
+    const names = trip.seats
+      .filter((seat) => seat.pickupSeq === s.seq)
+      .filter((seat) => seat.status === 'confirmed' || seat.status === 'boarded')
+      .flatMap((seat) =>
+        seat.rider === null
+          ? []
+          : [`${seat.rider.firstName} ${Array.from(seat.rider.lastName)[0] ?? ''}.`],
+      );
+    return names.length === 0 ? time : t('map.chip.rider', { name: names.join(', '), time });
+  };
+  const chips = [
+    ...trip.stops.flatMap((s) => {
+      const at = pointOf(trip, s.seq);
+      return (s.kind === 'pickup' || s.kind === 'dropoff') && at !== undefined && s.etaAt !== null
+        ? [{ at, text: chipText(s, formatTime(new Date(s.etaAt))) }]
+        : [];
+    }),
+    ...(campusAt !== undefined && trip.direction === 'to_campus' && trip.latestArrivalAt !== null
+      ? [
+          {
+            at: campusAt,
+            text: t('map.chip.campusBy', {
+              code: trip.campus.code,
+              time: formatTime(new Date(trip.latestArrivalAt)),
+            }),
+          },
+        ]
+      : []),
+  ];
   const campus = trip.campus.shortName;
   const time = (stop: DayStop) => (stop.at === null ? null : formatTime(stop.at));
   const campusTime = day.campus === null ? null : time(day.campus);
@@ -232,6 +268,7 @@ function TripDayView({
           route={route}
           {...(departure === undefined ? {} : { departure })}
           stops={stops}
+          chips={chips}
           campus={{ at: campusAt, code: trip.campus.code }}
           attributionBottom={sheetHeight}
           testID="tripday.map"
@@ -255,6 +292,7 @@ function TripDayView({
         />
       </View>
       <AppBottomSheet
+        name={t('sheet.name.tripDay.a11y')}
         testID="tripday.sheet"
         onIndexChange={(_index, height) => setSheetHeight(height)}
         peek={
@@ -277,7 +315,7 @@ function TripDayView({
             ) : (
               <StatusStrip kind="error" text={t(notice.key, notice.params)} />
             )}
-            {day.bar === 'navigate' && actions.canResume && withinShareLimit ? (
+            {day.bar === 'navigate' && day.shareable && actions.canResume && withinShareLimit ? (
               // The app was closed in a started trip, or sharing stopped: only the driver's tap shares again (04 §5.1)
               <StatusStrip
                 kind="warning"
@@ -310,6 +348,28 @@ function TripDayView({
                   <View
                     style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['1'] }}
                   >
+                    {next.stop.n === null ? null : (
+                      // the number of the passenger's stop, as the map draws it (S0-113); it grows with the text
+                      <View
+                        accessible
+                        accessibilityLabel={t('tripday.row.noTime', { n: next.stop.n })}
+                        style={{
+                          minWidth: theme.space['6'],
+                          minHeight: theme.space['6'],
+                          paddingHorizontal: theme.space['1'],
+                          marginEnd: theme.space['1'],
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: theme.radius.full,
+                          borderWidth: 2,
+                          borderColor: theme.colors.primary,
+                        }}
+                      >
+                        <AppText role="chip" style={{ color: theme.colors.primary }}>
+                          {String(next.stop.n)}
+                        </AppText>
+                      </View>
+                    )}
                     <AppText
                       role="body"
                       accessibilityLabel={

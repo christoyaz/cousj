@@ -1,7 +1,7 @@
 // M36 Trip day, the driver's view (B38 part 1c): the route reads get_trip and shows the next stop at the peek,
 // the other stops at half and the ActionBar below; every tap sends one fresh event id. The Supabase client is a fake.
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
-import { BackHandler, Dimensions } from 'react-native';
+import { AccessibilityInfo, BackHandler, Dimensions } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { resetConnection, setConnection } from '../../../lib/connection';
@@ -90,15 +90,19 @@ jest.mock('../useTripTopic', () => ({
   },
 }));
 const mockMapStops = jest.fn<undefined, [number]>();
+const mockMapChips = jest.fn<undefined, [string[]]>();
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    RouteMap: ({ stops }: { stops: unknown[] }) => {
+    RouteMap: ({ stops, chips }: { stops: unknown[]; chips: { text: string }[] }) => {
       mockMapStops(stops.length);
+      mockMapChips(chips.map((chip) => chip.text));
       return <View testID="route-map" />;
     },
   };
 });
+// The contest window the absent sheet says (app_settings `contest.window`, in minutes; null = the read fails).
+let mockContestWindow: number | null = 1440;
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string, args: Record<string, unknown>) => ({
@@ -107,6 +111,18 @@ jest.mock('../../../lib/supabase', () => ({
         mockCalls.push(call);
         return mockRespond(call);
       },
+    }),
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          abortSignal: () =>
+            Promise.resolve(
+              mockContestWindow === null
+                ? { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 }
+                : { data: [{ value: mockContestWindow }], error: null, status: 200 },
+            ),
+        }),
+      }),
     }),
   }),
 }));
@@ -231,6 +247,7 @@ beforeEach(() => {
   mockNow = new Date('2026-12-18T07:00:00+02:00');
   mockHoldDismiss = false;
   mockFinishDismiss = undefined;
+  mockContestWindow = 1440;
   current = page();
   serve();
 });
@@ -243,6 +260,8 @@ describe('TripDayRoute', () => {
     // The passenger the buttons act on: the full name, and the mark said once, in the name (S0-35).
     expect(screen.getByLabelText('Jad Tannous, Verified')).toBeOnTheScreen();
     expect(screen.getByText('Jad Tannous')).toBeOnTheScreen();
+    // The passenger's number, the one of their stop on the map (S0-113: "the numbered passenger").
+    expect(screen.getByLabelText('Stop 1')).toHaveTextContent('1');
     expect(screen.getByRole('button', { name: "I'm here" })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Absent · 07:51' })).toBeDisabled();
   });
@@ -290,6 +309,31 @@ describe('TripDayRoute', () => {
     await renderWithI18n(<TripDayRoute />);
     await screen.findByTestId('route-map');
     expect(mockMapStops).toHaveBeenLastCalledWith(2);
+  });
+
+  it('names the times on the map: each stop, and the campus by the promise (07 §5.3)', async () => {
+    current = page({
+      seats: [
+        seat(
+          'b1000000-0000-4000-8000-000000000001',
+          1,
+          '07:36',
+          '07:51',
+          person('Jad', 'Tannous', true),
+        ),
+      ],
+    });
+    serve();
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('route-map');
+    const texts = mockMapChips.mock.lastCall?.[0] ?? [];
+    expect(texts.length).toBeGreaterThanOrEqual(2);
+    expect(texts.at(-1)).toMatch(/^CST by \d\d:\d\d$/);
+    // After acceptance the driver reads who is at each pickup (07 §5.3, S0-34); a stop with no rider, its time.
+    expect(texts.slice(0, -1)).toEqual([
+      expect.stringMatching(/^Jad T\. · \d\d:\d\d$/),
+      expect.stringMatching(/^\d\d:\d\d$/),
+    ]);
   });
 
   it('a started trip offers Navigate, which opens M37, and Arrived from the departure time', async () => {
@@ -347,6 +391,19 @@ describe('TripDayRoute', () => {
     );
     await waitFor(() => expect(calls('report_arrival')).toHaveLength(2));
     expect(calls('report_arrival')[1]?.args).toMatchObject({ p_confirm_early: true });
+  });
+
+  it('« Absent » says the contest window of the settings, 3 minutes in the demo, and no length when unread', async () => {
+    mockNow = new Date('2026-12-18T07:52:00+02:00');
+    mockContestWindow = 3;
+    const first = await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    expect(await screen.findByText('Jad Tannous can contest within 3 min.')).toBeOnTheScreen();
+    await first.unmount();
+    mockContestWindow = null;
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Absent' }));
+    expect(await screen.findByText('Jad Tannous can contest it.')).toBeOnTheScreen();
   });
 
   it('« Absent » asks first and sends mark_absent only on « Mark absent »', async () => {
@@ -591,6 +648,19 @@ describe('TripDayRoute: the sheet and the bar', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
     expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('opens the wrap-up on an interrupted trip on which a seat completed (TR-7)', async () => {
+    current = page({
+      status: 'cancelled',
+      seats: [{ ...seat(BOOKING, 1, '07:31', '07:51'), status: 'completed' }],
+    });
+    serve({
+      get_trip_wrap_up: () =>
+        ok({ trip_id: TRIP, trip_status: 'cancelled', arrived_at: null, bookings: [] }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('header', { name: 'Trip finished' })).toBeOnTheScreen();
   });
 
   it.each(['arrived', 'completed', 'cancelled'])(
@@ -1574,4 +1644,13 @@ describe('TripDayRoute: without network (05 §4.1 S-OFF, S0-70)', () => {
       resetConnection();
     }
   });
+});
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await renderWithI18n(<TripDayRoute />);
+  expect(await screen.findByText('Jdeideh bridge')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Trip day, (half|full) height$/));
 });

@@ -102,6 +102,7 @@ export function usePassengerDayActions(
       withdrawTap(`${tripId}:driver_no_show:${bookingId}`);
       // the time of the tap, also for one sent later
       const clientTs = new Date().toISOString();
+      // a refusal for a trip the driver never started reads it again, as any stale tap does (useArrivalTaps)
       keepSending(`arrived:${bookingId}`, (clientEventId, signal) =>
         confirmArrival(getSupabase(), { bookingId, clientEventId, clientTs }, signal),
       );

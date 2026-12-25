@@ -2,6 +2,7 @@
 // ('/publish', which sends a member who has not attested to M08 itself). On top of the field, from get_home: the
 // attention line when something waits, then the next ride. The reads are faked; the map is a stub (CampusesMap has its own test).
 import type { CampusPoint, Home } from '@cousj/api-client';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { Ref } from 'react';
 import { resetConnection, setConnection } from '../../../lib/connection';
@@ -14,6 +15,7 @@ afterEach(() => resetConnection());
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+let mockFocused = true;
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => ({
@@ -22,7 +24,8 @@ jest.mock('expo-router', () => ({
     replace: mockReplace,
     canGoBack: () => true,
   }),
-  // Home is in front.
+  // Home is in front, unless a test says another screen covers it.
+  useIsFocused: () => mockFocused,
   useFocusEffect: (effect: () => void) => {
     jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
   },
@@ -44,6 +47,18 @@ jest.mock('../../boot', () => ({
   useBoot: () => ({ state: { kind: 'active', offline: false }, retry: jest.fn() }),
 }));
 jest.mock('../home-queries', () => ({ useHome: () => mockQuery, useHomeBell: () => mockBell }));
+// The live pickup time of the next ride has its own test (useNextPickupAt.test.tsx).
+let mockLiveAt: Date | undefined;
+let mockLiveAskedFor: unknown;
+jest.mock('../useNextPickupAt', () => ({
+  useNextPickupAt: (next: unknown) => {
+    mockLiveAskedFor = next;
+    return mockLiveAt;
+  },
+}));
+afterEach(() => {
+  mockLiveAt = undefined;
+});
 // The campuses' points and the map that draws them (CampusesMap has its own test): a stub that gives a campus's id
 // when one is tapped.
 let mockPoints:
@@ -403,6 +418,18 @@ describe('HomeScreen (M11)', () => {
       ]);
     });
 
+    it('offline: no T−60 line and no button, they wait for the connection (05 M11 S0-88)', async () => {
+      setConnection({ offline: true });
+      mockQuery = { status: 'ready', readAt: OPEN_AT, home: riding };
+      await renderWithI18n(<HomeScreen />);
+      expect(screen.getByTestId('home.nextRide')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Open trip day' })).toBeNull();
+      expect(screen.queryByTestId('home.nextRide.status')).toBeNull();
+      await act(() => setConnection({ offline: false }));
+      expect(screen.getByRole('button', { name: 'Open trip day' })).toBeOnTheScreen();
+      expect(screen.getByTestId('home.nextRide.status')).toBeOnTheScreen();
+    });
+
     it('a trip driven: the button sits beside the card, which still opens M26, not inside its button', async () => {
       mockQuery = { status: 'ready', readAt: DRIVING_OPEN_AT, home: driving };
       await renderWithI18n(<HomeScreen />);
@@ -513,5 +540,72 @@ describe('HomeScreen (M11)', () => {
     mockQuery = { status: 'ready', readAt: READ_AT, home: { ...riding, next: null } };
     await render();
     expect(screen.queryByTestId('home.attention')).toBeNull();
+  });
+});
+
+describe('Home on iOS: "Map unavailable" is said (05 M11 S0-88)', () => {
+  let said: string[];
+  beforeEach(() => {
+    said = [];
+    mockPoints = { status: 'error' };
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation((words) => void said.push(words));
+  });
+  afterEach(() => {
+    mockFocused = true;
+    mockPoints = { status: 'loading' };
+    jest.restoreAllMocks();
+  });
+
+  it('when the map cannot be drawn', async () => {
+    await renderWithI18n(<HomeScreen />);
+    expect(said).toEqual(['Map unavailable']);
+    expect(screen.getByTestId('map-unavailable-live').props.accessibilityLiveRegion).toBe('polite');
+  });
+
+  it('not while another screen covers Home', async () => {
+    mockFocused = false;
+    await renderWithI18n(<HomeScreen />);
+    expect(said).toEqual([]);
+  });
+});
+
+describe('a failed refresh of Home (05 §4.1 S-ERR; S0-71)', () => {
+  const stale = (retry: () => void): HomeQuery => ({
+    status: 'ready',
+    readAt: READ_AT,
+    home: riding,
+    refresh: { retry, retrying: false },
+  });
+
+  it('says "Couldn\'t refresh." with Try again above the next ride', async () => {
+    const retry = jest.fn();
+    mockQuery = stale(retry);
+    await render();
+    await fireEvent.press(screen.getByRole('button', { name: /Couldn't refresh.*Try again/ }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves it to the offline strip while offline', async () => {
+    mockQuery = stale(jest.fn());
+    await act(() => setConnection({ offline: true }));
+    await render();
+    expect(screen.getByText(/You're offline/)).toBeOnTheScreen();
+    expect(screen.queryByText("Couldn't refresh.")).toBeNull();
+  });
+});
+
+// B38b (05 M11, §4.3 Pickup range): the next ride's card shows the live pickup once there is one.
+describe('HomeScreen, the live pickup range', () => {
+  it('draws the range around the live time, not the planned one', async () => {
+    mockQuery = { status: 'ready', home: riding, readAt: NOW };
+    mockLiveAt = new Date('2026-12-16T05:52:00Z');
+    await render();
+    expect(mockLiveAskedFor).toBe(riding.next);
+    // 07:52 in Beirut, give or take 2 min; planned would be 07:39 to 07:43
+    expect(screen.getByText('07:50\u2009\u2060\u2013\u2009\u206007:54')).toBeOnTheScreen();
+    expect(screen.queryByText('07:39\u2009\u2060\u2013\u2009\u206007:43')).toBeNull();
   });
 });

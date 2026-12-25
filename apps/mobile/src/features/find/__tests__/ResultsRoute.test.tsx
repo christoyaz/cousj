@@ -44,7 +44,13 @@ let mockSubmitting = false;
 jest.mock('../usePostRequest', () => ({
   usePostRequest: () => ({ submitting: mockSubmitting, post: mockPost }),
 }));
+let mockWindowMin: number | null = null;
+let mockWindowAttempt = 0;
 jest.mock('../search-queries', () => ({
+  useSearchWindowMin: (attempt: number) => {
+    mockWindowAttempt = attempt;
+    return mockWindowMin;
+  },
   useSearchTrips: (query: unknown) => {
     mockAsked.push(query);
     return { query: mockQuery, retry: jest.fn() };
@@ -184,6 +190,26 @@ describe('ResultsRoute (M23 wired)', () => {
     expect((mockMap.mock.lastCall?.[0].data.parts as unknown[]).length).toBe(1);
   });
 
+  it('gives each other row a grey chip with its pickup estimate, never the start time', async () => {
+    startSearch(SEARCH);
+    const ends = [
+      { type: 'end', seq: 0, kind: 'origin', label: 'Home', point: { lat: 33.98, lng: 35.62 } },
+      { type: 'end', seq: 9, kind: 'destination', label: 'CXA', point: { lat: 33.87, lng: 35.56 } },
+    ] as const;
+    const third = trip(
+      '9c3f2e5a-7d4b-4e3c-9a0f-3b4c5d6e7f80',
+      ['Lea', 'Saad'],
+      '2026-12-16T05:24:00+00:00',
+    );
+    mockQuery = {
+      status: 'ready',
+      trips: [FIRST, SECOND, third].map((t) => ({ ...t, stops: ends })),
+    };
+    await renderWithI18n(<ResultsRoute />);
+    const others = mockMap.mock.lastCall?.[0].data.others as { text?: string }[];
+    expect(others.map((o) => o.text)).toEqual([undefined, 'Pickup 07:24']);
+  });
+
   it('tells the map the height the sheet rests at, so the markers stay in the open part', async () => {
     startSearch(SEARCH);
     const ends = [
@@ -238,6 +264,31 @@ describe('ResultsRoute (M23 wired)', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it("words the horizon refusal for a passenger, not with the driver's sentence", async () => {
+    startSearch(SEARCH);
+    mockQuery = {
+      status: 'error',
+      error: { code: 'horizon_exceeded', params: { rule: 'horizon', days: 7 } },
+      retrying: false,
+    };
+    await renderWithI18n(<ResultsRoute />);
+    expect(screen.getByText('Choose a time within the next 7 days.')).toBeOnTheScreen();
+    expect(screen.queryByText(/published/)).toBeNull();
+  });
+
+  it('words a horizon refusal of Post my request for a passenger too', async () => {
+    startSearch(SEARCH);
+    mockQuery = { status: 'ready', trips: [FIRST] };
+    mockPost.mockResolvedValue({
+      ok: false,
+      error: { code: 'horizon_exceeded', params: { rule: 'horizon', days: 7 } },
+    });
+    await renderWithI18n(<ResultsRoute />);
+    await fireEvent.press(screen.getByTestId('results.action-primary'));
+    await fireEvent.press(await screen.findByTestId('find.post.submit'));
+    expect(await screen.findByText('Choose a time within the next 7 days.')).toBeOnTheScreen();
+  });
+
   it('keeps the sheet open and shows the refusal when the post fails', async () => {
     startSearch(SEARCH);
     mockQuery = { status: 'ready', trips: [FIRST] };
@@ -281,4 +332,28 @@ it('closes Post my request from its Close button', async () => {
   await fireEvent.press(screen.getByTestId('results.action-primary'));
   await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
   expect(screen.queryByTestId('find.post.submit')).toBeNull();
+});
+
+// 04 §2.5: the page names the window the server searched, not a fixed one.
+describe('ResultsRoute, the searched window', () => {
+  it.each([
+    [null, /between 07:25 and 08:25/],
+    [45, /between 07:10 and 08:40/],
+  ])('says the window of %j minutes in the empty line', async (minutes, range) => {
+    mockWindowMin = minutes;
+    mockQuery = { status: 'ready', trips: [] };
+    startSearch(SEARCH);
+    await renderWithI18n(<ResultsRoute />);
+    expect(screen.getByLabelText(range)).toBeOnTheScreen();
+    mockWindowMin = null;
+  });
+
+  it('reads the window again with Try again', async () => {
+    mockQuery = { status: 'error', error: { code: 'network', params: {} }, retrying: false };
+    startSearch(SEARCH);
+    await renderWithI18n(<ResultsRoute />);
+    expect(mockWindowAttempt).toBe(0);
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(mockWindowAttempt).toBe(1);
+  });
 });

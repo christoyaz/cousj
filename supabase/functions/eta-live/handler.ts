@@ -5,6 +5,7 @@
 // coordinates); OSRM `route` with no geometry from the position through the stops. Nothing is stored, no service key
 // is held, and the traffic hint of step 3 stays off until B64 (`traffic.provider = 'none'`). The one log line holds
 // the outcome only, never a coordinate, a token, an id or a body (04 §5.6, PV-1, CLAUDE.md).
+import { projectFetch } from '../_shared/project-fetch.ts';
 import { OsrmError, osrmClient, type OsrmLegs } from '../_shared/osrm.ts';
 import {
   EtaLiveError,
@@ -79,7 +80,7 @@ class Refused extends Error {
 }
 
 export function etaLiveHandler(options: EtaLiveOptions): (request: Request) => Promise<Response> {
-  const fetcher = options.fetch ?? fetch;
+  const fetcher = projectFetch(options.config.supabaseUrl, options.fetch);
   const now = options.now ?? Date.now;
   const log = options.log ?? ((line: string) => console.log(line));
   const minInterval = options.minIntervalMs ?? MIN_INTERVAL_MS;

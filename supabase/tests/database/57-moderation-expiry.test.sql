@@ -34,8 +34,9 @@ end;
 $$;
 create function pg_temp.apply(p_code text, p_user text, p_action text, p_reason text default 'Repeated rude messages.',
   p_message text default null, p_reports text default '{}', p_key text default null) returns jsonb language sql as $$
-  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L, %L, %L::uuid[], %L::uuid)',
-    pg_temp.uid(p_user), p_action, p_reason, p_message, p_reports, p_key)) $$;
+  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L, %L, %L::uuid[], %L::uuid, %L)',
+    pg_temp.uid(p_user), p_action, p_reason, p_message, p_reports, p_key,
+    case when p_action <> 'warn' then 'other' end)) $$;
 -- Puts rows back by hand (as the owner, with the status triggers off: no transition writes this).
 create function pg_temp.reset(p_sql text) returns void language plpgsql as $$
 begin

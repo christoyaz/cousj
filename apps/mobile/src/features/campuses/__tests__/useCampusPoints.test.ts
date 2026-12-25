@@ -6,6 +6,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { RETRIES, RETRY_AFTER_MS } from '../../../lib/retry-read';
 import { CAMPUSES_READ_TIMEOUT_MS } from '../useActiveCampuses';
 import { useCampusPoints } from '../useCampusPoints';
+import { resetConnection, setConnection } from '../../../lib/connection';
 
 type Answer =
   | { data: readonly CampusPoint[]; error: null }
@@ -155,6 +156,50 @@ describe('useCampusPoints', () => {
       }
       expect(calls).toHaveLength(RETRIES + 1);
       expect(result.current).toEqual({ status: 'error' });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('useCampusPoints, after an offline start', () => {
+  afterEach(() => resetConnection());
+
+  // Home draws its map only with these: read once, an offline start left "Map unavailable" until a restart.
+  it('reads again when the connection comes back after a failed read, and only then', async () => {
+    const { result } = await renderHook(() => useCampusPoints());
+    await act(() => setConnection({ offline: true }));
+    await act(() => {
+      calls[0]?.fail(new Error('down'));
+    });
+    expect(result.current).toEqual({ status: 'error' });
+    expect(calls).toHaveLength(1);
+    await act(() => setConnection({ offline: false }));
+    expect(calls).toHaveLength(2);
+    await act(() => {
+      calls[1]?.answer({ data: [CST], error: null });
+    });
+    expect(result.current).toEqual({ status: 'ready', points: [CST] });
+    await act(() => setConnection({ offline: true }));
+    await act(() => setConnection({ offline: false }));
+    expect(calls).toHaveLength(2);
+  });
+
+  it("does not let a waiting try cut short the read the connection's return started", async () => {
+    jest.useFakeTimers();
+    try {
+      await renderHook(() => useCampusPoints());
+      await act(() => setConnection({ offline: true }));
+      await act(() => {
+        calls[0]?.fail(new Error('down'));
+      });
+      await act(() => setConnection({ offline: false }));
+      expect(calls).toHaveLength(2);
+      await act(() => {
+        jest.advanceTimersByTime(RETRY_AFTER_MS);
+      });
+      expect(calls).toHaveLength(2);
+      expect(calls[1]?.signal.aborted).toBe(false);
     } finally {
       jest.useRealTimers();
     }

@@ -29,6 +29,7 @@ export const IOS_DATA_TYPES: Record<string, string[]> = {
     passenger_requests: 'pin pin_label',
     ride_requests: 'pickup_point pickup_label',
     bookings: 'pickup_label',
+    series_bookings: 'pickup_point pickup_label',
     'private.route_quotes': 'stops route_line',
     'private.route_cache': 'route_line distance_m duration_s legs',
     'private.home_points': 'location',
