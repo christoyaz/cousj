@@ -5,6 +5,8 @@
 -- 07:55) and the fixture holidays (every campus on Wed 30 Jun 2027; FXTC on Tue 29 Jun). Fictitious rows only;
 -- everything rolls back.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(70);

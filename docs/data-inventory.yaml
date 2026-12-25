@@ -315,7 +315,7 @@ entries:
     tag: P1
   - table: private.job_runs
     column: rows
-    purpose: how many rows the run touched
+    purpose: how many rows the run touched; for route-retry a code (0 nothing woken, 1 a wake with no long-stale route among the candidates, 2 a wake with a route stale for over an hour and no recompute quote in the last hour)
     sensitivity: X
     source: system
     visible_to: [admins]

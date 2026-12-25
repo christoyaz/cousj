@@ -3,6 +3,8 @@
 -- report or contest still needs stays. Once a report is gone nobody can tell who was a party to it, so the staff
 -- pages (06 R-11) close what they can no longer check. On the fixtures' rows. Fictitious people only.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(51);

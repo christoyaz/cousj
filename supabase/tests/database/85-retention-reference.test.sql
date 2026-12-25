@@ -1,6 +1,8 @@
 -- B43 part 7f (design 02 §10.1; 08 §20.7; T-RET-01): the nightly job also drops holidays older than 2 years
 -- (Beirut dates) and job runs older than 90 days.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(10);
