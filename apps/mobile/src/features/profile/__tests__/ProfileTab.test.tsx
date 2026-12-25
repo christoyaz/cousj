@@ -24,11 +24,13 @@ jest.mock('../queries', () => ({
 }));
 
 let mockRatings = false;
+let mockRatingsStatus: 'ready' | 'loading' | 'error' = 'ready';
 jest.mock('../../ratings/useRatingSummary', () => ({
   useRatingSummary: () => ({
-    query: mockRatings
-      ? { status: 'ready', summary: { on: true } }
-      : { status: 'ready', summary: { on: false } },
+    query:
+      mockRatingsStatus === 'ready'
+        ? { status: 'ready', summary: { on: mockRatings } }
+        : { status: mockRatingsStatus },
     refetch: jest.fn(),
   }),
 }));
@@ -78,6 +80,7 @@ beforeEach(() => {
   mockSignOut = jest.fn(() => Promise.resolve());
   mockState = { kind: 'ready', profile: MAYA };
   mockRatings = false;
+  mockRatingsStatus = 'ready';
 });
 afterEach(async () => {
   await cleanup();
@@ -203,6 +206,12 @@ describe('ProfileTab: Sign out (Q85)', () => {
   });
 
   it('has no ratings row while the extra is off (X4)', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: 'Ratings & reliability' })).toBeNull();
+  });
+
+  it.each(['loading', 'error'] as const)('has no ratings row on a %s read', async (status) => {
+    mockRatingsStatus = status;
     await open();
     expect(screen.queryByRole('button', { name: 'Ratings & reliability' })).toBeNull();
   });

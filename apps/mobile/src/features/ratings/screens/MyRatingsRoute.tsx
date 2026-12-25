@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { EmptyState, ErrorState, Skeleton } from '../../../ui';
+import { OfflineNotice } from '../../connection/OfflineNotice';
 import { ListPageFrame } from '../../safety/components/ListPageFrame';
 import { useRatingSummary } from '../useRatingSummary';
 import { MyRatingsScreen } from './MyRatingsScreen';
@@ -36,6 +37,7 @@ export function MyRatingsRoute() {
   }
   return (
     <ListPageFrame title={t('ratings.mine.title')} onBack={goBack} testID="profile-ratings">
+      <OfflineNotice loaded={query.status === 'ready'} />
       <View style={{ flex: 1, padding: theme.space['0'] }}>{body}</View>
     </ListPageFrame>
   );

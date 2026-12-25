@@ -1,6 +1,7 @@
 // M49, Ratings & reliability (05 M49 as amended by S0-131; B76): the average once there are enough ratings, the tags
 // with their counts and the three reliability counts. Queried by role, name and text (09 §4.10).
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
 import { MyRatingsRoute } from '../screens/MyRatingsRoute';
 
@@ -14,6 +15,14 @@ jest.mock('expo-router', () => ({
     replace: jest.fn(),
     canGoBack: () => true,
   }),
+}));
+
+const mockDrawn: string[] = [];
+jest.mock('../../../ui/AppIcon', () => ({
+  AppIcon: ({ name }: { name: string }) => {
+    mockDrawn.push(name);
+    return null;
+  },
 }));
 
 const mockRpc = jest.fn<unknown, [string]>();
@@ -33,7 +42,11 @@ const summary = (over: object = {}) => ({
   ...over,
 });
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockDrawn.length = 0;
+});
+afterEach(() => resetConnection());
 
 it('shows the average, the count, the tags and the reliability counts', async () => {
   mockRpc.mockReturnValue(ok(summary()));
@@ -71,6 +84,22 @@ it('says ratings are not available while the extra is off', async () => {
   mockRpc.mockReturnValue(ok(null));
   await renderWithI18n(<MyRatingsRoute />);
   await waitFor(() => expect(screen.getByText('Ratings are not available.')).toBeOnTheScreen());
+});
+
+it('fills the stars to the rounded average', async () => {
+  mockRpc.mockReturnValue(ok(summary({ average: 3.4 })));
+  await renderWithI18n(<MyRatingsRoute />);
+  await screen.findByLabelText('Average 3.4 out of 5, 3 ratings');
+  const stars = mockDrawn.filter((name) => name.startsWith('rating.')).slice(-5);
+  expect(stars).toEqual(['rating.on', 'rating.on', 'rating.on', 'rating.off', 'rating.off']);
+});
+
+it('says when the figures shown are from before the phone went offline', async () => {
+  mockRpc.mockReturnValue(ok(summary()));
+  await renderWithI18n(<MyRatingsRoute />);
+  await screen.findByLabelText('No-shows, 0');
+  await act(() => setConnection({ offline: true }));
+  expect(screen.getByText(/You're offline/u)).toBeOnTheScreen();
 });
 
 it('Back goes back', async () => {
