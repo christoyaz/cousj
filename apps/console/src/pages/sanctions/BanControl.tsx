@@ -4,12 +4,18 @@
 // server's step-up rule); the server's sentence shows in the dialog, which keeps its text and its request id so that
 // signing in and confirming again replays the same request (03 §1.4). What a ban does is read from the preview only
 // once the dialog is open (admin_preview_sanction, nothing written).
-import { adminApplySanction, adminPreviewSanction, type SanctionApplied } from '@cousj/api-client';
+import {
+  adminApplySanction,
+  adminPreviewSanction,
+  type SanctionApplied,
+  type SanctionReasonCode,
+} from '@cousj/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
@@ -21,6 +27,7 @@ import {
   useReadAfterFailure,
   type DecideMember,
 } from './decide-shared';
+import { categoryChoice } from './labels';
 
 /** The word the staff member types before Confirm (06 §8.2). */
 const BAN_WORD = 'BAN';
@@ -55,6 +62,11 @@ export function BanControl({
     queryFn: async ({ signal }) =>
       unwrap(await adminPreviewSanction(client, userId, 'ban', signal)),
   });
+  // By the mutation itself, as soon as the write is answered: reopening the dialog resets it, which drops
+  // mutate()'s callbacks while the member is still being read again.
+  const release = () => {
+    inFlight.current = false;
+  };
   const apply = useMutation({
     onMutate: (result: ReasonResult) => setReference(result.clientRequestId.slice(0, 8)),
     mutationFn: async (result: ReasonResult) => {
@@ -65,6 +77,9 @@ export function BanControl({
           action: 'ban',
           reason: result.reason,
           userMessage: result.userMessage,
+          ...(result.category === undefined
+            ? {}
+            : { reasonCode: result.category as SanctionReasonCode }),
           reportIds,
           clientRequestId: result.clientRequestId,
         },
@@ -74,21 +89,21 @@ export function BanControl({
       return answer.data;
     },
     onSuccess: async (data) => {
+      release();
       readAfter.succeeded();
       setOpen(false);
       onDone(data);
       await refreshMember(queryClient);
     },
-    onError: readAfter.failed,
+    onError: (error) => {
+      release();
+      readAfter.failed(error);
+    },
   });
   const confirm = (result: ReasonResult) => {
     if (inFlight.current) return;
     inFlight.current = true;
-    apply.mutate(result, {
-      onSettled: () => {
-        inFlight.current = false;
-      },
-    });
+    apply.mutate(result);
   };
 
   const title = t('console.sanctions.ban.title');
@@ -115,6 +130,7 @@ export function BanControl({
         confirmLabel={t('console.sanctions.ban.confirm')}
         confirmWord={BAN_WORD}
         allowUserMessage
+        category={categoryChoice(t)}
         pending={apply.isPending}
         // Not confirmed blind: if what the ban does could not be read, opening the dialog again reads it (06 §8.2).
         blocked={preview.isError}
@@ -133,7 +149,7 @@ export function BanControl({
             ) : null}
             <p>{t('console.sanctions.dialog.informed')}</p>
             {apply.error === null ? null : (
-              <ErrorMessage
+              <DialogRefusal
                 code={apply.error instanceof CallFailed ? apply.error.message : 'unknown'}
                 reference={reference}
               />

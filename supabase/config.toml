@@ -426,6 +426,11 @@ EXPO_PUSH_URL = "env(EXPO_PUSH_URL)"
 EXPO_ACCESS_TOKEN = "env(EXPO_ACCESS_TOKEN)"
 # trip-quote's routing engine on the Docker network (B15); unset, every quote is the straight-line estimate.
 OSRM_URL = "env(OSRM_URL)"
+# export-my-data builds its links on the API's public address and accepts http for it only while APP_ENV is local
+# (the CLI drops any function variable that starts with SUPABASE_, so the address has its own name). `pnpm dev:up`
+# gives both through tools/dev/lan-env.ts; unset, the export answers 500 'config' (the Android core run of 24 Dec 2026).
+COUSJ_PUBLIC_API_URL = "env(COUSJ_PUBLIC_API_URL)"
+APP_ENV = "env(COUSJ_STACK_APP_ENV)"
 
 # The internal functions take no user JWT: pg_net's wake carries the signed x-internal-auth header, which each
 # function checks before anything else (01 §4 row 16; B13b).

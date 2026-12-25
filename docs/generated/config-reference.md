@@ -162,7 +162,7 @@ each entry, who changes it, how, and its rotation runbook (09 §9.3).
 | --- | --- |
 | `EXPO_ACCESS_TOKEN` | Expo push service, enhanced security (notify-dispatch, push-receipts; B13) |
 | `EXPO_PUSH_URL` | Expo push API base URL (notify-dispatch, push-receipts; B13b): no default, so nothing reaches a real host until it is set (the fake Expo Push server in tests, Expo's own in B13c) |
-| `APP_ENV` | ops-health's environment name and the commit it reports (01 §14.5; B16a): local runs may leave them empty |
+| `APP_ENV` | ops-health's environment name and the commit it reports (01 §14.5; B16a): local runs may leave them empty. The local stack's own APP_ENV (config.toml, from COUSJ_STACK_APP_ENV, set by tools/dev/lan-env.ts) is `local`, which export-my-data needs to accept its http API address; the self-hosted compose sets staging or production. |
 | `COUSJ_RELEASE` | — |
 | `OPS_HEALTH_TOKEN` | Header token the watchdog probe sends to ops-health (01 §14.5; B16a); 32 characters or more |
 | `INTERNAL_FUNCTIONS_SECRET` | Shared secret for internal function calls and pg_net callers |
