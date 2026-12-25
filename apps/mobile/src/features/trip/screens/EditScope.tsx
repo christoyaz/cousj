@@ -33,7 +33,9 @@ export function EditScope({
         style={{
           flexDirection: 'row',
           flexWrap: 'wrap',
-          gap: theme.space['2'],
+          columnGap: theme.space['2'],
+          // Wrapped rows keep their slops apart.
+          rowGap: theme.size.touchMin - theme.space['7'],
           // Room around the 32 dp chips for their slop, so each target stays 48 dp.
           paddingVertical: (theme.size.touchMin - theme.space['7']) / 2,
         }}

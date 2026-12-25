@@ -63,6 +63,7 @@ type Notice =
       key:
         | 'trip.edit.scope.series.gone'
         | 'trip.edit.scope.series.changed'
+        | 'trip.edit.scope.series.unread'
         | 'trip.edit.scope.series.unsure';
       params?: undefined;
     };
@@ -227,15 +228,15 @@ export function EditTripRoute() {
   const saveSeries = useUpdateSeries();
   const [seriesAttempt, setSeriesAttempt] = useState(0);
   const read = useTripSeries(tripId, true, seriesAttempt);
-  // The last series read stays while it is read again, so the choice never disappears under the driver's finger.
-  const [kept, setKept] = useState<TripSeries | null>(null);
-  if (read !== null && read !== kept) setKept(read);
+  // The last series read, or the one a save here left, stays while it is read again, so the choice never
+  // disappears under the driver's finger.
+  const [series, setSeries] = useState<TripSeries | null>(null);
+  const [seenRead, setSeenRead] = useState<TripSeries | null>(null);
+  if (read !== null && read !== seenRead) {
+    setSeenRead(read);
+    setSeries(read);
+  }
   const [scope, setScope] = useState<EditScopeValue>('occurrence');
-  // The series as a save here left it, until it is read again.
-  const [savedSeries, setSavedSeries] = useState<{ attempt: number; series: TripSeries } | null>(
-    null,
-  );
-  const series = savedSeries?.attempt === seriesAttempt ? savedSeries.series : (read ?? kept);
   const [form, setForm] = useState<Form | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   // The series was written and then this day was refused: the snackbar has to say both.
@@ -266,6 +267,8 @@ export function EditTripRoute() {
   if (trip !== null && trip.editSeq !== seenSeq) {
     setSeenSeq(trip.editSeq);
     if (seenSeq !== null) {
+      // Whoever changed the trip may have changed every week with it.
+      setSeriesAttempt((count) => count + 1);
       setScope('occurrence');
       if (late !== null && !save.submitting && !saveSeries.submitting) {
         setLate(null);
@@ -357,7 +360,13 @@ export function EditTripRoute() {
       setNotice({ key: tk('trip.edit.scope.series.gone') });
       return null;
     }
-    if (Object.keys(seriesPatch).length === 0) return { wrote: false };
+    if (Object.keys(seriesPatch).length === 0) {
+      if (read !== null) return { wrote: false };
+      // Nothing differs from what was read before: not proof that every week has these values now.
+      setSeriesAttempt((count) => count + 1);
+      setNotice({ key: tk('trip.edit.scope.series.unread') });
+      return null;
+    }
     const result = await saveSeries.update({
       seriesId: weekly.id,
       expectedEditSeq: weekly.editSeq,
@@ -366,15 +375,12 @@ export function EditTripRoute() {
     if (result === null) return null;
     if (result.ok) {
       const { notes, latestArrivalTime, ...rest } = seriesPatch;
-      setSavedSeries({
-        attempt: seriesAttempt,
-        series: {
-          ...weekly,
-          ...rest,
-          ...(notes === undefined ? {} : { notes }),
-          ...(latestArrivalTime === undefined ? {} : { latestArrivalTime }),
-          editSeq: result.editSeq,
-        },
+      setSeries({
+        ...weekly,
+        ...rest,
+        ...(notes === undefined ? {} : { notes }),
+        ...(latestArrivalTime === undefined ? {} : { latestArrivalTime }),
+        editSeq: result.editSeq,
       });
       setUnsure(new Set());
       return { wrote: true };
@@ -557,7 +563,8 @@ export function EditTripRoute() {
             readOnly={busy || late !== null}
             testID="trip.edit.note"
           />
-          {booked > 0 ? (
+          {/* A save of the weekly trip alone tells nobody. */}
+          {booked > 0 && (tripChanged || Object.keys(seriesPatch).length === 0) ? (
             <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
               {t('trip.edit.told', { count: booked })}
             </AppText>
@@ -609,7 +616,7 @@ export function EditTripRoute() {
           bottom,
         }}
       >
-        {unread && notice?.key === CONFLICT ? null : (
+        {unread && notice?.key === CONFLICT && !seriesKept ? null : (
           <AppSnackbar
             visible={notice !== null}
             message={
@@ -620,7 +627,13 @@ export function EditTripRoute() {
                       seriesKept === 'unsure'
                         ? tk('trip.edit.scope.series.keptUnsure')
                         : tk('trip.edit.scope.series.kept'),
-                      { reason: t(notice.key, notice.params ?? {}) },
+                      {
+                        reason:
+                          // The page could not be read again, so no "latest version" is promised.
+                          unread && notice.key === CONFLICT
+                            ? t('states.refreshFailed')
+                            : t(notice.key, notice.params ?? {}),
+                      },
                     )
                   : t(notice.key, notice.params ?? {})
             }

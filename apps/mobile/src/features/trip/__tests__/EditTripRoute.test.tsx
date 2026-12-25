@@ -1221,6 +1221,70 @@ describe('EditTripRoute on a weekly trip (S0-111, DS-06)', () => {
     expect(mockCalls[2]?.args.p_patch).toEqual({ seats_total: 3 });
   });
 
+  it('every week: a trip read again reads the weekly trip again before anything counts as saved', async () => {
+    let reads = 0;
+    mockRespond = byName({
+      get_trip: () => ok({ ...driverPage, edit_seq: reads++ === 0 ? 4 : 5 }),
+      update_trip: () => {
+        // Another phone changed every week to 2 seats: this one only finds out from the refusal.
+        mockSeries = { ...series, seats_total: 2, edit_seq: 8 };
+        return raised('version_conflict', 409);
+      },
+      update_trip_series: () => updated,
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await every();
+    await changeSeats();
+    await fireEvent.press(save());
+    await waitFor(() => expect(names().filter((name) => name === 'get_trip')).toHaveLength(2));
+    await fireEvent.press(await every());
+    await fireEvent.press(screen.getByRole('button', { name: 'One seat fewer' }));
+    await changeSeats();
+    await waitFor(() => expect(save()).toBeEnabled());
+    await fireEvent.press(save());
+    await waitFor(() => expect(names()).toContain('update_trip_series'));
+    const sent = mockCalls.find((call) => call.name === 'update_trip_series');
+    expect(sent?.args).toMatchObject({ p_expected_edit_seq: 8, p_patch: { seats_total: 3 } });
+  });
+
+  it('every week: the weeks saved are said even when the trip cannot be read again', async () => {
+    let reads = 0;
+    mockRespond = (call) => {
+      if (call.name === 'get_trip') return Promise.resolve(reads++ === 0 ? ok(driverPage) : NET);
+      if (call.name === 'update_trip') return Promise.resolve(raised('version_conflict', 409));
+      return Promise.resolve(updated);
+    };
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await every());
+    await changeSeats();
+    await fireEvent.press(save());
+    expect(
+      await screen.findByText(/^Saved for the coming weeks, but not for this day/),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/latest version/)).toBeNull();
+  });
+
+  it('every week: says nobody is told when only the weekly trip changes', async () => {
+    mockRespond = byName({
+      get_trip: () => ok({ ...driverPage, seats_left: driverPage.seats_total - 1 }),
+      update_trip: () => saved,
+      update_trip_series: () => updated,
+    });
+    mockSeries = { ...series, seats_total: 2 };
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await every());
+    await waitFor(() => expect(save()).toBeEnabled());
+    expect(screen.queryByText(/will be told/)).toBeNull();
+    await changeSeats();
+    expect(screen.getByText(/will be told/)).toBeOnTheScreen();
+  });
+
+  it('keeps the two choices 48 dp apart when they wrap', async () => {
+    await renderWithI18n(<EditTripRoute />);
+    await every();
+    expect(screen.getByTestId('trip.edit.scopes')).toHaveStyle({ rowGap: 16 });
+  });
+
   it('every week: a lost answer for this day does not say it was not saved', async () => {
     mockRespond = (call) => {
       if (call.name === 'get_trip') return Promise.resolve(ok(driverPage));
