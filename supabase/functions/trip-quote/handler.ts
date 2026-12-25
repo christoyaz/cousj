@@ -12,7 +12,7 @@
 // outcome only, never a coordinate, a token or a body (04 §3.1 PV-2, CLAUDE.md).
 import { projectFetch } from '../_shared/project-fetch.ts';
 import { verifyInternal } from '../_shared/internal-auth.ts';
-import { osrmClient, type Osrm, type OsrmMatrix } from '../_shared/osrm.ts';
+import { OsrmError, osrmClient, type Osrm, type OsrmMatrix } from '../_shared/osrm.ts';
 import { round5 } from '../_shared/geo.ts';
 import { publishQuote, QuoteError, type Direction, type QuoteContext } from './quote.ts';
 import { insertQuote, readInsertContext } from './insert.ts';
@@ -682,15 +682,28 @@ export function tripQuoteHandler(
           counts.skipped += 1;
           continue;
         }
-        const quote = await recomputeQuote(ctx, osrm);
+        // Only an OSRM that did not answer usefully (`unavailable`) means it is down: `no_route` is an answer about
+        // this trip's stops, and the other trips still ask.
+        let unavailable = false;
+        const quote = await recomputeQuote(ctx, {
+          nearest: (point) => osrm.nearest(point),
+          route: async (points) => {
+            try {
+              return await osrm.route(points);
+            } catch (error) {
+              if (error instanceof OsrmError && error.kind === 'unavailable') unavailable = true;
+              throw error;
+            }
+          },
+        });
         // An estimate only replaces a stale route (which has no better one): over an estimated route it changes
         // nothing but the version, and over a ready one (a dataset refresh) it would be a downgrade. Wait for OSRM.
         if (quote.view.estimated && ctx.route_status !== 'stale') {
           counts.skipped += 1;
-          osrmDown = true;
+          if (unavailable) osrmDown = true;
           continue;
         }
-        if (quote.view.estimated) osrmDown = true;
+        if (unavailable) osrmDown = true;
         const stored = await svc<{ quote_id?: unknown }>('store_recompute_quote', {
           p_quote: quote.stored,
         });
