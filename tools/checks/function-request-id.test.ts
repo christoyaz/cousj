@@ -18,6 +18,6 @@ describe('the request id on every Edge Function', () => {
   it.each(functions)('%s serves through withRequestId under its own name', (name) => {
     const source = readFileSync(join(DIR, name, 'index.ts'), 'utf8');
     expect(source).toMatch(/import \{ withRequestId \} from '\.\.\/_shared\/request-id\.ts';/);
-    expect(source).toMatch(new RegExp(`withRequestId\\(\\s*'${name}'`));
+    expect(source).toMatch(new RegExp(`Deno\\.serve\\(\\s*withRequestId\\(\\s*'${name}'`));
   });
 });
