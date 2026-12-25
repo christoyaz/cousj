@@ -1,24 +1,29 @@
 // B101 part 2: the live-location load plants fictitious live sessions on the LOCAL database (tools/load/live.ts):
 // a started trip, three confirmed seats and the trip's active session, per driver, as the int test of the live
 // topic does, and removes them again. The pure parts are tested here: the split of members into sessions and the SQL.
-import { describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
 import type { Ids, LiveDeps, Session } from './live.ts';
 import {
   FLAG_ON_SQL,
   assertFreshFile,
   assertLocalDocker,
-  LOCAL_CONTAINER,
   allocate,
   parseLiveArgs,
   plant,
   plantSql,
   psqlArgs,
+  realDeps,
   restoredFlag,
+  runPsql,
   undo,
   undoSql,
   uuidOf,
 } from './live.ts';
+import { writePrivate } from './paths.ts';
 
 const U = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const members = (drivers: number, riders: number) => [
@@ -87,7 +92,7 @@ describe('the database call', () => {
       'default',
       'exec',
       '-i',
-      'supabase_db_cousj',
+      DB_CONTAINER,
       'psql',
       '-U',
       'postgres',
@@ -132,6 +137,7 @@ describe('plant and undo, with the database and the files replaced', () => {
       exists: (path) => path in files,
       uuid: () => U(800 + n++),
       out: () => undefined,
+      allowed: () => rows.map((r) => r.user),
     };
     return { deps, events, scripts, written };
   };
@@ -289,10 +295,161 @@ describe('plant and undo, with the database and the files replaced', () => {
   });
 });
 
+describe('the database call (review M1: no server text, no shell)', () => {
+  const failing = (status: number) => () => {
+    throw Object.assign(
+      new Error('Command failed: docker exec ... DETAIL: Failing row contains (POINT(35 33))'),
+      { status, stderr: 'DETAIL: Failing row contains (POINT(35 33))' },
+    );
+  };
+  it('runs docker with the fixed arguments, the script on stdin, all three pipes held, no shell', () => {
+    const run = vi.fn(() => ' answer \n');
+    expect(runPsql('select 1;', run as never)).toBe('answer');
+    const [command, args, options] = run.mock.calls[0] as unknown as [
+      string,
+      string[],
+      Record<string, unknown>,
+    ];
+    expect(command).toBe('docker');
+    expect(args).toEqual(psqlArgs());
+    expect(options['input']).toBe('select 1;');
+    expect(options['stdio']).toEqual(['pipe', 'pipe', 'pipe']);
+    expect(options['shell']).toBeUndefined();
+    expect(options['timeout']).toBe(120_000);
+  });
+  it('fails with the exit status alone: no server detail, no command line', () => {
+    expect(() => runPsql('select 1;', failing(3) as never)).toThrow(
+      /^the database call failed \(exit status 3\)$/,
+    );
+    expect(() =>
+      runPsql('select 1;', (() => {
+        throw new Error('spawn docker ENOENT');
+      }) as never),
+    ).toThrow(/^the database call failed \(exit status unknown\)$/);
+  });
+});
+
+describe('what the tool reads and prints (reviews M1, M2, L1, L2)', () => {
+  const TOKEN = (sub: string): string =>
+    `x.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.y`;
+  const rows = [
+    ...Array.from({ length: 2 }, (_, i) => ({ user: `d${String(i)}`, token: TOKEN(U(i + 1)) })),
+    ...Array.from({ length: 6 }, (_, i) => ({ user: `r${String(i)}`, token: TOKEN(U(100 + i)) })),
+  ];
+  const harness = (files: Record<string, string>) => {
+    const events: string[] = [];
+    const out: string[] = [];
+    let n = 0;
+    const deps: LiveDeps = {
+      env: {},
+      psql: (script) => {
+        events.push('psql');
+        return script.startsWith('select') ? 'false' : '';
+      },
+      readText: (path) => {
+        if (path === 'supabase/seed/demo.json') return JSON.stringify({ drivers: ['d0', 'd1'] });
+        const text = files[path];
+        if (text === undefined) throw new Error(`no such file ${path}`);
+        return text;
+      },
+      writePrivate: () => {
+        events.push('write');
+      },
+      exists: (path) => path in files,
+      uuid: () => U(800 + n++),
+      out: (text) => out.push(text),
+      allowed: () => rows.map((r) => r.user),
+    };
+    return { deps, events, out };
+  };
+  const plantArgs = {
+    command: 'plant',
+    tokens: '/tmp/t.json',
+    live: '/tmp/l.json',
+    sessions: 7,
+  } as const;
+
+  it('prints counts and the one-at-a-time rule, nothing else, on a good plant', () => {
+    const { deps, out } = harness({ '/tmp/t.json': JSON.stringify(rows) });
+    plant(plantArgs, deps);
+    expect(out.join('')).toBe(
+      'live: 2 fictitious live sessions planted on the local database; undo them before the next plant\n',
+    );
+  });
+  it('refuses a token file or a sessions file that is not JSON without quoting a piece of it', () => {
+    const bad = harness({ '/tmp/t.json': 'eyJhbGciOiJIUzI1NiJ9.not-json' });
+    expect(() => {
+      plant(plantArgs, bad.deps);
+    }).toThrow(/^the token file is not valid JSON$/);
+    const payload = Buffer.from('maya@demo.test,').toString('base64url');
+    const badToken = harness({
+      '/tmp/t.json': JSON.stringify([{ user: 'd0', token: `x.${payload}.y` }]),
+    });
+    expect(() => {
+      plant(plantArgs, badToken.deps);
+    }).toThrow(/^a token cannot be read$/);
+    const badFile = harness({ '/tmp/l.json': '{"flag": tru' });
+    expect(() => {
+      undo({ command: 'undo', tokens: '', live: '/tmp/l.json', sessions: 7 }, badFile.deps);
+    }).toThrow(/^the sessions file is not valid JSON$/);
+    for (const h of [bad, badToken, badFile]) expect(h.events).toEqual([]);
+  });
+  it('plants only fictitious demo members: a staff persona or an unknown name is refused before any call', () => {
+    const staff = [...rows.slice(0, 7), { user: 'omar.zein', token: TOKEN(U(300)) }];
+    const h = harness({ '/tmp/t.json': JSON.stringify(staff) });
+    expect(() => {
+      plant(plantArgs, h.deps);
+    }).toThrow(/^a token file member is not a fictitious demo member$/);
+    expect(h.events).toEqual([]);
+  });
+  it('refuses a member in the token file twice, by name or by account', () => {
+    const sameName = harness({ '/tmp/t.json': JSON.stringify([...rows, rows[2]]) });
+    expect(() => {
+      plant(plantArgs, sameName.deps);
+    }).toThrow(/^a member is in the token file twice$/);
+    const sameId = harness({
+      '/tmp/t.json': JSON.stringify([...rows.slice(0, 7), { user: 'r5', token: rows[0]?.token }]),
+    });
+    sameId.deps.allowed = () => rows.map((r) => r.user);
+    expect(() => {
+      plant(plantArgs, sameId.deps);
+    }).toThrow(/^a member is in the token file twice$/);
+    for (const h of [sameName, sameId]) expect(h.events).toEqual([]);
+  });
+  it('keeps both files it reads outside the repository too, before any call', () => {
+    const tokensIn = harness({ [`${repoRoot}t.json`]: JSON.stringify(rows) });
+    expect(() => {
+      plant({ ...plantArgs, tokens: `${repoRoot}t.json` }, tokensIn.deps);
+    }).toThrow(/token file must be outside the repository/);
+    const liveIn = harness({ [`${repoRoot}l.json`]: '{}' });
+    expect(() => {
+      undo({ command: 'undo', tokens: '', live: `${repoRoot}l.json`, sessions: 7 }, liveIn.deps);
+    }).toThrow(/sessions file must be outside the repository/);
+    for (const h of [tokensIn, liveIn]) expect(h.events).toEqual([]);
+  });
+});
+
+describe('the real dependencies (review L3)', () => {
+  it('are the real Docker environment, files, ids and standard output, and the persona list', () => {
+    const real = realDeps();
+    expect(real.env).toBe(process.env);
+    expect(real.exists).toBe(existsSync);
+    expect(real.writePrivate).toBe(writePrivate);
+    expect(real.uuid).toBe(randomUUID);
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    real.out('hello');
+    expect(write).toHaveBeenCalledWith('hello');
+    write.mockRestore();
+    const names = real.allowed();
+    expect(names).toContain('maya.khoury');
+    expect(names).not.toContain('omar.zein');
+  });
+});
+
 describe('the SQL', () => {
   const s = allocate(members(2, 6), 1)[0] as Session;
-  it('names the local database container, and nothing else', () => {
-    expect(LOCAL_CONTAINER).toBe('supabase_db_cousj');
+  it('takes the container name from the one place that writes it', () => {
+    expect(psqlArgs()).toContain(DB_CONTAINER);
   });
   it('plants the trip, the seats and the session, and turns the live flag on', () => {
     const sql = plantSql(s, { trip: U(900), session: U(901), bookings: [U(902), U(903), U(904)] });
@@ -392,8 +549,11 @@ values ('${U(901)}', '${U(900)}', '${U(1)}', 'live_location@v2', now(), now() + 
   });
   it('accepts a uuid and nothing else into SQL', () => {
     expect(uuidOf(U(5))).toBe(U(5));
-    for (const bad of ["x'; drop table trips; --", '', U(5) + ' ', 'not-a-uuid']) {
+    for (const bad of ["x'; drop table trips; --", '', U(5) + ' ', 'not-a-uuid', `x'; --${U(5)}`]) {
       expect(() => uuidOf(bad)).toThrow(/uuid/);
     }
+  });
+  it('says only that a value is not a uuid, never the value (an e-mail or a token piece)', () => {
+    expect(() => uuidOf('maya.khoury@demo.test')).toThrow(/^not a uuid$/);
   });
 });
