@@ -1,0 +1,102 @@
+# Sub-flow (05 §19.2 req-02's setup): a passenger asks one driver for a seat on a trip TO a campus, with the pickup taken
+# from a common spot of the seed. Signs in as PERSONA_USERNAME on a clean install, picks the campus CAMPUS_CODE and the
+# spot SPOT_NAME (a row of M17's "Common spots"), sets the day chip DAY and the arrive-by time (08:05), opens DRIVER_NAME's
+# row, and sends the request. Ends on the trip's page with "Request pending". The caller passes every knob.
+# UNVERIFIED: never run on a device or an emulator; ids and strings were read from the code on 25 Dec 2026. Not covered:
+# the run itself: M17 lists the seeded spot (list_places, places 1 to 100 km from the campus) and the seed's lines put
+# Jal el Dib on both T1 and U05 (tools/seed `nearestKm` 0.00 km), but nobody has seen it on a screen. Android only for the time
+# (set-time.yaml).
+appId: app.cousj.dev
+---
+- runFlow: start-dev-client.yaml
+- runFlow: sign-in.yaml
+- runFlow:
+    file: open-pin-picker.yaml
+    env:
+      TO_CAMPUS: 'yes'
+# The common spots sit under the action bar at the peek and the list scrolls: raise the sheet to its full height, bring
+# the spot to the middle of the screen (never under the pinned Confirm bar), tap it (the map centres on it), lower the
+# sheet to the peek, and wait for the peek to name the spot before Confirm, so the old point is never the one taken.
+- tapOn:
+    id: 'app-bottom-sheet-handle'
+- tapOn:
+    id: 'app-bottom-sheet-handle'
+- scrollUntilVisible:
+    element: '${SPOT_NAME}'
+    centerElement: true
+- tapOn: '${SPOT_NAME}'
+- tapOn:
+    id: 'app-bottom-sheet-handle'
+- extendedWaitUntil:
+    visible: 'Selected point: near .*${SPOT_NAME}.*'
+    timeout: 15000
+# Confirm is inactive while the point is checked: try again until M22 is back.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: 'find.time'
+    timeout: 30000
+# The chips are a horizontal row of eight days: the one asked for may be off screen to the right.
+- repeat:
+    times: 4
+    while:
+      notVisible: '${DAY}'
+    commands:
+      - swipe:
+          from:
+            id: 'find.day'
+          direction: LEFT
+- tapOn: '${DAY}'
+- runFlow:
+    file: set-time.yaml
+    env:
+      FIELD: 'find.time'
+      HOUR: '08'
+      MINUTE: '05'
+      IOS_ACCEPT_SHOWN: 'yes'
+- tapOn:
+    id: 'find.action'
+- extendedWaitUntil:
+    visible:
+      id: 'results.list'
+    timeout: 60000
+- tapOn: '${DRIVER_NAME}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 30000
+# Closing the person card shows the trip itself (M26): Android's Back, or a tap above the sheet on iOS.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          point: '50%,8%'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet'
+    timeout: 30000
+- tapOn:
+    id: 'trip.action'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.request.sheet'
+    timeout: 30000
+- tapOn:
+    id: 'trip.request.submit'
+- extendedWaitUntil:
+    visible: 'Request pending'
+    timeout: 30000

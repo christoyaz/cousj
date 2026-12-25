@@ -83,6 +83,7 @@ A static single-page app (`apps/console/`): React, Vite, react-router, TanStack 
 | `/staff`                                      | roles (admin)                                                                                                                                                                                                                                       |
 | `/settings`, `/rules`                         | app settings and flags, with history                                                                                                                                                                                                                |
 | `/campuses`, `/campuses/:id`, `/campuses/new` | Campus list with counts; an admin creates, edits, opens and closes a campus, a moderator only reads; a second tab on a campus lists its gates and pickup points, which an admin adds, edits, closes and opens with a reason (`GatesPanel.test.tsx`) |
+| `/calendar`                                   | Holidays and campus closures of the academic year; an admin adds, edits and deletes dates, a moderator only reads                                                                                                                                   |
 
 `/login`, `/auth/callback`, `/no-access` and `/mfa` sit outside the shell ([chapter 07](07-identity-and-access.md#console-sign-in)).
 

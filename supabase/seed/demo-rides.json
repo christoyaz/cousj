@@ -119,7 +119,12 @@
       "trip": "U10",
       "passenger": "aya.karam",
       "pickup": "Zahle, Boulevard"
-    }
+    },
+    { "trip": "D08", "passenger": "fadi.salameh", "pickup": "Antelias square" },
+    { "trip": "D09", "passenger": "aya.karam", "pickup": "Jal el Dib" },
+    { "trip": "D10", "passenger": "mira.haddad", "pickup": "Zalka" },
+    { "trip": "D11", "passenger": "marc.saliba", "pickup": "Furn el Chebbak" },
+    { "trip": "D12", "passenger": "sarah.daher", "pickup": "Kaslik exit" }
   ],
   "requests": [
     {

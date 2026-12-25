@@ -46,6 +46,8 @@ interface Setup {
   roles?: string[];
   trip?: string | null;
   cancel?: () => Answer;
+  /** Leaves every read of the report after the first unanswered, as a slow re-read does. */
+  slowReread?: boolean;
 }
 
 function setup({
@@ -53,10 +55,16 @@ function setup({
   roles = ['moderator'],
   trip = TRIP,
   cancel = () => ok(DONE),
+  slowReread = false,
 }: Setup = {}) {
+  let reads = 0;
   const { client, calls } = fakeClient(
     asStaff(roles, (call: Call) => {
-      if (call.name === 'admin_get_report') return ok(report(status, trip));
+      if (call.name === 'admin_get_report') {
+        reads += 1;
+        if (slowReread && reads > 1) return new Promise<never>(() => {}) as unknown as Answer;
+        return ok(report(status, trip));
+      }
       if (call.name === 'admin_security_cancel') return cancel();
       if (call.name === 'admin_entity_audit') return ok({ rows: [] });
       return refused('not_found', 404);
@@ -106,6 +114,14 @@ describe('cancel a trip for safety', () => {
       }),
     ]);
     expect(cancels(calls)[0]?.args).not.toHaveProperty('p_user_message');
+  });
+
+  it('says what was cancelled while the report is still being read again', async () => {
+    setup({ slowReread: true });
+    fireEvent.click(await screen.findByRole('button', { name: BUTTON }));
+    await confirm();
+    await screen.findByText(/^Trips cancelled: /);
+    expect(screen.queryByRole('button', { name: BUTTON })).toBeNull();
   });
 
   it('can cancel the whole series, with a message to the members', async () => {
