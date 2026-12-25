@@ -21,6 +21,6 @@ pass).
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                            | Recorded in full |
-| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Fri 25 Dec 2026 | B102 | Decided by Claude: when the name on a request page opens the person card it is a button, not a heading, so it is said as pressable. | 05 §14           |
+| Date            | Id   | Decision                                                                                                                            | Recorded in full     |
+| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| Fri 25 Dec 2026 | B102 | Decided by Claude: when the name on a request page opens the person card it is a button, not a heading, so it is said as pressable. | a11y-annotations M29 |
