@@ -281,7 +281,8 @@ features:
     screens: [M12, M22, M27, M31]
     console: []
     settings: [] # TODO(docs): 03 §1.6 names no core key for the weekly renewal (series.* are X6's).
-    notifications: [booking.renewed, series_booking.ended]
+    notifications:
+      [booking.renewed, booking.renewal_skipped, series_booking.week_skipped, series_booking.ended]
     flows: [] # TODO(docs): B37's "every Monday" Maestro path has no id in 05 §19.2.
     rcm: [F-07, F-08, F-09, O-12, ADD-DOC-FEAT]
     status: designed

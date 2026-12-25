@@ -319,7 +319,7 @@ describe('the sentences of the design (05 §4.4, S0-73, S0-76; docs/design/copy/
     ],
     ['errors.unknown', 'Something went wrong. Try again, or contact help with code {{ref}}.'],
     ['errors.driver_attestation_required', 'Confirm your licence and insurance to drive.'],
-    ['errors.rate_limited', 'Too many actions in a short time. Try again in a minute.'],
+    ['errors.rate_limited', 'Too many actions in a short time. Try again later.'],
     ['errors.not_found', "This trip isn't available."],
     ['errors.horizon_exceeded', 'Trips can be published up to 7 days ahead.'],
     ['errors.pin_out_of_area', 'This point is outside the area CoUSJ serves for now.'],

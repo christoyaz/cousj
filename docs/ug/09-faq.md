@@ -24,7 +24,7 @@ A driver can decline any request and doesn't give a reason. Ask for a seat on an
 **How do I stop offering rides?**
 From the Trips tab, open each upcoming trip and cancel it on its page. For a repeating trip, choose to cancel every week from now on. Your riders, and anyone who asked for a seat, are told. You can offer rides again whenever you like.
 
-> **Not built yet:** cancelling every week from now on. **Cancel trip** cancels one date, and there is no way in the app to stop a repeating trip (chapter 03).
+> **Cancel trip** on a repeating trip asks whether to cancel only that date or every week from now on (chapter 03). **Not built yet:** pausing a repeating trip.
 
 ## Part B. More questions this guide answers
 
