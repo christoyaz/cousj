@@ -1,6 +1,6 @@
 # b101-load-paths
 
-B101, part 2a-i: the path guard of the load tools and the bulk data scripts for local runs (design 09 §4.13). The guard keeps every file a load tool writes outside the repository (a link or a `..` cannot bring it back in); the scripts in `load/data/` run by hand on the local database container only, and refuse a database that is not the demo-seeded local one. The token tool that uses the guard follows in part 2a-ii.
+B101, part 2a-i: the path guard of the load tools and the bulk data scripts for local runs (design 09 §4.13). The guard keeps every file a load tool writes outside the repository (a link or a `..` cannot bring it back in); the scripts in `load/data/` run by hand on the local database container only, and each refuses an `app.env` that is not empty, `local` or `ci`, and a database that is not the 40-member demo one. The token tool that uses the guard follows in part 2a-ii; how to run the scripts is written in the runbook by part 2e.
 
 ## CHANGELOG
 

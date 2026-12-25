@@ -7,6 +7,12 @@
 begin;
 do $guard$
 begin
+  if lower(btrim(coalesce(current_setting('app.env', true), ''))) not in ('', 'local', 'ci') then
+    raise exception 'synthetic data refused: app.env is %, this is a local-stack tool', current_setting('app.env', true);
+  end if;
+  if (select count(*) from public.profiles where is_demo) <> 40 then
+    raise exception 'synthetic data refused: this is not the 40-member demo database (run demo:reset --target local first)';
+  end if;
   if not exists (select 1 from auth.users where email like 'load-%@load.test') then
     raise exception 'synthetic requests refused: load synthetic-trips.sql first';
   end if;
@@ -44,10 +50,11 @@ select row_number() over (order by t.departure_at, t.id), gen_random_uuid(), gen
   ('10ad1000-0000-4000-8000-' || lpad((row_number() over (order by t.departure_at, t.id))::text, 12, '0'))::uuid
 from public.trips as t join auth.users as u on u.id = t.driver_id and u.email like 'load-%@load.test'
 where t.status = 'scheduled' and t.direction = 'to_campus' and t.seats_booked < t.seats_total
+  and t.departure_at > now() + interval '1 hour'
 limit :requests;
 create sequence public.load_work_seq;
-grant select on public.load_work to authenticated;
-grant usage on sequence public.load_work_seq to authenticated;
+-- No grant to a client role: pgbench reads both as the owner, before it switches role. RLS stays on, with no policy.
+alter table public.load_work enable row level security;
 
 insert into public.ride_requests (id, kind, trip_id, passenger_id, driver_id, pickup_point, pickup_label, expires_at)
 select w.request_id, 'request', t.id, w.passenger_id, t.driver_id, extensions.st_point(35.6176, 33.9708, 4326)::extensions.geography,

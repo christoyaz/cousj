@@ -8,11 +8,15 @@
 begin;
 do $guard$
 begin
-  if coalesce(current_setting('app.env', true), '') in ('staging', 'production') then
+  if lower(btrim(coalesce(current_setting('app.env', true), ''))) not in ('', 'local', 'ci') then
     raise exception 'synthetic data refused: app.env is %, this is a local-stack tool', current_setting('app.env', true);
   end if;
   if (select count(*) from public.profiles where is_demo) <> 40 then
     raise exception 'synthetic data refused: this is not the 40-member demo database (run demo:reset --target local first)';
+  end if;
+  if (select count(*) from public.trips where status = 'scheduled' and driver_id is not null
+      and id::text like any (array['d2300000%', 'a2800000%'])) < 11 then
+    raise exception 'synthetic data refused: fewer than 11 scheduled demo trips to copy (run demo:reset --target local first)';
   end if;
   if exists (select 1 from auth.users where email like '%@load.test') then
     raise exception 'synthetic data refused: it is already loaded';

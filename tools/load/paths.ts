@@ -64,7 +64,9 @@ export function assertOutsideRepository(path: string, what: string): string {
 }
 
 /** Writes a fresh file readable by its owner alone and moves it into place: an old wider file or a link is replaced, never written through. */
-export function writePrivate(path: string, text: string): void {
+export function writePrivate(rawPath: string, text: string): void {
+  // Resolved as text first, as the check does: a raw `link/..` would be walked by the kernel through the link.
+  const path = resolve(rawPath);
   const temporary = join(dirname(path), `.${basename(path)}.${String(process.pid)}.tmp`);
   writeFileSync(temporary, text, { mode: 0o600, flag: 'wx' });
   try {
