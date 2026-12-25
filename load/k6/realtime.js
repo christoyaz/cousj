@@ -79,6 +79,9 @@ export const options = {
     closed_early: ['count==0'],
     // Every socket asked for must have joined: a run that joins nothing is not a pass.
     joined: [`count>=${CONNECTIONS}`],
+    // The join time starts at the socket's open: a handshake that stalls for long and then completes would pass it, so
+    // the connect itself has a limit too.
+    ws_connecting: ['max<10000'],
   },
 };
 
