@@ -272,6 +272,79 @@ describe('TripDayRoute for a booked passenger', () => {
       expect(chipTexts()).toEqual([`You · ${hhmm(T('07:41'))}`]);
     });
 
+    const live = (seconds: string) => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = {
+        marker: null,
+        line: { kind: 'live' },
+        eta: { stops: [{ seq: 1, at: new Date(seconds).getTime() }], campusAt: null },
+      };
+    };
+
+    it.each([
+      ['an early car: never before the promise', T('07:34'), '07:41'],
+      ['the minute rounded as the card rounds it', '2026-12-18T07:46:40+02:00', '07:47'],
+    ])('reads the same time as the pickup range (%s)', async (_case, eta, shown) => {
+      live(eta);
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('On the way · live');
+      expect(chipTexts()[0]).toBe(`You · ${hhmm(T(shown))}`);
+    });
+
+    it('drops You once I am on board to the campus, and keeps the promise', async () => {
+      mockNow = at('07:50');
+      mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('by 08:30');
+      expect(chipTexts()).toEqual([`CST by ${hhmm(T('08:30'))}`]);
+    });
+
+    it('keeps You on my drop-off while I ride home', async () => {
+      mockNow = at('07:50');
+      mockTrip = page(
+        { status: 'in_progress', direction: 'from_campus' },
+        { status: 'boarded', boardedAt: T('07:26') },
+      );
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByRole('button', { name: /^Maya Khoury/ });
+      expect(chipTexts()).toEqual([`You · ${hhmm(T('07:41'))}`]);
+    });
+
+    it('writes no chip once the trip is over', async () => {
+      mockTrip = page({ status: 'cancelled' });
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByTestId('route-map', { includeHiddenElements: true });
+      expect(chipTexts()).toEqual([]);
+    });
+
+    it('places no You when two stops could be mine', async () => {
+      const trip = page();
+      const mine = trip.stops.find((s) => s.kind === 'pickup');
+      if (mine === undefined) throw new Error('no pickup stop');
+      mockTrip = {
+        ...trip,
+        stops: [
+          ...trip.stops,
+          { ...mine, seq: 3, etaAt: T('07:35'), point: { lat: 33.92, lng: 35.57 } },
+        ],
+      };
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('Pickup');
+      expect(chipTexts()).toEqual([`CST by ${hhmm(T('08:30'))}`]);
+    });
+
+    it('labels the campus once: the chip on the way there, the name on the way home', async () => {
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('Pickup');
+      expect(mockMapProps['campus']).not.toHaveProperty('shortName');
+      mockTrip = page({ direction: 'from_campus' });
+      await act(() => mockTopicChanged?.());
+      await waitFor(() =>
+        expect(mockMapProps['campus']).toHaveProperty('shortName', 'CST Mar Roukoz'),
+      );
+    });
+
     it('takes the live time of my stop once the driver shares it', async () => {
       mockNow = at('07:30');
       mockTrip = page({ status: 'in_progress' });
