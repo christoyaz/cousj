@@ -9,14 +9,28 @@
 // computation, svc.store_route_quote (svc.store_edit_quote for an edit) with the server's key; the answer. An error
 // is 03 §1.3's body {code, message, details, hint}, so the app reads it as an RPC's. The one log line holds the
 // outcome only, never a coordinate, a token or a body (04 §3.1 PV-2, CLAUDE.md).
+import { projectFetch } from '../_shared/project-fetch.ts';
 import { osrmClient, type Osrm, type OsrmMatrix } from '../_shared/osrm.ts';
 import { round5 } from '../_shared/geo.ts';
 import { publishQuote, QuoteError, type Direction, type QuoteContext } from './quote.ts';
 import { insertQuote, readInsertContext } from './insert.ts';
 import { editQuote, readEditContext } from './edit.ts';
 import { inviteQuote, readInviteContext } from './invite.ts';
-import { readRefineContext, refine, toMemberView, type RefineResult } from './refine.ts';
-import { parseRefine, type ParsedRefine } from './refine-parse.ts';
+import {
+  readPinsContext,
+  readRefineContext,
+  refine,
+  refinePins,
+  toMemberView,
+  toPinView,
+  type RefineResult,
+} from './refine.ts';
+import {
+  parseRefine,
+  parseRefinePins,
+  type ParsedRefine,
+  type ParsedRefinePins,
+} from './refine-parse.ts';
 import { parsePin, pinCheck, type ParsedPin, type PinContext, type PinRouter } from './pin.ts';
 
 /** 04 §2.3: the refine mode's OSRM budget; past it the search keeps its own estimates. */
@@ -115,13 +129,14 @@ function departureIn(value: unknown, now: number): Date {
 function parse(
   raw: unknown,
   now: number,
-): Parsed | ParsedInsert | ParsedInvite | ParsedEdit | ParsedPin | ParsedRefine {
+): Parsed | ParsedInsert | ParsedInvite | ParsedEdit | ParsedPin | ParsedRefine | ParsedRefinePins {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
     throw invalid('body', 'object');
   const body = raw as Record<string, unknown>;
   // The mode picks the keys: pin.ts checks only a body whose mode is exactly `pin`.
   if (body.mode === 'pin') return parsePin(body);
-  if (body.mode === 'refine') return parseRefine(body);
+  // `refine` has two forms: the search's (a point and trips) and a driver's (its trip and passenger pin ids)
+  if (body.mode === 'refine') return 'trip_id' in body ? parseRefinePins(body) : parseRefine(body);
   const keys =
     body.mode === 'insert'
       ? INSERT_KEYS
@@ -252,7 +267,7 @@ class SvcRefusal extends Fault {
 export function tripQuoteHandler(
   options: TripQuoteOptions,
 ): (request: Request) => Promise<Response> {
-  const fetcher = options.fetch ?? fetch;
+  const fetcher = projectFetch(options.config.supabaseUrl, options.fetch);
   const now = options.now ?? Date.now;
   const log = options.log ?? ((line: string) => console.log(line));
   const { supabaseUrl, publicKey, serverKey, osrmUrl } = options.config;
@@ -559,6 +574,80 @@ export function tripQuoteHandler(
     );
   }
 
+  /**
+   * Mode `refine`, second form (B32 part 5b; 04 §2.6): a driver's own scheduled trip and up to ten passenger pins it
+   * can invite, named by id. begin_pin_refine with the member's token checks the driver, the trip and the limit and
+   * names the caller; svc.refine_pins_context with the service key returns the trip's live stops (the driver's own,
+   * exact) and each asked pin that search_passenger_requests would list, as the CENTRE of its 08 V-9 area, never its
+   * true point (a driver with several trips cannot narrow a pin: student decision 17 Dec 2026). The handler holds no
+   * coordinate of a pin: the body, the member's call and the service call carry ids only. ONE OSRM `/table` over the
+   * pins and the stops; OSRM down or over its budget is `estimates_only`; a pin over `match.max_detour_s` or with no
+   * route is left out. The answer holds, per pin, the whole-bucket detour, the minutes, the campus time to the whole
+   * minute (to a campus) and the flag; nothing is stored.
+   */
+  async function refinePinsMode(input: ParsedRefinePins, auth: string): Promise<Response> {
+    const begun = await fetcher(
+      `${supabaseUrl!.replace(/\/+$/, '')}/rest/v1/rpc/begin_pin_refine`,
+      {
+        method: 'POST',
+        headers: { apikey: publicKey!, authorization: auth, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          p_trip_id: input.tripId,
+          p_passenger_request_ids: input.passengerRequestIds,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!begun.ok) return done(await passThrough(begun), 'refused');
+    const named = (await begun.json()) as { requested_by?: unknown; trip_id?: unknown };
+    if (typeof named.requested_by !== 'string' || !UUID.test(named.requested_by))
+      throw new Fault('begin');
+    // the trip the member's own call checked is the trip that is read
+    if (named.trip_id !== input.tripId) throw new Fault('begin trip');
+    let raw: unknown;
+    try {
+      raw = await svc<unknown>('refine_pins_context', {
+        p_caller: named.requested_by,
+        p_trip_id: input.tripId,
+        p_passenger_request_ids: input.passengerRequestIds,
+      });
+    } catch (error) {
+      // The read checks the driver and the trip again, in a later transaction: its own refusals (PT403, PT404,
+      // PT409) are the driver's answer, never PostgREST's (PGRST202 is a 404 too).
+      if (
+        error instanceof SvcRefusal &&
+        [403, 404, 409].includes(error.status) &&
+        error.body.code === `PT${String(error.status)}`
+      )
+        return done(json(error.status, error.body), 'refused');
+      throw error;
+    }
+    const ctx = readPinsContext(raw, input.passengerRequestIds);
+    if (ctx.trips.some((t) => t.trip_id !== input.tripId)) throw new Fault('refine trip');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const over = new Promise<{ mode: 'estimates_only'; results: [] }>((resolve) => {
+      timer = setTimeout(
+        () => resolve({ mode: 'estimates_only', results: [] }),
+        options.refineBudgetMs ?? REFINE_BUDGET_MS,
+      );
+    });
+    const answer = await Promise.race([refinePins(ctx, matrix), over]).finally(() =>
+      clearTimeout(timer),
+    );
+    // in the order asked, whatever order the read answered in
+    const rank = (id: string): number => input.passengerRequestIds.indexOf(id);
+    const results = toPinView(
+      [...answer.results].sort(
+        (a, b) => rank(a.passenger_request_id) - rank(b.passenger_request_id),
+      ),
+      ctx.settings.detour_bucket_s,
+    );
+    return done(
+      json(200, { mode: answer.mode, results }),
+      answer.mode === 'refined' ? 'ok' : 'ok_estimates_only',
+    );
+  }
+
   return async (request) => {
     if (request.method !== 'POST') {
       return done(
@@ -585,7 +674,10 @@ export function tripQuoteHandler(
       if (parsed.mode === 'insert') return await insert(parsed.requestId, auth);
       if (parsed.mode === 'invite') return await invite(parsed, auth);
       if (parsed.mode === 'edit') return await edit(parsed, auth);
-      if (parsed.mode === 'refine') return await refineMode(parsed, auth);
+      if (parsed.mode === 'refine')
+        return 'tripId' in parsed
+          ? await refinePinsMode(parsed, auth)
+          : await refineMode(parsed, auth);
       const input = parsed;
       const lat = round5(input.lat);
       const lng = round5(input.lng);

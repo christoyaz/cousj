@@ -1,12 +1,14 @@
 // Asks a built routing graph the golden routes (04 §3.1) before it is sent anywhere, and reports its size on disk and
 // in memory. It serves `<out>/current` with the image that serves it on the host, on 127.0.0.1 only, and checks:
 // each golden route's distance, and for every campus of the design list that it lies within route.max_snap_m of a
-// road and has a route from the first golden start. Usage: node tools/osrm/check.ts [--out <folder>]
+// road and has a route from the first golden start. It also answers every route of the golden file (04 §3.9) and
+// prints its distance, so a distance can be recorded from a build that sends nothing. Usage: node tools/osrm/check.ts [--out <folder>]
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, readdirSync, statSync } from 'node:fs';
+import { appendFileSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { repoRoot } from '../checks/lib/repo.ts';
+import type { Route, RoutesFile } from '../golden/routes.ts';
 import { campusPoints } from '../tiles/build.ts';
 import { DEFAULT_OUT, OSRM_IMAGE, type Fetch } from './build.ts';
 
@@ -104,6 +106,36 @@ export function serveArgs(out: string): string[] {
     'WARNING',
     '/data/current/lebanon.osrm',
   ];
+}
+
+/** The routes of the golden file. Read as data: its generator is not loaded by a build with no packages installed. */
+export function routeFile(): Route[] {
+  const path = join(repoRoot, 'packages/test-fixtures/golden/routes.json');
+  return (JSON.parse(readFileSync(path, 'utf8')) as RoutesFile).routes;
+}
+
+/** One line per route of the file: its id and distance. It prints only: a route with no answer stops no send. */
+export async function routeDistances(
+  base: string,
+  routes: readonly Route[],
+  fetch: Fetch,
+): Promise<string[]> {
+  const lines: string[] = [];
+  for (const { id, from, to } of routes) {
+    const pair = `${String(from.lon)},${String(from.lat)};${String(to.lon)},${String(to.lat)}`;
+    let distance: string;
+    try {
+      const answer = (await (
+        await fetch(`${base}/route/v1/driving/${pair}?overview=false`)
+      ).json()) as Answer;
+      const metres = answer.code === 'Ok' ? answer.routes?.[0]?.distance : undefined;
+      distance = metres === undefined ? 'no route' : `${(metres / 1000).toFixed(1)} km`;
+    } catch {
+      distance = 'no answer';
+    }
+    lines.push(`${id}: ${distance}`);
+  }
+  return lines;
 }
 
 export function percentile95(times: readonly number[]): number {
@@ -204,9 +236,10 @@ async function main(): Promise<void> {
   try {
     await ready(base);
     const golden = await checkGraph(base, campusPoints(), (url) => fetch(url));
+    const file = await routeDistances(base, routeFile(), (url) => fetch(url));
     const load = await loadGraph(base, (url) => fetch(url));
     const problems = [...golden.problems, ...load.problems];
-    const lines = [...golden.lines, ...load.lines];
+    const lines = [...golden.lines, ...file, ...load.lines];
     const memory = docker(['stats', '--no-stream', '--format', '{{.MemUsage}}', CONTAINER]);
     const report = [
       `Graph on disk: ${(bytes / 1048576).toFixed(0)} MiB`,

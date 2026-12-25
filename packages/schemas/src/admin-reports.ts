@@ -51,6 +51,8 @@ const head = {
   target: person,
   reporter: person,
   assigned_to: person,
+  // 08 §9.4: a report the system filed itself has no reporter. Absent from a server that predates the mark.
+  automatic: z.boolean().default(false),
 };
 
 export interface ReportRow {
@@ -63,6 +65,8 @@ export interface ReportRow {
   createdAt: string;
   target: ReportPerson;
   reporter: ReportPerson;
+  /** Filed by the system, not by a member: the console says so in the reporter's place. */
+  automatic: boolean;
   assignedTo: ReportPerson;
 }
 
@@ -77,6 +81,7 @@ function headOf(value: z.infer<z.ZodObject<typeof head>>): ReportRow {
     createdAt: value.created_at,
     target: value.target,
     reporter: value.reporter,
+    automatic: value.automatic,
     assignedTo: value.assigned_to,
   };
 }

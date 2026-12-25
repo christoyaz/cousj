@@ -62,6 +62,21 @@ describe('SettingsScreen (M64)', () => {
     expect(screen.getByRole('button', { name: 'Navigation app, Waze' })).toBeOnTheScreen();
   });
 
+  it('takes the page behind the app choice away from the screen reader (a11y P9)', async () => {
+    await renderWithI18n(<SettingsScreen {...props({ navApp: 'waze' })} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Navigation app, Waze' }));
+    expect(screen.queryByRole('button', { name: 'Navigation app, Waze' })).toBeNull();
+  });
+
+  it('closes the app choice from its Close button, changing nothing', async () => {
+    const p = props({ navApp: 'waze' });
+    await renderWithI18n(<SettingsScreen {...p} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Navigation app, Waze' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(p.onChooseNavApp).not.toHaveBeenCalled();
+  });
+
   it('opens the app choice: four radios on Android, the chosen one checked; choosing saves and closes', async () => {
     const p = props({ navApp: 'waze' });
     await renderWithI18n(<SettingsScreen {...p} />);

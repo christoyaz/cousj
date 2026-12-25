@@ -16,6 +16,8 @@ export interface FindSearch {
   campus: { shortName: string; code: string };
   /** The pickup or drop-off point, with its label, for the request (M27). */
   place: FindPlace;
+  /** M22's "Every week" switch. The server's search has no such parameter, so it stays here. */
+  weekly?: boolean;
 }
 
 /** A trip M23 showed, with what M26 and M27 need around it. */
@@ -23,6 +25,11 @@ export interface Prospect {
   trip: SearchTrip;
   campus: { shortName: string; code: string };
   place: FindPlace;
+  /**
+   * The search asked for every week: the request sheet starts its weekly switch on. Set on every row, so the
+   * sheet still offers that switch only for a trip that repeats (`trip.seriesWeekdays`).
+   */
+  weekly?: boolean;
 }
 
 let current: FindSearch | null = null;
@@ -62,7 +69,12 @@ export function rememberResults(search: FindSearch, trips: readonly SearchTrip[]
   if (search !== current) return;
   clearRows();
   for (const trip of trips) {
-    shown.set(trip.tripId.toLowerCase(), { trip, campus: search.campus, place: search.place });
+    shown.set(trip.tripId.toLowerCase(), {
+      trip,
+      campus: search.campus,
+      place: search.place,
+      weekly: search.weekly === true,
+    });
   }
 }
 

@@ -18,6 +18,7 @@ import { SentCard } from '../components/SentCard';
 import { ToAnswerCard } from '../components/ToAnswerCard';
 import type { RequestsState } from '../types';
 import { OfflineNotice } from '../../connection';
+import { useConnection } from '../../../lib/connection';
 
 export interface RequestsScreenProps {
   state: RequestsState;
@@ -53,6 +54,7 @@ export function RequestsScreen(props: RequestsScreenProps) {
     props;
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { offline } = useConnection();
   const page = {
     flexGrow: 1,
     padding: tokens.layout.gutter,
@@ -85,7 +87,8 @@ export function RequestsScreen(props: RequestsScreenProps) {
   }
   const { toAnswer, sent, history, stale } = state;
   const refreshFailed =
-    stale === undefined ? null : (
+    // Offline has its own strip and no Retry (05 §4.1 S-OFF).
+    offline || stale === undefined ? null : (
       <ErrorState loaded onRetry={onRetry} retrying={stale.retrying} testID="requests.stale" />
     );
   if (toAnswer.length === 0 && sent.length === 0 && history.length === 0) {

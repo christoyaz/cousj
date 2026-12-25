@@ -33,6 +33,8 @@ jest.mock('../trip-writes', () => ({
   useBookingCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
   useCancelTrip: () => ({ submitting: false, cancel: jest.fn() }),
   useRemovePassenger: () => ({ submitting: false, remove: jest.fn() }),
+  useTripSeries: () => null,
+  useEndSeries: () => ({ submitting: false, end: jest.fn() }),
 }));
 jest.mock('../../../map', () => ({ TripRouteMap: () => null, driverTripMap: () => null }));
 const mockPush = jest.fn();

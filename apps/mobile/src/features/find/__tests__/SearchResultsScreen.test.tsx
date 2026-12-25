@@ -387,3 +387,11 @@ describe('SearchResultsScreen, said on iPhone (07 §9.2)', () => {
     expect(screen.getByText(/^No driver matches/u).props.accessibilityLiveRegion).toBe('polite');
   });
 });
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await show();
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Rides, (half|full) height$/));
+});

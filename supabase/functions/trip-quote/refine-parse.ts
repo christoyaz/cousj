@@ -55,3 +55,29 @@ export function parseRefine(body: Record<string, unknown>): ParsedRefine {
     tripIds,
   };
 }
+
+const PIN_KEYS = new Set(['mode', 'trip_id', 'passenger_request_ids']);
+
+export interface ParsedRefinePins {
+  mode: 'refine';
+  tripId: string;
+  passengerRequestIds: string[];
+}
+
+/** The body of the second form (B32 part 5b): the driver's own trip and one to ten distinct pin ids; no coordinate. */
+export function parseRefinePins(body: Record<string, unknown>): ParsedRefinePins {
+  const unknown = Object.keys(body)
+    .filter((k) => !PIN_KEYS.has(k))
+    .sort()[0];
+  if (unknown !== undefined) throw invalid(unknown, 'unknown_key');
+  if (typeof body.trip_id !== 'string' || !UUID.test(body.trip_id))
+    throw invalid('trip_id', 'uuid');
+  const ids = body.passenger_request_ids;
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > MAX_REFINE_TRIPS)
+    throw invalid('passenger_request_ids', 'one_to_ten');
+  if (!ids.every((id) => typeof id === 'string' && UUID.test(id)))
+    throw invalid('passenger_request_ids', 'uuid');
+  const lower = (ids as string[]).map((id) => id.toLowerCase());
+  if (new Set(lower).size !== lower.length) throw invalid('passenger_request_ids', 'distinct');
+  return { mode: 'refine', tripId: body.trip_id.toLowerCase(), passengerRequestIds: lower };
+}

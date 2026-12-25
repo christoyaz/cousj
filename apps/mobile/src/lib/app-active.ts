@@ -16,11 +16,8 @@ export function useAppActive(): boolean {
   return active;
 }
 
-/**
- * Calls `read` on each new notification (05 §8 `user:`) and each time the app comes back to the front, never on
- * mount: the screen's own first read covers that.
- */
-export function useReadAgain(read: () => void): void {
+/** Calls `read` on each new notification (05 §8 `user:`), never on mount. */
+export function useReadOnNotification(read: () => void): void {
   const tick = useNotificationTick();
   const lastTick = useRef(tick);
   useEffect(() => {
@@ -28,6 +25,14 @@ export function useReadAgain(read: () => void): void {
     lastTick.current = tick;
     read();
   }, [tick, read]);
+}
+
+/**
+ * Calls `read` on each new notification and each time the app comes back to the front, never on mount: the
+ * screen's own first read covers that.
+ */
+export function useReadAgain(read: () => void): void {
+  useReadOnNotification(read);
   useEffect(() => {
     let away = isAway(AppState.currentState);
     const subscription = AppState.addEventListener('change', (state) => {

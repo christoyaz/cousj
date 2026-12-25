@@ -59,8 +59,30 @@ jest.mock('@cousj/api-client', () => ({
   subscribeTrip: (_client: unknown, id: string, handlers: TopicHandlers) =>
     mockSubscribe(id, handlers),
 }));
+// The series read (B29): the rows the trips table answers with; a one-off by default.
+const TEMPLATE = {
+  local_departure_time: '07:30:00',
+  local_latest_arrival_time: '08:10:00',
+  seats_total: 3,
+  notes: null,
+};
+let mockSeriesRows: unknown[] = [{ series: null }];
+// The next series read never answers.
+let mockSeriesHangs = false;
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          limit: () => ({
+            abortSignal: () =>
+              mockSeriesHangs
+                ? new Promise(() => undefined)
+                : Promise.resolve({ data: mockSeriesRows, error: null, status: 200 }),
+          }),
+        }),
+      }),
+    }),
     rpc: (name: string, args?: unknown) => ({
       abortSignal: (signal: AbortSignal) => {
         const call = { name, args, signal };
@@ -69,6 +91,15 @@ jest.mock('../../../lib/supabase', () => ({
       },
     }),
   }),
+}));
+// The live time is useLivePickupAt's (its own test): here the test sets it and reads what it was asked about.
+let mockLiveAt: Date | undefined;
+let mockLiveAsked: unknown;
+jest.mock('../useLivePickupAt', () => ({
+  useLivePickupAt: (page: unknown) => {
+    mockLiveAsked = page;
+    return page === null ? undefined : mockLiveAt;
+  },
 }));
 jest.mock('../screens/PassengerTrip', () => ({
   PassengerTrip: (props: Record<string, unknown>) => mockPassenger(props),
@@ -183,6 +214,7 @@ beforeEach(() => {
   mockParams = { tripId: TRIP };
   mockFocus = undefined;
   mockKeys = 0;
+  mockLiveAt = undefined;
   mockSubscribe.mockReset();
   mockSubscribe.mockReturnValue({ unsubscribe: jest.fn() });
 });
@@ -961,6 +993,193 @@ describe('TripRoute (M26 wired)', () => {
       );
       expect(screen.getByRole('header', { name: 'Cancel your trip?' })).toBeOnTheScreen();
     });
+
+    describe('a weekly trip (S0-111)', () => {
+      const SERIES = '5e6f7a8b-9c0d-4e1f-8a3b-4c5d6e7f8a9b';
+      // Still to leave on any day the tests run: a Monday years ahead.
+      const nextPage = {
+        ...driverPage,
+        departure_at: '2099-01-05T05:30:00+00:00',
+        latest_arrival_at: '2099-01-05T06:10:00+00:00',
+        planned_arrival_at: '2099-01-05T05:52:00+00:00',
+      };
+      const freeTerms = {
+        ...lateTerms,
+        reason: 'window',
+        free: true,
+        counts_as_late: false,
+        reason_required: false,
+      };
+      const ended = {
+        series_id: SERIES,
+        status: 'ended',
+        cancelled_trip_ids: [TRIP],
+        late: false,
+        refunded_bookings: 1,
+      };
+      const open = async () => {
+        await renderWithI18n(<TripRoute />);
+        await fireEvent.press(await screen.findByRole('button', { name: 'Cancel trip' }));
+        return screen.findByRole('radio', { name: 'Every Monday from now on' });
+      };
+      beforeEach(() => {
+        mockSeriesRows = [
+          { series: { id: SERIES, weekdays: [1], status: 'active', edit_seq: 1, ...TEMPLATE } },
+        ];
+      });
+      afterEach(() => {
+        mockSeriesRows = [{ series: null }];
+        mockSeriesHangs = false;
+      });
+
+      it('cancels only this day unless the driver chooses every week', async () => {
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+          cancel_trip: () => ok({ cancelled_trip_ids: [TRIP], late: false, refunded_bookings: 0 }),
+        });
+        await open();
+        expect(screen.getByRole('radio', { name: 'Only Mon 5 Jan' })).toBeChecked();
+        await fireEvent.press(await screen.findByRole('button', { name: /^Cancel trip: / }));
+        await waitFor(() => expect(mockCalls.map((c) => c.name)).toContain('cancel_trip'));
+        expect(mockCalls.map((c) => c.name)).not.toContain('end_trip_series');
+      });
+
+      it('stops the weekly trip with end_trip_series, saying what stops', async () => {
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+          end_trip_series: () => ok(ended),
+        });
+        await fireEvent.press(await open());
+        expect(screen.getByText(/^Your weekly Monday trip stops\./)).toBeOnTheScreen();
+        await fireEvent.press(screen.getByRole('button', { name: /^Cancel trip: Your weekly/ }));
+        await waitFor(() =>
+          expect(mockCalls.find((c) => c.name === 'end_trip_series')?.args).toMatchObject({
+            p_series_id: SERIES,
+            p_cancel_materialised: true,
+            p_ack_late: false,
+          }),
+        );
+        await waitFor(() =>
+          expect(screen.queryByRole('header', { name: 'Cancel your trip?' })).toBeNull(),
+        );
+      });
+
+      it('asks the reason when another of its trips is late, then sends the acknowledgement', async () => {
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+          end_trip_series: () => raised('late_fee_not_acknowledged', 409),
+        });
+        await fireEvent.press(await open());
+        await fireEvent.press(screen.getByRole('button', { name: /^Cancel trip: / }));
+        await fireEvent.press(await screen.findByRole('radio', { name: 'Illness' }));
+        expect(
+          screen.getByText('This counts as a late cancellation on your record.'),
+        ).toBeOnTheScreen();
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+          end_trip_series: () => ok({ ...ended, late: true }),
+        });
+        await fireEvent.press(screen.getByRole('button', { name: /^Cancel trip: / }));
+        await waitFor(() =>
+          expect(mockCalls.filter((c) => c.name === 'end_trip_series')[1]?.args).toMatchObject({
+            p_reason_code: 'illness',
+            p_ack_late: true,
+          }),
+        );
+      });
+
+      it('keeps wrapped scope chips 48 dp apart', async () => {
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+        });
+        await open();
+        expect(screen.getByTestId('trip.cancel.scopes')).toHaveStyle({ rowGap: 16 });
+      });
+
+      it('starts on this day again each time the sheet opens', async () => {
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+        });
+        await fireEvent.press(await open());
+        await fireEvent.press(screen.getByRole('button', { name: 'Keep my trip' }));
+        await fireEvent.press(screen.getByRole('button', { name: 'Cancel trip' }));
+        expect(await screen.findByRole('radio', { name: 'Only Mon 5 Jan' })).toBeChecked();
+        expect(screen.getByRole('radio', { name: 'Every Monday from now on' })).not.toBeChecked();
+      });
+
+      it("never shows the last opening's series while the new read runs", async () => {
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+        });
+        await open();
+        await fireEvent.press(screen.getByRole('button', { name: 'Keep my trip' }));
+        mockSeriesHangs = true;
+        await fireEvent.press(screen.getByRole('button', { name: 'Cancel trip' }));
+        await screen.findByRole('button', { name: /^Cancel trip: / });
+        expect(screen.queryByRole('radio', { name: /from now on/ })).toBeNull();
+      });
+
+      it('offers no scope on a trip whose departure has passed', async () => {
+        mockRespond = byName({
+          get_trip: () => ok(driverPage),
+          get_cancel_terms: () => ok(freeTerms),
+        });
+        await renderWithI18n(<TripRoute />);
+        await fireEvent.press(await screen.findByRole('button', { name: 'Cancel trip' }));
+        await screen.findByRole('button', { name: /^Cancel trip: / });
+        expect(screen.queryByRole('radio', { name: /from now on/ })).toBeNull();
+      });
+
+      it('offers no scope when the trip left while the page stayed open', async () => {
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+        });
+        await renderWithI18n(<TripRoute />);
+        const cancel = await screen.findByRole('button', { name: 'Cancel trip' });
+        jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+        jest.setSystemTime(new Date('2099-01-05T05:30:05+00:00'));
+        await fireEvent.press(cancel);
+        await screen.findByRole('button', { name: /^Cancel trip: / });
+        expect(screen.queryByRole('radio', { name: /from now on/ })).toBeNull();
+        jest.useRealTimers();
+      });
+
+      it('does not stop the series when the trip left while the sheet stayed open', async () => {
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+        });
+        await fireEvent.press(await open());
+        await fireEvent.press(screen.getByRole('radio', { name: 'Every Monday from now on' }));
+        jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+        jest.setSystemTime(new Date('2099-01-05T05:30:05+00:00'));
+        await fireEvent.press(screen.getByRole('button', { name: /^Cancel trip: / }));
+        expect(mockCalls.filter((c) => c.name === 'end_trip_series')).toHaveLength(0);
+        jest.useRealTimers();
+      });
+
+      it('offers no scope once the weekly trip has ended', async () => {
+        mockSeriesRows = [
+          { series: { id: SERIES, weekdays: [1], status: 'ended', edit_seq: 1, ...TEMPLATE } },
+        ];
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+        });
+        await renderWithI18n(<TripRoute />);
+        await fireEvent.press(await screen.findByRole('button', { name: 'Cancel trip' }));
+        await screen.findByRole('button', { name: /^Cancel trip: / });
+        expect(screen.queryByRole('radio', { name: /from now on/ })).toBeNull();
+      });
+    });
   });
 
   describe("the driver's Remove passenger (B36)", () => {
@@ -1329,5 +1548,34 @@ describe('TripRoute, the way to the trip day (05 M26 Actions, from T-60)', () =>
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+// B38b (05 §4.3 Pickup range): on the booked passenger's page the live pickup time replaces the planned one.
+describe('TripRoute, the live pickup time', () => {
+  it("hands a booked passenger's page the live time of their pickup", async () => {
+    mockRespond = () => Promise.resolve(ok(passengerPage));
+    mockLiveAt = new Date('2026-12-16T05:52:00Z');
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(lastPassenger()?.['livePickupAt']).toEqual(mockLiveAt));
+    expect(mockLiveAsked).toMatchObject({ relation: 'passenger', id: TRIP });
+  });
+
+  it('asks for none on a requester page', async () => {
+    mockRespond = () => Promise.resolve(ok(requesterPage));
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(lastPassenger()?.['page']).not.toBeNull());
+    expect(mockLiveAsked).toBeNull();
+  });
+  // a page kept after a failed re-read may number the stops as they were: a time of it could be another rider's
+  it('asks for none on a page kept after a re-read got no answer', async () => {
+    mockRespond = () => Promise.resolve(ok(passengerPage));
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(mockLiveAsked).toMatchObject({ relation: 'passenger' }));
+    await act(() => mockFocus?.());
+    mockRespond = () => Promise.resolve(noAnswer);
+    await act(() => mockFocus?.());
+    await waitFor(() => expect(lastPassenger()?.['notice']).toBeDefined());
+    expect(mockLiveAsked).toBeNull();
   });
 });

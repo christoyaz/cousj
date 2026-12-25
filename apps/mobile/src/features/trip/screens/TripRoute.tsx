@@ -22,6 +22,7 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton, ErrorState, Skeleton, StatusStrip } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
+import { useLivePickupAt } from '../useLivePickupAt';
 import { useRequesterRefresh } from '../useRequesterRefresh';
 import { useTrip } from '../useTrip';
 import { useTripTopic } from '../useTripTopic';
@@ -70,6 +71,12 @@ export function TripRoute() {
   } = useLocalSearchParams<{ tripId?: string; show?: string; sheet?: string }>();
   // A later read with no answer keeps the page and says so (05 §4.1 S-ERR).
   const { query, refetch, stale } = useTrip(tripId, { keepOnFailure: true });
+  // The driver's live time at my pickup (B38b). Not on a page kept after a failed re-read: it may number the stops
+  // as they were.
+  const livePickupAt = useLivePickupAt(
+    !stale && query.status === 'ready' && query.trip.relation === 'passenger' ? query.trip : null,
+    new Date(),
+  );
   // The page as it was when a write worked: while it is still the one shown, the strip says the change is saved.
   const [writtenOn, setWrittenOn] = useState<object | null>(null);
   // Only the trip's driver and a booked passenger are let into the topic (08 §6.8); the first read says which.
@@ -151,6 +158,7 @@ export function TripRoute() {
           readSinceWrite={readSinceWrite}
           showDriver={show === 'driver'}
           openChanges={sheet === 'changes'}
+          livePickupAt={livePickupAt}
         />
       )}
       <FloatingBack onBack={goBack} />
