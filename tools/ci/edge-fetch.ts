@@ -13,7 +13,7 @@ const ROOT = join(import.meta.dirname, '..', '..');
 const GLOBALS = new Set(['globalThis', 'self', 'window']);
 /** deploy.sh's FUNCTION_PACKAGES (the test holds the two equal). */
 export const STAGED_PACKAGES = ['push', 'net', 'i18n'] as const;
-const ALLOWED = new Set([
+export const ALLOWED = new Set([
   // The project's own API client: it refuses every other origin (project-fetch.test.ts).
   'supabase/functions/_shared/project-fetch.ts',
   // safeFetch itself.
