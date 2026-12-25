@@ -698,6 +698,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.profiles_drop_cars()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.profiles_drop_cars()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.profiles_drop_cars()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_own_car(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_own_car(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_own_car(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.trips_take_series_car()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trips_take_series_car()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trips_take_series_car()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.store_trip_quote(jsonb, text, text[])', false);
