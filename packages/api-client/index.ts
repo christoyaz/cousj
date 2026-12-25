@@ -699,3 +699,4 @@ export {
   type GetUserClient,
   type SearchUsersClient,
 } from './src/admin-users.ts';
+export { getEmergencySettings, getTripShareCard } from './src/emergency.ts';

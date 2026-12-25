@@ -2655,6 +2655,7 @@ private:
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
     - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
+    - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
     # B75, 02 §6.9.1: the aggregate over revealed ratings, run inside submit_rating.
     - private.refresh_rating(uuid)
     # B75 part 2, 03 §6: asks both sides of a completed seat to rate (cron ratings-prompt).
@@ -2934,6 +2935,7 @@ private:
     - private.legal_publish_diff(public.legal_documents)
     - private.publish_demo_legal_texts()
     - private.publish_demo_privacy_v2()
+    - private.publish_demo_privacy_v3()
     - private.publish_legal_document(uuid, text, text, text, text, text) # B45: the publish, also for a migration
   # RLS helpers: authenticated, with no viewer parameter.
   authenticated:

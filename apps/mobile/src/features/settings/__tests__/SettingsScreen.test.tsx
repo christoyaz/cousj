@@ -135,6 +135,16 @@ describe('SettingsScreen (M64)', () => {
     const about = within(screen.getByTestId('settings-about-group'));
     expect(about.getAllByRole('button')).toHaveLength(2);
   });
+
+  it('shows Emergency numbers only while X5 is on', async () => {
+    const off = await renderWithI18n(<SettingsScreen {...props()} />);
+    expect(screen.queryByRole('button', { name: /Emergency numbers/ })).not.toBeOnTheScreen();
+    await off.unmount();
+    const p = props({ emergency: true });
+    await renderWithI18n(<SettingsScreen {...p} />);
+    await fireEvent.press(screen.getByRole('button', { name: /Emergency numbers/ }));
+    expect(p.onOpen).toHaveBeenCalledWith('emergency');
+  });
 });
 
 describe('SettingsScreen, the navigation app choices (07 §9.4)', () => {

@@ -87,3 +87,12 @@ export function getEnv(appEnv: AppEnv): Env {
     appEnv,
   );
 }
+
+/**
+ * The names on About's authors line (M66b), or nothing: the repository is public and holds no real name, so the
+ * build supplies them. Apart from getEnv(), so a build with a bad value elsewhere still shows About.
+ */
+export function getAuthors(): string | undefined {
+  const value: unknown = process.env.EXPO_PUBLIC_AUTHORS; // typed `any` by expo-modules-core
+  return (typeof value === 'string' && value.trim()) || undefined;
+}

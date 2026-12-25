@@ -30,9 +30,13 @@ export function bootHref(state: BootState, from?: string): string | null {
 
 const within = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
-/** auth/callback and (public): no guard (05 §3.1), so no boot state redirects or covers them. */
+/**
+ * auth/callback, auth/goodbye and (public): no guard (05 §3.1), so no boot state redirects or covers them. The
+ * goodbye page opens right after a scheduled deletion, when the member is already signed out (B43).
+ */
 export const isUnguarded = (path: string) =>
   path === '/auth/callback' ||
+  path === '/auth/goodbye' ||
   path.startsWith('/legal/') ||
   path === '/help' ||
   path === '/emergency';

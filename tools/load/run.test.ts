@@ -32,6 +32,9 @@ describe('parseArgs', () => {
       full: false,
       scenario: 'public',
       tokens: null,
+      connections: null,
+      live: null,
+      rate: null,
     });
     expect(
       parseArgs([
@@ -49,6 +52,9 @@ describe('parseArgs', () => {
       full: true,
       scenario: 'public',
       tokens: null,
+      connections: null,
+      live: null,
+      rate: null,
     });
   });
 
@@ -106,6 +112,9 @@ describe('dockerArgs', () => {
       scenario: 'public',
       tokens: null,
       searchDate: null,
+      connections: null,
+      live: null,
+      rate: null,
     },
     '/repo',
   );
@@ -198,6 +207,9 @@ describe('the signed-in scenario (B101 part 2)', () => {
         scenario: 'signed-in',
         tokens: '/tmp/t.json',
         searchDate: '2026-12-25',
+        connections: null,
+        live: null,
+        rate: null,
       },
       '/repo',
     );
@@ -214,6 +226,9 @@ describe('the signed-in scenario (B101 part 2)', () => {
       scenario: 'signed-in' as const,
       tokens: '/tmp/t.json',
       searchDate: '2026-12-25',
+      connections: null,
+      live: null,
+      rate: null,
     };
     const args = dockerArgs(planned, '/repo', '1000:1000');
     expect(args.slice(args.indexOf('--user'), args.indexOf('--user') + 2)).toEqual([
@@ -231,6 +246,9 @@ describe('the signed-in scenario (B101 part 2)', () => {
         scenario: 'public',
         tokens: null,
         searchDate: null,
+        connections: null,
+        live: null,
+        rate: null,
       },
       '/repo',
     );
@@ -376,6 +394,9 @@ describe('the certificate authority file of a network with its own', () => {
     scenario: 'signed-in' as const,
     tokens: '/tmp/t.json',
     searchDate: '2026-12-26',
+    connections: null,
+    live: null,
+    rate: null,
   };
 
   it('is added to the container as a read-only file the TLS library trusts, verification staying on', () => {
@@ -722,5 +743,239 @@ describe('the CA file is checked like the token file, before Docker starts', () 
       );
     }).toThrow(/CA file is not a file/);
     expect(calls).toEqual([]);
+  });
+});
+
+describe('the Realtime scenario (B101 part 2)', () => {
+  const env = { COUSJ_LOAD_APIKEY: 'public-key' };
+  const base = [
+    '--target',
+    'http://127.0.0.1:54321',
+    '--scenario',
+    'realtime',
+    '--tokens',
+    '/tmp/t.json',
+  ];
+
+  it('plans the default size of its profile and takes a --connections number up to the design 2,000', () => {
+    expect(plan(parseArgs(base), env)).toMatchObject({ scenario: 'realtime', connections: 50 });
+    expect(plan(parseArgs([...base, '--profile', 'peak', '--full']), env)).toMatchObject({
+      connections: 500,
+    });
+    expect(plan(parseArgs([...base, '--connections', '2000']), env)).toMatchObject({
+      connections: 2000,
+    });
+    for (const bad of ['0', '2001', 'x', '1.5']) {
+      expect(() => plan(parseArgs([...base, '--connections', bad]), env)).toThrow(/connections/);
+    }
+  });
+
+  it('is for the local stack only and needs the token file; --connections is for it alone', () => {
+    expect(() =>
+      plan(parseArgs(['--target', 'http://127.0.0.1:54321', '--scenario', 'realtime']), env),
+    ).toThrow(/--tokens/);
+    expect(() =>
+      plan(
+        parseArgs([
+          '--target',
+          'https://api.cousj-staging.duckdns.org',
+          '--staging',
+          '--profile',
+          'staging',
+          '--scenario',
+          'realtime',
+          '--tokens',
+          '/tmp/t.json',
+        ]),
+        env,
+        new Date('2026-12-25T12:00:00Z'),
+      ),
+    ).toThrow(/local stack/);
+    expect(() =>
+      plan(parseArgs(['--target', 'http://127.0.0.1:54321', '--connections', '10']), env),
+    ).toThrow(/connections/);
+  });
+
+  it('hands the size to k6 as a plain value and runs the Realtime script', () => {
+    const args = dockerArgs(
+      plan(parseArgs([...base, '--connections', '300']), env),
+      '/repo',
+      '1:1',
+    );
+    expect(args).toContain('CONNECTIONS=300');
+    expect(args).toContain('/tmp/t.json:/tokens/tokens.json:ro');
+    expect(args.slice(-3)).toEqual(['run', '--no-usage-report', '/scripts/realtime.js']);
+  });
+});
+
+describe('the live-location scenario (B101 part 2)', () => {
+  const env = { COUSJ_LOAD_APIKEY: 'public-key' };
+  const base = [
+    '--target',
+    'http://127.0.0.1:54321',
+    '--scenario',
+    'live',
+    '--tokens',
+    '/tmp/t.json',
+    '--live',
+    '/tmp/l.json',
+  ];
+
+  it('needs the sessions file, and plans the design rate of its profile (40 positions a second at the peak)', () => {
+    expect(() => plan(parseArgs(base.slice(0, 6)), env)).toThrow(/--live/);
+    expect(plan(parseArgs(base), env)).toMatchObject({
+      scenario: 'live',
+      live: '/tmp/l.json',
+      rate: 10,
+    });
+    expect(plan(parseArgs([...base, '--profile', 'peak', '--full']), env)).toMatchObject({
+      rate: 40,
+    });
+    expect(plan(parseArgs([...base, '--rate', '250']), env)).toMatchObject({ rate: 250 });
+  });
+
+  it('keeps the rate whole and sane, and the two new flags to this scenario', () => {
+    for (const bad of ['0', '1001', 'x', '2.5']) {
+      expect(() => plan(parseArgs([...base, '--rate', bad]), env)).toThrow(/rate/);
+    }
+    expect(() =>
+      plan(parseArgs(['--target', 'http://127.0.0.1:54321', '--rate', '5']), env),
+    ).toThrow(/rate/);
+    expect(() =>
+      plan(
+        parseArgs([
+          '--target',
+          'http://127.0.0.1:54321',
+          '--scenario',
+          'signed-in',
+          '--tokens',
+          '/tmp/t.json',
+          '--live',
+          '/tmp/l.json',
+        ]),
+        env,
+      ),
+    ).toThrow(/--live/);
+  });
+
+  it('is local only, and keeps both files out of the repository, colon and control characters out too', () => {
+    expect(() =>
+      plan(
+        parseArgs([
+          '--target',
+          'https://api.cousj-staging.duckdns.org',
+          '--staging',
+          '--profile',
+          'staging',
+          '--scenario',
+          'live',
+          '--tokens',
+          '/tmp/t.json',
+          '--live',
+          '/tmp/l.json',
+        ]),
+        env,
+        new Date('2026-12-25T12:00:00Z'),
+      ),
+    ).toThrow(/local stack/);
+    expect(() => plan(parseArgs([...base.slice(0, 7), `${repoRoot}l.json`]), env)).toThrow(
+      /outside the repository/,
+    );
+    for (const bad of ['/tmp/l:rw', '/tmp/l\nx']) {
+      expect(() => plan(parseArgs([...base.slice(0, 7), bad]), env)).toThrow(/sessions file/);
+    }
+  });
+
+  it('mounts both files read-only and hands the rate to k6 as a plain value', () => {
+    const args = dockerArgs(plan(parseArgs([...base, '--rate', '80']), env), '/repo', '1:1');
+    expect(args).toContain('/tmp/t.json:/tokens/tokens.json:ro');
+    expect(args).toContain('/tmp/l.json:/tokens/live.json:ro');
+    expect(args).toContain('POS_RATE=80');
+    expect(args.slice(-3)).toEqual(['run', '--no-usage-report', '/scripts/live.js']);
+  });
+
+  it('checks that the sessions file is a file before Docker is called', () => {
+    const calls: string[][] = [];
+    const deps = {
+      root: '/repo',
+      user: '1:1',
+      isFile: (path: string) => path !== '/tmp/l.json',
+      now: () => new Date('2026-12-25T12:00:00Z'),
+      exec: (_file: string, args: string[]) => {
+        calls.push(args);
+      },
+    };
+    expect(() => {
+      execute(base, env, deps);
+    }).toThrow(/sessions file is not a file/);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('numbers are read as typed, not as converted (review L7)', () => {
+  const env = { COUSJ_LOAD_APIKEY: 'public-key' };
+  const realtime = [
+    '--target',
+    'http://127.0.0.1:54321',
+    '--scenario',
+    'realtime',
+    '--tokens',
+    '/tmp/t.json',
+  ];
+  const live = [...realtime.slice(0, 3), 'live', ...realtime.slice(4), '--live', '/tmp/l.json'];
+
+  it('accepts both ends of the allowed ranges', () => {
+    for (const [argv, flag, low, high, key] of [
+      [realtime, '--connections', '1', '2000', 'connections'],
+      [live, '--rate', '1', '1000', 'rate'],
+    ] as const) {
+      expect(plan(parseArgs([...argv, flag, low]), env)).toMatchObject({ [key]: Number(low) });
+      expect(plan(parseArgs([...argv, flag, high]), env)).toMatchObject({ [key]: Number(high) });
+    }
+  });
+
+  it.each(['--connections', '--live', '--rate'])(
+    'refuses %s as the last word, with no value',
+    (flag) => {
+      expect(() => parseArgs(['--target', 'http://127.0.0.1:54321', flag])).toThrow(
+        new RegExp(`${flag} needs a value`),
+      );
+    },
+  );
+  it.each(['1e3', '0x10', ' 5', '+5', '05x', '1_0'])('refuses --connections %j', (bad) => {
+    expect(() =>
+      plan(
+        parseArgs([
+          '--target',
+          'http://127.0.0.1:54321',
+          '--scenario',
+          'realtime',
+          '--tokens',
+          '/tmp/t.json',
+          '--connections',
+          bad,
+        ]),
+        env,
+      ),
+    ).toThrow(/connections/);
+  });
+  it.each(['1e3', '0x10', ' 5', '+5', '05x'])('refuses --rate %j', (bad) => {
+    expect(() =>
+      plan(
+        parseArgs([
+          '--target',
+          'http://127.0.0.1:54321',
+          '--scenario',
+          'live',
+          '--tokens',
+          '/tmp/t.json',
+          '--live',
+          '/tmp/l.json',
+          '--rate',
+          bad,
+        ]),
+        env,
+      ),
+    ).toThrow(/rate/);
   });
 });
