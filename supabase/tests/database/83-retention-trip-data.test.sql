@@ -4,6 +4,8 @@
 -- requests that came to nothing go after 30 days. Trip events: live sessions and arrival events go 30 days after the
 -- trip unless an open report or contest names it. On the fixtures' T1. Fictitious people only.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(44);

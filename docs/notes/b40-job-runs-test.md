@@ -1,6 +1,6 @@
 # b40-job-runs-test
 
-Sixteen database tests that read `private.job_runs` lock it first, so a pg_cron run cannot add a row while they run.
+Twenty-one database tests that read `private.job_runs` lock it first, so a pg_cron run cannot add a row while they run.
 
 ## AI-USAGE
 
