@@ -45,7 +45,7 @@ After:
 
 - [ ] The log ends with `deployed <commit>` and the smoke test printed `smoke: OK` (chapter 06a lists its checks).
 - [ ] `readlink /opt/cousj/current` names the commit.
-- [ ] `sudo infra/scripts/host-audit.sh` still ends with `host-audit: OK`.
+- [ ] `sudo /opt/cousj/current/infra/scripts/host-audit.sh` still ends with `host-audit: OK`.
 - [ ] Open the console and sign in (not yet run on any host, chapter 07); a member signs in on a phone and sees Home. For a release that changes a screen, walk that screen.
 - [ ] Look at `ops-health` (chapter 10) a few minutes later: the version it reports is the release and no job is stale.
 - [ ] For a tagged release, the steps of "Tagged releases" below.
@@ -87,7 +87,7 @@ At this draft's date the `release.yml` workflow and the runbook `docs/runbooks/r
 ## Verification
 
 - The deployment log ends with `deployed <commit>` and `smoke: OK`.
-- `readlink /opt/cousj/current` names the commit, and `sudo infra/scripts/host-audit.sh` ends with `host-audit: OK`.
+- `readlink /opt/cousj/current` names the commit, and `sudo /opt/cousj/current/infra/scripts/host-audit.sh` ends with `host-audit: OK`.
 - `ops-health` reports the release and no stale job.
 - A pre-deploy dump of this release exists in `/opt/cousj/backups/pre-deploy/`.
 

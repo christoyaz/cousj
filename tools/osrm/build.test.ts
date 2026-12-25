@@ -157,7 +157,7 @@ describe.each([
       '--max-viaroute-size',
       '10',
       '--verbosity',
-      'WARNING',
+      'ERROR',
       '/data/current/lebanon.osrm',
     ]);
     expect(osrm?.volumes).toEqual([volume]);

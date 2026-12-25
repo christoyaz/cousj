@@ -104,7 +104,9 @@ const TABLE: ReadonlyMap<string, Target> = new Map<string, Target>([
   ['booking.cancelled_by_system', trip],
   ['booking.renewed', trip],
   ['booking.renewal_needs_funds', trip],
+  ['booking.renewal_skipped', trip],
   ['series_booking.ended', weekly],
+  ['series_booking.week_skipped', weekly],
   ['reminder.t60', day],
   ['reminder.t15', day],
   [
