@@ -16,7 +16,7 @@ Only signed-in members of the USJ community. Members looking for a ride see a dr
 Yes, from the trip's page. Cancelling your seat less than 2 hours before departure counts as a late cancellation, unless the driver changed the trip. Cancelling your trip as a driver less than 12 hours before departure counts as a late cancellation. The driver, or the trip's riders, are told.
 
 **What if my driver doesn't come?**
-From 15 minutes after your pickup time, tell CoUSJ from the trip's page that the driver didn't come. It is recorded on the driver's reliability, and the driver can contest it within 24 hours.
+From 15 minutes after your pickup time, tell CoUSJ from the trip's page that the driver didn't come. It is recorded on the driver's reliability, and the driver can contest it within 24 h.
 
 **Why was my request declined?**
 A driver can decline any request and doesn't give a reason. Ask for a seat on another trip: several requests can be open at once.
@@ -24,7 +24,7 @@ A driver can decline any request and doesn't give a reason. Ask for a seat on an
 **How do I stop offering rides?**
 From the Trips tab, open each upcoming trip and cancel it on its page. For a repeating trip, choose to cancel every week from now on. Your riders, and anyone who asked for a seat, are told. You can offer rides again whenever you like.
 
-> **Not built yet:** cancelling every week from now on. **Cancel trip** cancels one date, and there is no way in the app to stop a repeating trip (chapter 03).
+> **Cancel trip** on a repeating trip asks whether to cancel only that date or every week from now on (chapter 03). **Not built yet:** pausing a repeating trip.
 
 ## Part B. More questions this guide answers
 

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
 import {
   CLEAR_BROWSER,
@@ -129,12 +130,14 @@ describe('what a flow is given', () => {
     expect(flowEnv('publish/one-day-to-campus.yaml', now)).toEqual({});
   });
 
-  it.each(['requests/declined.yaml', 'requests/withdrawn.yaml', 'requests/expired.yaml'])(
-    '%s signs in a second persona, so the browser is cleared between them',
-    (flow) => {
-      expect(flowEnv(flow, now)).toEqual({ CLEAR_CHROME: 'yes' });
-    },
-  );
+  it.each([
+    'requests/declined.yaml',
+    'requests/withdrawn.yaml',
+    'requests/expired.yaml',
+    'requests/auto-withdraw.yaml',
+  ])('%s signs in a second persona, so the browser is cleared between them', (flow) => {
+    expect(flowEnv(flow, now)).toEqual({ CLEAR_CHROME: 'yes' });
+  });
 
   it('gives the campus flow both trip days and lets it clear the browser', () => {
     const env = flowEnv('find/campus-separation.yaml', new Date('2026-12-24T08:00:00Z'));
@@ -152,6 +155,7 @@ describe('what a flow is given', () => {
 
   it('gives the flow that signs in and searches three times longer than the others', () => {
     expect(flowTimeoutMs('find/campus-separation.yaml')).toBe(900_000);
+    expect(flowTimeoutMs('requests/auto-withdraw.yaml')).toBe(900_000);
     expect(flowTimeoutMs('find/search-request.yaml')).toBe(600_000);
   });
 
@@ -162,6 +166,19 @@ describe('what a flow is given', () => {
     );
     expect(flowSql('requests/withdrawn.yaml')).toBeUndefined();
     expect(flowSql('requests/accept-with-warning.yaml')).toBeUndefined();
+  });
+
+  // The weekly flow searches a day of Karim's seeded weekly trip (demo-series.json S1, Tuesday to Friday) after
+  // T1 and T2, whose one-off trips take those days' places in the series, and that is no seeded holiday. Over the
+  // closure that day is past the seven-day horizon (27 Dec below), so the flow is not in the core suite.
+  it.each([
+    ['2026-08-30T09:00:00Z', 'Thu,? 3 Sept'],
+    ['2026-12-10T09:00:00Z', 'Tue,? 15 Dec'],
+    ['2026-12-27T09:00:00Z', 'Tue,? 5 Jan'],
+    ['2027-01-13T09:00:00Z', 'Tue,? 19 Jan'],
+    ['2027-01-17T09:00:00Z', 'Thu,? 21 Jan'],
+  ])('searches a day of the weekly trip at %s', (at, day) => {
+    expect(flowEnv('find/weekly-request.yaml', new Date(at))).toEqual(searcher(day));
   });
 
   it('lets the two-persona contest flow clear the browser between them', () => {
@@ -395,7 +412,7 @@ describe('the map of a run with no tile server', () => {
   it('points the local database, and only it, at the test map on this machine', () => {
     expect(MAP_SETTING_ARGS.slice(0, -1)).toEqual([
       'exec',
-      'supabase_db_cousj',
+      DB_CONTAINER,
       'psql',
       '-U',
       'postgres',

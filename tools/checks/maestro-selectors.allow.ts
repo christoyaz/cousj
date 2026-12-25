@@ -33,10 +33,17 @@ export const ALLOW: Allow[] = [
     'Léa',
     'Charbel Moussa',
     'Rami Kassab',
+    'Rana Nassar',
     'Rita',
+    'Christelle Saliba',
     'Omar',
   ),
-  ...because('a place of the seed, as the pin page names it', 'Kaslik', 'Zouk Mosbeh'),
+  ...because(
+    'a place of the seed, as the pin page names it',
+    'Kaslik',
+    'Zouk Mosbeh',
+    'Jal el Dib',
+  ),
   ...because(
     'a campus of the campuses table',
     'CST',

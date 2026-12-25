@@ -130,6 +130,11 @@ describe('M28 with matches', () => {
     expect(screen.getByRole('button', { name: /^Elie Khoury\./ })).toBeOnTheScreen();
   });
 
+  it('writes "by" on a chip only for a time to arrive by (S0-104)', async () => {
+    await renderWithI18n(<FindPassengersScreen {...props(ready([MAYA, ELIE]))} />);
+    expect(lastAreas().map((a) => a.label)).toEqual(['by 07:55', '17:30']);
+  });
+
   it('shows Invited on a row whose invite is pending', async () => {
     await renderWithI18n(<FindPassengersScreen {...props(ready([MAYA, ELIE]))} />);
     expect(screen.getByText('Invited')).toBeOnTheScreen();
@@ -356,7 +361,7 @@ describe('M28 without matches', () => {
       />,
     );
     expect(
-      screen.getByText('Too many actions in a short time. Try again in a minute.'),
+      screen.getByText('Too many actions in a short time. Try again later.'),
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
@@ -378,4 +383,12 @@ describe('M28 on iOS, an invite is refused', () => {
     );
     expect(said).toEqual([["This request isn't open any more.", { queue: false }]]);
   });
+});
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await renderWithI18n(<FindPassengersScreen {...props(ready([MAYA, ELIE, NOUR]))} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Passengers, (half|full) height$/));
 });

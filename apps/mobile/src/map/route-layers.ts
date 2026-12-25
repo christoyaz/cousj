@@ -66,6 +66,8 @@ export interface TripCampus {
   at: LatLng;
   /** `campuses.code`. */
   code: string;
+  /** `campuses.short_name`, written by the pin when given. */
+  shortName?: string;
 }
 
 interface Collection<G, P> {
@@ -118,10 +120,14 @@ export function routePartsFeatures(
   };
 }
 
-export function campusFeatures(campus: TripCampus): Collection<PointGeometry, { code: string }> {
+export function campusFeatures(
+  campus: TripCampus,
+): Collection<PointGeometry, { code: string; name?: string }> {
+  const { code, shortName: name } = campus;
+  const properties = name === undefined ? { code } : { code, name };
   return {
     type: 'FeatureCollection',
-    features: [{ type: 'Feature', properties: { code: campus.code }, geometry: point(campus.at) }],
+    features: [{ type: 'Feature', properties, geometry: point(campus.at) }],
   };
 }
 
@@ -168,6 +174,7 @@ export type RouteLayerStyle =
         'icon-image': string | Expression;
         'icon-anchor': 'center' | 'bottom';
         'icon-offset'?: readonly [x: number, y: number];
+        'icon-size'?: number;
         'icon-allow-overlap': true;
         'icon-ignore-placement': boolean;
       };
@@ -192,6 +199,7 @@ function symbol(
   anchor: 'center' | 'bottom',
   ignorePlacement: boolean,
   kind?: MarkerKind,
+  size?: number,
 ): RouteLayerStyle {
   return {
     type: 'symbol',
@@ -199,6 +207,7 @@ function symbol(
     layout: {
       'icon-image': icon,
       'icon-anchor': anchor,
+      ...(size === undefined ? {} : { 'icon-size': size }),
       // the teardrops' tip is above the image's bottom edge (PIN_TIP_OFFSET); a circle is centred
       ...(anchor === 'bottom' && icon !== MARKER_IMAGE.campusBlock
         ? { 'icon-offset': [0, PIN_TIP_OFFSET] as const }
@@ -212,6 +221,7 @@ function symbol(
 export function routeLayerStyles(
   colors: MapColors,
   sizes: RouteSizes,
+  textScale = 1,
 ): Record<RouteLayerId, RouteLayerStyle> {
   return {
     'cousj-route-casing': {
@@ -229,7 +239,8 @@ export function routeLayerStyles(
     },
     'cousj-campus-pins': symbol(MARKER_IMAGE.campus, 'bottom', true),
     'cousj-campus-block': symbol(MARKER_IMAGE.campusBlock, 'bottom', false),
-    'cousj-stops': symbol(['get', 'icon'], 'center', false, 'stop'),
+    // A numbered stop follows the text size, as far as anything inside the map does (07 §3.3: 1.5).
+    'cousj-stops': symbol(['get', 'icon'], 'center', false, 'stop', Math.min(textScale, 1.5)),
     'cousj-departure-pin': symbol(['get', 'icon'], 'center', false, 'departure'),
     'cousj-my-pickup-pin': symbol(['get', 'icon'], 'bottom', false, 'mine'),
   };

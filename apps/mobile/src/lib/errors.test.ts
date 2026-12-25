@@ -48,6 +48,24 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
   });
 
   // 03 §4.8 as built (B35 part 2c): send_message refuses a line of moderation.denylist with invalid_input,
+  it('says which refusals are the weekly switch, and what to do (B37)', () => {
+    const held = { code: 'booking_conflict' as const, params: { field: 'scope' } };
+    const gone = {
+      code: 'invalid_input' as const,
+      params: { field: 'scope', rule: 'not_available' },
+    };
+    expect(errorText(held, 'M27').key).toBe('errors.booking_conflict.weekly_seat');
+    expect(errorText(gone, 'M27').key).toBe('errors.invalid_input.weekly_unavailable');
+    const ended = { code: 'invalid_state' as const, params: { field: 'series' } };
+    expect(errorText(ended, 'M29').key).toBe('errors.invalid_state.weekly_gone');
+    expect(errorText({ code: 'booking_conflict', params: {} }, 'M27').key).toBe(
+      'errors.booking_conflict',
+    );
+    expect(errorText({ code: 'invalid_input', params: { field: 'scope' } }, 'M27').key).toBe(
+      'errors.invalid_input',
+    );
+  });
+
   // rule community_rules, "visibly": M42 says why (B35 part 3c). Another rule of invalid_input keeps the code's.
   it('maps invalid_input with the rule community_rules to its own sentence', () => {
     const refused = { field: 'body', rule: 'community_rules' };
@@ -123,6 +141,9 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
       errorText({ code: 'promise_impossible', params: { minutes: 1, earliest: '07:52' } }, REF).key,
       errorText({ code: 'edge_blocked', params: { supportId: '1234567890' } }, REF).key,
       errorText({ code: 'unknown', params: {} }, REF).key,
+      errorText({ code: 'booking_conflict', params: { field: 'scope' } }, REF).key,
+      errorText({ code: 'invalid_input', params: { field: 'scope', rule: 'not_available' } }, REF)
+        .key,
       errorText({ code: 'invalid_input', params: { rule: 'community_rules' } }, REF).key,
       errorText({ code: 'invalid_state', params: { field: 'series' } }, REF).key,
       errorText({ code: 'invalid_state', params: { reason: 'read_only' } }, REF).key,
@@ -298,7 +319,7 @@ describe('the sentences of the design (05 §4.4, S0-73, S0-76; docs/design/copy/
     ],
     ['errors.unknown', 'Something went wrong. Try again, or contact help with code {{ref}}.'],
     ['errors.driver_attestation_required', 'Confirm your licence and insurance to drive.'],
-    ['errors.rate_limited', 'Too many actions in a short time. Try again in a minute.'],
+    ['errors.rate_limited', 'Too many actions in a short time. Try again later.'],
     ['errors.not_found', "This trip isn't available."],
     ['errors.horizon_exceeded', 'Trips can be published up to 7 days ahead.'],
     ['errors.pin_out_of_area', 'This point is outside the area CoUSJ serves for now.'],
