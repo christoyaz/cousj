@@ -1130,7 +1130,7 @@ create policy bookings_select on public.bookings for select to authenticated usi
 | `read_only_at` | timestamptz | no | — | `window_end_at + chat.read_only_after_trip` (168 h: a week since S0-126, as built in B35), or cancellation + `chat.read_only_after_cancel` (2 h); a block sets it to now |
 | `purge_after` | timestamptz | no | — | trip end + `chat.purge_after_trip` (30 days); fixed at completion (section 03 TR-8) |
 | `closed_reason` | text | yes | null | `in ('booking_cancelled','blocked','moderation')` |
-| `legal_hold` | boolean | no | false | true while a report on it is `open`, `in_review` or `escalated`, or a contest on its booking is open (maintained by the report, contest and moderation functions; *amended Thu 17 Dec 2026, B42 follow-up*: a contest sets it in `private.open_dispute` and releases it only when no report names the thread) |
+| `legal_hold` | boolean | no | false | true while a report on it is `open`, `in_review` or `escalated`, or a contest on its booking is open (maintained by the report, contest and moderation functions; *amended Thu 17 Dec 2026, B42 follow-up*: a contest sets it in `private.open_dispute` and releases it only when no report names the thread). *Amended Fri 25 Dec 2026 (B40):* closing a report leaves the flag set; the retention job ignores it once no contest is open, every report on the thread is closed and `chat.purge_after_trip` days have passed since the last close |
 | `last_message_at` | timestamptz | yes | null | |
 | `driver_read_at`, `passenger_read_at` | timestamptz | yes | null | unread badges |
 | `created_at` | timestamptz | no | now() | |

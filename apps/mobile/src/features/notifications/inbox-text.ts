@@ -24,7 +24,8 @@ export interface InboxText {
   title: string;
   description?: string;
   descriptionSpoken?: string;
-  /** What staff wrote to everyone on the trip, or the app's own advice (a skipped week); the row shows it whole. */
+  /** What staff wrote (to a trip's members, a sanctioned member or a contest's parties), or the app's own advice (a
+   * skipped week); the row shows it whole. */
   message?: string;
 }
 
