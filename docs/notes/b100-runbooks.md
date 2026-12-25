@@ -24,6 +24,9 @@ The operational runbooks of B100.
 
 ```yaml
 steps:
+  B44:
+    status: in-progress
+    notes: 'Campuses, gates and the calendar (page C08 and the holiday calls) are built. Missing: places other than campus gates.'
   B100:
     status: in-progress
     notes: 'Edge rate limit module, preflight, the runbooks and the maintenance calendar exist; most runbooks have never been run. Missing: release.md, production-mode smoke, scans, staging walk-throughs.'

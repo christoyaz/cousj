@@ -16,9 +16,10 @@ Start a written timeline now: what you saw and did, when (Beirut and UTC), and w
 
 1. **Triage.** What happened, since when, which data (`docs/data-inventory.yaml`), which environment.
 2. **Contain.** Choose levers from the table in [DG 13, "Contain"](../dg/13-incident-response.md#2-contain). To take the service down and keep the database, as root with `compose` standing for the command in [this index](README.md#commands-on-the-host): `compose stop api-gw caddy`. The database's own jobs keep running and deleting. A lever that deploys (a rotation, a rollback) comes after step 3, because a deployment can replace containers and their logs.
-3. **Preserve**, before any restart or prune, as root. Take the dump before the next 00:15 UTC (the nightly retention job deletes), and do not close a report that concerns the incident. If routing is installed, also `docker logs cousj-osrm-1 > osrm.log 2>&1`.
+3. **Preserve**, before any restart or prune, as root. Take the dump before the next 00:15 UTC (the nightly retention job deletes), and do not close a report that concerns the incident.
    - `install -d -m 700 /root/incident && cd /root/incident`
    - `for s in $(compose config --services); do compose logs --no-log-prefix "$s" > "$s.log" 2>&1; done`
+   - if routing is installed: `docker logs cousj-osrm-1 > osrm.log 2>&1`
    - `journalctl --since "<first sign>" > journal.log`
    - `(umask 077; compose exec -T db pg_dump -U supabase_admin -d postgres -Fc --create > database.dump)`
    - `compose exec -T db psql -U supabase_admin -d postgres -c 'select * from private.verify_audit_chain()'` (no row means the chain is intact).
