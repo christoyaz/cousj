@@ -77,10 +77,11 @@ describe('density: two weeks of past commutes', () => {
     expect([count('lapsed'), count('cancelled')]).toEqual([1, 1]);
   });
 
-  it('gives each new past trip with a passenger one completed seat, with its chat', () => {
+  it('gives each new past trip exactly one passenger, with a completed seat and its chat', () => {
     const old = past.filter((t) => Date.parse(t.departureAt) < WED.getTime() - 7 * DAY);
     expect(old.length).toBeGreaterThanOrEqual(5);
-    for (const t of old.filter((x) => x.passengers.length > 0)) {
+    for (const t of old) {
+      expect(t.passengers, t.key).toHaveLength(1);
       const seats = rides.bookings.filter((b) => b.trip === t.key);
       expect(seats.map((b) => b.passenger).sort(), t.key).toEqual([...t.passengers].sort());
       for (const b of seats) {

@@ -124,7 +124,7 @@
     { "trip": "D09", "passenger": "aya.karam", "pickup": "Jal el Dib" },
     { "trip": "D10", "passenger": "mira.haddad", "pickup": "Zalka" },
     { "trip": "D11", "passenger": "marc.saliba", "pickup": "Furn el Chebbak" },
-    { "trip": "D12", "passenger": "nour.salameh", "pickup": "Kaslik exit" }
+    { "trip": "D12", "passenger": "sarah.daher", "pickup": "Kaslik exit" }
   ],
   "requests": [
     {

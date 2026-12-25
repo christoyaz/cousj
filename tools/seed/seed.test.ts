@@ -227,10 +227,10 @@ describe('the trips (02 §14.4, demo script §8)', () => {
 
   it('has the 10 past trips of the last 7 days: 8 completed, 1 lapsed, 1 cancelled', () => {
     // The week before them (B104, two weeks of commutes) has its own test in seed-density.test.ts.
+    // Picked by key, not by date, so that the 7-day loop below can fail.
+    const twoWeeks = ['D08', 'D09', 'D10', 'D11', 'D12'];
     const past = plan.trips.filter(
-      (t) =>
-        Date.parse(t.departureAt) < WED.getTime() &&
-        t.occurrenceDate >= addDays(beirutDate(WED), -7),
+      (t) => Date.parse(t.departureAt) < WED.getTime() && !twoWeeks.includes(t.key),
     );
     expect(past).toHaveLength(10);
     const count = (s: string) => past.filter((t) => t.status === s).length;
