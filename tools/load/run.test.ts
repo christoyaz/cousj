@@ -914,6 +914,34 @@ describe('the live-location scenario (B101 part 2)', () => {
 
 describe('numbers are read as typed, not as converted (review L7)', () => {
   const env = { COUSJ_LOAD_APIKEY: 'public-key' };
+  const realtime = [
+    '--target',
+    'http://127.0.0.1:54321',
+    '--scenario',
+    'realtime',
+    '--tokens',
+    '/tmp/t.json',
+  ];
+  const live = [...realtime.slice(0, 3), 'live', ...realtime.slice(4), '--live', '/tmp/l.json'];
+
+  it('accepts both ends of the allowed ranges', () => {
+    for (const [argv, flag, low, high, key] of [
+      [realtime, '--connections', '1', '2000', 'connections'],
+      [live, '--rate', '1', '1000', 'rate'],
+    ] as const) {
+      expect(plan(parseArgs([...argv, flag, low]), env)).toMatchObject({ [key]: Number(low) });
+      expect(plan(parseArgs([...argv, flag, high]), env)).toMatchObject({ [key]: Number(high) });
+    }
+  });
+
+  it.each(['--connections', '--live', '--rate'])(
+    'refuses %s as the last word, with no value',
+    (flag) => {
+      expect(() => parseArgs(['--target', 'http://127.0.0.1:54321', flag])).toThrow(
+        new RegExp(`${flag} needs a value`),
+      );
+    },
+  );
   it.each(['1e3', '0x10', ' 5', '+5', '05x', '1_0'])('refuses --connections %j', (bad) => {
     expect(() =>
       plan(
