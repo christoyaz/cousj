@@ -4,7 +4,7 @@
 // again, and that the answer and the log line hold counts only.
 import assert from 'node:assert/strict';
 import { signInternal } from '../_shared/internal-auth.ts';
-import type { Osrm } from '../_shared/osrm.ts';
+import { OsrmError, type Osrm } from '../_shared/osrm.ts';
 import { tripQuoteHandler, type TripQuoteConfig } from './handler.ts';
 import { context, downOsrm, legOsrm, ME, STOP } from './edit-fixtures.ts';
 
@@ -447,6 +447,36 @@ Deno.test(
       2,
       'T1 finds it down; T2 is not asked; the stale T3 still needs its estimate',
     );
+  },
+);
+
+Deno.test(
+  'a trip with no road route (OSRM up, no_route) does not make the wake think OSRM is down',
+  async () => {
+    let routes = 0;
+    const picky: Osrm = {
+      nearest: legOsrm.nearest,
+      route: (points) => {
+        routes += 1;
+        // The first trip has no road; OSRM answers the others.
+        return routes === 1 ? Promise.reject(new OsrmError('no_route')) : legOsrm.route(points);
+      },
+    };
+    for (const route_status of ['estimated', 'ready']) {
+      routes = 0;
+      const api = fakeApi({
+        candidates: ok([T1, T2, T3]),
+        ctx: (body) => ok(ctxOf(String(body.p_trip_id), { route_status })),
+      });
+      const r = await sweep(api, picky);
+      // 'ready' is the dataset refresh: the real answers replace the route, the one with no road waits.
+      assert.deepEqual(
+        r.json,
+        { candidates: 3, applied: 2, dropped: 0, skipped: 1, failed: 0 },
+        `${route_status}: the two trips with a road are applied`,
+      );
+      assert.equal(routes, 3, `${route_status}: OSRM is asked for every trip`);
+    }
   },
 );
 
