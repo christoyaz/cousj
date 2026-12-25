@@ -92,7 +92,8 @@ start it late. Set it up once:
 
 1. On the PC: `ssh-keygen -t ed25519 -f cousj-reset -C cousj-reset`, with an empty passphrase. It makes `cousj-reset`
    (private) and `cousj-reset.pub` (public).
-2. On the host: run `allow-key` with the line of `cousj-reset.pub`, as above.
+2. On the host, once a deploy has installed the current `demo-reset.sh`: run `allow-key` with the line of
+   `cousj-reset.pub`, as above.
 3. In GitHub, Settings, Environments: the environment `staging-e2e` (the log search uses it too: make it if it is
    not there), deployment branches "selected branches", `main`
    only, no required reviewer. Its three secrets: `STAGING_RESET_SSH_KEY` (the whole private file `cousj-reset`),
@@ -108,7 +109,7 @@ reset signs everyone out, drops what testers typed and removes the console's aut
 set theirs up again. The uptime probe can report staging down if it looks during the reset.
 
 The run's log is public: it shows only the script's own lines. When it fails, do what its last lines say; where they
-name the wipe or the load, `sudo /opt/cousj/bin/demo-reset.sh check` on the host shows why and changes no data. A run whose connection
+name the wipe or the load, `sudo /opt/cousj/bin/demo-reset.sh check` on the host shows why and changes no data. Other details stay off the public log too: run the reset on the host to read them. A run whose connection
 dropped (status 255) may have left the two staff accounts closed: run the workflow again.
 
 ## Steps

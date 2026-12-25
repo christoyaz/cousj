@@ -60,7 +60,7 @@ jobs:
               elif ! grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z ' "$dir/reply"; then
                 echo "the host did not run the reset script (status $status): run allow-key on the host again (docs/runbooks/demo-reset.md)"
               else
-                echo "the reset failed (status $status): do what the line above says; for the wipe or the load, sudo /opt/cousj/bin/demo-reset.sh check on the host shows why and changes no data"
+                echo "the reset failed (status $status): do what the line above says (details stay on the host: run it there to read them); for the wipe or the load, sudo /opt/cousj/bin/demo-reset.sh check on the host shows why and changes no data"
               fi
               exit "$status"
             fi

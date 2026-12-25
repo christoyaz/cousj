@@ -1004,6 +1004,7 @@ All workflows live in `.github/workflows/`. Each starts with `permissions: { con
 | `staging-power.yml` (only if Azure: option b; not created while staging is on Oracle, hosting order of 28 Sep 2026) | `schedule: '0 5 * * *'` (start) and `'0 21 * * *'` (deallocate): 07:00–23:00 Beirut in winter time, 08:00–00:00 until 25 Oct; the deallocate schedule is removed at G-FREEZE (01 §5.4.1) + `workflow_dispatch` | `start`, `deallocate` (Azure sign-in through GitHub OIDC, no stored Azure secret) | `ubuntu-latest` | option (b)'s credit plan (01 §5.4.1) |
 | `land.yml` *(added Tue 15 Dec 2026, the cloud merge path; decisions-log)* | `issue_comment` created; the job runs only for an `OWNER` comment on a pull request that starts with `/land ` | `land` (`tools/ci/land.ts` checks the exact command `/land <head SHA>` and every merge guard on that SHA through the REST API, then `gh pr merge --squash --match-head-commit`; a refusal is a PR comment) | `ubuntu-latest` | merges from the cloud sessions, which cannot reach GraphQL; no step runs the pull request's code. *Amended Wed 16 Dec 2026 (B02a):* the student's account only (OWNER or MEMBER, by login and id); the merge step alone uses a token of the student's GitHub App `cousj-lander`, minted after the guards pass (an enqueue with `GITHUB_TOKEN` starts no `merge_group` run, #281); reads and refusal comments keep `GITHUB_TOKEN` |
 | `eas-android-build.yml` (*added Thu 24 Dec 2026*) | `workflow_dispatch` with a profile; `main` only; environment `eas-build` with the student as required reviewer | `build`: starts one Android build in Expo | `ubuntu-latest` | a free EAS build |
+| `demo-reset.yml` (*added Fri 25 Dec 2026, B23*) | `schedule: '17 22 * * *'` + `workflow_dispatch`; `main` only, while `STAGING_DEMO_RESET` is `on`; environment `staging-e2e` | `reset` (SSH with the reset-only key) | `ubuntu-latest` | reloads staging's demo data |
 | `release.yml` | `push` of tags `v*` (the student's) | `build` (environment `release`, required reviewer), `publish-draft` (`contents: write`) | `ubuntu-latest` | release assets (§7) |
 | `labeler.yml` | `pull_request` | `label` (`pull-requests: write`) | `ubuntu-latest` | the `security-critical` label by path |
 
@@ -1207,7 +1208,7 @@ The host and service secrets are 01 §6.3's inventory. CI holds only these:
 | Name | Where | Used by |
 |---|---|---|
 | `STAGING_SSH_KEY`, `STAGING_HOST`, `STAGING_KNOWN_HOSTS` | environment `staging` | `deploy-staging` (key restricted to `deploy.sh`) |
-| `STAGING_RESET_SSH_KEY` (+ the same host variables) | environment `staging-e2e` | nightly reset (key restricted to `demo-reset.sh`; not built) |
+| `STAGING_RESET_SSH_KEY` (+ the same host variables) | environment `staging-e2e` | nightly reset (key restricted to `demo-reset.sh reset`), `demo-reset.yml` |
 | `STAGING_LOG_SCAN_SSH_KEY` (+ the same host variables) *(as built, B17)* | environment `staging-e2e` | `log-grep` (key restricted to `log-scan.sh`) |
 | `OPS_HEALTH_TOKEN` | environment `staging-e2e` | the nightly `changed` job (01 §6.2) |
 | `OPS_HEALTH_TOKEN` (same value) | environment `staging-probe` | `uptime-probe` (01 §14.4; amended Thu 17 Dec 2026, B17) |
