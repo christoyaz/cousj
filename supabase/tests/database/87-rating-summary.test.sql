@@ -69,9 +69,10 @@ select is(pg_temp.summary('U-DRV') -> 'reliability',
 select pg_temp.mark('U-ACC', 'passenger', 'no_show', 0, 'confirmed', '1 day', 'a3300000-0000-4000-8000-000000000001');
 select pg_temp.mark('U-ACC', 'passenger', 'no_show', 0, 'confirmed', '1 day', 'a3300000-0000-4000-8000-000000000002');
 select pg_temp.mark('U-ACC', 'passenger', 'late_cancel', 0, 'confirmed', '1 day', 'a3300000-0000-4000-8000-000000000001');
+select pg_temp.mark('U-ACC', 'passenger', 'late_cancel', 0, 'confirmed', '1 day', 'a3300000-0000-4000-8000-000000000002');
 select pg_temp.mark('U-ACC', 'passenger', 'late_arrival', 0, 'confirmed', '1 day', 'a3300000-0000-4000-8000-000000000001');
 select is(pg_temp.summary('U-ACC') -> 'reliability',
-  '{"late_cancellations": 1, "no_shows": 2, "late_arrivals": 1}'::jsonb, 'a passenger''s marks count one each');
+  '{"late_cancellations": 2, "no_shows": 2, "late_arrivals": 1}'::jsonb, 'a passenger''s marks count one each');
 select is(pg_temp.summary('U-ACC') ->> 'count', '0', 'another member''s ratings are not mine');
 select is(pg_temp.summary('U-ACC') -> 'tags', '{}'::jsonb, 'nor are their tags');
 
