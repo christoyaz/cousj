@@ -27,6 +27,7 @@ import { EvidenceMessages } from './EvidenceMessages';
 import { ReportConversationPanel } from './ReportConversation';
 import { ReportSafetyCancel } from './ReportSafetyCancel';
 import { ReportSanction } from './ReportSanction';
+import { Reporter } from './Reporter';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LINK =
@@ -154,7 +155,7 @@ function Detail({ d, now }: { d: ReportDetail; now: Date }) {
                   <UserChip member={d.target} />
                 </Row>
                 <Row label={t('console.reports.col.reporter')}>
-                  <UserChip member={d.reporter} />
+                  <Reporter report={d} />
                 </Row>
                 <Row label={t('console.reports.col.assignee')}>
                   {d.assignedTo === null ? (
