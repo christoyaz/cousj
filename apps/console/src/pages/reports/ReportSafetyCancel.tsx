@@ -43,9 +43,10 @@ export function ReportSafetyCancel({ d }: { d: ReportDetail }) {
           AbortSignal.timeout(CALL_LIMIT_MS),
         ),
       ),
-    onSuccess: async () => {
+    onSuccess: () => {
       setOpen(false);
-      await refresh();
+      // Not awaited: the result shows at once, however slow the report's re-read is.
+      void refresh();
     },
     onSettled: () => {
       inFlight.current = false;
@@ -100,8 +101,6 @@ export function ReportSafetyCancel({ d }: { d: ReportDetail }) {
           </fieldset>
           <Button
             variant="outline"
-            // A press while the report is read again would drop the result before it is shown.
-            disabled={cancel.isPending}
             onClick={() => {
               cancel.reset();
               setOpen(true);

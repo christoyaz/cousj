@@ -6,13 +6,13 @@ Loose ends of the safety cancel and the reason category (B40).
 
 ### Fixed
 
-- B40: "Cancel trip for safety" cannot be pressed again while the report is read again, so its result stays.
+- B40: the result of "Cancel trip for safety" shows at once, without waiting for the report to be read again.
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                           |
-| --------------- | ---- | --------------------------------------------------------------------------------------- |
-| Fri 25 Dec 2026 | B40  | Claude disabled the safety cancel button while it runs, tests first, and updated notes. |
+| Date            | Step | What was done                                                                          |
+| --------------- | ---- | -------------------------------------------------------------------------------------- |
+| Fri 25 Dec 2026 | B40  | Claude made the safety cancel show its result at once, tests first, and updated notes. |
 
 ## steps-status
 

@@ -116,12 +116,12 @@ describe('cancel a trip for safety', () => {
     expect(cancels(calls)[0]?.args).not.toHaveProperty('p_user_message');
   });
 
-  it('cannot be pressed again while the report is read again, which would lose the result', async () => {
+  it('says what was cancelled while the report is still being read again', async () => {
     setup({ slowReread: true });
     fireEvent.click(await screen.findByRole('button', { name: BUTTON }));
     await confirm();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByRole('button', { name: BUTTON })).toHaveProperty('disabled', true);
+    await screen.findByText(/^Trips cancelled: /);
+    expect(screen.queryByRole('button', { name: BUTTON })).toBeNull();
   });
 
   it('can cancel the whole series, with a message to the members', async () => {
