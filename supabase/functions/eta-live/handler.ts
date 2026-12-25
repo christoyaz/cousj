@@ -1,5 +1,5 @@
 // eta-live's HTTP shell (B38b; 04 §5.6 steps 1, 2 and 4): POST with the driver's token, `{session_id, pos,
-// remaining_seqs}`, answered with `{legs_s, seqs}`. Order: the body's shape; the member's own read of the session
+// remaining_seqs}`, answered with `{legs_s, seqs, kinds, tod_factor, dwell_s}`. Order: the body's shape; the member's own read of the session
 // (PostgREST checks the token; RLS shows the driver and the booked passengers); the session's driver and its state;
 // the throttle; the member's own get_navigation_stops (the trip's driver only; the stops still pending, with their
 // coordinates); OSRM `route` with no geometry from the position through the stops. Nothing is stored, no service key
@@ -12,6 +12,7 @@ import {
   parseRequest,
   planRoute,
   readNavStops,
+  readNavTiming,
   readSession,
   sessionGate,
   tokenSubject,
@@ -162,21 +163,21 @@ export function etaLiveHandler(options: EtaLiveOptions): (request: Request) => P
       throttle(input.sessionId, now());
 
       // 2. The stops still to reach, as the trip's driver, then the legs from the position through them.
-      const nav = readNavStops(
-        await member('rpc/get_navigation_stops', auth, {
-          method: 'POST',
-          body: JSON.stringify({ p_trip_id: session.tripId }),
-        }),
-      );
-      const plan = planRoute(nav, input.remainingSeqs);
-      if (plan.points.length === 0) return done(json(200, legsAnswer([], [])), 'ok');
+      const navigation = await member('rpc/get_navigation_stops', auth, {
+        method: 'POST',
+        body: JSON.stringify({ p_trip_id: session.tripId }),
+      });
+      const timing = readNavTiming(navigation);
+      const plan = planRoute(readNavStops(navigation), input.remainingSeqs);
+      if (plan.points.length === 0) return done(json(200, legsAnswer([], plan, timing)), 'ok');
       const legs = await osrm.legs([input.pos, ...plan.points]);
       return done(
         json(
           200,
           legsAnswer(
             legs.map((leg) => leg.durationS),
-            plan.seqs,
+            plan,
+            timing,
           ),
         ),
         'ok',

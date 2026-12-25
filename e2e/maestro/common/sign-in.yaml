@@ -13,6 +13,18 @@ appId: app.cousj.dev
 - assertTrue:
     condition: ${!!(typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || typeof MAESTRO_PERSONA_PASSWORD !== 'undefined' && MAESTRO_PERSONA_PASSWORD)}
     label: 'A persona password was given (PERSONA_PASSWORD or MAESTRO_PERSONA_PASSWORD)'
+# An earlier run's persona keeps Keycloak's session in Chrome (clearing the app does not end it; the app's Sign out does), and another
+# persona is then refused. With CLEAR_CHROME=yes (or MAESTRO_CLEAR_CHROME=yes), on an emulator only, every sign-in
+# starts by clearing all of Chrome's data; without it Chrome is not touched. Leave it out for auth-03.
+- runFlow:
+    when:
+      true: ${!!(typeof CLEAR_CHROME !== 'undefined' && CLEAR_CHROME == 'yes' || typeof MAESTRO_CLEAR_CHROME !== 'undefined' && MAESTRO_CLEAR_CHROME == 'yes')}
+    commands:
+      - clearState: com.android.chrome
+# Large text pushes the button below the fold; at the usual size this does nothing.
+- scrollUntilVisible:
+    element:
+      id: 'welcome.signIn'
 - tapOn:
     id: 'welcome.signIn'
 # A fresh emulator's Chrome asks about an account and notifications before it shows the page.
@@ -26,11 +38,42 @@ appId: app.cousj.dev
       visible: 'No thanks'
     commands:
       - tapOn: 'No thanks'
+# The staging app keeps the browser session on iOS (05 §6.1 step 4), so iOS asks before it opens the page. The realm
+# still asks for the password every time (05 §6.1 step 3).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: 'Continue'
+          timeout: 10000
+          optional: true
+      - runFlow:
+          when:
+            visible: 'Continue'
+          commands:
+            - tapOn: 'Continue'
 - extendedWaitUntil:
     visible: 'Username or email'
     timeout: 60000
 - tapOn: 'Username or email'
 - inputText: "${typeof PERSONA_USERNAME !== 'undefined' && PERSONA_USERNAME || typeof MAESTRO_PERSONA_USERNAME !== 'undefined' && MAESTRO_PERSONA_USERNAME || 'karim.haddad'}"
+# At double text size (a11y-01) Android's keyboard covers this field: scroll to it, which does nothing when it shows.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element: 'Password'
+          direction: DOWN
+# At large text the iOS keyboard covers the password field: its Done button closes it.
+- runFlow:
+    when:
+      platform: iOS
+      true: ${typeof LARGE_TEXT !== 'undefined' && LARGE_TEXT == 'yes'}
+      visible: 'Done'
+    commands:
+      - tapOn: 'Done'
 - tapOn: 'Password'
 - inputText: "${typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || MAESTRO_PERSONA_PASSWORD}"
 # Enter sends the form; the keyboard may hide the button, and Android's hideKeyboard is the Back key, which
@@ -39,7 +82,7 @@ appId: app.cousj.dev
 # Back in the app: a first sign-in meets the charter (M06), a returning member goes straight on.
 - extendedWaitUntil:
     visible:
-      id: 'charter|home|home.howItWorks.gotIt'
+      id: 'charter|home|home.howItWorks|home.howItWorks.gotIt'
     timeout: 90000
 - runFlow:
     when:
@@ -58,7 +101,7 @@ appId: app.cousj.dev
 # faculty chip is taken by pattern; the campus chip by its name, CST by default).
 - extendedWaitUntil:
     visible:
-      id: 'about-you-screen|home|home.howItWorks.gotIt'
+      id: 'about-you-screen|home|home.howItWorks|home.howItWorks.gotIt'
     timeout: 60000
 - runFlow:
     when:
@@ -77,8 +120,17 @@ appId: app.cousj.dev
 # The first visit shows "How CoUSJ works" over Home, which hides Home's own nodes (HomeScreen) until it is dismissed.
 - extendedWaitUntil:
     visible:
-      id: 'home|home.howItWorks.gotIt'
+      id: 'home|home.howItWorks|home.howItWorks.gotIt'
     timeout: 60000
+# At large text "Got it" is below the fold of the sheet.
+- runFlow:
+    when:
+      visible:
+        id: 'home.howItWorks'
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'home.howItWorks.gotIt'
 - runFlow:
     when:
       visible:

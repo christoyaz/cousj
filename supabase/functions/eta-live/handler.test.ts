@@ -30,6 +30,8 @@ const SESSION_ROW = {
 const NAV = {
   trip_id: TRIP,
   direction: 'to_campus',
+  tod_factor: 1.1,
+  dwell_s: 60,
   stops: [
     { seq: 2, kind: 'pickup', label: 'Fixture A', lat: 33.95, lng: 35.6 },
     { seq: 3, kind: 'dropoff', label: 'Fixture B', lat: 33.94, lng: 35.59 },
@@ -129,7 +131,13 @@ Deno.test(
   async () => {
     const { response, logs, calls, asked } = await run(post(body()));
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { legs_s: [301, 402, 503], seqs: [2, 4, null] });
+    assert.deepEqual(await response.json(), {
+      legs_s: [301, 402, 503],
+      seqs: [2, 4, null],
+      kinds: ['pickup', 'pickup', 'campus'],
+      tod_factor: 1.1,
+      dwell_s: 60,
+    });
     assert.equal(calls.length, 2);
     const [read, stops] = calls;
     assert.equal(read!.method, 'GET');
@@ -161,14 +169,28 @@ Deno.test(
   'only the stops both sides still have are asked for; with none, OSRM is not called',
   async () => {
     const one = await run(post(body({ remaining_seqs: [4, 99] })), { osrm: fakeOsrm([111, 222]) });
-    assert.deepEqual(await one.response.json(), { legs_s: [111, 222], seqs: [4, null] });
+    const answer = (await one.response.json()) as Record<string, unknown>;
+    assert.deepEqual(
+      [answer.legs_s, answer.seqs, answer.kinds],
+      [
+        [111, 222],
+        [4, null],
+        ['pickup', 'campus'],
+      ],
+    );
     assert.equal(one.asked[0]!.length, 3);
     const api = fakeApi({
       nav: Response.json({ ...NAV, direction: 'from_campus', stops: [NAV.stops[0]] }),
     });
     const { response, asked } = await run(post(body({ remaining_seqs: [] })), { api });
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { legs_s: [], seqs: [] });
+    assert.deepEqual(await response.json(), {
+      legs_s: [],
+      seqs: [],
+      kinds: [],
+      tod_factor: 1.1,
+      dwell_s: 60,
+    });
     assert.equal(asked.length, 0);
   },
 );

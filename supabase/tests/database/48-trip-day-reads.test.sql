@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(59);
+select plan(61);
 set local search_path = "$user", public, extensions;
 -- The fixtures are moved by hand below (as the owner), past the transition triggers; the reads need none of them.
 set local session_replication_role = replica;
@@ -88,6 +88,9 @@ select is((pg_temp.nav('U-DRV') #>> '{stops,1,lng}')::double precision,
   'the campus point is the campus''s reference point (longitude)');
 select ok(pg_temp.nav('U-DRV') #>> '{stops,0,booking_id}' is null and pg_temp.nav('U-DRV') #>> '{stops,0,owner_id}' is null,
   'no stop names its rider or its booking');
+-- B38b: the driver's phone times the legs with the server's factor for this hour and the pickup wait (04 §5.6).
+select is((pg_temp.nav('U-DRV') ->> 'tod_factor')::numeric, private.tod_factor(now()), 'the factor of this hour is given');
+select is(pg_temp.nav('U-DRV') -> 'dwell_s', private.setting('trip.pickup_dwell_s'), 'and the pickup dwell, in seconds');
 
 -- Only the trip's driver, whoever else is linked to it.
 select is(pg_temp.run_as('U-ACC', $q$select public.get_navigation_stops('a2800000-0000-4000-8000-000000000001')$q$),

@@ -7,6 +7,7 @@ import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '../../auth/AuthProvider';
+import { fakeAuth } from '../../auth/test-auth';
 import { PublicConfigGate } from '../../boot/PublicConfigGate';
 import { consoleI18n } from '../../i18n';
 import { LoginPage } from './LoginPage';
@@ -21,17 +22,6 @@ const CONFIG: PublicConfig = {
   supportEmail: null,
 };
 
-function auth(signIn: AuthContextValue['signIn']): AuthContextValue {
-  return {
-    signIn,
-    completeSignIn: vi.fn(),
-    startStaffSession: vi.fn(),
-    endLocal: vi.fn(),
-    staff: null,
-    startedAt: null,
-  };
-}
-
 async function renderLogin(
   signIn: AuthContextValue['signIn'],
   path = '/login',
@@ -43,7 +33,7 @@ async function renderLogin(
   render(
     <QueryClientProvider client={new QueryClient()}>
       <I18nextProvider i18n={consoleI18n}>
-        <AuthContext.Provider value={auth(signIn)}>
+        <AuthContext.Provider value={fakeAuth({ signIn })}>
           <PublicConfigGate
             load={() =>
               Promise.resolve({ ...CONFIG, provider: provider as PublicConfig['provider'] })

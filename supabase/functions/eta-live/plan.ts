@@ -169,26 +169,61 @@ export function readNavStops(raw: unknown): NavStop[] {
   });
 }
 
+export interface RoutePlan {
+  points: LngLat[];
+  seqs: (number | null)[];
+  kinds: NavStop['kind'][];
+}
+
+/** What the phone turns leg times into arrival times with (04 §5.6): the hour's factor and the pickup dwell. */
+export interface NavTiming {
+  todFactor: number;
+  dwellS: number;
+}
+
+export function readNavTiming(raw: unknown): NavTiming {
+  const answer = raw as { tod_factor?: unknown; dwell_s?: unknown } | null;
+  const todFactor = answer?.tod_factor;
+  const dwellS = answer?.dwell_s;
+  if (
+    typeof todFactor !== 'number' ||
+    !(todFactor > 0 && todFactor <= 10) ||
+    typeof dwellS !== 'number' ||
+    !Number.isInteger(dwellS) ||
+    dwellS < 0
+  ) {
+    throw new Error('navigation timing: shape');
+  }
+  return { todFactor, dwellS };
+}
+
 /**
  * The stops the legs are asked for, in the server's route order: the campus always, any other stop only while the
  * device still counts it (`remaining_seqs`). A seq the server no longer has pending is left out; one the device
  * forgot is never added, so the device decides what it shows and the server what is real.
  */
-export function planRoute(
-  nav: NavStop[],
-  remaining: number[],
-): { points: LngLat[]; seqs: (number | null)[] } {
+export function planRoute(nav: NavStop[], remaining: number[]): RoutePlan {
   const keep = nav.filter(
     (s) => s.kind === 'campus' || (s.seq !== null && remaining.includes(s.seq)),
   );
-  return { points: keep.map((s) => s.point), seqs: keep.map((s) => s.seq) };
+  return {
+    points: keep.map((s) => s.point),
+    seqs: keep.map((s) => s.seq),
+    kinds: keep.map((s) => s.kind),
+  };
 }
 
-/** `{legs_s, seqs}`: leg i is the drive from the stop before it (the position for the first) to `seqs[i]`. */
-export function legsAnswer(
-  durationsS: number[],
-  seqs: (number | null)[],
-): { legs_s: number[]; seqs: (number | null)[] } {
-  if (durationsS.length !== seqs.length) throw new Error('legs: count');
-  return { legs_s: durationsS, seqs };
+/**
+ * `{legs_s, seqs, kinds, tod_factor, dwell_s}`: leg i is the free-flow drive from the stop before it (the position
+ * for the first) to `seqs[i]`, a `kinds[i]`.
+ */
+export function legsAnswer(durationsS: number[], plan: RoutePlan, timing: NavTiming) {
+  if (durationsS.length !== plan.seqs.length) throw new Error('legs: count');
+  return {
+    legs_s: durationsS,
+    seqs: plan.seqs,
+    kinds: plan.kinds,
+    tod_factor: timing.todFactor,
+    dwell_s: timing.dwellS,
+  };
 }

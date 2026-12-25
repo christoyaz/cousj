@@ -1252,7 +1252,7 @@ From the five S13 boards (1200 × 760 browser frames). Keys under `console.*` (0
 | `console.reports.source.trip` | Trip | C03 |  | S13-Reports F0 |  |
 | `console.reports.category.harassment` | Harassment | C03 |  | S13-Reports F0 | The member-facing category is "Harassment or threats" (M62). |
 | `console.reports.category.unsafeDriving` | Unsafe driving | C03 |  | S13-Reports F0 |  |
-| `console.reports.category.askedForCash` | Asked for cash | C03 |  | S13-Reports F0 | The member-facing category is "Asked for cash or more money" (M62). |
+| `console.reports.category.askedForCash` | Asked for cash or more money | C03 |  | S13-Reports F0 | The same words as the member-facing category (M62), decided Thu 24 Dec 2026 (B40). |
 | `console.reports.status.overdue` | Overdue | C03 |  | S13-Reports F0 |  |
 | `console.reports.status.inReview` | In review | C03 |  | S13-Reports F0 |  |
 | `console.reports.status.open` | Open | C03 |  | S13-Reports F0 |  |

@@ -5,6 +5,7 @@
 // Fictitious personas only (02 §12.1).
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import { ReportSheet, type ReportCategory, type ReportSheetProps } from '../index';
@@ -36,6 +37,10 @@ describe('ReportSheet, step 1 (S11-Safety F1)', () => {
   it('names the member in full as the header and asks "What happened?"', async () => {
     await renderWithI18n(<ReportSheet {...props()} />);
     expect(screen.getByRole('header', { name: `Report ${NAME}` })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: `Report ${NAME}` })).toHaveProp(
+      'testID',
+      'sheet-title',
+    );
     expect(screen.getByText('What happened?')).toBeOnTheScreen();
   });
 
@@ -377,5 +382,17 @@ describe('ReportSheet, the choice to attach the conversation (B39 part 3b)', () 
     );
     await openStep2('Other');
     expect(attach()).toBeDisabled();
+  });
+});
+
+describe('offline (05 §4.1, S-OFF)', () => {
+  beforeEach(() => setConnection({ offline: true }));
+  afterEach(() => resetConnection());
+
+  it('greys sending the report and says why', async () => {
+    await renderWithI18n(<ReportSheet {...props()} />);
+    await openStep2(CATEGORIES[0]?.[0] ?? '');
+    expect(send()).toBeDisabled();
+    expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
   });
 });

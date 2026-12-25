@@ -208,4 +208,30 @@ describe('DriverCancelSheet (M31, the driver)', () => {
     expect(screen.getByRole('button', { name: /^Cancel trip/ })).toBeBusy();
     expect(screen.getByRole('button', { name: 'Keep my trip' })).toBeDisabled();
   });
+
+  describe('removing one passenger (B36)', () => {
+    it('asks "Remove {name}?" and says that person will be told', async () => {
+      await renderWithI18n(<DriverCancelSheet {...props({ passenger: 'Léa Azar' })} />);
+      expect(screen.getByRole('header', { name: 'Remove Léa Azar?' })).toBeOnTheScreen();
+      expect(screen.getByText('Léa Azar will be told.')).toBeOnTheScreen();
+      expect(screen.queryByText(NOTICE_2)).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Remove passenger: Léa Azar will be told.' }),
+      ).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Keep passenger' })).toBeOnTheScreen();
+    });
+
+    it('still asks for the reason on a late removal, and sends it', async () => {
+      const onConfirm = jest.fn();
+      await renderWithI18n(
+        <DriverCancelSheet
+          {...props({ passenger: 'Léa Azar', terms: { status: 'ready', terms: late }, onConfirm })}
+        />,
+      );
+      expect(screen.getByText(LATE)).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('radio', { name: 'Illness' }));
+      await fireEvent.press(screen.getByRole('button', { name: /^Remove passenger: / }));
+      expect(onConfirm).toHaveBeenCalledWith({ reasonCode: 'illness', reasonText: '' });
+    });
+  });
 });

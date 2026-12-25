@@ -21,9 +21,11 @@
 
 Drafted Wed 23 Dec 2026 from main at c746a93.
 
-- The person has signed in once with the university identity provider and holds `moderator` or `admin` in `user_roles`.
-- The first admin is made on the server with `infra/scripts/bootstrap-admin.sh` (audited as `role.bootstrap`).
-- The console is a PKCE client; the provider is `auth.provider` from `get_public_config()`.
+- The person has signed in once with the university identity provider and holds `moderator` or `admin` in `user_roles`. (`46-console-staff`)
+- The first admin is made on the server with `infra/scripts/bootstrap-admin.sh` (audited as `role.bootstrap`). (`04-identity-roles`)
+- The console is a PKCE client; the provider is `auth.provider` from `get_public_config()`. (`AuthProvider.test.tsx`, `LoginPage.test.tsx`)
+
+Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name is the test file of that name under `apps/`, `packages/` or `supabase/`; (no test) means none was found on main.
 
 <!-- /hand:preconditions -->
 
@@ -33,21 +35,29 @@ Drafted Wed 23 Dec 2026 from main at c746a93.
 
 What main holds:
 
-1. `AuthProvider` (`apps/console/src/auth/AuthProvider.tsx`) starts the PKCE sign-in, exchanges the callback code, calls `admin_whoami`, then `admin_session_start` (audited as `console.session_start`), and signs the tab out locally.
-2. The session stays in memory; only the PKCE verifier is in `sessionStorage` (`consoleAuthStorage.ts`).
-3. `/login` (`pages/login/LoginPage.tsx`) has one button, "Sign in with your USJ account". `?reason=` (`idle`, `expired`, `signed_out`, `denied`) shows a fixed sentence.
-4. `/auth/callback` (`pages/auth-callback/AuthCallbackPage.tsx`) removes the code from the address bar, exchanges it once and goes to the Overview, `/no-access` or `/mfa`. A caller with no role or a restricted account is signed out of the tab. A failure shows a message with a link back to `/login`.
-5. `/no-access` (`pages/no-access/NoAccessPage.tsx`) shows why access was refused (not staff, or a restricted account), with a Sign out button.
-6. `admin_whoami` tells the console the roles, the assurance level and whether a factor is enrolled. A caller who may not enter is audited as `console.access_denied` (at most once per 10 minutes).
+1. `AuthProvider` (`apps/console/src/auth/AuthProvider.tsx`) starts the PKCE sign-in, exchanges the callback code, calls `admin_whoami`, then `admin_session_start` (audited as `console.session_start`), and signs the tab out locally. (`AuthProvider.test.tsx`, `46-console-staff`)
+2. The session stays in memory; only the PKCE verifier is in `sessionStorage` (`consoleAuthStorage.ts`). (`consoleAuthStorage.test.ts`, `AuthCallbackPage.test.tsx`)
+3. `/login` (`pages/login/LoginPage.tsx`) has one button, "Sign in with your USJ account". `?reason=` (`idle`, `expired`, `signed_out`, `denied`) shows a fixed sentence. (`LoginPage.test.tsx`)
+4. `/auth/callback` (`pages/auth-callback/AuthCallbackPage.tsx`) removes the code from the address bar, exchanges it once and goes to the Overview, `/no-access` or `/mfa`. A caller with no role or a restricted account is signed out of the tab. A failure shows a message with a link back to `/login`. (`AuthCallbackPage.test.tsx`)
+5. `/no-access` (`pages/no-access/NoAccessPage.tsx`) shows why access was refused (not staff, or a restricted account), with a Sign out button. (`NoAccessPage.test.tsx`)
+6. `admin_whoami` tells the console the roles, the assurance level and whether a factor is enrolled. A caller who may not enter is audited as `console.access_denied` (at most once per 10 minutes). (`46-console-staff`)
 
-Not built yet (B19):
+MFA, as staff see it (`pages/mfa/MfaPage.tsx`, `MfaPage.test.tsx`):
 
-- A complete menu in the shell (`components/Shell.tsx`).
-- The `/mfa` page: the callback sends people there, and it shows "Page not found". With the second factor required, no one can finish signing in through the console UI.
-- The route guard, the TOTP enrolment and challenge screens, the staff name and Sign out in the shell, the idle and absolute session limits in the browser.
-- The local stack has TOTP enrolment and verification off (`supabase/config.toml`, `[auth.mfa.totp]`); on the self-hosted stack the GoTrue MFA lines are optional settings (`infra/compose/.env.example`).
+1. After the callback, a staff member who owes a second factor lands on `/mfa`. With nobody signed in in this tab (a reload) it goes to `/login`.
+2. First time: the page shows a QR code, the key for manual entry and a six-digit code field. Later: the code field only.
+3. A wrong code says "Code not accepted" and can be retried. A good code starts the staff session and opens the Overview (`MfaPage.session.test.tsx`).
+4. If the factor cannot be set up, the page says so and links back to `/login`.
 
-TODO(docs): the MFA steps as staff see them, B19.
+In the console's shell:
+
+1. A route guard sends a visitor with no staff session to `/login`, and one who still owes the second factor to `/mfa`. A read refused with `reauth_required` ends the session. (`RequireStaff.test.tsx`)
+2. The top bar shows the staff member's name and Sign out, which ends the session and then goes to the provider's end-session URL when the public configuration names one, else to `/login`. (`SignOut.test.tsx`)
+3. The browser signs out after 15 minutes without a click or a key press (a warning at 13), and 8 hours after the session started. (`SessionTimers.test.tsx`)
+
+MFA on the stacks (B19):
+
+- The local stack has TOTP enrolment and verification on (`supabase/config.toml`, `[auth.mfa.totp]`), and a Playwright spec signs a seeded staff member in for real, second factor included (`apps/console/e2e-stack/`, run in CI); on the self-hosted stack the GoTrue MFA lines are optional settings (`infra/compose/.env.example`).
 
 <!-- /hand:flows -->
 
@@ -57,10 +67,10 @@ TODO(docs): the MFA steps as staff see them, B19.
 
 | Rule | Where | Value |
 | --- | --- | --- |
-| Second factor required | database setting `app.staff_mfa_required` (not an `app_settings` key) | on; only `off` relaxes it |
-| Longest time since single sign-on for any admin call | fixed in `require_staff` | 8 h |
-| Fresh sign-in for a ban or lifting one | fixed | 10 min |
-| Fresh sign-in for role changes and `auth.*` or `wallet.*` settings | `wallet.step_up_max_age` | 10 min (1 to 60) |
+| Second factor required | database setting `app.staff_mfa_required` (not an `app_settings` key) | on; only `off` relaxes it (`46-console-staff`) |
+| Longest time since single sign-on for any admin call | fixed in `require_staff` | 8 h (`46-console-staff`) |
+| Fresh sign-in for a ban or lifting one | fixed | 10 min (`60-sanction-ban`) |
+| Fresh sign-in for role changes and `auth.*` or `wallet.*` settings | `wallet.step_up_max_age` | 10 min (1 to 60) (`51-console-staff-list`, `70-admin-settings`) |
 
 <!-- /hand:rules -->
 
@@ -68,7 +78,7 @@ TODO(docs): the MFA steps as staff see them, B19.
 
 <!-- hand:states -->
 
-No state machine. The provider's outcomes after sign-in are `ready`, `not_staff`, `restricted`, `mfa_required` or `failed`.
+No state machine. The provider's outcomes after sign-in are `ready`, `not_staff`, `restricted`, `mfa_required` or `failed` (`AuthProvider.test.tsx`).
 
 <!-- /hand:states -->
 
@@ -86,10 +96,10 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `forbidden` | Not staff, or not the role needed |
-| `mfa_required` | No second factor on the session |
-| `reauth_required` | The single sign-on is too old |
+| `forbidden` | Not staff, or not the role needed (`46-console-staff`) |
+| `mfa_required` | No second factor on the session (`46-console-staff`) |
+| `reauth_required` | The single sign-on is too old (`46-console-staff`) |
 
-No rate limit applies to sign-in calls in the database.
+No rate limit applies to sign-in calls in the database. (no test)
 
 <!-- /hand:errors -->

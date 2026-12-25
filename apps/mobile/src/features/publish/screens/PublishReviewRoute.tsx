@@ -4,7 +4,7 @@
 // Share my location records that version and publishes again; a notice or a grant that fails shows in the sheet
 // with Try again. driver_attestation_required opens M08 (05 M08, S0-81), and the flow waits for the next tap.
 // Any other refusal is a snackbar with its sentence (05 M20 States: the field errors on M16 come later; decisions
-// log). Once published, the trip goes to the draft and M21 replaces the whole stack (review round 1).
+// log); a campus closed meanwhile has its own and the campuses are read again, the page staying as it was drawn. Once published, the trip goes to the draft and M21 replaces the whole stack (review round 1).
 import {
   publishSeries,
   publishTrip,
@@ -17,16 +17,25 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { errorText, type AppError } from '../../../lib/errors';
+import type { AppError } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
+import { TripRouteMap } from '../../../map';
+import { useAppTheme } from '../../../theme/theme';
+import { useCampusPoints } from '../../campuses';
+import { repeatFirstDay } from '../form';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { PageSnackbar } from '../components/PageSnackbar';
+import { isCampusClosed, publishErrorText } from '../publish-error';
 import { usePublishFlow, type PublishFlowDeps } from '../publish-flow';
-import { seriesInput, tripInput } from '../publish-server';
+import { DEFAULT_PUBLISH_RULES, seriesInput, tripInput } from '../publish-server';
 import { usePublishDraft } from '../PublishDraftProvider';
+import { publishRouteMap } from '../publish-map';
+import { useClock } from '../useClock';
 import { PublishReviewScreen } from './PublishReviewScreen';
 
 const REF = 'M20';
+/** The small map's height, in dp (05 M20: a preview above the facts, not a full page). */
+const MAP_HEIGHT = 200;
 
 // A draft that lost a part cannot be sent; M16's Next keeps this from happening.
 const INCOMPLETE: RpcResult<PublishedTrip> = {
@@ -37,7 +46,11 @@ const INCOMPLETE: RpcResult<PublishedTrip> = {
 export function PublishReviewRoute() {
   const router = useRouter();
   const { t } = useTranslation();
-  const { form, campuses, fresh, setPublished } = usePublishDraft();
+  const theme = useAppTheme();
+  const { form, campuses, retryCampuses, quote, fresh, unanswered, setPublished } =
+    usePublishDraft();
+  const campusPoints = useCampusPoints();
+  const now = useClock();
 
   const deps = useMemo<PublishFlowDeps>(
     () => ({
@@ -57,8 +70,9 @@ export function PublishReviewRoute() {
       },
       grant: (version, signal) => recordConsent(getSupabase(), 'live_location', version, signal),
       newKey: () => randomUUID(),
+      unanswered,
     }),
-    [fresh, form],
+    [fresh, form, unanswered],
   );
   const flow = usePublishFlow(deps);
   const { state, reset } = flow;
@@ -69,7 +83,7 @@ export function PublishReviewRoute() {
     if (handled.current === state) return;
     handled.current = state;
     if (state.step === 'published') {
-      setPublished({ tripId: state.tripId, form });
+      setPublished({ tripId: state.tripId, firstDepartureAt: state.firstDepartureAt, form });
       // M21 alone in the stack: back from it leaves the flow, never to a review that publishes again.
       if (router.canDismiss()) router.dismissAll();
       router.replace('/publish/done');
@@ -83,19 +97,63 @@ export function PublishReviewRoute() {
   const [refusal, setRefusal] = useState<AppError | null>(null);
   const failed = state.step === 'failed' ? state.error : null;
   if (failed !== null && failed !== refusal) setRefusal(failed);
-  const shown = refusal === null ? null : errorText(refusal, REF);
+  const shown = refusal === null ? null : publishErrorText(refusal, REF);
+  useEffect(() => {
+    if (failed !== null && isCampusClosed(failed)) retryCampuses();
+  }, [failed, retryCampuses]);
 
-  const campus =
+  const listed =
     campuses.status === 'ready'
       ? campuses.campuses.find(({ id }) => id === form.campusId)
       : undefined;
+  // The row last listed: the page and its sentence stay when the campus leaves the list.
+  const [heldCampus, setHeldCampus] = useState(listed);
+  if (listed !== undefined && listed !== heldCampus) setHeldCampus(listed);
+  const campus = listed ?? heldCampus;
+
+  // M20's small map: the quote's route, the driver's start and the campus. It frames once, when it mounts, so it
+  // is keyed by the route it draws. The form cannot change on this page, so while Publish asks a new quote (an
+  // expired one, or after quote_expired) the last route stays up, and the facts do not jump; it is left out
+  // while the route, the campus point or a route that decodes is not known.
+  const [heldRoute, setHeldRoute] = useState<string | null>(null);
+  if (quote.status === 'ready' && quote.quote.route !== heldRoute) setHeldRoute(quote.quote.route);
+  const route = quote.status === 'ready' ? quote.quote.route : heldRoute;
+  const campusPoint =
+    campusPoints.status === 'ready'
+      ? campusPoints.points.find(({ id }) => id === campus?.id)
+      : undefined;
+  const mapData = useMemo(
+    () =>
+      publishRouteMap({
+        direction: form.direction,
+        place: form.place,
+        route,
+        campus:
+          campusPoint === undefined ? undefined : { code: campusPoint.code, at: campusPoint.at },
+      }),
+    [form.direction, form.place, route, campusPoint],
+  );
   if (campus === undefined) return null;
   const consentOpen = state.step === 'consent' || state.step === 'granting';
   return (
     <View style={{ flex: 1 }}>
       <PublishReviewScreen
         form={form}
+        firstDay={repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES)}
         campus={campus}
+        map={
+          mapData === null || mapData.parts.length === 0 || route === null ? null : (
+            <View
+              style={{
+                height: MAP_HEIGHT,
+                overflow: 'hidden',
+                borderRadius: theme.radius.md,
+              }}
+            >
+              <TripRouteMap key={route} data={mapData} />
+            </View>
+          )
+        }
         publishing={state.step === 'publishing' || state.step === 'granting'}
         onBack={() => router.back()}
         onPublish={() => void flow.publish()}

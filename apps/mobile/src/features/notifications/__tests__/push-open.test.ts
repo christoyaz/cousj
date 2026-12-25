@@ -79,13 +79,13 @@ describe('pushTarget: where a tap leads', () => {
     });
   });
 
-  it('opens the trip itself for a wrap-up type, whose sheet comes with B39', async () => {
+  it('opens the trip with the wrap-up sheet for a wrap-up type (M40)', async () => {
     const { client: fake } = client(
       ok({ notifications: [row(ID, 'arrival.recorded', { trip_id: TRIP })], has_more: false }),
     );
     await expect(pushTarget(fake, ID, signal)).resolves.toEqual({
       pathname: '/trip/[tripId]',
-      params: { tripId: TRIP },
+      params: { tripId: TRIP, sheet: 'wrapUp' },
     });
   });
 

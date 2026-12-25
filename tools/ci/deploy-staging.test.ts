@@ -187,3 +187,52 @@ describe('the commit it deploys (the step run for real, with a stub gh)', () => 
     }
   });
 });
+
+describe('a deploy that meets the lock (the step run for real, with a stub ssh)', () => {
+  function deploy(replies: [number, string][]): { status: number | null; out: string; n: number } {
+    const dir = mkdtempSync(join(tmpdir(), 'cousj-deploy-lock-'));
+    const cases = replies
+      .map(([code, says], i) => `${String(i + 1)}) echo "${says}" >&2; exit ${String(code)} ;;`)
+      .join('\n');
+    const [code, says] = replies[replies.length - 1] ?? [0, ''];
+    writeFileSync(
+      join(dir, 'ssh'),
+      `#!/usr/bin/env bash\necho x >> "${dir}/calls"\ncase "$(wc -l < "${dir}/calls")" in\n${cases}\n*) echo "${says}" >&2; exit ${String(code)} ;;\nesac\n`,
+    );
+    writeFileSync(join(dir, 'sleep'), '#!/usr/bin/env bash\n');
+    for (const f of ['ssh', 'sleep']) chmodSync(join(dir, f), 0o755);
+    const result = spawnSync('bash', ['-c', step('deploy').run ?? ''], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${dir}:${process.env['PATH'] ?? ''}`,
+        SHA: 'e'.repeat(40),
+        STAGING_SSH_KEY: 'fictitious-key',
+        STAGING_HOST: 'host.example.test',
+        STAGING_KNOWN_HOSTS: 'host.example.test ssh-ed25519 AAAA',
+      },
+    });
+    return {
+      status: result.status,
+      out: `${result.stdout}${result.stderr}`,
+      n: readFileSync(join(dir, 'calls'), 'utf8').trim().split('\n').length,
+    };
+  }
+  const LOCKED: [number, string] = [1, 'error: another deploy is running'];
+
+  it('tries again while the host is busy, then deploys, with the host log in the job log', () => {
+    const { status, out, n } = deploy([LOCKED, LOCKED, [0, 'PASS smoke']]);
+    expect([status, n]).toEqual([0, 3]);
+    expect(out).toContain('PASS smoke');
+  });
+
+  it('gives up on a host that stays busy', () => {
+    const { status, n } = deploy([LOCKED]);
+    expect([status, n]).toEqual([1, 10]);
+  });
+
+  it('never runs a failed deploy a second time', () => {
+    const { status, out, n } = deploy([[7, 'error: smoke failed']]);
+    expect([status, n]).toEqual([7, 1]);
+    expect(out).toContain('smoke failed');
+  });
+});

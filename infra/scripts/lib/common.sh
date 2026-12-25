@@ -109,8 +109,35 @@ compose() {
   # The release folder is named by its commit; ops-health reports it (01 §14.5).
   # The edge sites are http:// addresses in the http mode only (01 §7.4). Set here, empty or not, so the shell wins over
   # a value in the environment file (preflight refuses a typed one): Caddy's template reads it, compose passes it.
-  local scheme=''
+  local scheme='' profiles
   [[ "$(env_get EDGE_TLS_MODE)" == http ]] && scheme='http://'
-  EDGE_SITE_SCHEME="$scheme" COUSJ_RELEASE="${release##*/}" docker compose --project-name cousj \
-    --env-file "$ENV_FILE" -f "$release/infra/compose/docker-compose.yml" "$@"
+  (
+    # Routing runs once a graph is on the host (deploy.sh mapdata graph; B15): the profile and the functions'
+    # OSRM_URL are set here, never typed in the environment file.
+    if [[ -f "$(env_get COUSJ_DATA_DIR)/osrm/current/dataset.txt" ]]; then
+      profiles="$(env_get COMPOSE_PROFILES)"
+      export COMPOSE_PROFILES="$profiles,routing" OSRM_URL='http://osrm:5000'
+    fi
+    EDGE_SITE_SCHEME="$scheme" COUSJ_RELEASE="${release##*/}" docker compose --project-name cousj \
+      --env-file "$ENV_FILE" -f "$release/infra/compose/docker-compose.yml" "$@"
+  )
+}
+
+# signin_live_ok APP_ENV: reads Auth's public /auth/v1/settings on stdin; true when only this environment's providers
+# are on and there is no other way in (08 §5.3, B16a part 5). Used by smoke.sh and `preflight.sh signin-check`.
+signin_live_ok() {
+  APP_ENV="$1" python3 -I -c '
+import json, os, sys
+s = json.loads(sys.stdin.read())
+external = s["external"]
+# A field that is missing proves nothing: an Auth that renames one must fail here.
+for way in ("email", "phone", "anonymous_users"):
+    assert external[way] is False
+on = {name for name, value in external.items() if value is not False}
+allowed = {"azure"} if os.environ["APP_ENV"] == "production" else {"keycloak", "azure"}
+required = "azure" if os.environ["APP_ENV"] == "production" else "keycloak"
+assert required in on and on <= allowed
+for flag in ("saml_enabled", "mailer_autoconfirm", "phone_autoconfirm", "passkeys_enabled"):
+    assert s[flag] is False
+' 2>/dev/null
 }

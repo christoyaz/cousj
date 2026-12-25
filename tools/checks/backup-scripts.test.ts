@@ -151,6 +151,19 @@ describe('backup.sh (01 §13.2)', () => {
     expect(manifest).toContain('rows|public.trips|10|10');
   });
 
+  // 01 §11: an export file is deleted 24 hours after it is made; a snapshot keeps what it holds for 28 days. Storage's
+  // file backend writes data/storage/<GLOBAL_S3_BUCKET>/<tenant>/<bucket>/<name>/<version>, hence the two `*`
+  // (restic's `*` never crosses a `/`). The stub cannot apply the pattern: a real restic run is in the pull request.
+  it('leaves the data export files out of the snapshot, and nothing else of the storage files', () => {
+    const h = host();
+    expect(h.run('backup.sh').status).toBe(0);
+    const backup = callLines(h).find((line) => line.includes(' backup ')) ?? '';
+    expect(backup).toContain(
+      'backup --tag nightly --exclude /data/storage/*/*/exports /data/stage /data/storage',
+    );
+    expect(backup.match(/--exclude/g)).toHaveLength(1);
+  });
+
   it('records the range of a row count that changed while the dump ran, and a table seen on one side', () => {
     const h = host();
     writeFileSync(join(h.root, 'counts-after'), 'public.trips|14\nsvc.jobs|1\nsvc.late|3\n');
@@ -456,6 +469,24 @@ describe('restore.sh (01 §13.2)', () => {
     writeFileSync(join(h.root, 'list-fails'), '');
     expect(h.run('restore.sh', ['latest']).status).not.toBe(0);
     expect(h.calls()).not.toMatch(/create database/);
+  });
+});
+
+// 08 §5.1, B16: a restored database holds the staff roles, and a rebuilt Keycloak has the public password on them.
+describe('restore.sh --live on staging says what to do first about the staff password', () => {
+  const WARNING = /run demo-reset\.sh staff-password BEFORE this restore/;
+
+  it('says it before it asks for the phrase, for the database on staging only', () => {
+    const asked = host().run('restore.sh', ['abcd1234', '--live'], 'no\n');
+    expect(asked.out).toMatch(WARNING);
+    expect(asked.out.search(WARNING)).toBeLessThan(asked.out.indexOf('Type exactly'));
+    for (const run of [
+      host({ APP_ENV: 'production' }).run('restore.sh', ['abcd1234', '--live'], 'no\n'),
+      host().run('restore.sh', ['abcd1234', '--storage', '--live'], 'no\n'),
+      host().run('restore.sh', ['abcd1234'], ''),
+    ]) {
+      expect(run.out).not.toMatch(WARNING);
+    }
   });
 });
 

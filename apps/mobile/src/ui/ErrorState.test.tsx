@@ -258,3 +258,27 @@ describe('ErrorState over data loaded earlier: the acting error strip (S0-71)', 
     ).toBeOnTheScreen();
   });
 });
+
+describe('ErrorState with nothing loaded is said (WCAG 4.1.3)', () => {
+  let announce: jest.SpyInstance;
+  beforeEach(() => {
+    announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
+    announce.mockClear();
+  });
+  afterEach(() => jest.restoreAllMocks());
+  const draw = () =>
+    renderWithI18n(<ErrorState text={NOT_LOADED} onRetry={jest.fn()} onHelp={jest.fn()} />);
+
+  it('on iOS announces the line at once', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await draw();
+    expect(announce.mock.calls).toEqual([[NOT_LOADED, { queue: false }]]);
+  });
+
+  it('on Android the line is an assertive live region', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await draw();
+    expect(screen.getByText(NOT_LOADED)).toHaveProp('accessibilityLiveRegion', 'assertive');
+    expect(announce).not.toHaveBeenCalled();
+  });
+});
