@@ -8,7 +8,14 @@
 // Imports node: modules only: the job installs nothing.
 // Usage: sudo node tools/ci/compose-smoke.ts
 import { type SpawnSyncReturns, spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,6 +57,21 @@ export const ciSettings = (root: string): Record<string, string> => ({
   ACME_EMAIL: 'ci@cousj.test',
   TRUSTED_PROXY_CIDRS: '172.16.0.0/12',
 });
+
+/**
+ * The Docker daemon's settings with the open files a host's Docker lets a container have. The pooler's start script
+ * raises its own to 100000 and stops when it may not, which is what a hosted runner's Docker answers.
+ */
+export function hostLimits(daemonJson: string): string {
+  const settings = JSON.parse(daemonJson || '{}') as {
+    'default-ulimits'?: Record<string, unknown>;
+  };
+  const nofile = { Name: 'nofile', Soft: 1024, Hard: 524_288 };
+  return JSON.stringify({
+    ...settings,
+    'default-ulimits': { ...settings['default-ulimits'], nofile },
+  });
+}
 
 /** The first install runs the checkout's deploy.sh; later deploys run the copy it installed, as on a host. */
 export const deployScripts = (root: string): { first: string; second: string } => ({
@@ -177,6 +199,10 @@ export function call(ca: string, key: string, address: string): number {
 async function main(): Promise<void> {
   const refused = refusal(process.env);
   if (refused !== undefined) throw new Error(refused);
+  // Before any image is pulled: the runner's Docker restarts with a host's limit.
+  const daemon = '/etc/docker/daemon.json';
+  writeFileSync(daemon, hostLimits(existsSync(daemon) ? readFileSync(daemon, 'utf8') : ''));
+  run('systemctl', ['restart', 'docker']);
   const root = mkdtempSync(join(process.env['RUNNER_TEMP'] ?? tmpdir(), 'cousj-'));
   run('bash', [join(REPO, 'infra/scripts/env-assemble.sh')], { COUSJ_ROOT: root });
   const envFile = join(root, '.env');
