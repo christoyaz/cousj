@@ -284,6 +284,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.series_weekdays(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.series_weekdays(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.series_weekdays(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.series_brief(trip_series)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.series_brief(trip_series)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.series_brief(trip_series)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.series_rule(trip_series)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.series_rule(trip_series)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.series_rule(trip_series)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.status_transition()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.status_transition()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.status_transition()', false);
@@ -584,6 +590,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.community_rules_hit(text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.community_rules_hit(text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.community_rules_hit(text)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.filter_cap(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.filter_cap(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.filter_cap(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.filter_refusal(uuid, text, text, uuid, text)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.filter_refusal(uuid, text, text, uuid, text)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.filter_refusal(uuid, text, text, uuid, text)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.report_trip_block(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.report_trip_block(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.report_trip_block(uuid)', false);

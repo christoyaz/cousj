@@ -2471,6 +2471,7 @@ export type Database = {
       get_search_time_window: { Args: Record<PropertyKey, never>; Returns: number };
       get_series_booking: { Args: { p_series_booking_id: string }; Returns: Json };
       get_trip: { Args: { p_trip_id: string }; Returns: Json };
+      get_trip_series: { Args: { p_series_id: string }; Returns: Json };
       get_trip_wrap_up: { Args: { p_trip_id: string }; Returns: Json };
       get_unread_counts: { Args: Record<PropertyKey, never>; Returns: Json };
       interrupt_trip: {
@@ -2487,6 +2488,7 @@ export type Database = {
       list_my_consents: { Args: Record<PropertyKey, never>; Returns: Json };
       list_my_passenger_requests: { Args: Record<PropertyKey, never>; Returns: Json };
       list_my_reports: { Args: Record<PropertyKey, never>; Returns: Json };
+      list_my_series: { Args: Record<PropertyKey, never>; Returns: Json };
       list_my_trips: { Args: { p_from: string; p_role?: string; p_to: string }; Returns: Json };
       list_notifications: {
         Args: { p_after?: string; p_before?: string; p_limit?: number };

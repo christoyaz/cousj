@@ -410,5 +410,11 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_end_series_booking_p_series_booking_id uuid
     reason: by design (03 §1.1, §3.6 SB-4), the seat's passenger or its series' driver ends a standing weekly seat since it has no client write; the caller is auth.uid() and must be one of the two (any other member, or a pair separated by a block, gets not_found), and an account being deleted is refused by private.assert_not_deleted; the access rules are proved by supabase/tests/rpc/end_series_booking.test.sql, supabase/tests/database/89-seat-ending.test.sql and PT-BOPLA-03 (B37)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_list_my_series_
+    reason: by design (05 M12, 03 §1.1), a member reads their own weekly trips and weekly seats, the seat naming the other member, which no table read can give; every row is chosen by auth.uid(), a seat across a block is left out, proved by supabase/tests/rpc/list_my_series.test.sql and supabase/tests/database/95-series-reads.test.sql (B29)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_trip_series_p_series_id uuid
+    reason: by design (05 M33, 03 §1.1), the driver of a weekly trip reads its rule, coming dates and standing passengers; the caller is auth.uid() and must be the series driver, any other member gets not_found, proved by supabase/tests/rpc/get_trip_series.test.sql and supabase/tests/database/95-series-reads.test.sql (B29)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_series_booking_p_series_booking_id uuid
     reason: by design (03 §1.1, §3.6), a party of a standing weekly seat reads it with the dates still ahead; the caller is auth.uid() and must be the passenger or the series' driver, any other member gets not_found, proved by supabase/tests/rpc/get_series_booking.test.sql, supabase/tests/database/89-seat-ending.test.sql and PT-BOPLA-03 (B37)
