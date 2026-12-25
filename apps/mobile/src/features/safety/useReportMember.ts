@@ -10,6 +10,7 @@
 import { blockUser, createReport } from '@cousj/api-client';
 import { useCallback, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
+import { forgetFind } from '../find/session';
 import { getSupabase } from '../../lib/supabase';
 // The write hook and the error shape of the request writes. Read from their own file, not the trip feature's index:
 // the index reaches the chat, which reaches this feature, and a cycle of barrels loads half-built modules.
@@ -28,7 +29,12 @@ export type ReportFrom = 'chat' | 'profile';
 
 export function useReportMember(source: ReportFrom = 'chat'): {
   status: ReportSendStatus;
-  submit: (userId: string, report: ReportSubmission) => Promise<ReportOutcome | null>;
+  /** With a message id, the report is of that message (05 M42); the block, when ticked, is still of the member. */
+  submit: (
+    userId: string,
+    report: ReportSubmission,
+    messageId?: string,
+  ) => Promise<ReportOutcome | null>;
   /** Clears a failure, when the sheet is opened again. */
   reset: () => void;
 } {
@@ -41,17 +47,27 @@ export function useReportMember(source: ReportFrom = 'chat'): {
   const { run: runBlock } = blocking;
 
   const send = useCallback(
-    async (userId: string, report: ReportSubmission): Promise<ReportOutcome | null> => {
+    async (
+      userId: string,
+      report: ReportSubmission,
+      messageId?: string,
+    ): Promise<ReportOutcome | null> => {
       setStatus('sending');
       const filed = await runReport(
-        JSON.stringify([userId, report.category, report.note, report.includeConversation]),
+        JSON.stringify([
+          userId,
+          messageId ?? null,
+          report.category,
+          report.note,
+          report.includeConversation,
+        ]),
         async (clientRequestId, signal): Promise<Answer> => {
           try {
             const result = await createReport(
               getSupabase(),
               {
-                targetKind: 'member',
-                targetId: userId,
+                targetKind: messageId === undefined ? 'member' : 'message',
+                targetId: messageId ?? userId,
                 category: report.category,
                 source,
                 note: report.note ?? undefined,
@@ -93,6 +109,8 @@ export function useReportMember(source: ReportFrom = 'chat'): {
         },
         (answer) => answer.ok,
       );
+      // A blocked driver's cached search row must not open again (05 P8).
+      if (blocked?.ok === true) forgetFind();
       setStatus('idle');
       // Null: the screen went while the block ran; nothing is shown, and the block may have landed.
       if (blocked === null) return null;
@@ -102,11 +120,15 @@ export function useReportMember(source: ReportFrom = 'chat'): {
   );
 
   const submit = useCallback(
-    async (userId: string, report: ReportSubmission): Promise<ReportOutcome | null> => {
+    async (
+      userId: string,
+      report: ReportSubmission,
+      messageId?: string,
+    ): Promise<ReportOutcome | null> => {
       if (flight.current) return null;
       flight.current = true;
       try {
-        return await send(userId, report);
+        return await send(userId, report, messageId);
       } finally {
         flight.current = false;
       }

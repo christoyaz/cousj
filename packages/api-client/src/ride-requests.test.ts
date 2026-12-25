@@ -285,6 +285,17 @@ describe('listRideRequests', () => {
     expect(await listRideRequests(client, box, new AbortController().signal)).toEqual(UNKNOWN);
   });
 
+  // 05 M13: an invite waits for its passenger and is sent by its driver, so the roles swap.
+  it.each([
+    ['to_answer', { ...listRow, kind: 'invite', role: 'passenger' }],
+    ['sent', { ...listRow, kind: 'invite', role: 'driver' }],
+  ] as const)('reads an invite in the %s box', async (box, row) => {
+    const { client } = rpcClient(ok([row]));
+    const result = await listRideRequests(client, box, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(result.data?.map((r) => r.kind)).toEqual(['invite']);
+  });
+
   it('reads a sent request and a closed one in their own boxes', async () => {
     const sent = rpcClient(ok([SENT]));
     expect(

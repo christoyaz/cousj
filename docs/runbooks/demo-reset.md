@@ -103,8 +103,9 @@ It takes one Ed25519 **public** key, never the key another line of `deploy` hold
 ## Before a live demo: what to redo after the reset
 
 The reset deletes every sign-in account, the staff's two-step factor included, so do all of this after it. Run the
-reset **10 to 15 minutes before the demo starts**: that leaves time for the list. Karim's trip today leaves about 4
-minutes after the reset, so it will have left before DS-07; Start trip is still offered then (PR 756).
+reset **10 to 15 minutes before the demo starts**, counted from when you start it: that leaves time for the list.
+**Start the demo 10 to 15 minutes after the reset**: earlier or later, DS-07 does not play as written. Karim's trip
+today leaves 8 minutes after the reset, so it will have left before DS-07; Start trip is still offered then (PR 756).
 
 1. **Console (Lina Fares):** open the console, sign in as her persona with the staff password, then **set up two-step again**: on "Set up your
    authenticator" scan the new QR code with the authenticator app (delete the old entry first, so the wrong code is
@@ -113,7 +114,7 @@ minutes after the reset, so it will have left before DS-07; Start trip is still 
    open Home. The phone registers for notifications at that sign-in.
 3. **Emulator (Karim Haddad):** the same: sign out if needed, sign in and open Home.
 
-At DS-07, if the car reaches the campus before about 12 minutes after the departure (16 minutes after the reset), the
+At DS-07, if the car reaches the campus before about 12 minutes after the departure (20 minutes after the reset), the
 app says "This is earlier than the trip could arrive. Confirm to record it anyway." and Karim confirms. "Absent" may
 already be open by then, the trip having left.
 
@@ -121,8 +122,7 @@ The console warns after 13 idle minutes and signs out at 15, and DS-08 starts ab
 **click once on the console page just before the demo starts**. If the warning already shows, press its own button to
 stay signed in; other clicks do not count then.
 
-The demo script (§2, §8.1 (3)) still says the reset runs right before DS-02, about 30 seconds ahead. Steps 1 to 3 do
-not fit in that time. Not yet rehearsed on a host or a device.
+Not yet rehearsed on a host or a device.
 
 ## Verification
 

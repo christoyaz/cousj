@@ -109,6 +109,7 @@ patchedDependencies:
   decode-uri-component@0.5.1: patches/decode-uri-component@0.5.1.patch
   expo-task-manager@57.0.24: patches/expo-task-manager@57.0.24.patch
   jest-runtime@29.7.0: patches/jest-runtime@29.7.0.patch
+  react-native-screens@4.26.2: patches/react-native-screens@4.26.2.patch
   test-exclude@6.0.0: patches/test-exclude@6.0.0.patch
 
 # Advisories with no fix we can take (none exists, or only a major version outside the range our

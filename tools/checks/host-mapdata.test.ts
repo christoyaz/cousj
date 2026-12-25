@@ -22,6 +22,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { settingsFor } from '../tiles/build.ts';
 import { read, repoRoot } from './lib/repo.ts';
 
 // Every test of this file starts shell scripts (deploy.sh mapdata), so each gets 30 s, not Vitest's 5 s: CI's unit job failed on
@@ -196,9 +197,14 @@ describe('deploy.sh mapdata: a good tiles set', () => {
     // Caddy runs as another user: files are world-readable, folders world-traversable, nothing is writable by others.
     expect(statSync(join(h.tiles, `lebanon-${DATE}.pmtiles`)).mode & 0o777).toBe(0o644);
     expect(statSync(join(h.tiles, 'fonts')).mode & 0o777).toBe(0o755);
-    // The app reads the new file only once map.tiles_url names it (the settings are the console's to change).
-    expect(out).toContain(
-      `pmtiles://https://tiles.cousj-staging.duckdns.org/lebanon-${DATE}.pmtiles`,
+    // The app draws a map only once all three addresses are set (the settings are the console's to change), so the
+    // script prints each one, as tools/tiles/build.ts writes them.
+    const settings = settingsFor('https://tiles.cousj-staging.duckdns.org', DATE);
+    for (const key of ['map.tiles_url', 'map.glyphs_url', 'map.sprite_url'])
+      expect(out).toMatch(new RegExp(`${key} = ${String(settings[key]).replaceAll('.', '\\.')}\n`));
+    // The tiles address ends the log: map-data.yml's summary points the operator at the log's end for it.
+    expect(out.trimEnd().split('\n').at(-1)).toContain(
+      `map.tiles_url = ${String(settings['map.tiles_url'])}`,
     );
     expect(out).not.toContain(SECRET);
     expect(readFileSync(join(h.root, 'mapdata.log'), 'utf8')).toMatch(

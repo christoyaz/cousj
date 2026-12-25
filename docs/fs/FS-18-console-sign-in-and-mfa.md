@@ -57,7 +57,7 @@ In the console's shell:
 
 MFA on the stacks (B19):
 
-- The local stack has TOTP enrolment and verification on (`supabase/config.toml`, `[auth.mfa.totp]`), and a Playwright spec signs a seeded staff member in for real, second factor included (`apps/console/e2e-stack/`, run by hand, not in CI); on the self-hosted stack the GoTrue MFA lines are optional settings (`infra/compose/.env.example`).
+- The local stack has TOTP enrolment and verification on (`supabase/config.toml`, `[auth.mfa.totp]`), and a Playwright spec signs a seeded staff member in for real, second factor included (`apps/console/e2e-stack/`, run in CI); on the self-hosted stack the GoTrue MFA lines are optional settings (`infra/compose/.env.example`).
 
 <!-- /hand:flows -->
 

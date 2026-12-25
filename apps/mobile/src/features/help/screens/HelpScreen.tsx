@@ -4,7 +4,8 @@
 // Then the bottom bar, 07 §5.1's ActionBar: Contact support (the primary) and "Report a problem with the app"
 // under it (the soft pill that replaced the text button, the student's choice of Thu 12 Nov 2026).
 // While the support address loads, Contact support is busy and Report a problem off; with no address, one
-// line says so and neither button is drawn. What the actions do is the caller's.
+// line says so and neither button is drawn, and after a failed read Try again is offered (05 §4.1 S-ERR). What the
+// actions do is the caller's.
 import { tokens } from '@cousj/design-tokens';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, ScrollView, View } from 'react-native';
@@ -13,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { withAlpha } from '../../../ui/colour';
 import { RIPPLE } from '../../../ui/state';
-import { ActionBar, AppIcon, AppIconButton, AppText } from '../../../ui';
+import { ActionBar, AppButton, AppIcon, AppIconButton, AppText } from '../../../ui';
 import { FAQ } from '../faq';
 
 export type HelpContact = { status: 'loading' } | { status: 'ready'; available: boolean };
@@ -23,9 +24,11 @@ export interface HelpScreenProps {
   onBack: () => void;
   onContact: () => void;
   onReport: () => void;
+  /** Given when the address could not be read: Try again reads it again. */
+  onRetry?: () => void;
 }
 
-export function HelpScreen({ contact, onBack, onContact, onReport }: HelpScreenProps) {
+export function HelpScreen({ contact, onBack, onContact, onReport, onRetry }: HelpScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
@@ -136,6 +139,16 @@ export function HelpScreen({ contact, onBack, onContact, onReport }: HelpScreenP
             </View>
           );
         })}
+        <AppText
+          role="secondary"
+          style={{
+            color: theme.colors.onSurfaceVariant,
+            paddingHorizontal: gutter,
+            paddingVertical: theme.space['3'],
+          }}
+        >
+          {t('common.reportsContact')}
+        </AppText>
       </ScrollView>
       {unavailable ? (
         <View
@@ -157,6 +170,15 @@ export function HelpScreen({ contact, onBack, onContact, onReport }: HelpScreenP
           >
             {none}
           </AppText>
+          {onRetry === undefined ? null : (
+            <AppButton
+              variant="tertiary"
+              icon="refresh"
+              label={t('common.tryAgain')}
+              onPress={onRetry}
+              testID="help.retry"
+            />
+          )}
         </View>
       ) : (
         <ActionBar

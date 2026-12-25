@@ -32,7 +32,7 @@ The migrations insert 120 keys. Counted on 23 Dec 2026 by reading the `insert in
 | `series` (2), `notify` (2), `eta` (2), `reliability` (1), `ratings` (3), `visibility` (2)                         | repeating trips, notifications, ETA model, other                                                         |
 | `app` (3), `map` (4), `auth` (1), `profile` (1), `support` (1)                                                    | app version and maintenance, tile URLs, sign-in provider, timing profile, support contact                |
 
-Defaults and their meanings are listed in [design 03 §1.6](../design/03-domain-logic.md). A generated settings reference (design 09 §9.3) is **not built yet**: there is no `tools/docs/settings.ts`, and the [configuration reference](../generated/config-reference.md) covers the `.env.example` files only.
+Defaults and their meanings are listed in [design 03 §1.6](../design/03-domain-logic.md). A generated settings reference (design 09 §9.3) is **not built yet**: there is no `tools/docs/settings.ts`, and the [configuration reference](../generated/config-reference.md) does not list the settings' defaults.
 
 TODO(docs): link the generated settings reference once its generator exists (B105).
 
@@ -54,7 +54,7 @@ TODO(docs): link the generated settings reference once its generator exists (B10
 | Rules        | `/rules`    | admin edits, moderator reads | cancellation, no-show, late-arrival, contest, request, invitation and matching rules ([`groups.ts`](../../apps/console/src/pages/settings/groups.ts)) |
 | App settings | `/settings` | admin only                   | everything else                                                                                                                                       |
 
-Other administration pages built today: overview, reports, contests, members and their sanctions, staff roles, campuses ([`router.tsx`](../../apps/console/src/router.tsx)). The console's sign-in, route guard and Sign out are built; a sign-in was run on a local stack only (step B19, `apps/console/e2e-stack/`): see [chapter 07](07-identity-and-access.md#console-sign-in).
+Other administration pages built today: overview, reports, contests, members and their sanctions, staff roles, campuses ([`router.tsx`](../../apps/console/src/router.tsx)). The console's sign-in, route guard and Sign out are built; a sign-in runs on a local stack and in CI, on no host yet (step B19, `apps/console/e2e-stack/`): see [chapter 07](07-identity-and-access.md#console-sign-in).
 
 On both settings pages, typed values survive another admin's save of another setting, a save is not asked for twice and each field shows its bounds (`SettingsFaults.test.tsx`).
 
