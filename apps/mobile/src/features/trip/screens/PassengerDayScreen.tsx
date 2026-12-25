@@ -199,7 +199,7 @@ export function PassengerDayScreen({
           {...(departure === undefined ? {} : { departure })}
           {...(myPoint === undefined ? {} : { myStop: myPoint })}
           {...(carAt === undefined ? {} : { car: carAt })}
-          campus={{ at: campusAt, code: trip.campus.code }}
+          campus={{ at: campusAt, code: trip.campus.code, shortName: trip.campus.shortName }}
           attributionBottom={sheetHeight}
           testID="tripday.map"
         />

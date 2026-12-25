@@ -70,7 +70,10 @@ export function FindPassengersScreen({
   const map = useMemo(() => driverTripMap(trip), [trip]);
   const pins = useMemo(() => (query.status === 'ready' ? query.pins : []), [query]);
   const selected = selectedPinId(pins, chosen);
-  const areas = useMemo(() => pinAreas(pins, selected), [pins, selected]);
+  const areas = useMemo(
+    () => pinAreas(pins, selected, (time) => t('map.chip.by', { time })),
+    [pins, selected, t],
+  );
   const failure = query.status === 'error' ? errorText(query.error, REF) : null;
   const chosenPin = pins.find((p) => p.id === selected);
   const { sent, late } = invite;
