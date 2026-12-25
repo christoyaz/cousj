@@ -1,12 +1,13 @@
 -- B43: design 03 T-VER-7 (§3.19). The earned "Verified" mark outlives the history it was earned on: after
 -- private.job_pseudonymise_history takes the members' ids off the trip, profiles.verified_at is as it was; a completed
 -- account deletion removes it with the profile, and a new account for the same identity (provisioned by the two sign-in
--- hooks) starts unverified. Still owed with their retention jobs: job_retention_reliability and
--- job_retention_moderation change nothing. On the fixtures' T1. Fictitious people only; everything rolls back.
+-- hooks) starts unverified. private.job_retention_reliability and private.job_retention_moderation, deleting old marks,
+-- reports and sanctions of verified members, leave the mark as it was. On the fixtures' T1. Fictitious people only;
+-- everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(9);
+select plan(13);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -50,6 +51,32 @@ select is((select count(t.driver_id) + count(b.passenger_id) from public.trips a
     left join public.bookings as b on b.trip_id = t.id where t.id = pg_temp.t1()), 0::bigint,
   'T-VER-7: nothing on T1 names the driver or a passenger any more');
 select is(pg_temp.marks(), (select marks from before_), 'T-VER-7: and both marks are as they were');
+
+-- A confirmed late cancellation, a dismissed report and a warning about each verified member, then 13 months later the
+-- two jobs that delete them: losing that history changes no mark.
+insert into public.reliability_events (user_id, role, kind, trip_id, status)
+values (pg_temp.uid('U-DRV'), 'driver', 'late_cancel', pg_temp.t1(), 'confirmed'),
+  (pg_temp.uid('U-ACC'), 'passenger', 'late_cancel', pg_temp.t1(), 'confirmed');
+insert into public.reports (reporter_id, target_kind, target_user_id, category, source, evidence, status, closed_at)
+values (pg_temp.uid('U-ACC'), 'member', pg_temp.uid('U-DRV'), 'other', 'profile', '{"schema": 1}', 'dismissed', now()),
+  (pg_temp.uid('U-DRV'), 'member', pg_temp.uid('U-ACC'), 'other', 'profile', '{"schema": 1}', 'dismissed', now());
+insert into public.moderation_actions (target_user_id, moderator_id, action, reason)
+values (pg_temp.uid('U-DRV'), pg_temp.uid('U-INV'), 'warn', 'B43 pgTAP warning'),
+  (pg_temp.uid('U-ACC'), pg_temp.uid('U-INV'), 'warn', 'B43 pgTAP warning');
+-- Counted in a second statement: one statement does not see what its own call deleted.
+create temp table ran_ as select private.job_retention_reliability(now() + interval '13 months') as n;
+select ok((select n from ran_) >= 2 and not exists (select 1 from public.reliability_events as e
+    where e.user_id in (pg_temp.uid('U-DRV'), pg_temp.uid('U-ACC'))),
+  'T-VER-7: the reliability job deletes both members'' old marks');
+select is(pg_temp.marks(), (select marks from before_), 'T-VER-7: which leaves both Verified marks as they were');
+create temp table moderated_ as select private.job_retention_moderation(now() + interval '13 months') as n;
+select ok((select n from moderated_) >= 4
+    and not exists (select 1 from public.reports as r
+      where r.target_user_id in (pg_temp.uid('U-DRV'), pg_temp.uid('U-ACC')))
+    and not exists (select 1 from public.moderation_actions as a
+      where a.target_user_id in (pg_temp.uid('U-DRV'), pg_temp.uid('U-ACC'))),
+  'T-VER-7: the moderation job deletes their old reports and warnings');
+select is(pg_temp.marks(), (select marks from before_), 'T-VER-7: and both marks are still as they were');
 
 -- The completion of a deletion takes the mark away with the profile.
 create temp table gone_ as select pg_temp.uid('U-INV') as inv;

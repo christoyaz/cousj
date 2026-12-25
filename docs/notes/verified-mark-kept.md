@@ -2,8 +2,8 @@
 
 B43, design 03 T-VER-7 (pgTAP `90-verified-mark-retention`, tests only). The "Verified" mark stays through the history job
 with every trigger on, goes with a deleted account, and a new account for the same identity, provisioned by the two
-sign-in hooks, starts unverified. Still owed: `job_retention_reliability` and `job_retention_moderation` do not exist
-yet, so their "changes nothing" assertions come with them.
+sign-in hooks, starts unverified. `job_retention_reliability` and `job_retention_moderation`, deleting old late
+cancellations, reports and warnings of verified members, leave the mark as it was.
 
 Red, with two faults planted on the local stack (a trigger that clears the mark when a trip loses its driver; the token
 hook provisioning with `verified_at = now()`), then `supabase db reset`:
@@ -16,6 +16,18 @@ hook provisioning with `verified_at = now()`), then `supabase db reset`:
 #         have: true
 #         want: false
 Failed 2/9 subtests
+```
+
+Red for the two newer jobs, with a trigger planted that clears the mark when a late cancellation or a warning is deleted:
+
+```
+# Failed test 5: "T-VER-7: which leaves both Verified marks as they were"
+#         have: none none
+#         want: 2026-01-01 08:00:00+00 2026-01-01 08:00:00+00
+# Failed test 7: "T-VER-7: and both marks are still as they were"
+#         have: none none
+#         want: 2026-01-01 08:00:00+00 2026-01-01 08:00:00+00
+Failed 2/13 subtests
 ```
 
 ## AI-USAGE
