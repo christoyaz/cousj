@@ -14,6 +14,7 @@ import {
   ciSettings,
   deploy,
   deployScripts,
+  hostLimits,
   moveDomain,
   patchEnv,
   rateFindings,
@@ -116,6 +117,20 @@ describe('the script', () => {
       TRUSTED_PROXY_CIDRS: '172.16.0.0/12',
     });
     expect(settings['ACME_EMAIL']).toMatch(/\.test$/);
+  });
+
+  // The pooler's start script raises its open files to 100000: a host's Docker allows it, a hosted runner's does not.
+  it('lets a container open as many files as on a host, keeping the daemon’s other settings', () => {
+    const nofile = { Name: 'nofile', Soft: 1024, Hard: 524_288 };
+    const nproc = { Name: 'nproc', Soft: 1, Hard: 2 };
+    const made = hostLimits(
+      JSON.stringify({ 'exec-opts': ['a=b'], 'default-ulimits': { nproc, nofile: { Hard: 1 } } }),
+    );
+    expect(JSON.parse(made)).toEqual({
+      'exec-opts': ['a=b'],
+      'default-ulimits': { nproc, nofile },
+    });
+    expect(JSON.parse(hostLimits(''))).toEqual({ 'default-ulimits': { nofile } });
   });
 
   it('reads separate buckets: the first client stops at the cap and the second still passes', () => {
