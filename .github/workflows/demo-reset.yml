@@ -1,0 +1,70 @@
+# demo-reset (design 09 §5.7; B23): every night the staging demo data is reloaded, so that trips "today" are today's.
+# It signs in as `deploy` with a second key that the host lets run `demo-reset.sh reset` and nothing else (a forced
+# command and a sudo rule; docs/runbooks/demo-reset.md). No step checks out or runs repository code.
+# - Turned on by the repository variable STAGING_DEMO_RESET=on; any other value pauses it (the night before a session).
+# - The `staging-e2e` environment holds the key with the host's name and pinned host key, allows the branch main only
+#   and has no reviewer, since a nightly run cannot wait for one.
+# - The log of a public repository is public: only the script's own lines of the host's answer are printed.
+name: demo-reset
+
+on:
+  schedule:
+    - cron: '17 22 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+# Not the deploy-staging group: a second waiting run in a group drops the first, and that could drop a deploy.
+concurrency:
+  group: demo-reset
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    if: >-
+      vars.STAGING_DEMO_RESET == 'on' &&
+      github.repository == 'christoyaz/cousj' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging-e2e
+    steps:
+      - name: Reload the demo data on the host
+        env:
+          STAGING_RESET_SSH_KEY: ${{ secrets.STAGING_RESET_SSH_KEY }}
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ -n "$STAGING_RESET_SSH_KEY" && -n "$STAGING_HOST" && -n "$STAGING_KNOWN_HOSTS" ]] ||
+            { echo 'the staging-e2e environment lacks STAGING_RESET_SSH_KEY, STAGING_HOST or STAGING_KNOWN_HOSTS'; exit 1; }
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          umask 077
+          printf '%s\n' "$STAGING_RESET_SSH_KEY" > "$dir/key"
+          printf '%s\n' "$STAGING_KNOWN_HOSTS" > "$dir/known_hosts"
+          # The host runs its one command whatever is asked; "reset" only says what that is. It takes the deploy lock,
+          # so while a deploy or a map upload runs it refuses at once, changing nothing: only that is tried again.
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            status=0
+            ssh -i "$dir/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$dir/known_hosts" -o BatchMode=yes -o ConnectTimeout=20 \
+              -o ServerAliveInterval=30 "deploy@$STAGING_HOST" reset > "$dir/reply" 2>&1 < /dev/null || status=$?
+            # The script's own lines start with the time; the last step prints one line without it. Anything else
+            # (Docker's, the database's, which could quote a row) stays on the host.
+            grep -E '^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z |exports bucket emptied )' "$dir/reply" || true
+            if ((status == 0)); then exit 0; fi
+            if ! grep -q 'a deploy is running' "$dir/reply"; then
+              if ((status == 255)); then
+                echo 'could not sign in to the host, or the connection dropped: check the three secrets; if the reset had started, run this workflow again'
+              elif ! grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z ' "$dir/reply"; then
+                echo "the host did not run the reset script (status $status): run allow-key on the host again (docs/runbooks/demo-reset.md)"
+              else
+                echo "the reset failed (status $status): do what the line above says (details stay on the host: run it there to read them); for the wipe or the load, sudo /opt/cousj/bin/demo-reset.sh check on the host shows why and changes no data"
+              fi
+              exit "$status"
+            fi
+            echo "the host is busy (attempt $attempt of 10)"
+            if ((attempt < 10)); then sleep 60; fi
+          done
+          exit 1

@@ -70,6 +70,8 @@ services:
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false'
       GOTRUE_MAILER_AUTOCONFIRM: 'false'
       GOTRUE_SMS_AUTOCONFIRM: 'false'
+      # Auth's log level (01 §12, 08 §19): compose-guard keeps it at error; tools/pentest/log checks it live.
+      GOTRUE_LOG_LEVEL: error
       # The fictitious identity provider, GoTrue's built-in keycloak provider (01 §6.2, §8.2; 08 §5.1).
       GOTRUE_EXTERNAL_KEYCLOAK_ENABLED: ${KEYCLOAK_ENABLED:-false}
       GOTRUE_EXTERNAL_KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-}
@@ -350,7 +352,7 @@ services:
   keycloak:
     # The fictitious identity provider, realm usj-dev (01 §8.2). Forbidden in production (preflight,
     # profile-guard). Its own database and role in the stack's Postgres, made by deploy.sh.
-    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
     profiles: [idp-dev]
     restart: unless-stopped
     command: ['start', '--import-realm']
@@ -390,8 +392,8 @@ services:
 
   osrm:
     # The routing engine (B15; 01 §9.1, ADR 0024): Lebanon's car graph, built off the host (tools/osrm/build.ts).
-    # On the Docker network only, with no published port: every OSRM URL carries coordinates (04 PV-2), so it logs
-    # warnings only. Its profile stays off until the graph is in $COUSJ_DATA_DIR/osrm/current.
+    # On the Docker network only, with no published port: every OSRM URL carries coordinates (04 PV-2), and its warnings
+    # name the failed request, so it logs errors only. Its profile stays off until the graph is in $COUSJ_DATA_DIR/osrm/current.
     image: ghcr.io/project-osrm/osrm-backend:v26.9.0-debian@sha256:8a1b1bc938412f15f9b5b32d794c4ec6bf4a85dfbbabfa0a014b70b187edb53b
     profiles: [routing]
     restart: unless-stopped
@@ -407,7 +409,7 @@ services:
       - --max-viaroute-size
       - '10'
       - --verbosity
-      - WARNING
+      - ERROR
       - /data/current/lebanon.osrm
     volumes:
       - ${COUSJ_DATA_DIR:?}/osrm:/data:ro,z

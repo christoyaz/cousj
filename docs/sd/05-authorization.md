@@ -76,7 +76,7 @@ A searching member sees the driver's route and the departure point before accept
 - stops shown as approximate areas with no names until acceptance (the setting can be changed by an admin);
 - blocked, suspended and banned members excluded.
 
-Not built: the daily search-volume flag for moderators, and coarsening exact coordinates 30 days after a trip. The departure pin is shown exactly.
+Not built: the daily search-volume flag for moderators. Exact points of a past trip are deleted 30 days after it ends (`83-retention-trip-data`). The departure pin is shown exactly.
 
 ## Blocks
 
@@ -84,13 +84,13 @@ Not built: the daily search-volume flag for moderators, and coarsening exact coo
 
 ## Sanctions
 
-| Capability                     | Suspended (7 or 30 days)                                                                            | Banned                                |
-| ------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Search, publish, request, chat | No                                                                                                  | No                                    |
-| Own data and export            | Yes                                                                                                 | Yes                                   |
-| Future trips and bookings      | Those that start before the suspension ends are cancelled by the system; repeating trips are paused | Cancelled by the system; series ended |
-| Staff roles                    | Not usable                                                                                          | Revoked                               |
-| Sessions ended                 | **Not built**                                                                                       | **Not built**                         |
+| Capability                     | Suspended (7 or 30 days)                                                                            | Banned                                                   |
+| ------------------------------ | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Search, publish, request, chat | No                                                                                                  | No                                                       |
+| Own data and export            | Yes                                                                                                 | Yes                                                      |
+| Future trips and bookings      | Those that start before the suspension ends are cancelled by the system; repeating trips are paused | Cancelled by the system; series ended                    |
+| Staff roles                    | Not usable                                                                                          | Revoked                                                  |
+| Sessions ended                 | Built (#860); a token already issued lives up to an hour                                            | Built (#860); a token already issued lives up to an hour |
 
 A moderator may warn or suspend; only an admin with a fresh sign-in may ban or lift a ban. A reason is required and the action is audited.
 

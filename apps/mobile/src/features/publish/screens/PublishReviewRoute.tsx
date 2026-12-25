@@ -137,27 +137,34 @@ export function PublishReviewRoute() {
   const consentOpen = state.step === 'consent' || state.step === 'granting';
   return (
     <View style={{ flex: 1 }}>
-      <PublishReviewScreen
-        form={form}
-        firstDay={repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES)}
-        campus={campus}
-        map={
-          mapData === null || mapData.parts.length === 0 || route === null ? null : (
-            <View
-              style={{
-                height: MAP_HEIGHT,
-                overflow: 'hidden',
-                borderRadius: theme.radius.md,
-              }}
-            >
-              <TripRouteMap key={route} data={mapData} />
-            </View>
-          )
-        }
-        publishing={state.step === 'publishing' || state.step === 'granting'}
-        onBack={() => router.back()}
-        onPublish={() => void flow.publish()}
-      />
+      {/* The review is out of the screen reader's reach while the consent sheet is over it. */}
+      <View
+        style={{ flex: 1 }}
+        accessibilityElementsHidden={consentOpen}
+        importantForAccessibility={consentOpen ? 'no-hide-descendants' : 'auto'}
+      >
+        <PublishReviewScreen
+          form={form}
+          firstDay={repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES)}
+          campus={campus}
+          map={
+            mapData === null || mapData.parts.length === 0 || route === null ? null : (
+              <View
+                style={{
+                  height: MAP_HEIGHT,
+                  overflow: 'hidden',
+                  borderRadius: theme.radius.md,
+                }}
+              >
+                <TripRouteMap key={route} data={mapData} />
+              </View>
+            )
+          }
+          publishing={state.step === 'publishing' || state.step === 'granting'}
+          onBack={() => router.back()}
+          onPublish={() => void flow.publish()}
+        />
+      </View>
       {consentOpen ? (
         <LiveConsentHost
           recording={state.step === 'granting'}

@@ -3,9 +3,11 @@
 // didn't come and I've arrived each send one fresh event id; the quick replies go to the trip's conversation.
 // get_trip is read through useTrip (a fake here; its page goes through the real parsePassengerTrip); every other
 // call goes to a fake Supabase client.
+import { AccessibilityInfo, Platform } from 'react-native';
 import { parsePassengerTrip } from '@cousj/schemas';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
+import { formatTime } from '../../../lib/time';
 import { renderWithI18n } from '../../../test/render';
 import type { LiveCarView } from '../../live/live-car';
 import { resetConnection, setConnection } from '../../../lib/connection';
@@ -19,6 +21,7 @@ let mockRespond: (call: Call) => Promise<Answer>;
 const mockPush = jest.fn<undefined, [unknown]>();
 const mockRefetch = jest.fn();
 let mockKeys = 0;
+let mockFocused = true;
 let mockNow = new Date('2026-12-18T07:00:00+02:00');
 let mockTrip: unknown;
 
@@ -82,7 +85,7 @@ jest.mock('../../../lib/supabase', () => ({
 }));
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocused,
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => ({ tripId: TRIP }),
 }));
@@ -219,6 +222,7 @@ beforeEach(() => {
   mockCar = null;
   mockCarCalls.length = 0;
   mockMapProps = {};
+  mockFocused = true;
   serve();
 });
 
@@ -246,6 +250,113 @@ describe('TripDayRoute for a booked passenger', () => {
     expect(await screen.findByText('On the way · live')).toBeOnTheScreen();
     expect(screen.getByText('by 08:30')).toBeOnTheScreen();
     expect(screen.queryByText('Pickup')).not.toBeOnTheScreen();
+  });
+
+  describe('the map chips (07 §5.3; S0-34: the passenger reads "You", never another rider)', () => {
+    const chipTexts = () => (mockMapProps['chips'] as { text: string }[]).map((chip) => chip.text);
+    const hhmm = (iso: string) => formatTime(new Date(iso));
+
+    it("writes You on my own stop and the campus's time at the campus", async () => {
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('Pickup');
+      expect(mockMapProps['chips']).toEqual([
+        { at: { lat: 33.91, lng: 35.56 }, text: `You · ${hhmm(T('07:41'))}` },
+        { at: { lat: 33.95, lng: 35.6 }, text: `CST by ${hhmm(T('08:30'))}` },
+      ]);
+    });
+
+    it('writes no campus chip on the way home', async () => {
+      mockTrip = page({ direction: 'from_campus' });
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByRole('button', { name: /^Maya Khoury/ });
+      expect(chipTexts()).toEqual([`You · ${hhmm(T('07:41'))}`]);
+    });
+
+    const live = (seconds: string) => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = {
+        marker: null,
+        line: { kind: 'live' },
+        eta: { stops: [{ seq: 1, at: new Date(seconds).getTime() }], campusAt: null },
+      };
+    };
+
+    it.each([
+      ['an early car: never before the promise', T('07:34'), '07:41'],
+      ['the minute rounded as the card rounds it', '2026-12-18T07:46:40+02:00', '07:47'],
+    ])('reads the same time as the pickup range (%s)', async (_case, eta, shown) => {
+      live(eta);
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('On the way · live');
+      expect(chipTexts()[0]).toBe(`You · ${hhmm(T(shown))}`);
+    });
+
+    it('drops You once I am on board to the campus, and keeps the promise', async () => {
+      mockNow = at('07:50');
+      mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('by 08:30');
+      expect(chipTexts()).toEqual([`CST by ${hhmm(T('08:30'))}`]);
+    });
+
+    it('keeps You on my drop-off while I ride home', async () => {
+      mockNow = at('07:50');
+      mockTrip = page(
+        { status: 'in_progress', direction: 'from_campus' },
+        { status: 'boarded', boardedAt: T('07:26') },
+      );
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByRole('button', { name: /^Maya Khoury/ });
+      expect(chipTexts()).toEqual([`You · ${hhmm(T('07:41'))}`]);
+    });
+
+    it('writes no chip once the trip is over', async () => {
+      mockTrip = page({ status: 'cancelled' });
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByTestId('route-map', { includeHiddenElements: true });
+      expect(chipTexts()).toEqual([]);
+    });
+
+    it('places no You when two stops could be mine', async () => {
+      const trip = page();
+      const mine = trip.stops.find((s) => s.kind === 'pickup');
+      if (mine === undefined) throw new Error('no pickup stop');
+      mockTrip = {
+        ...trip,
+        stops: [
+          ...trip.stops,
+          { ...mine, seq: 3, etaAt: T('07:35'), point: { lat: 33.92, lng: 35.57 } },
+        ],
+      };
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('Pickup');
+      expect(chipTexts()).toEqual([`CST by ${hhmm(T('08:30'))}`]);
+    });
+
+    it('labels the campus once: the chip on the way there, the name on the way home', async () => {
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('Pickup');
+      expect(mockMapProps['campus']).not.toHaveProperty('shortName');
+      mockTrip = page({ direction: 'from_campus' });
+      await act(() => mockTopicChanged?.());
+      await waitFor(() =>
+        expect(mockMapProps['campus']).toHaveProperty('shortName', 'CST Mar Roukoz'),
+      );
+    });
+
+    it('takes the live time of my stop once the driver shares it', async () => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = {
+        marker: null,
+        line: { kind: 'live' },
+        eta: { stops: [{ seq: 1, at: at('07:47').getTime() }], campusAt: null },
+      };
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('On the way · live');
+      expect(chipTexts()[0]).toBe(`You · ${hhmm(T('07:47'))}`);
+    });
   });
 
   describe('the live car (B38a; 05 M36 ride status and live states)', () => {
@@ -1011,4 +1122,105 @@ describe('TripDayRoute for a passenger: what the status line says (05 M36, 04 §
     await act(() => mockTopicChanged?.());
     expect(region(await screen.findByText('Running late · at CST about 08:38'))).toBe('polite');
   });
+});
+
+// The status line is a live region, which only Android has.
+describe('TripDayRoute for a passenger on iOS: the status line is said (05 M36 A11y)', () => {
+  let said: string[];
+  beforeEach(() => {
+    said = [];
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation((words) => void said.push(words));
+    mockNow = at('07:50');
+    mockTrip = page({ status: 'in_progress' });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const become = async (car: LiveCarView) => {
+    mockCar = car;
+    await act(() => mockTopicChanged?.());
+  };
+  const late = (hhmm: string): LiveCarView => ({
+    marker: null,
+    line: { kind: 'live' },
+    eta: { stops: [], campusAt: at(hhmm).getTime() },
+  });
+
+  it.each([
+    ['ended', 'Sharing ended'],
+    ['notShared', 'Live location not shared for this trip'],
+  ] as const)('when it becomes %s', async (kind, words) => {
+    mockCar = { marker: null, line: { kind: 'live' } };
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('On the way · live');
+    said.length = 0;
+    await become({ marker: null, line: { kind } });
+    await screen.findByText(words);
+    expect(said).toEqual([words]);
+  });
+
+  it('when the late time moves by 2 min or more, not by less', async () => {
+    mockCar = late('08:35');
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Running late · at CST about 08:35');
+    said.length = 0;
+    await become(late('08:36'));
+    expect(said).toEqual([]);
+    await become(late('08:38'));
+    expect(said).toEqual(['Running late · at CST about 08:38']);
+  });
+
+  it('not again when the same late time comes back after a gap in the positions', async () => {
+    mockCar = late('08:35');
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Running late · at CST about 08:35');
+    said.length = 0;
+    await become({ ...late('08:35'), line: { kind: 'stale', elapsedMs: 60_000 } });
+    await become(late('08:35'));
+    expect(said).toEqual([]);
+  });
+
+  it('not again on the way back to the screen, but a time that moved meanwhile is said', async () => {
+    mockCar = late('08:35');
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Running late · at CST about 08:35');
+    said.length = 0;
+    mockFocused = false;
+    await become(late('08:35'));
+    mockFocused = true;
+    await become(late('08:35'));
+    expect(said).toEqual([]);
+    mockFocused = false;
+    await become(late('08:40'));
+    await become(late('08:41'));
+    mockFocused = true;
+    await become(late('08:41'));
+    expect(said).toEqual(['Running late · at CST about 08:41']);
+  });
+
+  it('not while the line counts how old the position is', async () => {
+    mockCar = { marker: null, line: { kind: 'stale', elapsedMs: 30_000 } };
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText(/30 s/);
+    expect(said).toEqual([]);
+  });
+
+  it('not while another screen covers the trip day', async () => {
+    mockFocused = false;
+    mockCar = { marker: null, line: { kind: 'ended' } };
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('tripday.sheet', { includeHiddenElements: true });
+    expect(said).toEqual([]);
+  });
+});
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await renderWithI18n(<TripDayRoute />);
+  expect(await screen.findByText('Pickup')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Trip day, (half|full) height$/));
 });

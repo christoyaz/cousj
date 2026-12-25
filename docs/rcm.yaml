@@ -13,266 +13,424 @@ rows:
     source: brief
     text: "« …destinée à l'ensemble de la communauté de l'USJ : étudiants, … » — the audience includes students"
     status: in-progress
+    # open: sign-in of students with a real USJ account (after selection, AT-1 dropped 15 Dec; STI); a tester of that audience (B103, student)
     steps: [B07, B09, B103] # B07 student personas; B09 eligibility hooks; B103 a student tester
-    evidence: [packages/test-fixtures/personas.json]
+    evidence:
+      - packages/test-fixtures/personas.json
+      - tools/keycloak/hooks.int.test.ts
+      - supabase/tests/hooks/05-hook-before-user-created.test.sql
+      - supabase/tests/hooks/06-hook-custom-access-token.test.sql
   - id: C-02
     source: brief
     text: '« … enseignants … » — the audience includes teachers'
     status: in-progress
+    # open: sign-in of teachers with a real USJ account (after selection, AT-1 dropped 15 Dec; STI); a tester of that audience (B103, student)
     steps: [B07, B09, B103] # B07 teacher personas; B09 eligibility hooks; B103 a teacher-like tester
-    evidence: [packages/test-fixtures/personas.json]
+    evidence:
+      - packages/test-fixtures/personas.json
+      - tools/keycloak/hooks.int.test.ts
+      - supabase/tests/hooks/05-hook-before-user-created.test.sql
+      - supabase/tests/hooks/06-hook-custom-access-token.test.sql
   - id: C-03
     source: brief
     text: '« … et membres du personnel des services généraux (PSG) » — the audience includes general-services staff (PSG)'
     status: in-progress
+    # open: sign-in of PSG staff with a real USJ account (after selection, AT-1 dropped 15 Dec; STI); a tester of that audience (B103, student)
     steps: [B07, B09, B53, B103] # B07 PSG personas; B09 eligibility hooks; B53, B103 PSG-like testers
-    evidence: [packages/test-fixtures/personas.json]
+    evidence:
+      - packages/test-fixtures/personas.json
+      - tools/keycloak/hooks.int.test.ts
+      - supabase/tests/hooks/05-hook-before-user-created.test.sql
+      - supabase/tests/hooks/06-hook-custom-access-token.test.sql
 
   # Research 01 §1.2: deliverable level (L-01..L-03)
   - id: L-01
     source: brief
     text: '« Le concours vise un prototype fonctionnel et démontrable (MVP) » — the target is a working, demonstrable MVP'
-    status: planned
+    status: in-progress
+    # open: the gate runs and a full demo run on a phone (B22, B48, B55; phone session)
     steps: [B22, B48, B55] # index §8 MVP line (B22, B48, B55, B101): the gates
-    evidence: []
+    evidence:
+      - docs/presentation/demo-script.md
+      - e2e/maestro/config.yaml
   - id: L-02
     source: brief
     text: "« …avec une architecture pensant déjà au passage à l'échelle… » — the architecture must already be designed to scale"
-    status: planned
+    status: in-progress
+    # open: the load test and EXPLAIN plans (B101); the figures are design estimates
     steps: [B101] # index §8 MVP line: the load test
-    evidence: []
+    evidence:
+      - docs/td/14-scalability-operations-backups.md
+      - docs/dg/01-target-architecture.md
   - id: L-03
     source: brief
     text: '« …et à un déploiement réel si le projet est retenu. » — it must be ready for real deployment if selected'
-    status: planned
+    status: in-progress
+    # staging: deploy-staging 51532349420 (2026-12-24, main 7e7c7202): deploy job with its smoke test green
+    # open: production readiness and runbooks (B100), the DG rehearsal (B108), go-live rows (STI)
     steps: [B16, B17, B100, B108] # staging stack, operations, production readiness, the DG rehearsal
-    evidence: []
+    evidence:
+      - .github/workflows/deploy-staging.yml
+      - infra/scripts/deploy.sh
+      - infra/scripts/smoke.sh
+      - docs/dg/12-go-live-checklist.md
 
   # Research 01 §1.3: core features (F-00..F-12); F-07, F-08 and F-09 split one bullet ([I] in research 01)
   - id: F-00
     source: brief
     text: "« L'application devra notamment permettre : » — the app must at least allow F-01 … F-12"
-    status: planned
+    status: in-progress
+    # open: G-C end-to-end check of F-01 to F-12 (B48; phone session)
     steps: [B48] # G-C checks all six brief functions end to end
-    evidence: []
+    evidence:
+      - docs/presentation/demo-script.md
   - id: F-01
     source: brief
     text: "« l'authentification des utilisateurs via leur compte institutionnel » — users sign in with their institutional USJ account"
     status: in-progress
+    # open: USJ's Microsoft sign-in, Keycloak stands in (after selection, AT-1 dropped 15 Dec; STI); sign-in seen on a device (B08b; phone session)
     steps: [B07, B08, B09, AT-1] # index §8 F1
     evidence:
-      [
-        infra/keycloak/realm-usj-dev.json,
-        tools/keycloak/claims.int.test.ts,
-        supabase/config.toml,
-        tools/keycloak/gotrue.int.test.ts,
-        tools/keycloak/hooks.int.test.ts,
-        supabase/tests/hooks/05-hook-before-user-created.test.sql,
-      ]
+      - infra/keycloak/realm-usj-dev.json
+      - tools/keycloak/claims.int.test.ts
+      - supabase/config.toml
+      - tools/keycloak/gotrue.int.test.ts
+      - tools/keycloak/hooks.int.test.ts
+      - supabase/tests/hooks/05-hook-before-user-created.test.sql
+      - e2e/maestro/auth/sign-in.yaml
   - id: F-02
     source: brief
     text: '« la publication, … de trajets » — a driver publishes (offers) a trip'
-    status: planned
+    status: done
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): publish/one-day-to-campus, publish/series-and-return and onboarding/driver-attestation passed
+    # open (beyond the brief): a device run (phone session)
     steps: [B28, B29] # index §8 F2: one-day trips (B28), repeating trips (B29)
-    evidence: []
+    evidence:
+      - supabase/tests/database/19-publish-trip.test.sql
+      - supabase/tests/database/55-publish-repeat.test.sql
+      - apps/mobile/src/features/publish/__tests__/publish-flow.test.ts
+      - apps/mobile/src/features/publish/__tests__/PublishReviewScreen.test.tsx
+      - e2e/maestro/publish/one-day-to-campus.yaml
   - id: F-03
     source: brief
     text: '« …la modification … de trajets » — a driver edits their own trip'
-    status: planned
+    status: in-progress
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): trips/edit-notifies-free-cancel (driver's side) and trips/edit-time (driver and passenger) passed
+    # open: series changes without a screen (B29)
     steps: [B29, B36] # index §8 F2: update_trip_series (B29), update_trip (B36)
-    evidence: []
+    evidence:
+      - supabase/tests/database/38-trip-edits.test.sql
+      - supabase/tests/database/39-trip-edit-quotes.test.sql
+      - apps/mobile/src/features/trip/__tests__/EditTripRoute.test.tsx
+      - e2e/maestro/trips/edit-time.yaml
   - id: F-04
     source: brief
     text: "« …et l'annulation de trajets » — a driver cancels a trip"
-    status: planned
+    status: in-progress
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): trips/driver-late-cancel-reason is outside the core suite and did not run
+    # open: that flow run; ending or skipping a series in the app (B29)
     steps: [B29, B36] # index §8 F2: end_trip_series and skip_series_date (B29), cancel_trip (B36)
-    evidence: []
+    evidence:
+      - supabase/tests/database/36-cancel.test.sql
+      - apps/mobile/src/features/trip/__tests__/DriverCancelSheet.test.tsx
+      - e2e/maestro/trips/driver-late-cancel-reason.yaml
   - id: F-05
     source: brief
     text: '« la recherche … de trajets disponibles » — search available trips'
-    status: planned
+    status: done
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): find/search-request, find/csh-wednesday and home/where-to-campus passed
+    # open (beyond the brief): routed ranking seen with a routing graph (B30)
     steps: [B30] # index §8 F3: search_trips
-    evidence: []
+    evidence:
+      - supabase/tests/database/21-search-trips.test.sql
+      - apps/mobile/src/features/find/__tests__/ResultsRoute.test.tsx
+      - e2e/maestro/find/search-request.yaml
   - id: F-06
     source: brief
     text: '« …et la consultation de trajets disponibles » — view the list and details of available trips'
-    status: planned
+    status: done
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): find/search-request passed (result list, person card, trip sheet)
     steps: [B30, B31] # index §8 F3: the results (B30), the trip detail (B31)
-    evidence: []
+    evidence:
+      - supabase/tests/database/20-trip-read.test.sql
+      - apps/mobile/src/features/find/__tests__/SearchResultsScreen.test.tsx
+      - apps/mobile/src/features/trip/__tests__/TripDetailSheet.test.tsx
+      - e2e/maestro/find/search-request.yaml
   - id: F-07
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (a) — a passenger sends a request to join'
-    status: planned
+    status: done
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): find/search-request passed (request sent, shown as pending)
     steps: [B31, B32] # index §8 F4: create_ride_request (B31), passenger request pins (B32)
-    evidence: []
+    evidence:
+      - supabase/tests/database/24-request-rpcs.test.sql
+      - apps/mobile/src/features/trip/__tests__/RequestSeatSheet.test.tsx
+      - e2e/maestro/find/search-request.yaml
   - id: F-08
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (b) — the driver accepts or declines requests'
-    status: planned
+    status: in-progress
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): requests/accept-with-warning passed
+    # open: decline has no flow (B33)
     steps: [B33] # index §8 F4: accept_ride_request, decline_ride_request
-    evidence: []
+    evidence:
+      - supabase/tests/database/28-accept.test.sql
+      - supabase/tests/database/29-decline.test.sql
+      - apps/mobile/src/features/requests/__tests__/RequestAnswer.test.tsx
+      - e2e/maestro/requests/accept-with-warning.yaml
   - id: F-09
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (c) — the request lifecycle'
-    status: planned
+    status: in-progress
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): no flow covers withdrawal, expiry or automatic withdrawal
+    # open: a flow for them (B31, B33)
     steps: [B31, B33] # index §8 F4: withdrawal and expiry (B31), the other requests auto-withdrawn (B33)
-    evidence: []
+    evidence:
+      - supabase/tests/database/26-request-expiry.test.sql
+      - supabase/tests/database/28-accept.test.sql
+      - supabase/tests/database/29-decline.test.sql
+      - apps/mobile/src/features/requests/__tests__/offline-withdraw.test.tsx
   - id: F-10
     source: brief
     text: '« la communication entre conducteurs et passagers » — drivers and passengers can communicate'
-    status: planned
+    status: in-progress
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): chat/quick-reply passed (typed messages sent, one side only)
+    # open: two devices exchanging messages (phone session)
     steps: [B35] # index §8 F5
-    evidence: []
+    evidence:
+      - supabase/tests/database/36-send-message.test.sql
+      - supabase/tests/database/37-chat-reads.test.sql
+      - apps/mobile/src/features/chat/__tests__/ConversationRoute.test.tsx
+      - e2e/maestro/chat/quick-reply.yaml
   - id: F-11
     source: brief
     text: "« l'envoi de notifications relatives aux trajets … » — notifications about trips"
-    status: planned
+    status: in-progress
+    # open: a push received on a phone (B13c; student for the push credentials, phone session); iOS push
     steps: [B13, B25, B34] # index §8 F6; saved-search alerts and per-type settings are X7 (B91, B93)
     evidence:
       - supabase/tests/database/13-push-outbox.test.sql # B13a: the inbox and the outbox
       - supabase/functions/notify-dispatch/dispatch.test.ts # B13b: the generic push, retries, pruning
       - tools/push/dispatch.int.test.ts # B13b: end to end against the fake Expo Push server
+      - supabase/tests/database/16-inbox.test.sql
+      - e2e/maestro/notifications/inbox-routes.yaml
   - id: F-12
     source: brief
     text: '« … et aux demandes » — notifications about requests'
-    status: planned
+    status: in-progress
+    # open: a request notification received on a phone (B13c; student, phone session)
     steps: [B13, B25, B33, B34] # index §8 F6; the request.* and invite.* notifications in B33
     evidence:
       - supabase/tests/database/13-push-outbox.test.sql # B13a: the inbox and the outbox
       - supabase/functions/notify-dispatch/dispatch.test.ts # B13b: the generic push, retries, pruning
       - tools/push/dispatch.int.test.ts # B13b: end to end against the fake Expo Push server
+      - supabase/tests/database/16-inbox.test.sql
+      - e2e/maestro/notifications/inbox-routes.yaml
+      - supabase/tests/database/29-decline.test.sql
 
   # Research 01 §1.4: optional extras (O-00..O-13)
   - id: O-00
     source: brief
     text: '« Les participants sont libres de proposer toute fonctionnalité complémentaire… » — participants may add any feature that improves UX, security, reliability or efficiency'
     status: planned
+    # open: each extra justified in TD 11 and on its deck slide (B105, B112)
     steps: [B105, B112] # each extra justified in TD 11 (the extras) and on its deck slide
     evidence: []
   - id: O-01
     source: brief
     text: '« un système de profils… » — user profiles'
-    status: planned
+    status: in-progress
+    # open: the remaining profile screens (B26); photo (B58); phone session
     steps: [B26, B58] # index §8 profiles line: profile basics (B26), profile photo (B58)
-    evidence: []
+    evidence:
+      - supabase/tests/database/32-profile.test.sql
+      - apps/mobile/src/features/trip/__tests__/TripDetailSheet.test.tsx
   - id: O-02
     source: brief
     text: '« …/vérification (photo, …) » — verification using a photo'
-    status: planned
+    status: in-progress
+    # open: profile photo (B58); the Verified mark seen on a device (phone session)
     steps: [B26, B38, B58] # index §8 profiles line: the Verified mark (read B26, set B38), the photo (B58)
-    evidence: []
+    evidence:
+      - supabase/tests/database/32-profile.test.sql
   - id: O-03
     source: brief
     text: '« …informations sur le véhicule) » — vehicle information'
     status: planned
+    # open: vehicle information (B57)
     steps: [B57] # index §8 profiles line: vehicle models and car details
     evidence: []
   - id: O-04
     source: brief
     text: "« …et d'évaluation (notation conducteur… » — rating the driver"
     status: planned
+    # open: ratings (B75, B76)
     steps: [B75, B76] # index §8 profiles line: ratings, the rating summary
     evidence: []
   - id: O-05
     source: brief
     text: '« …/passager) » — rating the passenger'
     status: planned
+    # open: ratings (B75, B76)
     steps: [B75, B76] # index §8 profiles line: ratings, the rating summary
     evidence: []
   - id: O-06
     source: brief
     text: "« un mécanisme de signalement … en cas d'abus ou de comportement inapproprié » — reporting abuse or inappropriate behaviour"
-    status: planned
+    status: in-progress
+    # open: report seen end to end on a device (B39; phone session)
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): safety/report-block passed (report and block from a chat)
     steps: [B39] # index §8 reporting line (B39, B40): report and block
-    evidence: []
+    evidence:
+      - supabase/tests/database/39-reports.test.sql
+      - supabase/tests/database/40-block.test.sql
+      - apps/mobile/src/features/safety/__tests__/ReportSheet.test.tsx
+      - e2e/maestro/safety/report-block.yaml
   - id: O-07
     source: brief
     text: '« un mécanisme de …/modération… » — moderation'
-    status: planned
+    status: in-progress
+    # CI: pr-checks 51555161556 (2026-12-24, merge queue, cbcec2af): static, unit, db and integration jobs green
+    # open: one console sign-in and one moderation decision on staging (student, B16c)
     steps: [B40] # index §8 reporting line: the console's reports and moderation
-    evidence: []
+    evidence:
+      - supabase/tests/database/82-moderation-scope.test.sql
+      - supabase/tests/database/83-access-checks.test.sql
+      - supabase/tests/database/83-staff-session.test.sql
+      - supabase/tests/database/51-moderation-tables.test.sql
+      - supabase/tests/database/52-admin-report-reads.test.sql
+      - supabase/tests/database/55-sanctions.test.sql
+      - supabase/tests/database/60-sanction-ban.test.sql
+      - apps/console/e2e/moderation.spec.ts
   - id: O-08
     source: brief
     text: '« une attention particulière à la protection des données personnelles des utilisateurs » — special care for personal data'
-    status: planned
+    status: in-progress
+    # open: deletion tried end to end, the remaining retention purges (B43); approved privacy notice (student)
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): privacy/export passed
     steps: [B43] # index §8: B43 and every schema step
-    evidence: []
+    evidence:
+      - security/inventory-check.ts
+      - docs/data-inventory.yaml
+      - supabase/tests/database/50-privacy-consents.test.sql
+      - supabase/tests/database/52-export-account.test.sql
+      - supabase/tests/database/78-privacy-retention.test.sql
+      - supabase/tests/database/83-delete-account.test.sql
+      - supabase/tests/database/86-privacy-pen-tests.test.sql
   - id: O-09
     source: brief
     text: "« une estimation/affichage de l'impact environnemental (par exemple, calcul du nombre de kilomètres mutualisés… » — estimate and display environmental impact, e.g. shared kilometres"
     status: planned
+    # open: impact metrics (B72)
     steps: [B72] # index §8 impact line: Impact USJ
     evidence: []
   - id: O-10
     source: brief
     text: '« …et une estimation des émissions de CO₂ évitées, etc.) » — estimated CO₂ avoided'
     status: planned
+    # open: impact metrics (B72)
     steps: [B72] # index §8 impact line: Impact USJ
     evidence: []
   - id: O-11
     source: brief
     text: '« …etc. » — other impact metrics'
     status: planned
+    # open: impact metrics (B72)
     steps: [B72] # index §7 Impact USJ row: money saved
     evidence: []
   - id: O-12
     source: brief
     text: '« la gestion des trajets récurrents… » — recurring trips'
-    status: planned
+    status: in-progress
+    # open: weekly seat bookings (B37); pause and end screens (B29); a device run (phone session)
     steps: [B23, B29, B37, B44] # index §8 recurring line; holidays: the table (B23), the calendar (B44)
-    evidence: []
+    evidence:
+      - supabase/tests/database/55-publish-repeat.test.sql
+      - supabase/tests/database/48-materialise-series.test.sql
+      - supabase/tests/database/46-trip-series.test.sql
+      - supabase/tests/database/47-trip-series-exceptions.test.sql
+      - supabase/tests/database/80-series-manage.test.sql
+      - e2e/maestro/publish/series-and-return.yaml
   - id: O-13
     source: brief
     text: '« …et le support du multi-campus. » — multi-campus support'
     status: in-progress
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): home/where-to-campus and find/csh-wednesday passed; find/two-campuses is outside the core suite and proves nothing as written
+    # open: a two-campus flow that signs in and asserts a real name (B21)
     steps: [B11, B23, B44, B47] # index §8 multi-campus line
     evidence:
-      [
-        supabase/migrations/20261222160000_b23_reference_rows.sql,
-        supabase/tests/database/09-member-places.test.sql,
-      ]
+      - supabase/migrations/20261222160000_b23_reference_rows.sql
+      - supabase/tests/database/09-member-places.test.sql
+      - supabase/tests/database/21-search-trips.test.sql
+      - supabase/tests/database/77-admin-list-campuses.test.sql
+      - supabase/tests/database/78-admin-upsert-campus.test.sql
+      - e2e/maestro/find/two-campuses.yaml
+      - apps/console/src/pages/campuses/GatesPanel.test.tsx
+      - e2e/maestro/find/csh-wednesday.yaml
 
   # Research 01 §1.5: constraints (C-04..C-10)
   - id: C-04
     source: brief
     text: "« L'application devra être utilisable sur les principales plateformes mobiles, au minimum Android et iOS. » (Android part) — usable on Android"
-    status: planned
+    status: in-progress
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): 25 flows passed, 1 failed (map/no-map)
+    # open: map/no-map passing on main, the flows outside the core suite (B21, B49); a phone session
     steps: [B04, B21, B49] # index §8 platforms line (B04, B06, B21, B49)
-    evidence: []
+    evidence:
+      - .github/workflows/android-e2e.yml
+      - e2e/maestro/launch.yaml
+      - evidence/index.md
   - id: C-05
     source: brief
     text: "« L'application devra être utilisable sur les principales plateformes mobiles, au minimum Android et iOS. » (iOS part) — usable on iOS"
     status: planned
+    # open: an iOS build and a simulator video (B06, B49; student for Codemagic); ios-sim runs on open pull requests show as skipped
     steps: [B06, B21, B49, AT-2] # index §8 platforms line; AT-2 only if USJ's Apple team is confirmed
     evidence: []
   - id: C-06
     source: brief
     text: '« …les principales plateformes mobiles, au minimum… » — other platforms (web, PWA) are welcome'
     status: planned
+    # open: optional: other platforms are welcome, not required; map a step or set n/a (Claude)
     steps: [] # TODO(docs): the sources map no step; the only web surfaces are the console sign-in and the static pages (08 BR-C1)
     evidence: []
   - id: C-07
     source: brief
     text: "« L'accès doit être aux membres de la communauté USJ uniquement. » — access for USJ community members only"
-    status: planned
+    status: in-progress
+    # open: checked against USJ's real directory (after selection, AT-1 dropped 15 Dec; STI)
     steps: [B09] # index §8 access line
-    evidence: []
+    evidence:
+      - tools/keycloak/hooks.int.test.ts
+      - supabase/tests/hooks/05-hook-before-user-created.test.sql
+      - supabase/tests/hooks/06-hook-custom-access-token.test.sql
   - id: C-08
     source: brief
     text: '« Les solutions proposées devront privilégier des technologies, bibliothèques et services gratuits et/ou open source. » — prefer free and/or open-source technologies, libraries and services'
-    status: planned
+    status: done
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # CI: pr-checks 51667254590 (2026-12-24, merge queue, 029979fb): static, unit, db and integration jobs green
     steps: [B02, B105] # the licence check (B02, index §8 ADD-TECH line); TD 15 (B105)
-    evidence: []
+    evidence:
+      - tools/checks/licences.ts
+      - tools/checks/licences.test.ts
+      - security/licence-exceptions.yaml
+      - docs/td/15-dependencies-licences-costs.md
   - id: C-09
     source: brief
     text: '« Les dépendances à des services commerciaux payants devront être évitées ou clairement justifiées. » — avoid paid commercial services, or justify them clearly'
-    status: planned
+    status: done
+    # register read at TD 15 (dated 23 Dec 2026): no paid service in use; the paid ones are named and justified
     steps: [B64, B105] # index §8 open-source line (B64, B105)
-    evidence: []
+    evidence:
+      - docs/td/15-dependencies-licences-costs.md
+      - tools/checks/licences.ts
+      - docs/adr/0017-staging-host-and-stack.md
   - id: C-10
     source: brief
     text: "« Le code source complet devra être fourni à l'USJ afin de garantir la maintenance et l'évolution de la solution. » — the complete source code goes to USJ"
     status: planned
+    # open: handing the source code to USJ (B114; student)
     steps: [B114] # index §8 source-code line
     evidence: []
 
@@ -280,163 +438,303 @@ rows:
   - id: S-00
     source: brief
     text: '« Les solutions proposées devront intégrer les mesures minimales suivantes : » — solutions must include at least these measures'
-    status: planned
+    status: in-progress
+    # open: every security row done, then G-Q (B55, B106)
     steps: [B55, B106] # G-Q: every security row has evidence; B106: every brief security line linked
-    evidence: []
+    evidence:
+      - security/pt-coverage.yaml
+      - docs/sd/00-summary.md
   - id: S-01
     source: brief
     text: '« Authentification obligatoire via le compte institutionnel USJ (SSO). » — mandatory sign-in with the USJ institutional account'
     status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: USJ's Microsoft sign-in (after selection, AT-1 dropped 15 Dec; STI); sign-in on a device (phone session)
     steps: [B08, B09] # index §8 S1
     evidence:
-      [
-        supabase/config.toml,
-        tools/keycloak/gotrue.int.test.ts,
-        tools/keycloak/hooks.int.test.ts,
-        supabase/tests/hooks/06-hook-custom-access-token.test.sql,
-      ]
+      - supabase/config.toml
+      - tools/keycloak/gotrue.int.test.ts
+      - tools/keycloak/hooks.int.test.ts
+      - supabase/tests/hooks/06-hook-custom-access-token.test.sql
   - id: S-02
     source: brief
     text: '« Accès réservé à la communauté USJ… » — access reserved to the USJ community'
     status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: checked against USJ's real directory (after selection, AT-1 dropped 15 Dec; STI)
     steps: [B09, B10, B11] # index §8 S2: B09–B11 and every schema step
     evidence:
-      [tools/keycloak/hooks.int.test.ts, supabase/tests/hooks/05-hook-before-user-created.test.sql]
+      - tools/keycloak/hooks.int.test.ts
+      - supabase/tests/hooks/05-hook-before-user-created.test.sql
   - id: S-03
     source: brief
     text: "« …et contrôle des droits d'accès selon les rôles. » — access rights controlled by role"
-    status: planned
+    status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # CI: pr-checks 51555161556 (2026-12-24, merge queue, cbcec2af): static, unit, db and integration jobs green
+    # CI: pr-checks 51667254590 (2026-12-24, merge queue, 029979fb): static, unit, db and integration jobs green
+    # reviews: the findings of the 24 Dec access reviews are fixed on main (#852, #860, account deletion and the console sign-out among them), with the inactive-author fault found after them (#970)
+    # open: issue 220 (B31, B33); PT-BOPLA-03 partial (B50), PT-BOPLA-04 and 05 wait for extras X1, X3 and X6 (08 BR-02.4)
     steps: [B09, B10, B11] # index §8 S2: B09–B11 and every schema step
-    evidence: []
+    evidence:
+      - supabase/tests/database/83-access-checks.test.sql
+      - supabase/tests/database/83-staff-session.test.sql
+      - security/rls-matrix.yaml
+      - security/rpc-matrix.yaml
+      - security/matrix-coverage.ts
+      - supabase/tests/database/04-identity-roles.test.sql
+      - supabase/tests/rpc/admin_grant_role.test.sql
+      - supabase/tests/rpc/admin_apply_sanction.test.sql
+      - apps/console/src/auth/RequireStaff.test.tsx
+      - supabase/tests/database/82-moderation-scope.test.sql
+      - supabase/tests/database/84-inactive-author.test.sql
   - id: S-04
     source: brief
     text: "« Chiffrement des communications entre l'application et les serveurs (HTTPS/TLS). » — encrypt app–server traffic"
-    status: planned
+    status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # staging: deploy-staging 51532349420 (2026-12-24, main 7e7c7202): deploy job with its smoke test green
+    # staging: uptime-probe 51488011341 (2026-12-24): the api and idp hosts and their certificates green
+    # open: a TLS scan of the staging host (testssl, B16c); a staging-profile app build seen on a phone (phone session); production TLS (STI)
     steps: [B16, B100] # index §8 S3
-    evidence: []
+    evidence:
+      - tools/checks/cleartext-guard.test.ts
+      - tools/checks/native-guard.ts
+      - tools/checks/caddyfile.test.ts
+      - infra/scripts/smoke.sh
+      - .github/workflows/uptime-probe.yml
   - id: S-05
     source: brief
     text: '« Protection des données personnelles… » — protect personal data'
-    status: planned
+    status: in-progress
+    # open: deletion and retention complete (B43); approved privacy notice (student)
     steps: [B11, B24, B43] # index §8 S4 (B11 onwards); the privacy notice at first run (B24); the privacy centre (B43)
-    evidence: []
+    evidence:
+      - security/inventory-check.ts
+      - docs/data-inventory.yaml
+      - docs/sd/06-personal-data-protection.md
+      - supabase/tests/database/50-privacy-consents.test.sql
+      - supabase/tests/database/86-privacy-pen-tests.test.sql
   - id: S-06
     source: brief
     text: '« …et limitation de la collecte aux informations strictement nécessaires. » — collect only what is strictly necessary'
     status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: a dated review that each inventoried field is strictly necessary (B106); the inventory check proves every column is declared, not that it is needed
     steps: [B11] # index §8 S4: the inventory check, from B11 onwards
-    evidence: [security/inventory-check.ts, tools/security/inventory-check.test.ts]
+    evidence:
+      - security/inventory-check.ts
+      - tools/security/inventory-check.test.ts
+      - docs/data-inventory.yaml
   - id: S-07
     source: brief
     text: '« Les informations sensibles (adresses, …) doivent être protégées contre tout accès non autorisé. » — addresses protected from unauthorised access'
-    status: planned
+    status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: log check after a full trip (B21)
     steps: [B28, B30, B32] # index §8 S5; 08 BR-05.1: trips and stops, search_trips, passenger_requests
-    evidence: []
+    evidence:
+      - supabase/tests/rls/public.passenger_requests.test.sql
+      - supabase/tests/rls/public.trip_stops.test.sql
+      - supabase/tests/database/23-stop-view.test.sql
+      - supabase/tests/database/21-search-trips.test.sql
   - id: S-08
     source: brief
     text: '« …identifiants… » — identifiers protected'
-    status: planned
+    status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: PT-BOPLA-03 responses not yet swept (B50)
     steps: [B09, B26] # 08 BR-05.2: identity_links and in_ride_context (B09), get_person_card (B26)
-    evidence: []
+    evidence:
+      - tools/pentest/bopla/pt-bopla.int.test.ts
+      - supabase/tests/rls/public.profiles.test.sql
+      - supabase/tests/database/49-get-trip-seat-riders.test.sql
   - id: S-09
     source: brief
     text: '« …données de trajet… » — trip data protected'
-    status: planned
+    status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: live positions checked in the logs after a full trip (B21); issue 220
     steps: [B28, B29, B33, B38a] # index §8 S5; 08 BR-05.3 (trips, trip_series, bookings), BR-05.5 (live positions)
-    evidence: []
+    evidence:
+      - supabase/tests/rls/public.trips.test.sql
+      - supabase/tests/rls/public.bookings.test.sql
+      - tools/realtime/user-topic.int.test.ts
+      - supabase/tests/database/48-live-sessions.test.sql
+      - supabase/tests/database/49-live-topic.test.sql
   - id: S-10
     source: brief
     text: '« …historique des échanges… » — chat history protected'
-    status: planned
+    status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # CI: pr-checks 51555161556 (2026-12-24, merge queue, cbcec2af): static, unit, db and integration jobs green
+    # PT-LOG-01 (B50): a live test searches the local stack's container logs after a trip and finds no message body
+    # open: the route server, proxy and WAF logs and staging's logs are not searched (security/pt-coverage.yaml)
     steps: [B35] # index §8 S5; 08 BR-05.4
-    evidence: []
+    evidence:
+      - tools/pentest/log/pt-log-01.int.test.ts
+      - supabase/tests/database/82-moderation-scope.test.sql
+      - supabase/tests/rls/public.conversations.test.sql
+      - supabase/tests/rls/public.messages.test.sql
+      - supabase/tests/database/37-chat-reads.test.sql
+      - supabase/tests/database/81-retention-chat.test.sql
+      - supabase/tests/database/81-report-conversation.test.sql
   - id: S-11
     source: brief
     text: "« Les numéros de téléphone personnels ne doivent pas être exposés directement lorsqu'une alternative sécurisée est possible. » — no direct exposure of personal phone numbers"
-    status: planned
+    status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: PT-PHONE-01 (no phone pattern in any response) is not run; the sweep that exists (PT-BOPLA-03) is partial (B50)
     steps: [B26, B35] # index §8 S6
-    evidence: []
+    evidence:
+      - apps/mobile/src/features/chat/__tests__/phone-tip.test.ts
+      - supabase/tests/database/32-profile.test.sql
+      - tools/pentest/bopla/pt-bopla.int.test.ts
+      - tools/keycloak/gotrue.int.test.ts
+      - supabase/tests/database/49-get-trip-seat-riders.test.sql
+      - supabase/tests/database/36-send-message.test.sql
   - id: S-12
     source: brief
     text: "« La géolocalisation ne doit être activée qu'avec le consentement explicite de l'utilisateur. » — geolocation only with explicit consent"
-    status: planned
+    status: in-progress
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): tripday/live-share passed (the live-location notice is required before sharing; the flow does not require the phone's own prompt); pins/no-permission-no-drag passed (location denied); privacy/location-denied-works is outside the core suite and did not run
+    # open: privacy/location-denied-works run; the prompts seen on a phone (B27, B38a; phone session)
     steps: [B27, B38a] # index §8 S7
-    evidence: []
+    evidence:
+      - apps/mobile/src/features/live/__tests__/LiveConsentSheet.test.tsx
+      - apps/mobile/src/features/privacy/__tests__/ConsentsScreen.test.tsx
+      - tools/checks/native-guard.test.ts
+      - tools/ci/eslint-config.test.ts
+      - e2e/maestro/privacy/location-denied-works.yaml
+      - e2e/maestro/tripday/live-share.yaml
   - id: S-13
     source: brief
     text: '« Utilisation de données fictives pour le développement, … » — fictitious data for development'
-    status: planned
+    status: done
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
     steps: [B23, B104] # index §8 S8
-    evidence: []
+    evidence:
+      - security/gitleaks.toml
+      - tools/checks/gitleaks-rules.test.ts
+      - packages/test-fixtures/personas.json
+      - tools/seed/seed.test.ts
+      - infra/keycloak/realm-usj-dev.json
   - id: S-14
     source: brief
     text: '« …les tests… » — fictitious data for tests'
-    status: planned
+    status: done
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
     steps: [B23, B104] # index §8 S8
-    evidence: []
+    evidence:
+      - security/gitleaks.toml
+      - tools/checks/gitleaks-rules.test.ts
+      - packages/test-fixtures/personas.json
+      - tools/seed/seed.test.ts
   - id: S-15
     source: brief
     text: '« …et les démonstrations. » — fictitious data for demonstrations'
-    status: planned
+    status: in-progress
+    # open: the demonstration material (screenshots, tape, video) checked for fictitious data (B55, B111)
     steps: [B23, B104] # index §8 S8
-    evidence: []
+    evidence:
+      - security/gitleaks.toml
+      - tools/checks/gitleaks-rules.test.ts
+      - packages/test-fixtures/personas.json
+      - tools/seed/seed.test.ts
+      - docs/presentation/demo-script.md
   - id: S-16
     source: brief
     text: '« Respect des bonnes pratiques de développement sécurisé (OWASP Top 10). » — follow OWASP Top 10 secure-development practice'
-    status: planned
+    status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: ASVS/MASVS check (B99), scanner report (B50)
     steps: [B02, B50, B99] # index §8 S9
-    evidence: []
+    evidence:
+      - tools/ci/semgrep.ts
+      - tools/ci/osv.ts
+      - .github/workflows/nightly.yml
+      - docs/sd/02-standards-and-levels.md
   - id: S-17
     source: brief
     text: '« Protection contre les vulnérabilités courantes (injections, … » — protect against injection'
-    status: planned
+    status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: PT-INJ-01, 02 partial (B50); self-pentest (B99)
     steps: [B50, B99] # index §8 S10
-    evidence: []
+    evidence:
+      - tools/pentest/inj/pt-inj.int.test.ts
+      - tools/checks/sql-conventions.ts
+      - security/pt-coverage.yaml
+      - tools/pentest/inj/pt-inj-04.int.test.ts
   - id: S-18
     source: brief
     text: '« …XSS, … » — protect against XSS'
-    status: planned
+    status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: PT-XSS-01, 02 partial (B50); self-pentest (B99)
     steps: [B50, B99] # index §8 S10
-    evidence: []
+    evidence:
+      - tools/ci/eslint-config.test.ts
+      - apps/mobile/src/lib/markdown-lite.test.ts
+      - apps/mobile/src/lib/links.test.ts
+      - apps/console/e2e/headers.spec.ts
+      - security/pt-coverage.yaml
   - id: S-19
     source: brief
     text: "« …contrôle d'accès défaillant, … » — protect against broken access control"
     status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: partial PT rows (B50); the self-pentest (B99)
     steps: [B10, B50, B99] # index §8 S10; 08 BR-10.3: the persona matrix (B10)
     evidence:
-      [
-        security/rls-matrix.yaml,
-        supabase/tests/rls/public.profiles.test.sql,
-        tools/security/canary.ts,
-      ]
+      - security/rls-matrix.yaml
+      - supabase/tests/rls/public.profiles.test.sql
+      - tools/security/canary.ts
+      - security/pt-coverage.yaml
   - id: S-20
     source: brief
     text: '« …exposition de données sensibles, … » — protect against sensitive-data exposure'
-    status: planned
+    status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: log and device-storage inspection (B50, B99; phone session)
     steps: [B50, B99] # index §8 S10
-    evidence: []
+    evidence:
+      - tools/pentest/err/pt-err.int.test.ts
+      - tools/pentest/bopla/pt-bopla.int.test.ts
+      - security/gitleaks.toml
   - id: S-21
     source: brief
     text: '« …etc.). » — other common vulnerabilities'
-    status: planned
+    status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: scanner report (B50) and self-pentest (B99)
     steps: [B50, B99] # index §8 S10
-    evidence: []
+    evidence:
+      - tools/pentest/rate/pt-rate.int.test.ts
+      - tools/pentest/sess/pt-sess.int.test.ts
+      - security/pt-coverage.yaml
   - id: S-22
     source: brief
     text: "« Fourniture d'une description des mesures de sécurité mises en œuvre dans la documentation du projet. » — describe the security measures in the project documentation"
-    status: planned
+    status: in-progress
+    # open: SD annexes A, B, C, F are stubs; final SD (B51, B106); legal texts (student)
     steps: [B51, B106] # index §8 S11
-    evidence: []
+    evidence:
+      - docs/sd/00-summary.md
+      - docs/sd/17-compliance-checklist.md
+      - docs/sd/README.md
   - id: S-23
     source: brief
     text: "« Les projets informatiques sont soumis à une validation de sécurité par l'USJ avant toute mise en production. » — USJ security-validates IT projects before production"
     status: planned
+    # open: USJ's security validation before production (B99, B106, B113; STI)
     steps: [B99, B106, B113] # index §8 security-validation line
     evidence: []
   - id: S-24
     source: brief
     text: "« L'USJ se réserve le droit de demander des corrections de sécurité avant le déploiement de la solution. » — USJ may require security fixes before deployment"
     status: planned
+    # open: corrections USJ may require (B113; STI)
     steps: [B99, B106, B113] # index §8 security-validation line (08 BR-12.1 quotes both sentences)
     evidence: []
 
@@ -444,111 +742,144 @@ rows:
   - id: L-04
     source: brief
     text: '« Chaque projet devra inclure : le code source complet » — complete source code'
-    status: planned
+    status: in-progress
+    # open: the finished source delivered with the submission (B114; student)
     steps: [B114] # index §8 source-code line
-    evidence: []
+    evidence:
+      - LICENSE
+      - NOTICE
+      - CONTRIBUTING.md
   - id: L-05
     source: brief
     text: '« la documentation technique » — technical documentation'
-    status: planned
+    status: in-progress
+    # open: final TD and SD with sign-off (B105, B106)
     steps: [B51, B105, B106] # index §8 deliverables line: TD and SD drafts (B51), final (B105, B106)
-    evidence: []
+    evidence:
+      - docs/td/
+      - docs/sd/
   - id: L-06
     source: brief
     text: "« un guide d'installation… » — installation guide"
-    status: planned
+    status: in-progress
+    # open: the stranger test on a clean PC (B107; student)
     steps: [B52, B107] # index §8 deliverables line: draft (B52), final (B107)
-    evidence: []
+    evidence:
+      - docs/ig/
+      - docs/ig/transcript-linux-cloud-2026-12-23.md
   - id: L-07
     source: brief
     text: '« …et de déploiement » — deployment guide'
-    status: planned
+    status: in-progress
+    # open: a deployment walked from the guide, final DG (B108)
     steps: [B52, B108] # index §8 deliverables line: draft (B52), final (B108)
-    evidence: []
+    evidence:
+      - docs/dg/
   - id: L-08
     source: brief
     text: '« un guide utilisateur » — user guide'
-    status: planned
+    status: in-progress
+    # open: screenshots from a device and final UG (B109; phone session)
     steps: [B52, B109] # index §8 deliverables line: draft (B52), final (B109)
-    evidence: []
+    evidence:
+      - docs/ug/
   - id: L-09
     source: brief
     text: '« une présentation… » — presentation'
-    status: planned
+    status: in-progress
+    # open: the deck is a draft: approval, pictures and rehearsal (B112; student)
     steps: [B55, B112] # index §8 deliverables line: deck v0 (B55), the deck (B112)
-    evidence: []
+    evidence:
+      - docs/presentation/deck/deck.md
   - id: L-10
     source: brief
     text: '« …et une démonstration de la solution. » — demonstration'
-    status: planned
+    status: in-progress
+    # open: demo tape, backup video, rehearsals (B55, B111, B112; student)
     steps: [B55, B111, B112] # demo tape (B55), backup video (B111), rehearsals (B112)
-    evidence: []
+    evidence:
+      - docs/presentation/demo-script.md
+      - tools/seed/seed.ts
 
   # Research 01 §1.8: modalities, prize and legal (M-01..M-11)
   - id: M-01
     source: brief
     text: "« La participation est ouverte aux étudiants de l'USJ… » — open to USJ students"
     status: planned
+    # open: stated in the cover e-mail (B114; student)
     steps: [B114] # the cover e-mail
     evidence: []
   - id: M-02
     source: brief
     text: '« …individuellement ou en équipe. » — individual or team entry'
     status: planned
+    # open: stated in the cover e-mail (B114; student)
     steps: [B114] # the cover e-mail
     evidence: []
   - id: M-03
     source: brief
     text: '« La date limite pour soumettre le projet finalisé avec tous les livrables est le lundi 18 janvier 2027 à 13h00 » — deadline: Monday 18 January 2027, 13:00'
     status: planned
+    # open: submission before the deadline (B114; student)
     steps: [B114] # index §8 deadline line
     evidence: []
   - id: M-04
     source: brief
     text: 'Submit the finished project with every deliverable by e-mail to the organiser named in the brief'
     status: planned
+    # open: the submission e-mail (B114; student)
     steps: [B114] # the cover e-mail
     evidence: []
   - id: M-05
     source: brief
     text: "« Pour toute information ou demande d'explication, prière de contacter … » — questions go to the same contact"
     status: planned
+    # open: no record here of the B00 e-mail; a dated record or set n/a (student)
     steps: [B00] # B00 scope (4): the e-mail sent on Mon 28 Sep 2026
     evidence: []
   - id: M-06
     source: brief
     text: '« Prix … 2000$ » — a US$2,000 prize'
     status: planned
+    # open: information only: nothing to build; set n/a (Claude)
     steps: [] # TODO(docs): information only (research 01 §1.8); the sources map no step
     evidence: []
   - id: M-07
     source: brief
     text: "« Adoption officielle de l'application par l'USJ avec mention des auteurs » — official adoption, with the authors credited"
     status: planned
+    # open: the About and Credits screen naming the author (B26)
     steps: [B04, B26] # About/Credits (M66b): the stub (B04), help and about (B26)
     evidence: []
   - id: M-08
     source: brief
     text: '« Collaboration avec le STI pour finaliser et déployer la solution » — work with STI to finish and deploy'
-    status: planned
+    status: in-progress
+    # open: the plan is a draft, not approved (B113; student, STI)
     steps: [B113] # the handover plan
-    evidence: []
+    evidence:
+      - docs/handover/handover-plan.md
   - id: M-09
     source: brief
     text: '« Attestation officielle » — official certificate'
     status: planned
+    # open: information only: nothing to build; set n/a (Claude)
     steps: [] # TODO(docs): information only (research 01 §1.8); the sources map no step
     evidence: []
   - id: M-10
     source: brief
     text: "« En participant au concours, les auteurs acceptent que l'USJ puisse utiliser, adapter et faire évoluer la solution proposée dans le cadre de ses activités, tout en mentionnant les auteurs du projet. » — USJ may use, adapt and evolve the solution, crediting the authors"
-    status: planned
+    status: in-progress
+    # open: the licence letter (B114; student)
     steps: [B01, B114] # LICENSE and NOTICE (B01, index §7 licence row); the licence letter (B114)
-    evidence: []
+    evidence:
+      - LICENSE
+      - NOTICE
   - id: M-11
     source: brief
     text: "« Prix pour le gagnant ou l'équipe gagnante » — one winner (individual or team)"
     status: planned
+    # open: information only: nothing to build; set n/a (Claude)
     steps: [] # TODO(docs): information only (research 01 §1.8); the sources map no step
     evidence: []
 
@@ -556,111 +887,154 @@ rows:
   - id: H-01
     source: brief
     text: "« Le lauréat s'engage à accompagner le transfert de la solution vers les équipes techniques de l'USJ… » — the winner supports the transfer to USJ's technical teams"
-    status: planned
+    status: in-progress
+    # open: the plan is a draft, not approved (B113; student, STI)
     steps: [B113] # index §8 handover line
-    evidence: []
+    evidence:
+      - docs/handover/handover-plan.md
   - id: H-02
     source: brief
     text: "« …pendant une période d'environ 4 à 6 semaines après l'annonce des résultats… » — about 4–6 weeks after the results"
-    status: planned
+    status: in-progress
+    # open: the plan is a draft, not approved (B113; student, STI)
     steps: [B113] # index §8 handover line
-    evidence: []
+    evidence:
+      - docs/handover/handover-plan.md
   - id: H-03
     source: brief
     text: '« …incluant une séance de passation… » — including a handover session'
-    status: planned
+    status: in-progress
+    # open: the plan is a draft, not approved (B113; student, STI); the session and the recorded walkthrough
     steps: [B113] # index §8 handover line: the plan and the recorded walkthrough
-    evidence: []
+    evidence:
+      - docs/handover/handover-plan.md
   - id: H-04
     source: brief
     text: '« …la documentation complète… » — complete documentation'
-    status: planned
+    status: in-progress
+    # open: the B100 runbooks, final guides, the handover pack (B100, B105, B108, B113)
     steps: [B100, B105, B108, B113] # runbooks (B100), TD (B105), DG (B108), the handover pack (B113)
-    evidence: []
+    evidence:
+      - docs/README.md
+      - docs/td/
+      - docs/sd/
+      - docs/dg/
+      - docs/ig/
+      - docs/ug/
+      - docs/ag/
+      - docs/runbooks/README.md
   - id: H-05
     source: brief
     text: '« …et la disponibilité pour répondre aux questions techniques. » — availability for technical questions'
-    status: planned
+    status: in-progress
+    # open: the plan is a draft, not approved (B113; student, STI)
     steps: [B113] # index §8 handover line
-    evidence: []
+    evidence:
+      - docs/handover/handover-plan.md
 
   # Research 01 §1.10: judging signals (J-01..J-13)
   - id: J-01
     source: brief
     text: "« L'USJ recherchera en particulier des solutions fiables, … » — reliable"
     status: planned
+    # open: no step holds this judging signal; show it with the test and crash-free record (B48, B112)
     steps: [] # TODO(docs): the sources map no step to this judging row
     evidence: []
   - id: J-02
     source: brief
     text: '« …ergonomiques, … » — easy to use'
-    status: planned
+    status: in-progress
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): a11y/font-scale-2 passed; a11y/landscape is outside the core suite and did not run
+    # open: a11y/landscape run; usability tests and the accessibility pass (B53, B102, B103; student)
     steps: [B53, B102, B103] # usability tests (B53, B103), the accessibility pass (B102)
-    evidence: []
+    evidence:
+      - e2e/maestro/a11y/font-scale-2.yaml
+      - e2e/maestro/a11y/landscape.yaml
+      - packages/design-tokens/scripts/contrast.test.ts
   - id: J-03
     source: brief
     text: '« …innovantes, … » — innovative'
     status: planned
+    # open: argued in the deck (B112)
     steps: [] # TODO(docs): the sources map no step to this judging row
     evidence: []
   - id: J-04
     source: brief
     text: '« …facilement maintenables … » — easy to maintain'
     status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: final TD 16 (B105)
     steps: [B01, B02, B51, B105] # lint, format and hooks (B01), CI (B02), TD 16 maintainability (B51, B105)
-    evidence: [.github/workflows/pr-checks.yml, tools/vitest.config.ts, CONTRIBUTING.md]
+    evidence:
+      - .github/workflows/pr-checks.yml
+      - tools/vitest.config.ts
+      - CONTRIBUTING.md
+      - docs/td/16-maintainability.md
   - id: J-05
     source: brief
     text: "« …et susceptibles d'être déployées à l'échelle de l'Université. » — deployable across the whole university"
     status: planned
+    # open: the Entra switch (after selection, AT-1 dropped 15 Dec; STI), the load test (B101), TD 14 and 15 (B105)
     steps: [AT-1, B101, B105] # the Entra switch (AT-1), the load test (B101), TD 14 and 15 (B105)
     evidence: []
   - id: J-06
     source: brief
     text: "« Dans le cadre de son engagement en faveur de l'innovation, du développement durable et de la solidarité » — USJ's commitment to innovation, sustainability and solidarity"
     status: planned
+    # open: the deck (B112)
     steps: [B112] # the deck
     evidence: []
   - id: J-07
     source: brief
     text: '« …le covoiturage contribue à réduire le nombre de véhicules en circulation, la consommation de carburant et les émissions polluantes. » — fewer cars, less fuel, fewer emissions'
     status: planned
+    # open: impact metrics (B72)
     steps: [B72] # the impact metrics of O-09 … O-11
     evidence: []
   - id: J-08
     source: brief
     text: '« …les frais de carburant pèsent lourdement sur les budgets, cette application offre également une solution pratique, économique et solidaire. » — economic relief'
     status: planned
+    # open: money saved (B72)
     steps: [B72] # money saved (Impact USJ)
     evidence: []
   - id: J-09
     source: brief
     text: "« …de mutualiser leurs déplacements, de s'entraider au quotidien… » — pooling trips; everyday mutual help"
-    status: planned
+    status: in-progress
+    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): publish/one-day-to-campus, publish/series-and-return, find/search-request and requests/accept-with-warning passed, each on its own reset data
+    # open: a device run of offer and join (phone session)
     steps: [B28, B29] # offering a seat (B28), repeating commutes (B29)
-    evidence: []
+    evidence:
+      - supabase/tests/database/19-publish-trip.test.sql
+      - supabase/tests/database/55-publish-repeat.test.sql
+      - supabase/tests/database/28-accept.test.sql
   - id: J-10
     source: brief
     text: "« …et de tisser de nouveaux liens d'amitié entre personnes partageant des itinéraires communs. » — new friendships between people with shared routes"
     status: planned
+    # open: argued in the deck (B112)
     steps: [] # TODO(docs): the sources map no step to this judging row
     evidence: []
   - id: J-11
     source: brief
     text: '« …imaginer une solution utile, responsable et fédératrice. » — useful, responsible, unifying'
     status: planned
+    # open: the deck (B112)
     steps: [B112] # the deck
     evidence: []
   - id: J-12
     source: brief
     text: "« Nous comptons sur votre créativité, vos compétences et votre esprit d'initiative… » — creativity, skills, initiative"
     status: planned
+    # open: argued in the deck (B112)
     steps: [] # TODO(docs): the sources map no step to this judging row
     evidence: []
   - id: J-13
     source: brief
     text: 'The S-23 security-validation clause, read as a judging lens: security readiness'
     status: planned
+    # open: as S-23 (B99, B106, B113; STI)
     steps: [B99, B106, B113] # as S-23
     evidence: []
 
@@ -669,60 +1043,91 @@ rows:
     source: addendum
     text: "The final version uses USJ's Microsoft sign-in; local or free Entra sign-in is allowed for design and pre-selection"
     status: in-progress
+    # open: the Entra switch on USJ's tenant (after selection, AT-1 dropped 15 Dec; STI); DG 05 run (B108)
     steps: [B07, B08, B09, B19, AT-1, B108]
     # At G-SUBMIT: the AT-1 clip; the DG 05 switch; the STI registration checklist (01 §8.4.1).
-    evidence: [infra/keycloak/realm-usj-dev.json, tools/keycloak/claims.int.test.ts]
+    evidence:
+      - infra/keycloak/realm-usj-dev.json
+      - tools/keycloak/claims.int.test.ts
+      - docs/dg/05-identity.md
+      - docs/design/01-architecture.md
   - id: ADD-TECH
     source: addendum
     text: 'Open source strongly encouraged; PostgreSQL recommended'
     status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: the generated licence report due at G-SUBMIT (B105)
     steps: [B02, B16, B51, B105]
     # At G-SUBMIT: the TD 15 register; the TD 04 PostgreSQL requirements; the licence report.
-    evidence: [tools/checks/licences.ts, security/licence-exceptions.yaml]
+    evidence:
+      - tools/checks/licences.ts
+      - security/licence-exceptions.yaml
+      - docs/td/15-dependencies-licences-costs.md
+      - docs/td/04-data-model.md
+      - infra/compose/images.lock
   - id: ADD-SEC
     source: addendum
     text: "Appropriate security tests; compatibility with USJ's WAF and security mechanisms; data protection"
-    status: planned
+    status: in-progress
+    # open: the pentest report (B99); the three sub-rows
     steps: [B12, B16, B50a, B58, B99, B100, B106, B108] # the three sub-rows' steps, as index §8 lists them
     # At G-SUBMIT: the pentest report; the security test plan (SD Annex J); the SD.
-    evidence: []
+    evidence:
+      - security/pt-coverage.yaml
+      - docs/sd/annex-j-security-test-plan.md
+      - docs/sd/annex-i-waf-integration-summary.md
   - id: ADD-SEC-IP
     source: addendum
     text: 'The client-IP chain (08 §2.1)'
-    status: planned
+    status: in-progress
+    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    # open: PT-RATE-05/06 behind Caddy and S-EDGE-1 on staging (B99, B100)
     steps: [B16, B100]
     # At G-SUBMIT: PT-RATE-05/06, S-EDGE-1.
-    evidence: []
+    evidence:
+      - tools/checks/caddyfile.test.ts
+      - security/pt-coverage.yaml
   - id: ADD-SEC-WAF
     source: addendum
     text: 'WAF compatibility (08 §16.6)'
-    status: planned
+    status: in-progress
+    # open: a recorded WAF run, evidence/waf/<date>/, PT-WAF-01..06 (B50a); USJ's own WAF (STI)
     steps: [B12, B50a, B58, B99, B108]
     # At G-SUBMIT: PT-WAF-01..06, evidence/waf/<date>/, DG 14, SD Annex I.
-    evidence: []
+    evidence:
+      - tools/checks/waf-lane.test.ts
+      - infra/waf/README.md
+      - tools/waf/lane.int.test.ts
+      - docs/sd/annex-i-waf-integration-summary.md
+      - docs/dg/waf-integration.md
   - id: ADD-SEC-DP
     source: addendum
     text: "USJ's data-protection policies (08 §20.14)"
-    status: planned
+    status: in-progress
+    # open: DPO approvals (B106, B108; student, STI)
     steps: [B106, B108]
     # At G-SUBMIT: SD chapter 6, the DG go-live checklist (DPO approvals).
-    evidence: []
+    evidence:
+      - docs/sd/06-personal-data-protection.md
+      - docs/dg/12-go-live-checklist.md
   - id: ADD-DOC
     source: addendum
     text: 'Complete technical and functional documentation for takeover, deployment and operation'
-    status: planned
+    status: in-progress
+    # open: the handover pack is a draft, not approved (B113; student, STI); sign-off (B114)
     steps: [B01, B52, B113, B114]
     # At G-SUBMIT: the docs index; CONTRIBUTING.md; the handover pack.
-    # TODO(docs): add docs/handover/ (the handover pack, B113) once it exists.
     evidence:
       - docs/README.md
       - CONTRIBUTING.md
+      - docs/handover/README.md
 
   # The ADD-DOC sub-rows: evidence = where 09 §9.2's topic table covers each topic
   - id: ADD-DOC-ARCH
     source: addendum
     text: 'Architecture'
-    status: planned
+    status: in-progress
+    # open: TD 14 and SD 1 TODOs, final sign-off (B51, B105)
     steps: [B51, B105]
     # 09 §9.2: TD 02 (and 03, 14); DG 01; SD 1.
     evidence:
@@ -734,7 +1139,8 @@ rows:
   - id: ADD-DOC-INST
     source: addendum
     text: 'Installation'
-    status: planned
+    status: in-progress
+    # open: UNVERIFIED steps; the stranger test (B52, B107; student)
     steps: [B52, B107]
     # 09 §9.2: IG 01–10; DG 02 (server preparation).
     evidence:
@@ -752,7 +1158,8 @@ rows:
   - id: ADD-DOC-CONF
     source: addendum
     text: 'Configuration'
-    status: planned
+    status: in-progress
+    # open: UNVERIFIED lines in DG 03 and 05; full configuration reference (B105)
     steps: [B01, B16, B105]
     # 09 §9.2: TD 03; the configuration reference (CR); DG 03, 05; AG 07.
     evidence:
@@ -764,7 +1171,8 @@ rows:
   - id: ADD-DOC-ADMIN
     source: addendum
     text: 'Administration'
-    status: planned
+    status: in-progress
+    # open: console sign-in on a host, unbuilt pages in AG 06 and 08 (B52, B109)
     steps: [B52, B109]
     # 09 §9.2: AG (every chapter; AG 09 is system administration); DG 05 (who may sign in).
     evidence:
@@ -782,7 +1190,8 @@ rows:
   - id: ADD-DOC-MAINT
     source: addendum
     text: 'Maintenance'
-    status: planned
+    status: in-progress
+    # open: the runbooks and UNVERIFIED steps in DG 09 to 11 and 15 (B100, B108)
     steps: [B100, B108]
     # 09 §9.2: DG 09–11 and 15 (the maintenance calendar and the runbooks); TD 16.
     evidence:
@@ -795,7 +1204,8 @@ rows:
   - id: ADD-DOC-DEPLOY
     source: addendum
     text: 'Deployment procedures'
-    status: planned
+    status: in-progress
+    # open: UNVERIFIED steps; docs/runbooks/release.md (B52, B108)
     steps: [B52, B108]
     # 09 §9.2: DG 06a, 06b, 06c; DG 07, 08, 12, 14; docs/runbooks/release.md.
     # TODO(docs): add docs/runbooks/release.md (the release checklist, 09 §7.4) once it exists.
@@ -810,7 +1220,8 @@ rows:
   - id: ADD-DOC-FEAT
     source: addendum
     text: 'Every feature of the application'
-    status: planned
+    status: in-progress
+    # open: feature cards are designed, not shipped; UG and AG final (B105, B109)
     steps: [B51, B105] # and every feature step (B23–B97), each with its FS card (BUILD-STEPS §10.3)
     # 09 §9.2: FS (one card per feature); UG (members); AG (staff).
     evidence:

@@ -106,7 +106,9 @@ select is((select v -> 'ok' from ok1), '{"request_id": "a3100000-0000-4000-8000-
 select is((select v #>> '{probe,request}' from ok1), '(declined,,t,t)', 'RQ1 is declined, with no reason kept (none is taken), a decision time, no booking');
 select is((select v #> '{probe,inbox}' from ok1), jsonb_build_array(jsonb_build_object('type', 'request.declined', 'ctx',
     jsonb_build_object('request_id', 'a3100000-0000-4000-8000-000000000001', 'trip_id', 'a2800000-0000-4000-8000-000000000001',
-      'campus_id', (select c.id from public.campuses as c where c.code = 'CST'), 'direction', 'to_campus'))),
+      'campus_id', (select c.id from public.campuses as c where c.code = 'CST'), 'direction', 'to_campus',
+      'departure_at', (select to_char(t.departure_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from public.trips as t
+      where t.id = 'a2800000-0000-4000-8000-000000000001')))),
   'U-REQ is told: request.declined with its ids, no reason and no coordinate');
 select is((select v #> '{probe,outbox}' from ok1), '["push.trip_update"]'::jsonb, 'as a push with the generic text key (03 §3.20)');
 select is((select v #>> '{probe,trip}' from ok1), '(1,2,1,0,4)', 'T1 is untouched: its seats, route version, edit_seq, no booking, its stops');

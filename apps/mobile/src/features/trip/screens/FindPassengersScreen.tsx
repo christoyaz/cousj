@@ -30,6 +30,7 @@ import {
   ErrorState,
 } from '../../../ui';
 import { AppBottomSheet, type SheetIndex } from '../../../ui/AppBottomSheet';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import { pinAreas, selectedPinId } from '../find-passengers';
 import type { useInviteAction } from '../useInviteAction';
 import type { PassengerPinsQuery } from '../usePassengerPins';
@@ -69,7 +70,10 @@ export function FindPassengersScreen({
   const map = useMemo(() => driverTripMap(trip), [trip]);
   const pins = useMemo(() => (query.status === 'ready' ? query.pins : []), [query]);
   const selected = selectedPinId(pins, chosen);
-  const areas = useMemo(() => pinAreas(pins, selected), [pins, selected]);
+  const areas = useMemo(
+    () => pinAreas(pins, selected, (time) => t('map.chip.by', { time })),
+    [pins, selected, t],
+  );
   const failure = query.status === 'error' ? errorText(query.error, REF) : null;
   const chosenPin = pins.find((p) => p.id === selected);
   const { sent, late } = invite;
@@ -82,6 +86,8 @@ export function FindPassengersScreen({
       : invite.failure.kind === 'gone'
         ? { key: tk('trip.passengers.gone'), params: {} }
         : errorText(invite.failure.error, REF);
+  // iOS has no live region, so the refusal is announced there, over what the reader is saying
+  useAnnounce(refusal === null ? null : t(refusal.key, refusal.params), { interrupt: true });
   const day = formatDate(new Date(trip.departureAt));
 
   // After a sent invite the next match that is not invited yet is chosen, once for each notice.
@@ -173,6 +179,7 @@ export function FindPassengersScreen({
         />
       </View>
       <AppBottomSheet
+        name={t('sheet.name.passengers.a11y')}
         testID="find-passengers.sheet"
         onIndexChange={(index: SheetIndex, height) => {
           setSheetHeight(height);

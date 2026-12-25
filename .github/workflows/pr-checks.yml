@@ -369,6 +369,16 @@ jobs:
           CONSOLE_E2E_BROWSERS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'chromium,firefox,webkit' || 'chromium' }}
         run: pnpm e2e:console
 
+      # The seeded console specs (apps/console/e2e-stack; B46): a real sign-in with its second factor on the demo
+      # seed, on the same stack. Last of the database steps, since demo:reset replaces the database.
+      - name: Console sign-in and the demo seed (e2e-stack)
+        env:
+          KEYCLOAK_ISSUER_URL: http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev
+          GOTRUE_CALLBACK_URL: http://api.127.0.0.1.sslip.io:54321/auth/v1/callback
+        run: |
+          pnpm demo:reset --target local
+          pnpm e2e:console -- --config playwright.stack.config.ts
+
       - name: Playwright's browsers, saved (main only)
         if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && steps.playwright-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

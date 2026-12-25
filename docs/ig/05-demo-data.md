@@ -68,21 +68,21 @@ To read the SQL without running it: `node tools/seed/seed.ts --now 2027-01-18T06
 
 ## 5.4 Dates are relative to the reset
 
-Every time in the demo layer is computed from the instant of the reset, in Beirut time (design 02 §14.2): trip days are the first days after the reset that are not a Monday, "next Monday" is the first Monday within the 7-day horizon, and Karim's trip today **leaves a few minutes after the reset** (the integration test reads 220 seconds, `tools/seed/seed.int.test.ts`). Tarek's suspension runs 7 days from the reset. So the data ages: a reset made yesterday no longer has a trip today. **Reset right before you use the demo**, and again the next day.
+Every time in the demo layer is computed from the instant of the reset, in Beirut time (design 02 §14.2): trip days are the first days after the reset that are not a Monday, "next Monday" is the first Monday within the 7-day horizon, and Karim's trip today **leaves 8 minutes after the reset** (`offsetS` in `supabase/seed/demo.json`). Tarek's suspension runs 7 days from the reset. So the data ages: a reset made yesterday no longer has a trip today. **Reset right before you use the demo**, and again the next day.
 
 ## 5.5 What the seed loads, and what is missing
 
 What the seed files contain (read from `supabase/seed/*.json`):
 
-- 22 one-off trips from `demo.json`: 12 scheduled, 8 completed, 1 lapsed and 1 cancelled, with their stops and the Verified marks that follow from the completed trips.
+- 35 one-off trips from `demo.json`: 20 scheduled, 13 completed, 1 lapsed and 1 cancelled (since B104: a driver both ways on every campus and two weeks of past commutes), with their stops and the Verified marks that follow from the completed trips.
 - 6 weekly series (`demo-series.json`), turned into trips by the same job that does it in production, so the number of trips they add depends on the reset day and on the holiday calendar (not measured). Each driver also holds the live-location consent.
-- 13 bookings and 6 pending requests, with chat messages for the seats (`demo-rides.json`), and 2 absent passengers and a few reports with one contest (`demo-safety.json`), for the console scenes.
+- 18 bookings and 12 pending requests, with chat messages for the seats (`demo-rides.json`), and 2 absent passengers and a few reports with one contest (`demo-safety.json`), for the console scenes.
 - One pending late arrival (the database measures it from an arrival 9 minutes after the promise, no dispute), a passenger's late cancellation (90 minutes before the trip) and a driver's late cancellation of a trip (90 minutes before, with the reason "car problem"), for demo scene DS-10 (`demo-marks.json`, `tools/seed/seed-marks.ts`).
 - 2 blocks (Karim blocks Ziad Hayek; Elie Karam blocks Omar Zein).
 
-A quick check once the seed is loaded: open Studio (`http://127.0.0.1:54323`, local only), table `profiles`, and expect 40 rows; table `trips` should hold at least the 22 above. A run on Wed 23 Dec 2026 counted exactly 40 and 22: the weekly series added **no** trip, because every day of the 7-day horizon after it was in the Christmas break. It also counted 17 rows in `bookings` (the 13 of `demo-rides.json` and those behind the late marks and other scenes) and 4 in `reports`. These counts were read with `psql` in the database container, not in Studio.
+A quick check once the seed is loaded: open Studio (`http://127.0.0.1:54323`, local only), table `profiles`, and expect 40 rows; table `trips` should hold at least the 35 above. Before B104, a run on Wed 23 Dec 2026 counted exactly 40 and 22: the weekly series added **no** trip, because every day of the 7-day horizon after it was in the Christmas break. It also counted 17 rows in `bookings` (the 13 of `demo-rides.json` and those behind the late marks and other scenes) and 4 in `reports`. These counts were read with `psql` in the database container, not in Studio.
 
-**Where it differs from design 02 §14.3 and §14.4, NOT BUILT yet:** the design describes about 60 trips, 8 series, cars (Karim's Kia Picanto and 15 others), places with precomputed routes, wallet accounts, ratings and notifications. The seed loads no cars, wallet accounts or ratings, has 51 common spots with no precomputed routes, and has fewer trips and series. A search in the app therefore works on the 22 trips and the series trips; a screen that needs a car or a wallet shows its empty state. The lanes that own those tables add their rows to the seed when they land (B104 later extends the demo data).
+**Where it differs from design 02 §14.3 and §14.4, NOT BUILT yet:** the design describes about 60 trips, 8 series, cars (Karim's Kia Picanto and 15 others), places with precomputed routes, wallet accounts, ratings and notifications. The seed loads no cars, wallet accounts or ratings, has 51 common spots with no precomputed routes, and has fewer trips and series. A search in the app therefore works on the 35 trips and the series trips; a screen that needs a car or a wallet shows its empty state. The lanes that own those tables add their rows to the seed when they land (B104 later extends the demo data).
 
 ## 5.6 Start over
 

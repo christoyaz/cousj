@@ -11,6 +11,6 @@
     "outDir": "../node_modules/.cache/tsc/tools",
     "tsBuildInfoFile": "../node_modules/.cache/tsc/tools/tsconfig.tsbuildinfo"
   },
-  "include": ["**/*.ts", "../security/*.ts"],
+  "include": ["**/*.ts", "../security/*.ts", "../packages/i18n/index.ts"],
   "exclude": ["node_modules"]
 }

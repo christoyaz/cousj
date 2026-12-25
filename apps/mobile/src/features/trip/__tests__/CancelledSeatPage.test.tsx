@@ -3,6 +3,7 @@
 // the trip is cancelled and when the driver only took this passenger off it (remove_passenger leaves the trip
 // running). Queried by role and name.
 import { fireEvent, screen } from '@testing-library/react-native';
+import type { ViewStyle } from 'react-native';
 import type { MyTrip } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
 import { CancelledSeatPage } from '../screens/CancelledSeatPage';
@@ -42,6 +43,19 @@ const seat = (over: Partial<Seat> = {}): Seat => ({
 beforeEach(() => mockReplace.mockClear());
 
 describe('CancelledSeatPage', () => {
+  it('takes only its own height, so a strip above it is not pushed under the status bar', async () => {
+    await renderWithI18n(<CancelledSeatPage seat={seat()} />);
+    // The nearest host view above the block that has a background is the page's own root.
+    let node = screen.getByTestId('trip.cancelledSeat').parent;
+    while (
+      node !== null &&
+      (node.props.style as ViewStyle | undefined)?.backgroundColor === undefined
+    )
+      node = node.parent;
+    expect(node).not.toBeNull();
+    expect((node?.props.style as ViewStyle).flex).toBeUndefined();
+  });
+
   it('says the driver cancelled and why, with the driver, the day and the campus', async () => {
     await renderWithI18n(<CancelledSeatPage seat={seat()} />);
     expect(
