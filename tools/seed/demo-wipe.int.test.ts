@@ -21,6 +21,9 @@ const KEEP = [
   'public.legal_documents',
   'public.places',
   'public.vehicle_models',
+  'public.fuel_prices',
+  'public.electricity_prices',
+  'public.fx_rates',
   'private.job_runs',
   'private.route_cache',
 ];
@@ -129,6 +132,7 @@ const SUMMARY = `select json_build_object(
   'holidays', (select count(*) from public.holidays),
   'faculties', (select count(*) from public.faculties),
   'settings', (select count(*) from public.app_settings),
+  'prices', (select count(*) from public.electricity_prices) + (select count(*) from public.fx_rates),
   'settings_by', (select count(*) from public.app_settings where updated_by is not null),
   'legal', (select count(*) from public.legal_documents),
   'models', (select count(*) from public.vehicle_models),
@@ -172,6 +176,7 @@ describe('demo-wipe.sql on the local database', () => {
       'holidays',
       'faculties',
       'settings',
+      'prices',
       'legal',
       'models',
     ] as const) {
