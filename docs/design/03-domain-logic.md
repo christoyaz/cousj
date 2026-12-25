@@ -266,6 +266,7 @@ Every state change calls, inside its own transaction:
   8. `wallet_accounts` (ascending `id`), then `wallet_holds`;
   9. `disputes`, `reliability_events`;
   10. `profiles`, only to record the Verified milestone (`private.mark_verified`, DL-19; S0-38): last in the transaction, ascending `id` (a job or a trip-level arrival collects the members it marks and marks them at the end).
+  *As built Wed 23 Dec 2026 (B39):* the word filter's per-member advisory lock, `private.lock_key('filter', uid)`, comes after every level a call holds (`send_message`: its conversation), and its holder waits for none of those levels.
 - A function that discovers it needs a lock of an earlier level after a later one (for example a job that starts from bookings) first collects the ids without locking, then locks from level 1 down and re-checks every state it read.
 - Jobs use `FOR UPDATE SKIP LOCKED` on their work rows (Postgres: suitable "with multiple consumers accessing a queue-like table" [V]) and re-check the state after the lock.
 
@@ -1271,8 +1272,9 @@ return private.idem_finish(v_uid, p_client_request_id,
 - **Returns:** `{message_id, created_at}`.
 - **Auth:** a participant; `assert_active_member` (a suspended member reads only).
 - **Validation:** `now < read_only_at` and not blocked (`invalid_state`, `detail.reason` = `read_only` or `blocked`; *as built Tue 15 Dec 2026, B35 part 2a: a thread a block hides answers `not_found`, and one closed by moderation or by a lifted block answers `read_only` alone, 08 AZ-9; decisions log*); the body 1–1000 characters after trimming; the quick-reply code valid for the sender's role (§3.15); ≤ 30 messages per minute per conversation per sender and ≤ 300 a day (`rate_limited`).
-- **Effects:** insert the message (`kind` = `text` or `quick_reply`), rendered as plain text by the app; the driver's `at_pickup` quick reply also runs `signal_at_pickup`; a keyword filter (FR/EN) opens an `auto_flag` report and never blocks silently (research 04 §5.4); a Realtime broadcast to the conversation topic (trigger).
+- **Effects:** insert the message (`kind` = `text` or `quick_reply`), rendered as plain text by the app; the driver's `at_pickup` quick reply also runs `signal_at_pickup`; the keyword filter of 08 §9.4 refuses visibly and never blocks silently (its count and automatic report: the B39 note below) (research 04 §5.4); a Realtime broadcast to the conversation topic (trigger).
 - **Notes as built (B35 part 2c, Tue 15 Dec 2026):** the keyword filter is 08 §9.4's `moderation.denylist`: a text line holding a listed term is refused with `invalid_input` (`field: body`, `rule: community_rules`), visibly, and nothing is stored; the hit counter and the `auto_flag` report after three hits in 24 h come with B39's reports table (decisions log).
+- **Notes as built (B39, Wed 23 Dec 2026):** the refusal is returned, not raised, so that its count commits: HTTP 400 with PostgREST's error body (`code` `PT400`, `message` `invalid_input`, the same `details` and `hint`). Each refused line is one hit (a resend with the same `client_msg_id` and text is the same one); the third in 24 h files an open report on the sender with no reporter (`inappropriate_message`, `source` `chat`, `evidence.automatic`, no refused text), at most one a day and none while one is open; after the tenth, free text answers `rate_limited` until the oldest hit is 24 h old, and quick replies still go. Request and invite notes are not yet filtered.
 - **Idempotency:** `unique (conversation_id, sender_id, client_msg_id)`.
 - **Notifications:** `message.new` (push `push.message`, collapsed per conversation; `dedupe_key = 'msg:' ‖ conversation ‖ ':' ‖ recipient ‖ ':' ‖ floor(epoch / 300)`).
 
