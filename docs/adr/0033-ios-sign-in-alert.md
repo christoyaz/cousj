@@ -14,8 +14,8 @@ proven absent from release bundles.
 ## Decision
 
 Option (a). The signed-in iOS suites build the `staging` app (`codemagic.yaml`, `ios-sim-signed-in`), which keeps the
-browser session and so is asked. `e2e/maestro/common/sign-in.yaml` waits for the alert on iOS and taps "Continue";
-`tools/ci/ios-signed-in.test.ts` holds that step.
+browser session and so is asked. `e2e/maestro/common/sign-in.yaml` waits for the alert on iOS and taps "Continue".
+No test holds that step: the one that looks for "Continue" also finds the "About you" button of the same file.
 
 (b) is built (`apps/mobile/src/features/auth/sign-in-build.ts`, only when the build's `appEnv` is `e2e`), but no iOS
 lane signs in with that build: it is built unsigned, which the Keychain refuses, and staging does not allow its
