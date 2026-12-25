@@ -52,7 +52,7 @@ Alternative flows:
 | --- | --- |
 | Text length | `chat.max_chars` = 1000 (capped at 1000) (`database/36-send-message.test.sql`) |
 | Messages per conversation per minute | `chat.max_per_minute` = 30 (`database/36-send-message.test.sql`) |
-| Messages per member per Beirut day | 300 (fixed in code) (`database/36-send-message.test.sql`) |
+| Messages per member per Beirut day | `limits.messages_per_day` = 300 (`database/36-send-message.test.sql`) |
 | Read-only | trip window end + `chat.read_only_after_trip` = 168 h (`database/34-conversations.test.sql`) |
 | After a cancelled booking | at most cancel time + `chat.read_only_after_cancel` = 2 h (`database/34-conversations.test.sql`) |
 | Hidden | trip window end + `chat.purge_after_trip` = 30 days (`database/34-conversations.test.sql`, `database/37-chat-reads.test.sql`) |
