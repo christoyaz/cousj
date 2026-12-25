@@ -13,9 +13,9 @@ The local stack's container names are written in one place (B22, a leftover of t
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                         |
-| --------------- | ---- | ----------------------------------------------------------------------------------------------------- |
-| Thu 24 Dec 2026 | B22  | Cloud thread (Claude Sonnet): one export for the local container names, test first (red), nine files. |
+| Date            | Step | What was done                                                                             |
+| --------------- | ---- | ----------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B22  | Cloud thread (Claude Sonnet): one export for the local container names, test first (red). |
 
 ## decisions-log
 
