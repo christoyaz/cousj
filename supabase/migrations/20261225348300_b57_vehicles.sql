@@ -94,6 +94,9 @@ grant select (id, owner_id, vehicle_model_id, model_year, colour) on public.vehi
 alter table public.trip_series add column vehicle_id uuid references public.vehicles (id) on delete set null;
 alter table public.trips add column vehicle_id uuid references public.vehicles (id) on delete set null;
 grant select (vehicle_id) on public.trips to authenticated;
+-- For the set null when a car is deleted.
+create index trip_series_vehicle_idx on public.trip_series (vehicle_id) where vehicle_id is not null;
+create index trips_vehicle_idx on public.trips (vehicle_id) where vehicle_id is not null;
 
 -- 02 §10.1: an archived car is deleted twelve Beirut calendar months later; its trips keep no car.
 create function private.job_retention_vehicles(p_now timestamptz) returns integer
