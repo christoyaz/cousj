@@ -6,15 +6,16 @@
 # State it needs: `pnpm demo:reset --target local` just before, the local stack with the trip-quote function (Accept waits
 # for it), a day after the reset that is not a Monday (T1 then falls on the same Beirut date as U05, the day after the
 # reset, which the withdrawal needs: same date and direction), the day chip given as `-e SEARCH_DAY="Tomorrow"` (default
-# Tomorrow), and the persona password. Four sign-ins: the runner gives CLEAR_CHROME=yes (an emulator only; it deletes all
-# of Chrome's data). Not tagged `core`: it needs this state and four personas, which the runner does not feed.
+# Tomorrow), and the persona password. Five sign-ins (Rana twice, Karim, Rana, Rita): the runner gives CLEAR_CHROME=yes (tools/ci/maestro-run.ts flowEnv; an
+# emulator only; it deletes all of Chrome's data). Not tagged `core`: it needs this state and three personas, which the
+# runner does not all feed; `--suite proof` runs it.
 # The "Accept anyway" sheet is answered if it shows, and not asserted (as req-01).
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 25 Dec 2026. Not covered:
 # the pin at the spot is not proven to be on both drivers' ways (search lists only trips within the detour), so a
 # search with no row would stop the flow at the driver's row, in words.
 appId: app.cousj.dev
 tags:
-  - requests
+  - proof
   - scene:DS-04
 ---
 # Rana asks Karim (T1) and Rita (U05) for a seat on the same day.
@@ -38,7 +39,10 @@ tags:
 - takeScreenshot: req-02-asked-rita
 # Karim accepts Rana's request.
 - runFlow: ../common/start-dev-client.yaml
-- runFlow: ../common/sign-in.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'karim.haddad'
 - tapOn: 'Requests.*'
 - extendedWaitUntil:
     visible: 'Rana Nassar, .*Asks for a seat.*'
@@ -75,7 +79,10 @@ tags:
 - extendedWaitUntil:
     visible: '.*Withdrawn automatically: another request was accepted.*'
     timeout: 30000
-- assertVisible: '.*Accepted your request.*'
+# The History cards may sit below the fold on a small screen.
+- scrollUntilVisible:
+    element: '.*Accepted your request.*'
+- assertVisible: '.*Withdrawn automatically: another request was accepted.*'
 - assertVisible: 'History'
 - assertNotVisible: 'Your request · .*'
 - takeScreenshot: req-02-history
@@ -101,8 +108,9 @@ tags:
 - takeScreenshot: req-02-inbox
 - back
 - tapOn: 'Requests.*'
+# Her seeded requests (Christelle Saliba, Ali Fares) are the proof that the list has loaded.
 - extendedWaitUntil:
-    visible: '.*Requests.*'
+    visible: 'Christelle Saliba, .*Asks for a seat.*'
     timeout: 30000
 - assertNotVisible: 'Rana Nassar, .*Asks for a seat.*'
 - takeScreenshot: req-02-rita

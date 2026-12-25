@@ -35,6 +35,7 @@ export const ALLOW: Allow[] = [
     'Rami Kassab',
     'Rana Nassar',
     'Rita',
+    'Christelle Saliba',
     'Omar',
   ),
   ...because(
