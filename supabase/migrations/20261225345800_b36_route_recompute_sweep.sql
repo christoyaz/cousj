@@ -12,7 +12,7 @@
 --     trip's driver (the quote's requester) and route_status. private.trip_quote_context is the body of
 --     svc.edit_quote_context (20261222130000) moved as it was with the states it accepts as an argument; the edit
 --     context is re-created to call it with ('scheduled'): the same answers, proven again by 40-edit-quote.
--- Its version sorts after R1's (20261225345100); the number is a draft, claimed in the ledger just before landing.
+-- Its version (ledger: 20261225345800, given 25 Dec by the landing watch) sorts after R1's (20261225345100) and main's newest then.
 -- replaces: svc.edit_quote_context 20261222130000
 
 create function private.trip_quote_context(p_trip_id uuid, p_departure_at timestamptz, p_states text[]) returns jsonb

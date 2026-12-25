@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
 import {
   CLEAR_BROWSER,
@@ -408,7 +409,7 @@ describe('the map of a run with no tile server', () => {
   it('points the local database, and only it, at the test map on this machine', () => {
     expect(MAP_SETTING_ARGS.slice(0, -1)).toEqual([
       'exec',
-      'supabase_db_cousj',
+      DB_CONTAINER,
       'psql',
       '-U',
       'postgres',
