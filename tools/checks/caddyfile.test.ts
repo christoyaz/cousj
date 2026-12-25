@@ -169,6 +169,7 @@ describe('the access log keeps no personal data (01 §7.2, AR-7)', () => {
     'request>headers>Apikey delete',
     'request>headers>Cookie delete',
     'request>headers>X-Ops-Token delete',
+    'request>headers>X-Request-Id delete',
     'resp_headers>Set-Cookie delete',
   ])('%s', (rule) => {
     expect(log).toContain(rule);
@@ -261,6 +262,31 @@ describe('the api site (01 §7.2)', () => {
       .map((block) => block.slice(0, block.indexOf('\n\t\t}')));
     expect(proxies).toHaveLength(2);
     for (const proxy of proxies) expect(proxy).toContain('header_up Sb-Forwarded-For {client_ip}');
+  });
+
+  it("gives every call its own request id: the client's is replaced upstream, the answer carries it, the log holds it (08 §15.6)", () => {
+    const proxies = api
+      .split('reverse_proxy api-gw:8000 {')
+      .slice(1)
+      .map((block) => block.slice(0, block.indexOf('\n\t\t}')));
+    // Set, never added: whatever X-Request-Id a client sent never reaches the upstream.
+    for (const proxy of proxies)
+      expect(proxy).toContain('header_up X-Request-Id {http.request.uuid}');
+    for (const proxy of proxies) expect(proxy).not.toMatch(/header_up \+X-Request-Id/);
+    // The upstream's own answer header is dropped, so the answer holds the one id of the site's header.
+    for (const proxy of proxies) expect(proxy).toContain('header_down -X-Request-Id');
+    // On every answer of the site (the limiter's 429 and the 404 too), whatever the upstream wrote; a browser
+    // (the console) may read it.
+    // The block's exact body: a delete or a `defer` added to it would lose the id on the limiter's 429 and a 502.
+    expect(api).toContain(
+      '\n\theader {\n\t\tX-Request-Id {http.request.uuid}\n\t\t+Access-Control-Expose-Headers "X-Request-Id"\n\t}\n',
+    );
+    // log_append at the site, so every route is logged with its id; no later rule undoes a header.
+    expect(api).not.toMatch(
+      /header_up -X-Request-Id|header_up \?X-Request-Id|header \+X-Request-Id/,
+    );
+    expect(api).toContain('+Access-Control-Expose-Headers "X-Request-Id"');
+    expect(api).toContain('log_append request_id {http.request.uuid}');
   });
 
   it('limits auth, realtime and every API call per full client address', () => {
