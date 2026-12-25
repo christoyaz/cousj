@@ -9,7 +9,8 @@
 // runner refuses every other target and this script refuses it again by itself.
 //   PROFILE=smoke  CONNECTIONS (default 50) sockets, 20 s.   PROFILE=peak  CONNECTIONS (default 500) sockets, ramp
 //   over 60 s and hold 60 s. The local tenant's own limits apply (500 concurrent users, 100 joins a second, as
-//   staging has): a bigger CONNECTIONS is only for a run that has raised them first (docs/runbooks/load-test.md).
+//   staging has): a bigger CONNECTIONS is only for a run that has raised them first (the runbook text comes with
+//   the evidence part).
 // The fictitious members (35 at most, tools/load/tokens.ts) share the sockets, so a member holds several: the same
 // topic is joined more than once.
 import { WebSocket } from 'k6/websockets';
@@ -102,9 +103,19 @@ export default function () {
   let ref = 1;
   let settled = false;
   let closing = false;
+  let lost = false;
+  let beat = null;
 
   socket.addEventListener('open', () => {
     sentAt = Date.now();
+    // The heartbeat starts once the socket is open (k6 throws on a send before that, which would end the iteration
+    // and leave the stalled socket uncounted).
+    beat = setInterval(() => {
+      socket.send(
+        JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(ref) }),
+      );
+      ref += 1;
+    }, 25000);
     socket.send(
       JSON.stringify({
         topic,
@@ -128,6 +139,17 @@ export default function () {
   socket.addEventListener('message', (event) => {
     received.add(1);
     const message = JSON.parse(event.data);
+    // The server dropping the channel after the join is a lost connection, whether or not the socket stays open.
+    if (
+      message.topic === topic &&
+      (message.event === 'phx_close' || message.event === 'phx_error') &&
+      !closing &&
+      !lost
+    ) {
+      lost = true;
+      closedEarly.add(1);
+      return;
+    }
     if (message.topic !== topic || message.event !== 'phx_reply' || settled) return;
     settled = true;
     if (message.payload && message.payload.status === 'ok') {
@@ -139,8 +161,9 @@ export default function () {
   });
 
   socket.addEventListener('error', (event) => {
-    // One line in a hundred sockets, so a failing run says why without a flood (never a token or an address).
-    if (__VU % 100 === 0)
+    // The first virtual user and one in a hundred, so a failing run says why without a flood. The line holds the
+    // error text only, never the key or a token (the error may name the loopback address it dialled).
+    if (__VU === 1 || __VU % 100 === 0)
       console.error(`socket error: ${String(event.error || event.message || 'unknown')}`);
     if (!settled) {
       settled = true;
@@ -151,23 +174,17 @@ export default function () {
   // A socket the server closes before the hold ends is a lost connection, and its unanswered join a failed one.
   socket.addEventListener('close', () => {
     if (closing) return;
-    closedEarly.add(1);
+    if (beat !== null) clearInterval(beat);
+    if (!lost) closedEarly.add(1);
+    lost = true;
     if (!settled) {
       settled = true;
       joinFailed.add(1);
     }
   });
 
-  // The heartbeat the protocol asks of an idle socket (every 25 s).
-  const beat = setInterval(() => {
-    socket.send(
-      JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(ref) }),
-    );
-    ref += 1;
-  }, 25000);
-
   setTimeout(() => {
-    clearInterval(beat);
+    if (beat !== null) clearInterval(beat);
     check(settled, { 'the join was answered before the socket closed': (answered) => answered });
     if (!settled) {
       settled = true;

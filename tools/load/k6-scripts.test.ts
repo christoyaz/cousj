@@ -381,6 +381,19 @@ describe('realtime.js', () => {
     }
   });
 
+  it('does not count the channel frame that follows the harness closing its own socket', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    fire(socket, 'message', reply('ok'));
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(socket.closed).toBe(true);
+    fire(socket, 'message', {
+      data: JSON.stringify({ topic: TOPIC, event: 'phx_close', payload: {} }),
+    });
+    fire(socket, 'close');
+    expect(recorded('closed_early')).toEqual([]);
+  });
+
   it('counts a socket closed before any answer as a failed join as well (review L5)', async () => {
     const socket = await start();
     fire(socket, 'open');
