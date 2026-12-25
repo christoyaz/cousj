@@ -486,6 +486,7 @@ describe('execute: the order of the Docker calls, their limits and the stop', ()
       user: null,
       isFile: () => true,
       remove: () => undefined,
+      isLink: () => false,
       warn: () => undefined,
       now: () => clocks[Math.min(tick++, clocks.length - 1)] as Date,
       exec: (_file: string, args: string[], options: { timeout?: number; killSignal?: string }) => {
@@ -601,6 +602,7 @@ describe('review of the signed-in options: files, characters, wiring', () => {
       user: '1000:1000',
       isFile: () => false,
       remove: () => undefined,
+      isLink: () => false,
       warn: () => undefined,
       now: () => at,
       exec: (_file: string, args: string[]) => {
@@ -620,6 +622,7 @@ describe('review of the signed-in options: files, characters, wiring', () => {
       user: '1000:1000',
       isFile: (path: string) => path === '/tmp/cousj-tokens.json' || path === '/etc/ca/proxy.pem',
       remove: () => undefined,
+      isLink: () => false,
       warn: () => undefined,
       now: () => at,
       exec: (_file: string, args: string[]) => {
@@ -745,6 +748,7 @@ describe('the CA file is checked like the token file, before Docker starts', () 
     user: null,
     isFile,
     remove: () => undefined,
+    isLink: () => false,
     warn: () => undefined,
     now: () => at,
     exec: (_file: string, args: string[]) => {
@@ -932,6 +936,7 @@ describe('the live-location scenario (B101 part 2)', () => {
       user: '1:1',
       isFile: (path: string) => path !== '/tmp/l.json',
       remove: () => undefined,
+      isLink: () => false,
       warn: () => undefined,
       now: () => new Date('2026-12-25T12:00:00Z'),
       exec: (_file: string, args: string[]) => {
@@ -1129,7 +1134,7 @@ describe('the signed-in reads on staging (Christo, 23 Dec 2026 and 25 Dec 2026)'
   });
 
   describe('the token file is deleted when the run is over', () => {
-    const harness = (failOn?: string, removeFails = false) => {
+    const harness = (failOn?: string, removeFails = false, link = false) => {
       const events: string[] = [];
       const warnings: string[] = [];
       const deps = {
@@ -1141,6 +1146,7 @@ describe('the signed-in reads on staging (Christo, 23 Dec 2026 and 25 Dec 2026)'
           events.push(args[2] as string);
           if (args[2] === failOn) throw new Error(`${String(failOn)} failed`);
         },
+        isLink: () => link,
         remove: (path: string) => {
           events.push(`remove ${path}`);
           if (removeFails) throw new Error('busy');
@@ -1176,6 +1182,14 @@ describe('the signed-in reads on staging (Christo, 23 Dec 2026 and 25 Dec 2026)'
         execute(argv, env, failing.deps);
       }).toThrow(/run failed/);
       expect(failing.warnings.join('')).toMatch(/delete the token file by hand/);
+    });
+
+    it('refuses a symbolic link as the token file on staging, before anything runs (rm would delete the link only)', () => {
+      const { deps, events } = harness(undefined, false, true);
+      expect(() => {
+        execute(argv, env, deps);
+      }).toThrow(/token file must not be a symbolic link/);
+      expect(events).toEqual([]);
     });
 
     it('leaves the file when the run is refused before it begins, and never touches it on the local stack', () => {

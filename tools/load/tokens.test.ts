@@ -413,6 +413,37 @@ describe('signIn: the five hops of the app’s own sign-in, with a stubbed netwo
     await expect(token).rejects.toThrow(/maya\.k: no login form/);
   });
 
+  it('says what the login answered when it is not the login form again (a 500, a 303, a 302 without a place)', async () => {
+    for (const [answer, expected] of [
+      [new Response(null, { status: 500 }), /the login answered 500/],
+      [
+        new Response(null, { status: 303, headers: { location: 'http://127.0.0.1:8080/x' } }),
+        /the login answered 303/,
+      ],
+      [new Response(null, { status: 302 }), /the login answered 302 without a place to go to/],
+    ] as const) {
+      const { token } = run([
+        redirect('http://127.0.0.1:8080/realms/usj-dev/auth'),
+        loginPage(),
+        answer,
+      ]);
+      await expect(token).rejects.toThrow(expected);
+      await expect(token).rejects.not.toThrow(/demo password/);
+    }
+  });
+
+  it('stops with the student told when the identity provider asks for something else after the login', async () => {
+    // For example a required action such as a new password: the redirect after the login has no place to go to.
+    const { token } = run([
+      redirect('http://127.0.0.1:8080/realms/usj-dev/auth'),
+      loginPage(),
+      redirect('http://127.0.0.1:8080/realms/usj-dev/required-action'),
+      new Response(null, { status: 200 }),
+    ]);
+    await expect(token).rejects.toThrow(/maya\.k: the sign-in did not finish/);
+    await expect(token).rejects.toThrow(/stop and tell the student/);
+  });
+
   it('stops when the login answers 200 even with a location header', async () => {
     const odd = loginPage();
     const { token } = run([
