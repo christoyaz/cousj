@@ -77,7 +77,7 @@ Deno.test(
 );
 
 Deno.test(
-  'a server error that names nothing gets the code `internal`, any other answer keeps its keys',
+  'an empty server error gets the code `internal`, any other answer keeps its keys',
   async () => {
     const bodies: Record<string, [number, unknown]> = {
       empty500: [500, {}],
@@ -85,6 +85,7 @@ Deno.test(
       named500: [500, { code: 'internal' }],
       message500: [500, { message: 'upstream' }],
       error503: [503, { error: 'not_configured' }],
+      health503: [503, { ok: false, version: 'v', checks: { db: false } }],
       empty400: [400, {}],
       empty401: [401, {}],
     };
@@ -106,6 +107,11 @@ Deno.test(
     assert.deepEqual(without(await answer('named500')), { code: 'internal' });
     assert.deepEqual(without(await answer('message500')), { message: 'upstream' });
     assert.deepEqual(without(await answer('error503')), { error: 'not_configured' });
+    assert.deepEqual(without(await answer('health503')), {
+      ok: false,
+      version: 'v',
+      checks: { db: false },
+    });
     assert.deepEqual(without(await answer('empty400')), {});
     assert.deepEqual(without(await answer('empty401')), {});
   },

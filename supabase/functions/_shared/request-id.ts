@@ -27,7 +27,7 @@ const GENERIC = { code: 'PT500', message: 'internal' };
 
 /**
  * The answer with its id: the header always, the body's `request_id` for an error that sent a small JSON object
- * (and, for a server error whose body names no `code`, `message` or `error`, the code `internal`).
+ * (and, for a server error with an empty body, the code `internal`).
  * A body that is read is sent on as the bytes it was, so a body that is not text survives.
  */
 async function stamped(response: Response, id: string): Promise<Response> {
@@ -45,13 +45,11 @@ async function stamped(response: Response, id: string): Promise<Response> {
       try {
         const parsed: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
         if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-          // A server error that names nothing (an empty `{}`) would be left without a code once the id is in: it
-          // gets `internal`, the code the functions already use for it.
-          const named = ['code', 'message', 'error'].some(
-            (key) => typeof (parsed as Record<string, unknown>)[key] === 'string',
-          );
+          // A server error with an empty body (`{}`) would be left without a code once the id is in: it gets
+          // `internal`, the code the functions already use. A body with keys of its own is left as it is.
+          const empty = Object.keys(parsed).length === 0;
           body = JSON.stringify({
-            ...(response.status >= 500 && !named ? { code: 'internal' } : {}),
+            ...(response.status >= 500 && empty ? { code: 'internal' } : {}),
             ...parsed,
             request_id: id,
           });
