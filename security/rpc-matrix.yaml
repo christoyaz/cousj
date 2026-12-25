@@ -2698,6 +2698,9 @@ private:
     - private.conversation_view(uuid, public.conversations)
     # B35 part 2c, 08 §9.4 (drafted by Claude): does a text hold a term of moderation.denylist.
     - private.community_rules_hit(text)
+    # B39 (c), 08 §9.4 (drafted by Claude): the cap on refused texts, and the count, report and refusal of one hit.
+    - private.filter_cap(uuid)
+    - private.filter_refusal(uuid, text, text, uuid, text)
     # B39 part 2, 02 §6.7.2, 06 §9.3 (drafted by Claude from 02 §5.1's internal-helper family): the evidence
     # snapshot's trip block with role labels, the trip-report link, and the frozen-evidence trigger.
     - private.report_trip_block(uuid)

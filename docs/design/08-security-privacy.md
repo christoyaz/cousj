@@ -903,6 +903,7 @@ APP-CONCEPT: the driver's live position is shown on the in-app map to everyone i
 ### 9.4 Community-rules filter (store requirement)
 Apple 1.2 asks user-generated-content apps for a filtering method, reporting, blocking and a published contact [V, 07 B.1 #13]; Google Play asks for in-app reporting and, where users interact 1:1, blocking [V, Play UGC policy].
 - A small admin-editable denylist (`moderation.denylist`, English, French and common Arabizi terms for slurs and threats) is checked server-side in `send_message` and on notes. A hit refuses the send with `invalid_input` (`rule: community_rules`) and increments a per-member counter; three hits in 24 h create an automatic report for a moderator.
+- *As built Wed 23 Dec 2026 (B39; decisions log):* for `send_message`; ten hits in 24 h stop further free text (`rate_limited`), which bounds probing of the list through the public edge (it refuses a query string on `send_message`, and overwrites its `Accept`, which the function also checks against the types a client sends: the two ways found in which a caller could roll the count back); the report holds none of the refused text. Notes follow.
 - The filter is a floor, not a judgment: moderators decide on reports.
 
 ---
