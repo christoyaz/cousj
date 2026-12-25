@@ -1390,7 +1390,7 @@ create policy disputes_select on public.disputes for select to authenticated usi
 ### 6.9 Ratings (X4)
 
 #### 6.9.1 `ratings` (public, X4)
-**Purpose:** 1–5 stars plus positive tags, double-blind: revealed once both sides have rated (a one-sided rating stays hidden when the 7-day window closes, section 03 `ratings-close`); the average shows after 3 revealed ratings; 1–2 stars offers a private report (APP-CONCEPT §2).
+**Purpose:** 1–5 stars plus positive tags, double-blind: revealed once both sides have rated (a one-sided rating stays hidden when the 7-day window closes; section 03, no job needed); the average shows after 3 revealed ratings; 1–2 stars offers a private report (APP-CONCEPT §2).
 
 | Column | Type | Null | Default | Constraint / note |
 |---|---|---|---|---|
@@ -1414,6 +1414,7 @@ create policy ratings_select on public.ratings for select to authenticated using
   or (ratee_id = (select auth.uid()) and revealed_at is not null));
 ```
 - **Grants:** `select` on all columns.
+*As built Thu 24 Dec 2026 (B75; decisions log):* `booking_id` and `trip_id` are nullable; 12 months after the ride `job_pseudonymise_history` nulls them and `rater_id` and sets the three times to the epoch, and the stars stay with the ratee. That replaces, after 12 months, the retention line below.
 - **Retention:** while both accounts exist; a deleted rater's link is set null and the aggregate stays (section 08 §20.4). **Inventory:** trust · **M** (aggregate) · the rater; the ratee after reveal; ride cards (aggregate) · membership.
 
 ### 6.10 Live location and the trip-day timeline
@@ -2089,7 +2090,7 @@ Section 08 §20.7 names the sub-steps; section 03 §6 runs them in one nightly j
 **Never purged by a job:** `wallet.*` journals, legs, accounts and holds (§10.3), `legal_documents`, `pricing_settings`, the price tables, `vehicle_models`, `impact_records`.
 
 ### 10.2 The other jobs (owned by section 03 §6; listed for the table owners)
-`trip-tick` (every minute: advance trips, expire requests and pins, reminders T−60 and T−15, contest windows, complete trips, stop expired live sessions), `release-due` (X6), `outbox-sweep`, `auto-close`, `moderation-expiry`, `topup-expiry` (X6), `renewal-funds` (X6), `push-receipts`, `materialise-series` (hourly, with weekly renewals in the same transaction), `ratings-close` (X4), `release-blocked-retry` (X6), `wallet-invariants` (X6), `dst-reanchor`, `core-invariants`, `fuel-price-fetch` (X3, section 04). Schedules are UTC; at most 8 jobs run at once and each stays under 10 minutes (Supabase guidance [V, research 12 §5.3]).
+`trip-tick` (every minute: advance trips, expire requests and pins, reminders T−60 and T−15, contest windows, complete trips, stop expired live sessions), `release-due` (X6), `outbox-sweep`, `auto-close`, `moderation-expiry`, `topup-expiry` (X6), `renewal-funds` (X6), `push-receipts`, `materialise-series` (hourly, with weekly renewals in the same transaction), `ratings-prompt` (X4), `release-blocked-retry` (X6), `wallet-invariants` (X6), `dst-reanchor`, `core-invariants`, `fuel-price-fetch` (X3, section 04). Schedules are UTC; at most 8 jobs run at once and each stays under 10 minutes (Supabase guidance [V, research 12 §5.3]).
 
 ### 10.3 Money records
 - In every environment we run, the money is fictitious (MockWallet, « MODE TEST ») and `demo:reset` may truncate the `wallet` schema (guarded, §6.12.3).
