@@ -195,7 +195,11 @@ describe('privacy/pages-and-area.yaml', () => {
         }
       }
       // eslint-disable-next-line @typescript-eslint/no-implied-eval
-      new Function('output', 'Date', scripts[index] ?? '')(output, Clock);
+      const run = new Function('output', 'Date', scripts[index] ?? '') as (
+        out: Record<string, unknown>,
+        date: typeof Date,
+      ) => void;
+      run(output, Clock);
     });
     return String(output['day']);
   };
