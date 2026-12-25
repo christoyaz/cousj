@@ -172,6 +172,11 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       - name: Start the dev server and install the app
+        env:
+          # The dev client reads the app's config from this server: the link recorder of the e2e build (flow day-02;
+          # apps/mobile/app.config.ts `extra.e2eBuild`) is switched on here as in the build above, and only for the
+          # development profile.
+          COUSJ_E2E_BUILD: '1'
         run: |
           set -euo pipefail
           key="$(pnpm exec supabase status -o env | sed -n 's/^PUBLISHABLE_KEY="\(.*\)"$/\1/p')"

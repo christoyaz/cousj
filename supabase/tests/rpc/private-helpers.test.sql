@@ -167,6 +167,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.hhmm_seconds(jsonb, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.hhmm_seconds(jsonb, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.hhmm_seconds(jsonb, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.check_urgence_numbers()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.check_urgence_numbers()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.check_urgence_numbers()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.keep_urgence_numbers()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.keep_urgence_numbers()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.keep_urgence_numbers()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.broadcast(text, text, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.broadcast(text, text, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.broadcast(text, text, jsonb)', false);

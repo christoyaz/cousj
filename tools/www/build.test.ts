@@ -74,7 +74,7 @@ const MIGRATIONS_ABOUT_LEGAL_TEXTS = [
   '20261223135000_b45_reference_data.sql',
   '20261223137000_b45_demo_legal_texts.sql',
   '20261224205000_b43_demo_privacy_v2.sql',
-  '20261225347000_b43_demo_privacy_v3.sql',
+  '20261225347100_b43_demo_privacy_v3.sql',
 ];
 
 describe('the copy kept with the security documents', () => {
