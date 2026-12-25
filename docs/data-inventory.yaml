@@ -1459,7 +1459,7 @@ entries:
     tag: Core
   - table: private.rate_limit_counters
     column: subject
-    purpose: the member id (or a hashed IP for a pre-auth path) the counter limits; for the word filter's resend marker, the member id and a hash of the request id and text
+    purpose: the member id (or a hashed IP for a pre-auth path) the counter limits; for the word filter's resend marker, a hash of the request id and text, then ':' and the member id, so that account deletion finds it
     sensitivity: X
     source: system
     visible_to: [system]

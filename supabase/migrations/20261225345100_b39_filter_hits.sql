@@ -50,7 +50,7 @@ revoke all on function private.filter_cap(uuid) from public, anon, authenticated
 -- only after private.filter_cap (its lock). A resend (the same p_resend_id and text: the app resends a line whose
 -- answer was lost) is the same hit. Its marker is a counter row of its own, which no client value can name: among
 -- the idempotency keys, where a member chooses them, another call could be made to deadlock with this one and roll
--- the count back. Owner only.
+-- the count back. Its subject ends with ':' and the member's id, as account deletion finds it. Owner only.
 create function private.filter_refusal(p_uid uuid, p_source text, p_field text, p_resend_id uuid, p_text text)
 returns jsonb
 language plpgsql volatile security definer set search_path = ''
@@ -62,7 +62,7 @@ declare
 begin
   if p_resend_id is not null then
     insert into private.rate_limit_counters (action, subject, window_start, hits)
-    values ('filter_seen@86400', p_uid::text || ':' || md5(p_resend_id::text || ':' || p_text),
+    values ('filter_seen@86400', md5(p_resend_id::text || ':' || p_text) || ':' || p_uid::text,
       date_trunc('day', now(), 'Asia/Beirut'), 1)
     on conflict (action, subject, window_start) do nothing;
     v_seen := not found;
