@@ -1931,6 +1931,21 @@ rpcs:
       its_trip_was_cancelled: invalid_state
       cannot_drive: driver_attestation_required
       same_key_other_arguments: idempotency_key_reused
+  update_trip_series: # B29 (03 §4.2; drafted by Claude): the series' own driver; the rules are 83-series-update.test.sql's.
+    call: >-
+      public.update_trip_series('a2900000-0000-4000-8000-000000000001', 1, '{"seats_total": 2}'::jsonb)
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-SUS: account_inactive
+      U-NEW: account_inactive
+      U-BAN: account_inactive
+    others: driver_attestation_required
+    rules:
+      another_drivers_series: not_found
+      edited_elsewhere_since: version_conflict
+      same_key_other_arguments: idempotency_key_reused
   get_cancel_terms: # 03 §4.6 (read; 05 M31): the booking's passenger or driver, or the trip's driver
     call: "public.get_cancel_terms('a3300000-0000-4000-8000-000000000001')"
     allow: [U-ACC, U-DRV] # B1's passenger (cancel_booking's terms) and T1's driver (remove_passenger's)
@@ -2455,9 +2470,17 @@ private:
     # B43 part 7, 03 §6, 02 §10.1: the nightly privacy-retention job and its sub-steps (each takes the clock).
     - private.job_privacy_retention(timestamp with time zone)
     - private.job_retention_exports(timestamp with time zone)
+    - private.job_retention_signin_log(timestamp with time zone)
     - private.job_retention_chat(timestamp with time zone)
+    - private.job_retention_notifications(timestamp with time zone)
     - private.job_retention_moderation(timestamp with time zone)
+    - private.job_retention_reliability(timestamp with time zone)
+    - private.job_retention_audit(timestamp with time zone)
+    - private.job_retention_reference(timestamp with time zone)
     - private.job_retention_consents(timestamp with time zone)
+    - private.job_retention_locations(timestamp with time zone)
+    - private.job_retention_requests(timestamp with time zone)
+    - private.job_retention_trip_events(timestamp with time zone)
     - private.job_pseudonymise_history(timestamp with time zone)
     # B37 part 4a, 03 SB-4: ends one standing seat; tells one side that a seat ended (the dedupe key is the seat's).
     - private.check_booking_cancel_scope(text) # B37 part 4b, 03 §4.6: the scope check of cancel_booking, remove_passenger, get_cancel_terms (weekly allowed)
@@ -2587,6 +2610,7 @@ private:
     - private.passenger_cancel_terms(bookings, trips, timestamp with time zone)
     - private.driver_cancel_is_late(timestamp with time zone, integer, timestamp with time zone)
     - private.holiday_exempt(cancel_reason, timestamp with time zone, uuid) # B36 follow-up, 03 §4.2
+    - private.late_reference(uuid, integer, uuid, cancel_reason) # B36: the departure a driver's late cancel is counted from
     - private.not_found(text)
     - private.late_not_acknowledged()
     # B36 part 3a (03 §3.8, §4.2 update_trip): the edit itself, shared with B29's series edits (L15).

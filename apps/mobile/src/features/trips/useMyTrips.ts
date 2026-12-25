@@ -6,11 +6,13 @@
 // stays mounted, so it reads again each time it comes back into view (after a publish, a request or a cancel) and
 // each time the app returns to the foreground with the tab focused (§7.2), keeping the shown rows until the new
 // answer (review round 1). A read that fails over rows of the same chip keeps them and says so (§4.1 S-ERR); once the
-// app is back online the list is read again (§4.1 S-OFF).
+// app is back online the list is read again (§4.1 S-OFF). It also reads again on a notification and on a join of the
+// topic, as Requests and Chats do (05 §8).
 import { listMyTrips, type MyTrip, type RpcResult } from '@cousj/api-client';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { useReadOnNotification } from '../../lib/app-active';
 import { useConnection } from '../../lib/connection';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
@@ -92,6 +94,7 @@ export function useMyTrips(filter: TripsFilter): { query: MyTripsQuery; refetch:
     );
     setAttempt((count) => count + 1);
   }, []);
+  useReadOnNotification(refetch);
   // The first focus is the first read's; each later one, and each return to the foreground while focused, reads
   // again.
   const focused = useRef(false);
