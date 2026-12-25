@@ -78,6 +78,13 @@ describe('M29: a request on my trip (05 M29, S0-108)', () => {
     ]);
   });
 
+  it('shows markup in the note as plain text (PT-XSS-01)', async () => {
+    const note = '<b>hi</b> [tap](https://example.test) <script>alert(1)</script>';
+    await renderWithI18n(<RequestDetailScreen {...props({ ...MAYA, note })} />);
+    expect(words()).toContain(`"${note}"`);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   // The header is one whole sentence per variant (05 §13.2; a11y-annotations §0 and its M13 sentence,
   // "Maya Khoury, Verified, asks for a seat"): "Verified" is read right after the name (07 §9.2).
   it('shows the check after a verified name, and no check or "Verified" for a member without it', async () => {
@@ -252,12 +259,12 @@ describe('M29: the bar, Decline beside Accept', () => {
 });
 
 describe('RequestDetailScreen: the name opens the person card (05 M29, DS-04, DS-10)', () => {
-  it('pressing the header calls onOpenPerson, and the header says it opens the card', async () => {
+  it('pressing the name calls onOpenPerson, and the button says it opens the card', async () => {
     const onOpenPerson = jest.fn();
     await renderWithI18n(<RequestDetailScreen {...props(MAYA)} onOpenPerson={onOpenPerson} />);
-    const header = screen.getByRole('header', { name: 'Maya Khoury, Verified, asks for a seat' });
-    expect(header).toHaveProp('accessibilityHint', 'Opens the person card');
-    await fireEvent.press(header);
+    const name = screen.getByRole('button', { name: 'Maya Khoury, Verified, asks for a seat' });
+    expect(name).toHaveProp('accessibilityHint', 'Opens the person card');
+    await fireEvent.press(name);
     expect(onOpenPerson).toHaveBeenCalledTimes(1);
   });
 
@@ -267,7 +274,7 @@ describe('RequestDetailScreen: the name opens the person card (05 M29, DS-04, DS
       <RequestDetailScreen {...props(KARIM)} onOpenPerson={onOpenPerson} />,
     );
     await fireEvent.press(
-      screen.getByRole('header', { name: 'Karim Haddad, Verified, invites you' }),
+      screen.getByRole('button', { name: 'Karim Haddad, Verified, invites you' }),
     );
     expect(onOpenPerson).toHaveBeenCalledTimes(1);
     await unmount();

@@ -85,6 +85,12 @@ function ReasonForm({
   const [reason, setReason] = useState('');
   const [userMessage, setUserMessage] = useState('');
   const [typed, setTyped] = useState('');
+  // A word asked for again (a box unticked and ticked) is typed again.
+  const [typedFor, setTypedFor] = useState(confirmWord);
+  if (typedFor !== confirmWord) {
+    setTypedFor(confirmWord);
+    setTyped('');
+  }
   const [picked, setPicked] = useState<string | null>(null);
   const categoryName = useId();
   const reasonCount = useId();

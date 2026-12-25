@@ -2,7 +2,7 @@
 // there, and a row with no full proof says why. The catalogue's families must all have their rows.
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { exists, read } from './lib/repo.ts';
+import { exists, read, walk } from './lib/repo.ts';
 
 interface Row {
   id: string;
@@ -36,6 +36,7 @@ const FAMILIES = {
   MOB: 6,
   BIZ: 6,
   MOD: 4,
+  PEN: 3,
   AUTHZ: 1,
   EF: 1,
 };
@@ -80,5 +81,27 @@ describe('security/pt-coverage.yaml', () => {
       .map((row) => row.id)
       .filter((id) => id.startsWith(`PT-${family}-`));
     expect(listed).toEqual(expected);
+  });
+});
+
+describe('the attack folder', () => {
+  // `pnpm int:test pentest` would pick such a file up by its path, and pnpm security:all then refuses to run.
+  it('holds no test that is not a live *.int.test.ts', () => {
+    const stray = walk('tools/pentest').filter(
+      (path) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(path) && !path.endsWith('.int.test.ts'),
+    );
+    expect(stray).toEqual([]);
+  });
+});
+
+describe('the proofs that live outside the attack folder', () => {
+  // pnpm security:all runs them from its own lists, and refuses to run the attack steps when one is missing there.
+  it('are each in a list of tools/security/all.ts', () => {
+    const runner = read('tools/security/all.ts');
+    const unlisted = register.rows
+      .flatMap((row) => row.proof ?? [])
+      .filter((path) => path.endsWith('.int.test.ts') && !path.startsWith('tools/pentest/'))
+      .filter((path) => !runner.includes(`'${path}'`));
+    expect(unlisted).toEqual([]);
   });
 });

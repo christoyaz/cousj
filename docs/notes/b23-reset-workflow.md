@@ -15,6 +15,7 @@ The nightly demo reset (design 09 §5.7): `demo-reset.yml` reloads staging's dem
 | Date            | Step | What was done                                                                                                        |
 | --------------- | ---- | -------------------------------------------------------------------------------------------------------------------- |
 | Thu 24 Dec 2026 | B23  | Cloud thread (Claude Sonnet): the nightly demo reset workflow, tests first with a stub ssh, reviewed by Claude Opus. |
+| Fri 25 Dec 2026 | B23  | Cloud thread (Claude Sonnet): brought up to date on the merged reset key.                                            |
 
 ## decisions-log
 

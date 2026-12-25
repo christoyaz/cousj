@@ -93,7 +93,8 @@ start it late. Set it up once:
 1. On the PC: `ssh-keygen -t ed25519 -f cousj-reset -C cousj-reset`, with an empty passphrase. It makes `cousj-reset`
    (private) and `cousj-reset.pub` (public).
 2. On the host: run `allow-key` with the line of `cousj-reset.pub`, as above.
-3. In GitHub, Settings, Environments: a new environment `staging-e2e`, deployment branches "selected branches", `main`
+3. In GitHub, Settings, Environments: the environment `staging-e2e` (the log search uses it too: make it if it is
+   not there), deployment branches "selected branches", `main`
    only, no required reviewer. Its three secrets: `STAGING_RESET_SSH_KEY` (the whole private file `cousj-reset`),
    `STAGING_HOST` and `STAGING_KNOWN_HOSTS` (the same values as in the `staging` environment, `staging-host.md`
    step 13).

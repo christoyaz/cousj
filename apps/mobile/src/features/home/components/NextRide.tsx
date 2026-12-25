@@ -30,9 +30,19 @@ export interface NextRideProps {
   onOpen: () => void;
   onDriver: () => void;
   onOpenDay: () => void;
+  /** The driver's live time at my pickup (B38b): the range is drawn around it, not the planned one. */
+  livePickupAt?: Date | undefined;
 }
 
-export function NextRide({ next, now, clock, onOpen, onDriver, onOpenDay }: NextRideProps) {
+export function NextRide({
+  next,
+  now,
+  clock,
+  onOpen,
+  onDriver,
+  onOpenDay,
+  livePickupAt,
+}: NextRideProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   // Offline, the T−60 line and Open trip day wait for the connection (05 M11, S0-88).
@@ -76,7 +86,7 @@ export function NextRide({ next, now, clock, onOpen, onDriver, onOpenDay }: Next
       next.direction === 'to_campus' && next.latestArrivalAt !== null
         ? {
             direction: 'to_campus' as const,
-            pickupEtaAt: new Date(next.pickupEtaAt ?? next.departsAt),
+            pickupEtaAt: livePickupAt ?? new Date(next.pickupEtaAt ?? next.departsAt),
             ...(next.promisedPickupAt === null
               ? {}
               : { promisedPickupAt: new Date(next.promisedPickupAt) }),

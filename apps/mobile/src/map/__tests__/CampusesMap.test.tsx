@@ -98,10 +98,10 @@ describe('CampusesMap', () => {
     await render();
     expect(
       screen.getAllByTestId(/^layer:/, HIDDEN).map((l) => String(l.props.testID).slice(6)),
-    ).toEqual(['cousj-campus-pins', 'cousj-campus-block']);
+    ).toEqual(['cousj-campus-labels', 'cousj-campus-pins', 'cousj-campus-block']);
     expect(data().features.map((f) => f.properties)).toEqual([
-      { id: 'cst-id', code: 'CST' },
-      { id: 'csh-id', code: 'CSH' },
+      { id: 'cst-id', code: 'CST', name: CST.shortName },
+      { id: 'csh-id', code: 'CSH', name: CSH.shortName },
     ]);
     expect(data().features.map((f) => f.geometry.coordinates)).toEqual([
       [35.5632, 33.8653],

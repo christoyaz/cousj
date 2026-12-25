@@ -147,7 +147,13 @@ RESTIC_REPOSITORY AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It re
     `/opt/cousj/console-previous`, then replaced. A failed build refuses the deploy with nothing changed; a failed
     copy, or a failure after it, puts the saved contents back and rolls the release back. `ssh deploy@<host>
 console-rollback` swaps the live and previous console (again to go forward). The host's `config.js` is kept over
-    the build's stub. A crash between the two renames that end an install can lose the rollback copy (the live
+    the build's stub. The smoke test asks `console.<domain>` for its page before the new console goes live, so it
+    reads the files of the previous deploy: if it says the console does not answer 200 and the Caddy site did not
+    change, those files are the fault. `console-rollback`, then deploy again. The rollback's smoke test
+    reads the same files, so the log may end with `restore the dump`: when the only `FAIL` lines are the console's, do
+    not restore the database. If `console-rollback` answers `no earlier console to go back to` (the broken console is
+    the first one installed), an administrator empties the folder, keeping the folder itself
+    (`sudo find /opt/cousj/data/console -mindepth 1 -delete`), and the next deploy prints `SKIP`. A crash between the two renames that end an install can lose the rollback copy (the live
     console is fine); a failed install that could not restore the old console leaves it in
     `/opt/cousj/console-previous.new` for a hand copy, to be done before any further deploy or `console-rollback`.
     The host needs `registry-1.docker.io` (the node image, once) and `registry.npmjs.org` (the packages, by the
@@ -210,7 +216,7 @@ the script (fictitious students of `packages/test-fixtures/personas.json`); the 
   commit's full SHA for `<commit>`; the files go to a new temporary folder). It prints one PASS or FAIL line per rule
   name, never a value (the sign-in rules only: the deploy's full preflight still runs); any FAIL would refuse or roll back the deploy:
   `d=$(mktemp -d) && curl -fsSL https://codeload.github.com/christoyaz/cousj/tar.gz/<commit> | tar -xz -C "$d" --strip-components=1 && sudo bash "$d/infra/scripts/preflight.sh" signin-check`
-- After the first deploy (B16c): `sudo infra/scripts/host-audit.sh` prints `host-audit: OK`, and the deploy
+- After the first deploy (B16c): `sudo /opt/cousj/current/infra/scripts/host-audit.sh` prints `host-audit: OK`, and the deploy
   run's `smoke.sh` lines all read PASS.
 - After the first deploy of a commit with `infra/scripts/lib/host-install.sh`: `ls -l /opt/cousj/bin` shows a link
   into `bin-releases/`, and `systemctl list-timers 'cousj-*'` lists the DNS timer (the backup and drill timers once

@@ -812,6 +812,16 @@ rpcs:
     others: '42501'
     rules:
       account_deleting: account_inactive
+  # The behaviour: supabase/tests/database/84-privacy-summary.test.sql.
+  get_privacy_summary: # 05 M58: the retention times, open and closed as list_my_consents is
+    call: 'public.get_privacy_summary()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
+    rules:
+      account_deleting: account_inactive
   # B43 part 1 (03 §4.10; 05 M60; 08 §20.10; 02 §6.1.10): drafted by Claude from those rows: the export is the
   # member's own right of access, so every member state may ask, as for the other privacy-centre reads (03 §1.2),
   # and only export-my-data builds it, with the service key. The rules rows are proven by the hand-written
@@ -1292,7 +1302,7 @@ rpcs:
       read_only: invalid_state # past read_only_at, or closed by moderation or a lifted block (detail.reason read_only)
       body_and_code: invalid_input # exactly one of a body and a quick reply; 1 to chat.max_chars after trimming
       code_of_other_side: invalid_input # 03 §3.15's set for the sender's side
-      too_many: rate_limited # chat.max_per_minute per conversation per sender; 300 a day per sender (08 §9.3)
+      too_many: rate_limited # chat.max_per_minute per conversation per sender; limits.messages_per_day per sender (08 §14.2)
   list_conversations: # B35 part 2b, 05 M14: the caller's own threads (37-chat-reads proves the rules)
     call: 'public.list_conversations()'
     allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-SUS, U-PAST, U-CXL, MOD, ADM] # U-SUS reads (03 §4.8)
@@ -1571,6 +1581,7 @@ rpcs:
       U-BAN: account_inactive
     others: not_found # a passenger included: the trip is never revealed to a non-driver
     rules:
+      over_limits_live_starts_per_trip: rate_limited # 08 §14.2: a new start past limits.live_starts_per_trip
       not_the_trips_driver: not_found
       feature_off: invalid_input # not_available
       no_current_live_location_consent: live_consent_required # on a published trip not yet started too (T-START-2)
@@ -1642,6 +1653,7 @@ rpcs:
       U-DRV: forbidden # the driver's side contests driver_no_show, not passenger_no_show
     others: not_found # a co-passenger, U-SUS and U-BAN included: no part in B1 (assert_not_deleted lets them call)
     rules:
+      over_limits_contests_per_week: rate_limited # 08 §14.2: the contest past limits.contests_per_week
       unknown_subject_or_a_reason_outside_the_subjects_list: invalid_input # 05 M41's lists
       payment_before_x6: invalid_input
       a_late_arrival_reason_outside_accident_or_emergency_road_closure_police_check_other: invalid_input
@@ -1840,6 +1852,27 @@ rpcs:
     rules:
       unknown_seat_or_not_its_passenger_or_driver_or_a_block_either_way: not_found
       an_ended_seat: ok # the first ending's answer, nothing written or sent again
+  list_my_series: # 05 M12: the weekly trips the caller drives and the weekly seats they hold
+    call: 'public.list_my_series()'
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: account_inactive
+    rules:
+      an_ended_series_or_seat_or_a_seat_across_a_block: left out
+  get_trip_series: # 05 M33 (read): the series' driver
+    call: "public.get_trip_series('a2900000-0000-4000-8000-000000000001')"
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      unknown_series_or_not_its_driver: not_found
   get_series_booking: # 05 M34 (read): the seat's passenger or its series' driver
     call: "public.get_series_booking('a3700000-0000-4000-8000-000000000001')"
     allow: [U-ACC, U-DRV]
@@ -1930,6 +1963,21 @@ rpcs:
       not_skipped: invalid_input
       its_trip_was_cancelled: invalid_state
       cannot_drive: driver_attestation_required
+      same_key_other_arguments: idempotency_key_reused
+  update_trip_series: # B29 (03 §4.2; drafted by Claude): the series' own driver; the rules are 83-series-update.test.sql's.
+    call: >-
+      public.update_trip_series('a2900000-0000-4000-8000-000000000001', 1, '{"seats_total": 2}'::jsonb)
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-SUS: account_inactive
+      U-NEW: account_inactive
+      U-BAN: account_inactive
+    others: driver_attestation_required
+    rules:
+      another_drivers_series: not_found
+      edited_elsewhere_since: version_conflict
       same_key_other_arguments: idempotency_key_reused
   get_cancel_terms: # 03 §4.6 (read; 05 M31): the booking's passenger or driver, or the trip's driver
     call: "public.get_cancel_terms('a3300000-0000-4000-8000-000000000001')"
@@ -2229,7 +2277,7 @@ rpcs:
     rules:
       not_a_json_object: invalid_input
       an_unknown_key: invalid_input # a traffic value or a price is never stored (04 PV-3; X3 adds its own)
-      a_mode_other_than_publish_insert_or_invite: invalid_input # edit has svc.store_edit_quote (B36); recompute comes with its step
+      a_mode_other_than_publish_insert_or_invite: invalid_input # edit has svc.store_edit_quote and recompute svc.store_recompute_quote (B36)
       an_invite_quote_naming_a_request_or_no_open_pin_of_the_trip: invalid_input # B32 part 4; 70-invite-quote
       a_missing_or_mistyped_field: invalid_input
       a_negative_distance_or_duration: invalid_input
@@ -2317,6 +2365,51 @@ rpcs:
       stops_not_the_trips_live_ones_in_order_each_at_its_own_point: invalid_input
       route_line_not_a_geojson_linestring_of_2_to_10000_points: invalid_input
       trip_not_scheduled: invalid_state
+  svc.store_recompute_quote: # B36 part 5a; 03 §4.3: a recompute quote stored with the service key (80-route-recompute proves the rules)
+    call: >-
+      svc.store_recompute_quote((select jsonb_build_object('mode', 'recompute', 'trip_id', x.c ->> 'trip_id',
+      'route_version', x.c -> 'route_version', 'requested_by', :U-DRV, 'inputs_hash', repeat('0', 64),
+      'stops', (select jsonb_agg(jsonb_build_object('seq', (s ->> 'seq')::integer, 'kind', s -> 'kind',
+      'stop_id', s -> 'id', 'point', s -> 'point', 'label', s -> 'label', 'eta_at', s -> 'planned_eta_at')
+      || case when (s ->> 'seq')::integer > 0 then '{"leg_distance_m": 10000, "leg_duration_s": 600}'::jsonb else '{}'::jsonb end
+      order by (s ->> 'seq')::integer) from jsonb_array_elements(x.c -> 'stops') as s),
+      'route_line', '{"type": "LineString", "coordinates": [[35.6267, 33.9817], [35.5, 33.88]]}'::jsonb,
+      'distance_m', 20300, 'duration_s', 1320, 'detour_m', 0, 'detour_s', 0, 'provider', 'osrm',
+      'campus_eta_at', x.c -> 'stops' -> -1 -> 'planned_eta_at')
+      from (select svc.edit_quote_context('a2800000-0000-4000-8000-000000000001', '2030-01-07T05:30:00Z') as c) as x))
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501' # every member: no usage on schema svc (03 §1.1)
+    rules:
+      not_a_json_object: invalid_input
+      an_unknown_key_or_a_mode_other_than_recompute: invalid_input
+      a_missing_or_mistyped_field: invalid_input
+      a_stale_route_version_or_a_requester_who_is_not_the_trips_driver: invalid_input
+      stops_not_the_trips_live_ones_in_order_each_at_its_own_point: invalid_input
+      route_line_not_a_geojson_linestring_of_2_to_10000_points: invalid_input
+      trip_not_scheduled_or_boarding: invalid_state
+  svc.apply_route_recompute: # B36 part 5a; 03 §3.7, DL-2: applies a recompute quote (80-route-recompute proves the rules)
+    call: >-
+      svc.apply_route_recompute('a2800000-0000-4000-8000-000000000001', (svc.store_recompute_quote((select
+      jsonb_build_object('mode', 'recompute', 'trip_id', x.c ->> 'trip_id',
+      'route_version', x.c -> 'route_version', 'requested_by', :U-DRV, 'inputs_hash', repeat('0', 64),
+      'stops', (select jsonb_agg(jsonb_build_object('seq', (s ->> 'seq')::integer, 'kind', s -> 'kind',
+      'stop_id', s -> 'id', 'point', s -> 'point', 'label', s -> 'label', 'eta_at', s -> 'planned_eta_at')
+      || case when (s ->> 'seq')::integer > 0 then '{"leg_distance_m": 10000, "leg_duration_s": 600}'::jsonb else '{}'::jsonb end
+      order by (s ->> 'seq')::integer) from jsonb_array_elements(x.c -> 'stops') as s),
+      'route_line', '{"type": "LineString", "coordinates": [[35.6267, 33.9817], [35.5, 33.88]]}'::jsonb,
+      'distance_m', 20300, 'duration_s', 1320, 'detour_m', 0, 'detour_s', 0, 'provider', 'osrm',
+      'campus_eta_at', x.c -> 'stops' -> -1 -> 'planned_eta_at')
+      from (select svc.edit_quote_context('a2800000-0000-4000-8000-000000000001', '2030-01-07T05:30:00Z') as c) as x)) ->> 'quote_id')::uuid)
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501' # every member: no usage on schema svc (03 §1.1)
+    rules:
+      trip_missing: not_found
+      quote_missing_not_a_recompute_quote_or_another_trips: not_found
+      # trip_not_open, a moved route, an expired quote, other stops, a pickup earlier or too late: {applied: false, reason}, not errors (T-ST-6)
   svc.insert_quote_context: # B15 part 5a; 03 §4.3: trip-quote's insert read with the service key
     call: svc.insert_quote_context('a3100000-0000-4000-8000-000000000001')
     allow: [svc]
@@ -2455,9 +2548,17 @@ private:
     # B43 part 7, 03 §6, 02 §10.1: the nightly privacy-retention job and its sub-steps (each takes the clock).
     - private.job_privacy_retention(timestamp with time zone)
     - private.job_retention_exports(timestamp with time zone)
+    - private.job_retention_signin_log(timestamp with time zone)
     - private.job_retention_chat(timestamp with time zone)
+    - private.job_retention_notifications(timestamp with time zone)
     - private.job_retention_moderation(timestamp with time zone)
+    - private.job_retention_reliability(timestamp with time zone)
+    - private.job_retention_audit(timestamp with time zone)
+    - private.job_retention_reference(timestamp with time zone)
     - private.job_retention_consents(timestamp with time zone)
+    - private.job_retention_locations(timestamp with time zone)
+    - private.job_retention_requests(timestamp with time zone)
+    - private.job_retention_trip_events(timestamp with time zone)
     - private.job_pseudonymise_history(timestamp with time zone)
     # B37 part 4a, 03 SB-4: ends one standing seat; tells one side that a seat ended (the dedupe key is the seat's).
     - private.check_booking_cancel_scope(text) # B37 part 4b, 03 §4.6: the scope check of cancel_booking, remove_passenger, get_cancel_terms (weekly allowed)
@@ -2469,6 +2570,8 @@ private:
     # B37 part 1b, 03 §3.18: the trigger function that deletes a deleted passenger's standing seats before the profile goes.
     - private.delete_member_seats()
     - private.clear_member_route_quotes()
+    # B43, PT-PRIV-02: the trigger function that clears a deleted member's own words and typed place names from the trips and seats that stay.
+    - private.clear_member_free_text()
     - private.refix_conversations(uuid)
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
@@ -2483,6 +2586,8 @@ private:
     - private.is_verified(uuid)
     # B29, DS-03: the weekdays of a trip's own active series, read by get_trip and search_trips only.
     - private.series_weekdays(uuid)
+    - private.series_brief(trip_series)
+    - private.series_rule(trip_series)
     # B28 part 1, 02 §9 (drafted by Claude from 02 §5.1's internal-helper family): the status trigger of trips
     # and trip_stops, which calls private.check_transition.
     - private.status_transition()
@@ -2547,6 +2652,12 @@ private:
     - private.copy_series_route(uuid, uuid)
     - private.materialise_series(uuid, timestamp with time zone)
     - private.job_materialise_series(timestamp with time zone)
+    # B37 part 8e, 03 §3.6: the standing passengers' renewal of one occurrence, called only by materialise_series
+    # in its transaction (internal helper family, owner only).
+    - private.renew_series_bookings(uuid, timestamp with time zone, boolean)
+    - private.lock_series_renewal(uuid[], timestamp with time zone)
+    # B37 part 8e-2, 03 §3.6 step 2: the two notices of a week the renewal could not book, called only by renew_series_bookings.
+    - private.notify_week_skipped(uuid, uuid, boolean, timestamp with time zone)
     # B29 part 3, 03 §1.5, §6 (drafted by Claude from 03 §1.1 "Internal: other functions and pg_cron (owner)"):
     # the two triggers that keep each occurrence's wall time and the nightly job that restores it.
     - private.anchor_series_trip()
@@ -2587,6 +2698,7 @@ private:
     - private.passenger_cancel_terms(bookings, trips, timestamp with time zone)
     - private.driver_cancel_is_late(timestamp with time zone, integer, timestamp with time zone)
     - private.holiday_exempt(cancel_reason, timestamp with time zone, uuid) # B36 follow-up, 03 §4.2
+    - private.late_reference(uuid, integer, uuid, cancel_reason) # B36: the departure a driver's late cancel is counted from
     - private.not_found(text)
     - private.late_not_acknowledged()
     # B36 part 3a (03 §3.8, §4.2 update_trip): the edit itself, shared with B29's series edits (L15).
@@ -2658,6 +2770,9 @@ private:
     - private.conversation_view(uuid, public.conversations)
     # B35 part 2c, 08 §9.4 (drafted by Claude): does a text hold a term of moderation.denylist.
     - private.community_rules_hit(text)
+    # B39 (c), 08 §9.4 (drafted by Claude): the cap on refused texts, and the count, report and refusal of one hit.
+    - private.filter_cap(uuid)
+    - private.filter_refusal(uuid, text, text, uuid, text)
     # B39 part 2, 02 §6.7.2, 06 §9.3 (drafted by Claude from 02 §5.1's internal-helper family): the evidence
     # snapshot's trip block with role labels, the trip-report link, and the frozen-evidence trigger.
     - private.report_trip_block(uuid)
@@ -2678,7 +2793,9 @@ private:
     - private.deletion_due_at(timestamp with time zone) # B43: a scheduled deletion's latest completion, request plus ten days
     - private.deletion_earliest_at(timestamp with time zone) # B43: a scheduled deletion's earliest completion, request plus seven days
     - private.refuse_scheduled_deletion() # B43: trigger, refuses a new trip, seat, request or pin for a scheduled member
+    - private.keep_series_date() # B29: trigger, refuses moving a weekly series occurrence to another date
     - private.refuse_inactive_author() # B47: trigger, refuses the signed-in author's own new trip, series, request or pin once suspended or banned
+    - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
     - private.running_trips(uuid) # B43: the trips a scheduled deletion keeps (in progress, or boarding with someone on board)
     - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each
     - private.deletion_cancel_trip(uuid, timestamp with time zone) # TR-5 for a deletion: the trip, its seats and requests

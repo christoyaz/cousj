@@ -1,12 +1,14 @@
 // Asks a built routing graph the golden routes (04 §3.1) before it is sent anywhere, and reports its size on disk and
 // in memory. It serves `<out>/current` with the image that serves it on the host, on 127.0.0.1 only, and checks:
 // each golden route's distance, and for every campus of the design list that it lies within route.max_snap_m of a
-// road and has a route from the first golden start. Usage: node tools/osrm/check.ts [--out <folder>]
-import { execFileSync } from 'node:child_process';
-import { appendFileSync, readdirSync, statSync } from 'node:fs';
+// road and has a route from the first golden start. It also answers every route of the golden file (04 §3.9) and
+// prints its distance, so a distance can be recorded from a build that sends nothing. Usage: node tools/osrm/check.ts [--out <folder>]
+import { execFileSync, spawnSync } from 'node:child_process';
+import { appendFileSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { repoRoot } from '../checks/lib/repo.ts';
+import type { Route, RoutesFile } from '../golden/routes.ts';
 import { campusPoints } from '../tiles/build.ts';
 import { DEFAULT_OUT, OSRM_IMAGE, type Fetch } from './build.ts';
 
@@ -101,9 +103,39 @@ export function serveArgs(out: string): string[] {
     '--max-viaroute-size',
     '10',
     '--verbosity',
-    'WARNING',
+    'ERROR',
     '/data/current/lebanon.osrm',
   ];
+}
+
+/** The routes of the golden file. Read as data: its generator is not loaded by a build with no packages installed. */
+export function routeFile(): Route[] {
+  const path = join(repoRoot, 'packages/test-fixtures/golden/routes.json');
+  return (JSON.parse(readFileSync(path, 'utf8')) as RoutesFile).routes;
+}
+
+/** One line per route of the file: its id and distance. It prints only: a route with no answer stops no send. */
+export async function routeDistances(
+  base: string,
+  routes: readonly Route[],
+  fetch: Fetch,
+): Promise<string[]> {
+  const lines: string[] = [];
+  for (const { id, from, to } of routes) {
+    const pair = `${String(from.lon)},${String(from.lat)};${String(to.lon)},${String(to.lat)}`;
+    let distance: string;
+    try {
+      const answer = (await (
+        await fetch(`${base}/route/v1/driving/${pair}?overview=false`)
+      ).json()) as Answer;
+      const metres = answer.code === 'Ok' ? answer.routes?.[0]?.distance : undefined;
+      distance = metres === undefined ? 'no route' : `${(metres / 1000).toFixed(1)} km`;
+    } catch {
+      distance = 'no answer';
+    }
+    lines.push(`${id}: ${distance}`);
+  }
+  return lines;
 }
 
 export function percentile95(times: readonly number[]): number {
@@ -178,6 +210,68 @@ function peakMemory(): string {
   }
 }
 
+/** infra/scripts/log-scan.sh's pattern for a coordinate (its test holds the two equal). */
+export const COORDINATE_LINE = String.raw`(^|[^a-z_])(lat|lng)=|(^|[^0-9.:]|[^0-9]:)3[3-6]\.[0-9]{4,}([^0-9a-z%]|$)`;
+/** A request line carries coordinates whatever their length. */
+const REQUEST_LINE = /\/(route|table|nearest|match|trip|tile)\/v1\//;
+
+const namesPlace = (line: string): boolean =>
+  new RegExp(COORDINATE_LINE, 'i').test(line) || REQUEST_LINE.test(line);
+
+/** A container log as the job may print it (its log is public): without the lines that name a place. */
+export function shownLog(log: string): string {
+  const all = log.split('\n').filter((line) => line !== '');
+  const kept = all.filter((line) => !namesPlace(line));
+  const withheld = all.length - kept.length;
+  if (withheld > 0) kept.push(`(${String(withheld)} line(s) withheld: they name a place)`);
+  return kept.join('\n');
+}
+
+/**
+ * PT-LOG-01 (design 08 §19.2, 04 PV-2): after the checks and the load, the server is asked what it refuses, with
+ * coordinates, and its whole log is searched. It catches request logging left on; it cannot make the server throw,
+ * so the level that keeps a thrown request out of the log is held by the tests of the command line.
+ */
+export async function logLeaks(
+  base: string,
+  fetch: Fetch,
+  logs: () => string,
+): Promise<{ problems: string[]; lines: string[] }> {
+  const refused = [
+    // Open sea: no road to start from. Then a request the server cannot parse.
+    `${base}/route/v1/driving/34.512345,33.912345;35.562012,33.866012`,
+    `${base}/route/v1/driving/35.562012,33.866012;oops?overview=false`,
+  ];
+  const problems: string[] = [];
+  try {
+    for (const url of refused) await (await fetch(url)).text();
+  } catch {
+    problems.push('log: the server did not answer');
+  }
+  const all = logs()
+    .split('\n')
+    .filter((line) => line !== '');
+  const leaked = all.filter(namesPlace).length;
+  if (leaked > 0)
+    problems.push(
+      `log: ${String(leaked)} line(s) of the server hold a coordinate or a request path`,
+    );
+  return {
+    problems,
+    lines: [`Server log: ${String(all.length)} line(s), ${String(leaked)} with a coordinate`],
+  };
+}
+
+/** Everything the container wrote, both streams: `docker()` above returns standard output only. */
+function containerLog(): string {
+  const run = spawnSync('docker', ['logs', CONTAINER], {
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (run.status !== 0) throw new Error('docker logs failed');
+  return `${run.stdout}\n${run.stderr}`;
+}
+
 /** Waits until the server answers: a large graph takes a few seconds to load. */
 async function ready(base: string): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt++) {
@@ -204,9 +298,11 @@ async function main(): Promise<void> {
   try {
     await ready(base);
     const golden = await checkGraph(base, campusPoints(), (url) => fetch(url));
+    const file = await routeDistances(base, routeFile(), (url) => fetch(url));
     const load = await loadGraph(base, (url) => fetch(url));
-    const problems = [...golden.problems, ...load.problems];
-    const lines = [...golden.lines, ...load.lines];
+    const leaks = await logLeaks(base, (url) => fetch(url), containerLog);
+    const problems = [...golden.problems, ...load.problems, ...leaks.problems];
+    const lines = [...golden.lines, ...file, ...load.lines, ...leaks.lines];
     const memory = docker(['stats', '--no-stream', '--format', '{{.MemUsage}}', CONTAINER]);
     const report = [
       `Graph on disk: ${(bytes / 1048576).toFixed(0)} MiB`,
@@ -224,11 +320,11 @@ async function main(): Promise<void> {
       // A server killed at its cap during the load fails requests without stopping this script: say so.
       const state = 'killed at the memory cap: {{.State.OOMKilled}}, exit code {{.State.ExitCode}}';
       console.log(docker(['inspect', '--format', state, CONTAINER]));
-      console.log(docker(['logs', CONTAINER]));
+      console.log(shownLog(containerLog()));
     }
   } catch (error) {
     // A server that never answered, or died under the checks (an out-of-memory kill): its log says why.
-    console.log(docker(['logs', CONTAINER]));
+    console.log(shownLog(containerLog()));
     throw error;
   } finally {
     docker(['rm', '--force', CONTAINER]);

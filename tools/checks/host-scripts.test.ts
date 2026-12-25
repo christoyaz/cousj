@@ -2094,7 +2094,7 @@ describe('host-audit.sh: who may sign in over SSH (01 §5.4.3)', () => {
 });
 
 describe('host-audit.sh: what deploy may run with sudo (01 §5.4.3; 09 §5.7)', () => {
-  const line = 'sudo lets deploy run deploy.sh and the demo reset only';
+  const line = 'sudo lets deploy run deploy.sh, log-scan.sh and the demo reset only';
   const deploy = '    (root) NOPASSWD: /opt/cousj/bin/deploy.sh';
   const reset = '    (root) NOPASSWD: /opt/cousj/bin/demo-reset.sh reset';
   const audit = (...rules: string[]): string =>
@@ -2111,6 +2111,27 @@ describe('host-audit.sh: what deploy may run with sudo (01 §5.4.3; 09 §5.7)', 
     expect(audit(deploy)).toContain(`PASS ${line}`);
     expect(audit(deploy, reset)).toContain(`PASS ${line}`);
     expect(audit(reset, deploy)).toContain(`PASS ${line}`);
+  });
+
+  // The nightly log search and the nightly reset each add one rule; a host may have neither, one or both.
+  const search = '    (root) NOPASSWD: /opt/cousj/bin/log-scan.sh ""';
+
+  it.each([
+    ['deploy.sh alone', [deploy]],
+    ['deploy.sh and the log search', [deploy, search]],
+    ['deploy.sh and the demo reset', [deploy, reset]],
+    ['all three', [deploy, search, reset]],
+    ['all three in another order', [reset, search, deploy]],
+  ])('passes %s', (_, rules) => {
+    expect(audit(...rules)).toContain(`PASS ${line}`);
+  });
+
+  it.each([
+    ['a fourth rule beside all three', [deploy, search, reset, '    (root) NOPASSWD: /bin/bash']],
+    ['the reset rule twice', [deploy, reset, reset]],
+    ['both extra rules without deploy.sh', [search, reset]],
+  ])('fails %s', (_, rules) => {
+    expect(audit(...rules)).toContain(`FAIL ${line}`);
   });
 
   it('fails any other rule, the demo reset with any argument, and no deploy rule at all', () => {
@@ -2515,6 +2536,66 @@ describe('infra/systemd: the timers and services (01 §6.3; B16b)', () => {
   });
 });
 
+describe('host-audit.sh: the sudo settings of deploy (01 §5.4.3; B16a)', () => {
+  const line = 'sudo settings for deploy are the stock ones';
+  const audit = (...above: string[]): string => {
+    const h = host(stagingEnv(), { docker: 'exit 0', sshd: 'exit 0', systemctl: 'exit 0' });
+    const listing = join(h.root, 'sudo-l');
+    writeFileSync(
+      listing,
+      [
+        ...above,
+        'User deploy may run the following commands on staging:',
+        '    (root) NOPASSWD: /opt/cousj/bin/deploy.sh',
+        '',
+      ].join('\n'),
+    );
+    writeFileSync(
+      join(h.bin, 'sudo'),
+      `#!/usr/bin/env bash\n[[ "$*" == '-l -U deploy' ]] && cat '${listing}'\n`,
+    );
+    chmodSync(join(h.bin, 'sudo'), 0o755);
+    return h.run('host-audit.sh').out;
+  };
+  const header = 'Matching Defaults entries for deploy on staging:';
+  // As sudo 1.9.15 prints the lines of Ubuntu 24.04's own /etc/sudoers.
+  const path =
+    'secure_path=/usr/local/sbin\\:/usr/local/bin\\:/usr/sbin\\:/usr/bin\\:/sbin\\:/bin\\:/snap/bin';
+  const stock = `    env_reset, mail_badpass, ${path}, use_pty`;
+
+  it('passes Ubuntu 24.04 as installed', () => {
+    expect(audit(header, stock, '')).toContain(`PASS ${line}`);
+  });
+
+  it('fails any other setting, and a listing it cannot read', () => {
+    for (const above of [
+      [],
+      [header, `${stock}, setenv`, ''],
+      [header, `${stock}, !env_reset`, ''],
+      [header, `${stock}, env_keep+=BASH_ENV`, ''],
+      [header, `${stock}, env_file=/tmp/env`, ''],
+      [header, '    env_reset, mail_badpass, use_pty', ''],
+      [header, `    env_reset, secure_path=/tmp\\:/usr/bin`, ''],
+      [header, `    env_reset, ${path}\\:/home/deploy/bin`, ''],
+      [
+        header,
+        stock,
+        '',
+        'Runas and Command-specific defaults for deploy:',
+        '    Defaults>root setenv',
+        '',
+      ],
+      ['Sorry, a line this audit does not know', header, stock, ''],
+      [header, `${stock}, exempt_group=deploy`, ''],
+      [header, `${stock}, !secure_path`, ''],
+      [header, `    env_reset, ${path}\\:`, ''],
+      [header, `    env_reset, ${path}\\:/opt/x`, ''],
+    ]) {
+      expect(audit(...above), above.join(' | ')).toContain(`FAIL ${line}`);
+    }
+  });
+});
+
 describe('host-audit.sh: published ports (01 §5.4.3)', () => {
   const audit = (ports: string): string => {
     const h = host(stagingEnv(), {
@@ -2564,6 +2645,53 @@ describe('host-audit.sh: the bin link (01 §5.4.2; B16b)', () => {
     const out = h.run('host-audit.sh', [], { COUSJ_BIN_DIR: join(h.root, 'bin') }).out;
     expect(out).toContain(`FAIL writable by others or not root's:`);
     expect(out).toContain(join(h.root, 'bin/deploy.sh'));
+  });
+});
+
+describe('host-audit.sh: what deploy may run through sudo (01 §5.4.3; B17)', () => {
+  const line = 'sudo lets deploy run deploy.sh, log-scan.sh and the demo reset only';
+  const audit = (...rules: string[]): string => {
+    const h = host(stagingEnv(), { docker: 'exit 0', sshd: 'exit 0', systemctl: 'exit 0' });
+    const listing = join(h.root, 'sudo-l');
+    writeFileSync(
+      listing,
+      ['User deploy may run the following commands on staging:', ...rules, ''].join('\n'),
+    );
+    // Answers only the question the audit must ask: the rules of `deploy`, not of whoever runs it.
+    writeFileSync(
+      join(h.bin, 'sudo'),
+      `#!/usr/bin/env bash\n[[ "$*" == '-l -U deploy' ]] && cat '${listing}'\n`,
+    );
+    chmodSync(join(h.bin, 'sudo'), 0o755);
+    return h.run('host-audit.sh', [], { COUSJ_BIN_DIR: '/opt/cousj/bin' }).out;
+  };
+  const deploy = '    (root) NOPASSWD: /opt/cousj/bin/deploy.sh';
+  // As sudo 1.9 prints a rule that allows no argument.
+  const search = '    (root) NOPASSWD: /opt/cousj/bin/log-scan.sh ""';
+
+  it('passes deploy.sh alone, and with the log search in either order', () => {
+    expect(audit(deploy)).toContain(`PASS ${line}`);
+    expect(audit(deploy, search)).toContain(`PASS ${line}`);
+    expect(audit(search, deploy)).toContain(`PASS ${line}`);
+  });
+
+  it('fails any third or different rule', () => {
+    for (const rules of [
+      [],
+      [search],
+      [deploy, deploy],
+      [deploy, search, '    (root) NOPASSWD: /usr/bin/docker'],
+      [deploy, '    (root) NOPASSWD: /opt/cousj/bin/log-scan.sh'],
+      [deploy, '    (root) NOPASSWD: /opt/cousj/bin/log-scan.sh *'],
+      [deploy, '    (ALL) NOPASSWD: /opt/cousj/bin/log-scan.sh ""'],
+      [deploy, '    (root) NOPASSWD: /tmp/log-scan.sh ""'],
+      [deploy, '    (root) NOPASSWD: /opt/cousj/bin/demo-reset.sh'],
+      [`${deploy}, /bin/bash`],
+      ['    (ALL) NOPASSWD: ALL'],
+      [deploy, search, '    (root) PASSWD: /bin/bash'],
+    ]) {
+      expect(audit(...rules), rules.join(' | ')).toContain(`FAIL ${line}`);
+    }
   });
 });
 
@@ -2735,6 +2863,8 @@ case "$sql" in
   *cousj_tenant_guard*) echo "\${FAKE_GUARD:-1}" ;;
   *app.env*) echo staging ;;
   *has_schema_privilege*) echo 0 ;;
+  # The wake check: asked as postgres, the role that calls the functions.
+  *"private.call_function"*) [[ "$*" == *"-U postgres"* ]] && printf 'BEGIN\\nwake %s\\nROLLBACK\\n' "\${FAKE_WAKE:-true}" || exit 1 ;;
   # The log-settings query also names auto_explain.log_parameter_max_length, so it is matched first.
   *log_min_duration_statement*) [[ "$*" == *"-U postgres"* ]] && echo "\${FAKE_LOG_SETTINGS:-5,0}" || exit 1 ;;
   *log_parameter_max_length*) echo "\${FAKE_PARAM_LIMITS_ZERO:-2,0}" ;;
@@ -2795,6 +2925,179 @@ esac`;
     expect(out).toContain('WARM trip-quote answered nothing');
   });
 
+  // B18c: the console's origin. The CSP is the one sites/console.caddy sends (console-site.test.ts pins it).
+  const consoleCsp = (
+    /Content-Security-Policy "([^"]*)"/.exec(read('infra/caddy/sites/console.caddy'))?.[1] ?? ''
+  )
+    .replaceAll('{http.request.uuid}', 'n0nce')
+    .replaceAll('{args[0]}', `https://api.${DOMAIN}`)
+    .replaceAll('{$CSP_UPGRADE:upgrade-insecure-requests}', 'upgrade-insecure-requests');
+  // What the console's origin answers; every other host answers like the healthy stack. `before` runs first.
+  type ConsoleAnswer = {
+    status?: string;
+    hsts?: string;
+    csp?: string;
+    cspName?: string;
+    hstsName?: string;
+    body?: readonly string[];
+    before?: string;
+  };
+  const consoleCurl = (answer: ConsoleAnswer): string => {
+    const {
+      status = '200',
+      hsts = 'max-age=31536000; includeSubDomains',
+      csp = consoleCsp,
+      cspName = 'content-security-policy',
+      hstsName = 'strict-transport-security',
+      body = ['<!doctype html>'],
+      before = '',
+    } = answer;
+    const lines = [
+      `HTTP/2 ${status}`,
+      ...(hsts === '' ? [] : [`${hstsName}: ${hsts}`]),
+      ...(csp === '' ? [] : [`${cspName}: ${csp}`]),
+      '',
+      ...body,
+    ];
+    const printed = lines.map((line) => `'${line.replaceAll("'", `'\\''`)}'`).join(' ');
+    return `url="\${@: -1}"
+case "$url" in https://console.${DOMAIN}/ | http://console.${DOMAIN}/) ${before}printf '%s\\r\\n' ${printed}; exit 0 ;; esac\n${healthyCurl()}`;
+  };
+  // A data folder whose live console has files, or none yet (a first deploy).
+  const consoleData = (built: boolean): string => {
+    const data = mkdtempSync(join(tmpdir(), 'cousj-data-')).split('\\').join('/');
+    mkdirSync(join(data, 'console'));
+    if (built) writeFileSync(join(data, 'console/index.html'), '<!doctype html>\n');
+    return data;
+  };
+  const consoleSmoke = (
+    curl: string,
+    data: string,
+    { env = {}, wait = '0' }: { env?: Record<string, string>; wait?: string } = {},
+  ) =>
+    host(stagingEnv({ COUSJ_DATA_DIR: data, ...env }), { curl, docker: healthyDocker }).run(
+      'smoke.sh',
+      [],
+      { SMOKE_WAIT_SECONDS: wait },
+    );
+  // Each check's line when it passes and when it fails.
+  const consoleLines = {
+    served: [
+      'the console serves its page',
+      'the console does not answer 200 (its Caddy site, or the files live now: console-rollback puts the previous ones back)',
+    ],
+    hsts: ['the console sends HSTS', 'the console sends no HSTS header'],
+    csp: [
+      'the console CSP allows no unsafe source and no framing',
+      'the console has no CSP, or one that allows an unsafe source or framing',
+    ],
+  } as const;
+
+  it('checks the console: it answers, with HSTS and a CSP with no unsafe source and no framing', () => {
+    expect(consoleCsp).toContain("default-src 'none'");
+    const { status, out } = consoleSmoke(consoleCurl({}), consoleData(true));
+    for (const [line] of Object.values(consoleLines)) expect(out).toContain(`PASS ${line}`);
+    expect(out).toContain('smoke: OK');
+    expect(status).toBe(0);
+  });
+
+  it.each([
+    ['answers 404', { status: '404' }, ['served']],
+    ['answers 500', { status: '500' }, ['served']],
+    ['answers 301', { status: '301' }, ['served']],
+    ['sends no HSTS', { hsts: '' }, ['hsts']],
+    ['switches HSTS off', { hsts: 'max-age=0; includeSubDomains' }, ['hsts']],
+    [
+      'only shows an HSTS line in the body',
+      { hsts: '', body: ['strict-transport-security: max-age=60'] },
+      ['hsts'],
+    ],
+    ['sends no CSP', { csp: '' }, ['csp']],
+    ['only reports its CSP', { cspName: 'content-security-policy-report-only' }, ['csp']],
+    [
+      'only shows a CSP line in the body',
+      { csp: '', body: ["content-security-policy: frame-ancestors 'none'"] },
+      ['csp'],
+    ],
+    [
+      "allows 'unsafe-inline'",
+      { csp: "script-src 'unsafe-inline'; frame-ancestors 'none'" },
+      ['csp'],
+    ],
+    ["allows 'UNSAFE-EVAL'", { csp: "script-src 'UNSAFE-EVAL'; frame-ancestors 'none'" }, ['csp']],
+    [
+      "allows 'unsafe-hashes'",
+      { csp: "script-src 'unsafe-hashes'; frame-ancestors 'none'" },
+      ['csp'],
+    ],
+    [
+      'may be framed',
+      { csp: "default-src 'none'; frame-ancestors https://x.example.test" },
+      ['csp'],
+    ],
+    [
+      'may be framed by its first rule',
+      { csp: "frame-ancestors *; frame-ancestors 'none'" },
+      ['csp'],
+    ],
+    [
+      "names a site after 'none'",
+      { csp: "frame-ancestors 'none' https://x.example.test" },
+      ['csp'],
+    ],
+    ['names no frame-ancestors', { csp: "default-src 'none'" }, ['csp']],
+  ] as const)('fails when the console %s', (_, answer, failed) => {
+    const { status, out } = consoleSmoke(consoleCurl(answer), consoleData(true));
+    for (const [key, [good, bad]] of Object.entries(consoleLines)) {
+      const fails = (failed as readonly string[]).includes(key);
+      expect(out).toContain(fails ? `FAIL ${bad}` : `PASS ${good}`);
+    }
+    expect(out).toContain(`smoke: ${String(failed.length)} check(s) failed`);
+    expect(status).toBe(1);
+  });
+
+  it('reads the console headers in http mode, however they are capitalised', () => {
+    const { status, out } = consoleSmoke(
+      consoleCurl({
+        hstsName: 'Strict-Transport-Security',
+        cspName: 'Content-Security-Policy',
+      }).replace('#https://*/', '#http://*/'),
+      consoleData(true),
+      { env: { EDGE_TLS_MODE: 'http', EDGE_BIND_ADDRESS: '10.20.0.5' } },
+    );
+    for (const [line] of Object.values(consoleLines)) expect(out).toContain(`PASS ${line}`);
+    expect(status).toBe(0);
+  });
+
+  // A certificate or the stack may still be coming up: the first answer is a 502, the next one is the page.
+  it('waits for a console that is still coming up', () => {
+    const marker = join(mkdtempSync(join(tmpdir(), 'cousj-once-')), 'asked')
+      .split('\\')
+      .join('/');
+    const { status, out } = consoleSmoke(
+      consoleCurl({
+        before: `if [[ ! -e '${marker}' ]]; then : > '${marker}'; printf 'HTTP/2 502\\r\\n\\r\\n'; exit 0; fi; `,
+      }),
+      consoleData(true),
+      { wait: '5' },
+    );
+    expect(out).toContain('PASS the console serves its page');
+    expect(status).toBe(0);
+  });
+
+  // deploy.sh installs the console after this test, so a first deploy has no file for Caddy to serve, and its 404
+  // carries none of the headers: asking then would fail every first deploy.
+  it('does not ask the console for a page before a first deploy has given it files', () => {
+    const { status, out } = consoleSmoke(
+      consoleCurl({ status: '404', hsts: '', csp: '' }),
+      consoleData(false),
+    );
+    expect(out).toContain('SKIP the console has no files yet');
+    for (const line of Object.values(consoleLines).flat()) expect(out).not.toContain(line);
+    expect(out).toContain('smoke: OK');
+    expect(status).toBe(0);
+  });
+
   it('in http mode calls the bind address on port 80, never TLS, and still passes', () => {
     const log = join(mkdtempSync(join(tmpdir(), 'cousj-curl-')), 'args.log');
     const logging = `printf '%s\\n' "$*" >> '${log.split('\\').join('/')}'\n${healthyCurl().replace('#https://*/', '#http://*/')}`;
@@ -2842,6 +3145,32 @@ esac`;
     expect(out).toContain('FAIL idp /admin/ answers');
     expect(out).toContain('FAIL pg_net is open to members');
     expect(out).toContain('smoke: 3 check(s) failed');
+  });
+
+  // 25 Dec 2026: closing pg_net to members had taken the database's own right to call out, and nothing noticed.
+  it('fails when the database cannot call its functions, or the question has no answer', () => {
+    for (const docker of [
+      healthyDocker.replace('${FAKE_WAKE:-true}', 'false'),
+      healthyDocker.replace(
+        '*"private.call_function"*)',
+        '*"private.call_function"*) exit 1 ;; unused)',
+      ),
+    ]) {
+      const h = host(stagingEnv(), { curl: healthyCurl(), docker });
+      const { status, out } = h.run('smoke.sh');
+      expect(status).toBe(1);
+      expect(out).toContain(
+        'FAIL the database cannot queue a call to its functions (no push can be sent; a host whose deploy.sh is older than this check needs the release before it deployed first)',
+      );
+      expect(out).toContain('smoke: 1 check(s) failed');
+    }
+  });
+
+  it('asks that question inside a transaction it rolls back, so nothing is sent', () => {
+    const smoke = read('infra/scripts/smoke.sh');
+    expect(smoke).toContain(
+      `sql_as postgres "begin; select 'wake ' || (private.call_function('notify-dispatch') is not null); rollback;"`,
+    );
   });
 
   // B16c: Realtime seeds its tenant again at every start; the trigger that keeps the row private must be there.

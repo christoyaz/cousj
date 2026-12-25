@@ -113,6 +113,15 @@ describe('route-layers', () => {
   describe('routeLayerStyles', () => {
     const s = routeLayerStyles(tokens.color.map, tokens.size.mapRoute);
 
+    it('grows the numbered stops with the text size, up to 1.5 times (07 §3.3)', () => {
+      const sizeAt = (scale: number) =>
+        routeLayerStyles(tokens.color.map, tokens.size.mapRoute, scale)['cousj-stops'].layout;
+      expect(sizeAt(1)).toMatchObject({ 'icon-size': 1 });
+      expect(sizeAt(1.3)).toMatchObject({ 'icon-size': 1.3 });
+      expect(sizeAt(2)).toMatchObject({ 'icon-size': 1.5 });
+      expect(sizeAt(0.85)).toMatchObject({ 'icon-size': 0.85 });
+    });
+
     it('draws the route navy on a white casing, round, widths from size.mapRoute from z10 to z16', () => {
       const round = { 'line-cap': 'round', 'line-join': 'round' };
       expect(s['cousj-route-casing']).toMatchObject({ type: 'line', layout: round });
@@ -163,7 +172,12 @@ describe('route-layers', () => {
       expect(s['cousj-stops']).toEqual({
         type: 'symbol',
         filter: ['==', ['get', 'kind'], 'stop'],
-        layout: { 'icon-image': ['get', 'icon'], 'icon-anchor': 'center', ...claim },
+        layout: {
+          'icon-image': ['get', 'icon'],
+          'icon-anchor': 'center',
+          'icon-size': 1,
+          ...claim,
+        },
       });
       expect(s['cousj-departure-pin']).toEqual({
         type: 'symbol',

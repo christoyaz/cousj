@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(113);
+select plan(115);
 set local search_path = "$user", public, extensions;
 
 -- T1, its stops, bookings and request, moved so that T1 departs at p_dep (as the owner).
@@ -160,6 +160,14 @@ select matches(pg_temp.run_as('U-ACC', $$select public.open_contest('a3300000-00
 select matches(pg_temp.run_as('U-ACC', $$select public.open_contest('a3300000-0000-4000-8000-000000000001',
     'driver_no_show', 'i_was_there', null, 'c4000000-0000-4000-8000-000000000001')$$), '^PT403:forbidden$',
   'the driver''s subject from the passenger: forbidden');
+-- limits.contests_per_week (08 §14.2; B47): the week's cap refuses the next contest.
+savepoint contest_cap;
+do $$ begin perform private.rl_hit('open_contest', pg_temp.uid('U-ACC')::text, 100, interval '7 days'); end $$;
+update public.app_settings set value = '1' where key = 'limits.contests_per_week';
+select is(pg_temp.run_as('U-ACC', $$select public.open_contest('a3300000-0000-4000-8000-000000000001',
+    'passenger_no_show', 'i_was_there', null, 'c4000000-0000-4000-8000-0000000000f1')$$), 'PT429:rate_limited',
+  'a contest past limits.contests_per_week: rate_limited');
+rollback to savepoint contest_cap;
 -- RU-CON (09 §4.7): 24 h from the mark. One second past is too late; a minute before the end is not.
 update public.reliability_events set contest_until = now() - interval '1 second'
 where booking_id = 'a3300000-0000-4000-8000-000000000001';
@@ -192,6 +200,9 @@ select is(pg_temp.run_as('U-ACC', $$select public.open_contest('a3300000-0000-40
   'ok', 'a replay of the same request id is accepted');
 select is((select count(*)::int from public.disputes where booking_id = 'a3300000-0000-4000-8000-000000000001'), 1,
   'and opens nothing more');
+select is((select c.hits from private.rate_limit_counters as c
+    where c.action = 'open_contest@604800' and c.subject = pg_temp.uid('U-ACC')::text), 1,
+  'one contest counted: the replay is not');
 select matches(pg_temp.run_as('U-ACC', $$select public.open_contest('a3300000-0000-4000-8000-000000000001',
     'passenger_no_show', 'other', null, 'c4000000-0000-4000-8000-000000000002')$$), '^PT409:invalid_state$',
   'PT-PEN-02: a second contest on the booking: invalid_state (03 §4.7; design 08 first wrote `duplicate`, which is no error code)');

@@ -240,6 +240,16 @@ net_open="$(sql "select count(*) from (values ('anon'), ('authenticated')) r(rol
                 where n.nspname = 'net' and has_function_privilege(r.role, p.oid, 'execute'))")"
 if [[ "$net_open" == 0 ]]; then pass 'pg_net is closed to anon and authenticated'; else fail 'pg_net is open to members'; fi
 
+# And the database itself must still be able to call its functions (push, receipts, export): without that no push is
+# sent, and an action that notifies a registered phone fails. Asked as the role that calls, in a transaction that is
+# rolled back, so nothing is sent: it proves a call can be queued, not that the function answers.
+wake="$(sql_as postgres "begin; select 'wake ' || (private.call_function('notify-dispatch') is not null); rollback;")"
+if grep -qx 'wake true' <<<"$wake"; then
+  pass 'the database can queue a call to its functions'
+else
+  fail 'the database cannot queue a call to its functions (no push can be sent; a host whose deploy.sh is older than this check needs the release before it deployed first)'
+fi
+
 if [[ "$idp" == on ]]; then
   discovery="$(settled "idp.$domain" /realms/usj-dev/.well-known/openid-configuration | sed '1,/^\r*$/d')"
   if grep -q "\"issuer\":\"https://idp.$domain/realms/usj-dev\"" <<<"$discovery"; then
@@ -254,6 +264,37 @@ if [[ "$idp" == on ]]; then
       fail "idp $path answers"
     fi
   done
+fi
+
+# The console's own origin (B18c; 06 §6.2). deploy.sh installs this release's console after this test, so what answers
+# here is this release's Caddy site over the files already live. Before a first deploy there are none, and Caddy's
+# 404 carries none of the headers, so there is nothing to judge.
+if [[ -f "$(env_get COUSJ_DATA_DIR)/console/index.html" ]]; then
+  console_page="$(settled "console.$domain" /)"
+  console_head="$(sed '/^\r\{0,1\}$/q' <<<"$console_page")"
+  console_csp="$(grep -i '^content-security-policy:' <<<"$console_head" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
+  # A browser takes the first frame-ancestors of a policy, and reads its keywords in any case.
+  framing="$(tr ';' '\n' <<<"${console_csp#*:}" | grep -m 1 -E '^[[:space:]]*frame-ancestors([[:space:]]|$)')"
+  framing_none="^[[:space:]]*frame-ancestors[[:space:]]+'none'[[:space:]]*\$"
+  if [[ "$(status_of "$console_head")" == 200 ]]; then
+    pass 'the console serves its page'
+  else
+    # A console file that breaks the page blocks every deploy until it is replaced, and this is how.
+    fail 'the console does not answer 200 (its Caddy site, or the files live now: console-rollback puts the previous ones back)'
+  fi
+  # max-age=0 switches HSTS off.
+  if grep -Eqi '^strict-transport-security:.*max-age="?0*[1-9]' <<<"$console_head"; then
+    pass 'the console sends HSTS'
+  else
+    fail 'the console sends no HSTS header'
+  fi
+  if [[ "$framing" =~ $framing_none && "$console_csp" != *unsafe-* ]]; then
+    pass 'the console CSP allows no unsafe source and no framing'
+  else
+    fail 'the console has no CSP, or one that allows an unsafe source or framing'
+  fi
+else
+  printf 'SKIP the console has no files yet (a first deploy): not checked\n'
 fi
 
 if [[ "$failures" -gt 0 ]]; then

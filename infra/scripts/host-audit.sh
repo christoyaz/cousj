@@ -58,25 +58,62 @@ if [[ -z "$unrotated" ]]; then pass 'docker: every container logs to json-file, 
 burners="$(ps -eo comm= | grep -iE '^(stress|stress-ng|lookbusy|xmrig|cpuminer|minerd|neverIdle)' || true)"
 if [[ -z "$burners" ]]; then pass 'no load-generator process'; else fail "load generator running: $burners"; fi
 
+# What sudo sets for deploy's commands: the lines of Ubuntu 24.04's own /etc/sudoers and no other. secure_path must
+# be there, with system folders only. A line or a setting this does not know fails: read it, then decide.
+sudo_settings_of_deploy_are_stock() {
+  local listing line entry entries='' seen_path=''
+  local dir='(/usr/local/s?bin|/usr/s?bin|/s?bin|/snap/bin)'
+  local safe_path="^secure_path=$dir(\\\\:$dir)*\$"
+  listing="$(LC_ALL=C sudo -l -U deploy 2>/dev/null)" || return 1
+  [[ "$listing" == *'may run the following'* ]] || return 1
+  while IFS= read -r line; do
+    case "$line" in
+      *'may run the following'*) break ;;
+      '' | 'Matching Defaults entries for deploy on '*:) ;;
+      '    '*) entries+="${line#    }, " ;;
+      *) return 1 ;;
+    esac
+  done <<<"$listing"
+  while [[ -n "$entries" ]]; do
+    entry="${entries%%, *}"
+    entries="${entries#*, }"
+    case "$entry" in
+      env_reset | mail_badpass | use_pty) ;;
+      secure_path=*)
+        [[ "$entry" =~ $safe_path ]] || return 1
+        seen_path=1
+        ;;
+      *) return 1 ;;
+    esac
+  done
+  [[ -n "$seen_path" ]]
+}
+check 'sudo settings for deploy are the stock ones' sudo_settings_of_deploy_are_stock
+
 # The environment file: root only (01 §5.4.2).
 env_file="${COUSJ_ENV_FILE:-/opt/cousj/.env}"
 check 'the environment file is root:root 0600' bash -c "[[ \$(stat -c '%U:%G %a' '$env_file') == 'root:root 600' ]]"
 
-# The deploy user runs deploy.sh through sudo and, where the nightly has its key, `demo-reset.sh reset`: nothing else
-# (docs/runbooks/staging-host.md; demo-reset.md).
+# The deploy user runs root-owned scripts through sudo: deploy.sh (docs/runbooks/staging-host.md) and, once the
+# nightly log search is on, log-scan.sh with no argument (docs/runbooks/log-scan.md). Where the nightly reset has its
+# key, also `demo-reset.sh reset` (docs/runbooks/demo-reset.md). Nothing else.
 bin_dir="${COUSJ_BIN_DIR:-/opt/cousj/bin}"
 # bin is a link to the current script folder (B16b), so find follows the one on its command line (-H).
 writable="$(find -H "$bin_dir" \( ! -user root -o -perm /022 \) -print 2>/dev/null || echo "$bin_dir")"
 if [[ -z "$writable" ]]; then pass "$bin_dir is root's and no one else can write to it"; else fail "writable by others or not root's: $(tr '\n' ' ' <<<"$writable")"; fi
 check 'deploy is not in the docker group' bash -c '! id -nG deploy | tr " " "\n" | grep -qx docker'
-deploy_rules="$(sudo -l -U deploy 2>/dev/null | sed -n '/may run the following/,$p' | tail -n +2 | tr -s ' ' | sort)"
-deploy_only=" (root) NOPASSWD: $bin_dir/deploy.sh"
-with_reset="$(printf '%s\n%s\n' "$deploy_only" " (root) NOPASSWD: $bin_dir/demo-reset.sh reset" | sort)"
-if [[ "$deploy_rules" == "$deploy_only" || "$deploy_rules" == "$with_reset" ]]; then
-  pass 'sudo lets deploy run deploy.sh and the demo reset only'
-else
-  fail 'sudo lets deploy run deploy.sh and the demo reset only'
-fi
+sudo_rules_of_deploy_are_known() {
+  local rules deploy_rule search_rule reset_rule
+  rules="$(sudo -l -U deploy 2>/dev/null | sed -n '/may run the following/,$p' | tail -n +2 | tr -s ' ' | LC_ALL=C sort)"
+  deploy_rule=" (root) NOPASSWD: $bin_dir/deploy.sh"
+  search_rule=" (root) NOPASSWD: $bin_dir/log-scan.sh \"\""
+  reset_rule=" (root) NOPASSWD: $bin_dir/demo-reset.sh reset"
+  # Each extra rule may be there or not. Sorted in the C locale, demo-reset.sh comes before deploy.sh.
+  [[ "$rules" == "$deploy_rule" || "$rules" == "$deploy_rule"$'\n'"$search_rule" ||
+    "$rules" == "$reset_rule"$'\n'"$deploy_rule" ||
+    "$rules" == "$reset_rule"$'\n'"$deploy_rule"$'\n'"$search_rule" ]]
+}
+check 'sudo lets deploy run deploy.sh, log-scan.sh and the demo reset only' sudo_rules_of_deploy_are_known
 
 if [[ "$failures" -gt 0 ]]; then
   printf 'host-audit: %d control(s) failed\n' "$failures"
