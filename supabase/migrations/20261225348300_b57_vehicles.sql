@@ -10,7 +10,14 @@ create type public.vehicle_powertrain as enum ('ice', 'hev', 'phev', 'bev');
 create type public.vehicle_category as enum ('small_city', 'compact', 'family_sedan', 'compact_suv', 'pickup',
   'large_suv', 'hybrid', 'electric');
 create type public.consumption_source as enum ('epa', 'ademe', 'category');
-create type public.fuel_grade as enum ('ron95', 'ron98', 'diesel');
+-- fuel_grade also comes with X3's price tables (B69), which landed first: the same three values either way.
+do $$
+begin
+  create type public.fuel_grade as enum ('ron95', 'ron98', 'diesel');
+exception when duplicate_object then
+  null;
+end;
+$$;
 
 -- 02 §6.11.1: reference data, seeded by migration. No free-text consumption.
 create table public.vehicle_models (

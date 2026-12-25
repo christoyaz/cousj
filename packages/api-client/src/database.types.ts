@@ -671,6 +671,51 @@ export type Database = {
           },
         ];
       };
+      electricity_prices: {
+        Row: {
+          created_at: string;
+          decided_by: string | null;
+          id: number;
+          period_month: string;
+          price_lbp_per_kwh: number;
+          reason: string;
+          source_url: string;
+          status: Database['public']['Enums']['price_status'];
+          tier: Database['public']['Enums']['electricity_tier'];
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          decided_by?: string | null;
+          id?: never;
+          period_month: string;
+          price_lbp_per_kwh: number;
+          reason: string;
+          source_url: string;
+          status?: Database['public']['Enums']['price_status'];
+          tier: Database['public']['Enums']['electricity_tier'];
+        };
+        Update: {
+          created_at?: string;
+          decided_by?: string | null;
+          id?: never;
+          period_month?: string;
+          price_lbp_per_kwh?: number;
+          reason?: string;
+          source_url?: string;
+          status?: Database['public']['Enums']['price_status'];
+          tier?: Database['public']['Enums']['electricity_tier'];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'electricity_prices_decided_by_fkey';
+            columns: ['decided_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       faculties: {
         Row: {
           active: boolean;
@@ -703,6 +748,117 @@ export type Database = {
             columns: ['campus_id'];
             isOneToOne: false;
             referencedRelation: 'campuses';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      fuel_prices: {
+        Row: {
+          created_at: string;
+          cross_checks: NonNullable<Json>;
+          decided_at: string | null;
+          decided_by: string | null;
+          decision_no: string | null;
+          effective_on: string;
+          fetched_at: string;
+          grade: Database['public']['Enums']['fuel_grade'];
+          id: number;
+          notes: string[];
+          price_lbp_per_20l: number;
+          price_lbp_per_l: number;
+          raw_sha256: string;
+          reason: string | null;
+          source: Database['public']['Enums']['price_source'];
+          source_url: string;
+          status: Database['public']['Enums']['price_status'];
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          cross_checks?: NonNullable<Json>;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_no?: string | null;
+          effective_on: string;
+          fetched_at?: string;
+          grade: Database['public']['Enums']['fuel_grade'];
+          id?: never;
+          notes?: string[];
+          price_lbp_per_20l: number;
+          price_lbp_per_l?: never;
+          raw_sha256: string;
+          reason?: string | null;
+          source: Database['public']['Enums']['price_source'];
+          source_url: string;
+          status?: Database['public']['Enums']['price_status'];
+        };
+        Update: {
+          created_at?: string;
+          cross_checks?: NonNullable<Json>;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_no?: string | null;
+          effective_on?: string;
+          fetched_at?: string;
+          grade?: Database['public']['Enums']['fuel_grade'];
+          id?: never;
+          notes?: string[];
+          price_lbp_per_20l?: number;
+          price_lbp_per_l?: never;
+          raw_sha256?: string;
+          reason?: string | null;
+          source?: Database['public']['Enums']['price_source'];
+          source_url?: string;
+          status?: Database['public']['Enums']['price_status'];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'fuel_prices_decided_by_fkey';
+            columns: ['decided_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      fx_rates: {
+        Row: {
+          created_at: string;
+          decided_by: string | null;
+          effective_on: string;
+          id: number;
+          rate_lbp_per_usd: number;
+          reason: string | null;
+          source_url: string;
+          status: Database['public']['Enums']['price_status'];
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          decided_by?: string | null;
+          effective_on: string;
+          id?: never;
+          rate_lbp_per_usd: number;
+          reason?: string | null;
+          source_url: string;
+          status?: Database['public']['Enums']['price_status'];
+        };
+        Update: {
+          created_at?: string;
+          decided_by?: string | null;
+          effective_on?: string;
+          id?: never;
+          rate_lbp_per_usd?: number;
+          reason?: string | null;
+          source_url?: string;
+          status?: Database['public']['Enums']['price_status'];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'fx_rates_decided_by_fkey';
+            columns: ['decided_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
             referencedColumns: ['id'];
           },
         ];
@@ -2989,6 +3145,7 @@ export type Database = {
         | 'conflicting_no_show'
         | 'interrupted_trip'
         | 'late_arrival';
+      electricity_tier: 'urban_below_700m' | 'rural_above_700m';
       export_status: 'requested' | 'building' | 'ready' | 'expired' | 'failed';
       faculty_kind: 'faculty' | 'school' | 'institute' | 'service';
       fuel_grade: 'ron95' | 'ron98' | 'diesel';
@@ -3014,6 +3171,8 @@ export type Database = {
       passenger_request_status: 'open' | 'matched' | 'cancelled' | 'expired';
       payment_mode: 'none';
       place_kind: 'landmark' | 'highway_exit' | 'meeting_point' | 'campus_gate';
+      price_source: 'ipt' | 'ministry' | 'news' | 'admin';
+      price_status: 'pending' | 'approved' | 'rejected' | 'superseded';
       push_provider: 'expo' | 'fcm' | 'apns';
       rating_tag: 'punctual' | 'safe_driving' | 'friendly' | 'clean_car';
       reliability_kind: 'late_cancel' | 'no_show' | 'late_arrival';
@@ -3227,6 +3386,7 @@ export const Constants = {
         'interrupted_trip',
         'late_arrival',
       ],
+      electricity_tier: ['urban_below_700m', 'rural_above_700m'],
       export_status: ['requested', 'building', 'ready', 'expired', 'failed'],
       faculty_kind: ['faculty', 'school', 'institute', 'service'],
       fuel_grade: ['ron95', 'ron98', 'diesel'],
@@ -3264,6 +3424,8 @@ export const Constants = {
       passenger_request_status: ['open', 'matched', 'cancelled', 'expired'],
       payment_mode: ['none'],
       place_kind: ['landmark', 'highway_exit', 'meeting_point', 'campus_gate'],
+      price_source: ['ipt', 'ministry', 'news', 'admin'],
+      price_status: ['pending', 'approved', 'rejected', 'superseded'],
       push_provider: ['expo', 'fcm', 'apns'],
       rating_tag: ['punctual', 'safe_driving', 'friendly', 'clean_car'],
       reliability_kind: ['late_cancel', 'no_show', 'late_arrival'],
