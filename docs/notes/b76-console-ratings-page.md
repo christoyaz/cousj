@@ -8,6 +8,7 @@
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                          |
-| --------------- | ---- | ------------------------------------------------------ |
-| Thu 24 Dec 2026 | B76  | Claude Sonnet: the console Ratings block, tests first. |
+| Date            | Step | What was done                                                         |
+| --------------- | ---- | --------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B76  | Claude Sonnet: the console Ratings block, tests first.                |
+| Fri 25 Dec 2026 | B76  | Claude Sonnet: the console ratings block rebuilt on the current main. |
