@@ -1,4 +1,4 @@
-import { getEnv, parseEnv, type AppEnv } from './env';
+import { getAuthors, getEnv, parseEnv, type AppEnv } from './env';
 
 const valid = {
   EXPO_PUBLIC_SUPABASE_URL: 'https://api.cousj-staging.example.test',
@@ -152,5 +152,25 @@ describe("EXPO_PUBLIC_IDP_END_SESSION_URL: the test login server's logout page (
     process.env.EXPO_PUBLIC_IDP_END_SESSION_URL = END;
     expect(getEnv('staging').idpEndSessionUrl).toBe(END);
     delete process.env.EXPO_PUBLIC_IDP_END_SESSION_URL;
+  });
+});
+
+describe("getAuthors: the names on About's authors line (M66b)", () => {
+  const before = process.env.EXPO_PUBLIC_AUTHORS;
+  afterEach(() => {
+    if (before === undefined) delete process.env.EXPO_PUBLIC_AUTHORS;
+    else process.env.EXPO_PUBLIC_AUTHORS = before;
+  });
+
+  it('gives the value of the build, trimmed', () => {
+    process.env.EXPO_PUBLIC_AUTHORS = '  Demo Author ';
+    expect(getAuthors()).toBe('Demo Author');
+  });
+
+  it('gives nothing when the build names none', () => {
+    delete process.env.EXPO_PUBLIC_AUTHORS;
+    expect(getAuthors()).toBeUndefined();
+    process.env.EXPO_PUBLIC_AUTHORS = '   ';
+    expect(getAuthors()).toBeUndefined();
   });
 });
