@@ -14,6 +14,7 @@ Deno.serve(
         direct !== undefined && direct !== ''
           ? direct
           : firstSecretKey(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS')),
+      osrmUrl: Deno.env.get('OSRM_URL'),
     },
   }),
 );

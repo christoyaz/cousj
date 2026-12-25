@@ -5,7 +5,7 @@
 # screen did turn: no assertion here can see either.
 # Not covered: the request sheet, the chat composer, the trip day and the wrap-up (they need a booked trip).
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
-# Not tagged core: the pin picker's campus row can sit below a landscape screen, and open-pin-picker does not scroll.
+# Not tagged core: it turns the phone, and its NOT RUN note above still holds.
 appId: app.cousj.dev
 tags:
   - a11y
