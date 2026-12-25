@@ -89,6 +89,10 @@ select 'members ' || count(*) from (values ('anon'), ('authenticated')) as r(rol
     or has_table_privilege(r.role, 'net.http_request_queue', 'select,insert,update,delete')
     or has_table_privilege(r.role, 'net._http_response', 'select,insert,update,delete');`;
 
+/** The network functions the database's role holds: what one call out needs, and no more. */
+const HELD = `select 'holds ' || string_agg(p.proname, ',' order by p.proname collate "C") from pg_proc as p
+  where p.pronamespace = 'net'::regnamespace and has_function_privilege('postgres', p.oid, 'execute');`;
+
 const PUSHES = `select dedupe_key || ' ' || status from private.notification_outbox where dedupe_key like 'pg-net-wake:%' order by not_before;`;
 
 /** Job runs written by what the test ran. */
@@ -96,11 +100,12 @@ const JOB_RUNS = `select 'job runs ' || count(*) from private.job_runs where sta
 
 describe("deploy.sh's pg_net lockdown (08 §23 P1.7)", () => {
   it('lets the database call its functions, and nobody else', () => {
-    const out = run([UNTOUCHED, lockdown(), CALL, OPEN_TO_OTHERS].join('\n'));
+    const out = run([UNTOUCHED, lockdown(), CALL, OPEN_TO_OTHERS, HELD].join('\n'));
     expect(out).toContain('queued true');
     expect(out).toContain('open 0');
     expect(out).toContain('public 0');
     expect(out).toContain('members 0');
+    expect(out).toContain('holds _encode_url_with_params_array,_urlencode_string,http_post,wake');
   });
 
   it('keeps that right when a later deploy runs it again', () => {

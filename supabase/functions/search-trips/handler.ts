@@ -4,6 +4,7 @@
 // token, then the ranking (rank.ts). This function holds no service key. Anything wrong with the refine (OSRM down,
 // over its budget, a 429, not deployed, a malformed answer) is `estimates_only`: the rows exactly as search_trips
 // gave them. With routing off (no OSRM_URL) the refine is not called at all. The one log line holds the outcome only, never a pin, a token or a trip.
+import { projectFetch } from '../_shared/project-fetch.ts';
 import { rankRows, type RefineAnswer, type RefinedRow, type SearchRow } from './rank.ts';
 
 export interface SearchTripsConfig {
@@ -254,7 +255,7 @@ async function readCapped(request: Request): Promise<string> {
 export function searchTripsHandler(
   options: SearchTripsOptions,
 ): (request: Request) => Promise<Response> {
-  const fetcher = options.fetch ?? fetch;
+  const fetcher = projectFetch(options.config.supabaseUrl, options.fetch);
   const log = options.log ?? ((line: string) => console.log(line));
   const { supabaseUrl, publicKey, osrmUrl } = options.config;
   const done = (response: Response, outcome: string): Response => {

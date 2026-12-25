@@ -63,6 +63,8 @@ export interface DriverDay {
   bar: DayBar;
   /** Arrived is open: from the departure time. */
   arrived: boolean;
+  /** False from a campus with no live seat: the server opens no new session then (03 §3.16, 08 L-5). */
+  shareable: boolean;
 }
 
 const LIVE: ReadonlySet<DriverTripSeat['status']> = new Set(['confirmed', 'boarded']);
@@ -190,5 +192,6 @@ export function driverDay(
     campus: campusStop === undefined ? null : row(campusStop, null),
     bar,
     arrived: trip.status === 'in_progress' && now.getTime() >= new Date(trip.departureAt).getTime(),
+    shareable: !fromCampus || live,
   };
 }
