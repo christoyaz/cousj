@@ -5596,7 +5596,7 @@ entries:
     legal_basis: membership
     retention: 'with the trip (02 §6.3.5)'
     retention_job: none
-    on_account_deletion: 'kept with the trip (changed_by has no foreign key, 02 §6.3.5)'
+    on_account_deletion: 'kept with the trip, but when the driver is deleted the old and new notes become null and the old and new place name become one dash, unless somebody rode the trip (B43, private.clear_member_free_text)'
     tag: Core
   - table: public.trip_changes
     column: shifted_stops
