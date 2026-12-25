@@ -2,6 +2,8 @@
 // free text for consumption; the year, the colour by name, the plate, the default switch and Save; Remove on an
 // existing car asks first. A pure screen. Fictitious values only.
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { tokens } from '@cousj/design-tokens';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { CarFormScreen, type CarFormScreenProps } from '../screens/CarFormScreen';
 
@@ -190,5 +192,58 @@ describe('CarFormScreen (M47): back from the categories', () => {
     await type('Year', '2020');
     await press('Search the models');
     expect(p.onSearch).toHaveBeenLastCalledWith('zed', 2020);
+  });
+});
+
+const CAR = {
+  id: '5b000000-0000-4000-8000-000000000001',
+  vehicleModelId: 7,
+  make: 'Zephyrine',
+  model: 'Moulin',
+  variant: null,
+  category: 'compact' as const,
+  modelYear: 2020,
+  colour: 'grey' as const,
+  plate: 'X123',
+  isDefault: false,
+};
+
+describe('CarFormScreen: while a save or a removal is under way', () => {
+  it('takes no edit and no second action', async () => {
+    await renderWithI18n(
+      <CarFormScreen {...props({ car: CAR, onDelete: jest.fn(), saving: true })} />,
+    );
+    expect(screen.getByRole('button', { name: 'Remove this car' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Change the model' })).toBeDisabled();
+    expect(screen.getByLabelText('Year')).toHaveProp('editable', false);
+    expect(screen.getByLabelText('Plate')).toHaveProp('editable', false);
+    expect(screen.getByRole('radio', { name: 'Blue' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: /default/iu })).toBeDisabled();
+  });
+});
+
+describe('CarFormScreen: accessibility', () => {
+  it('shows the plate with its space, as the app writes it', async () => {
+    await renderWithI18n(<CarFormScreen {...props({ car: CAR })} />);
+    expect(screen.getByLabelText('Plate')).toHaveProp('value', 'X 123');
+  });
+
+  it('leaves 16 dp between wrapped rows of chips, so each keeps its 48 dp of touch', async () => {
+    await renderWithI18n(<CarFormScreen {...props()} />);
+    const group = screen.getByTestId('car-form.colours');
+    expect(StyleSheet.flatten(group.props.style)).toMatchObject({
+      rowGap: tokens.space['4'],
+      columnGap: tokens.space['2'],
+    });
+  });
+
+  it('says a refusal to the iOS screen reader', async () => {
+    const before = Platform.OS;
+    Platform.OS = 'ios';
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
+    await renderWithI18n(<CarFormScreen {...props({ error: 'A refusal.' })} />);
+    expect(announce).toHaveBeenCalledWith('A refusal.', expect.anything());
+    Platform.OS = before;
+    announce.mockRestore();
   });
 });
