@@ -812,6 +812,16 @@ rpcs:
     others: '42501'
     rules:
       account_deleting: account_inactive
+  # The behaviour: supabase/tests/database/84-privacy-summary.test.sql.
+  get_privacy_summary: # 05 M58: the retention times, open and closed as list_my_consents is
+    call: 'public.get_privacy_summary()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
+    rules:
+      account_deleting: account_inactive
   # B43 part 1 (03 §4.10; 05 M60; 08 §20.10; 02 §6.1.10): drafted by Claude from those rows: the export is the
   # member's own right of access, so every member state may ask, as for the other privacy-centre reads (03 §1.2),
   # and only export-my-data builds it, with the service key. The rules rows are proven by the hand-written
@@ -2492,6 +2502,8 @@ private:
     # B37 part 1b, 03 §3.18: the trigger function that deletes a deleted passenger's standing seats before the profile goes.
     - private.delete_member_seats()
     - private.clear_member_route_quotes()
+    # B43, PT-PRIV-02: the trigger function that clears a deleted member's own words and typed place names from the trips and seats that stay.
+    - private.clear_member_free_text()
     - private.refix_conversations(uuid)
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
@@ -2570,6 +2582,10 @@ private:
     - private.copy_series_route(uuid, uuid)
     - private.materialise_series(uuid, timestamp with time zone)
     - private.job_materialise_series(timestamp with time zone)
+    # B37 part 8e, 03 §3.6: the standing passengers' renewal of one occurrence, called only by materialise_series
+    # in its transaction (internal helper family, owner only).
+    - private.renew_series_bookings(uuid, timestamp with time zone, boolean)
+    - private.lock_series_renewal(uuid[], timestamp with time zone)
     # B29 part 3, 03 §1.5, §6 (drafted by Claude from 03 §1.1 "Internal: other functions and pg_cron (owner)"):
     # the two triggers that keep each occurrence's wall time and the nightly job that restores it.
     - private.anchor_series_trip()

@@ -1,6 +1,6 @@
 # 06a · First deployment
 
-> Sources: design 09 §9.2 (06a), §6.2; design 01 §5.4.5; design 06 §5.7; `infra/scripts/deploy.sh`, `preflight.sh`, `smoke.sh`, `host-audit.sh`, `bootstrap-admin.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 13 to 15 and Verification); `.github/workflows/deploy-staging.yml`; ADR 0017, 0020, 0023. The first admin is design 06 §5.7, through AG 09. Written at: B52 (core draft), B108 (final; the DG rehearsal follows it). Updated Wed 23 Dec 2026 against `main`.
+> Sources: design 09 §9.2 (06a), §6.2; design 01 §5.4.5; design 06 §5.7; `infra/scripts/deploy.sh`, `preflight.sh`, `smoke.sh`, `host-audit.sh`, `bootstrap-admin.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 13 to 15 and Verification); `.github/workflows/deploy-staging.yml`; ADR 0017, 0020, 0023. The first admin is design 06 §5.7, through AG 09. Written at: B52 (core draft), B108 (final; the DG rehearsal follows it). Updated Thu 24 Dec 2026 against `main`.
 
 **Draft status.** The steps below follow the scripts as merged on `main`. The staging host's first deployment (B16c) and the DG rehearsal (B108) have not run yet, so a line marked UNVERIFIED has no run behind it.
 
@@ -55,7 +55,8 @@ In order. `deploy.sh` logs each step with a time stamp and never prints a value 
 - `ops-health` refuses a call without its token and, with it, reports this release and a database that answers;
 - Auth allows SSO only (no e-mail, phone or anonymous sign-up) and has a provider on;
 - Realtime accepts private channels only, and `pg_net` is closed to `anon` and `authenticated`;
-- on staging, Keycloak publishes the public issuer and its admin routes are not public.
+- on staging, Keycloak publishes the public issuer and its admin routes are not public;
+- the console's own origin serves its page with HSTS and a CSP that has no `unsafe-*` source and `frame-ancestors 'none'`. A first deployment prints `SKIP` instead, since the console is installed after this test.
 
 It also calls `search-trips` and `trip-quote` once to load them, and prints a `WARM <function> answered <status>` line for each; these lines are not checks and never fail the run.
 

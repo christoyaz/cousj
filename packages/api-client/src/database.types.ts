@@ -2464,6 +2464,7 @@ export type Database = {
       get_passenger_request: { Args: { p_passenger_request_id: string }; Returns: Json };
       get_person_card: { Args: { p_user_id: string }; Returns: Json };
       get_pickup_code: { Args: { p_booking_id: string }; Returns: Json };
+      get_privacy_summary: { Args: Record<PropertyKey, never>; Returns: Json };
       get_public_config: { Args: Record<PropertyKey, never>; Returns: Json };
       get_ride_request: { Args: { p_request_id: string }; Returns: Json };
       get_search_time_window: { Args: Record<PropertyKey, never>; Returns: number };

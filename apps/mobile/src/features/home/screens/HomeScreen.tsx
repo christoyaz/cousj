@@ -32,6 +32,7 @@ import { HowItWorksSheet } from '../components/HowItWorksSheet';
 import { NextRide } from '../components/NextRide';
 import { useHomeFocus } from '../home-focus';
 import { useHome, useHomeBell } from '../home-queries';
+import { useNextPickupAt } from '../useNextPickupAt';
 import { useClockSince } from '../useClockSince';
 import { useAboutYouRequired } from '../about-you-required';
 import { useHowItWorksIntro } from '../how-it-works-intro';
@@ -82,6 +83,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   const now = fixed ?? (query.status === 'ready' ? query.readAt : new Date());
   const next = home?.next ?? null;
   const clock = useClockSince(now);
+  const livePickupAt = useNextPickupAt(next, clock);
   // The map is drawn once the campus points are read; where they cannot be (or there is no campus), its place is
   // "Map unavailable". While they are read, nothing is drawn.
   const drawn = points.status === 'ready' && points.points.length > 0;
@@ -159,6 +161,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
                 next={next}
                 now={now}
                 clock={clock}
+                livePickupAt={livePickupAt}
                 onOpen={() =>
                   router.push({ pathname: '/trip/[tripId]', params: { tripId: next.tripId } })
                 }

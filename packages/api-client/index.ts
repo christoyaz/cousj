@@ -304,15 +304,18 @@ export type { DeletionBlocker, DeletionRequest } from '@cousj/schemas';
 // B43: the privacy centre's reads.
 export {
   getDataExport,
+  getPrivacySummary,
   listMyConsents,
   requestDataExport,
   signDataExport,
   type ConsentsClient,
   type DataExportClient,
   type ExportFunctionClient,
+  type PrivacySummaryClient,
 } from './src/privacy.ts';
 export type {
   Consent,
+  PrivacySummary,
   ConsentListPurpose,
   DataExportRead,
   DataExportRow,
@@ -440,6 +443,7 @@ export type {
   TripChangeAcknowledged,
   TripChangeField,
   TripUpdated,
+  WeeklySeat,
 } from '@cousj/schemas';
 export { DRIVER_CANCEL_REASONS } from '@cousj/schemas';
 export {
@@ -447,6 +451,7 @@ export {
   cancelBooking,
   cancelTrip,
   getCancelTerms,
+  getWeeklySeat,
   getLastTripChange,
   listMyTrips,
   removePassenger,
