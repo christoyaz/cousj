@@ -6,7 +6,7 @@ The brief is met by the core. The extras are planned after the core quality gate
 
 ## How the flags stand
 
-- The eleven extra flags are rows of `app_settings`, seeded `false` in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only: an admin cannot switch them on from the console ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)).
+- The eleven extra flags are rows of `app_settings`, seeded `false` in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only until their step opens them ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)); so far only `features.urgence` has been ([`20261225347500_b79_urgence_switch.sql`](../../supabase/migrations/20261225347500_b79_urgence_switch.sql)).
 - The twelfth flag, `features.live_location`, is **not an extra**. Live location is part of the core; the flag is `true` and editable, so an admin can switch sharing off.
 - X2 has no flag. The design governs it with a setting `traffic.provider`; that row does not exist yet, and the code always uses `none`.
 - Why not enabled: the extras start only after the core quality gate (B55), and none has had its design pass or mini-gate (steps B56 to B97 are all `planned` in [steps.md](../steps.md)).
@@ -29,7 +29,7 @@ Flag `features.ratings`. Not built yet (steps B74 to B77). The core already reco
 
 ## X5 · Emergency screen (« Urgence »)
 
-Flag `features.urgence`. Not built yet (steps B78 to B80). Design: 05 M50, 03 §9.
+Flag `features.urgence`, off. The screen, its entry points and the trip share card are on `main` (B79); not yet run on a device, and the gate (B80) is still to come. Design: 05 M50, 03 §9.
 
 ## X6 · Wallet in « MODE TEST »
 

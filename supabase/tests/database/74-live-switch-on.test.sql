@@ -72,7 +72,7 @@ select is(
   (select array_agg(s.key order by s.key) from public.app_settings as s
    where s.key like 'features.%' and (s.value <> 'false'::jsonb or s.editable)),
   array['features.live_location', 'features.urgence'],
-  'no other features.* row is on or editable (urgence is editable, and off, since B79)');
+  'no other features.* row is on or editable (urgence is editable since B79)');
 select is((select s.version from public.app_settings as s where s.key = 'features.live_location'), 1,
   'the migration did not move the version (the first console save expects 1)');
 

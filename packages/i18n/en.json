@@ -1624,7 +1624,7 @@
   "settings.features.pricing.help": "Will turn on the cost-share calculation. Not available yet, and it cannot be changed here.",
   "settings.features.ratings.help": "Will turn on ratings. Not available yet, and it cannot be changed here.",
   "settings.features.saved_searches.help": "Will turn on saved searches. Not available yet, and it cannot be changed here.",
-  "settings.features.urgence.help": "Will turn on the emergency shortcuts. Not available yet, and it cannot be changed here.",
+  "settings.features.urgence.help": "Shows or hides the Emergency screen and its buttons in the app. Keep it off until it is signed off.",
   "settings.features.vehicles.help": "Will turn on cars in profiles and trips. Not available yet, and it cannot be changed here.",
   "settings.features.wallet.help": "Will turn on the test-mode wallet. Not available yet, and it cannot be changed here.",
   "settings.invite.max_created_per_day.help": "The most invitations one driver may send in a day.",
