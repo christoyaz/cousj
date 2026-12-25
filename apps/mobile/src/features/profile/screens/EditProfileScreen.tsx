@@ -7,7 +7,8 @@
 // dropdown 05 M44 draws (no dropdown or list sheet in `src/ui`; decisions log, B26): the member's own choice,
 // shown on the profile and the person card only. The Home row and its heading are drawn only when the caller
 // gives `onEditHome`: no home pin is stored yet, and M17 has no purpose for it. Campus is the same kind of
-// group (required too; only the member sees it). The Car row and Change photo (X1) wait (decisions log, B26).
+// group (required too; only the member sees it). The Car row
+// (X1, S0-129) is drawn only with `onEditCar`; Change photo waits (decisions log, B26).
 import { tokens } from '@cousj/design-tokens';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -55,6 +56,10 @@ export interface EditProfileScreenProps {
   onEditHome?: () => void;
   /** Given only while a home point is saved. */
   onRemoveHome?: () => void;
+  /** The default car in words; null or left out while there is none. */
+  carLabel?: string | null;
+  /** Opens My cars. Left out: no Car row (the extra is off, or the cars are not read). */
+  onEditCar?: () => void;
   /** Left out: no Faculty section. */
   faculty?: FacultyChoice;
   /** The home campus, its `code` the campus id. Left out: no Campus section. */
@@ -182,6 +187,8 @@ export function EditProfileScreen({
   homeLabel = null,
   onEditHome,
   onRemoveHome,
+  carLabel = null,
+  onEditCar,
   faculty,
   campus,
 }: EditProfileScreenProps) {
@@ -213,9 +220,11 @@ export function EditProfileScreen({
           testID="profile-edit-campus"
         />
       )}
+      {onEditHome === undefined && onEditCar === undefined ? null : (
+        <SectionTitle title={t('profile.edit.ridesSection')} />
+      )}
       {onEditHome === undefined ? null : (
         <>
-          <SectionTitle title={t('profile.edit.ridesSection')} />
           {/* The label small over the place, as the fields above (the board); "Home" alone when none is set. */}
           <ListRow
             overline={homeLabel === null ? undefined : t('profile.edit.field.home')}
@@ -232,6 +241,15 @@ export function EditProfileScreen({
           label={t('profile.edit.home.remove')}
           onPress={onRemoveHome}
           testID="profile-edit-home-remove"
+        />
+      )}
+      {onEditCar === undefined ? null : (
+        <ListRow
+          overline={carLabel === null ? undefined : t('profile.edit.field.car')}
+          title={carLabel ?? t('profile.edit.field.car')}
+          leading={<AppIcon name="car.details" />}
+          onPress={onEditCar}
+          testID="profile-edit-car"
         />
       )}
     </ScrollView>

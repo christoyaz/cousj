@@ -21,6 +21,7 @@ import { ActionBar, AppIconButton, AppSnackbar, AppText, ErrorState, Skeleton } 
 import { useActiveCampuses } from '../../campuses';
 import { OfflineNotice } from '../../connection';
 import { setPinStart, useMyHomePoint } from '../../pin';
+import { carName, CATEGORY_KEYS, COLOUR_KEYS, useMyVehicles } from '../../vehicles';
 import { useFaculties } from '../profile-reads-queries';
 import { useMyProfile, useSaveMyProfile, type MyProfile } from '../queries';
 import { EditProfileScreen, type FacultyChoice } from './EditProfileScreen';
@@ -43,6 +44,14 @@ function EditForm({ profile, goBack }: { profile: MyProfile; goBack: () => void 
   const [campusChoice, setCampusChoice] = useState<string | null>(null);
   const campusId = campusChoice ?? profile.homeCampusId;
   const { offline } = useConnection();
+  // The Car row (S0-129): the default car, else the first; nothing while the extra is off.
+  const cars = useMyVehicles().state;
+  const car =
+    cars.status === 'ready' ? (cars.cars.find((c) => c.isDefault) ?? cars.cars[0]) : undefined;
+  const carLabel =
+    car === undefined
+      ? null
+      : `${carName(car, t(CATEGORY_KEYS[car.category]))}, ${t(COLOUR_KEYS[car.colour])}`;
 
   // The home point (02 S0-124b): picked on M17, which checks it against a campus (the member's own, else the
   // first open one), and saved as soon as it comes back.
@@ -146,6 +155,8 @@ function EditForm({ profile, goBack }: { profile: MyProfile; goBack: () => void 
                   });
                 }
           }
+          carLabel={carLabel}
+          onEditCar={cars.status === 'ready' ? () => router.push('/profile/vehicles') : undefined}
           onRemoveHome={
             saved === null
               ? undefined
