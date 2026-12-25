@@ -8,8 +8,8 @@
   starts from it.
 - **Trigger:** before a demo or a recorded run (the data ages: Karim's "trip today" leaves a few minutes after the
   reset); after a change to the seed lands and staging has deployed it. Never on production: the script refuses.
-- **Who:** the student, over SSH as an administrator. Claude never runs it on the host. The nightly's own restricted
-  key (design 09 §5.7) is a later step: this runbook does not add it.
+- **Who:** the student, over SSH as an administrator, or the nightly's own key (below). Claude never runs it on the
+  host.
 - **Sources:** design 09 §4.6, §5.7; design 02 §14; `infra/scripts/demo-reset.sh`; `tools/seed/demo-wipe.sql`;
   `tools/seed/seed.ts`.
 
@@ -71,6 +71,19 @@ public password.
 - **A new host, or a restore onto one,** imports the realm with the public password, and a restored database can hold
   staff roles: run `demo-reset.sh staff-password` before the console is used (`backups.md`).
 - **Give no other persona a staff role on staging:** the other personas keep the public password.
+
+## The nightly's key
+
+A second SSH key can run `demo-reset.sh reset` and nothing else (design 09 §5.7). It sits on the `deploy` account,
+after the deploy key, with its own forced command and a sudo rule that names `reset` alone. To put its public half on
+the host, or to replace it:
+
+```
+echo 'ssh-ed25519 AAAA... cousj-reset' | sudo /opt/cousj/bin/demo-reset.sh allow-key
+```
+
+It takes one Ed25519 **public** key, never the key another line of `deploy` holds. To take the permission away:
+`sudo rm /etc/sudoers.d/cousj-reset`.
 
 ## Steps
 
