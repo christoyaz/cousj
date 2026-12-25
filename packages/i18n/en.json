@@ -244,6 +244,8 @@
   "console.calendar.form.note": "Note (optional)",
   "console.calendar.form.review": "Review",
   "console.calendar.form.source": "Source web address (optional)",
+  "console.calendar.form.sourceHttps": "The source address must start with https://",
+  "console.calendar.gone": "This date is no longer in the calendar. Close this window.",
   "console.calendar.kind.closure": "Campus closure",
   "console.calendar.kind.public": "Public holiday",
   "console.calendar.kind.unknown": "Other",

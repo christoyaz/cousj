@@ -227,6 +227,62 @@ describe('CalendarPage', () => {
     await waitFor(() => expect(document.activeElement).toBe(edit));
   });
 
+  it('says an https address is needed and sends nothing', async () => {
+    const { calls } = setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a date' }));
+    type('Date', '2027-02-09');
+    type('Name', 'Saint Maron');
+    type('Source web address (optional)', 'http://example.test/cal.pdf');
+    const source = screen.getByLabelText('Source web address (optional)');
+    expect(source.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('The source address must start with https://')).toBeTruthy();
+    const review = screen.getByRole('button', { name: 'Review' });
+    expect((review as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(review.closest('form')!);
+    expect(writes(calls)).toHaveLength(0);
+    type('Source web address (optional)', 'https://example.test/cal.pdf');
+    expect((review as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it.each(['the dry run', 'the save', 'the delete'])(
+    'says a date deleted elsewhere is gone, on %s, and reads the dates again',
+    async (step) => {
+      const gone = (call: Call) =>
+        (call.name === 'admin_upsert_holiday' &&
+          (step === 'the dry run' || !(call.args as { p_dry_run?: boolean }).p_dry_run)) ||
+        call.name === 'admin_delete_holiday';
+      const { calls } = setup(['admin'], (call) =>
+        gone(call) ? refused('not_found') : answer(call),
+      );
+      const reads = () => calls.filter((c) => c.name === 'admin_list_holidays').length;
+      if (step === 'the delete') {
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Delete Campus closed: security' }),
+        );
+      } else {
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Edit Campus closed: security' }),
+        );
+        type('Note (optional)', 'Gate works');
+      }
+      const before = reads();
+      if (step !== 'the delete') fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+      if (step !== 'the dry run') {
+        if (step === 'the save')
+          await screen.findByRole('checkbox', { name: 'Also cancel the booked trips' });
+        type(/^Reason/, REASON);
+        fireEvent.click(
+          screen.getByRole('button', { name: step === 'the save' ? 'Save' : 'Delete' }),
+        );
+      }
+      expect(
+        await screen.findByText('This date is no longer in the calendar. Close this window.'),
+      ).toBeTruthy();
+      expect(screen.queryByText(/This trip/)).toBeNull();
+      await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    },
+  );
+
   it('ticks the box for a closure and then asks for CANCEL DAY', async () => {
     const { calls } = setup();
     fireEvent.click(await screen.findByRole('button', { name: 'Add a date' }));
