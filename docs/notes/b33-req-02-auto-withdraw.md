@@ -26,5 +26,5 @@ B33: flow req-02, a passenger's other pending request is withdrawn once a driver
 steps:
   B33:
     status: in-progress
-    notes: 'Accept and decline built. Flow req-02 (auto-withdraw) is written and has not run on a device; req-01 has no recorded run.'
+    notes: 'Accept and decline built. Flow req-02 (auto-withdraw) is written and has not run on a device; req-01 passed on the emulator in android-e2e run 51633323061 (24 Dec, docs/rcm.yaml).'
 ```

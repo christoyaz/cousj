@@ -1,8 +1,8 @@
 # req-02 (05 §19.2, M13; 03 RQ-4, DL-18; demo script DS-04's "on request"): a passenger's other pending request is
 # withdrawn by itself when a driver accepts one. Rana Nassar asks Karim Haddad for T1 (to CST) and Rita Hamdan for U05 (to
 # CFDSS), both from the common spot Jal el Dib, which both lines pass (tools/seed `nearestKm`, 0.00 km). Karim accepts
-# Rana's request; Rana's Requests then shows History cards "Accepted your request" for Karim and "Withdrawn
-# automatically: another request was accepted" for Rita; Rita's inbox says "Request closed for you".
+# Rana's request; Rana's Requests then shows the History cards "Accepted your request" (Karim's) and "Withdrawn
+# automatically: another request was accepted" (Rita's; the flow reads the two texts, not the names); Rita's inbox says "Request closed for you".
 # State it needs: `pnpm demo:reset --target local` just before, the local stack with the trip-quote function (Accept waits
 # for it), a day after the reset that is not a Monday (T1 then falls on the same Beirut date as U05, the day after the
 # reset, which the withdrawal needs: same date and direction), the day chip given as `-e SEARCH_DAY="Tomorrow"` (default
