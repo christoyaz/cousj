@@ -1,3 +1,4 @@
+import { KeyboardAvoidingView, Platform } from 'react-native';
 // M46 and M47 wired (05 §3.2 `(app)/profile/vehicles`; review-log X1): the list is read, Save sends one
 // upsert_vehicle with a key and goes back, Remove sends delete_vehicle, and a refusal stays on the form. The
 // server calls are fakes. Fictitious values only.
@@ -145,5 +146,27 @@ describe('CarFormRoute: a refused year is not kept against a new one', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Save' }));
     await fireEvent.changeText(screen.getByLabelText('Year'), '2021');
     expect(screen.queryByText('This model was not sold in that year.')).toBeNull();
+  });
+});
+
+describe('CarFormRoute: the keyboard, and the extra off', () => {
+  it('lifts Save above the keyboard on Android, whose window does not resize', async () => {
+    const before = Platform.OS;
+    Platform.OS = 'android';
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(<CarFormRoute />);
+    Platform.OS = before;
+    const view = draw.mock.contexts.at(-1) as { props: { behavior?: string } };
+    expect(view.props.behavior).toBe('padding');
+    draw.mockRestore();
+  });
+
+  it('offers no form for a new car while the extra is off', async () => {
+    mockList.mockReturnValue(
+      refused('invalid_input', { field: 'vehicles', rule: 'not_available' }),
+    );
+    await renderWithI18n(<CarFormRoute />);
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 });
