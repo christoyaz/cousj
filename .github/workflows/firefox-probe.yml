@@ -56,7 +56,7 @@ jobs:
           CONSOLE_E2E_BROWSERS: firefox
           PROBE_ITERATIONS: '150'
         working-directory: apps/console
-        run: pnpm exec playwright test e2e/firefox-probe.spec.ts --reporter=list
+        run: pnpm exec playwright test e2e/firefox-probe.spec.ts e2e/firefox-load.spec.ts --reporter=list
 
       - name: Caddy's log
         if: ${{ always() }}

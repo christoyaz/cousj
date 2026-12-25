@@ -15,19 +15,6 @@ interface Variant {
 }
 const VARIANTS: Variant[] = [
   { name: 'coop-load', base: 'http://localhost:8088', waitUntil: 'load', thenReady: false },
-  { name: 'nocoop-load', base: 'http://localhost:8089', waitUntil: 'load', thenReady: false },
-  {
-    name: 'coop-dcl',
-    base: 'http://localhost:8088',
-    waitUntil: 'domcontentloaded',
-    thenReady: false,
-  },
-  {
-    name: 'coop-commit-ready',
-    base: 'http://localhost:8088',
-    waitUntil: 'commit',
-    thenReady: true,
-  },
 ];
 
 interface Failure {
