@@ -34,8 +34,10 @@ import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { quickReplyKey, quickReplySet } from '../../chat';
 import { OfflineNotice } from '../../connection';
 import type { LiveCarView } from '../../live/live-car';
+import { myStop } from '../my-stop';
 import { passengerDay } from '../trip-day-passenger';
 import { useAnnounceChange } from '../useAnnounceChange';
+import { useSayLine } from '../useSayLine';
 import type { PassengerDayActions } from '../usePassengerDayActions';
 import type { PickupCodeView } from '../usePickupCode';
 import { PickupCodeCard } from './PickupCodeCard';
@@ -56,6 +58,8 @@ export interface PassengerDayScreenProps {
   onMessage: (conversationId: string) => void;
   /** The driver's live car and its status line (B38a); left out, the line reads "On the way · live" and no car shows. */
   car?: LiveCarView | null;
+  /** False while another screen covers this one: nothing is announced then. */
+  focused?: boolean;
 }
 
 const TRIP_OVER: Record<string, string> = {
@@ -81,6 +85,7 @@ export function PassengerDayScreen({
   onDriver,
   onMessage,
   car = null,
+  focused = true,
 }: PassengerDayScreenProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -107,15 +112,8 @@ export function PassengerDayScreen({
   const campusAt = latLng(
     trip.stops.find((s) => s.kind === (toCampus ? 'destination' : 'origin'))?.point,
   );
-  const named = trip.stops.filter(
-    (s) => (s.kind === 'pickup' || s.kind === 'dropoff') && s.label === trip.myBooking.pickupLabel,
-  );
-  // two stops can share a name (the nearest place): my promised time then tells mine apart
-  const promisedMine = named.filter((s) => s.promisedAt === trip.myBooking.promisedAt);
-  const mine = named.length > 1 ? (promisedMine[0] ?? named[0]) : named[0];
-  // a live time only of a stop surely mine: never another rider's
-  const mySeq = named.length === 1 || promisedMine.length === 1 ? mine?.seq : undefined;
-  const myStop = latLng(mine?.point);
+  const { mine, mySeq } = myStop(trip);
+  const myPoint = latLng(mine?.point);
   const departure = toCampus
     ? latLng(trip.stops.find((s) => s.kind === 'origin')?.point)
     : undefined;
@@ -176,13 +174,30 @@ export function PassengerDayScreen({
         ? t('tripday.live.stale.seconds', { seconds: Math.floor(liveLine.elapsedMs / 1000) })
         : t('tripday.live.stale.minutes', { minutes: Math.floor(liveLine.elapsedMs / 60_000) });
 
+  // the live status line's words
+  const lineText =
+    liveLine.kind === 'ended'
+      ? t('tripday.live.ended')
+      : liveLine.kind === 'endedLimit'
+        ? t('tripday.live.endedTimeLimit')
+        : liveLine.kind === 'notShared'
+          ? t('tripday.live.notShared')
+          : lateAt !== null
+            ? t('tripday.live.late', { campus: trip.campus.code, time: formatTime(lateAt) })
+            : (staleText ?? t('tripday.live'));
+  // not while the line counts seconds up: a reader would say it again and again
+  const sayLine = liveLine.kind !== 'stale' && announce;
+  // iOS has no live region, so the line is announced there
+  const sayNow = day.status === 'live' && liveLine.kind !== 'stale' && focused;
+  useSayLine(sayNow ? lineText : null, lateMs, ANNOUNCE_CHANGE_MS);
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       {campusAt === undefined ? null : (
         <RouteMap
           route={route}
           {...(departure === undefined ? {} : { departure })}
-          {...(myStop === undefined ? {} : { myStop })}
+          {...(myPoint === undefined ? {} : { myStop: myPoint })}
           {...(carAt === undefined ? {} : { car: carAt })}
           campus={{ at: campusAt, code: trip.campus.code }}
           attributionBottom={sheetHeight}
@@ -262,10 +277,7 @@ export function PassengerDayScreen({
               ) : day.status === 'live' ? (
                 <View
                   accessible
-                  // not while the line counts seconds up: a reader would say it again and again
-                  accessibilityLiveRegion={
-                    liveLine.kind === 'stale' || !announce ? 'none' : 'polite'
-                  }
+                  accessibilityLiveRegion={sayLine ? 'polite' : 'none'}
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -275,7 +287,9 @@ export function PassengerDayScreen({
                 >
                   {lateAt !== null ? (
                     <AppIcon name="promise.risk" size="sm" color="warning" />
-                  ) : liveLine.kind === 'ended' || liveLine.kind === 'notShared' ? null : (
+                  ) : liveLine.kind === 'ended' ||
+                    liveLine.kind === 'endedLimit' ||
+                    liveLine.kind === 'notShared' ? null : (
                     <View
                       style={{
                         width: DOT,
@@ -292,16 +306,7 @@ export function PassengerDayScreen({
                       role="body"
                       {...(lateAt === null ? {} : { style: { color: theme.colors.warning } })}
                     >
-                      {liveLine.kind === 'ended'
-                        ? t('tripday.live.ended')
-                        : liveLine.kind === 'notShared'
-                          ? t('tripday.live.notShared')
-                          : lateAt !== null
-                            ? t('tripday.live.late', {
-                                campus: trip.campus.code,
-                                time: formatTime(lateAt),
-                              })
-                            : (staleText ?? t('tripday.live'))}
+                      {lineText}
                     </AppText>
                     {lateAt === null || staleText === null ? null : (
                       <AppText role="caption">{staleText}</AppText>

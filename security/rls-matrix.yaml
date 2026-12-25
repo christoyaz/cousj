@@ -265,6 +265,7 @@ tables:
       # reads it from the table; the driver gets it through get_trip. Interim, fail closed; waits for the student
       # (doc item 19 (f)): ◐ for every reader.
       route_line: { select: [] }
+      cancel_reason_code: { select: [] } # 02 §6.3.3 Grants: members get the reason worded by the list RPCs only
   public.trip_stops: # 02 §6.3.4: the trip's participants; a requester reads none (B31 round 2: legs and seq place pickups)
     rls: required
     rows:
@@ -284,27 +285,42 @@ tables:
       updated_at: { select: [] }
   # B29 part 1a (02 §6.3.1, §5.3, §12.1, §12.2 row "trip_series (S1)"; 08 §6.3): each cell drafted by Claude from
   # the cited row of 02 §12.2 and the table's RLS line. 02 §12.2 gives ✅ to DRV and ACC: U-ACC reads S1 through
-  # its standing booking SB1, which comes with series_bookings (B37, rls_series_member). Until then the driver
-  # alone. A weekly rule reveals a routine, so the table is never in search (08 §6.3); only the weekdays of a trip's own series travel on get_trip and search_trips (private.series_weekdays, S0-58).
+  # its standing booking SB1 (series_bookings, B37 part 1: rls_series_member). A weekly rule reveals a routine, so the table is never in search (08 §6.3); only the weekdays of a trip's own series travel on get_trip and search_trips (private.series_weekdays, S0-58).
   public.trip_series: # 02 §6.3.1: the driver and the series' standing passengers (private.rls_series_member)
     rls: required
     rows:
       s1: "id = 'a2900000-0000-4000-8000-000000000001'" # S1: U-DRV to CST, weekdays at 07:30, 3 seats (02 §12.1)
     select:
-      s1: [U-DRV] # 02 §12.2 ✅ DRV; ACC joins with B37 (SB1)
+      s1: [U-DRV, U-ACC] # 02 §12.2 ✅ DRV, ACC: U-ACC's standing booking SB1 (B37)
   # B29 part 1b (02 §6.3.2, §5.3): drafted by Claude from the table's RLS line, as trip_series above.
   public.trip_series_exceptions: # 02 §6.3.2: the series' members (private.rls_series_member)
     rls: required
     rows:
       s1_exceptions: "series_id = 'a2900000-0000-4000-8000-000000000001'" # S1's skipped date (fixture)
     select:
-      s1_exceptions: [U-DRV] # as trip_series (S1): ACC joins with B37
+      s1_exceptions: [U-DRV, U-ACC] # as trip_series (S1): U-ACC's SB1 (B37)
+  # B37 part 1 (02 §6.4.4, §12.1, §12.2): drafted by Claude from the table's RLS line, "SELECT for the passenger and the
+  # driver". SB1 is U-ACC's standing Monday on U-DRV's series S1.
+  public.series_bookings: # 02 §6.4.4: the passenger and the driver
+    rls: required
+    rows:
+      sb1: "id = 'a3700000-0000-4000-8000-000000000001'" # SB1: U-ACC's standing Monday on S1 (U-DRV's series)
+    select:
+      sb1: [U-DRV, U-ACC]
   # B15 slice (02 §6.4.2; 03 §3.7, §4.3): drafted by Claude from 02 §6.4.2 "RLS: enabled, no policy. Grants:
   # none" and its inventory line "server only". Its route line and stop points are L class (08 §20.7).
   private.route_quotes: # 02 §6.4.2: system only; trip-quote writes through svc.store_route_quote
     rls: required
     policies: none
     grants: none # committing RPCs read it inside their own call (private.check_publish_quote)
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
+  private.series_trip_times: # 02 §6.3.3: system only; the trips triggers write it, dst-reanchor reads it
+    rls: required
+    policies: none
+    grants: none
     rows:
       any_row: 'true'
     select:
@@ -360,6 +376,14 @@ tables:
       bblk: [] # round 2 (DM-7): across a block neither member reads it, as ride_requests (B31). Suggested; waits for the student (doc item 21 (j))
   private.route_cache: # B15 part 4a, 02 §6.2.4: system only; trip-quote reads and writes it through svc.read_route
     # and svc.store_route (the design's default: RLS on, no policy, no grant)
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
+  private.home_points: # B26, 02 S0-124b: owner-only, through get_my_home_point and set_my_home_point
     rls: required
     policies: none
     grants: none
@@ -474,7 +498,7 @@ tables:
     select:
       ma1: [U-SUS] # 02 §12.2 ◐ SUS; MOD and ADM read nothing directly (DM-9: admin_* RPCs)
       ma2: [U-BAN] # the same policy (target_user_id = the caller), applied to the banned persona's own row; 02 §12.2 lists MA1 only
-    columns: # 02 §6.7.3 Grants: (id, target_user_id, action, suspend_days, starts_at, ends_at, lifts_action_id, content_kind, user_message, created_at)
+    columns: # 02 §6.7.3 Grants: (id, target_user_id, action, suspend_days, starts_at, ends_at, lifts_action_id, content_kind, user_message, created_at, reason_code; reason_code added by S0-82's list, 23 Dec 2026)
       moderator_id: { select: [] } # the internal reason and the moderator are never shown to the member (06 R-3)
       content_ref: { select: [] }
       trip_id: { select: [] }

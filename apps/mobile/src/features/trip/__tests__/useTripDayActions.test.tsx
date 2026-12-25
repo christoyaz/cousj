@@ -12,6 +12,10 @@ const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Answer;
 let mockKeys = 0;
 
+let mockPromptDue = false;
+jest.mock('../../live/live-readiness', () => ({
+  locationPromptDue: () => Promise.resolve(mockPromptDue),
+}));
 jest.mock('../../live/live-account', () => ({ watchSignedIn: () => ({ stop: () => undefined }) }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => {
@@ -98,6 +102,7 @@ beforeEach(() => {
   mockKeys = 0;
   mockBegun = [];
   mockOutcome = { kind: 'sharing' };
+  mockPromptDue = false;
   mockSharingTrip = undefined;
   mockStop = undefined;
   mockEarly = false;
@@ -581,6 +586,101 @@ describe('useTripDayActions', () => {
             kind: 'error',
             key: 'live.notShared.consent_required',
             params: {},
+          });
+        });
+
+        describe('the notice before the phone asks for its location (08 live.disclosure, Play prominent disclosure)', () => {
+          it('a consent that is up to date but a permission not given opens the notice before sharing is tried', async () => {
+            mockPromptDue = true;
+            mockRespond = answerWith(ok(consentRow('granted', true)));
+            const { result } = await setup();
+            await act(() => {
+              result.current.start();
+            });
+            await waitFor(() =>
+              expect(result.current.consent).toEqual({ recording: false, notice: true }),
+            );
+            expect(mockBegun).toEqual([]);
+            expect(result.current.notice).toBeNull();
+          });
+
+          it('Share my location records nothing, the consent stands, and shares once', async () => {
+            mockPromptDue = true;
+            mockRespond = answerWith(ok(consentRow('granted', true)));
+            const { result } = await setup();
+            await act(() => {
+              result.current.start();
+            });
+            await waitFor(() => expect(result.current.consent).not.toBeNull());
+            await act(() => {
+              result.current.acceptConsent('live_location@v2');
+            });
+            await waitFor(() => expect(mockBegun).toHaveLength(1));
+            expect(names()).toEqual(['start_trip', 'list_my_consents']);
+            expect(result.current.consent).toBeNull();
+          });
+
+          it('Not now shares nothing and says the location was not allowed', async () => {
+            mockPromptDue = true;
+            mockRespond = answerWith(ok(consentRow('granted', true)));
+            const { result } = await setup();
+            await act(() => {
+              result.current.start();
+            });
+            await waitFor(() => expect(result.current.consent).not.toBeNull());
+            await act(() => {
+              result.current.declineConsent();
+            });
+            expect(mockBegun).toEqual([]);
+            expect(result.current.notice).toEqual({
+              kind: 'error',
+              key: 'live.notShared.permission_denied',
+              params: {},
+            });
+          });
+
+          it('a consent read that failed still opens the consent sheet when the server then needs the consent', async () => {
+            mockPromptDue = true;
+            mockRespond = answerWith(offline);
+            const { result } = await setup();
+            await act(() => {
+              result.current.start();
+            });
+            await waitFor(() =>
+              expect(result.current.consent).toEqual({ recording: false, notice: true }),
+            );
+            mockOutcome = { kind: 'not_shared', reason: 'consent_required' };
+            await act(() => {
+              result.current.acceptConsent('live_location@v2');
+            });
+            await waitFor(() => expect(result.current.consent).toEqual({ recording: false }));
+            expect(result.current.notice).toBeNull();
+          });
+
+          it('a consent that is due too asks once: the consent sheet is the notice', async () => {
+            mockPromptDue = true;
+            mockRespond = answerWith(ok(consentRow('withdrawn', false)));
+            const { result } = await setup();
+            await act(() => {
+              result.current.start();
+            });
+            await waitFor(() => expect(result.current.consent).toEqual({ recording: false }));
+            await act(() => {
+              result.current.acceptConsent('live_location@v2');
+            });
+            await waitFor(() => expect(mockBegun).toHaveLength(1));
+            expect(result.current.consent).toBeNull();
+          });
+
+          it('a permission already given opens no notice', async () => {
+            mockPromptDue = false;
+            mockRespond = answerWith(ok(consentRow('granted', true)));
+            const { result } = await setup();
+            await act(() => {
+              result.current.start();
+            });
+            await waitFor(() => expect(mockBegun).toHaveLength(1));
+            expect(result.current.consent).toBeNull();
           });
         });
 

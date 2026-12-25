@@ -15,10 +15,14 @@ import { BootCover, BootProvider, BootRedirect, BuildProblemScreen } from '../fe
 import { readBuildEnv } from '../lib/build-env';
 import { removeExportCopy } from '../lib/export-file';
 import { appI18n } from '../lib/i18n';
+import { useBrandFont } from '../theme/brand-font';
 import { AppThemeProvider } from '../theme/AppThemeProvider';
 import { SheetHost } from '../ui';
+import { WaitingSends } from '../features/chat';
+import { RibbonFrame } from '../ui/RibbonFrame';
 
 export default function RootLayout() {
+  useBrandFont(); // loads the headlines' font at start-up; nothing waits for it
   const [build] = useState(() => readBuildEnv(Constants.expoConfig?.extra));
   // A data export left in the cache by the last run (05 M60).
   useEffect(removeExportCopy, []);
@@ -28,14 +32,17 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <I18nextProvider i18n={appI18n}>
         {build.ok ? (
-          <BootProvider>
-            <BootRedirect />
-            <BootCover>
-              <SheetHost>
-                <Stack screenOptions={{ headerShown: false }} />
-              </SheetHost>
-            </BootCover>
-          </BootProvider>
+          <RibbonFrame appEnv={build.appEnv}>
+            <BootProvider>
+              <BootRedirect />
+              <WaitingSends />
+              <BootCover>
+                <SheetHost>
+                  <Stack screenOptions={{ headerShown: false }} />
+                </SheetHost>
+              </BootCover>
+            </BootProvider>
+          </RibbonFrame>
         ) : (
           <BuildProblemScreen />
         )}

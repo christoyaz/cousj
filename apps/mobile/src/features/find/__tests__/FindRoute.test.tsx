@@ -59,6 +59,9 @@ jest.mock('../../campuses', () => ({
 }));
 // The newest recent pin (get_my_recent_pins), as the hook gives it: null while loading, on failure and with none.
 let mockPickup: { label: string; lat: number; lng: number } | null = null;
+// The home point as the pin feature offers it (home-point.test.ts): none unless a test gives one.
+let mockHome: unknown = { status: 'none' };
+jest.mock('../../pin', () => ({ useHomePlace: () => mockHome }));
 jest.mock('../search-queries', () => ({
   useRecentCampuses: () => ({ query: { status: 'ready', campuses: [] }, retry: jest.fn() }),
   useRecentPickup: () => mockPickup,
@@ -164,6 +167,21 @@ describe('FindRoute (M22 wired)', () => {
     expect(search?.query.localTime).toBe('07:55');
     expect(search?.campus).toEqual({ shortName: 'CXA North Hill', code: 'CXA' });
     expect(search?.place.label).toBe(POINT.label);
+  });
+
+  // 05 M22 (S0-90): the search carries the "Every week" switch; search_trips has no such parameter.
+  it('keeps the Every week choice with the search, and sends the server nothing for it', async () => {
+    mockParams = { campus: CXA };
+    await renderWithI18n(<FindRoute />);
+    putPinResult('pickup', POINT);
+    putPinResult('dropoff', POINT);
+    await act(() => mockFocus?.());
+    await screen.findByText(POINT.label);
+    await setTime('2026-12-16T05:55:00Z');
+    await fireEvent.press(screen.getByRole('switch', { name: 'Every week' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Search' }));
+    expect(currentSearch()?.weekly).toBe(true);
+    expect(currentSearch()?.query).not.toHaveProperty('weekly');
   });
 
   // Review (Tue 15 Dec 2026): a double tap on Search is one search (search_trips is rate-limited, 08 §14.2).
@@ -282,8 +300,8 @@ describe('FindRoute: the direction of the session (demo gap 9, DS-03 and DS-06)'
   });
 });
 
-// 05 M22 Accept: "the last used values prefill (from get_my_recent_pins() ...)". No Home point exists (02 has no
-// row for it yet), so the newest recent point is the pickup: DS-03 and DS-06 start from Maya's "Kaslik exit".
+// 05 M22 Accept: "the last used values prefill (from get_my_recent_pins() ...)". The home point comes first (02
+// S0-124b); with none, the newest recent point is the pickup: DS-03 and DS-06 start from Maya's "Kaslik exit".
 describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
   const KASLIK = { label: 'Kaslik exit', lat: 33.9795, lng: 35.6191 };
   afterEach(() => jest.useRealTimers());
@@ -291,6 +309,7 @@ describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
     fakeDate(MORNING);
     mockParams = {};
     mockPickup = null;
+    mockHome = { status: 'none' };
     forgetFind();
     takePinResult('pickup');
     takePinResult('dropoff');
@@ -314,6 +333,23 @@ describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
       screen.getByRole('radio', { name: 'CXA North Hill, North Hill, Rue des Pins' }),
     );
     expect(await screen.findByText('Kaslik exit')).toBeOnTheScreen();
+  });
+
+  it('opens at the home point, before the last used one', async () => {
+    mockParams = { campus: CXA };
+    mockPickup = KASLIK;
+    mockHome = { status: 'ready', place: { label: 'Zouk Mosbeh', lat: 33.95, lng: 35.62 } };
+    await renderWithI18n(<FindRoute />);
+    expect(await screen.findByText('Zouk Mosbeh')).toBeOnTheScreen();
+    expect(screen.queryByText('Kaslik exit')).toBeNull();
+  });
+
+  it('waits for the home point before falling back to the last used one', async () => {
+    mockParams = { campus: CXA };
+    mockPickup = KASLIK;
+    mockHome = { status: 'loading' };
+    await renderWithI18n(<FindRoute />);
+    expect(screen.queryByText('Kaslik exit')).toBeNull();
   });
 
   it('shows no point when there is no recent one', async () => {
