@@ -169,7 +169,8 @@ site_url = "http://127.0.0.1:3000"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["https://127.0.0.1:3000", "cousj-dev://auth/callback"]
+# 8088 is the built console of `pnpm e2e:console`, 5173 the console's dev server.
+additional_redirect_urls = ["https://127.0.0.1:3000", "cousj-dev://auth/callback", "http://localhost:8088/auth/callback", "http://localhost:5173/auth/callback"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.
@@ -313,9 +314,10 @@ auth_token = "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
 max_enrolled_factors = 10
 
 # Control MFA via App Authenticator (TOTP)
+# The console asks every staff member for a TOTP code (design 06 §4.5): without these two the /mfa page cannot work.
 [auth.mfa.totp]
-enroll_enabled = false
-verify_enabled = false
+enroll_enabled = true
+verify_enabled = true
 
 # Configure MFA via Phone Messaging
 [auth.mfa.phone]
@@ -424,6 +426,11 @@ EXPO_PUSH_URL = "env(EXPO_PUSH_URL)"
 EXPO_ACCESS_TOKEN = "env(EXPO_ACCESS_TOKEN)"
 # trip-quote's routing engine on the Docker network (B15); unset, every quote is the straight-line estimate.
 OSRM_URL = "env(OSRM_URL)"
+# export-my-data builds its links on the API's public address and accepts http for it only while APP_ENV is local
+# (the CLI drops any function variable that starts with SUPABASE_, so the address has its own name). `pnpm dev:up`
+# gives both through tools/dev/lan-env.ts; unset, the export answers 500 'config' (the Android core run of 24 Dec 2026).
+COUSJ_PUBLIC_API_URL = "env(COUSJ_PUBLIC_API_URL)"
+APP_ENV = "env(COUSJ_STACK_APP_ENV)"
 
 # The internal functions take no user JWT: pg_net's wake carries the signed x-internal-auth header, which each
 # function checks before anything else (01 §4 row 16; B13b).
@@ -452,6 +459,11 @@ verify_jwt = false
 # eta-live reads as the driver with the member's own token, never with a service key: PostgREST is the one check of
 # it, on the first read, before the function looks at the token's claims (04 §5.6; B38b).
 [functions.eta-live]
+verify_jwt = false
+
+# search-trips (B30 part 2) takes the member's own token and hands it to PostgREST for public.search_trips, then to
+# trip-quote's refine mode: no service key, so PostgREST is the one check (03 §4.4; 04 §2.5).
+[functions.search-trips]
 verify_jwt = false
 
 [functions.ops-health]

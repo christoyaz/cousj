@@ -4,7 +4,7 @@
 # for Students storage account; a container SAS or the account key, no Entra object).
 # Steps: dump the database (pg_dump -Fc --create, and the roles) → refuse a dump pg_restore cannot list →
 # write the manifest (row counts taken before and after the dump) → restic backup of the dumps and of
-# data/storage → keep 7 daily and 4 weekly snapshots (28 days) → on Sundays, restic check of a 5 % sample →
+# data/storage (not the data export files) → keep 7 daily and 4 weekly snapshots (28 days) → on Sundays, restic check of a 5 % sample →
 # backup_ok (last, so it stays old when the repository or its retention is unhealthy; the freshness checks read
 # it). ops-health (01 §14.5) reads two small files in $COUSJ_DATA_DIR/status: `disk` (the share of the data disk in
 # use, written first so a backup that dies on a full disk still reports it) and a copy of backup_ok.
@@ -59,8 +59,10 @@ restic_run -- cat config >/dev/null || {
   [[ "$rc" -eq 10 ]] || die "restic cannot open the repository (exit $rc): check the settings and the network"
   restic_run -- init
 }
+# The data export files stay out: they are deleted 24 hours after they are made (01 §11), and a snapshot is kept for
+# 28 days. Storage's file backend writes them under data/storage/<GLOBAL_S3_BUCKET>/<tenant>/exports/.
 restic_run --cap-add DAC_READ_SEARCH -v "$STAGE_DIR:/data/stage:ro" -v "$data_dir/storage:/data/storage:ro" -- \
-  backup --tag nightly /data/stage /data/storage
+  backup --tag nightly --exclude '/data/storage/*/*/exports' /data/stage /data/storage
 restic_run -- forget --keep-daily 7 --keep-weekly 4 --prune ||
   die 'restic forget --prune failed: the backup itself is in the repository, but backup_ok is not updated'
 if [[ "$(date -u +%u)" == 7 ]]; then

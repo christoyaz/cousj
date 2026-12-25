@@ -1,0 +1,60 @@
+# eas-android-build (design 09 §5.1; Christo, Thu 24 Dec 2026): starts one Android build in Expo (EAS) from main, by
+# hand. Free plan only: tools/ci/eas-check.ts refuses any named build class and the production profile, and an account
+# with no payment method cannot be charged. The token EXPO_TOKEN is a secret of the protected environment eas-build
+# (the student's approval, main only) and reaches the last step alone; eas-cli is installed before it from its own
+# lockfile, with no install script. The build runs on Expo's servers: this job only starts it. Nothing is published over the air or sent to a store.
+name: eas-android-build
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'The eas.json profile to build'
+        type: choice
+        options:
+          - development
+          - e2e
+          - staging
+        default: staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eas-android-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'christoyaz/cousj' && github.ref == 'refs/heads/main'
+    environment: eas-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PROFILE: ${{ inputs.profile }}
+      EXPO_NO_TELEMETRY: '1'
+      DISABLE_EAS_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup-pnpm
+
+      - name: Only a free build of the student's own app
+        run: node tools/ci/eas-check.ts "$PROFILE"
+
+      - name: eas-cli from its own lockfile (tools/ci/eas-cli), without install scripts
+        run: npm ci --prefix tools/ci/eas-cli --ignore-scripts --no-audit --no-fund
+
+      - name: Start the build in Expo
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ -n "$EXPO_TOKEN" ]] || { echo 'the secret EXPO_TOKEN of the environment eas-build is not set'; exit 1; }
+          cd apps/mobile
+          APP_ENV="$PROFILE" "$GITHUB_WORKSPACE/tools/ci/eas-cli/node_modules/.bin/eas" build --platform android --profile "$PROFILE" \
+            --non-interactive --freeze-credentials --no-wait 2>&1 |
+            # The log is public: the build's page is read on expo.dev, not from here.
+            sed -u -E 's#https://expo\.dev/[^[:space:]]*#[see expo.dev]#g'

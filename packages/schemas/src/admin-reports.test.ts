@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  parseRemovedMessage,
+  parseSecurityCancel,
   parseReportAction,
+  parseReportConversation,
   parseReportDetail,
   parseReportList,
   REPORT_CATEGORIES,
@@ -233,5 +236,74 @@ describe('parseReportAction (the four report actions answer)', () => {
     expect(parseReportAction({ ...action, status: 'banned' })).toBeNull();
     expect(parseReportAction({ ...action, escalated: undefined })).toBeNull();
     expect(parseReportAction(null)).toBeNull();
+  });
+});
+
+describe('the report conversation', () => {
+  const message = {
+    id: 41,
+    sender: 'target',
+    kind: 'text',
+    body: 'Fictitious line.',
+    quick_reply_code: null,
+    sent_at: AT,
+    removed: false,
+  };
+
+  it('reads each message with its id as text, and the truncated mark', () => {
+    const answer = {
+      messages: [message, { ...message, id: 42, sender: 'system', removed: true }],
+      truncated: true,
+    };
+    expect(parseReportConversation(answer)).toEqual({
+      messages: [
+        {
+          id: '41',
+          sender: 'target',
+          body: 'Fictitious line.',
+          quickReply: null,
+          sentAt: AT,
+          removed: false,
+        },
+        {
+          id: '42',
+          sender: 'system',
+          body: 'Fictitious line.',
+          quickReply: null,
+          sentAt: AT,
+          removed: true,
+        },
+      ],
+      truncated: true,
+    });
+  });
+
+  it('refuses a malformed conversation whole', () => {
+    expect(
+      parseReportConversation({ messages: [{ ...message, sender: 'x' }], truncated: false }),
+    ).toBeNull();
+    expect(parseReportConversation({ messages: [message] })).toBeNull();
+  });
+
+  it('reads what a removal answers', () => {
+    expect(parseRemovedMessage({ action_id: ID, message_id: 41 })).toEqual({
+      actionId: ID,
+      messageId: '41',
+    });
+    expect(parseRemovedMessage({ action_id: ID })).toBeNull();
+  });
+});
+
+describe('a safety cancel', () => {
+  it('reads what was cancelled', () => {
+    expect(
+      parseSecurityCancel({
+        action_id: ID,
+        trips_cancelled: 2,
+        bookings_cancelled: 3,
+        requests_cancelled: 1,
+      }),
+    ).toEqual({ actionId: ID, tripsCancelled: 2, bookingsCancelled: 3, requestsCancelled: 1 });
+    expect(parseSecurityCancel({ action_id: ID })).toBeNull();
   });
 });

@@ -6,7 +6,7 @@
 -- B09 record). The Custom Access Token hook re-checks the stored identity on every token (C1 to C3).
 -- Fictitious data only: .test domains, fake tenant ids. Rolled back.
 begin;
-select plan(39);
+select plan(41);
 
 -- Independent of the live stack: the idp suite signs the same fictitious personas in on this database, so
 -- their accounts are removed first, inside this rolled-back transaction (B09 review of the local loop).
@@ -168,6 +168,14 @@ select ok(pg_temp.refused(pg_temp.buc(jsonb_set(pg_temp.entra_user(), '{user_met
   'B8: the same object id in upper case is the same subject');
 select is(pg_temp.buc(jsonb_set(pg_temp.entra_user(), '{user_metadata,custom_claims,oid}', '"0e000000-0000-4000-8000-000000000016"')), '{}'::jsonb,
   'B8: another person is still allowed while a ban stands');
+-- A suspension kept after an account deletion (B43, row with an end date) refuses its identity exactly as a ban does, until the row goes.
+insert into private.banned_subjects (subject_hash, action_id, until)
+values (private.subject_hash('33333333-3333-4333-8333-333333333333', '0e000000-0000-4000-8000-000000000017'), gen_random_uuid(), now() + interval '3 days');
+select ok(pg_temp.refused(pg_temp.buc(jsonb_set(pg_temp.entra_user(), '{user_metadata,custom_claims,oid}', '"0e000000-0000-4000-8000-000000000017"'))),
+  'B43: the identity of a suspension kept after a deletion is refused until it ends');
+delete from private.banned_subjects where until is not null;
+select is(pg_temp.buc(jsonb_set(pg_temp.entra_user(), '{user_metadata,custom_claims,oid}', '"0e000000-0000-4000-8000-000000000017"')), '{}'::jsonb,
+  'B43: and allowed once that row is removed');
 -- A ban stands but the key is gone: nothing can be checked, so nobody new gets in.
 delete from vault.secrets where name = 'ban_hash_key';
 select ok(pg_temp.refused(pg_temp.buc(jsonb_set(pg_temp.entra_user(), '{user_metadata,custom_claims,oid}', '"0e000000-0000-4000-8000-000000000016"'))),

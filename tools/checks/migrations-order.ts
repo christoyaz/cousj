@@ -7,6 +7,9 @@
 // The base is the tip of the base branch, not the merge base: a branch that is behind main and picked a version
 // main has since used (or passed) fails here, and the fix is to merge main and renumber. Other files of the folder
 // (its README) never reach a database and are not checked.
+// It also refuses a migration that re-creates a function without naming the newest text of it
+// (`-- replaces:`, migrations-replaces.ts), reading the base's files and the head's together, so a branch behind
+// main that copied an older text is refused before it merges main.
 // Limit: the check relies on the ruleset's strict (up to date) policy on main. With it off, two open PRs could each
 // pass and then land in the wrong order, and a run on main itself (base = head) cannot see that.
 // Usage: node tools/checks/migrations-order.ts [base] [head]
@@ -15,10 +18,11 @@
 //   branch of that name first. On a merge group (the merge queue), CI passes merge_group.base_sha, the group's parent
 //   (main with every PR ahead of it in the queue), so a version a queued PR ahead already took fails here.
 import { execFileSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { repoRoot } from './lib/repo.ts';
 import { DEFAULT_BASE, MIGRATIONS } from './migrations-immutable.ts';
+import { replacesViolations } from './migrations-replaces.ts';
 
 export { DEFAULT_BASE };
 
@@ -65,6 +69,25 @@ function diskFiles(root: string): string[] {
   return readdirSync(join(root, MIGRATIONS))
     .map((name) => `${MIGRATIONS}/${name}`)
     .filter(isMigration);
+}
+
+/** The text of each migration at a commit, read by one git call (there are hundreds of files). */
+function textsAt(root: string, revision: string, paths: string[]): [string, string][] {
+  const output = execFileSync('git', ['cat-file', '--batch'], {
+    cwd: root,
+    input: paths.map((path) => `${revision}:${path}\n`).join(''),
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let at = 0;
+  return paths.map((path) => {
+    const end = output.indexOf('\n', at);
+    const size = Number(/^[0-9a-f]+ blob (\d+)$/.exec(output.toString('utf8', at, end))?.[1]);
+    if (!Number.isInteger(size))
+      throw new Error(`migrations-order: cannot read ${path} at ${revision}`);
+    at = end + 1 + size + 1;
+    return [path, output.toString('utf8', end + 1, end + 1 + size)];
+  });
 }
 
 const versionOf = (path: string): string | undefined =>
@@ -132,6 +155,15 @@ export function checkOrder(root: string, base: string, head?: string): Result {
     }
   }
 
+  // 4. A re-created function names the newest text of it. A file in both is read as the head has it.
+  const texts = new Map(textsAt(root, baseCommit, onBase));
+  const atHead: [string, string][] =
+    head === undefined
+      ? files.map((path) => [path, readFileSync(join(root, path), 'utf8')])
+      : textsAt(root, head, files);
+  for (const [path, text] of atHead) texts.set(path, text);
+  violations.push(...replacesViolations(texts));
+
   return { base: baseCommit, files: files.length, violations: violations.sort() };
 }
 
@@ -143,7 +175,8 @@ export function report(result: Result): string {
   return [
     'migrations-order: refused. Migration versions are unique and only grow (design 02 §13.1, 09 §6.2):',
     '`supabase db push` applies a migration once, by its version, so a duplicate or an older new file is skipped',
-    `or refused on staging. Merge the base branch, then give the new file a version after its newest (base ${since}):`,
+    `or refused on staging. Merge the base branch, then give the new file a version after its newest (base ${since}).`,
+    'A migration that re-creates a function names the newest text of it ("-- replaces:", supabase/migrations/README.md):',
     ...result.violations.map((line) => `  - ${line}`),
   ].join('\n');
 }

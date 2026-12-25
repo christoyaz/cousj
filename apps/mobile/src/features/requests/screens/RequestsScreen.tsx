@@ -5,7 +5,7 @@
 // again, and when all three sections are empty the one EmptyState with Find a ride; otherwise an empty To
 // answer says "Nothing to answer." and an empty Sent "You haven't sent any requests." with Find a ride.
 // History has no empty line in 05, so an empty History shows nothing. Find a ride is drawn only when the
-// caller gives it (05 M13 as amended Sat 28 Nov 2026: none until B30 routes M22). Test IDs follow 05 §4.8:
+// caller gives it. Test IDs follow 05 §4.8:
 // the page is `requests`, the empty state `requests.empty`.
 import { tokens } from '@cousj/design-tokens';
 import type { ReactNode } from 'react';
@@ -17,6 +17,7 @@ import { HistoryCard } from '../components/HistoryCard';
 import { SentCard } from '../components/SentCard';
 import { ToAnswerCard } from '../components/ToAnswerCard';
 import type { RequestsState } from '../types';
+import { OfflineNotice } from '../../connection';
 
 export interface RequestsScreenProps {
   state: RequestsState;
@@ -26,10 +27,7 @@ export interface RequestsScreenProps {
   onWithdraw: (id: string) => void;
   /** Removes my ride request (`cancel_passenger_request`), after the caller's confirmation (S0-99). */
   onRemoveRideRequest: (id: string) => void;
-  /**
-   * Find a ride (→ M22 "Where to?"). Absent until a route to M22 exists (B30): then no Find a ride is drawn,
-   * since a dead link is not allowed (05 M13, 07 §5.11 as amended Sat 28 Nov 2026).
-   */
+  /** Find a ride (→ M22 "Where to?"); without it no button is drawn. */
   onFindRide?: () => void;
   onRetry: () => void;
   /** Get help under the error: opens the help screen (M67). */
@@ -67,6 +65,7 @@ export function RequestsScreen(props: RequestsScreenProps) {
   if (state.status === 'loading') {
     return (
       <View testID="requests" style={page}>
+        <OfflineNotice loaded={false} />
         <Skeleton screen={t('requests.title')} rows={3} />
       </View>
     );
@@ -74,6 +73,7 @@ export function RequestsScreen(props: RequestsScreenProps) {
   if (state.status === 'error') {
     return (
       <View testID="requests" style={page}>
+        <OfflineNotice loaded={false} />
         <ErrorState
           text={t('requests.error.loadFailed')}
           onRetry={onRetry}
@@ -83,20 +83,28 @@ export function RequestsScreen(props: RequestsScreenProps) {
       </View>
     );
   }
-  const { toAnswer, sent, history } = state;
+  const { toAnswer, sent, history, stale } = state;
+  const refreshFailed =
+    stale === undefined ? null : (
+      <ErrorState loaded onRetry={onRetry} retrying={stale.retrying} testID="requests.stale" />
+    );
   if (toAnswer.length === 0 && sent.length === 0 && history.length === 0) {
     return (
-      <View testID="requests" style={[page, { justifyContent: 'center' }]}>
-        {findRide === undefined ? (
-          <EmptyState icon="tab.requests" text={t('requests.empty')} testID="requests.empty" />
-        ) : (
-          <EmptyState
-            icon="tab.requests"
-            text={t('requests.empty')}
-            primary={findRide}
-            testID="requests.empty"
-          />
-        )}
+      <View testID="requests" style={page}>
+        <OfflineNotice />
+        {refreshFailed}
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          {findRide === undefined ? (
+            <EmptyState icon="tab.requests" text={t('requests.empty')} testID="requests.empty" />
+          ) : (
+            <EmptyState
+              icon="tab.requests"
+              text={t('requests.empty')}
+              primary={findRide}
+              testID="requests.empty"
+            />
+          )}
+        </View>
       </View>
     );
   }
@@ -112,6 +120,8 @@ export function RequestsScreen(props: RequestsScreenProps) {
       style={{ backgroundColor: theme.colors.background }}
       contentContainerStyle={page}
     >
+      <OfflineNotice />
+      {refreshFailed}
       <Section title={t('requests.section.toAnswer')}>
         {toAnswer.length === 0
           ? emptyLine(t('requests.empty.toAnswer'))

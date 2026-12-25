@@ -3,7 +3,9 @@
 # scripts (09 §3.4), and the merge gate itself, since a PR runs its own copy of the workflows and checks.
 # B02c added the licence lists, since an entry there relaxes the licence check. B07 added the realm's
 # generator and claim tests, the persona fixtures and every Vitest config (the idp gate's). The audit of
-# Thu 12 Nov 2026 (B01b) added the files that can relax a scanner, a hook or a coverage threshold.
+# Thu 12 Nov 2026 (B01b) added the files that can relax a scanner, a hook or a coverage threshold. B22 (Wed 23 Dec
+# 2026) added tools/docs/erd.ts (its --check is a db job gate) and docs/data-inventory.yaml (an entry moved from P
+# to R drops its retention-job need).
 # B10 added the persona matrix's generator, coverage, config and canary scripts. B11c added the database types
 # generator, whose --check is a db job gate. B12 added the Realtime tenant settings and their script, the
 # integration suite's setup (a db job gate) and @cousj/api-client, the one package that talks to Supabase.
@@ -21,6 +23,8 @@ security-critical:
           - 'security/*.ts'
           - 'tools/security/**'
           - 'tools/db/**'
+          - 'tools/docs/erd.ts'
+          - 'docs/data-inventory.yaml'
           - 'infra/keycloak/**'
           - 'tools/keycloak/**'
           - 'packages/test-fixtures/**'
@@ -57,3 +61,6 @@ security-critical:
           - 'packages/api-client/**'
           - 'packages/schemas/**'
           - 'tools/seed/**'
+          # B50: the attack tests sign in and wipe the local database, and their register says what is proven.
+          - 'tools/pentest/**'
+          - 'security/pt-coverage.yaml'

@@ -1,0 +1,35 @@
+# day-02 (05 §19.2, M37): the driver starts the seed's TODAY trip and taps Navigate; with no saved app the chooser
+# shows Google Maps (every stop), Waze and Other app (the next stop), and Close returns to the trip day.
+# State it needs: `pnpm demo:reset --target local --today-in 220`, then at once.
+# Left out: the expected URL. The design asserts it through an e2e URL logger, which is not built, so no app is opened
+# and the link is covered by the unit tests of navigate.ts only.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026. Android only.
+appId: app.cousj.dev
+tags:
+  - tripday
+  - core
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- runFlow: ../common/start-trip.yaml
+- tapOn:
+    id: 'tripday.action-primary'
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.navigate'
+    timeout: 30000
+- assertVisible: 'Navigate with'
+- assertVisible: '.*Google Maps.*'
+- assertVisible: '.*(All \d+ stops|The next \d+ stops).*'
+- assertVisible: '.*Waze.*'
+- assertVisible: '.*Other app.*'
+- assertVisible: 'The stop locations go to the app you choose\.'
+- takeScreenshot: day-02-chooser
+- tapOn:
+    id: 'tripday.navigate.close'
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.sheet'
+    timeout: 30000
+- assertNotVisible:
+    id: 'tripday.navigate'

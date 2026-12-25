@@ -19,8 +19,8 @@ export interface CampusDraft {
 export type DraftField = keyof CampusDraft;
 
 const CODE = /^[A-Z]{2,6}(-[A-Z]{2,4})?$/;
-const LATITUDE = [33.05, 34.7] as const;
-const LONGITUDE = [35.1, 36.63] as const;
+export const LATITUDE = [33.05, 34.7] as const;
+export const LONGITUDE = [35.1, 36.63] as const;
 const MAX_VERTICES = 200;
 const EARTH_RADIUS_M = 6_371_000;
 
@@ -59,22 +59,28 @@ const aliasesOf = (text: string): string[] =>
     .map((alias) => alias.trim())
     .filter((alias) => alias !== '');
 
-function degrees(text: string, [low, high]: readonly [number, number]): number | null {
+export function degrees(text: string, [low, high]: readonly [number, number]): number | null {
   const value = text.trim() === '' ? Number.NaN : Number(text);
   return value >= low && value <= high ? value : null;
 }
 
-function pointOf(draft: CampusDraft): [number, number] | null {
+/** [longitude, latitude] as the server would keep it, or null while either field is not usable. */
+export function pointOf(draft: CampusDraft): [number, number] | null {
   const longitude = degrees(draft.longitude, LONGITUDE);
   const latitude = degrees(draft.latitude, LATITUDE);
   return longitude === null || latitude === null ? null : [rounded(longitude), rounded(latitude)];
 }
 
 /** The server keeps 5 decimals, so more of them is not a change. */
-const rounded = (value: number): number => Number(value.toFixed(5));
+export const rounded = (value: number): number => Number(value.toFixed(5));
 
+/** Numbers, on the globe: the map library throws at a latitude past 90. */
 const isPosition = (value: unknown): boolean =>
-  Array.isArray(value) && value.length >= 2 && value.every((part) => typeof part === 'number');
+  Array.isArray(value) &&
+  value.length >= 2 &&
+  value.every((part) => typeof part === 'number') &&
+  Math.abs(value[0] as number) <= 180 &&
+  Math.abs(value[1] as number) <= 90;
 
 /** The outline the text holds: null for none, undefined when the text is not a polygon the server would take. */
 export function outlineOf(text: string): GeoPolygon | null | undefined {

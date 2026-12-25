@@ -114,4 +114,12 @@ describe('subscribeNotifications', () => {
     expect(onCreated).toHaveBeenCalledTimes(1);
     expect(onRestart).toHaveBeenCalledTimes(1);
   });
+
+  it('hands on account.changed to the listener that asks for it, without its payload', () => {
+    const fake = topic();
+    const onAccountChanged = vi.fn();
+    subscribeNotifications(fake.client, uid, { ...handlers(), onAccountChanged });
+    fake.send({ event: 'account.changed', payload: { status: 'banned' } });
+    expect(onAccountChanged.mock.calls).toEqual([[]]);
+  });
 });

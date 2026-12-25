@@ -14,13 +14,17 @@
 // behind is hidden from the screen reader while it is up, and focus moves to its title once it is open
 // (a11y-annotations P9).
 import { tokens } from '@cousj/design-tokens';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { usePinWithdrawn } from '../../../lib/pin-consent';
 import { CampusesMap, type CousjMapHandle } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
-import { MandatorySheet, MapControls, MapUnavailable, WhereToCard } from '../../../ui';
+import { useConnection } from '../../../lib/connection';
+import { ErrorState, MandatorySheet, MapControls, MapUnavailable, WhereToCard } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import { AttentionLine, type AttentionKind } from '../components/AttentionLine';
 import { useCampusPoints } from '../../campuses';
 import { HomeBell } from '../components/HomeBell';
@@ -29,7 +33,9 @@ import { NextRide } from '../components/NextRide';
 import { useHomeFocus } from '../home-focus';
 import { useHome, useHomeBell } from '../home-queries';
 import { useClockSince } from '../useClockSince';
+import { useAboutYouRequired } from '../about-you-required';
 import { useHowItWorksIntro } from '../how-it-works-intro';
+import { OfflineNotice } from '../../connection';
 
 const ATTENTION_HREF = {
   requests: '/requests',
@@ -53,13 +59,17 @@ export interface HomeScreenProps {
 
 export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   const theme = useAppTheme();
+  const { t } = useTranslation();
   const router = useRouter();
+  useAboutYouRequired();
   const query = useHome();
   const bell = useHomeBell();
+  const { offline } = useConnection();
   const points = useCampusPoints();
   const [cardHeight, setCardHeight] = useState(0);
   const [styleFailed, setStyleFailed] = useState(false);
   const map = useRef<CousjMapHandle>(null);
+  const pinWithdrawn = usePinWithdrawn();
   const focus = useHomeFocus(points.status === 'ready' ? points.points : null);
   const intro = useHowItWorksIntro();
   const title = useRef<View>(null);
@@ -67,6 +77,8 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
     if (title.current !== null) AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus');
   }, []);
   const home = query.status === 'ready' ? query.home : null;
+  // Offline, the offline strip says why; this strip is for a refresh that failed with the network there.
+  const stale = query.status === 'ready' && !offline ? query.refresh : undefined;
   const now = fixed ?? (query.status === 'ready' ? query.readAt : new Date());
   const next = home?.next ?? null;
   const clock = useClockSince(now);
@@ -78,6 +90,10 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   const measured = cardHeight > 0;
   const missing =
     points.status === 'error' || (points.status === 'ready' && points.points.length === 0);
+  const noMap = missing || (drawn && styleFailed);
+  // iOS has no live region: the line that takes the map's place is said once Home is in front and uncovered
+  const focused = useIsFocused();
+  useAnnounce(noMap && focused && !intro.visible ? t('map.unavailable') : null);
   return (
     <View style={{ flex: 1 }}>
       <View
@@ -90,14 +106,14 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
             ref={map}
             campuses={points.points}
             focus={focus.focus}
-            showPosition={focus.position}
+            showPosition={focus.position && !pinWithdrawn}
             padding={MAP_PADDING}
             attributionBottom={cardHeight + theme.space['2']}
             onLoadState={(state) => setStyleFailed(state === 'failed')}
             onSelect={(campus) => router.push({ pathname: '/find', params: { campus } })}
           />
         ) : null}
-        {missing || (drawn && styleFailed) ? <MapUnavailable bottomInset={cardHeight} /> : null}
+        {noMap ? <MapUnavailable bottomInset={cardHeight} /> : null}
         {drawn && measured && focus.status === 'ready' && !styleFailed ? (
           <View
             pointerEvents="box-none"
@@ -122,6 +138,16 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
             onWhereTo={() => router.push('/find')}
             onOffer={() => router.push('/publish')}
           >
+            <OfflineNotice line={false} loaded={home !== null} />
+            {stale === undefined ? null : (
+              <ErrorState
+                loaded
+                line={false}
+                onRetry={stale.retry}
+                retrying={stale.retrying}
+                testID="home.refresh"
+              />
+            )}
             {home === null ? null : (
               <AttentionLine
                 attention={home.attention}

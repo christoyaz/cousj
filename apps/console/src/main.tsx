@@ -41,7 +41,11 @@ createRoot(root).render(
                 must not be rebuilt by that. */}
             <AuthProvider client={client} storage={authStorage}>
               <PublicConfigGate load={(signal) => getPublicConfig(client, signal)}>
-                <RouterProvider router={createBrowserRouter(createRoutes(config.appEnv))} />
+                <RouterProvider
+                  router={createBrowserRouter(
+                    createRoutes(config.appEnv, config.idpEndSessionUrls),
+                  )}
+                />
               </PublicConfigGate>
             </AuthProvider>
           </ConsoleClientProvider>

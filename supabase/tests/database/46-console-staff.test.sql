@@ -125,6 +125,8 @@ insert into private.session_sso (session_id, user_id, sso_at)
 select p.session_id, p.user_id, now() from tests.personas as p where p.code = 'MOD';
 
 -- 2. admin_whoami (06 §4.2 step 4): any signed-in member, before MFA.
+-- No authenticator yet: the fixtures' factor is taken away for this one read.
+delete from auth.mfa_factors where user_id = pg_temp.uid('MOD');
 select is(
   (pg_temp.run_as('MOD', 'select public.admin_whoami()', true) - 'environment' - 'flags'),
   jsonb_build_object(
@@ -132,6 +134,8 @@ select is(
     'account_status', 'active', 'aal', 'aal1', 'mfa', jsonb_build_object('required', true, 'enrolled', false),
     'wallet_provider', 'mock'),
   'a moderator before MFA reads who they are, MFA required and not enrolled');
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+values ('f0000000-0000-4000-8000-000000000002', pg_temp.uid('MOD'), 'enrolled again', 'totp', 'verified', now(), now());
 select is(pg_temp.audits('console.access_denied', pg_temp.uid('MOD')), 0::bigint, 'staff are not audited as denied');
 select is(
   pg_temp.run_as('ADM', 'select public.admin_whoami()') -> 'roles', '["admin"]'::jsonb, 'an admin reads the admin role');
@@ -193,6 +197,7 @@ select is(
   'that admin is audited as denied: account inactive');
 select is(pg_temp.staff('U-NEW', 'admin') ->> 'message', 'forbidden', 'that admin holds no admin power');
 -- A verified TOTP factor counts as enrolled; an unverified one does not.
+delete from auth.mfa_factors where user_id = pg_temp.uid('MOD');
 insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
 values ('f0000000-0000-4000-8000-000000000001', pg_temp.uid('MOD'), 'CoUSJ console', 'totp', 'unverified', now(), now());
 select is(

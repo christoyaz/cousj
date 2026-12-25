@@ -9,11 +9,13 @@ import { Stack, useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo, useRef } from 'react';
 import { ScrollView } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useReadAgain } from '../../../lib/app-active';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { chatSections } from '../chat-rows';
 import { ChatsList, type ChatsListState } from '../components/ChatsList';
 import { useChats } from '../queries';
+import { OfflineNotice } from '../../connection';
 
 /** The code errors.unknown shows: the page's ID, the one reference this page has to give help. */
 const REF = 'M14';
@@ -23,6 +25,9 @@ export function ChatsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const { query, retry, refresh } = useChats();
+
+  // And on a new notification or a return to the app (05 §8).
+  useReadAgain(refresh);
 
   // The tab stays mounted while another is in front: read again each time it comes back (not on the first
   // focus, which the mount's own read covers).
@@ -61,10 +66,12 @@ export function ChatsScreen() {
           paddingBottom: theme.space['4'],
         }}
       >
+        <OfflineNotice loaded={query.status === 'ready'} />
         <ChatsList
           state={state}
           now={new Date()}
           onOpen={(id) => router.push(`/chat/${id}` as Href)}
+          onFindRide={() => router.push('/find')}
         />
       </ScrollView>
     </>

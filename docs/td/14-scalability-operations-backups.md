@@ -18,13 +18,13 @@ Acceptance targets for the load test: search p95 under 300 ms, publish p95 under
 
 ## What scales how
 
-| Part                                                            | Today                                                                                                                                                                            | Next step (documented, not built)                       |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| PostgreSQL                                                      | one container beside the other services                                                                                                                                          | a second VM for the database; a read replica for search |
-| Stateless services (PostgREST, GoTrue, Storage, Edge Functions) | one of each                                                                                                                                                                      | replicas behind the gateway                             |
-| Realtime                                                        | one instance; limits per environment in [`infra/realtime/tenant.json`](../../infra/realtime/tenant.json) (500 concurrent users on staging, 2,000 planned for a production pilot) | raise the limits; cluster                               |
-| Static files and map tiles                                      | served by Caddy from disk                                                                                                                                                        | a cache or CDN in front                                 |
-| Routing (OSRM)                                                  | in both compose files behind the `routing` profile; optional locally; **not running on staging**, not in CI (step B15)                                                           | one instance per application VM                         |
+| Part                                                            | Today                                                                                                                                                                                      | Next step (documented, not built)                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| PostgreSQL                                                      | one container beside the other services                                                                                                                                                    | a second VM for the database; a read replica for search |
+| Stateless services (PostgREST, GoTrue, Storage, Edge Functions) | one of each                                                                                                                                                                                | replicas behind the gateway                             |
+| Realtime                                                        | one instance; limits per environment in [`infra/realtime/tenant.json`](../../infra/realtime/tenant.json) (500 concurrent users on staging, 2,000 planned for a production pilot)           | raise the limits; cluster                               |
+| Static files and map tiles                                      | served by Caddy from disk                                                                                                                                                                  | a cache or CDN in front                                 |
+| Routing (OSRM)                                                  | in both compose files behind the `routing` profile; optional locally; on a host only once a graph is installed (`deploy.sh mapdata graph`), none recorded on staging; not in CI (step B15) | one instance per application VM                         |
 
 Search uses a route corridor in PostGIS with spatial indexes ([chapter 09](09-matching-maps-routing.md)). No `EXPLAIN ANALYZE` record exists yet (B101). Production sizing is in the [deployment guide, chapter 01](../dg/01-target-architecture.md).
 
@@ -48,10 +48,10 @@ No error-tracking server is run and no error-reporting SDK ships (decision of 15
 
 | Signal                                         | What it does                                                                                                                                                                                                           |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ops-health` (`supabase/functions/ops-health`) | token-protected; database, routing, push outbox, failed or stale jobs, backup age, disk use. It never returns member data                                                                                              |
+| `ops-health` (`supabase/functions/ops-health`) | token-protected; database, routing, push outbox, failed or stale jobs, backup age, disk use. It never returns member data (`health.test.ts`)                                                                           |
 | `uptime-probe`                                 | a GitHub Actions workflow, every two hours, checks the public hosts and certificates; a failed run is the alert ([runbook](../runbooks/uptime-probe.md)). No record shows that it has been switched on and has alerted |
-| Logs                                           | Docker logs rotate at 10 MB × 5 files per service; Caddy's access log masks addresses, drops query strings and credentials, and is kept 14 days at most (`infra/caddy/Caddyfile.tmpl`)                                 |
-| Audit log                                      | a chained, append-only table; `private.verify_audit_chain()` checks it                                                                                                                                                 |
+| Logs                                           | Docker logs rotate at 10 MB × 5 files per service; Caddy's access log masks addresses, drops query strings and credentials, and is kept 14 days at most (`infra/caddy/Caddyfile.tmpl`, `caddyfile.test.ts`)            |
+| Audit log                                      | a chained, append-only table; `private.verify_audit_chain()` checks it (`02-audit-log.test.sql`)                                                                                                                       |
 
 The logging rules (what a log line may contain) are in design 01 §14.1 and §14.2. Full detail: [deployment guide, chapter 10](../dg/10-monitoring-and-alerting.md).
 
@@ -59,14 +59,17 @@ The logging rules (what a log line may contain) are in design 01 §14.1 and §14
 
 | Item                    | As built                                                                                                                     |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| What                    | nightly `pg_dump` and roles file, plus storage files (`infra/scripts/backup.sh`)                                             |
+| What                    | nightly `pg_dump` and roles file, plus storage files except the data export files (`infra/scripts/backup.sh`)                |
 | Encryption and place    | restic, client-side encrypted, to Azure Blob storage set up by the project owner ([ADR 0021](../adr/0021-restic-backups.md)) |
 | Schedule                | systemd timer at 00:30 UTC; a restore drill on the 1st of each month (`infra/systemd/`)                                      |
 | Retention               | 7 daily and 4 weekly snapshots                                                                                               |
 | Restore                 | into a scratch database by default; `--live` needs a typed phrase (`restore.sh`)                                             |
 | Recovery point, staging | 24 hours                                                                                                                     |
 
-- **No record in the repository shows a backup or a restore drill run on the staging host.** No restore time is known. The scripts are tested by `tools/checks/backup-scripts.test.ts`.
+- The first scheduled staging backup that passed ran on 24 Dec 2026 at 00:30 UTC, as reported by the project owner on 24 Dec 2026 (decisions log); no output of that run is kept in the repository.
+- A restore drill on the local stack (`pnpm drill:restore`: back up, restore into a scratch database, replace the local database, check it) passed on 24 Dec 2026 ([record](../../evidence/steps/b17/restore-drill-local.md)). It does not prove the staging host, the Azure repository, the timers or a restore of the storage files.
+- **No record shows a restore drill on the staging host**, and no restore time there is known. The scripts are tested by `tools/checks/backup-scripts.test.ts`.
+- After a live restore, the [runbook](../runbooks/backups.md) has the retention job run by hand and unsent pushes cancelled before the deploy.
 - **Not built:** replaying account deletions after a restore; continuous WAL archiving for production (the design's recovery point of 5 minutes).
 - Procedure: [backups runbook](../runbooks/backups.md) and [deployment guide, chapter 09](../dg/09-backups-and-restore.md).
 

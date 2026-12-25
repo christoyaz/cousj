@@ -155,6 +155,10 @@ describe('the TLS mode: ACME by default, STI certificates, or plain HTTP behind 
   });
 });
 
+/** Go's ReplaceAllString, which Caddy's regexp filter uses: every match, `${n}` naming a group. */
+const goReplace = (text: string, pattern: string, replacement: string): string =>
+  text.replace(new RegExp(pattern, 'g'), replacement.replace(/\$\{(\d)\}/g, '$$$1'));
+
 describe('the access log keeps no personal data (01 §7.2, AR-7)', () => {
   const log = code(caddyfile).slice(code(caddyfile).indexOf('(access_log)'));
 
@@ -182,9 +186,24 @@ describe('the access log keeps no personal data (01 §7.2, AR-7)', () => {
       '/realtime/v1/websocket?apikey=k3y&vsn=1.0.0',
       '/rest/v1/trips?select=*&lat=33.9',
     ]) {
-      const logged = uri.replace(new RegExp(pattern), replacement);
+      const logged = goReplace(uri, pattern, replacement);
       expect(logged).not.toMatch(/c0de|st4te|k3y|33\.9|=/);
       expect(logged.startsWith(uri.split('?')[0] ?? '')).toBe(true);
+    }
+  });
+
+  it('keeps no photo object name, and no signed link, of the avatars bucket (review-log X1-15)', () => {
+    const rule = /request>uri regexp (\S+) (\S+)/.exec(log);
+    const [, pattern, replacement] = rule ?? ['', '', ''];
+    const object = '5b000000-0000-4000-8000-000000000001/0a000000-0000-4000-8000-000000000002.jpg';
+    for (const uri of [
+      `/storage/v1/object/sign/avatars/${object}?token=s1gned`,
+      `/storage/v1/object/avatars/${object}`,
+      `/storage/v1/render/image/sign/avatars/${object}?token=s1gned`,
+    ]) {
+      const logged = goReplace(uri, pattern, replacement);
+      expect(logged).not.toMatch(/5b000000|0a000000|s1gned|\.jpg/);
+      expect(logged).toContain('/avatars/redacted');
     }
   });
 
@@ -268,12 +287,12 @@ describe('the api site (01 §7.2)', () => {
 describe('the console site (06 §6.2)', () => {
   const console = site(code(caddyfile), 'console');
 
-  it('imports the shared site body with the API origin as its one argument (B18b part 3)', () => {
+  it('imports the shared site body with the API and tiles origins as its arguments (B18b part 3; S0-138)', () => {
     // One body for staging, production and the local prod-like run, so their headers never drift.
     expect(console).toMatch(
-      /^\s*import sites\/console\.caddy https:\/\/api\.\{\$PUBLIC_BASE_DOMAIN\}$/m,
+      /^\s*import sites\/console\.caddy https:\/\/api\.\{\$PUBLIC_BASE_DOMAIN\} https:\/\/tiles\.\{\$PUBLIC_BASE_DOMAIN\}$/m,
     );
-    expect(code(read('infra/caddy/sites/console.caddy'))).not.toMatch(/\{args\[[1-9]/);
+    expect(code(read('infra/caddy/sites/console.caddy'))).not.toMatch(/\{args\[[2-9]/);
   });
 
   it('adds nothing of its own but the access log: no second header, root or file server', () => {

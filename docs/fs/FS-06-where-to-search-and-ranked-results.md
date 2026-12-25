@@ -28,18 +28,18 @@
 
 <!-- hand:flows -->
 
+Tests cited below: `database/`, `hooks/` and `rpc/` are under `supabase/tests/`, `functions/` under `supabase/`; other `*/__tests__/` paths are under `apps/mobile/src/features/`.
+
 Main flow (M11, M22, M23; `apps/mobile/src/features/find/`):
 
-1. On "Where to?" the passenger picks direction, campus, point (recent campuses and places are offered), day and time (arrive by, or leave at).
-2. `search_trips` returns ranked trips, each with the driver's full name and Verified mark, seats left, the route with booked passengers' areas cut out, and the series weekdays.
-3. Opening a result shows the trip page from the result's data (FS-07), with the weekdays of a repeating trip on the driver card. Any signed-in member who finds the trip can see them.
+1. On "Where to?" the passenger picks direction, campus, point (recent campuses and places are offered), day and time (arrive by, or leave at). (`find/__tests__/WhereToScreen.test.tsx`, `database/22-recent-campuses.test.sql`, `find/__tests__/search-queries.test.ts`)
+2. The app calls the `search-trips` Edge Function, which runs `search_trips` and re-ranks the first 10 rows by their real detour; if the function or the refine cannot run, the rows keep the `search_trips` order. (`supabase/functions/search-trips/handler.test.ts`, `rank.test.ts`, `packages/api-client/src/search.test.ts`) `search_trips` returns ranked trips, each with the driver's full name and Verified mark, seats left, the route with booked passengers' areas cut out, and the series weekdays. (`database/21-search-trips.test.sql`, `database/78-trip-series-weekdays.test.sql`)
+3. Opening a result shows the trip page from the result's data (FS-07), with the weekdays of a repeating trip on the driver card. Any signed-in member who finds the trip can see them. (`find/__tests__/ResultsRoute.test.tsx`, `trip/__tests__/PassengerTrip.test.tsx`, `database/78-trip-series-weekdays.test.sql`)
 
 Alternative flows:
 
-- No result: the passenger can post a request for this need (FS-08).
-- The trip cannot be read later: "no longer available".
-
-Not built: the `search-trips` Edge Function and the second ranking pass with real detours. The detour shown is an estimate from the straight-line distance to the route.
+- No result: the passenger can post a request for this need (FS-08). (`find/__tests__/SearchResultsScreen.test.tsx`)
+- The trip cannot be read later: "no longer available". (`trip/__tests__/PassengerTrip.test.tsx`)
 
 <!-- /hand:flows -->
 
@@ -49,28 +49,28 @@ Not built: the `search-trips` Edge Function and the second ranking pass with rea
 
 A trip matches when all hold (`public.search_trips`):
 
-- status `scheduled`, departure more than `request.expiry_before_departure` away;
-- same campus and direction;
-- latest arrival (to campus) or departure (from campus) within the time window;
-- a free seat, a route line passing within the corridor of the point;
-- not the caller's own trip, driver active and not blocked, no pending or accepted request by the caller.
+- status `scheduled`, departure more than `request.expiry_before_departure` away; (`database/21-search-trips.test.sql`)
+- same campus and direction; (`database/21-search-trips.test.sql`)
+- latest arrival (to campus) or departure (from campus) within the time window; (`database/21-search-trips.test.sql`)
+- a free seat, a route line passing within the corridor of the point; (`database/21-search-trips.test.sql`)
+- not the caller's own trip, driver active and not blocked, no pending or accepted request by the caller. (`database/21-search-trips.test.sql`, `database/24-request-rpcs.test.sql`)
 
-Order: estimated detour, then time difference, then departure.
+Order in `search_trips`: estimated detour, then time difference, then departure (`database/21-search-trips.test.sql`). When the refine runs, the first 10 rows are re-ranked by the detour in whole buckets, and a row the refine leaves out is dropped (`rank.test.ts`).
 
 | `app_settings` key | Default |
 | --- | --- |
-| `match.time_window_min` | 30 min |
-| `match.corridor_radius_m` | 3000 m |
-| `match.max_results` | 20 |
-| `request.expiry_before_departure` | 15 min |
-| `trip.local_time_window` | 05:00 to 22:59 |
-| `trip.pin_distance_km` | 1 to 100 |
-| `visibility.stops_before_acceptance` | `area` |
-| `visibility.departure_pin_before_acceptance` | `exact` |
-| `limits.search_per_10min` | 60 |
-| `limits.search_per_day` | 400 |
+| `match.time_window_min` | 30 min (`database/21-search-trips.test.sql`) |
+| `match.corridor_radius_m` | 3000 m (`database/21-search-trips.test.sql`) |
+| `match.max_results` | 20 (`database/21-search-trips.test.sql`) |
+| `request.expiry_before_departure` | 15 min (`database/21-search-trips.test.sql`) |
+| `trip.local_time_window` | 05:00 to 22:59 (`database/21-search-trips.test.sql`) |
+| `trip.pin_distance_km` | 1 to 100 (`database/21-search-trips.test.sql`) |
+| `visibility.stops_before_acceptance` | `area` (`database/21-search-trips.test.sql`, `database/23-stop-view.test.sql`) |
+| `visibility.departure_pin_before_acceptance` | `exact` (`database/21-search-trips.test.sql`) |
+| `limits.search_per_10min` | 60 (`database/21-search-trips.test.sql`) |
+| `limits.search_per_day` | 400 (`database/21-search-trips.test.sql`) |
 
-`match.max_detour_s` (1200), `match.detour_bucket_s` (120) and `match.refine_top_n` (10) exist but `search_trips` does not use the last two or apply the detour maximum. `limits.search_flag_per_day` (listed on this card) does not exist in the migrations.
+`match.max_detour_s` (1200), `match.detour_bucket_s` (120) and `match.refine_top_n` (10) exist; `search_trips` does not use the last two or apply the detour maximum, which the refine step does (`rank.ts`, `trip-quote/refine.ts`; the number of rows is fixed at 10 in `search-trips/handler.ts`). `limits.search_flag_per_day` (listed on this card) does not exist in the migrations. (no test)
 
 <!-- /hand:rules -->
 
@@ -96,12 +96,12 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `invalid_input` | direction, point, time outside the window, limit outside 1 to 20 |
-| `pin_out_of_area` | point not allowed |
-| `horizon_exceeded` | a past time, or beyond the horizon |
-| `not_found` | unknown campus |
-| `rate_limited` | over the 10-minute or daily search limit |
-| `account_inactive` | caller not active |
+| `invalid_input` | direction, point, time outside the window, limit outside 1 to 20 (`database/21-search-trips.test.sql`) |
+| `pin_out_of_area` | point not allowed (`database/21-search-trips.test.sql`) |
+| `horizon_exceeded` | a past time, or beyond the horizon (`database/21-search-trips.test.sql`) |
+| `not_found` | unknown campus (`database/21-search-trips.test.sql`) |
+| `rate_limited` | over the 10-minute or daily search limit (`database/21-search-trips.test.sql`) |
+| `account_inactive` | caller not active (`rpc/search_trips.test.sql`) |
 
 Sources: `supabase/migrations/20261128180000_b30_search_trips.sql` and later replacements; test `supabase/tests/database/21-search-trips.test.sql`.
 

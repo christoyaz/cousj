@@ -28,17 +28,19 @@
 
 <!-- hand:flows -->
 
+Tests cited below: `database/`, `hooks/` and `rpc/` are under `supabase/tests/`, `functions/` under `supabase/`; other `*/__tests__/` paths are under `apps/mobile/src/features/`.
+
 Main flow (chats tab and M42; `apps/mobile/src/features/chat/`):
 
-1. The list shows the conversations, open ones first, with the last message and unread count.
-2. The thread loads in pages; the member sends text or a quick reply (`send_message`). The message carries a client id so a retry does not duplicate it.
-3. A sent message raises `message.new` for the other side. Opening the thread marks it read (`mark_conversation_read`).
+1. The list shows the conversations, open ones first, with the last message and unread count. (`database/37-chat-reads.test.sql`)
+2. The thread loads in pages; the member sends text or a quick reply (`send_message`). The message carries a client id so a retry does not duplicate it. (`database/37-chat-reads.test.sql`, `database/36-send-message.test.sql`)
+3. A sent message raises `message.new` for the other side. Opening the thread marks it read (`mark_conversation_read`). (`database/36-send-message.test.sql`, `database/37-chat-reads.test.sql`)
 
 Alternative flows:
 
-- Read-only: after the read-only time, or when the pair is blocked or moderated; a banner says so.
-- Booking cancelled: read-only two hours later at most.
-- Report the other member from the thread's menu, optionally blocking them (FS-15).
+- Read-only: after the read-only time, or when the pair is blocked or moderated; a banner says so. (`database/36-send-message.test.sql`, `database/40-block.test.sql`, `chat/__tests__/ConversationScreen.test.tsx`)
+- Booking cancelled: read-only two hours later at most. (`database/34-conversations.test.sql`)
+- Report the other member from the thread's menu, optionally blocking them (FS-15). (`chat/__tests__/ConversationRoute.test.tsx`)
 
 <!-- /hand:flows -->
 
@@ -48,17 +50,17 @@ Alternative flows:
 
 | Rule | Value and `app_settings` key |
 | --- | --- |
-| Text length | `chat.max_chars` = 1000 (capped at 1000) |
-| Messages per conversation per minute | `chat.max_per_minute` = 30 |
-| Messages per member per Beirut day | 300 (fixed in code) |
-| Read-only | trip window end + `chat.read_only_after_trip` = 168 h |
-| After a cancelled booking | at most cancel time + `chat.read_only_after_cancel` = 2 h |
-| Hidden | trip window end + `chat.purge_after_trip` = 30 days |
-| Refused words | `moderation.denylist`, empty by default |
+| Text length | `chat.max_chars` = 1000 (capped at 1000) (`database/36-send-message.test.sql`) |
+| Messages per conversation per minute | `chat.max_per_minute` = 30 (`database/36-send-message.test.sql`) |
+| Messages per member per Beirut day | 300 (fixed in code) (`database/36-send-message.test.sql`) |
+| Read-only | trip window end + `chat.read_only_after_trip` = 168 h (`database/34-conversations.test.sql`) |
+| After a cancelled booking | at most cancel time + `chat.read_only_after_cancel` = 2 h (`database/34-conversations.test.sql`) |
+| Hidden | trip window end + `chat.purge_after_trip` = 30 days (`database/34-conversations.test.sql`, `database/37-chat-reads.test.sql`) |
+| Refused words | `moderation.denylist`, empty by default (`database/38-community-rules.test.sql`) |
 
-Quick replies for the driver: at pickup, 5 or 10 minutes late, on my way, cannot find you. The passenger also has "boarded".
+Quick replies for the driver: at pickup, 5 or 10 minutes late, on my way, cannot find you. The passenger also has "boarded". (`database/36-send-message.test.sql`, `chat/__tests__/quick-replies.test.ts`)
 
-After `purge_after` a conversation is no longer listed or readable, but no job deletes its rows.
+After `purge_after` a conversation is no longer listed or readable (`database/37-chat-reads.test.sql`), and the nightly retention job deletes it with its messages, unless an open report or contest holds it (`database/81-retention-chat.test.sql`).
 
 <!-- /hand:rules -->
 
@@ -89,11 +91,11 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `not_found` | not a member of the conversation, or past its purge date |
-| `invalid_state` (`read_only`) | sending to a closed conversation |
-| `invalid_input` (`one_of`, `required`, `max_length`, `role`, `community_rules`, `range`) | bad message or page |
-| `rate_limited` | per-minute or daily limit |
-| `account_inactive` | caller may not read or send |
+| `not_found` | not a member of the conversation, or past its purge date (`database/36-send-message.test.sql`, `database/37-chat-reads.test.sql`) |
+| `invalid_state` (`read_only`) | sending to a closed conversation (`database/36-send-message.test.sql`) |
+| `invalid_input` (`one_of`, `required`, `max_length`, `role`, `community_rules`, `range`) | bad message or page (`database/36-send-message.test.sql`, `database/37-chat-reads.test.sql`, `database/38-community-rules.test.sql`) |
+| `rate_limited` | per-minute or daily limit (`database/36-send-message.test.sql`) |
+| `account_inactive` | caller may not read or send (`database/36-send-message.test.sql`, `database/37-chat-reads.test.sql`) |
 
 Sources: `supabase/migrations/20261216016000_b35_conversations.sql` to `20261216020000_b35_community_rules.sql`, `20261219130001_b35_purged_thread_reads.sql`; tests `supabase/tests/database/34-conversations.test.sql`, `36-send-message.test.sql`, `37-chat-reads.test.sql`.
 

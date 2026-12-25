@@ -238,6 +238,92 @@ services:
     expect(checkStack(upstream, good, lock, dockerfiles)).toEqual([]);
   });
 
+  it('keeps the log level of Auth at error (01 §12, 08 §19)', () => {
+    const auth = (environment: string): Map<string, Service> =>
+      services(`
+services:
+  auth:
+    image: ${pin('supabase/postgres:17')}
+    profiles: [core]
+    ${environment}
+`);
+    const run = (ours: Map<string, Service>): string[] =>
+      checkStack(upstream, new Map([...good, ...ours]), lock, dockerfiles);
+    const refused = 'auth: GOTRUE_LOG_LEVEL is not error (01 §12, 08 §19)';
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: error }'))).toEqual([]);
+    expect(run(auth("environment: ['GOTRUE_LOG_LEVEL=error']"))).toEqual([]);
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: warn }'))).toEqual([refused]);
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: info }'))).toEqual([refused]);
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: debug }'))).toEqual([refused]);
+    expect(run(auth('environment: { OTHER: x }'))).toEqual([refused]);
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: ${LEVEL:-error} }'))).toEqual([refused]);
+  });
+
+  it('does not take a level Compose would drop or replace for the one it sees (Auth log level, round 2)', () => {
+    const auth = (body: string): Map<string, Service> =>
+      services(`
+services:
+  auth:
+    image: ${pin('supabase/postgres:17')}
+    profiles: [core]
+    ${body}
+`);
+    const run = (ours: Map<string, Service>): string[] =>
+      checkStack(upstream, new Map([...good, ...ours]), lock, dockerfiles);
+    const refused = 'auth: GOTRUE_LOG_LEVEL is not error (01 §12, 08 §19)';
+    // A tag on the value or on the map: Compose removes or replaces it.
+    expect(run(auth('environment: { GOTRUE_LOG_LEVEL: !reset error }'))).toEqual([refused]);
+    expect(run(auth('environment: !reset { GOTRUE_LOG_LEVEL: error }'))).toEqual([refused]);
+    expect(run(auth('environment: !override { GOTRUE_LOG_LEVEL: error }'))).toEqual([refused]);
+    // A tag on one item of the list form: Compose drops that variable, so the level is not pinned.
+    expect(run(auth('environment: [!reset GOTRUE_LOG_LEVEL=error]'))).toEqual([refused]);
+    expect(run(auth('environment: [!override GOTRUE_LOG_LEVEL=error]'))).toEqual([refused]);
+    // The same name twice in a list: the last one wins, and a last one with no plain value is not warn.
+    expect(
+      run(auth("environment: ['GOTRUE_LOG_LEVEL=error', 'GOTRUE_LOG_LEVEL=${LEVEL:-info}']")),
+    ).toEqual([refused]);
+    expect(run(auth("environment: ['GOTRUE_LOG_LEVEL=error', 'GOTRUE_LOG_LEVEL']"))).toEqual([
+      refused,
+    ]);
+    expect(run(auth("environment: ['GOTRUE_LOG_LEVEL=info', 'GOTRUE_LOG_LEVEL=error']"))).toEqual(
+      [],
+    );
+    // A command or an entrypoint could set the level itself before Auth starts.
+    expect(
+      run(auth('environment: { GOTRUE_LOG_LEVEL: error }\n    entrypoint: [sh, -c, "exec auth"]')),
+    ).toEqual(['auth: an entrypoint on Auth could set its log level (01 §12, 08 §19)']);
+    // The image has no entrypoint of its own, so a command is run as it is: `sh -c` could set the level too.
+    expect(
+      run(
+        auth(
+          'environment: { GOTRUE_LOG_LEVEL: error }\n    command: [sh, -c, "GOTRUE_LOG_LEVEL=info exec auth"]',
+        ),
+      ),
+    ).toEqual(['auth: a command on Auth could set its log level (01 §12, 08 §19)']);
+  });
+
+  it('refuses a command the vendored Auth service carries, which Compose keeps when the override has none', () => {
+    const withCommand = (command: string): Map<string, Service> =>
+      services(`
+services:
+  auth:
+    image: ${pin('supabase/postgres:17')}
+    profiles: [core]
+    ${command}
+`);
+    const ours = withCommand('environment: { GOTRUE_LOG_LEVEL: error }');
+    const run = (up: Map<string, Service>): string[] =>
+      checkStack(up, new Map([...good, ...ours]), lock, dockerfiles);
+    const refused = ['auth: a command on Auth could set its log level (01 §12, 08 §19)'];
+    expect(run(withCommand('command: [sh, -c, "GOTRUE_LOG_LEVEL=info exec auth"]'))).toEqual(
+      refused,
+    );
+    // A shell string that cannot be read as words is refused too.
+    expect(run(withCommand('command: sh -c "GOTRUE_LOG_LEVEL=info exec auth"'))).toEqual(refused);
+    // No command upstream: nothing to refuse.
+    expect(run(withCommand('environment: { OTHER: x }'))).toEqual([]);
+  });
+
   it('refuses a db that does not switch parameter logging off (01 §14.1, AR-7)', () => {
     const withCommand = (command: string): Map<string, Service> =>
       services(`
@@ -668,6 +754,16 @@ services:
 });
 
 describe('the repository stack (B16a)', () => {
+  it("keeps PostgREST's idle database connections for 30 minutes, the most its own lifetime allows (B101)", () => {
+    const text = read(OVERRIDE);
+    const rest = /^ {2}rest:\n([\s\S]*?)^ {2}\S/m.exec(text)?.[1] ?? '';
+    // Under the `environment:` key of `rest` itself (a renamed key or another service would leave it inactive).
+    const env = /^ {4}environment:\n((?: {6}.*\n)+)/m.exec(rest)?.[1] ?? '';
+    expect(env).toMatch(/^ {6}PGRST_DB_POOL_MAX_IDLETIME: '1800'$/m);
+    // Nothing else of PostgREST's is set here.
+    expect(env.match(/^ {6}PGRST_\w+:/gm)).toEqual(['      PGRST_DB_POOL_MAX_IDLETIME:']);
+  });
+
   it('gives every waited service a health window that survives a 13-container start (deploy 50810846294)', () => {
     const merged = (name: string): Service['healthcheck'] => {
       const up = services(read(UPSTREAM)).get(name)?.healthcheck;
@@ -702,6 +798,11 @@ describe('the repository stack (B16a)', () => {
     expect([...override.keys()].filter((name) => override.get(name)?.build !== undefined)).toEqual([
       'caddy',
     ]);
+  });
+
+  it('sets Auth to log at error on the staging stack (01 §12)', () => {
+    const auth = services(read(OVERRIDE)).get('auth');
+    expect(auth?.envValues?.['GOTRUE_LOG_LEVEL']).toBe('error');
   });
 
   it('gives idp-dev to Keycloak alone and keeps Studio and Supavisor out of core', () => {

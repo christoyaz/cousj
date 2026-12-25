@@ -146,7 +146,7 @@ describe('ConsentsScreen (M59)', () => {
     expect(screen.getByRole('header', { name: 'Withdraw location for pins?' })).toBeOnTheScreen();
     expect(
       screen.getByText(
-        "CoUSJ stops using your location to place pins. Apps can't turn off the phone's permission: to do that too, open Settings.",
+        'CoUSJ stops using your location, to place pins and on the home map, until you turn it on again with "Use my location" on the pin map. Apps can\'t turn off the phone\'s permission: to do that too, open Settings.',
       ),
     ).toBeOnTheScreen();
     expect(p.onWithdraw).not.toHaveBeenCalled();

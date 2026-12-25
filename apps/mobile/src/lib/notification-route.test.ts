@@ -234,8 +234,14 @@ describe('openRoute: what the app navigates to for a notification', () => {
     });
   });
 
-  it('leaves a route with no sheet, and the wrap-up sheet, as the route alone', () => {
+  it('puts the wrap-up sheet beside the trip too, so a no-show can be contested from its notice (M40)', () => {
+    expect(openRoute(route(notificationRoute('noshow.marked', IDS)))).toStrictEqual({
+      pathname: '/trip/[tripId]',
+      params: { tripId: TRIP, sheet: 'wrapUp' },
+    });
+  });
+
+  it('leaves a route with no sheet as the route alone', () => {
     expect(openRoute(route(notificationRoute('trip.cancelled', IDS)))).toStrictEqual(trip);
-    expect(openRoute(route(notificationRoute('arrival.recorded', IDS)))).toStrictEqual(trip);
   });
 });

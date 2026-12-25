@@ -1,0 +1,135 @@
+# onb-01 (05 §19.2, M08): a member who never offered a ride publishes, meets "Before you drive", confirms, and the
+# publish goes on. Run it signed in as MAESTRO_PERSONA_USERNAME=rana.nassar (onboarded, no driver attestation and no
+# live-location consent on the seed), after `pnpm demo:reset`; a second run needs a reset, since the attestation
+# stays. CAMPUS_CODE is CST unless given. Android only (set-time.yaml cannot set the iOS wheels).
+# As built, not as the design's table reads: M08 opens when Publish is refused (not at "Offer a ride"), and after
+# Confirm the review page waits for a second Publish tap. That second tap then meets the live-location consent
+# (M38), which this persona has not given, so this flow also walks the consent inside publish.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - onboarding
+  - core
+---
+- runFlow: ../common/start-dev-client.yaml
+# Signs in as this persona itself: the Android lane runs each flow with no persona given.
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: rana.nassar
+- tapOn:
+    id: 'home.offerRide'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-route'
+    timeout: 30000
+- tapOn: '(To|From) · campus|(To|From) .*\. Change the campus'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-campus'
+    timeout: 30000
+# A small screen or large text puts the row below the fold, where Maestro does not see it.
+- scrollUntilVisible:
+    element:
+      id: "publish-campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
+- tapOn:
+    id: "publish-campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
+- extendedWaitUntil:
+    visible:
+      id: 'publish-leave-at'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: 'Swap the direction: to .*'
+    commands:
+      - tapOn:
+          id: 'publish-route-swap'
+- tapOn: 'From · your start|To · where you.re heading|Where do you start\? Choose the point|Where are you heading\? Choose the point|From .*\. Change the point|To .*\. Change the point'
+- extendedWaitUntil:
+    visible:
+      id: 'pin.action'
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'map-location-explainer'
+    commands:
+      - tapOn: 'Not now'
+- tapOn:
+    point: '50%,30%'
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'publish-route'
+          timeout: 5000
+- tapOn: 'Tomorrow'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'publish-leave-at'
+      HOUR: '12'
+      MINUTE: '00'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'publish-arrive-by'
+      HOUR: '13'
+      MINUTE: '30'
+- tapOn:
+    id: 'publish-route-action'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-seats-action'
+    timeout: 30000
+- tapOn:
+    id: 'publish-seats-action'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-review-action'
+    timeout: 30000
+- tapOn:
+    id: 'publish-review-action'
+# M08: Confirm is inactive until both boxes are ticked.
+- extendedWaitUntil:
+    visible:
+      id: 'driver-attestation'
+    timeout: 60000
+- assertVisible: 'Before you drive'
+- assertVisible:
+    id: 'driver-confirm'
+    enabled: false
+- tapOn:
+    id: 'driver-licence'
+- tapOn:
+    id: 'driver-insured'
+- takeScreenshot: onb-01-attestation
+- tapOn:
+    id: 'driver-confirm'
+# Back on the review page: Publish again, then the live-location consent.
+- extendedWaitUntil:
+    visible:
+      id: 'publish-review-action'
+    timeout: 30000
+- tapOn:
+    id: 'publish-review-action'
+- extendedWaitUntil:
+    visible:
+      id: 'live-consent'
+    timeout: 30000
+- assertVisible: 'Live location while you drive'
+- takeScreenshot: onb-01-live-consent
+- extendedWaitUntil:
+    visible:
+      id: 'live-consent-confirm'
+      enabled: true
+    timeout: 30000
+- tapOn:
+    id: 'live-consent-confirm'
+- extendedWaitUntil:
+    visible: 'Your trip is published'
+    timeout: 60000
+- takeScreenshot: onb-01-published

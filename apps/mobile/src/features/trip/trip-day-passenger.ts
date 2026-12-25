@@ -120,10 +120,15 @@ export function passengerDay(trip: PassengerDayTrip, now: Date): PassengerDay {
 
   // `live` is the driver's own Start trip tap (`driverStartedAt`), never the trip's state: the clock moves a trip to
   // in_progress at the departure with no tap, and until the tap there is no live session to show (05 §4.3 Ride status).
+  // Only a seat that is still riding watches the car (04 §5.1): a seat marked absent, reported or under review has
+  // no live line.
+  const riding = seat.status === 'confirmed' || seat.status === 'boarded';
   const status: PassengerStatus = ended
     ? 'over'
     : trip.driverStartedAt !== null && trip.status === 'in_progress'
-      ? 'live'
+      ? riding
+        ? 'live'
+        : 'none'
       : now.getTime() >= departure.getTime() - OPENS_BEFORE_MIN * MINUTE
         ? 'pending'
         : 'none';
