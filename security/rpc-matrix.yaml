@@ -2610,6 +2610,7 @@ private:
     - private.passenger_cancel_terms(bookings, trips, timestamp with time zone)
     - private.driver_cancel_is_late(timestamp with time zone, integer, timestamp with time zone)
     - private.holiday_exempt(cancel_reason, timestamp with time zone, uuid) # B36 follow-up, 03 §4.2
+    - private.late_reference(uuid, integer, uuid, cancel_reason) # B36: the departure a driver's late cancel is counted from
     - private.not_found(text)
     - private.late_not_acknowledged()
     # B36 part 3a (03 §3.8, §4.2 update_trip): the edit itself, shared with B29's series edits (L15).

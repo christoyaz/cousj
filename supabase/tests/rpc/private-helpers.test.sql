@@ -455,6 +455,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.holiday_exempt(cancel_reason, timestamp with time zone, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.late_reference(uuid, integer, uuid, cancel_reason)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.late_reference(uuid, integer, uuid, cancel_reason)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.late_reference(uuid, integer, uuid, cancel_reason)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.not_found(text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.not_found(text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.not_found(text)', false);
