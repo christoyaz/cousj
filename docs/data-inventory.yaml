@@ -1459,7 +1459,7 @@ entries:
     tag: Core
   - table: private.rate_limit_counters
     column: subject
-    purpose: whom or what the counter limits - a member id, a conversation and member id (chat), a trip id (trip edits) or a hashed IP for a pre-auth path
+    purpose: whom or what the counter limits - a member id, a conversation and member id (chat), a trip id (trip edits, which account deletion leaves to the 48 h purge) or a hashed IP for a pre-auth path
     sensitivity: X
     source: system
     visible_to: [system]
