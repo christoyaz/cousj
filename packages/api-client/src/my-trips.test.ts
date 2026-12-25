@@ -11,6 +11,7 @@ import {
   getTripSeries,
   getCancelTerms,
   getLastTripChange,
+  getWeeklySeat,
   listMyTrips,
   removePassenger,
   updateTrip,
@@ -149,6 +150,34 @@ describe('getCancelTerms', () => {
   });
 });
 
+describe('getWeeklySeat', () => {
+  const answer = {
+    free: true,
+    reason: 'window',
+    counts_as_late: false,
+    fee_minor: null,
+    reason_required: false,
+    passengers_affected: null,
+    weekly: { series_booking_id: OTHER, weekday: 3 },
+  };
+
+  it('asks the weekly terms of the booking and reads the standing seat', async () => {
+    const { client, sent } = rpcClient(ok(answer));
+    const result = await getWeeklySeat(client, BOOKING, signal());
+    expect(sent[0]).toMatchObject({
+      name: 'get_cancel_terms',
+      args: { p_booking_id: BOOKING, p_scope: 'weekly' },
+    });
+    expect(result.data).toEqual({ seat: { seriesBookingId: OTHER, weekday: 3 } });
+  });
+
+  it('refuses an answer with no standing seat in it', async () => {
+    const { client } = rpcClient(ok({ ...answer, weekly: null }));
+    const result = await getWeeklySeat(client, BOOKING, signal());
+    expect(result.error?.code).toBe('unknown');
+  });
+});
+
 describe('cancelBooking', () => {
   const done = {
     booking_id: BOOKING,
@@ -170,6 +199,17 @@ describe('cancelBooking', () => {
       p_ack_late: true,
       p_client_request_id: IDEMPOTENCY,
     });
+    expect(result.data).toEqual({ bookingId: BOOKING, late: false });
+  });
+
+  it('sends the weekly scope when the weekly seat stops too', async () => {
+    const { client, sent } = rpcClient(ok({ ...done, weekly: true }));
+    const result = await cancelBooking(
+      client,
+      { bookingId: BOOKING, ackLate: false, clientRequestId: IDEMPOTENCY, weekly: true },
+      signal(),
+    );
+    expect(sent[0]?.args).toMatchObject({ p_scope: 'weekly' });
     expect(result.data).toEqual({ bookingId: BOOKING, late: false });
   });
 

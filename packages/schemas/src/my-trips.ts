@@ -455,3 +455,22 @@ export function parseSeriesEnded(answer: unknown): (TripCancelled & { seriesId: 
     refundedBookings: d.refunded_bookings,
   };
 }
+
+/** The standing weekly seat a booking belongs to (B37), as the weekly cancel terms name it. */
+export interface WeeklySeat {
+  seriesBookingId: string;
+  /** ISO weekday, 1 = Monday. */
+  weekday: number;
+}
+
+const weeklyTerms = z.object({
+  weekly: z.object({ series_booking_id: z.uuid(), weekday: z.number().int().min(1).max(7) }),
+});
+
+/** get_cancel_terms with the scope `weekly`: only its `weekly` part; the terms themselves are the booking's. */
+export function parseWeeklySeat(answer: unknown): { seat: WeeklySeat } | null {
+  const parsed = weeklyTerms.safeParse(answer);
+  if (!parsed.success) return null;
+  const { weekly } = parsed.data;
+  return { seat: { seriesBookingId: weekly.series_booking_id, weekday: weekly.weekday } };
+}

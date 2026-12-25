@@ -571,6 +571,23 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
     expect(screen.queryByTestId(`sent-${PIN_ID}`)).toBeNull();
   });
 
+  it('takes the removal notice down when Withdraw is pressed, so a refusal shows alone', async () => {
+    mockRespond = boxes({ sent: [sent], pins: [PIN] });
+    await Promise.resolve(renderRequests());
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove my request' }));
+    const answer = boxes({ sent: [sent] });
+    mockRespond = (call) => (call.name === 'withdraw_ride_request' ? failed() : answer(call));
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove request' }));
+    await screen.findByTestId('requests.remove.notice');
+    await fireEvent.press(screen.getByRole('button', { name: 'Withdraw' }));
+    expect(await screen.findByTestId('requests.refusal')).toBeOnTheScreen();
+    // Long enough for the fade out, well short of the 4 s the notice stays by itself.
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(500);
+    });
+    expect(screen.queryByTestId('requests.remove.notice')).toBeNull();
+  });
+
   it('drops my ride request at its expiry time without a reload', async () => {
     jest.useFakeTimers({ now: new Date('2026-12-18T05:39:00Z') });
     try {
