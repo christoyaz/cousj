@@ -10,7 +10,10 @@
 // is the token the request number lands on, so the 60 searches in 10 minutes each member may make (08 §14.2) are
 // spread. An answer that is the server's rate limit is counted as `rate_limited` and is neither a failure nor a
 // timing (search_ms and rpc_ms leave them out): the run says how many there were, so a run that mostly hit the limit
-// shows it. The staging read profile (Christo's small run) is a later part, with its evidence.
+// shows it. The member and the call both come from the request number, so with exactly 20 members half of them make
+// every search and half none (20 divides the call cycle): use a count that does not divide 20 (35 is the most the
+// token tool signs in). Every size still passes the 60 searches in 10 minutes of a peak run, so `rate_limited` is
+// expected there. The staging read profile (Christo's small run) is a later part, with its evidence.
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { SharedArray } from 'k6/data';
