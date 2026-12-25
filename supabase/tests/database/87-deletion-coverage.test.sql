@@ -5,7 +5,8 @@
 --     cascade or set null (a restrict would stop the deletion), and the list is the one 83 and 84 prove on rows;
 --  2. every uuid column named like a member reference that has NO foreign key to a member: each is purged by svc.delete_account, or
 --     kept by design (audit rows, consent proof, arrival and change trails, moderation actions: ids only, 02 §6), see 83's id scan.
--- The three price tables' decided_by (B69) are set null; 83-price-tables proves it on rows.
+-- The price tables' decided_by and pricing_settings.created_by (B69) are set null; 83-price-tables and
+-- 84-pricing-settings prove that their guards let it happen.
 -- A new table with a member column: add its line below, say how the deletion handles it (a cascade or set null already does; a column
 -- with no key needs a line in svc.delete_account), and add a case to 83 that holds a row of it. Fictitious data only.
 begin;
@@ -39,6 +40,7 @@ select is((select coalesce(array_agg(x order by x), '{}') from (
   'messages.sender_id cascade',
   'notifications.user_id cascade',
   'passenger_requests.passenger_id cascade',
+  'pricing_settings.created_by set null',
   'private.home_points.user_id cascade',
   'private.identity_links.user_id cascade',
   'private.session_sso.user_id cascade',
