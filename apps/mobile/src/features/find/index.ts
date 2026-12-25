@@ -15,7 +15,7 @@ export {
   type SearchResultsScreenProps,
   type SearchResultsState,
 } from './screens/SearchResultsScreen';
-export { FIND_HORIZON_DAYS, WhereToScreen, type WhereToScreenProps } from './screens/WhereToScreen';
+export { WhereToScreen, type WhereToScreenProps } from './screens/WhereToScreen';
 export { FindRoute } from './screens/FindRoute';
 export { ResultsRoute } from './screens/ResultsRoute';
 export {
@@ -31,3 +31,4 @@ export {
   type FindSearch,
   type Prospect,
 } from './session';
+export { FIND_HORIZON_DAYS } from './search-window';

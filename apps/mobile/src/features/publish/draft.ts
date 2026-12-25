@@ -7,6 +7,9 @@
 import { formatTime } from '../../lib/time';
 import type { TripDirection } from '../../ui';
 
+/** `trip.local_time_window`'s default (03 §1.6): the phone cannot read the setting, and the server checks again. */
+export const LOCAL_TIME_WINDOW = { start: '05:00', end: '22:59' };
+
 /** The settings the rules read (03 §1.6), as `app_settings` holds them. */
 export interface PublishRules {
   /** `trip.publish_min_lead`, in minutes. */
@@ -63,7 +66,7 @@ function minuteOf(time: string): number {
   return (hour ?? Number.NaN) * 60 + (minute ?? Number.NaN);
 }
 
-function outsideWindow(at: Date, window: PublishRules['localTimeWindow']): boolean {
+export function outsideWindow(at: Date, window: PublishRules['localTimeWindow']): boolean {
   const minute = beirutMinute(at);
   // Written so that a window that cannot be read refuses every time.
   return !(minute >= minuteOf(window.start) && minute <= minuteOf(window.end));
