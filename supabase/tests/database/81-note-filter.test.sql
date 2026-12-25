@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(30);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -102,6 +102,76 @@ values ('filter_hit@60', pg_temp.uid('U-UNR')::text, date_trunc('minute', now())
 select is(pg_temp.ask('see you there') ->> 'message', 'rate_limited', 'ten hits: no more notes');
 select is(pg_temp.invite('zzslur') ->> 'message', 'invalid_input', 'another member''s cap stops nobody else');
 select ok(pg_temp.ask(null) ? 'request_id', 'a request with no note goes');
+
+-- 5. Where the filter runs. After the ownership, block, pin and visibility checks: a listed and a clean note fail
+-- them alike, and nothing is counted.
+create function pg_temp.ask_on(p_code text, p_trip uuid, p_note text) returns jsonb
+language sql as $$
+  select pg_temp.run(p_code, format(
+    'select public.create_ride_request(%L, 33.9708, 35.6176, ''Jounieh highway exit'', p_note => %L)', p_trip, p_note))
+$$;
+
+create function pg_temp.invite_as(p_code text, p_pin uuid, p_note text, p_key uuid default null) returns jsonb
+language sql as $$
+  select pg_temp.run(p_code, format(
+    'select public.create_invite(''a2800000-0000-4000-8000-000000000001'', %L, %L, null, false, %L)',
+    p_pin, p_note, p_key))
+$$;
+
+create temporary table before_checks as
+select pg_temp.hits('U-DRV') as drv, pg_temp.hits('U-BLK') as blk, pg_temp.hits('U-PIN') as pin,
+  pg_temp.hits('U-ACC') as acc;
+-- A second driver, so that T1 is someone else's trip to them.
+insert into public.attestations (user_id, kind, text_version, valid_until)
+values (pg_temp.uid('U-ACC'), 'driver_licence_insurance', 'driver_licence_insurance@v1', now() + interval '12 months');
+
+create temporary table checks as
+select c.name, pg_temp.ask_on(c.code, c.trip::uuid, 'zzslur') as listed,
+  pg_temp.ask_on(c.code, c.trip::uuid, 'see you there') as clean
+from (values ('own', 'U-DRV', 'a2800000-0000-4000-8000-000000000002'),
+             ('unseen', 'U-PIN', 'a2800000-0000-4000-8000-0000000000ff'),
+             ('blocked', 'U-BLK', 'a2800000-0000-4000-8000-000000000002')) as c (name, code, trip);
+insert into checks
+select c.name, pg_temp.invite_as(c.code, c.pin::uuid, 'zzslur'), pg_temp.invite_as(c.code, c.pin::uuid, 'see you there')
+from (values ('not_my_trip', 'U-ACC', 'a3200000-0000-4000-8000-000000000001'),
+             ('no_pin', 'U-DRV', 'a3200000-0000-4000-8000-0000000000ff'),
+             ('blocked_pin', 'U-DRV', 'a3200000-0000-4000-8000-000000000003')) as c (name, code, pin);
+
+select is((select listed from checks where name = 'own'), (select clean from checks where name = 'own'),
+  'a listed note on the caller''s own trip fails as a clean one');
+select is((select (listed ->> 'details')::jsonb ->> 'rule' from checks where name = 'own'), 'own_trip', 'as their own trip');
+select is((select listed from checks where name = 'unseen'), (select clean from checks where name = 'unseen'),
+  'and so on a trip the caller cannot see');
+select is((select listed from checks where name = 'blocked'), (select clean from checks where name = 'blocked'),
+  'and so on a blocked driver''s trip');
+select is((select array_agg(listed ->> 'message' order by name) from checks where name in ('unseen', 'blocked')),
+  array['not_found', 'not_found'], 'both not_found');
+select is((select listed from checks where name = 'not_my_trip'), (select clean from checks where name = 'not_my_trip'),
+  'a listed invite note on someone else''s trip fails as a clean one');
+select is((select listed from checks where name = 'no_pin'), (select clean from checks where name = 'no_pin'),
+  'and so for a pin that is not there');
+select is((select listed from checks where name = 'blocked_pin'), (select clean from checks where name = 'blocked_pin'),
+  'and so for a blocked member''s pin');
+select is((select array_agg(listed ->> 'message' order by name) from checks
+    where name in ('not_my_trip', 'no_pin', 'blocked_pin')),
+  array['not_found', 'not_found', 'not_found'], 'all not_found');
+select is(row(pg_temp.hits('U-DRV'), pg_temp.hits('U-BLK'), pg_temp.hits('U-PIN'), pg_temp.hits('U-ACC'))::text,
+  (select row(b.drv, b.blk, b.pin, b.acc)::text from before_checks as b), 'none of them counts a hit');
+
+-- An invite resent with the same request id is refused again and counts once.
+create temporary table resent as
+select n, pg_temp.invite_as('U-DRV', 'a3200000-0000-4000-8000-000000000001', 'zzslur again',
+  'b3900000-0000-4000-8000-0000000000b1') ->> 'status' as status
+from generate_series(1, 2) as n;
+select is((select array_agg(status order by n) from resent), array['400', '400'], 'a resent invite answers 400 both times');
+select is(pg_temp.hits('U-DRV'), (select drv + 1 from before_checks), 'and counts once');
+
+-- Before the caps: at the pending cap a listed note still answers community_rules.
+update public.app_settings set value = '1' where key = 'request.max_pending_per_passenger';
+select pg_temp.ask_on('U-PIN', 'a2800000-0000-4000-8000-000000000002', 'see you there');
+select is(array[pg_temp.ask_on('U-PIN', 'a2800000-0000-4000-8000-000000000001', 'see you there') ->> 'message',
+    (pg_temp.ask_on('U-PIN', 'a2800000-0000-4000-8000-000000000001', 'zzslur') ->> 'details')::jsonb ->> 'rule'],
+  array['rate_limited', 'community_rules'], 'at the pending cap, a listed note is still refused as one');
 
 select ok(not has_function_privilege('authenticated', 'private.note_refusal(uuid, text, uuid)', 'execute'),
   'a member cannot call the note filter');
