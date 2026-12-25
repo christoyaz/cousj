@@ -579,6 +579,44 @@ describe('live.js', () => {
     expect(recorded('pos_received')).toHaveLength(150);
   });
 
+  it('counts a rider complete from 90 % of the positions of the run: 144 of 160 at smoke, not 143', async () => {
+    for (const [got, expected] of [
+      [143, false],
+      [144, true],
+    ] as const) {
+      k6.state.metrics.clear();
+      k6.state.sockets.length = 0;
+      vi.clearAllTimers();
+      const rider = await start(2);
+      fire(rider, 'open');
+      for (let seq = 1; seq <= got; seq += 1) fire(rider, 'message', pos(seq));
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(recorded('rider_complete')).toEqual([expected]);
+    }
+  });
+
+  it('a driver counts no position as received, and a rider that ended cleanly counts no failed close', async () => {
+    const driver = await start(1);
+    fire(driver, 'open');
+    fire(driver, 'message', pos(1));
+    expect(recorded('pos_received')).toEqual([]);
+    const rider = await start(2);
+    fire(rider, 'open');
+    await vi.advanceTimersByTimeAsync(25_000);
+    fire(rider, 'close');
+    expect(recorded('join_failed')).toEqual([]);
+  });
+
+  it('a driver whose socket the server closed sends no more positions and no heartbeat', async () => {
+    const driver = await start(1);
+    fire(driver, 'open');
+    await vi.advanceTimersByTimeAsync(5_000);
+    fire(driver, 'close');
+    const before = driver.sent.length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(driver.sent).toHaveLength(before);
+  });
+
   it('counts a socket the server closes early as a failed join, and a refused join', async () => {
     const rider = await start(2);
     fire(rider, 'open');
@@ -690,6 +728,7 @@ describe('live.js', () => {
       return recorded('pos_sent').length;
     };
     expect(await seen('smoke')).toBe(10);
+    vi.clearAllTimers();
     k6.state.metrics.clear();
     k6.state.sockets.length = 0;
     expect(await seen('peak')).toBe(40);
