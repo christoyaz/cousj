@@ -15,6 +15,6 @@
 
 ## decisions-log
 
-| Date            | Id     | Decision                                                                                                                                               | Recorded in full              |
-| --------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
-| Thu 24 Dec 2026 | B17-L2 | Proposed by Claude, waits for the student since it changes a check: `deploy` may have exactly the `deploy.sh` rule, or that rule and `log-scan.sh ""`. | `infra/scripts/host-audit.sh` |
+| Date            | Id     | Decision                                                                                                                                                             | Recorded in full              |
+| --------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Thu 24 Dec 2026 | B17-L2 | Proposed by Claude; the student said yes on Fri 25 Dec, since it changes a check: `deploy` may have exactly the `deploy.sh` rule, or that rule and `log-scan.sh ""`. | `infra/scripts/host-audit.sh` |
