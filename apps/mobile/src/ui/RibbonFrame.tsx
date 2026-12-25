@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppEnv } from '../lib/env';
 import { useAppTheme } from '../theme/theme';
+import { E2eUrlLog } from './E2eUrlLog';
 import { EnvRibbon } from './EnvRibbon';
 
 /** What the ribbon's head takes off the top of every screen, the status bar included; 0 without it. */
@@ -29,6 +30,7 @@ export function RibbonFrame({ appEnv, children }: { appEnv: AppEnv; children: Re
         style={{ paddingTop: insets.top }}
       >
         <EnvRibbon appEnv={appEnv} />
+        <E2eUrlLog />
       </View>
       <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>
         <TopOffset.Provider value={head}>
