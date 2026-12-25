@@ -3,9 +3,13 @@
 import { readConfig } from '../_shared/config.ts';
 import { internalHandler } from '../_shared/internal-handler.ts';
 import { checkReceipts } from './receipts.ts';
+import { withRequestId } from '../_shared/request-id.ts';
 
 Deno.serve(
-  internalHandler('push-receipts', ({ svc, provider }) => checkReceipts(svc, provider), {
-    config: readConfig(),
-  }),
+  withRequestId(
+    'push-receipts',
+    internalHandler('push-receipts', ({ svc, provider }) => checkReceipts(svc, provider), {
+      config: readConfig(),
+    }),
+  ),
 );

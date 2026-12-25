@@ -968,6 +968,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 
 #### M31 · Cancel · Core (+X6)
 - **Amended (S0-111, Thu 15 Oct 2026)** on a weekly trip or seat the sheet asks the scope: driver "Only Mon 12 Oct" / "Every Monday from now on"; passenger "Only Mon 12 Oct" / "Stop my weekly seat"; see S0-111 in the header.
+- *As built Thu 24 Dec 2026 (B37; decisions log):* a passenger's sheet offers "Only Mon 12 Oct" / "Stop my weekly seat" when `get_cancel_terms(booking, null, 'weekly')` answers; stopping sends `cancel_booking` with the scope `weekly`, which also cancels this day, and a line under the choice says that weeks already booked stay.
 - **Route** `app/(app)/trip/[tripId]/cancel.tsx?target=booking|trip&scope=occurrence|weekly|series_future` · ns `trip.cancel` · `cancel`
 - **Reads** `get_cancel_terms(booking_id | trip_id, scope)` (03 §4.6) → server-computed `{ free, reason: 'window' | 'trip_edited' | 'late', counts_as_late, fee_pct, fee_minor (X6), reason_required, passengers_affected }`. The client only displays these terms.
 - **Writes** `cancel_booking(booking_id, scope, client_request_id)`; `cancel_trip(trip_id, scope, reason_code?, reason_text?, client_request_id)`.
@@ -1203,6 +1204,7 @@ All wallet screens show the TEST MODE banner (§4.7) and suffix amounts with "(t
 - **Amended (S0-126, Fri 16 Oct 2026)** rows only: "What CoUSJ keeps about you" (no secondary line; it opens the retention list, where chats read "Read-only 7 days after the trip, deleted after 30 days"), Consents, Download my data, Privacy notice, the data-protection contact, then Delete my account in red, apart.
 - **Route** `app/(account)/privacy/index.tsx` · ns `privacy` · `privacy`
 - **Shows** "What CoUSJ keeps about you" (plain list with retention, from `get_privacy_summary()`: profile while the account exists; trips and bookings; chats read-only 24 h (a week since S0-126, as built in B35) after the trip and deleted after 30 days unless under report; live positions never stored, only start/stop/arrival events; money records kept pseudonymised as the law requires (X6)); rows **Consents** (M59), **Download my data** (M60), **Delete my account** (M61), **Privacy notice** (M66), **Contact the data-protection contact** (mailto from config).
+- *As built Thu 24 Dec 2026 (B43):* `get_privacy_summary()` returns `{trips_months, chats_read_only_hours, chats_delete_days}`; the screen words the rows, shows no time until the answer is in, and has no money line until X6.
 
 #### M59 · Consents · Core
 - **Route** `app/(account)/privacy/consents.tsx` · **Reads** `list_my_consents()`, OS permission states · **Writes** `record_consent(purpose, version, granted)`.

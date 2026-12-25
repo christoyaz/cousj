@@ -5,6 +5,7 @@
 // from a fresh signed link, once that link is on this build's own API origin, for the share sheet.
 import {
   getDataExport,
+  getPrivacySummary,
   listMyConsents,
   requestDataExport,
   signDataExport,
@@ -14,6 +15,7 @@ import {
   type ConsentRecord,
   type DataExportRead,
   type ExportFile,
+  type PrivacySummary,
   type ReadError,
   type RpcResult,
 } from '@cousj/api-client';
@@ -254,4 +256,45 @@ export async function saveExport(exportId: string, signal: AbortSignal): Promise
   if (signed.data.status !== 'ready') return { kind: 'error', error: UNKNOWN };
   if (!isOwnApiLink(signed.data.url, getApiUrl())) return { kind: 'refused' };
   return { kind: await shareExportFile(signed.data.url, signal) };
+}
+
+export type PrivacySummaryQuery =
+  | { status: 'loading' }
+  | { status: 'error'; error: ReadError }
+  | { status: 'ready'; summary: PrivacySummary };
+
+/** The retention times of M58's list, and a way to read them again. */
+export function usePrivacySummary(): { query: PrivacySummaryQuery; reload: () => void } {
+  const [attempt, setAttempt] = useState(0);
+  const [query, setQuery] = useState<PrivacySummaryQuery>({ status: 'loading' });
+
+  useEffect(() => {
+    let live = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PRIVACY_TIMEOUT_MS);
+    getPrivacySummary(getSupabase(), controller.signal)
+      .then((result) => {
+        if (!live) return;
+        setQuery(
+          result.error === null
+            ? { status: 'ready', summary: result.data }
+            : { status: 'error', error: result.error },
+        );
+      })
+      .catch(() => {
+        if (live) setQuery({ status: 'error', error: UNKNOWN });
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [attempt]);
+
+  const reload = useCallback(() => {
+    setQuery({ status: 'loading' });
+    setAttempt((count) => count + 1);
+  }, []);
+  return { query, reload };
 }

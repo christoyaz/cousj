@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
+import type { RoutesFile } from '../golden/routes.ts';
 import { campusPoints } from '../tiles/build.ts';
 import {
   checkGraph,
@@ -12,6 +13,8 @@ import {
   MAX_SNAP_M,
   MEMORY_LIMIT,
   percentile95,
+  routeDistances,
+  routeFile,
   serveArgs,
 } from './check.ts';
 
@@ -163,5 +166,56 @@ describe('the load on the server (04 §3.1: route p95 < 500 ms, /table p95 < 100
     expect(percentile95(Array.from({ length: 100 }, (_, i) => 100 - i))).toBe(95);
     expect(percentile95([7])).toBe(7);
     expect(percentile95([])).toBe(0);
+  });
+});
+
+describe('the routes of packages/test-fixtures/golden/routes.json', () => {
+  const routes = routeFile();
+  const answering =
+    (km: (url: string) => number): ((url: string) => Promise<Response>) =>
+    (url) =>
+      Promise.resolve(
+        km(url) < 0
+          ? Response.json({ code: 'NoRoute' }, { status: 400 })
+          : Response.json({ code: 'Ok', routes: [{ distance: km(url) * 1000 }] }),
+      );
+
+  it('asks every one of the 12, from its own start to its own end, and prints each distance', async () => {
+    const asked: string[] = [];
+    const lines = await routeDistances(BASE, routes, (url) => {
+      asked.push(url);
+      return answering(() => 12.34)(url);
+    });
+    const file = JSON.parse(
+      readFileSync(join(repoRoot, 'packages/test-fixtures/golden/routes.json'), 'utf8'),
+    ) as RoutesFile;
+    expect(routes).toHaveLength(12);
+    expect(asked).toEqual(
+      file.routes.map(
+        (r) =>
+          `${BASE}/route/v1/driving/${String(r.from.lon)},${String(r.from.lat)};${String(r.to.lon)},${String(r.to.lat)}?overview=false`,
+      ),
+    );
+    expect(lines).toEqual(file.routes.map((r) => `${r.id}: 12.3 km`));
+  });
+
+  it('says so where the graph has no route', async () => {
+    const lines = await routeDistances(
+      BASE,
+      routes,
+      answering(() => -1),
+    );
+    expect(lines).toContain('golden-dora-cst: no route');
+    expect(lines).toHaveLength(12);
+  });
+
+  it('says so where the server gives no answer, and asks the rest', async () => {
+    const lines = await routeDistances(BASE, routes, (url) =>
+      url.includes('35.5575') || url.includes('35.6195')
+        ? Promise.reject(new Error('socket hang up'))
+        : answering(() => 1)(url),
+    );
+    expect(lines).toContain('golden-kaslik-exit-cst: no answer');
+    expect(lines).toHaveLength(12);
   });
 });
