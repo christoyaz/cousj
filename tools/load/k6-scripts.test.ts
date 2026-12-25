@@ -713,6 +713,62 @@ describe('live.js', () => {
     await expect(load('live', { BASE_URL: LOCAL })).rejects.toThrow(/refused/);
   });
 
+  it('refuses a session with no riders, and a rate so low that a rider would be owed no position (review L1, L2)', async () => {
+    liveFile = JSON.stringify({ sessions: [{ session: SESSION, driver: 'm1', riders: [] }] });
+    await expect(load('live', { BASE_URL: LOCAL })).rejects.toThrow(/refused/);
+    liveFile = JSON.stringify({ sessions: [{ session: SESSION, driver: 'm1', riders: 'm2' }] });
+    await expect(load('live', { BASE_URL: LOCAL })).rejects.toThrow(/refused/);
+    const many = Array.from({ length: 16 }, (_, i) => ({
+      session: `66666666-6666-4666-8666-${String(i).padStart(12, '0')}`,
+      driver: 'm1',
+      riders: ['m2'],
+    }));
+    liveFile = JSON.stringify({ sessions: many });
+    await expect(load('live', { BASE_URL: LOCAL, POS_RATE: '1' })).rejects.toThrow(/POS_RATE/);
+    await expect(load('live', { BASE_URL: LOCAL, POS_RATE: '10' })).resolves.toBeTruthy();
+  });
+
+  it('numbers the driver positions 1, 2, 3 and stamps each with the time it was sent (review L3)', async () => {
+    const driver = await start(1);
+    fire(driver, 'open');
+    await vi.advanceTimersByTimeAsync(4_350);
+    const sent = driver.sent
+      .map(
+        (text) =>
+          JSON.parse(text) as { event: string; payload: { payload: { seq: number; ts: number } } },
+      )
+      .filter((m) => m.event === 'broadcast')
+      .map((m) => m.payload.payload);
+    expect(sent.map((p) => p.seq)).toEqual([1, 2, 3]);
+    expect(sent.map((p) => p.ts - Date.now())).toEqual([-250, -150, -50]);
+  });
+
+  it('shows the text of a socket error, once or twice and never a token, and counts it as a failed join', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const rider = await start(2);
+    for (let i = 0; i < 4; i += 1) fire(rider, 'error', { error: 'connection refused' });
+    expect(recorded('join_failed')).toEqual([1, 1, 1, 1]);
+    expect(errors).toHaveBeenCalledTimes(2);
+    expect(String(errors.mock.calls[0]?.[0])).toContain('connection refused');
+    errors.mockRestore();
+  });
+
+  it('is 20 s long at smoke and 120 s at peak, and closes every socket at the end', async () => {
+    const shape = async (profile: string) => {
+      const mod = await load('live', { BASE_URL: LOCAL, PROFILE: profile });
+      return (mod['options'] as { scenarios: { live: { maxDuration: string } } }).scenarios.live
+        .maxDuration;
+    };
+    expect(await shape('smoke')).toBe('80s');
+    expect(await shape('peak')).toBe('180s');
+    const rider = await start(2);
+    fire(rider, 'open');
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(rider.closed).toBe(false);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(rider.closed).toBe(true);
+  });
+
   it.each(['0', '1001', '1.5', 'x'])('refuses a rate of %j positions a second', async (rate) => {
     await expect(load('live', { BASE_URL: LOCAL, POS_RATE: rate })).rejects.toThrow(/POS_RATE/);
   });
