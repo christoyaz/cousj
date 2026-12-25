@@ -2658,6 +2658,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      update_trip_series: {
+        Args: {
+          p_client_request_id?: string;
+          p_expected_edit_seq: number;
+          p_patch: Json;
+          p_series_id: string;
+        };
+        Returns: Json;
+      };
       withdraw_contest: { Args: { p_dispute_id: string }; Returns: Json };
       withdraw_ride_request: {
         Args: { p_client_request_id?: string; p_request_id: string };

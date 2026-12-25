@@ -305,6 +305,8 @@ Local traffic stays on the PC and the LAN, carries fictitious data only, and use
 | `ios-sim` (weekly + before each gate, on Codemagic) | §16 | ≈ 35 × 5 ≈ 175 of 250 Codemagic minutes |
 | `deploy-staging` (manual) | §5.4.5 | ≈ 5 × 20 ≈ 100 a month |
 
+- **Note as built (Thu 24 Dec 2026, B17):** `compose-smoke` has its own workflow and runs under `APP_ENV=staging`, since `preflight.sh` accepts no `ci`; the persona flow and the restore drill are not built yet (09 §5.4).
+
 Linux total ≈ 1,300 minutes a month. That fits both GitHub Free (2,000) and Pro (3,000, free through the Student Pack) [V]. OSRM in CI uses the processed Lebanon graph from `actions/cache`, keyed by the PBF date, so it is not rebuilt on every run.
 
 ### 5.4 Staging

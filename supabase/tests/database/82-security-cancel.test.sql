@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(68);
+select plan(77);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -64,6 +64,13 @@ select is((select count(*) from public.notifications as n where n.type = 'series
 select is((select count(*) from private.notification_outbox as o where o.recipient_id = pg_temp.uid('U-ACC')
   and o.event_type in ('series_booking.ended', 'trip.security_cancelled')), 1::bigint, 'and gets one push');
 rollback to savepoint ops;
+-- B43: a closed request on a trip still to come stays, since a safety cancel may yet need to know who asked.
+savepoint ops;
+update public.ride_requests set status = 'declined', decided_at = now() - interval '40 days' where trip_id = :'t1';
+select lives_ok($$select private.job_retention_requests(now())$$, 'the requests step');
+select ok(exists (select 1 from public.ride_requests where trip_id = :'t1' and status = 'declined'),
+  'a month-old refusal on a coming trip is not deleted yet');
+rollback to savepoint ops;
 -- 06 §9.11: an admin who is a party does not learn from the audit list who cancelled, or why.
 create function pg_temp.seen(p_filter text default '{"action":"trip.security_cancel"}') returns jsonb
 language sql as $$
@@ -89,6 +96,9 @@ select is(pg_temp.seen(), :'hidden'::jsonb, 'not a passenger');
 rollback to savepoint drives;
 update public.ride_requests set passenger_id = pg_temp.uid('ADM') where trip_id = :'t1';
 select is(pg_temp.seen(), :'hidden'::jsonb, 'not one who asked to ride');
+-- B43: the 30-day deletions keep what rules that admin out.
+select lives_ok($$select private.job_retention_requests(now() + interval '31 days')$$, 'the requests step, a month on');
+select is(pg_temp.seen(), :'hidden'::jsonb, 'still not them: the request on a safety-cancelled trip stays');
 rollback to savepoint drives;
 update public.reports set reporter_id = pg_temp.uid('ADM'), trip_id = :'t2', booking_id = null, conversation_id = null
 where id = :'rep';
@@ -97,6 +107,13 @@ rollback to savepoint drives;
 insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
 values (gen_random_uuid(), :'s1', pg_temp.uid('ADM'), pg_temp.uid('U-DRV'), 2, 'Kaslik', 300);
 select is(pg_temp.seen(), :'hidden'::jsonb, 'not one with a weekly seat on the series');
+select lives_ok($$select private.job_retention_locations(now() + interval '31 days')$$, 'the locations step, a month on');
+select is(pg_temp.seen(), :'hidden'::jsonb, 'still not them: a safety-cancelled series and its seats stay');
+select is((select count(*) from public.trip_series where id = :'s1' and home_pin is null and route_line is null),
+  1::bigint, 'the kept series has no home point or route line left');
+update public.series_bookings set status = 'ended', ended_at = now() - interval '13 months' where passenger_id = pg_temp.uid('ADM');
+select lives_ok($$select private.job_retention_standing_seats(now())$$, 'the seat step, on a seat long ended');
+select is(pg_temp.seen(), :'hidden'::jsonb, 'still not them: that seat stays too');
 rollback to savepoint drives;
 update public.trips set driver_id = null where id = :'t2';
 select is(pg_temp.seen(), :'hidden'::jsonb, 'nor when a trip no longer names its driver');
