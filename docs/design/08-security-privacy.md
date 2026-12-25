@@ -1465,7 +1465,7 @@ The law has no breach-notification duty, no DPO duty and no explicit transfer ru
 | `reports.evidence` | frozen conversation copy | Moderation | any moderator, every read audited (amended Thu 17 Dec 2026, the student's decision) | report closure + 12 months, unless USJ requires otherwise [U] | kept pseudonymised under legal hold |
 | `reports`, `moderation_actions` | category, text, decision, reason, subject hash (bans) | Safety (no input to the Verified mark since S0-38) | §6.3 | 12 months after closure / after the sanction ends | reports against the member kept pseudonymised until closure + retention |
 | `blocks` | who blocked whom | Safety | the blocker | until unblocked | deleted |
-| `ratings` (X4) | stars, tags | Trust | rater; revealed to ratee; aggregate | account lifetime | rater link removed; aggregate kept |
+| `ratings` (X4) | stars, tags | Trust | rater; revealed to ratee; aggregate | account lifetime; the ride, the rater and the times removed 12 months after the ride (B75) | rater link removed; aggregate kept |
 | `reliability_events` (X4 counts) | late cancellations, no-shows, late arrivals | Reliability counts (no input to the Verified mark since S0-38) | the subject; counts on ride cards | 12 months rolling | deleted |
 | `live_sessions` (core since S0-58) | start/stop times, reason (no positions) | Live map, evidence | the driver; confirmed or boarded passengers while the session is active, unless a block separates them from the driver in either direction; staff, as dispute metadata only, through `admin_get_dispute` (§6.3, §8.2) | trip + 30 days unless a dispute holds it | pseudonymised |
 | `arrival_events` | event kind, times, evidence buckets (no coordinates) | Arrival, penalties, release | the two parties; moderator in a dispute | trip + 30 days unless a dispute holds it; the money outcome stays on the ledger | pseudonymised |
@@ -1504,7 +1504,7 @@ Date of birth; national ID; driving-licence or insurance documents or numbers (a
 | `private.job_retention_locations` | trip + 30 days: null the exact coordinates of `trip_stops`, the departure pin of past `trips`, and past `passenger_requests` pins (keep the place, campus and km); delete `passenger_requests` 7 days after the time needed |
 | `private.job_retention_requests` | delete declined, expired and withdrawn `ride_requests` after 30 days |
 | `private.job_retention_trip_events` | delete `live_sessions` and `arrival_events` at trip + 30 days unless a dispute or report holds them |
-| `private.job_pseudonymise_history` | at 12 months, replace member ids on trips and bookings with tombstones (aggregates for Impact USJ survive) |
+| `private.job_pseudonymise_history` | at 12 months, replace member ids on trips and bookings with tombstones (aggregates for Impact USJ survive); take the ride, the rater and the times off their ratings (B75) |
 | `private.job_retention_notifications` | inbox rows after 90 days; sent outbox rows after 7 days |
 | `private.job_retention_moderation` | closed reports and their evidence after 12 months unless held; expired sanctions after 12 months; lifted bans' subject hashes at once |
 | `private.job_retention_reliability` | events older than 12 months |
