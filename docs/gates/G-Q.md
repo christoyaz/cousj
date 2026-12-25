@@ -30,6 +30,8 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 | 18  | Zero quarantined flows                                                                           | GREEN | `e2e/maestro/quarantine.yaml` is `quarantine: []`. This says nothing is set aside, not that the flows pass (line 1).                                                                                                                                                                                                                                                                                                            |
 | 19  | The answer "yes" recorded by the student                                                         | OPEN  | Below.                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
+_Correction, Thu 24 Dec 2026 (B21):_ row 1 says `nightly.yml` has no Android job. It now has one, off until the repository variable `ANDROID_NIGHTLY` is `on`, so there is still no green night.
+
 ## The gate level (R4, 09 §4.8)
 
 | Check                                                       | State | Evidence or what it waits for                                                                                                 |
@@ -67,3 +69,5 @@ Decision:
 Decided by:
 
 Date:
+
+Correction, Thu 24 Dec 2026: `security/demo-attacks.sh` is now on `main` (#870); the lines above that say it does not exist are out of date. No run of it is recorded here.

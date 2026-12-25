@@ -586,6 +586,32 @@ describe('TripRoute (M26 wired)', () => {
     await waitFor(() => expect(mockCalls).toHaveLength(2));
   });
 
+  it('tells the passenger view once a read has answered since its write, not while reads fail', async () => {
+    let answer = (): Promise<Answer> =>
+      Promise.resolve({
+        data: null,
+        error: { code: 'PT404', message: 'not_found' },
+        status: 404,
+      });
+    mockRespond = () => answer();
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(lastPassenger()).toMatchObject({ page: null }));
+    const call = (name: 'onChanged') => (lastPassenger()?.[name] as () => void)();
+    const missing = answer;
+    answer = () =>
+      Promise.resolve({
+        data: null,
+        error: { message: 'TypeError: Network request failed' },
+        status: 0,
+      });
+    await act(() => call('onChanged'));
+    await waitFor(() => expect(lastPassenger()).toMatchObject({ unreadWrite: true }));
+    expect(lastPassenger()).toMatchObject({ readSinceWrite: false });
+    answer = missing;
+    await act(() => call('onChanged'));
+    await waitFor(() => expect(lastPassenger()).toMatchObject({ readSinceWrite: true }));
+  });
+
   describe("a requester's page while it stays open (05 §8: no trip topic, so the member's own)", () => {
     it('reads again on a new notification: an accepted request shows the booked page', async () => {
       mockRespond = () => Promise.resolve(ok(requesterPage));

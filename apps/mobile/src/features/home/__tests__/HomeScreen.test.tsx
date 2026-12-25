@@ -559,3 +559,28 @@ describe('Home on iOS: "Map unavailable" is said (05 M11 S0-88)', () => {
     expect(said).toEqual([]);
   });
 });
+
+describe('a failed refresh of Home (05 §4.1 S-ERR; S0-71)', () => {
+  const stale = (retry: () => void): HomeQuery => ({
+    status: 'ready',
+    readAt: READ_AT,
+    home: riding,
+    refresh: { retry, retrying: false },
+  });
+
+  it('says "Couldn\'t refresh." with Try again above the next ride', async () => {
+    const retry = jest.fn();
+    mockQuery = stale(retry);
+    await render();
+    await fireEvent.press(screen.getByRole('button', { name: /Couldn't refresh.*Try again/ }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves it to the offline strip while offline', async () => {
+    mockQuery = stale(jest.fn());
+    await act(() => setConnection({ offline: true }));
+    await render();
+    expect(screen.getByText(/You're offline/)).toBeOnTheScreen();
+    expect(screen.queryByText("Couldn't refresh.")).toBeNull();
+  });
+});

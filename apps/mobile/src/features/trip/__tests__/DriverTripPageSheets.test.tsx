@@ -3,7 +3,9 @@
 // `visible` would turn it into the whole-trip sheet for the length of the slide-out).
 import type { DriverTrip } from '@cousj/api-client';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
+import * as ribbon from '../../../ui/RibbonFrame';
 import { DriverTripPage } from '../screens/DriverTripPage';
 
 jest.mock('../screens/DriverCancelSheet', () => {
@@ -33,9 +35,10 @@ jest.mock('../trip-writes', () => ({
   useRemovePassenger: () => ({ submitting: false, remove: jest.fn() }),
 }));
 jest.mock('../../../map', () => ({ TripRouteMap: () => null, driverTripMap: () => null }));
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
-  useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => true }),
+  useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
 }));
 
 const trip = {
@@ -61,7 +64,12 @@ const trip = {
       hereOpensAt: '2026-12-16T05:00:00+00:00',
       absentOpensAt: '2026-12-16T05:40:00+00:00',
       codeState: null,
-      rider: { id: 'r', firstName: 'Léa', lastName: 'Azar', verified: false },
+      rider: {
+        id: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a',
+        firstName: 'Léa',
+        lastName: 'Azar',
+        verified: false,
+      },
     },
   ],
 } as unknown as DriverTrip;
@@ -84,5 +92,62 @@ describe('DriverTripPage sheets', () => {
     expect(labels()).toEqual(['false|trip', 'true|Léa Azar']);
     await fireEvent(screen.getAllByTestId('sheet')[1] as never, 'pointerDown');
     expect(labels()).toEqual(['false|trip', 'false|Léa Azar']);
+  });
+
+  it('keeps a tall sheet below the floating Back button', async () => {
+    await renderWithI18n(
+      <DriverTripPage
+        trip={trip}
+        now={new Date('2026-12-16T04:00:00Z')}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+      />,
+    );
+    // The test window is 320 x 640 with no insets; the round Back is 48 dp high (touchMin), so the sheet may not pass 640 - 48.
+    const style = StyleSheet.flatten(
+      screen.getByTestId('trip.driver.page.sheet').props.style as ViewStyle,
+    );
+    expect(style.maxHeight).toBeLessThanOrEqual(640 - 48);
+    expect(style.maxHeight).toBeGreaterThan(300);
+  });
+
+  it('bounds the sheet by the page under the environment ribbon too', async () => {
+    const height = async () => {
+      await renderWithI18n(
+        <DriverTripPage
+          trip={trip}
+          now={new Date('2026-12-16T04:00:00Z')}
+          onChanged={jest.fn()}
+          onClosed={jest.fn()}
+        />,
+      );
+      const style = StyleSheet.flatten(
+        screen.getByTestId('trip.driver.page.sheet').props.style as ViewStyle,
+      );
+      await screen.unmount();
+      return style.maxHeight as number;
+    };
+    const without = await height();
+    const offset = jest.spyOn(ribbon, 'useTopOffset').mockReturnValue(24);
+    const under = await height();
+    offset.mockRestore();
+    expect(under).toBe(without - 24);
+  });
+
+  it('opens the riders person card from their row', async () => {
+    mockPush.mockClear();
+    await renderWithI18n(
+      <DriverTripPage
+        trip={trip}
+        now={new Date('2026-12-16T04:00:00Z')}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+      />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Léa Azar' }));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/person/[userId]',
+      params: { userId: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a' },
+    });
   });
 });
