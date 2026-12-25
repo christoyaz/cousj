@@ -98,8 +98,11 @@ as $$
           and t.osrm_dataset_version is distinct from private.setting('route.osrm_dataset_version') #>> '{}'))
       -- A recompute quote stored for the route as it stands and not applied (an applied one moves the version) was
       -- dropped by the apply (a promise it would break, an overlap): the same inputs give the same answer, so wait.
+      -- A straight-line fallback quote is no reason to wait: the apply drops it over an estimate, and OSRM's return
+      -- changes the answer (04 §3.7: a real route within minutes of its return).
       and not exists (select 1 from private.route_quotes as q
         where q.trip_id = t.id and q.mode = 'recompute' and q.route_version = t.route_version
+          and not q.estimated and q.provider <> 'fallback'
           and q.created_at > p_now - interval '30 minutes')
     order by t.departure_at, t.id
     limit least(greatest(coalesce(p_limit, 20), 1), 20)) as c
