@@ -7,6 +7,7 @@ import { AccessibilityInfo, Platform } from 'react-native';
 import { parsePassengerTrip } from '@cousj/schemas';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
+import { formatTime } from '../../../lib/time';
 import { renderWithI18n } from '../../../test/render';
 import type { LiveCarView } from '../../live/live-car';
 import { resetConnection, setConnection } from '../../../lib/connection';
@@ -249,6 +250,40 @@ describe('TripDayRoute for a booked passenger', () => {
     expect(await screen.findByText('On the way · live')).toBeOnTheScreen();
     expect(screen.getByText('by 08:30')).toBeOnTheScreen();
     expect(screen.queryByText('Pickup')).not.toBeOnTheScreen();
+  });
+
+  describe('the map chips (07 §5.3; S0-34: the passenger reads "You", never another rider)', () => {
+    const chipTexts = () => (mockMapProps['chips'] as { text: string }[]).map((chip) => chip.text);
+    const hhmm = (iso: string) => formatTime(new Date(iso));
+
+    it("writes You on my own stop and the campus's time at the campus", async () => {
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('Pickup');
+      expect(mockMapProps['chips']).toEqual([
+        { at: { lat: 33.91, lng: 35.56 }, text: `You · ${hhmm(T('07:41'))}` },
+        { at: { lat: 33.95, lng: 35.6 }, text: `CST by ${hhmm(T('08:30'))}` },
+      ]);
+    });
+
+    it('writes no campus chip on the way home', async () => {
+      mockTrip = page({ direction: 'from_campus' });
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByRole('button', { name: /^Maya Khoury/ });
+      expect(chipTexts()).toEqual([`You · ${hhmm(T('07:41'))}`]);
+    });
+
+    it('takes the live time of my stop once the driver shares it', async () => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = {
+        marker: null,
+        line: { kind: 'live' },
+        eta: { stops: [{ seq: 1, at: at('07:47').getTime() }], campusAt: null },
+      };
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('On the way · live');
+      expect(chipTexts()[0]).toBe(`You · ${hhmm(T('07:47'))}`);
+    });
   });
 
   describe('the live car (B38a; 05 M36 ride status and live states)', () => {

@@ -135,6 +135,17 @@ export function PassengerDayScreen({
     liveCampusAt > day.arrivesBy.getTime()
       ? new Date(liveCampusAt)
       : null;
+  // The time chips (07 §5.3, S0-34): "You · 07:41" on my own stop, the live time once there is one, and the campus's
+  // time on the way there. No other rider is named or placed.
+  const myStopAt = liveStopAt ?? mine?.etaAt ?? null;
+  const chips = [
+    ...(myPoint !== undefined && myStopAt !== null
+      ? [{ at: myPoint, text: t('map.chip.you', { time: formatTime(new Date(myStopAt)) }) }]
+      : []),
+    ...(campusAt !== undefined && by !== null
+      ? [{ at: campusAt, text: t('map.chip.campusBy', { code: trip.campus.code, time: by }) }]
+      : []),
+  ];
   // The late line is announced when it first shows and when it moves by 2 min or more from what was announced
   // (05 M36 A11y): a drift of a minute is not read out, and the changes add up until they reach 2 min.
   const lateMs = lateAt === null ? null : lateAt.getTime();
@@ -199,6 +210,7 @@ export function PassengerDayScreen({
           {...(departure === undefined ? {} : { departure })}
           {...(myPoint === undefined ? {} : { myStop: myPoint })}
           {...(carAt === undefined ? {} : { car: carAt })}
+          chips={chips}
           campus={{ at: campusAt, code: trip.campus.code, shortName: trip.campus.shortName }}
           attributionBottom={sheetHeight}
           testID="tripday.map"
