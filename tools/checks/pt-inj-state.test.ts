@@ -1,12 +1,12 @@
 // The helpers of the two stateful PT-INJ files, with the local stack faked: what they send, and above all that
 // attackGroup fails on a server error, on a leak, on a string that never reaches its parameter and on a schema change.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PAYLOADS, SQL_PAYLOADS } from './inj.ts';
+import { PAYLOADS, SQL_PAYLOADS } from '../pentest/lib/inj.ts';
 
 const rpc = vi.fn<(name: string, body: Record<string, unknown>, token: string) => Response>();
 const psql = vi.fn<(sql: string) => string>();
 const signIn = vi.fn((username: string) => Promise.resolve({ jwt: `jwt-${username}` }));
-vi.mock('./session.ts', () => ({
+vi.mock('../pentest/lib/session.ts', () => ({
   API: 'http://127.0.0.1:54321',
   KEY: 'test-key',
   FUNCTIONS: 'http://127.0.0.1:54321/functions/v1',
@@ -15,7 +15,7 @@ vi.mock('./session.ts', () => ({
   signIn: (username: string) => signIn(username),
 }));
 
-const lib = await import('./inj-state.ts');
+const lib = await import('../pentest/lib/inj-state.ts');
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const web = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();

@@ -20,6 +20,7 @@ import {
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse, parseAllDocuments } from 'yaml';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { psql } from '../security/db.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
@@ -46,7 +47,14 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
   // Its second persona signs in on the same browser (its header).
   if (file === 'arrival/contest-no-show.yaml') return { CLEAR_CHROME: 'yes' };
-  if (['requests/declined.yaml', 'requests/withdrawn.yaml', 'requests/expired.yaml'].includes(file))
+  if (
+    [
+      'requests/declined.yaml',
+      'requests/withdrawn.yaml',
+      'requests/expired.yaml',
+      'requests/auto-withdraw.yaml',
+    ].includes(file)
+  )
     return { CLEAR_CHROME: 'yes' };
   const campuses = file === 'find/campus-separation.yaml';
   const weekly = file === 'find/weekly-request.yaml';
@@ -122,7 +130,10 @@ export function flowSql(file: string): string | undefined {
 
 /** How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each. */
 export function flowTimeoutMs(file: string): number {
-  return file === 'find/campus-separation.yaml' ? 900_000 : 600_000;
+  // Three searches or five sign-ins take longer than the usual flow.
+  return file === 'find/campus-separation.yaml' || file === 'requests/auto-withdraw.yaml'
+    ? 900_000
+    : 600_000;
 }
 
 /**
@@ -142,7 +153,7 @@ export const RESET_ARGS = [
 /** The local stack's database pointed at the test map (test-map.ts); a reset empties the URLs again. */
 export const MAP_SETTING_ARGS = [
   'exec',
-  'supabase_db_cousj',
+  DB_CONTAINER,
   'psql',
   '-U',
   'postgres',

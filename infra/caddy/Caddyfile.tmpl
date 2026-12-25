@@ -157,6 +157,21 @@
 	}
 
 	# Only the API's own prefixes are public; Studio, /pg and /analytics never are (01 §5.4.3, §7.2).
+	# send_message counts a line the word filter refuses and answers it rather than raising (08 §9.4; B39). A
+	# caller's `select` or filter in the query string can still make PostgREST fail after the function ran, which
+	# would roll the count back; the app sends none, so any query string is refused.
+	@send_query {
+		path /rest/v1/rpc/send_message*
+		expression {query} != ""
+	}
+	handle @send_query {
+		respond 400
+	}
+
+	# The same count and the Accept header: PostgREST fails after the call on a type it cannot write (GeoJSON).
+	@filtered path /rest/v1/rpc/send_message*
+	request_header @filtered Accept application/json
+
 	@api path /auth/v1/* /rest/v1/* /realtime/v1/* /storage/v1/* /functions/v1/*
 	handle @api {
 		reverse_proxy api-gw:8000 {
