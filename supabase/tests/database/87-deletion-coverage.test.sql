@@ -58,7 +58,8 @@ select is((select coalesce(array_agg(x order by x), '{}') from (
   'trip_stops.owner_id set null',
   'trips.driver_id set null',
   'user_roles.granted_by set null',
-  'user_roles.user_id cascade'
+  'user_roles.user_id cascade',
+  'vehicles.owner_id cascade'
   ]::text[], 'every foreign key to a member is the one the deletion is proven on');
 
 select is((select count(*) from pg_catalog.pg_constraint as k

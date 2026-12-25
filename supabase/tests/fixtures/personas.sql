@@ -173,6 +173,24 @@ union all
 select t.id, 1, 'destination', null, c.location, c.short_name, t.planned_arrival_at
 from public.trips as t join public.campuses as c on c.id = t.campus_id where t.id::text like 'a2800000-%';
 
+-- B57 part 1 (02 §6.11, §12.1; 08 §7.1): U-DRV's car V1 and an archived one, and a car of the suspended U-SUS, on two
+-- fixture models (one retired). Sentinel X plates; fictitious figures.
+insert into public.vehicle_models (slug, make, model, model_year_from, model_year_to, powertrain, fuel_grade, category,
+  consumption_source, source_cycle, l_per_100km, co2_g_per_km, dataset_version, licence_note, active)
+values ('fixture-hatch', 'Fixture', 'Hatch', 2015, 2024, 'ice', 'ron95', 'small_city', 'category', 'category', 7.0, 164,
+  'fixture', 'Fictitious test row.', true),
+  ('fixture-retired', 'Fixture', 'Retired', 2001, 2005, 'ice', 'ron95', 'compact', 'category', 'category', 7.7, 181,
+  'fixture', 'Fictitious test row.', false);
+insert into public.vehicles (id, owner_id, vehicle_model_id, model_year, colour, plate, is_default, archived_at)
+select v.id::uuid, p.user_id, m.id, 2020, v.colour, v.plate, v.is_default, v.archived_at
+from (values
+  ('a5700000-0000-4000-8000-000000000001', 'U-DRV', 'grey', 'X100001', true, null::timestamptz),
+  ('a5700000-0000-4000-8000-000000000002', 'U-DRV', 'red', 'X200002', false, now() - interval '1 month'),
+  ('a5700000-0000-4000-8000-000000000003', 'U-SUS', 'blue', 'X300003', true, null)
+) as v (id, code, colour, plate, is_default, archived_at)
+join tests.personas as p on p.code = v.code
+join public.vehicle_models as m on m.slug = 'fixture-hatch';
+
 -- B31 part 1a (02 §12.1): RQ1, U-REQ's pending request on T1 from a public corner (Jounieh's highway exit, never
 -- a home), expiring at least(departure − 15 min, now + 12 h) (03 DL-11). B31's planted removed pickup on T1, that a
 -- requester never reads (a requester reads no stop row directly; B31 part 1a, round 2), is U-CXL's since B33,
