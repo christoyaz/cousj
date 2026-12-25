@@ -6997,9 +6997,9 @@ entries:
     purpose: 'the car of the weekly rule'
     sensitivity: M
     source: member
-    visible_to: ['self (the driver)', 'members who read the row']
+    visible_to: [self (the driver), 'standing passengers (B37)']
     legal_basis: membership
-    retention: 'as the row, or until the car is deleted'
-    retention_job: 'none; set null when the car is deleted, and the series row follows its own retention'
+    retention: 'deleted 30 days after ended_at with the row, or null when the car is deleted'
+    retention_job: 'private.job_privacy_retention, its location sub-step (08 §20.7; B43): the row deleted 30 days after ended_at; set null when the car is deleted'
     on_account_deletion: 'deleted with the account (cascade; the series is ended first, 03 §3.18)'
     tag: X1

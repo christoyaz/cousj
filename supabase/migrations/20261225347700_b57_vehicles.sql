@@ -381,6 +381,7 @@ as $$
       select coalesce(jsonb_agg(jsonb_build_object(
           'trip_id', t.id,
           'series_id', t.series_id,
+          'vehicle_id', t.vehicle_id,
           'occurrence_date', t.occurrence_date,
           'campus_code', c.code,
           'direction', t.direction,
@@ -427,6 +428,7 @@ as $$
     'trip_series', (
       select coalesce(jsonb_agg(jsonb_build_object(
           'series_id', s.id,
+          'vehicle_id', s.vehicle_id,
           'campus_code', c.code,
           'direction', s.direction,
           'start_label', s.home_label,

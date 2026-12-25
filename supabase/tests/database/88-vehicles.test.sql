@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(62);
+select plan(63);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.columns_of(p_table regclass) returns text[]
@@ -196,8 +196,14 @@ select results_eq(
 select is(private.export_data((select user_id from tests.personas where code = 'U-ACC')) -> 'vehicles', '[]'::jsonb,
   'a passenger''s export holds no car of the driver');
 
--- 10. A deleted car leaves its trips; an archived one is deleted 12 months on (02 §10.1).
 alter table public.trips disable trigger trips_status;
+update public.trips set vehicle_id = 'a5700000-0000-4000-8000-000000000001' where id = 'a2800000-0000-4000-8000-000000000001';
+select is((select array_agg(e.trip ->> 'vehicle_id') from jsonb_array_elements(private.export_data(
+    (select user_id from tests.personas where code = 'U-DRV')) -> 'trips') as e (trip)
+  where e.trip ->> 'trip_id' = 'a2800000-0000-4000-8000-000000000001'),
+  array['a5700000-0000-4000-8000-000000000001'], 'the export says which car a trip used');
+
+-- 10. A deleted car leaves its trips; an archived one is deleted 12 months on (02 §10.1).
 update public.trips set vehicle_id = 'a5700000-0000-4000-8000-000000000002' where id = 'a2800000-0000-4000-8000-000000000001';
 create function pg_temp.archived_at() returns timestamptz
 language sql stable as $$ select archived_at from public.vehicles where id = 'a5700000-0000-4000-8000-000000000002' $$;
