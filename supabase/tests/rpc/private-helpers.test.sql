@@ -11,6 +11,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.is_active_member(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.is_active_member(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.is_active_member(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.vehicle_row(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.vehicle_row(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.vehicle_row(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_vehicles_on()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_vehicles_on()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_vehicles_on()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.has_role(uuid, staff_role)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.has_role(uuid, staff_role)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.has_role(uuid, staff_role)', false);
@@ -233,6 +239,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_pseudonymise_history(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_pseudonymise_history(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_pseudonymise_history(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_retention_vehicles(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_retention_vehicles(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_retention_vehicles(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.check_booking_cancel_scope(text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.check_booking_cancel_scope(text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.check_booking_cancel_scope(text)', false);

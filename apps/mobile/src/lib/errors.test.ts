@@ -67,6 +67,20 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
   });
 
   // rule community_rules, "visibly": M42 says why (B35 part 3c). Another rule of invalid_input keeps the code's.
+  it('words the car cap with its number, and an edit of a car in use with its own sentence', () => {
+    expect(errorText({ code: 'limit_reached', params: { max: 3 } }, REF)).toEqual({
+      key: 'errors.limit_reached',
+      params: { max: 3 },
+    });
+    expect(errorText({ code: 'vehicle_in_use', params: { rule: 'identity' } }, REF)).toEqual({
+      key: 'errors.vehicle_in_use.identity',
+      params: {},
+    });
+    expect(errorText({ code: 'vehicle_in_use', params: {} }, REF).key).toBe(
+      'errors.vehicle_in_use',
+    );
+  });
+
   it('maps invalid_input with the rule community_rules to its own sentence', () => {
     const refused = { field: 'body', rule: 'community_rules' };
     expect(errorText({ code: 'invalid_input', params: refused }, REF)).toEqual({
@@ -145,6 +159,7 @@ describe('errorText: a code becomes an i18n key and its parameters (05 §4.4)', 
       errorText({ code: 'invalid_input', params: { field: 'scope', rule: 'not_available' } }, REF)
         .key,
       errorText({ code: 'invalid_input', params: { rule: 'community_rules' } }, REF).key,
+      errorText({ code: 'vehicle_in_use', params: { rule: 'identity' } }, REF).key,
       errorText({ code: 'invalid_state', params: { field: 'series' } }, REF).key,
       errorText({ code: 'invalid_state', params: { reason: 'read_only' } }, REF).key,
       errorText(
@@ -189,6 +204,7 @@ describe('errorText: the parameters', () => {
             ref: 'theirs',
             minutes: 22,
             earliest: 'x',
+            max: 3,
           },
         },
         REF,

@@ -2546,11 +2546,53 @@ rpcs:
       campus_closed_missing_or_null: not_found
       pin_not_lat_lng: invalid_input
       places_only_curated_landmarks_exits_and_meeting_points_within_the_radius_and_1_to_100_km_of_the_campus: at_most_3
+  # B57 part 2, extra X1's car RPCs (review-log X1-2, X1-3, X1-5, X1-7).
+  search_vehicle_models: # X1-7: an active member
+    call: "public.search_vehicle_models('yaris', 2020)"
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/88-vehicle-rpcs.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      under_2_characters: invalid_input
+  list_my_vehicles: # X1-7: the caller's own active cars, with the plate
+    call: 'public.list_my_vehicles()'
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/88-vehicle-rpcs.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      account_deleting: account_inactive
+  upsert_vehicle: # X1-3, X1-5, X1-7: add or edit a car of the caller's
+    call: "public.upsert_vehicle(null, null, 'compact', 2020, 'grey', 'X424242', false, null)"
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/88-vehicle-rpcs.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      another_members_or_an_archived_car: not_found
+      a_fourth_active_car: limit_reached
+      past_limits_vehicle_saves_per_day: rate_limited
+      a_key_reused_with_other_values: idempotency_key_reused
 private:
   # Internal helpers (02 §5.1): the owner only, for SECURITY DEFINER RPCs, hooks and jobs.
   owner_only:
     - private.end_user_sessions(uuid)
     - private.is_active_member(uuid)
+    - private.vehicle_row(uuid)
+    - private.assert_vehicles_on()
     - private.has_role(uuid, staff_role)
     - private.in_ride_context(uuid, uuid)
     - private.assert_recent_sso(interval)
@@ -2639,6 +2681,7 @@ private:
     - private.job_retention_requests(timestamp with time zone)
     - private.job_retention_trip_events(timestamp with time zone)
     - private.job_pseudonymise_history(timestamp with time zone)
+    - private.job_retention_vehicles(timestamp with time zone) # B57 part 1, 02 §10.1: archived cars, 12 months on
     # B37 part 4a, 03 SB-4: ends one standing seat; tells one side that a seat ended (the dedupe key is the seat's).
     - private.check_booking_cancel_scope(text) # B37 part 4b, 03 §4.6: the scope check of cancel_booking, remove_passenger, get_cancel_terms (weekly allowed)
     - private.end_standing_seat(uuid, text, timestamp with time zone, boolean)
