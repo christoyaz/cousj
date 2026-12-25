@@ -50,7 +50,7 @@ Recorded today: refused sign-ups and token rules (database log), role grants and
 
 ## Incident response (RB-IR)
 
-The runbook **is not written or walked** (B100). The draft procedure, with what each containment step can and cannot do today, is DG [chapter 13](../dg/13-incident-response.md): triage, contain, preserve, notify, recover and learn.
+The runbook [RB-IR](../runbooks/incident.md) is written and **has not been walked**. The procedure, with what each containment step can and cannot do today, is DG [chapter 13](../dg/13-incident-response.md): triage, contain, preserve, notify, recover and learn.
 
 - Lebanon's Law 81/2018 has no breach-notification duty (08 §19.5); the design adopts 72 hours to inform affected members, following the GDPR benchmark. Who sends the notice is USJ's decision.
 - Report a vulnerability privately as [`SECURITY.md`](../../SECURITY.md) says.

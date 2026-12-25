@@ -80,7 +80,7 @@ Rules: no secret in the repository or in the app. The app holds only the publish
 
 The deploy key runs one forced command on the host, which accepts only a commit of `main` or one of a few fixed requests (console rollback, test push, map data) (ADR 0020; `infra/scripts/deploy.sh`, `tools/checks/host-scripts.test.ts`).
 
-**Rotation:** the runbook RB-03 is not written (B100). The design's periods and handover owners are 08 §17.1; rotate everything at once if CI may be compromised (08 §17.2).
+**Rotation:** the runbook [RB-03](../runbooks/rotation.md) has never been run. The design's periods and handover owners are 08 §17.1; rotate everything at once if CI may be compromised (08 §17.2).
 
 ## Deliberately not done
 
