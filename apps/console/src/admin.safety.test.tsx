@@ -44,6 +44,9 @@ function server(replies: Record<string, Reply>, roles = ['admin']) {
   }) as (call: Call) => Answer);
   return { ...fake, sent: (name: string) => fake.calls.filter((c) => c.name === name) };
 }
+const pickCategory = () =>
+  fireEvent.click(screen.getByRole('radio', { name: t('console.sanctions.category.harassment') }));
+
 function gate() {
   let open: () => void = () => undefined;
   const wait = new Promise<void>((resolve) => (open = resolve));
@@ -189,11 +192,14 @@ describe('a second decision made while the page re-reads after the first', () =>
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: open }));
     say();
-    if (word)
+    if (word) {
       fireEvent.change(
         screen.getByRole('textbox', { name: t('console.reason.typeToConfirm', { word }) }),
         { target: { value: word } },
       );
+      // A ban names the category the member is shown (S0-82).
+      pickCategory();
+    }
     g.open();
     await settle();
     press(confirm);
@@ -346,6 +352,7 @@ describe('a step confirmed after an earlier one, while the member is read again'
         }),
         { target: { value: 'BAN' } },
       );
+      pickCategory();
     };
     await screen.findByRole('button', { name: t('console.sanctions.ban.button') });
     if (first === 'ban') {

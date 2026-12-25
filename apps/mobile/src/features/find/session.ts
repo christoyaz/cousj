@@ -35,6 +35,13 @@ export interface Prospect {
 let current: FindSearch | null = null;
 let direction: SearchTripsQuery['direction'] | null = null;
 const shown = new Map<string, Prospect>();
+/** Rows the member has a request on: not offered, and put back when the request is withdrawn. */
+const held = new Map<string, Prospect>();
+
+function clearRows(): void {
+  shown.clear();
+  held.clear();
+}
 let listening = false;
 
 /** From the first search on, a sign-out or a new sign-in drops the session. */
@@ -50,7 +57,7 @@ function forgetOnAccountChange(): void {
 export function startSearch(search: FindSearch): void {
   forgetOnAccountChange();
   current = { ...search, place: { ...search.place } };
-  shown.clear();
+  clearRows();
 }
 
 export function currentSearch(): FindSearch | null {
@@ -60,7 +67,7 @@ export function currentSearch(): FindSearch | null {
 /** M23's rows for `search`, kept by trip id until the next search. */
 export function rememberResults(search: FindSearch, trips: readonly SearchTrip[]): void {
   if (search !== current) return;
-  shown.clear();
+  clearRows();
   for (const trip of trips) {
     shown.set(trip.tripId.toLowerCase(), {
       trip,
@@ -74,6 +81,35 @@ export function rememberResults(search: FindSearch, trips: readonly SearchTrip[]
 /** A trip of the last results, or null. */
 export function prospectTrip(tripId: string): Prospect | null {
   return shown.get(tripId.toLowerCase()) ?? null;
+}
+
+/** Drops one row: a trip the member holds a seat on, or one the server refused, is not offered again. */
+export function forgetProspect(tripId: string): void {
+  shown.delete(tripId.toLowerCase());
+  held.delete(tripId.toLowerCase());
+}
+
+/** A request stands on this trip: the row is set aside, so no page offers it while the request's fate is unknown. */
+export function holdProspect(tripId: string): void {
+  const key = tripId.toLowerCase();
+  const row = shown.get(key);
+  if (row === undefined) return;
+  held.set(key, row);
+  shown.delete(key);
+}
+
+/** The member withdrew: the row is offered again. */
+export function releaseProspect(tripId: string): void {
+  const key = tripId.toLowerCase();
+  const row = held.get(key);
+  if (row === undefined) return;
+  shown.set(key, row);
+  held.delete(key);
+}
+
+/** The row set aside for a request: the page that sent it still draws from it until a read answers. */
+export function heldProspect(tripId: string): Prospect | null {
+  return held.get(tripId.toLowerCase()) ?? null;
 }
 
 /** The direction the member chose on M22 (the swap button), for the next time M22 opens in this session. */
@@ -91,5 +127,5 @@ export function rememberedDirection(): SearchTripsQuery['direction'] | null {
 export function forgetFind(): void {
   current = null;
   direction = null;
-  shown.clear();
+  clearRows();
 }

@@ -215,5 +215,7 @@ describe('the audit log page', () => {
     fireEvent.click(within(table()).getByRole('button'));
     const sheet = await screen.findByRole('dialog');
     expect(sheet.textContent).toContain(t('console.auditLog.detail.withheld'));
+    // The same row is withheld from an uninvolved admin once its case is deleted (06 R-11).
+    expect(sheet.textContent).toContain('or its case was deleted after 12 months.');
   });
 });

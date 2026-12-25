@@ -36,6 +36,7 @@ import { OfflineNotice } from '../../connection';
 import type { LiveCarView } from '../../live/live-car';
 import { passengerDay } from '../trip-day-passenger';
 import { useAnnounceChange } from '../useAnnounceChange';
+import { useSayLine } from '../useSayLine';
 import type { PassengerDayActions } from '../usePassengerDayActions';
 import type { PickupCodeView } from '../usePickupCode';
 import { PickupCodeCard } from './PickupCodeCard';
@@ -56,6 +57,8 @@ export interface PassengerDayScreenProps {
   onMessage: (conversationId: string) => void;
   /** The driver's live car and its status line (B38a); left out, the line reads "On the way · live" and no car shows. */
   car?: LiveCarView | null;
+  /** False while another screen covers this one: nothing is announced then. */
+  focused?: boolean;
 }
 
 const TRIP_OVER: Record<string, string> = {
@@ -81,6 +84,7 @@ export function PassengerDayScreen({
   onDriver,
   onMessage,
   car = null,
+  focused = true,
 }: PassengerDayScreenProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -176,6 +180,23 @@ export function PassengerDayScreen({
         ? t('tripday.live.stale.seconds', { seconds: Math.floor(liveLine.elapsedMs / 1000) })
         : t('tripday.live.stale.minutes', { minutes: Math.floor(liveLine.elapsedMs / 60_000) });
 
+  // the live status line's words
+  const lineText =
+    liveLine.kind === 'ended'
+      ? t('tripday.live.ended')
+      : liveLine.kind === 'endedLimit'
+        ? t('tripday.live.endedTimeLimit')
+        : liveLine.kind === 'notShared'
+          ? t('tripday.live.notShared')
+          : lateAt !== null
+            ? t('tripday.live.late', { campus: trip.campus.code, time: formatTime(lateAt) })
+            : (staleText ?? t('tripday.live'));
+  // not while the line counts seconds up: a reader would say it again and again
+  const sayLine = liveLine.kind !== 'stale' && announce;
+  // iOS has no live region, so the line is announced there
+  const sayNow = day.status === 'live' && liveLine.kind !== 'stale' && focused;
+  useSayLine(sayNow ? lineText : null, lateMs, ANNOUNCE_CHANGE_MS);
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       {campusAt === undefined ? null : (
@@ -262,10 +283,7 @@ export function PassengerDayScreen({
               ) : day.status === 'live' ? (
                 <View
                   accessible
-                  // not while the line counts seconds up: a reader would say it again and again
-                  accessibilityLiveRegion={
-                    liveLine.kind === 'stale' || !announce ? 'none' : 'polite'
-                  }
+                  accessibilityLiveRegion={sayLine ? 'polite' : 'none'}
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -294,18 +312,7 @@ export function PassengerDayScreen({
                       role="body"
                       {...(lateAt === null ? {} : { style: { color: theme.colors.warning } })}
                     >
-                      {liveLine.kind === 'ended'
-                        ? t('tripday.live.ended')
-                        : liveLine.kind === 'endedLimit'
-                          ? t('tripday.live.endedTimeLimit')
-                          : liveLine.kind === 'notShared'
-                            ? t('tripday.live.notShared')
-                            : lateAt !== null
-                              ? t('tripday.live.late', {
-                                  campus: trip.campus.code,
-                                  time: formatTime(lateAt),
-                                })
-                              : (staleText ?? t('tripday.live'))}
+                      {lineText}
                     </AppText>
                     {lateAt === null || staleText === null ? null : (
                       <AppText role="caption">{staleText}</AppText>

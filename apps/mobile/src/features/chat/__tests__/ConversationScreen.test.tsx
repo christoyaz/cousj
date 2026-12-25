@@ -413,6 +413,31 @@ describe('ConversationScreen and the keyboard', () => {
   });
 });
 
+// The "Reconnecting…" line is a live region, which only Android has.
+describe('ConversationScreen on iOS: the connection line (05 M42 S-OFF)', () => {
+  let said: string[];
+  beforeEach(() => {
+    said = [];
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation((words) => void said.push(words));
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('says "Reconnecting…" when the line appears', async () => {
+    await renderWithI18n(<Live steps={[{}, { reconnecting: true }]} />);
+    expect(said).toEqual([]);
+    await nextStep();
+    expect(said).toEqual(['Reconnecting…']);
+  });
+
+  it('says nothing while another screen covers this one', async () => {
+    await renderWithI18n(<ConversationScreen {...props({ reconnecting: true, focused: false })} />);
+    expect(said).toEqual([]);
+  });
+});
+
 describe('ConversationScreen under the ribbon', () => {
   it('counts what the ribbon takes when it clears the keyboard (05 §4.7)', async () => {
     const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
