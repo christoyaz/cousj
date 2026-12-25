@@ -183,18 +183,6 @@ rpcs:
       ADM_aal1: mfa_required
       svc: '42501'
     others: forbidden
-  # B47 (08 §9 V-10, §14.2): the members past the search flag threshold, a moderator read with no audit. The
-  # behaviour: supabase/tests/database/80-limits.test.sql.
-  admin_list_search_flags: # 08 §9 V-10: user id, day and count; moderator or admin, MFA
-    call: 'public.admin_list_search_flags()'
-    allow: [MOD, ADM]
-    deny:
-      anon: '42501'
-      U-SUS: forbidden # a suspended member holds no staff power (02 §5.2)
-      MOD_aal1: mfa_required
-      ADM_aal1: mfa_required
-      svc: '42501'
-    others: forbidden
   # C07 part 1 (06 §9.7, §10): the campuses list with its form fields and counts, drafted by Claude from 06 §10's row
   # (moderator or admin, MFA, not audited). What it counts is proven by supabase/tests/database/77-admin-list-campuses.test.sql.
   admin_list_campuses: # 06 §9.7: every campus (closed ones too), counts only; moderator or admin, MFA

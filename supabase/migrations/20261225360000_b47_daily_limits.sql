@@ -1,6 +1,6 @@
--- B47 (design 08 §14.2): the daily limits that were missing or written into a function, and V-10's search volume flag.
--- Four new settings (messages, contests, live starts, the search flag threshold), read by send_message, open_contest,
--- start_live_session and admin_list_search_flags; each function is main's text with that one limit. The trip edit
+-- B47 (design 08 §14.2): the daily limits that were missing or written into a function. Three new settings
+-- (messages, contests, live starts), read by send_message, open_contest and start_live_session; each function is
+-- main's text with that one limit. The trip edit
 -- limit becomes the design's 10 per trip per day (it was 20 per driver, chosen at B36 without 08's row; coordinator's
 -- decision, Wed 23 Dec 2026): update_trip counts per trip, and the seeded 20 becomes 10 (a value an admin changed
 -- stays). Expand only: no table, column or signature changes.
@@ -15,8 +15,7 @@ select r.key, r.value::jsonb, '{"type":"integer","minimum":1,"maximum":1000000}'
 from (values
   ('limits.messages_per_day', '300'),
   ('limits.contests_per_week', '5'),
-  ('limits.live_starts_per_trip', '5'),
-  ('limits.search_flag_per_day', '150')
+  ('limits.live_starts_per_trip', '5')
 ) as r (key, value);
 
 update public.app_settings set value = '10'::jsonb where key = 'limits.trip_edits_per_day' and value = '20'::jsonb;
@@ -150,6 +149,7 @@ declare
   v_side public.trip_role;
   v_mark public.reliability_events;
   v_dispute uuid;
+  v_late jsonb;
 begin
   perform private.assert_not_deleted(v_uid);
   if p_subject is null or p_subject not in ('passenger_no_show', 'driver_no_show', 'late_arrival', 'payment') then
@@ -183,11 +183,12 @@ begin
     perform private.invalid_input('note', 'clean_text_500');
   end if;
   if p_subject = 'late_arrival' then -- 03 §3.10: one trip-level contest on the trip's mark
-    -- 08 §14.2: limits.contests_per_week. A refusal below rolls the hit back, so only an opened contest counts.
+    v_late := private.open_late_contest(v_uid, v_now, v.trip_id, v.id, p_reason_code, p_note);
+    -- 08 §14.2: limits.contests_per_week. Counted after the trip's lock, the order of the path below (a refusal
+    -- rolls the contest back).
     perform private.rl_hit('open_contest', v_uid::text,
       (private.setting('limits.contests_per_week') #>> '{}')::integer, interval '7 days');
-    return private.idem_finish(v_uid, p_client_request_id,
-      private.open_late_contest(v_uid, v_now, v.trip_id, v.id, p_reason_code, p_note));
+    return private.idem_finish(v_uid, p_client_request_id, v_late);
   end if;
 
   perform 1 from public.trips as t where t.id = v.trip_id for update;
@@ -364,30 +365,3 @@ revoke all on function public.update_trip(uuid, integer, jsonb, text, uuid, bool
 grant execute on function public.update_trip(uuid, integer, jsonb, text, uuid, boolean, uuid) to authenticated;
 comment on function public.update_trip(uuid, integer, jsonb, text, uuid, boolean, uuid) is
   'B36, 03 §4.2: the driver edits one occurrence; the departure, the promise and the pin with an edit quote; a number the database cannot hold is invalid_input (number_range), not a raw 22003.';
-
--- V-10 (08 §9, §14.2; PT-RATE-02): the members whose trip and pin searches in one Beirut day are more than
--- limits.search_flag_per_day, read from the rate-limit counters (kept 48 h). Counts only, never a coordinate.
-create function public.admin_list_search_flags() returns jsonb
-language plpgsql stable security definer set search_path = ''
-as $$
-declare
-  v_threshold integer;
-begin
-  perform private.require_staff('moderator'); -- 06 §5.2: a live staff role, MFA and a recent SSO
-  v_threshold := (private.setting('limits.search_flag_per_day') #>> '{}')::integer;
-  return jsonb_build_object('threshold', v_threshold, 'members', coalesce((
-    select jsonb_agg(jsonb_build_object('user_id', x.subject::uuid, 'day', x.day, 'searches', x.searches)
-      order by x.day desc, x.searches desc, x.subject)
-    from (
-      select c.subject, (c.window_start at time zone 'Asia/Beirut')::date as day, sum(c.hits)::integer as searches
-      from private.rate_limit_counters as c
-      where c.action in ('search_trips@86400', 'search_passenger_requests@86400')
-      group by c.subject, c.window_start
-      having sum(c.hits) > v_threshold
-    ) as x), '[]'::jsonb));
-end;
-$$;
-revoke all on function public.admin_list_search_flags() from public, anon, service_role;
-grant execute on function public.admin_list_search_flags() to authenticated;
-comment on function public.admin_list_search_flags() is
-  '08 §9 V-10, §14.2: members past limits.search_flag_per_day searches in a Beirut day; moderator or admin with MFA; user id, day and count only.';

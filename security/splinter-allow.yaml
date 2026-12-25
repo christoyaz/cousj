@@ -305,9 +305,6 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_admin_overview_p_campus_id uuid
     reason: the Overview's counts (06 §9.2, §10); it begins with private.require_staff('moderator') (a live staff role, good standing, aal2 MFA), so any other caller gets forbidden or mfa_required, and it returns counts and campus labels only, never an id of a person, a report or a contest, proved by supabase/tests/database/56-admin-overview.test.sql (B46)
   - name: authenticated_security_definer_function_executable
-    cache_key: authenticated_security_definer_function_executable_public_admin_list_search_flags_
-    reason: the search volume flag (08 §9 V-10, §14.2); it begins with private.require_staff('moderator') (a live staff role, good standing, aal2 MFA), so any other caller gets forbidden or mfa_required, and it returns user ids, days and counts only, never a coordinate, proved by supabase/tests/database/80-limits.test.sql (B47)
-  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_list_campuses_
     reason: the console's campuses list (06 §9.7, §10); it begins with private.require_staff('moderator') (a live staff role, good standing, aal2 MFA), so any other caller gets forbidden or mfa_required, and it returns the campuses' own fields and counts only, never a member, a pin or a member's coordinate, proved by supabase/tests/database/77-admin-list-campuses.test.sql (C07, B44)
   - name: authenticated_security_definer_function_executable

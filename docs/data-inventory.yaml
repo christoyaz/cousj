@@ -1459,10 +1459,10 @@ entries:
     tag: Core
   - table: private.rate_limit_counters
     column: subject
-    purpose: whom or what the counter limits - a member id, a conversation and member id (chat), a trip id (trip edits) or a hashed IP for a pre-auth path; a moderator sees the members past the search flag (admin_list_search_flags)
+    purpose: whom or what the counter limits - a member id, a conversation and member id (chat), a trip id (trip edits) or a hashed IP for a pre-auth path
     sensitivity: X
     source: system
-    visible_to: [system, 'moderators, for search counts past the flag (admin_list_search_flags)']
+    visible_to: [system]
     legal_basis: membership
     retention: 48 h after the window ends (02 §6.13.2)
     retention_job: private.job_purge_counters
@@ -1473,7 +1473,7 @@ entries:
     purpose: the start of the fixed window
     sensitivity: X
     source: system
-    visible_to: [system, 'moderators, for search counts past the flag (admin_list_search_flags)']
+    visible_to: [system]
     legal_basis: membership
     retention: 48 h after the window ends (02 §6.13.2)
     retention_job: private.job_purge_counters
@@ -1484,7 +1484,7 @@ entries:
     purpose: the hits counted in the window
     sensitivity: X
     source: system
-    visible_to: [system, 'moderators, for search counts past the flag (admin_list_search_flags)']
+    visible_to: [system]
     legal_basis: membership
     retention: 48 h after the window ends (02 §6.13.2)
     retention_job: private.job_purge_counters
