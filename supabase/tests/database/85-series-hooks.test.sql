@@ -1,13 +1,14 @@
 -- B37 part 3a (design 03 §3.6 SB-2, SB-3, SB-4, §4.9, §1.8): the standing weekly seats follow their series and their pair.
 -- A series paused pauses its standing seats; resumed, the seats of members who are still active and not blocked come back
--- (a suspended passenger's stays paused); ended, they end (reason series_ended, the passenger told). A block between the
+-- (a suspended passenger's too, B37 part 8h: it is never paused by the suspension, so a pause and resume must not leave it paused;
+-- one whose member is not active and not suspended stays paused); ended, they end (reason series_ended, the passenger told). A block between the
 -- passenger and the driver leaves them as they are (block_user is not touched; the policy hides them, and the renewal leaves them).
 -- Every path that changes a series' status is covered, because the hook is a trigger on trip_series. The hourly job's end-date
 -- step and a member's deletion lock their series in one ascending pass (§1.8 level 2). Fictitious people only; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(32);
+select plan(33);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -142,8 +143,15 @@ update public.trip_series set status = 'paused' where id = 'a2900000-0000-4000-8
 update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '3 days'
   where user_id = pg_temp.uid('U-ACC');
 update public.trip_series set status = 'active' where id = 'a2900000-0000-4000-8000-000000000001';
-select is(pg_temp.sb(), 'paused:-:false', 'a suspended passenger''s seat stays paused when the series resumes');
+select is(pg_temp.sb(), 'active:-:false', 'a suspended passenger''s seat comes back when the series resumes (B37 part 8h: the suspension never paused it)');
 rollback to savepoint resume_suspended;
+
+savepoint resume_not_active;
+update public.trip_series set status = 'paused' where id = 'a2900000-0000-4000-8000-000000000001';
+update public.profile_private set account_status = 'deleting' where user_id = pg_temp.uid('U-ACC');
+update public.trip_series set status = 'active' where id = 'a2900000-0000-4000-8000-000000000001';
+select is(pg_temp.sb(), 'paused:-:false', 'a seat of a member who is neither active nor suspended stays paused when the series resumes');
+rollback to savepoint resume_not_active;
 
 savepoint resume_blocked;
 update public.trip_series set status = 'paused' where id = 'a2900000-0000-4000-8000-000000000001';

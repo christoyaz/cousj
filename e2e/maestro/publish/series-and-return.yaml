@@ -29,6 +29,10 @@ tags:
     visible:
       id: 'publish-campus'
     timeout: 30000
+# A small screen or large text puts the row below the fold, where Maestro does not see it.
+- scrollUntilVisible:
+    element:
+      id: "publish-campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
 - tapOn:
     id: "publish-campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
 - extendedWaitUntil:

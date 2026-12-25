@@ -94,6 +94,8 @@ export type RequestDetail =
       id: string;
       otherMember: OtherMember;
       trip: TripRef;
+      /** The requester asks for the weekly seat on the trip's weekday (B37). */
+      weekly?: true;
       /** The requester's exact point, as the driver sees it ("Jal el Dib, by the bus stop"). */
       stopLabel: string;
       /** Where that point is on the map (M29's map); absent when the read gave none. */
@@ -144,4 +146,6 @@ export type RequestsState =
       toAnswer: readonly ToAnswerItem[];
       sent: readonly SentItem[];
       history: readonly HistoryItem[];
+      /** A later read failed: these rows are from before it (05 §4.1 S-ERR). */
+      stale?: { retrying: boolean };
     };

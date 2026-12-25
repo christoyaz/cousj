@@ -230,7 +230,7 @@ select is(pg_temp.state2('delete from public.bookings where id = ''a3300000-0000
 select columns_are('public', 'ride_requests', array['id', 'kind', 'trip_id', 'passenger_id', 'driver_id', 'scope',
   'pickup_point', 'pickup_label', 'note', 'status', 'closed_reason', 'expires_at', 'decided_at', 'created_at', 'updated_at',
   'booking_id', 'latest_quote_id', 'detour_m', 'detour_s', 'pickup_eta_at', 'campus_eta_at', 'breaks_promise',
-  'passenger_request_id', 'invite_quote_id'],
+  'passenger_request_id', 'invite_quote_id', 'weekly_weekday'],
   'ride_requests gains the booking, the latest quote''s numbers and B32''s pin and invite quote (02 §6.4.3)');
 select col_not_null('public', 'ride_requests', 'breaks_promise', 'breaks_promise is not null');
 select col_default_is('public', 'ride_requests', 'breaks_promise', 'false', 'and false by default');

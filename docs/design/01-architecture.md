@@ -305,6 +305,8 @@ Local traffic stays on the PC and the LAN, carries fictitious data only, and use
 | `ios-sim` (weekly + before each gate, on Codemagic) | §16 | ≈ 35 × 5 ≈ 175 of 250 Codemagic minutes |
 | `deploy-staging` (manual) | §5.4.5 | ≈ 5 × 20 ≈ 100 a month |
 
+- **Note as built (Thu 24 Dec 2026, B17):** `compose-smoke` has its own workflow and runs under `APP_ENV=staging`, since `preflight.sh` accepts no `ci`; the persona flow and the restore drill are not built yet (09 §5.4).
+
 Linux total ≈ 1,300 minutes a month. That fits both GitHub Free (2,000) and Pro (3,000, free through the Student Pack) [V]. OSRM in CI uses the processed Lebanon graph from `actions/cache`, keyed by the PBF date, so it is not rebuilt on every run.
 
 ### 5.4 Staging
@@ -505,7 +507,7 @@ The CoUSJ block added to `infra/compose/.env.example` (names are final; values a
 | `SUPABASE_PUBLIC_URL`, `API_EXTERNAL_URL` | `https://api.<PUBLIC_BASE_DOMAIN>`, `…/auth/v1` | no | Upstream names [V]; must be `https://` (preflight) |
 | `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `JWT_KEYS`, `JWT_JWKS` | generated | secret key and `JWT_KEYS` yes | The new opaque keys and **ES256** signing keys, made by upstream's `utils/generate-keys.sh` then `utils/add-new-auth-keys.sh` [V, `.env.example`]. Clients get only the publishable key |
 | `JWT_SECRET`, `ANON_KEY`, `SERVICE_ROLE_KEY` | generated | yes | Legacy HS256 values still required by upstream [V]. No client or function of ours uses them; `env:check` fails if code references them |
-| `AUTH_PROVIDER` | `keycloak` \| `azure` | no | Written into C4 by `deploy.sh`; production accepts `azure` only |
+| `AUTH_PROVIDER` | `keycloak` \| `azure` | no | Written into C4 by `deploy.sh`; production accepts `azure` only. *As built Thu 24 Dec 2026 (B16a): written on production only; staging keeps what is saved.* |
 | `KEYCLOAK_ENABLED`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_SECRET`, `KEYCLOAK_ISSUER_URL` | `true`, `cousj-supabase`, …, `https://idp.<domain>/realms/usj-dev` | secret yes | Mapped to `GOTRUE_EXTERNAL_KEYCLOAK_*` in our override: GoTrue's built-in `keycloak` provider, the one provider type for the mock (§8.2, 08 §5.1; amended Wed 7 Oct 2026, ADD-AUTH) [I: exact GoTrue names checked in the auth spike] |
 | `AZURE_ENABLED`, `AZURE_CLIENT_ID`, `AZURE_SECRET`, `AZURE_TENANT_URL` | `true`, GUID, …, `https://login.microsoftonline.com/<tenant-id>` | secret yes | Upstream exposes `GOTRUE_EXTERNAL_AZURE_ENABLED/CLIENT_ID/SECRET/REDIRECT_URI` [V, compose]; the tenant URL maps to the provider's URL setting [I] |
 | `AUTH_ALLOWED_TIDS` | comma-separated GUIDs | no | Written to `app.auth_allowed_tids` |
@@ -677,6 +679,7 @@ The 7 Oct instruction asks the selected solution to show its compatibility with 
 
 **The evidence: the WAF lane (`waf` profile, B50a)**
 - **As built, Wed 23 Dec 2026 (B50a part 1; ADR 0026):** local only, as its own Compose project (`infra/waf/docker-compose.waf.yml`, profile `waf`) with a stand-in for the API; no staging name, no weekly job yet. Query strings are removed from its logs.
+- **As built, Thu 24 Dec 2026 (B50a, the weekly job):** `waf-lane.yml` (Saturday 13:17 UTC) runs the lane's own cases, then `int:test` and `idp:test` through the lane in front of the runner's local stack, and keeps the would-block events and the exclusion list as an artefact. The Android suite, the console Playwright run and the k6 smoke are not in it: they wait for the `waf-*` names.
 - **Engine:** our Caddy build plus `coraza-caddy` v2.6.x (OWASP Coraza, Apache-2.0; WebSocket connections pass while the WAF is active since v2.6.0 [V, https://api.github.com/repos/corazawaf/coraza-caddy/releases]) with the OWASP CRS **4.25 LTS** (4.25.2 of 2 Oct 2026 [V, https://api.github.com/repos/coreruleset/coreruleset/releases]); the lane records the exact CRS version it ran. coraza-caddy does **not** inspect WebSocket frames, so the lane cannot show compatibility with a WAF's frame limits: the sheet gives the measured frame types and sizes instead.
 - **Separate hostnames:** the `waf-*` labels (§7.1) reach the same stack through the test WAF; the normal labels stay outside it, so the jury demo, ZAP (DAST) and the self-pentest's raw-HTTP cases never meet a false positive and keep testing the application itself.
 - **Wiring** [I, settled in B50a]: Caddy terminates TLS for `waf-*` (as an appliance would) and hands the request to the `waf` container on the Docker network, which forwards it to an internal Caddy listener serving the normal sites; that listener trusts the `waf` container's address (`trusted_proxies`), so the lane also exercises the client-IP chain of §7.2. GoTrue has one external URL, so the IdP callback hop (`/auth/v1/callback`) and the Keycloak pages stay on the normal names; the lane report says so.
