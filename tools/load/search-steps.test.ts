@@ -77,6 +77,8 @@ describe('planSearchSteps: what it refuses', () => {
     expect(() => plan(args, env, noon, foreign)).toThrow(/not an invented member/);
     const same = Array.from({ length: 20 }, () => rows[0]);
     expect(() => plan(args, env, noon, same)).toThrow(/20 different members/);
+    const sameToken = rows.map((r) => ({ ...r, token: jwt(1) }));
+    expect(() => plan(args, env, noon, sameToken)).toThrow(/20 different members/);
     const sameUser = [...rows.slice(0, 19), { user: names[0] ?? '', token: jwt(98) }];
     expect(() => plan(args, env, noon, sameUser)).toThrow(/20 different members/);
     const badToken = [...rows.slice(0, 19), { user: names[19], token: 'tok\nSECRET' }];
