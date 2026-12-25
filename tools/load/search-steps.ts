@@ -8,7 +8,7 @@
 // redirect is followed; the run stops when, over the whole run so far (from 10 answers), more than 1 % were not a good 200 with a results list, or when a whole step failed. It prints times
 // and counts only, never a token, a key or a member's name. Whoever starts it reads the deploy workflow first and has
 // told Christo the start time (docs/runbooks/load-test.md).
-import { readFileSync } from 'node:fs';
+import { lstatSync, readFileSync, rmSync } from 'node:fs';
 import { assertOutsideRepository } from './paths.ts';
 import { beirutTomorrow, quietWindow } from './run.ts';
 import { STAGING_API, personaNames } from './tokens.ts';
@@ -304,6 +304,38 @@ export function realFetcher(): Fetcher {
     fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 }
 
+export interface CliDeps extends Omit<Deps, 'log'> {
+  readFile?: (path: string) => string;
+  /** Deletes the token file when the run is over. */
+  remove: (path: string) => void;
+  /** Whether a path is a symbolic link (deleting a link would keep the tokens). */
+  isLink: (path: string) => boolean;
+  out: (text: string) => void;
+  err: (text: string) => void;
+  /** Ends the process after a stop signal; the real one is process.exit. */
+  exit?: (code: number) => void;
+}
+
+const DELETE_FAILED =
+  'search-steps: the token file could not be deleted: delete the token file by hand now';
+
+/** The signals that would end the process before the token file is deleted (SIGKILL cannot be caught). */
+const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const;
+
+export function realCliDeps(): CliDeps {
+  return {
+    fetcher: realFetcher(),
+    now: () => new Date(),
+    sleep: (s) => new Promise((resolve) => setTimeout(resolve, s * 1000)),
+    remove: (path) => {
+      rmSync(path, { force: true });
+    },
+    isLink: (path) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true,
+    out: (t) => process.stdout.write(`${t}\n`),
+    err: (t) => process.stderr.write(`${t}\n`),
+  };
+}
+
 /** The line a counted answer goes under: the status and a short plain word of ours or the server's, never a text it chose. */
 function keyOf(
   status: number,
@@ -319,3 +351,81 @@ function keyOf(
   if (word !== undefined) return `${String(status)}:other`;
   return status === 200 && !Array.isArray(parsed.results) ? '200:no_results' : String(status);
 }
+
+/** What a person sees and the exit code. Only this tool's own refusals print their text; anything else prints a fixed line. */
+export async function cli(
+  argv: readonly string[],
+  env: Record<string, string | undefined>,
+  deps: CliDeps,
+): Promise<number> {
+  let tokens: string | null = null;
+  let code = 1;
+  let held: (() => void) | null = null;
+  let onExit: (() => void) | null = null;
+  try {
+    const planned = planSearchSteps(parseSearchArgs(argv), env, deps.now(), deps.readFile);
+    if (deps.isLink(planned.tokens))
+      throw new RunRefused(
+        'the token file must not be a symbolic link (deleting it would keep the tokens)',
+      );
+    // From here the token file is this tool's to delete, whatever happens. A stop signal ends the tool at once, so
+    // it deletes the file first (the run awaits requests, so the handler runs); and anything that ends the process
+    // another way, such as a closed output pipe raising an unhandled error, runs the `exit` hook below.
+    tokens = planned.tokens;
+    const exit = deps.exit ?? ((status: number) => process.exit(status));
+    held = (): void => {
+      try {
+        deps.remove(planned.tokens);
+      } catch {
+        deps.err(DELETE_FAILED);
+      }
+      exit(1);
+    };
+    onExit = (): void => {
+      try {
+        deps.remove(planned.tokens);
+      } catch {
+        // the process is ending: nothing more can be said here
+      }
+    };
+    for (const signal of STOP_SIGNALS) process.on(signal, held);
+    process.once('exit', onExit);
+    const outcome = await runSearchSteps(planned, {
+      ...deps,
+      log: (t) => {
+        deps.out(t);
+      },
+    });
+    code = outcome.halted !== null || outcome.steps.some((s) => s.stopped) ? 1 : 0;
+  } catch (error) {
+    // Deleted below before anything else can go wrong: a failing print must not skip it.
+    try {
+      deps.err(
+        error instanceof RunRefused
+          ? `search-steps: ${error.message}`
+          : `search-steps: failed (${error instanceof Error ? error.name : 'error'})`,
+      );
+    } catch {
+      // the output is gone; the exit code says it
+    }
+  }
+  if (tokens !== null) {
+    try {
+      deps.remove(tokens);
+    } catch {
+      try {
+        deps.err(DELETE_FAILED);
+      } catch {
+        // the output is gone
+      }
+      code = 1;
+    }
+  }
+  // The handlers stay until the file is gone: a stop signal during the delete above still ends in the file deleted.
+  if (held !== null) for (const signal of STOP_SIGNALS) process.off(signal, held);
+  if (onExit !== null) process.off('exit', onExit);
+  return code;
+}
+
+if (import.meta.main)
+  process.exitCode = await cli(process.argv.slice(2), process.env, realCliDeps());
