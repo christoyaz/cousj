@@ -8,7 +8,8 @@ request id of an Edge Function refusal is now asserted.
 
 ### Added
 
-- An attack test that searches every local service log after a live trip for data about members.
+- An attack test that searches the local service logs after a live trip for data about members (the local sign-in
+  server logs names and e-mails at its local level; the staging level is checked apart).
 
 ### Fixed
 

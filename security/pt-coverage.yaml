@@ -289,7 +289,7 @@ rows:
     proof:
       - supabase/tests/database/48-live-sessions.test.sql
       - tools/pentest/log/pt-log-01.int.test.ts
-    note: 'No table can hold a coordinate (T-LIVE-SCHEMA), and a position sent to eta-live and on the live channel is in no local container log. Not done: the same search after a full route on a phone (the Maestro golden path, B21) and on the staging sinks.'
+    note: 'No table can hold a coordinate (T-LIVE-SCHEMA), and a position sent to eta-live and on the live channel is in no local container log. Not searched: the route server and Caddy logs, a database dump, the staging sinks, and a full route on a phone (the Maestro golden path, B21).'
   - id: PT-LIVE-06
     area: Live location
     status: partial
@@ -444,7 +444,7 @@ rows:
     proof:
       - tools/pentest/log/pt-log-01.int.test.ts
       - tools/pentest/log/auth-log-level.int.test.ts
-    note: "After a live trip no container log of the local stack and no audit row holds a member's name, e-mail, message, label, token or coordinate. Not searched: the route server, the edge and WAF logs, the other tables, a database dump and a phone golden path."
+    note: "After a live trip no container log of the local stack holds a member's message, label, token or coordinate, and none but the local sign-in server's holds a name or e-mail (it logs them at its local level; auth-log-level checks the staging level on a second server). Not searched: the route server, the proxy and WAF logs, the database tables and audit log, a database dump and a phone golden path."
   # ---- PT-DL: deep links (08 §5) ---------------------------------------------------------------------------------
   - id: PT-DL-01
     area: Deep links
