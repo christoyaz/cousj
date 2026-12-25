@@ -1,0 +1,163 @@
+# route-data (design 01 §9.1; B15; ADR 0024): once a month a GitHub runner builds the routing graph
+# (tools/osrm/build.ts: Geofabrik's Lebanon extract through OSRM in Docker), asks it the golden routes and reports its
+# size on disk and in memory (tools/osrm/check.ts), and packs it. The graph is sent to the staging host, as ONE tar over
+# the deploy key (`deploy.sh mapdata graph <yyyymmdd> <sha256>`), only while the repository variable ROUTE_DATA_SEND is
+# `on`: the student sets it after reading the sizes of a run.
+# Two jobs, as in map-data, so the key never sits beside repository code:
+# - `build` runs repository code with no environment, no secret and a read-only token;
+# - `send` holds the `staging` environment (branch main only, the real control) and runs no repository code and no
+#   third-party action: it fetches the artifact with the run's own token, checks the digest, and sends it.
+# The host's lock is held from the first byte of the upload. A deploy that meets it tries again (deploy-staging.yml), and
+# `send` stays out of that queue: GitHub keeps one waiting run per queue, so it could drop a waiting deploy.
+# The host refuses other bytes under a date already installed: the pack step gives equal files equal bytes, but a new
+# build of the same extract that differs is refused (send the next extract).
+name: route-data
+
+on:
+  schedule:
+    - cron: '43 3 4 * *' # the 4th of each month, 03:43 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: route-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      vars.STAGING_DEPLOY == 'on' &&
+      github.repository == 'christoyaz/cousj' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read # the checkout
+    outputs:
+      date: ${{ steps.pack.outputs.date }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Build the routing graph
+        run: node tools/osrm/build.ts --out .osrm
+
+      - name: Ask it the golden routes and measure it
+        run: node tools/osrm/check.ts --out .osrm
+
+      - name: Pack it into one tar
+        id: pack
+        run: |
+          set -euo pipefail
+          date="$(cat .osrm/current/dataset.txt)"
+          [[ "$date" =~ ^[0-9]{8}$ ]] || { echo 'dataset.txt holds no yyyymmdd date'; exit 1; }
+          # The names the host's reader accepts, nothing else (never the .osm.pbf).
+          files=(.osrm/current/lebanon.osrm.*)
+          if ((${#files[@]} != 26)); then
+            echo "the build left ${#files[@]} graph files; the host takes exactly 26"
+            exit 1
+          fi
+          (cd .osrm/current && tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+            -cf ../../graph.tar lebanon.osrm.* dataset.txt)
+          size="$(stat -c %s graph.tar)"
+          if ((size > 1610612736)); then
+            echo "the tar is $size bytes: over the host's 1.5 GiB cap (1610612736), so it would be refused"
+            exit 1
+          fi
+          digest="$(sha256sum graph.tar | cut -d' ' -f1)"
+          echo "date=$date" >> "$GITHUB_OUTPUT"
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+          echo "packed the graph of $date: $size bytes"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: route-graph
+          path: graph.tar
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+
+  send:
+    needs: build
+    if: >-
+      vars.ROUTE_DATA_SEND == 'on' &&
+      vars.STAGING_DEPLOY == 'on' &&
+      github.repository == 'christoyaz/cousj' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    permissions:
+      actions: read # this run's artifact
+    steps:
+      - name: Fetch the tar the build job made
+        id: fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          DATE: ${{ needs.build.outputs.date }}
+          DIGEST: ${{ needs.build.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$DATE" =~ ^[0-9]{8}$ && "$(date -u -d "${DATE:0:4}-${DATE:4:2}-${DATE:6:2}" +%Y%m%d 2>/dev/null)" == "$DATE" ]] ||
+            { echo 'the build job gave no real yyyymmdd date: refusing'; exit 1; }
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]] || { echo 'the build job gave no SHA-256: refusing'; exit 1; }
+          id="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" \
+            --jq '[.artifacts[] | select(.name == "route-graph" and (.expired | not))] | sort_by(.created_at) | last | .id // empty')"
+          [[ "$id" =~ ^[0-9]+$ ]] || { echo 'this run has no route-graph artifact: refusing'; exit 1; }
+          gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > route-graph.zip
+          [[ "$(unzip -Z1 route-graph.zip)" == graph.tar ]] || { echo 'the artifact is not exactly graph.tar: refusing'; exit 1; }
+          unzip -p route-graph.zip graph.tar > graph.tar.part
+          mv graph.tar.part graph.tar
+          got="$(sha256sum graph.tar | cut -d' ' -f1)"
+          [[ "$got" == "$DIGEST" ]] ||
+            { echo 'the tar does not match the digest the build job reported: refusing'; exit 1; }
+          echo "fetched graph.tar of $DATE ($(stat -c %s graph.tar) bytes)"
+
+      - name: Send it to the host (it checks every name, and the digest again)
+        id: send
+        env:
+          DATE: ${{ needs.build.outputs.date }}
+          DIGEST: ${{ needs.build.outputs.sha256 }}
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$DATE" =~ ^[0-9]{8}$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]] || { echo 'not a date and a digest: refusing'; exit 1; }
+          [[ -n "$STAGING_SSH_KEY" && -n "$STAGING_HOST" && -n "$STAGING_KNOWN_HOSTS" ]] ||
+            { echo 'the staging environment lacks STAGING_SSH_KEY, STAGING_HOST or STAGING_KNOWN_HOSTS'; exit 1; }
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          umask 077
+          printf '%s\n' "$STAGING_SSH_KEY" > "$dir/key"
+          printf '%s\n' "$STAGING_KNOWN_HOSTS" > "$dir/known_hosts"
+          sent=no
+          for attempt in 1 2 3 4 5 6; do
+            status=0
+            ssh -i "$dir/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$dir/known_hosts" -o BatchMode=yes -o ConnectTimeout=20 \
+              -o ServerAliveInterval=30 "deploy@$STAGING_HOST" "mapdata graph $DATE $DIGEST" < graph.tar > "$dir/reply" 2>&1 || status=$?
+            cat "$dir/reply"
+            if ((status == 0)); then
+              sent=yes
+              break
+            fi
+            echo "attempt $attempt of 6 failed (exit $status)"
+            # Again only when the host never judged the graph: a deploy holding its lock, or a connection lost with
+            # no verdict in the reply (a drop before the verdict arrived cannot be told from a drop before the install).
+            if ! grep 'another deploy is running' "$dir/reply" >/dev/null; then
+              if ((status != 255)) || grep 'error: ' "$dir/reply" >/dev/null; then break; fi
+            fi
+            if ((attempt < 6)); then sleep 90; fi
+          done
+          [[ "$sent" == yes ]] || { echo 'the graph was not installed'; exit 1; }
+          echo "### Routing graph of $DATE installed on staging" >> "$GITHUB_STEP_SUMMARY"

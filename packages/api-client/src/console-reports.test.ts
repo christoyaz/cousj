@@ -4,13 +4,18 @@ import {
   adminDismissReport,
   adminEscalateReport,
   adminGetReport,
+  adminGetReportConversation,
   adminListReports,
+  adminRemoveMessage,
+  adminSecurityCancel,
   adminReopenReport,
   createClient,
   reportFilterArgs,
   type Database,
   type GetReportClient,
   type ListReportsClient,
+  type ReportConversationClient,
+  type SecurityCancelClient,
   type ReportActionClient,
 } from '../index.ts';
 
@@ -280,5 +285,104 @@ describe('the four report actions', () => {
     const odd = rpcClient(ok({ id: ID }));
     const bad = await adminEscalateReport(odd.client, ID, REASON, new AbortController().signal);
     expect(bad.error?.code).toBe('unknown');
+  });
+});
+
+describe('the report conversation calls', () => {
+  function conversationClient(answer: Answer) {
+    const { client, calls } = rpcClient(answer);
+    return { client: client as unknown as ReportConversationClient, calls };
+  }
+
+  it('reads the conversation with a reason, under the caller signal', async () => {
+    const { client, calls } = conversationClient(ok({ messages: [], truncated: false }));
+    const signal = new AbortController().signal;
+    const answer = await adminGetReportConversation(client, ID, REASON, signal);
+    expect(calls).toEqual([
+      {
+        name: 'admin_get_report_conversation',
+        args: { p_report_id: ID, p_reason: REASON },
+        signal,
+      },
+    ]);
+    expect(answer.data).toEqual({ messages: [], truncated: false });
+  });
+
+  it('removes a message by number, with the reason and the request id', async () => {
+    const { client, calls } = conversationClient(ok({ action_id: ID, message_id: 41 }));
+    const signal = new AbortController().signal;
+    const answer = await adminRemoveMessage(
+      client,
+      { reportId: ID, messageId: '41', reason: REASON, clientRequestId: ID },
+      signal,
+    );
+    expect(calls).toEqual([
+      {
+        name: 'admin_remove_message',
+        args: { p_report_id: ID, p_message_id: 41, p_reason: REASON, p_client_request_id: ID },
+        signal,
+      },
+    ]);
+    expect(answer.data).toEqual({ actionId: ID, messageId: '41' });
+  });
+
+  it('answers unknown for a malformed conversation', async () => {
+    const { client } = conversationClient(ok({ messages: 'no' }));
+    const answer = await adminGetReportConversation(
+      client,
+      ID,
+      REASON,
+      new AbortController().signal,
+    );
+    expect(answer.error?.code).toBe('unknown');
+  });
+});
+
+describe('adminSecurityCancel', () => {
+  const DONE = { action_id: ID, trips_cancelled: 1, bookings_cancelled: 2, requests_cancelled: 0 };
+  const request = {
+    tripId: ID,
+    scope: 'occurrence' as const,
+    reason: REASON,
+    userMessage: null,
+    reportIds: [ID],
+    clientRequestId: ID,
+  };
+
+  it('sends the trip, the scope, the reason and the named reports; no message when none was written', async () => {
+    const { client, calls } = rpcClient(ok(DONE));
+    const signal = new AbortController().signal;
+    const answer = await adminSecurityCancel(
+      client as unknown as SecurityCancelClient,
+      request,
+      signal,
+    );
+    expect(calls).toEqual([
+      {
+        name: 'admin_security_cancel',
+        args: {
+          p_trip_id: ID,
+          p_scope: 'occurrence',
+          p_reason: REASON,
+          p_report_ids: [ID],
+          p_client_request_id: ID,
+        },
+        signal,
+      },
+    ]);
+    expect(answer.data).toMatchObject({ tripsCancelled: 1, bookingsCancelled: 2 });
+  });
+
+  it('sends the message to the members when there is one', async () => {
+    const { client, calls } = rpcClient(ok(DONE));
+    await adminSecurityCancel(
+      client as unknown as SecurityCancelClient,
+      { ...request, scope: 'series_future', userMessage: 'Fictitious note.' },
+      new AbortController().signal,
+    );
+    expect(calls[0]?.args).toMatchObject({
+      p_scope: 'series_future',
+      p_user_message: 'Fictitious note.',
+    });
   });
 });

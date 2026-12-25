@@ -28,23 +28,25 @@
 
 <!-- hand:flows -->
 
+Tests cited below: `database/`, `hooks/` and `rpc/` are under `supabase/tests/`, `functions/` under `supabase/`; other `*/__tests__/` paths are under `apps/mobile/src/features/`.
+
 Main flow (M13, M29; `apps/mobile/src/features/requests/`):
 
-1. The driver opens a request. The app asks a route quote with the new stop (`trip-quote`, mode `insert`) and shows detour and arrival.
-2. Accept calls `accept_ride_request` with the quote. The server creates the booking, inserts the stop, takes a seat, opens the chat and tells the passenger.
-3. Decline calls `decline_ride_request`; the passenger is told and the 7-day cool-down starts.
+1. The driver opens a request. The app asks a route quote with the new stop (`trip-quote`, mode `insert`) and shows detour and arrival. (`requests/__tests__/RequestAnswer.test.tsx`, `functions/trip-quote/insert.test.ts`)
+2. Accept calls `accept_ride_request` with the quote. The server creates the booking, inserts the stop, takes a seat, opens the chat and tells the passenger. (`database/28-accept.test.sql`, `database/34-conversations.test.sql`)
+3. Decline calls `decline_ride_request`; the passenger is told and the 7-day cool-down starts. (`database/29-decline.test.sql`, `database/58-invites-limits.test.sql`)
 
-An invite is answered the same way by the passenger, with their own quote (mode `invite`).
+An invite is answered the same way by the passenger, with their own quote (mode `invite`). (`requests/__tests__/InviteAnswer.test.tsx`, `database/58-invite-respond.test.sql`)
 
 Outcomes returned without an error:
 
 | Outcome | Meaning |
 | --- | --- |
-| `expired` | the request ran out before the answer |
-| `unavailable` | the other side is inactive, or the posted request is closed |
-| `invite_stale` | the route changed: the detour grew too much or the promise now breaks |
+| `expired` | the request ran out before the answer (`database/28-accept.test.sql`, `database/58-invite-respond.test.sql`) |
+| `unavailable` | the other side is inactive, or the posted request is closed (`database/28-accept.test.sql`, `database/58-invite-respond.test.sql`) |
+| `invite_stale` | the route changed: the detour grew too much or the promise now breaks (`database/58-invite-respond.test.sql`) |
 
-Other effects: the passenger's other pending requests for the same direction and day are withdrawn; booked passengers whose pickup moves by more than the threshold are told (`trip.route_changed`) and may cancel free.
+Other effects: the passenger's other pending requests for the same direction and day are withdrawn; booked passengers whose pickup moves by more than the threshold are told (`trip.route_changed`) and may cancel free. (`database/28-accept.test.sql`)
 
 <!-- /hand:flows -->
 
@@ -54,14 +56,14 @@ Other effects: the passenger's other pending requests for the same direction and
 
 | Rule | `app_settings` key and default |
 | --- | --- |
-| A request that makes the car late needs the driver's explicit acknowledgement | |
-| Invite quote may grow at most 300 s of detour | `invite.max_detour_growth_s` = 300 |
-| Route quote lifetime | `route.quote_ttl` = 10 min |
-| Waiting time counted per pickup | `trip.pickup_dwell_s` = 60 s |
-| Pickup shift that notifies passengers | `route.shift_notify_threshold_s` = 300 s |
-| Cool-down after a decline | `request.decline_cooldown_days` = 7 |
+| A request that makes the car late needs the driver's explicit acknowledgement | (`database/28-accept.test.sql`) |
+| Invite quote may grow at most 300 s of detour | `invite.max_detour_growth_s` = 300 (`database/58-invite-respond.test.sql`) |
+| Route quote lifetime | `route.quote_ttl` = 10 min (`database/27-insert-quote.test.sql`) |
+| Waiting time counted per pickup | `trip.pickup_dwell_s` = 60 s (`functions/trip-quote/insert.test.ts`) |
+| Pickup shift that notifies passengers | `route.shift_notify_threshold_s` = 300 s (`database/28-accept.test.sql`) |
+| Cool-down after a decline | `request.decline_cooldown_days` = 7 (`database/58-invite-decline-withdraw.test.sql`) |
 
-The cancellation, no-show, contest and late rules in force are copied into the booking at acceptance (`rules_snapshot`). No price is locked (pricing is not built).
+The cancellation, no-show, contest and late rules in force are copied into the booking at acceptance (`rules_snapshot`). No price is locked (pricing is not built). (`database/28-accept.test.sql`)
 
 <!-- /hand:rules -->
 
@@ -98,15 +100,15 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `not_found` | not the caller's to answer, or blocked |
-| `invalid_state` | request or trip not open |
-| `seat_unavailable` | no seat left |
-| `booking_conflict` | the passenger or the driver is busy then |
-| `late_risk_not_acknowledged` | the stop breaks the latest arrival |
-| `route_changed`, `quote_expired` | take a new quote |
-| `invalid_input` | the quote does not match |
-| `rate_limited` | quotes over `limits.quotes_per_min` (30) |
-| `account_inactive`, `idempotency_key_reused` | as elsewhere |
+| `not_found` | not the caller's to answer, or blocked (`database/28-accept.test.sql`, `database/29-decline.test.sql`) |
+| `invalid_state` | request or trip not open (`database/28-accept.test.sql`, `database/29-decline.test.sql`) |
+| `seat_unavailable` | no seat left (`database/28-accept.test.sql`) |
+| `booking_conflict` | the passenger or the driver is busy then (`database/28-accept.test.sql`) |
+| `late_risk_not_acknowledged` | the stop breaks the latest arrival (`database/28-accept.test.sql`) |
+| `route_changed`, `quote_expired` | take a new quote (`database/28-accept.test.sql`) |
+| `invalid_input` | the quote does not match (`database/28-accept.test.sql`) |
+| `rate_limited` | quotes over `limits.quotes_per_min` (30) (`database/35-trip-quote-insert.test.sql`) |
+| `account_inactive`, `idempotency_key_reused` | as elsewhere (`database/28-accept.test.sql`, `database/29-decline.test.sql`, `rpc/accept_ride_request.test.sql`) |
 
 Sources: `supabase/migrations/20261128234000_b33_accept.sql`, `20261128235000_b33_decline.sql` and later replacements; tests `supabase/tests/database/28-accept.test.sql`, `29-decline.test.sql`.
 

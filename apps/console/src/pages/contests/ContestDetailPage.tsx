@@ -6,10 +6,12 @@
 // may open it and who may decide.
 import { adminGetDispute, type DisputeDetail, type DisputeMember } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
+import { ReadFailure } from '../../api/read-failure';
+import { AuditTrail } from '../../components/AuditTrail';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -21,7 +23,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LINK =
   'inline-flex min-h-12 items-center rounded-md text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring';
 
-class ReadFailed extends Error {}
+// A ReadFailure carries the server's code, so the route guard can see reauth_required and mfa_required.
+class ReadFailed extends ReadFailure {}
 
 const chip = (member: DisputeMember | null) =>
   member === null ? null : { id: member.id, displayName: member.display_name };
@@ -54,6 +57,9 @@ export function ContestDetailPage() {
   const query = useQuery({
     queryKey: ['contest', id],
     enabled: valid,
+    // Each read is audited as dispute.view (06 §5.6): a page is read when opened or changed, not on focus (§8.4).
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryFn: async ({ signal }) => {
       const result = await adminGetDispute(client, id, signal);
       if (result.error !== null) throw new ReadFailed(result.error.code);
@@ -81,7 +87,19 @@ export function ContestDetailPage() {
     );
   }
   if (query.data === undefined) return <p role="status">{t('console.contests.loading')}</p>;
-  return <Detail d={query.data} now={now} back={back} />;
+  // The wrapper stays, so a failed re-read says so above the contest without remounting what is under it.
+  return (
+    <div className="grid gap-4">
+      {query.isError ? (
+        <ErrorMessage
+          code={query.error instanceof ReadFailed ? query.error.message : 'unknown'}
+          reference={reference}
+        />
+      ) : null}
+      {/* Keyed: the dialog, the choice and the outcome belong to one contest and never carry over to another. */}
+      <Detail key={query.data.id} d={query.data} now={now} back={back} />
+    </div>
+  );
 }
 
 function History({ title, counts }: { title: string; counts: DisputeDetail['contester_history'] }) {
@@ -102,17 +120,34 @@ function History({ title, counts }: { title: string; counts: DisputeDetail['cont
 
 function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode }) {
   const { t } = useTranslation();
+  // What happened to this moderator's decision: the panel it was made in is gone once the contest is decided.
+  const [outcome, setOutcome] = useState<'done' | 'changed' | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The button that opened the dialog went with the panel: focus the page's title, after the dialog lets go.
+  const panelGone = outcome === 'done' || (outcome !== null && d.status !== 'open');
+  useEffect(() => {
+    if (!panelGone) return;
+    const timer = setTimeout(() => heading.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [panelGone]);
   return (
-    <div className="grid gap-4">
+    <div className="@container grid gap-4">
       {back}
+      {outcome === 'changed' && d.status !== 'open' ? (
+        <p role="alert" className="font-medium text-destructive">
+          {t('console.contests.decide.changed')}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{contestLabel(t, 'subject', d.subject)}</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
+          {contestLabel(t, 'subject', d.subject)}
+        </h1>
         <StatusBadge
           tone={d.status === 'decided' ? 'success' : d.status === 'open' ? 'info' : 'neutral'}
           label={contestLabel(t, 'status', d.status)}
         />
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-4 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @3xl:items-start">
         <div className="grid gap-4">
           <div className="grid gap-4 xl:grid-cols-2">
             <Section title={t('console.contests.section.contest')}>
@@ -180,6 +215,7 @@ function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode
               )}
             </Section>
           </div>
+          <AuditTrail entity="dispute" id={d.id} now={now} />
           <Section title={t('console.contests.timeline')}>
             <ol aria-label={t('console.contests.timeline')} className="grid gap-2">
               {d.timeline.map((e, index) => (
@@ -222,7 +258,14 @@ function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode
           </Section>
         </div>
         <div className="grid gap-4 lg:sticky lg:top-4">
-          {d.status === 'open' ? <DecidePanel d={d} /> : null}
+          {outcome === 'done' ? <p role="status">{t('console.contests.decide.done')}</p> : null}
+          {d.status === 'open' && outcome !== 'done' ? (
+            <DecidePanel
+              d={d}
+              onDecided={() => setOutcome('done')}
+              onChanged={() => setOutcome('changed')}
+            />
+          ) : null}
           {d.status !== 'decided' || d.decision === null ? null : (
             <Section title={t('console.contests.section.decision')}>
               <dl className="grid gap-1">

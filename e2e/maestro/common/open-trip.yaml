@@ -1,0 +1,18 @@
+# Sub-flow: open one trip's page by its link and wait for its sheet: the passenger's (`trip.sheet`, M26) or, with
+# WAIT_ID=trip.driver.sheet, the driver's (M34). TRIP_ID names the trip; the caller passes the seed's
+# key for it as `TRIP_ID` (T1 a2800000-0000-4000-8000-000000000001, TODAY d2300000-0000-4000-8000-000000000003, both
+# Karim Haddad's, with Maya Khoury riding). The scheme is the development build's. UNVERIFIED: never run on a device.
+appId: app.cousj.dev
+---
+- openLink: "cousj-dev://trip/${typeof TRIP_ID !== 'undefined' && TRIP_ID || 'a2800000-0000-4000-8000-000000000001'}"
+# iOS asks before it opens a link; Android does not, so the step is skipped there.
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'
+- extendedWaitUntil:
+    visible:
+      id: "${typeof WAIT_ID !== 'undefined' && WAIT_ID || 'trip.sheet'}"
+    timeout: 60000

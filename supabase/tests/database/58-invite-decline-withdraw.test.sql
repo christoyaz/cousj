@@ -119,7 +119,8 @@ select is(pg_temp.out(pg_temp.withdraw('U-DRV')), 'withdrawn', 'the outcome is w
 -- withdrawn"; the request, the trip, the campus and the direction stay in the ctx as for a seat request.
 select is(pg_temp.withdraw('U-DRV', null, $q$select n.ctx - 'campus_id' from public.notifications as n
     where n.user_id = pg_temp.uid('U-PIN') and n.type = 'request.withdrawn'$q$) #> '{probe}',
-  (select jsonb_build_object('kind', 'invite', 'request_id', r.id, 'trip_id', r.trip_id, 'direction', t.direction)
+  (select jsonb_build_object('kind', 'invite', 'request_id', r.id, 'trip_id', r.trip_id, 'direction', t.direction,
+    'departure_at', to_char(t.departure_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
      from public.ride_requests as r join public.trips as t on t.id = r.trip_id where r.id = pg_temp.k('ia')),
   'the withdrawn invite''s notice carries kind invite, with the request, the trip and the direction');
 select is((select p.status::text from public.passenger_requests as p where p.id = pg_temp.k('r2')), 'open',

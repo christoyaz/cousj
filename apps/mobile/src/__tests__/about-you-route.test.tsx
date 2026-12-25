@@ -8,6 +8,10 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual<object>('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
+// The boot gate (about-you-required.test.ts, AboutYouRoute.test.tsx): the member is in the app.
+jest.mock('../features/boot', () => ({
+  useBoot: () => ({ state: { kind: 'active', offline: false }, retry: jest.fn() }),
+}));
 const answer = (data: unknown) => Promise.resolve({ data, error: null, status: 200 });
 const mockRpc = jest.fn((name: string) => ({
   abortSignal: () =>

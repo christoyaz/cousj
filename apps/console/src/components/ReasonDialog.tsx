@@ -17,6 +17,8 @@ export const USER_MESSAGE_MAX = 300;
 export interface ReasonResult {
   reason: string;
   userMessage: string | null;
+  /** The picked category, when the dialog asks for one. */
+  category?: string;
   clientRequestId: string;
 }
 
@@ -31,10 +33,16 @@ export interface ReasonDialogProps {
   /** Ready-made reasons (already translated) that fill the reason box. */
   templates?: readonly string[];
   allowUserMessage?: boolean;
+  /** The message box's label, when more than the one member reads it. */
+  userMessageLabel?: string;
   /** A word the staff member types before Confirm (a ban, the kill switch, a role grant). */
   confirmWord?: string;
+  /** A category the member is shown: one must be picked, and none is picked beforehand. */
+  category?: { legend: string; options: readonly { value: string; label: string }[] };
   /** True while the mutation runs: Confirm is disabled (06 §5.5). */
   pending?: boolean;
+  /** True while Confirm must wait for something else, such as the consequences; Cancel still works. */
+  blocked?: boolean;
 }
 
 export function ReasonDialog({ open, onOpenChange, ...props }: ReasonDialogProps) {
@@ -63,8 +71,11 @@ function ReasonForm({
   consequence,
   templates = [],
   allowUserMessage = false,
+  userMessageLabel,
   confirmWord,
+  category,
   pending = false,
+  blocked = false,
   onCloseAutoFocus,
 }: Omit<ReasonDialogProps, 'open' | 'onOpenChange'> & {
   onCloseAutoFocus: (event: Event) => void;
@@ -74,15 +85,25 @@ function ReasonForm({
   const [reason, setReason] = useState('');
   const [userMessage, setUserMessage] = useState('');
   const [typed, setTyped] = useState('');
+  // A word asked for again (a box unticked and ticked) is typed again.
+  const [typedFor, setTypedFor] = useState(confirmWord);
+  if (typedFor !== confirmWord) {
+    setTypedFor(confirmWord);
+    setTyped('');
+  }
+  const [picked, setPicked] = useState<string | null>(null);
+  const categoryName = useId();
   const reasonCount = useId();
   const messageCount = useId();
+  const reasonRule = useId();
 
   const trimmed = reason.trim();
   const message = userMessage.trim();
   const reasonOk = trimmed.length >= REASON_MIN && trimmed.length <= REASON_MAX;
   const messageOk = message.length <= USER_MESSAGE_MAX;
   const wordOk = confirmWord === undefined || typed === confirmWord;
-  const canConfirm = reasonOk && messageOk && wordOk && !pending;
+  const categoryOk = category === undefined || picked !== null;
+  const canConfirm = reasonOk && messageOk && wordOk && categoryOk && !pending && !blocked;
 
   return (
     <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
@@ -102,6 +123,7 @@ function ReasonForm({
             onConfirm({
               reason: trimmed,
               userMessage: message === '' ? null : message,
+              ...(category === undefined || picked === null ? {} : { category: picked }),
               clientRequestId,
             });
           }
@@ -128,18 +150,38 @@ function ReasonForm({
               onChange={(event) => setReason(event.target.value)}
               autoComplete="off"
               spellCheck
-              aria-describedby={reasonCount}
+              aria-describedby={`${reasonRule} ${reasonCount}`}
               aria-invalid={reason !== '' && !reasonOk}
             />
           </label>
+          <span id={reasonRule} className="text-xs text-muted-foreground">
+            {t('console.reason.noPersonalData')}
+          </span>
           <span id={reasonCount} className="text-xs text-muted-foreground">
             {t('console.reason.counter', { count: trimmed.length, max: REASON_MAX })}
           </span>
         </div>
+        {category === undefined ? null : (
+          <fieldset className="grid gap-1 text-sm">
+            <legend className="font-medium">{category.legend}</legend>
+            {category.options.map((option) => (
+              <label key={option.value} className="flex min-h-12 items-center gap-3">
+                <input
+                  type="radio"
+                  name={categoryName}
+                  value={option.value}
+                  checked={picked === option.value}
+                  onChange={() => setPicked(option.value)}
+                />
+                {option.label}
+              </label>
+            ))}
+          </fieldset>
+        )}
         {allowUserMessage ? (
           <div className="grid gap-1">
             <label className="grid gap-1 text-sm font-medium">
-              {t('console.reason.userMessage')}
+              {userMessageLabel ?? t('console.reason.userMessage')}
               <Textarea
                 value={userMessage}
                 onChange={(event) => setUserMessage(event.target.value)}

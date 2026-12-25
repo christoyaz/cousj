@@ -88,11 +88,15 @@ export interface CousjMapProps {
   onLoadState?: (state: 'loaded' | 'failed') => void;
   /** Asks for the member's position on the first open (the pin picker only, 05 §10.1); off by default. */
   askLocation?: boolean;
+  /** Use no position, whatever was granted (a withdrawn consent): no dot, no open explainer, no move to a fix. */
+  hidePosition?: boolean;
   /** Called once when the OS location grant was just given (the pin picker records its consent then). */
   onLocationGranted?: () => void;
   /** The credit's distance from the bottom, so a screen keeps it 8 dp above its sheet (07 §5.3). */
   attributionBottom?: number;
   children?: ReactNode;
+  /** Drawn over the map and under the location explainer (the pin picker's "Map unavailable"). */
+  cover?: ReactNode;
   /** The platform's location ports; tests give fakes. */
   locationPorts?: MapLocationPorts;
   testID?: string;
@@ -117,11 +121,13 @@ export function CousjMap({
   onMoveEnd,
   ref,
   askLocation = false,
+  hidePosition = false,
   showPosition = false,
   onLoadState,
   onLocationGranted,
   attributionBottom,
   children,
+  cover,
   locationPorts = platformLocationPorts,
   testID = 'cousj-map',
 }: CousjMapProps) {
@@ -169,6 +175,16 @@ export function CousjMap({
     [answerExplainer],
   );
   useEffect(() => () => answerExplainer(false), [answerExplainer]);
+  // The position becoming hidden while an ask waits: the ask is answered no, and a fix already on its way is
+  // dropped (the count moved while it was read).
+  const hidings = useRef(0);
+  useEffect(() => {
+    if (hidePosition) return undefined;
+    return () => {
+      hidings.current += 1;
+      answerExplainer(false);
+    };
+  }, [hidePosition, answerExplainer]);
 
   useImperativeHandle(
     ref,
@@ -180,7 +196,9 @@ export function CousjMap({
         camera.current?.zoomTo(next, { duration: CAMERA_MS });
       },
       locate: async () => {
+        const before = hidings.current;
         const outcome = await locateMe(locationPorts, showExplainer);
+        if (hidings.current !== before) return { kind: 'declined' };
         if (outcome.kind === 'found') {
           setAccess('granted');
           camera.current?.easeTo({
@@ -241,10 +259,11 @@ export function CousjMap({
                 : { center: [center.lng, center.lat], zoom, ...(padding ? { padding } : {}) }
             }
           />
-          {(showPosition || access === 'granted') && <UserLocation />}
+          {!hidePosition && (showPosition || access === 'granted') && <UserLocation />}
           {children}
         </Map>
       )}
+      {cover}
       <View style={{ position: 'absolute', end: edge, bottom: attributionBottom ?? edge }}>
         <AttributionControl />
       </View>

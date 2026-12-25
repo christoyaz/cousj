@@ -10,7 +10,7 @@ import { renderWithI18n } from '../../../test/render';
 import { findFormReducer, initialFindForm, type FindForm } from '../form';
 import { WhereToScreen } from '../screens/WhereToScreen';
 
-const NOW = new Date('2026-10-12T06:41:00Z'); // Mon 12 Oct 2026, 09:41 in Beirut (UTC+3)
+const NOW = new Date('2026-10-12T03:41:00Z'); // Mon 12 Oct 2026, 06:41 in Beirut (UTC+3), before the times picked
 const CAMPUSES: CampusOption[] = [
   {
     id: 'id-CXB',
@@ -117,6 +117,14 @@ describe('WhereToScreen (M22)', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Thu 15 Oct' }));
     expect(screen.getByRole('radio', { name: 'Thu 15 Oct', checked: true })).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Today', checked: false })).toBeOnTheScreen();
+  });
+
+  it('opens the time picker a few minutes ahead, so that taking the time shown today is not already past', async () => {
+    await renderWithI18n(<Screen initial={ready()} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Arrive at CXA North Hill by' }));
+    const shown = screen.getByTestId('find.time-picker').props as { date?: number; value?: Date };
+    const at = shown.value?.getTime() ?? shown.date ?? 0;
+    expect(at).toBeGreaterThanOrEqual(NOW.getTime() + 60_000);
   });
 
   it('keeps Search off until the time is set, then searches', async () => {

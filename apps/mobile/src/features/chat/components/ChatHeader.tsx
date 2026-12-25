@@ -115,7 +115,7 @@ export function ChatHeader({
         <Avatar name={name} size="sm" testID={`${testID}-avatar`} />
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <AppText role="cardTitle" numberOfLines={1} style={{ flexShrink: 1 }}>
+            <AppText role="cardTitle" numberOfLines={2} style={{ flexShrink: 1 }}>
               {name}
             </AppText>
             {verified ? (

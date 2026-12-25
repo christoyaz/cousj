@@ -147,7 +147,8 @@ select is(pg_temp.run(), 0, 'the trip end is when it completed, not its planned 
 rollback to savepoint later_end;
 savepoint other_ends;
 update public.trips set status = 'lapsed', completed_at = null where id = pg_temp.t1();
-select is(pg_temp.run(), 1, 'a lapsed trip is pseudonymised too');
+-- A lapsed trip ends at its window: T1's is tomorrow morning, more than a day ahead just after midnight in Beirut.
+select is(pg_temp.run('2 days'), 1, 'a lapsed trip is pseudonymised too');
 rollback to savepoint other_ends;
 savepoint cancelled;
 update public.trips set status = 'cancelled', completed_at = null, cancelled_at = now(),
@@ -169,6 +170,9 @@ select is(pg_temp.kept(), '0 0 0 0 0', 'privacy-retention runs the step');
 select is((select r.error from private.job_runs as r where r.job = 'privacy-retention' order by r.id desc limit 1),
   null::text, 'with no error');
 rollback to savepoint nightly;
+-- The other steps still run: T1's closed requests are decided lately, so the request step leaves them.
+update public.ride_requests set decided_at = (select due from before_)
+where trip_id = pg_temp.t1() and status in ('declined', 'withdrawn', 'expired', 'cancelled');
 create function tests.refuse_delete() returns trigger language plpgsql as $$
 begin
   raise exception using errcode = 'P0001', message = 'planted';

@@ -1,0 +1,30 @@
+# The lane in front of the real local stack (B50a part 2), on top of docker-compose.waf.yml:
+#   WAF_BLOCKING_PARANOIA=2 docker compose -f infra/waf/docker-compose.waf.yml \
+#     -f infra/waf/docker-compose.stack.yml --profile waf up -d --build --wait
+# then SUPABASE_API_URL=http://127.0.0.1:18090 on each of `pnpm int:test` and `pnpm idp:test` (paranoia 2 with
+# detection mode shows the level 2 matches of calls that succeed).
+# Path: a test on this machine -> front (:18090) -> waf -> edge -> api-gw (a relay) -> the local Supabase stack.
+# The tests call 127.0.0.1; `front` gives the request the API's host name, as a client of staging would send it,
+# so the host rule of the rule set and the exclusions apply as they would there.
+services:
+  front:
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    profiles: [waf]
+    volumes:
+      - ./fixtures/stack-front.Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - 127.0.0.1:18090:8090
+    networks: [lane]
+
+  api-gw:
+    volumes: !override
+      - ./fixtures/stack-relay.Caddyfile:/etc/caddy/Caddyfile:ro
+    extra_hosts:
+      - host.docker.internal:host-gateway
+
+  edge:
+    environment:
+      # The suites sign in and call far faster than one person: the rate limits are PT-WAF-03's subject, not this run's.
+      EDGE_RATE_AUTH_PER_MIN: '100000'
+      EDGE_RATE_REALTIME_PER_MIN: '100000'
+      EDGE_RATE_API_PER_MIN: '100000'

@@ -28,6 +28,7 @@ const HAND = [
   'DUCKDNS_TOKEN',
   'EXPO_ACCESS_TOKEN',
   'ACME_EMAIL',
+  'STAFF_PERSONA_PASSWORD',
   'RESTIC_REPOSITORY',
   'AZURE_ACCOUNT_NAME',
   'AZURE_ACCOUNT_SAS',
@@ -204,7 +205,7 @@ describe('env-assemble.sh', () => {
       expect(file.get(name), name).not.toBe('');
     }
     expect(run.out).toMatch(
-      /filled \d+ names; type these 7 by hand: DUCKDNS_TOKEN EXPO_ACCESS_TOKEN ACME_EMAIL RESTIC_REPOSITORY AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY/,
+      /filled \d+ names; type these 8 by hand: DUCKDNS_TOKEN EXPO_ACCESS_TOKEN ACME_EMAIL STAFF_PERSONA_PASSWORD RESTIC_REPOSITORY AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY/,
     );
   });
 

@@ -29,7 +29,8 @@ Persona-by-persona authorisation requests over HTTP; scanners (Semgrep, gitleaks
 | ------------------ | --------------------------------------------------- | ------------------------- |
 | Local stack and CI | authorisation, database, function and console tests | available                 |
 | Staging host       | dynamic scans, TLS, load                            | deployed; scans not built |
-| `waf-*` hostnames  | WAF cases                                           | **not built** (B50a)      |
+| Local test WAF     | WAF cases, and the API suites through it            | built (`infra/waf/`)      |
+| `waf-*` hostnames  | WAF cases on the staging host                       | **not built** (B50a)      |
 
 ## Roles
 
@@ -60,13 +61,21 @@ Features frozen; deployed build identified by commit; `ci-ok` green; personas se
 
 Partial coverage only, not a substitute for running the catalogue.
 
-| Cases                           | Covered by                                                                                        |
-| ------------------------------- | ------------------------------------------------------------------------------------------------- |
-| PT-AUTHZ, PT-BOLA, PT-BFLA      | the RLS and RPC matrix tests                                                                      |
-| PT-RT                           | `tools/realtime/user-topic.int.test.ts`                                                           |
-| PT-LIVE-01 to 04, 06            | database and Realtime tests, `native-guard`, the location lint rule (`packages/config/eslint.js`) |
-| PT-CONF                         | database configuration check, Splinter                                                            |
-| PT-SC (part)                    | dependency audit and secret scan in CI; no SBOM                                                   |
-| PT-EDGE-01 (configuration only) | `tools/checks/caddyfile.test.ts`; not run against a server                                        |
+| Cases                                     | Covered by                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| PT-AUTHZ                                  | the RLS and RPC matrix tests                                                                      |
+| PT-AUTH, SESS, BOLA, BOPLA, BFLA, RT, VIS | per case, with what stays partial or not built: `security/pt-coverage.yaml`                       |
+| PT-WAF-02, 03, 06; PT-LOG-01 (part)       | `tools/waf/lane.int.test.ts`, on a developer machine, not in CI                                   |
+| PT-LIVE (05 and 06 partial)               | database and Realtime tests, `native-guard`, the location lint rule (`packages/config/eslint.js`) |
+| PT-RATE, INJ, XSS, ERR, ARR, PRIV, DL     | in part, per case: `security/pt-coverage.yaml`                                                    |
+| PT-CONF                                   | database configuration check, Splinter                                                            |
+| PT-SC (part)                              | dependency audit and secret scan in CI; SBOM by hand (chapter 14)                                 |
+| PT-EDGE-01 (configuration only)           | `tools/checks/caddyfile.test.ts`; not run against a server                                        |
 
-Not covered by any run: PT-LOG-01, PT-MOB, PT-NET, PT-WAF, PT-XSS as a test pass, PT-DL on a device.
+Not covered: PT-LOG-01 over the whole stack, PT-MOB, PT-NET, the other PT-WAF cases, the cases the register marks partial, not local or not built, PT-DL on a device.
+
+## WAF run of Wed 23 Dec 2026
+
+On a developer machine, the integration suite (91 tests) and the sign-in suite (81 tests) passed with the test WAF in front of the local stack in detection mode at blocking paranoia 2. The only rules that matched were on one test's `text/plain` call (Annex I, I.3). The files that sign in or call the API through `SUPABASE_API_URL` (the Realtime, push and Keycloak GoTrue suites) went through it; the seed and race files and `claims.int.test.ts` do not call it that way. Realtime frames went through it; Coraza does not inspect them. Repeat: the commands at the top of `infra/waf/docker-compose.stack.yml`, which include running each suite with `SUPABASE_API_URL`.
+
+The same two suites then passed in **blocking** mode (Thu 24 Dec 2026), at blocking paranoia 1 and again at 2. One call was blocked each time: the `text/plain` test call to `notify-dispatch`, whose test expects a 403 and so did not tell the firewall's refusal from the function's.

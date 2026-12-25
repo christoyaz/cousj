@@ -13,11 +13,12 @@ import {
   type StaffMember,
 } from '@cousj/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
 import { DateTime } from '../../components/DateTime';
+import { DialogRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
@@ -44,11 +45,19 @@ export function StaffPage() {
   const [grants, setGrants] = useState(0);
   // True from the click to the answer: the mutation's own pending flag reaches the screen a tick later.
   const inFlight = useRef(false);
+  // The button that opened the dialog may go with the change (a revoked role): focus what was done instead.
+  const doneLine = useRef<HTMLParagraphElement>(null);
   const query = useQuery({
     queryKey: ['staff'],
     queryFn: async ({ signal }) => unwrap(await adminListStaff(client, signal)),
   });
 
+  // Released as soon as the write is answered, by the mutation itself and not by mutate(): opening the next dialog
+  // resets the mutation (dropping mutate()'s callbacks) while this one still reads the list again, and Confirm
+  // would then send nothing.
+  const release = () => {
+    inFlight.current = false;
+  };
   const save = useMutation({
     onMutate: ({ result }: { change: RoleChange; result: ReasonResult }) =>
       setReference(result.clientRequestId.slice(0, 8)),
@@ -69,6 +78,7 @@ export function StaffPage() {
       return target;
     },
     onSuccess: async (target) => {
+      release();
       setDone(
         target.kind === 'grant'
           ? t('console.staff.grant.done', values(target))
@@ -76,10 +86,18 @@ export function StaffPage() {
       );
       setChange(null);
       if (target.kind === 'grant') setGrants((count) => count + 1);
-      await queryClient.invalidateQueries({ queryKey: ['staff'] });
+      // The member's page and search hits show the roles too: neither may keep the old ones. The searches are
+      // not sent again (the server counts and audits each one): their hits are dropped or left as they are.
+      queryClient.removeQueries({ queryKey: ['user', 'search'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['staff'] }),
+        queryClient.invalidateQueries({ queryKey: ['user', 'detail'] }),
+        queryClient.invalidateQueries({ queryKey: ['sanction', 'member'] }),
+      ]);
     },
     // The roles changed under this admin (another admin acted first): read the list again so the table is true.
     onError: async (error) => {
+      release();
       if (
         error instanceof CallFailed &&
         (error.message === 'invalid_state' || error.message === 'already_has_role')
@@ -98,18 +116,18 @@ export function StaffPage() {
   const confirm = (result: ReasonResult) => {
     if (inFlight.current || change === null) return;
     inFlight.current = true;
-    save.mutate(
-      { change, result },
-      {
-        onSettled: () => {
-          inFlight.current = false;
-        },
-      },
-    );
+    save.mutate({ change, result });
   };
   const failure = save.error instanceof CallFailed ? save.error.message : 'unknown';
   const refusal =
-    save.error === null ? null : <ErrorMessage code={failure} reference={reference} />;
+    save.error === null ? null : <DialogRefusal code={failure} reference={reference} />;
+
+  useEffect(() => {
+    if (done === null) return;
+    // After the dialog has let go of the focus.
+    const timer = setTimeout(() => doneLine.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [done]);
 
   let body;
   if (query.data === undefined && query.isError) {
@@ -123,14 +141,32 @@ export function StaffPage() {
   } else {
     body = <StaffTable staff={query.data} onRevoke={open} />;
   }
+  // The list read before stays, but the page says it could not be read again: it may show a revoked role.
+  const stale =
+    query.data !== undefined && query.isError ? (
+      <ErrorMessage
+        code={
+          'code' in query.error && typeof query.error.code === 'string'
+            ? query.error.code
+            : 'unknown'
+        }
+        reference={reference}
+      />
+    ) : null;
   return (
     <div className="grid gap-6">
       <h1 className="text-2xl font-semibold">{t('console.staff.title')}</h1>
       {done === null ? null : (
-        <p role="status" className="rounded-md border border-border p-4">
+        <p
+          ref={doneLine}
+          tabIndex={-1}
+          role="status"
+          className="rounded-md border border-border p-4"
+        >
           {done}
         </p>
       )}
+      {stale}
       {body}
       <GrantRole key={grants} onGrant={open} />
       <ReasonDialog
@@ -180,58 +216,60 @@ function StaffTable({
 }) {
   const { t } = useTranslation();
   return (
-    <table className="w-full max-w-5xl border-collapse text-start">
-      <caption className="sr-only">{t('console.staff.caption')}</caption>
-      <thead>
-        <tr className="border-b border-border">
-          {(['name', 'account', 'roles', 'signIn', 'mfa'] as const).map((column) => (
-            <th key={column} scope="col" className="p-2 text-start">
-              {t(`console.staff.col.${column}`)}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {staff.map((member) => (
-          <tr key={member.user_id} className="border-b border-border align-top">
-            <th scope="row" className="p-2 text-start font-medium">
-              {member.display_name}
-            </th>
-            <td className="p-2">{statusLabel(t, member.account_status)}</td>
-            <td className="p-2">
-              <ul className="grid gap-2">
-                {member.roles.map((role) => (
-                  <li key={role.role} className="grid">
-                    <span className="font-medium">{roleLabel(t, role.role)}</span>
-                    {isStaffRole(role.role) ? (
-                      <RevokeButton member={member} role={role.role} onRevoke={onRevoke} />
-                    ) : null}
-                    <span className="text-muted-foreground">
-                      {role.granted_by === null
-                        ? t('console.staff.grantedByNone')
-                        : t('console.staff.grantedBy', { name: role.granted_by.display_name })}
-                    </span>
-                    <span className="text-muted-foreground">
-                      <DateTime at={role.granted_at} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </td>
-            <td className="p-2">
-              {member.last_sign_in_at === null ? (
-                t('console.staff.neverSignedIn')
-              ) : (
-                <DateTime at={member.last_sign_in_at} />
-              )}
-            </td>
-            <td className="p-2">
-              {member.mfa_enrolled ? t('console.staff.mfa.yes') : t('console.staff.mfa.no')}
-            </td>
+    <div className="overflow-x-auto">
+      <table className="w-full max-w-5xl border-collapse text-start">
+        <caption className="sr-only">{t('console.staff.caption')}</caption>
+        <thead>
+          <tr className="border-b border-border">
+            {(['name', 'account', 'roles', 'signIn', 'mfa'] as const).map((column) => (
+              <th key={column} scope="col" className="p-2 text-start">
+                {t(`console.staff.col.${column}`)}
+              </th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {staff.map((member) => (
+            <tr key={member.user_id} className="border-b border-border align-top">
+              <th scope="row" className="p-2 text-start font-medium">
+                {member.display_name}
+              </th>
+              <td className="p-2">{statusLabel(t, member.account_status)}</td>
+              <td className="p-2">
+                <ul className="grid gap-2">
+                  {member.roles.map((role) => (
+                    <li key={role.role} className="grid">
+                      <span className="font-medium">{roleLabel(t, role.role)}</span>
+                      {isStaffRole(role.role) ? (
+                        <RevokeButton member={member} role={role.role} onRevoke={onRevoke} />
+                      ) : null}
+                      <span className="text-muted-foreground">
+                        {role.granted_by === null
+                          ? t('console.staff.grantedByNone')
+                          : t('console.staff.grantedBy', { name: role.granted_by.display_name })}
+                      </span>
+                      <span className="text-muted-foreground">
+                        <DateTime at={role.granted_at} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </td>
+              <td className="p-2">
+                {member.last_sign_in_at === null ? (
+                  t('console.staff.neverSignedIn')
+                ) : (
+                  <DateTime at={member.last_sign_in_at} />
+                )}
+              </td>
+              <td className="p-2">
+                {member.mfa_enrolled ? t('console.staff.mfa.yes') : t('console.staff.mfa.no')}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
