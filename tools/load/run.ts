@@ -14,7 +14,7 @@
 //          (00:00 to 01:20 UTC, the backup) or near its nightly (03:46 UTC), see quietWindow. Stop it at once with
 //          `docker stop cousj-load-k6` (the container's name).
 import { execFileSync } from 'node:child_process';
-import { rmSync, statSync } from 'node:fs';
+import { lstatSync, rmSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { assertOutsideRepository } from './paths.ts';
@@ -375,6 +375,8 @@ export interface Deps {
   isFile: (path: string) => boolean;
   /** Deletes a file (the token file after a staging run). */
   remove: (path: string) => void;
+  /** Whether a path is a symbolic link (the token file may not be one: deleting the link would keep the tokens). */
+  isLink: (path: string) => boolean;
   /** A line for the person at the terminal (stderr). */
   warn: (text: string) => void;
   now: () => Date;
@@ -405,6 +407,11 @@ export function execute(
   // The signed-in members of a staging run are real accounts on our host: whatever happens, their token file is
   // deleted when the run is over (Christo, 25 Dec 2026). A run refused before this point leaves it for the next try.
   const staging = planned.profile === 'staging' && planned.tokens !== null;
+  if (staging && planned.tokens !== null && deps.isLink(planned.tokens)) {
+    throw new Error(
+      'the token file must not be a symbolic link (deleting the link would keep the tokens)',
+    );
+  }
   try {
     run(planned, argv, env, caFile, deps);
   } finally {
@@ -459,28 +466,44 @@ export function caFileFrom(env: Record<string, string | undefined>): string | nu
   return file;
 }
 
-function main(): void {
+/** The real dependencies: the files, the clock and docker of this machine. */
+export function realDeps(): Deps {
+  return {
+    root: repoRoot.replace(/\/$/, ''),
+    isFile: (path) => statSync(path, { throwIfNoEntry: false })?.isFile() === true,
+    isLink: (path) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true,
+    remove: (path) => {
+      rmSync(path, { force: true });
+    },
+    warn: (text) => process.stderr.write(text),
+    user:
+      process.getuid === undefined || process.getgid === undefined
+        ? null
+        : `${String(process.getuid())}:${String(process.getgid())}`,
+    now: () => new Date(),
+    exec: (file, args, options) => {
+      execFileSync(file, args, { ...options, env: process.env });
+    },
+  };
+}
+
+export function main(
+  argv: readonly string[],
+  env: Record<string, string | undefined>,
+  deps: Deps,
+): void {
+  // execFileSync blocks this process, so a signal's default action would end it before the `finally` of execute
+  // deleted the token file. These handlers do nothing: the signal also reaches docker (same process group), the
+  // container ends, the call returns and the file is deleted. A signal sent to this process alone waits for the run
+  // to end (at most its own timeout).
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+    process.on(signal, () => undefined);
   try {
-    execute(process.argv.slice(2), process.env, {
-      root: repoRoot.replace(/\/$/, ''),
-      isFile: (path) => statSync(path, { throwIfNoEntry: false })?.isFile() === true,
-      remove: (path) => {
-        rmSync(path, { force: true });
-      },
-      warn: (text) => process.stderr.write(text),
-      user:
-        process.getuid === undefined || process.getgid === undefined
-          ? null
-          : `${String(process.getuid())}:${String(process.getgid())}`,
-      now: () => new Date(),
-      exec: (file, args, options) => {
-        execFileSync(file, args, { ...options, env: process.env });
-      },
-    });
+    execute(argv, env, deps);
   } catch (error) {
     process.stderr.write(`load: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
   }
 }
 
-if (import.meta.main) main();
+if (import.meta.main) main(process.argv.slice(2), process.env, realDeps());

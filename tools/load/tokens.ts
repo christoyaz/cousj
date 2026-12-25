@@ -198,20 +198,32 @@ export async function signIn(api: string, key: string, username: string): Promis
     headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: jar },
     body: new URLSearchParams({ username, password: PERSONA_PASSWORD, credentialId: '' }),
   });
-  if (login.status !== 302 || !login.headers.has('location')) {
+  if (login.status === 200) {
     // Keycloak shows the login form again when it does not accept the password. Nothing here tries another one,
     // retries, or asks for one: the student types it (Christo, 25 Dec 2026).
     throw new Error(
       `${username}: the login was not accepted: stop and tell the student; these members do not have the public demo password of the repository, and no session asks for another one`,
     );
   }
-  const back = await hop(api, login.headers.get('location') ?? '');
-  const code = new URL(back.headers.get('location') ?? '').searchParams.get('code');
-  if (code === null) throw new Error(`${username}: no code in the redirect`);
+  const next = login.headers.get('location');
+  if (login.status !== 302 || next === null) {
+    throw new Error(
+      `${username}: the login answered ${String(login.status)}${next === null ? ' without a place to go to' : ''}: stop and tell the student`,
+    );
+  }
+  const back = await hop(api, next);
+  const code = back.headers.get('location');
+  if (code === null) {
+    throw new Error(
+      `${username}: the sign-in did not finish (the identity provider asked for something else, such as a new password): stop and tell the student; no session asks for it`,
+    );
+  }
+  const authCode = new URL(code).searchParams.get('code');
+  if (authCode === null) throw new Error(`${username}: no code in the redirect`);
   const token = await hop(api, `${auth}/token?grant_type=pkce`, {
     method: 'POST',
     headers: { apikey: key, 'content-type': 'application/json' },
-    body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
+    body: JSON.stringify({ auth_code: authCode, code_verifier: verifier }),
   });
   if (!token.ok) throw new Error(`${username}: the code exchange failed (${String(token.status)})`);
   return ((await token.json()) as { access_token: string }).access_token;
