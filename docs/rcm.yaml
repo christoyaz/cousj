@@ -568,9 +568,11 @@ rows:
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
     # CI: pr-checks 51555161556 (2026-12-24, merge queue, cbcec2af): static, unit, db and integration jobs green
-    # open: PT-LOG-01, no message body in any log (08 BR-05.4), is not built (B50)
+    # PT-LOG-01 (B50): a live test searches the local stack's container logs after a trip and finds no message body
+    # open: the route server, proxy and WAF logs and staging's logs are not searched (security/pt-coverage.yaml)
     steps: [B35] # index §8 S5; 08 BR-05.4
     evidence:
+      - tools/pentest/log/pt-log-01.int.test.ts
       - supabase/tests/database/82-moderation-scope.test.sql
       - supabase/tests/rls/public.conversations.test.sql
       - supabase/tests/rls/public.messages.test.sql

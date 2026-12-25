@@ -32,7 +32,11 @@ begin
     perform pg_catalog.set_config('role', 'postgres', true);
     perform pg_catalog.set_config('request.jwt.claims', '', true);
     execute p_probe into v_probe;
-    v := jsonb_build_object('ok', v, 'probe', v_probe);
+    -- B39 (c): a refusal by the filter is returned (so its hit commits), in PostgREST's error shape; read it as
+    -- the error it stands for. 80-filter-hits pins the shape and the status.
+    v := case when v ? 'code'
+      then jsonb_build_object('state', v ->> 'code', 'message', v ->> 'message', 'detail', (v ->> 'details')::jsonb)
+      else jsonb_build_object('ok', v, 'probe', v_probe) end;
     if not p_keep then
       raise exception using errcode = 'P0099', message = 'rollback', detail = v::text;
     end if;
