@@ -2588,7 +2588,7 @@ rpcs:
       a_key_reused_with_other_values: idempotency_key_reused
   delete_vehicle: # X1-7: the owner archives a car
     call: "public.delete_vehicle('a5700000-0000-4000-8000-000000000001')"
-    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/88-vehicle-rpcs.test.sql
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/90-vehicle-delete-trip-car.test.sql
     deny:
       anon: '42501'
       U-NEW: account_inactive
@@ -2601,7 +2601,7 @@ rpcs:
       used_by_a_coming_or_running_ride_or_a_series_not_ended: vehicle_in_use
   get_trip_vehicle: # X1-2: the trip's car; the plate only to the driver and a confirmed, boarded or completed passenger, to the end + 1 h
     call: "public.get_trip_vehicle('a2800000-0000-4000-8000-000000000001')"
-    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/88-vehicle-rpcs.test.sql
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/90-vehicle-delete-trip-car.test.sql
     deny:
       anon: '42501'
       U-NEW: not_found

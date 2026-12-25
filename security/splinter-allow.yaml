@@ -438,7 +438,7 @@ allow:
     reason: by design (03 §1.1, review-log X1-3, X1-7), a member adds or edits a car of their own; another member's car is not_found, at most three, a daily limit, proved by supabase/tests/database/88-vehicle-rpcs.test.sql and the generated matrix (B57)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_delete_vehicle_p_id uuid
-    reason: by design (review-log X1-7), a member archives a car of their own; another member's is not_found, refused while a ride or series uses it, proved by supabase/tests/database/88-vehicle-rpcs.test.sql and the generated matrix (B57)
+    reason: by design (review-log X1-7), a member archives a car of their own; another member's is not_found, refused while a ride or series uses it, proved by supabase/tests/database/90-vehicle-delete-trip-car.test.sql and the generated matrix (B57)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_trip_vehicle_p_trip_id uuid
-    reason: by design (review-log X1-2; 08 AZ-10), the trip's car for a member linked to the trip; the plate only to the driver and a confirmed, boarded or completed passenger up to the trip's end + 1 h, else not_found or no plate, proved by supabase/tests/database/88-vehicle-rpcs.test.sql and the generated matrix (B57)
+    reason: by design (review-log X1-2; 08 AZ-10), the trip's car for a member linked to the trip; the plate only to the driver and a confirmed, boarded or completed passenger up to the trip's end + 1 h, else not_found or no plate, proved by supabase/tests/database/90-vehicle-delete-trip-car.test.sql and the generated matrix (B57)

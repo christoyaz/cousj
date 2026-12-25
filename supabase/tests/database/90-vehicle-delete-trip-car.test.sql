@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(48);
+select plan(58);
 set local search_path = "$user", public, extensions;
 
 -- One call as a persona: the answer as jsonb, or {"error": "<sqlstate>:<message>", "detail": {...}}.
@@ -81,6 +81,8 @@ select is(pg_temp.run('U-ACC', pg_temp.save('{"plate": "X2"}')) ->> 'is_default'
 select is(pg_temp.err('U-ACC', 'public.delete_vehicle(''a5700000-0000-4000-8000-000000000001'')'), 'PT404:not_found',
   'another member''s car is not deleted');
 select is(pg_temp.err('U-ACC', 'public.delete_vehicle(null)'), 'PT404:not_found', 'no id');
+-- T2, a later ride of the same driver, takes the same car: the refusal names the nearer one.
+update public.trips set vehicle_id = 'a5700000-0000-4000-8000-000000000001' where id = 'a2800000-0000-4000-8000-000000000002';
 select is(pg_temp.run('U-DRV', 'public.delete_vehicle(''a5700000-0000-4000-8000-000000000001'')'),
   jsonb_build_object('error', 'PT409:vehicle_in_use', 'detail', jsonb_build_object('departure_at',
     (select departure_at from public.trips where id = 'a2800000-0000-4000-8000-000000000001'))),
@@ -94,6 +96,7 @@ update public.trips set status = 'in_progress' where id = 'a2800000-0000-4000-80
 select is(pg_temp.err('U-DRV', 'public.delete_vehicle(''a5700000-0000-4000-8000-000000000001'')'),
   'PT409:vehicle_in_use', 'a running ride uses it');
 update public.trips set status = 'cancelled', cancelled_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
+update public.trips set vehicle_id = null where id = 'a2800000-0000-4000-8000-000000000002';
 insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
   local_departure_time, local_latest_arrival_time, seats_total, starts_on, vehicle_id, status)
 select 'a5720000-0000-4000-8000-000000000001', t.driver_id, t.campus_id, t.direction, t.home_pin, t.home_label,
@@ -106,18 +109,38 @@ select is(pg_temp.run('U-DRV', 'public.delete_vehicle(''a5700000-0000-4000-8000-
   '{"id": "a5700000-0000-4000-8000-000000000001"}'::jsonb, 'free once the ride and the series are over');
 select ok((select archived_at is not null from public.vehicles where id = 'a5700000-0000-4000-8000-000000000001'),
   'archived, not removed');
+select ok(exists (select 1 from pg_catalog.pg_locks as l, (select private.lock_key('user', pg_temp.uid('U-DRV')) as k) as x
+  where l.locktype = 'advisory' and l.pid = pg_catalog.pg_backend_pid() and l.objsubid = 1
+    and ((l.classid::bigint << 32) | l.objid::bigint) = x.k), 'a delete holds the member''s lock');
+update public.vehicles set archived_at = now() - interval '1 day' where id = 'a5700000-0000-4000-8000-000000000001';
 select is(pg_temp.run('U-DRV', 'public.delete_vehicle(''a5700000-0000-4000-8000-000000000001'')'),
   '{"id": "a5700000-0000-4000-8000-000000000001"}'::jsonb, 'a second tap answers the same');
--- The test's saves share one transaction's now(): age the first car so « oldest » means something.
+select is((select archived_at from public.vehicles where id = 'a5700000-0000-4000-8000-000000000001'),
+  now() - interval '1 day', 'and does not restart the 12 months');
+-- U-ACC: X424242 the default, then X2, X3, X4. The test's saves share one now(), so the ages are set here.
+select is(pg_temp.run('U-ACC', pg_temp.save('{"plate": "X3"}')) ->> 'is_default', 'false', 'a third');
 update public.vehicles set created_at = now() - interval '1 day' where plate = 'X424242';
 -- An archived car, older than every other: the default never passes to it.
 insert into public.vehicles (owner_id, vehicle_model_id, model_year, colour, plate, seats_max, created_at, archived_at)
 select pg_temp.uid('U-ACC'), pg_temp.model_id('fixture-hatch'), 2020, 'grey', 'X9', 4, now() - interval '2 days', now();
-select is(pg_temp.run('U-ACC', format('public.delete_vehicle(%L)',
-  (select id from public.vehicles where plate = 'X2' and owner_id = pg_temp.uid('U-ACC')))) ? 'id', true,
-  'the default car is deleted');
-select is((select array_agg(plate) from public.vehicles where owner_id = pg_temp.uid('U-ACC') and is_default
-  and archived_at is null), array['X424242'], 'the oldest car left becomes the default, not an archived one');
+create function pg_temp.drop_car(p_plate text) returns boolean
+language sql volatile as $$
+  select pg_temp.run('U-ACC', format('public.delete_vehicle(%L)',
+    (select id from public.vehicles where plate = p_plate and owner_id = pg_temp.uid('U-ACC')))) ? 'id'
+$$;
+create function pg_temp.default_plates() returns text[]
+language sql stable as $$
+  select array_agg(plate order by plate) from public.vehicles
+  where owner_id = pg_temp.uid('U-ACC') and is_default and archived_at is null
+$$;
+select ok(pg_temp.drop_car('X3'), 'a car that is not the default is deleted');
+select is(pg_temp.default_plates(), array['X424242'], 'the default stays');
+select is(pg_temp.run('U-ACC', pg_temp.save('{"plate": "X4"}')) ->> 'plate', 'X4', 'another car');
+select is(pg_temp.run('U-ACC', pg_temp.save(jsonb_build_object('id',
+  (select id from public.vehicles where plate = 'X2' and owner_id = pg_temp.uid('U-ACC')), 'plate', 'X2', 'def', true)))
+  ->> 'is_default', 'true', 'X2 the default');
+select ok(pg_temp.drop_car('X2'), 'the default car is deleted');
+select is(pg_temp.default_plates(), array['X424242'], 'the oldest car left becomes the default, not an archived one');
 
 -- 3. get_trip_vehicle (X1-2): the plate to the driver and a confirmed or boarded passenger, to the trip's end + 1 h.
 update public.vehicles set archived_at = null, is_default = true where id = 'a5700000-0000-4000-8000-000000000001';
@@ -132,6 +155,20 @@ select is(pg_temp.trip_car('U-DRV') ->> 'plate', 'X100001', 'the driver');
 select is(pg_temp.trip_car('U-REQ'),
   '{"make": "Fixture", "model": "Hatch", "category": "small_city", "colour": "grey", "plate": null}'::jsonb, 'a pending requester: no plate');
 select is(pg_temp.trip_car('U-CXL') ->> 'plate', null, 'a cancelled seat: no plate');
+insert into public.bookings (id, trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at,
+  confirmed_at, edit_seq_seen)
+select 'a3300000-0000-4000-8000-0000000000e9', t.id, pg_temp.uid('U-REQ'), t.driver_id, 'confirmed',
+  'Jounieh highway exit', t.departure_at, t.window_end_at, now(), t.edit_seq
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000002';
+select is(pg_temp.trip_car('U-REQ') -> 'plate', 'null'::jsonb, 'a seat on another trip shows no plate here');
+update public.vehicle_models set category = 'compact' where slug = 't-zephyr-alias';
+update public.vehicles set vehicle_model_id = pg_temp.model_id('t-zephyr-alias')
+where id = 'a5700000-0000-4000-8000-000000000001';
+select is(pg_temp.trip_car('U-ACC') - 'plate' - 'colour',
+  '{"make": "Quillon", "model": "Moulinet", "category": "family_sedan"}'::jsonb,
+  'an alias keeps its name and takes its twin''s category');
+update public.vehicles set vehicle_model_id = pg_temp.model_id('fixture-hatch')
+where id = 'a5700000-0000-4000-8000-000000000001';
 select is(pg_temp.trip_car('U-UNR') ->> 'error', 'PT404:not_found', 'a member not linked to the trip');
 select is(pg_temp.err('U-ACC', 'public.get_trip_vehicle(''a2800000-0000-4000-8000-0000000000ff'')'), 'PT404:not_found',
   'no such trip');
@@ -146,6 +183,11 @@ select is(pg_temp.trip_car('U-ACC') ->> 'plate', 'X100001', 'within an hour of t
 update public.bookings set status = 'completed' where trip_id = 'a2800000-0000-4000-8000-000000000001'
   and passenger_id = pg_temp.uid('U-ACC');
 select is(pg_temp.trip_car('U-ACC') ->> 'plate', 'X100001', 'the seat completed, within the hour');
+update public.trips set status = 'completed', arrived_at = null, completed_at = now() - interval '30 minutes'
+where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.trip_car('U-ACC') ->> 'plate', 'X100001', 'no arrival: the hour runs from the completion');
+update public.trips set status = 'arrived', completed_at = null, arrived_at = now() - interval '59 minutes'
+where id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.err('U-DRV', pg_temp.save('{"id": "a5700000-0000-4000-8000-000000000001", "plate": "X999999",
   "key": "a5710000-0000-4000-8000-0000000000e1"}')), 'PT409:vehicle_in_use', 'nor can the plate riders read change');
 update public.trips set arrived_at = now() - interval '61 minutes' where id = 'a2800000-0000-4000-8000-000000000001';
