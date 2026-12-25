@@ -903,6 +903,7 @@ APP-CONCEPT: the driver's live position is shown on the in-app map to everyone i
 ### 9.4 Community-rules filter (store requirement)
 Apple 1.2 asks user-generated-content apps for a filtering method, reporting, blocking and a published contact [V, 07 B.1 #13]; Google Play asks for in-app reporting and, where users interact 1:1, blocking [V, Play UGC policy].
 - A small admin-editable denylist (`moderation.denylist`, English, French and common Arabizi terms for slurs and threats) is checked server-side in `send_message` and on notes. A hit refuses the send with `invalid_input` (`rule: community_rules`) and increments a per-member counter; three hits in 24 h create an automatic report for a moderator.
+- *As built Wed 23 Dec 2026 (B39; decisions log):* for `send_message`; ten hits in 24 h stop further free text (`rate_limited`), which bounds probing of the list through the public edge (it refuses a query string on `send_message`, and overwrites its `Accept`, which the function also checks against the types a client sends: the two ways found in which a caller could roll the count back); the report holds none of the refused text. Request and invite notes are checked the same way.
 - The filter is a floor, not a judgment: moderators decide on reports.
 
 ---
@@ -1318,7 +1319,7 @@ The 7 Oct instruction asks the selected solution to show compatibility with USJ'
 | Database lints | Splinter (Supabase advisors SQL) against the local stack [V] | Apache-2.0 [I] | CI | 0 ERROR; WARN allowlisted with reasons |
 | RLS and RPC tests | pgTAP via `supabase test db` + basejump helpers [V] | $0 | CI | block on any failure |
 | Containers and config (self-host) | Trivy image and config scan, **pinned to a full commit SHA of `trivy-action` ≥ v0.35.0** (earlier tags were force-pushed to malicious commits in March 2026, CVE-2026-33634; safe: trivy ≤ 0.69.3, trivy-action 0.35.0, setup-trivy 0.2.6) [V, GHSA-69fq-xp46-6x23] | Apache-2.0 | CI (when the compose changes) + nightly | block on Critical with a fix |
-| DAST | ZAP baseline (console) + ZAP API scan (staging PostgREST OpenAPI, fetched with the secret key inside CI only) | Apache-2.0 | weekly on staging from B50 (09 §5.4 `zap`) and before every gate and release tag (amended Wed 7 Oct 2026, ADD-SEC-RECON: was "nightly"; weekly is what the CI design and its minute budget run) | block the release on High |
+| DAST | ZAP baseline (console) + ZAP API scan (staging PostgREST OpenAPI, fetched with the secret key inside CI only) | Apache-2.0 | weekly from B50 (09 §5.4 `zap`; *as built Wed 23 Dec 2026: the API scan runs on a local stack in CI, only the console baseline and testssl on staging*) and before every gate and release tag (amended Wed 7 Oct 2026, ADD-SEC-RECON: was "nightly"; weekly is what the CI design and its minute budget run) | block the release on High |
 | Mobile static analysis | MobSF in Docker on the release-candidate APK; the iOS simulator build if MobSF accepts it [U] (a device IPA needs an Apple account) [V, 05 V.1 #27] | GPL-3.0 (tool only, not shipped) | per release candidate | no unexplained High |
 | TLS | testssl.sh | GPL-2.0 (tool only) | per staging deploy | grade A |
 | SBOM | CycloneDX (~~`@cyclonedx/cyclonedx-npm`~~ *amended Sat 17 Oct 2026, B02b: `pnpm sbom`, built into pnpm; cyclonedx-npm does not support pnpm; ADR 0004*) | Apache-2.0 | release | artifact |

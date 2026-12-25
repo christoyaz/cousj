@@ -1,0 +1,379 @@
+// B101's runner (design 09 §4.13): what `node tools/load/run.ts` hands to Docker. The k6 image is pinned by digest,
+// the script is mounted read-only, the target is checked first, the public key travels by name only (its value is
+// never on a command line), and the profile and its size are fixed names, never free text.
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { repoRoot } from '../checks/lib/repo.ts';
+import {
+  CONTAINER_NAME,
+  K6_IMAGE,
+  PULL_TIMEOUT_MS,
+  RUN_TIMEOUT_MS,
+  dockerArgs,
+  execute,
+  isTimeout,
+  parseArgs,
+  plan,
+  pullArgs,
+  quietWindow,
+  stopArgs,
+} from './run.ts';
+
+describe('parseArgs', () => {
+  it('reads the target, the profile and the flags', () => {
+    expect(parseArgs(['--target', 'http://127.0.0.1:54321'])).toEqual({
+      target: 'http://127.0.0.1:54321',
+      profile: 'smoke',
+      staging: false,
+      full: false,
+    });
+    expect(
+      parseArgs([
+        '--target',
+        'https://api.cousj-staging.duckdns.org',
+        '--profile',
+        'peak',
+        '--staging',
+        '--full',
+      ]),
+    ).toEqual({
+      target: 'https://api.cousj-staging.duckdns.org',
+      profile: 'peak',
+      staging: true,
+      full: true,
+    });
+  });
+
+  it.each([
+    [[], /--target/],
+    [['--target'], /--target/],
+    [['--target', 'http://127.0.0.1:54321', '--profile', 'huge'], /profile/],
+    [['--target', 'http://127.0.0.1:54321', '--unknown'], /--unknown/],
+    [['--target', 'http://127.0.0.1:54321', '--target', 'http://127.0.0.1:1'], /twice|--target/],
+  ])('refuses %j', (argv, message) => {
+    expect(() => parseArgs(argv)).toThrow(message);
+  });
+});
+
+describe('plan', () => {
+  const env = { COUSJ_LOAD_APIKEY: 'public-key' };
+
+  it('plans the small smoke run against the local stack', () => {
+    expect(plan(parseArgs(['--target', 'http://127.0.0.1:54321']), env)).toMatchObject({
+      origin: 'http://127.0.0.1:54321',
+      profile: 'smoke',
+    });
+  });
+
+  it('refuses a third party before anything runs', () => {
+    expect(() => plan(parseArgs(['--target', 'https://example.com', '--staging']), env)).toThrow(
+      /not allowed|refus/i,
+    );
+  });
+
+  it('refuses staging without the staging flag, and the peak on the local stack without --full', () => {
+    expect(() =>
+      plan(parseArgs(['--target', 'https://api.cousj-staging.duckdns.org']), env),
+    ).toThrow(/staging/);
+    expect(() =>
+      plan(parseArgs(['--target', 'http://127.0.0.1:54321', '--profile', 'peak']), env),
+    ).toThrow(/--full/);
+    expect(
+      plan(parseArgs(['--target', 'http://127.0.0.1:54321', '--profile', 'peak', '--full']), env),
+    ).toMatchObject({ profile: 'peak' });
+  });
+
+  it('needs the public key in the environment', () => {
+    expect(() => plan(parseArgs(['--target', 'http://127.0.0.1:54321']), {})).toThrow(
+      /COUSJ_LOAD_APIKEY/,
+    );
+  });
+});
+
+describe('dockerArgs', () => {
+  const args = dockerArgs({ origin: 'http://127.0.0.1:54321', profile: 'smoke' }, '/repo');
+
+  it('runs the pinned image, with the script mounted read-only and no shell', () => {
+    expect(K6_IMAGE).toMatch(/^grafana\/k6:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
+    expect(args[0]).toBe('run');
+    expect(args).toContain('--rm');
+    expect(args).toContain(K6_IMAGE);
+    expect(args).toContain('/repo/load/k6:/scripts:ro');
+    // k6's anonymous usage report would contact Grafana on every run: switched off (CLAUDE.md, no vendor reports).
+    expect(args.slice(-3)).toEqual(['run', '--no-usage-report', '/scripts/morning-peak.js']);
+  });
+
+  it('is exactly this list, so no mount, privilege, env file or extra variable can slip in unseen', () => {
+    expect(args).toEqual([
+      'run',
+      '--rm',
+      '--name',
+      CONTAINER_NAME,
+      '--network',
+      'host',
+      '-v',
+      '/repo/load/k6:/scripts:ro',
+      '-e',
+      'COUSJ_LOAD_APIKEY',
+      '-e',
+      'BASE_URL=http://127.0.0.1:54321',
+      '-e',
+      'PROFILE=smoke',
+      K6_IMAGE,
+      'run',
+      '--no-usage-report',
+      '/scripts/morning-peak.js',
+    ]);
+  });
+
+  it('passes the key by name and the target and profile as plain values', () => {
+    expect(args).toContain('COUSJ_LOAD_APIKEY');
+    expect(args.join(' ')).not.toMatch(/public-key|COUSJ_LOAD_APIKEY=/);
+    expect(args).toContain('BASE_URL=http://127.0.0.1:54321');
+    expect(args).toContain('PROFILE=smoke');
+  });
+});
+
+describe('the Docker daemon the run talks to', () => {
+  const options = parseArgs(['--target', 'http://127.0.0.1:54321', '--profile', 'smoke']);
+  const base = { COUSJ_LOAD_APIKEY: 'public-key-value' };
+
+  it('is the local one: a remote DOCKER_HOST would make 127.0.0.1 another machine', () => {
+    expect(() => plan(options, { ...base, DOCKER_HOST: 'ssh://ops@remote.example' })).toThrow(
+      /docker/i,
+    );
+    expect(() => plan(options, { ...base, DOCKER_HOST: 'tcp://10.0.0.5:2375' })).toThrow(/docker/i);
+  });
+
+  it('is the local one: a named Docker context other than the default is refused too', () => {
+    expect(() => plan(options, { ...base, DOCKER_CONTEXT: 'remote-box' })).toThrow(/docker/i);
+  });
+
+  it('accepts a local socket and the default context', () => {
+    expect(() =>
+      plan(options, { ...base, DOCKER_HOST: 'unix:///var/run/docker.sock' }),
+    ).not.toThrow();
+    expect(() => plan(options, { ...base, DOCKER_CONTEXT: 'default' })).not.toThrow();
+  });
+});
+
+describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes, one small run)', () => {
+  const env = { COUSJ_LOAD_APIKEY: 'public-key' };
+  const staging = ['--target', 'https://api.cousj-staging.duckdns.org', '--staging'];
+  const noon = new Date('2026-12-24T12:00:00Z');
+
+  it('is only for our staging host, and plans there at a quiet hour', () => {
+    expect(parseArgs([...staging, '--profile', 'staging']).profile).toBe('staging');
+    expect(() =>
+      plan(parseArgs(['--target', 'http://127.0.0.1:54321', '--profile', 'staging']), env, noon),
+    ).toThrow(/needs --staging/);
+    expect(() =>
+      plan(
+        parseArgs(['--target', 'http://127.0.0.1:54321', '--staging', '--profile', 'staging']),
+        env,
+        noon,
+      ),
+    ).toThrow(/its address/);
+    expect(plan(parseArgs([...staging, '--profile', 'staging']), env, noon)).toMatchObject({
+      profile: 'staging',
+    });
+  });
+
+  it('takes only the api. origin for the staging profile, not the bare host or the identity provider', () => {
+    for (const origin of [
+      'https://cousj-staging.duckdns.org',
+      'https://idp.cousj-staging.duckdns.org',
+      'https://api.cousj-staging.duckdns.org.evil.test',
+    ]) {
+      expect(() =>
+        plan(parseArgs(['--target', origin, '--staging', '--profile', 'staging']), env, noon),
+      ).toThrow(/not allowed|its address/);
+    }
+  });
+
+  it('refuses to start in the backup window or near the nightly, and not on the local stack', () => {
+    for (const time of [
+      '00:00',
+      '00:10',
+      '00:15',
+      '00:44',
+      '01:15',
+      '01:20',
+      '03:30',
+      '03:46',
+      '04:15',
+      '04:45',
+    ]) {
+      expect(quietWindow(new Date(`2026-12-24T${time}:00Z`)), time).not.toBeNull();
+      expect(() =>
+        plan(
+          parseArgs([...staging, '--profile', 'staging']),
+          env,
+          new Date(`2026-12-24T${time}:00Z`),
+        ),
+      ).toThrow(/no run against staging now/);
+    }
+    for (const time of ['23:59', '01:21', '03:29', '04:46', '12:00']) {
+      expect(quietWindow(new Date(`2026-12-24T${time}:00Z`)), time).toBeNull();
+    }
+    // The local stack is not the host: no window there.
+    expect(
+      plan(
+        parseArgs(['--target', 'http://127.0.0.1:54321']),
+        env,
+        new Date('2026-12-24T00:30:00Z'),
+      ),
+    ).toMatchObject({ profile: 'smoke' });
+  });
+
+  it('refuses every other profile on staging until Christo allows a bigger run', () => {
+    for (const profile of ['peak', 'smoke']) {
+      expect(() =>
+        plan(parseArgs([...staging, '--profile', profile, '--full']), env, noon),
+      ).toThrow(/only the staging profile/);
+    }
+    expect(() => plan(parseArgs(staging), env, noon)).toThrow(/only the staging profile/);
+  });
+
+  it('names the container so one command stops it', () => {
+    const args = dockerArgs({ origin: 'http://127.0.0.1:54321', profile: 'staging' }, '/repo');
+    expect(CONTAINER_NAME).toBe('cousj-load-k6');
+    expect(args.slice(args.indexOf('--name'), args.indexOf('--name') + 2)).toEqual([
+      '--name',
+      CONTAINER_NAME,
+    ]);
+    expect(args).toContain('PROFILE=staging');
+  });
+
+  it("the script keeps to Christo's limits: 20 users, 5 minutes, abort above 1 % errors", () => {
+    const script = readFileSync(`${repoRoot}load/k6/morning-peak.js`, 'utf8');
+    expect(script).toMatch(/executor: 'constant-vus',\s+vus: 20,\s+duration: '5m'/);
+    expect(script).toMatch(/threshold: 'rate<0\.01', \.\.\.ABORT/);
+    expect(script).toMatch(/PROFILE === 'staging'\) sleep\(1\)/);
+    // The pieces are wired to the profile, not only present: the scenario, both aborts, the request timeout.
+    expect(script).toMatch(/PROFILE === 'staging' \? STAGING/);
+    expect(script).toMatch(/public_config: SCENARIO/);
+    expect(script).toMatch(/http_req_failed: FAILED/);
+    expect(script).toMatch(/const ABORT = \{ abortOnFail: true, delayAbortEval: '10s' \}/);
+    expect(script).toMatch(
+      /FAILED = PROFILE === 'staging' \? \[\{ threshold: 'rate<0\.01', \.\.\.ABORT \}\]/,
+    );
+    expect(script).toMatch(
+      /PROFILE === 'staging'\s+\? \[\{ threshold: 'rate>0\.99', \.\.\.ABORT \}/,
+    );
+    expect(script).toMatch(/timeout: PROFILE === 'staging' \? '5s'/);
+    expect(script).toMatch(/gracefulStop: '5s'/);
+  });
+});
+
+describe('limits and the stop command', () => {
+  it('pulls the pinned image and stops the named container', () => {
+    expect(pullArgs()).toEqual(['pull', K6_IMAGE]);
+    expect(stopArgs()).toEqual(['stop', CONTAINER_NAME]);
+  });
+
+  it('gives the pull and the run a time limit longer than the longest profile', () => {
+    expect(PULL_TIMEOUT_MS).toBeGreaterThan(0);
+    expect(RUN_TIMEOUT_MS).toBeGreaterThan(10 * 60 * 1000);
+  });
+
+  it('the runbook gate loop itself names all five workflow statuses', () => {
+    const runbook = readFileSync(`${repoRoot}docs/runbooks/load-test.md`, 'utf8');
+    expect(runbook).toContain('for s in in_progress queued pending waiting requested; do');
+  });
+
+  it('the runbook never puts the key on a command line', () => {
+    const runbook = readFileSync(`${repoRoot}docs/runbooks/load-test.md`, 'utf8');
+    expect(runbook).not.toMatch(/COUSJ_LOAD_APIKEY=/);
+  });
+});
+
+describe('execute: the order of the Docker calls, their limits and the stop', () => {
+  const argv = ['--target', 'http://127.0.0.1:54321'];
+  const env = { COUSJ_LOAD_APIKEY: 'public-key-value' };
+  type Call = { args: string[]; timeout?: number; killSignal?: string };
+
+  function harness(
+    failOn?: { verb: string; error: unknown },
+    clocks: Date[] = [new Date('2026-12-25T12:00:00Z')],
+  ) {
+    const calls: Call[] = [];
+    let tick = 0;
+    const deps = {
+      root: '/repo',
+      now: () => clocks[Math.min(tick++, clocks.length - 1)] as Date,
+      exec: (_file: string, args: string[], options: { timeout?: number; killSignal?: string }) => {
+        const verb = args[2] as string;
+        calls.push({ args, ...options });
+        if (failOn !== undefined && verb === failOn.verb) throw failOn.error;
+      },
+    };
+    return { calls, deps };
+  }
+
+  it('pulls, then runs, each call pinned to the default Docker context and under a time limit', () => {
+    const { calls, deps } = harness();
+    execute(argv, env, deps);
+    expect(calls.map((c) => c.args.slice(0, 3))).toEqual([
+      ['--context', 'default', 'pull'],
+      ['--context', 'default', 'run'],
+    ]);
+    expect(calls[0]?.timeout).toBe(PULL_TIMEOUT_MS);
+    expect(calls[1]?.timeout).toBe(RUN_TIMEOUT_MS);
+    expect(calls.every((c) => c.killSignal === 'SIGKILL')).toBe(true);
+  });
+
+  it('checks the quiet hours again after the pull: a slow pull cannot push a staging run into the backup', () => {
+    const stagingArgv = [
+      '--target',
+      'https://api.cousj-staging.duckdns.org',
+      '--staging',
+      '--profile',
+      'staging',
+    ];
+    const { calls, deps } = harness(undefined, [
+      new Date('2026-12-25T23:58:00Z'),
+      new Date('2026-12-26T00:03:00Z'),
+    ]);
+    expect(() => {
+      execute(stagingArgv, env, deps);
+    }).toThrow(/backup window/);
+    expect(calls.map((c) => c.args[2])).toEqual(['pull']);
+  });
+
+  it('stops the container only when the run timed out', () => {
+    const timeout = Object.assign(new Error('spawnSync docker ETIMEDOUT'), { code: 'ETIMEDOUT' });
+    const timed = harness({ verb: 'run', error: timeout });
+    expect(() => {
+      execute(argv, env, timed.deps);
+    }).toThrow(/ETIMEDOUT/);
+    expect(timed.calls.map((c) => c.args.slice(2))).toEqual([
+      ['pull', K6_IMAGE],
+      expect.arrayContaining(['run']),
+      ['stop', CONTAINER_NAME],
+    ]);
+  });
+
+  it('never stops a run that is already going when its own start fails (a name conflict, exit 125)', () => {
+    const conflict = Object.assign(new Error('Command failed: docker run'), { status: 125 });
+    const failed = harness({ verb: 'run', error: conflict });
+    expect(() => {
+      execute(argv, env, failed.deps);
+    }).toThrow(/Command failed/);
+    expect(failed.calls.map((c) => c.args[2])).toEqual(['pull', 'run']);
+  });
+
+  it('tells a timeout from other failures', () => {
+    expect(isTimeout(Object.assign(new Error('x'), { code: 'ETIMEDOUT' }))).toBe(true);
+    expect(isTimeout(Object.assign(new Error('x'), { status: 125 }))).toBe(false);
+    expect(isTimeout('ETIMEDOUT')).toBe(false);
+  });
+});
+
+describe('the k6 script keeps the stop rule of the staging run', () => {
+  it('aborts the run itself above 1 % failures: abortOnFail on, and the failed-requests threshold uses it', () => {
+    const script = readFileSync(`${repoRoot}load/k6/morning-peak.js`, 'utf8');
+    expect(script).toMatch(/ABORT = \{ abortOnFail: true/);
+    expect(script).toMatch(/http_req_failed:\s*FAILED/);
+  });
+});

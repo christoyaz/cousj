@@ -392,8 +392,8 @@ services:
 
   osrm:
     # The routing engine (B15; 01 §9.1, ADR 0024): Lebanon's car graph, built off the host (tools/osrm/build.ts).
-    # On the Docker network only, with no published port: every OSRM URL carries coordinates (04 PV-2), so it logs
-    # warnings only. Its profile stays off until the graph is in $COUSJ_DATA_DIR/osrm/current.
+    # On the Docker network only, with no published port: every OSRM URL carries coordinates (04 PV-2), and its warnings
+    # name the failed request, so it logs errors only. Its profile stays off until the graph is in $COUSJ_DATA_DIR/osrm/current.
     image: ghcr.io/project-osrm/osrm-backend:v26.9.0-debian@sha256:8a1b1bc938412f15f9b5b32d794c4ec6bf4a85dfbbabfa0a014b70b187edb53b
     profiles: [routing]
     restart: unless-stopped
@@ -409,7 +409,7 @@ services:
       - --max-viaroute-size
       - '10'
       - --verbosity
-      - WARNING
+      - ERROR
       - /data/current/lebanon.osrm
     volumes:
       - ${COUSJ_DATA_DIR:?}/osrm:/data:ro,z

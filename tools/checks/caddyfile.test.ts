@@ -359,3 +359,26 @@ describe('the Caddy container gets every name the Caddyfile reads', () => {
     for (const name of names) expect(caddy).toContain(`      ${String(name)}: `);
   });
 });
+
+describe('the word filter cannot be rolled back from the URL (08 §9.4; B39)', () => {
+  const api = site(code(caddyfile), 'api');
+
+  // `handle` runs before a bare `respond` in Caddy's own directive order, wherever each is written, so the
+  // refusal must be a `handle` of its own, before the one that proxies (review round 2).
+  it('refuses any query string on send_message in a handle block ahead of the API proxy', () => {
+    expect(api).toMatch(
+      /@send_query \{\s*path \/rest\/v1\/rpc\/send_message\* \/rest\/v1\/rpc\/create_ride_request\* \/rest\/v1\/rpc\/create_invite\*\s*expression \{query\} != ""\s*\}/,
+    );
+    expect(api).toMatch(/^\s*handle @send_query \{\s*respond 400\s*\}/m);
+    expect(api.indexOf('handle @send_query')).toBeLessThan(api.indexOf('handle @api'));
+  });
+
+  // PostgREST cannot write this function's answer as GeoJSON and fails after it ran, however the type is spelt;
+  // with two Accept headers it takes the first and the database sees the last (targeted check).
+  it('overwrites the Accept header of send_message and of the two calls with a note', () => {
+    expect(api).toMatch(
+      /^\s*@filtered path \/rest\/v1\/rpc\/send_message\* \/rest\/v1\/rpc\/create_ride_request\* \/rest\/v1\/rpc\/create_invite\*$/m,
+    );
+    expect(api).toMatch(/^\s*request_header @filtered Accept application\/json$/m);
+  });
+});
