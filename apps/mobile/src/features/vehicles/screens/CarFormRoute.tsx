@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { errorText, type AppError } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
 import { AppText, ErrorState, Skeleton } from '../../../ui';
+import { useTopOffset } from '../../../ui/RibbonFrame';
 import { OfflineNotice } from '../../connection';
 import { ListPageFrame } from '../../safety';
 // Read from their own file, not the trip feature's index (a cycle of barrels, as in useReportMember).
@@ -22,6 +23,7 @@ const UNKNOWN: Answer = { ok: false, error: { code: 'unknown', params: {} } };
 
 export function CarFormRoute() {
   const router = useRouter();
+  const topOffset = useTopOffset();
   const { t } = useTranslation();
   const { vehicleId } = useLocalSearchParams<{ vehicleId: string }>();
   const id = vehicleId === 'new' ? null : vehicleId;
@@ -107,9 +109,9 @@ export function CarFormRoute() {
     );
   }
   return (
-    // Around the header too, so the keyboard's height is measured from the top of the window: it never
-    // covers the focused field or Save (05 §14, 07 ActionBar).
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+    // Around the header too, so the keyboard's height is measured from the top (the offset is the ribbon's)
+    // and it never covers the focused field or Save (05 §14, 07 ActionBar).
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={topOffset} style={{ flex: 1 }}>
       <ListPageFrame
         title={id === null ? t('vehicles.form.add.title') : t('vehicles.form.edit.title')}
         onBack={goBack}
