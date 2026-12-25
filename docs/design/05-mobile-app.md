@@ -1204,6 +1204,7 @@ All wallet screens show the TEST MODE banner (§4.7) and suffix amounts with "(t
 - **Amended (S0-126, Fri 16 Oct 2026)** rows only: "What CoUSJ keeps about you" (no secondary line; it opens the retention list, where chats read "Read-only 7 days after the trip, deleted after 30 days"), Consents, Download my data, Privacy notice, the data-protection contact, then Delete my account in red, apart.
 - **Route** `app/(account)/privacy/index.tsx` · ns `privacy` · `privacy`
 - **Shows** "What CoUSJ keeps about you" (plain list with retention, from `get_privacy_summary()`: profile while the account exists; trips and bookings; chats read-only 24 h (a week since S0-126, as built in B35) after the trip and deleted after 30 days unless under report; live positions never stored, only start/stop/arrival events; money records kept pseudonymised as the law requires (X6)); rows **Consents** (M59), **Download my data** (M60), **Delete my account** (M61), **Privacy notice** (M66), **Contact the data-protection contact** (mailto from config).
+- *As built Thu 24 Dec 2026 (B43):* `get_privacy_summary()` returns `{trips_months, chats_read_only_hours, chats_delete_days}`; the screen words the rows, shows no time until the answer is in, and has no money line until X6.
 
 #### M59 · Consents · Core
 - **Route** `app/(account)/privacy/consents.tsx` · **Reads** `list_my_consents()`, OS permission states · **Writes** `record_consent(purpose, version, granted)`.

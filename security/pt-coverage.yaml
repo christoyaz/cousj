@@ -151,7 +151,7 @@ rows:
     proof:
       - tools/pentest/bopla/pt-bopla.int.test.ts
       - supabase/tests/rls/public.profiles.test.sql
-    note: 'RPC responses that carry data about others are swept for identifiers, phone, role and the Verified date. Not swept: accept_ride_request and create_invite (they need a route quote), some trip-day and dispute writes and begin_invite_quote_for_request (by their source they return ids, states, times or a swept answer), and Edge Function responses (trip-quote, eta-live, export-my-data). Direct table reads rest on the RLS tests.'
+    note: 'Swept for identifiers, phone, role and the Verified date: the success answers of every member RPC that carries data about others (a member RPC is swept or excluded with a reason), search-trips and five of the six trip-quote modes (publish, pin, edit, insert, invite) through the running functions, eta-live and export-my-data through their own handlers over the live database (routing stubbed; the export holds no other member e-mail, object id or account id). Excluded as the caller own data or a published text. Not swept: the refine mode of trip-quote, whose answer by its source holds a trip id, a version, rounded detours and a flag. Refusal bodies are not scanned for identifiers, apart from two. Direct table reads rest on the column grants and RLS tests.'
   - id: PT-BOPLA-04
     area: Properties
     status: not_built
@@ -368,13 +368,13 @@ rows:
     status: partial
     proof:
       - tools/ci/eslint-config.test.ts
-    note: 'The lint bans innerHTML and dangerouslySetInnerHTML; the app test that a message with markup renders as inert text (ChatBubble.test.tsx) is a component test, which this list does not cite. A name that arrives from the identity provider with markup needs an IdP fixture with such a name; not run.'
+    note: 'The lint bans innerHTML and dangerouslySetInnerHTML. Component tests show markup drawn as text for a message (ChatBubble), a name (person route), a request note (RequestDetailScreen), a pin note (PassengerPinRow) and a stop label (StopList); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: a name with markup arriving from the identity provider (the catalogue asks for an IdP fixture), and other screens that draw the same texts are not each tested.'
   - id: PT-XSS-02
     area: XSS
     status: partial
     proof:
       - tools/ci/eslint-config.test.ts
-    note: 'The lint bans raw HTML in the console. That member-written text (a report note, evidence messages, audit rows, an error) shows as plain text is checked by component tests (ReportDetailPage, AuditTrail, ErrorMessage), which this list does not cite.'
+    note: 'The lint bans raw HTML in the console. Component tests show member-written text drawn as text: a report note, trip note, request note, message and stop label (ReportDetailPage), a contest note (ContestDetailPage), names (UsersPage), audit rows (AuditTrail, AuditPage), and an error never shows what the server sent (ErrorMessage); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: markup arriving from the identity provider and rendered end to end in a browser.'
   - id: PT-XSS-03
     area: XSS
     status: proven
@@ -559,6 +559,25 @@ rows:
       - supabase/tests/database/02-audit-log.test.sql
       - supabase/tests/rls/private.audit_log.test.sql
     note: 'Not even the owner updates, deletes or truncates the audit log; staff have no write on it.'
+  # ---- PT-PEN: penalties (08 §25.4) ------------------------------------------------------------------------------
+  - id: PT-PEN-01
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: '« Absent » before it opens is refused with too_early.'
+  - id: PT-PEN-02
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: 'A second contest on the booking is refused with invalid_state (design 08 first wrote duplicate, which is no error code).'
+  - id: PT-PEN-03
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: 'A contest past contest_until is refused with too_late.'
   # ---- PT-AUTHZ, PT-EF: no session and no signature --------------------------------------------------------
   - id: PT-AUTHZ-01
     area: Anonymous

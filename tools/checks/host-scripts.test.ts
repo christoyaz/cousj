@@ -2822,6 +2822,179 @@ esac`;
     expect(out).toContain('WARM trip-quote answered nothing');
   });
 
+  // B18c: the console's origin. The CSP is the one sites/console.caddy sends (console-site.test.ts pins it).
+  const consoleCsp = (
+    /Content-Security-Policy "([^"]*)"/.exec(read('infra/caddy/sites/console.caddy'))?.[1] ?? ''
+  )
+    .replaceAll('{http.request.uuid}', 'n0nce')
+    .replaceAll('{args[0]}', `https://api.${DOMAIN}`)
+    .replaceAll('{$CSP_UPGRADE:upgrade-insecure-requests}', 'upgrade-insecure-requests');
+  // What the console's origin answers; every other host answers like the healthy stack. `before` runs first.
+  type ConsoleAnswer = {
+    status?: string;
+    hsts?: string;
+    csp?: string;
+    cspName?: string;
+    hstsName?: string;
+    body?: readonly string[];
+    before?: string;
+  };
+  const consoleCurl = (answer: ConsoleAnswer): string => {
+    const {
+      status = '200',
+      hsts = 'max-age=31536000; includeSubDomains',
+      csp = consoleCsp,
+      cspName = 'content-security-policy',
+      hstsName = 'strict-transport-security',
+      body = ['<!doctype html>'],
+      before = '',
+    } = answer;
+    const lines = [
+      `HTTP/2 ${status}`,
+      ...(hsts === '' ? [] : [`${hstsName}: ${hsts}`]),
+      ...(csp === '' ? [] : [`${cspName}: ${csp}`]),
+      '',
+      ...body,
+    ];
+    const printed = lines.map((line) => `'${line.replaceAll("'", `'\\''`)}'`).join(' ');
+    return `url="\${@: -1}"
+case "$url" in https://console.${DOMAIN}/ | http://console.${DOMAIN}/) ${before}printf '%s\\r\\n' ${printed}; exit 0 ;; esac\n${healthyCurl()}`;
+  };
+  // A data folder whose live console has files, or none yet (a first deploy).
+  const consoleData = (built: boolean): string => {
+    const data = mkdtempSync(join(tmpdir(), 'cousj-data-')).split('\\').join('/');
+    mkdirSync(join(data, 'console'));
+    if (built) writeFileSync(join(data, 'console/index.html'), '<!doctype html>\n');
+    return data;
+  };
+  const consoleSmoke = (
+    curl: string,
+    data: string,
+    { env = {}, wait = '0' }: { env?: Record<string, string>; wait?: string } = {},
+  ) =>
+    host(stagingEnv({ COUSJ_DATA_DIR: data, ...env }), { curl, docker: healthyDocker }).run(
+      'smoke.sh',
+      [],
+      { SMOKE_WAIT_SECONDS: wait },
+    );
+  // Each check's line when it passes and when it fails.
+  const consoleLines = {
+    served: [
+      'the console serves its page',
+      'the console does not answer 200 (its Caddy site, or the files live now: console-rollback puts the previous ones back)',
+    ],
+    hsts: ['the console sends HSTS', 'the console sends no HSTS header'],
+    csp: [
+      'the console CSP allows no unsafe source and no framing',
+      'the console has no CSP, or one that allows an unsafe source or framing',
+    ],
+  } as const;
+
+  it('checks the console: it answers, with HSTS and a CSP with no unsafe source and no framing', () => {
+    expect(consoleCsp).toContain("default-src 'none'");
+    const { status, out } = consoleSmoke(consoleCurl({}), consoleData(true));
+    for (const [line] of Object.values(consoleLines)) expect(out).toContain(`PASS ${line}`);
+    expect(out).toContain('smoke: OK');
+    expect(status).toBe(0);
+  });
+
+  it.each([
+    ['answers 404', { status: '404' }, ['served']],
+    ['answers 500', { status: '500' }, ['served']],
+    ['answers 301', { status: '301' }, ['served']],
+    ['sends no HSTS', { hsts: '' }, ['hsts']],
+    ['switches HSTS off', { hsts: 'max-age=0; includeSubDomains' }, ['hsts']],
+    [
+      'only shows an HSTS line in the body',
+      { hsts: '', body: ['strict-transport-security: max-age=60'] },
+      ['hsts'],
+    ],
+    ['sends no CSP', { csp: '' }, ['csp']],
+    ['only reports its CSP', { cspName: 'content-security-policy-report-only' }, ['csp']],
+    [
+      'only shows a CSP line in the body',
+      { csp: '', body: ["content-security-policy: frame-ancestors 'none'"] },
+      ['csp'],
+    ],
+    [
+      "allows 'unsafe-inline'",
+      { csp: "script-src 'unsafe-inline'; frame-ancestors 'none'" },
+      ['csp'],
+    ],
+    ["allows 'UNSAFE-EVAL'", { csp: "script-src 'UNSAFE-EVAL'; frame-ancestors 'none'" }, ['csp']],
+    [
+      "allows 'unsafe-hashes'",
+      { csp: "script-src 'unsafe-hashes'; frame-ancestors 'none'" },
+      ['csp'],
+    ],
+    [
+      'may be framed',
+      { csp: "default-src 'none'; frame-ancestors https://x.example.test" },
+      ['csp'],
+    ],
+    [
+      'may be framed by its first rule',
+      { csp: "frame-ancestors *; frame-ancestors 'none'" },
+      ['csp'],
+    ],
+    [
+      "names a site after 'none'",
+      { csp: "frame-ancestors 'none' https://x.example.test" },
+      ['csp'],
+    ],
+    ['names no frame-ancestors', { csp: "default-src 'none'" }, ['csp']],
+  ] as const)('fails when the console %s', (_, answer, failed) => {
+    const { status, out } = consoleSmoke(consoleCurl(answer), consoleData(true));
+    for (const [key, [good, bad]] of Object.entries(consoleLines)) {
+      const fails = (failed as readonly string[]).includes(key);
+      expect(out).toContain(fails ? `FAIL ${bad}` : `PASS ${good}`);
+    }
+    expect(out).toContain(`smoke: ${String(failed.length)} check(s) failed`);
+    expect(status).toBe(1);
+  });
+
+  it('reads the console headers in http mode, however they are capitalised', () => {
+    const { status, out } = consoleSmoke(
+      consoleCurl({
+        hstsName: 'Strict-Transport-Security',
+        cspName: 'Content-Security-Policy',
+      }).replace('#https://*/', '#http://*/'),
+      consoleData(true),
+      { env: { EDGE_TLS_MODE: 'http', EDGE_BIND_ADDRESS: '10.20.0.5' } },
+    );
+    for (const [line] of Object.values(consoleLines)) expect(out).toContain(`PASS ${line}`);
+    expect(status).toBe(0);
+  });
+
+  // A certificate or the stack may still be coming up: the first answer is a 502, the next one is the page.
+  it('waits for a console that is still coming up', () => {
+    const marker = join(mkdtempSync(join(tmpdir(), 'cousj-once-')), 'asked')
+      .split('\\')
+      .join('/');
+    const { status, out } = consoleSmoke(
+      consoleCurl({
+        before: `if [[ ! -e '${marker}' ]]; then : > '${marker}'; printf 'HTTP/2 502\\r\\n\\r\\n'; exit 0; fi; `,
+      }),
+      consoleData(true),
+      { wait: '5' },
+    );
+    expect(out).toContain('PASS the console serves its page');
+    expect(status).toBe(0);
+  });
+
+  // deploy.sh installs the console after this test, so a first deploy has no file for Caddy to serve, and its 404
+  // carries none of the headers: asking then would fail every first deploy.
+  it('does not ask the console for a page before a first deploy has given it files', () => {
+    const { status, out } = consoleSmoke(
+      consoleCurl({ status: '404', hsts: '', csp: '' }),
+      consoleData(false),
+    );
+    expect(out).toContain('SKIP the console has no files yet');
+    for (const line of Object.values(consoleLines).flat()) expect(out).not.toContain(line);
+    expect(out).toContain('smoke: OK');
+    expect(status).toBe(0);
+  });
+
   it('in http mode calls the bind address on port 80, never TLS, and still passes', () => {
     const log = join(mkdtempSync(join(tmpdir(), 'cousj-curl-')), 'args.log');
     const logging = `printf '%s\\n' "$*" >> '${log.split('\\').join('/')}'\n${healthyCurl().replace('#https://*/', '#http://*/')}`;

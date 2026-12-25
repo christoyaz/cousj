@@ -256,6 +256,37 @@ if [[ "$idp" == on ]]; then
   done
 fi
 
+# The console's own origin (B18c; 06 §6.2). deploy.sh installs this release's console after this test, so what answers
+# here is this release's Caddy site over the files already live. Before a first deploy there are none, and Caddy's
+# 404 carries none of the headers, so there is nothing to judge.
+if [[ -f "$(env_get COUSJ_DATA_DIR)/console/index.html" ]]; then
+  console_page="$(settled "console.$domain" /)"
+  console_head="$(sed '/^\r\{0,1\}$/q' <<<"$console_page")"
+  console_csp="$(grep -i '^content-security-policy:' <<<"$console_head" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
+  # A browser takes the first frame-ancestors of a policy, and reads its keywords in any case.
+  framing="$(tr ';' '\n' <<<"${console_csp#*:}" | grep -m 1 -E '^[[:space:]]*frame-ancestors([[:space:]]|$)')"
+  framing_none="^[[:space:]]*frame-ancestors[[:space:]]+'none'[[:space:]]*\$"
+  if [[ "$(status_of "$console_head")" == 200 ]]; then
+    pass 'the console serves its page'
+  else
+    # A console file that breaks the page blocks every deploy until it is replaced, and this is how.
+    fail 'the console does not answer 200 (its Caddy site, or the files live now: console-rollback puts the previous ones back)'
+  fi
+  # max-age=0 switches HSTS off.
+  if grep -Eqi '^strict-transport-security:.*max-age="?0*[1-9]' <<<"$console_head"; then
+    pass 'the console sends HSTS'
+  else
+    fail 'the console sends no HSTS header'
+  fi
+  if [[ "$framing" =~ $framing_none && "$console_csp" != *unsafe-* ]]; then
+    pass 'the console CSP allows no unsafe source and no framing'
+  else
+    fail 'the console has no CSP, or one that allows an unsafe source or framing'
+  fi
+else
+  printf 'SKIP the console has no files yet (a first deploy): not checked\n'
+fi
+
 if [[ "$failures" -gt 0 ]]; then
   printf 'smoke: %d check(s) failed\n' "$failures"
   exit 1

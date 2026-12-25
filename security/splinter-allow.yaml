@@ -266,6 +266,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_get_trip_wrap_up_p_trip_id uuid
     reason: by design (03 §1.1, §4.7; 05 M40), the driver (every live seat) or a booked passenger (their own seat) reads the wrap-up through this SECURITY DEFINER RPC since arrival_events, reliability_events and the booking's arrival columns have no direct read for the other side; the caller is an active auth.uid(), else not_found, proved by 48-trip-day-reads and the generated matrix (B38 trip-day reads)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_privacy_summary_
+    reason: by design (03 §4.10; 05 M58), a member reads the retention times through this SECURITY DEFINER RPC since the chat settings are staff-only rows; the caller is an auth.uid() not being deleted and no member data is read, proved by 84-privacy-summary and the generated matrix (B43)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_list_my_consents_
     reason: by design (03 §1.1, §4.10; 05 M59), a member reads their own consents through this SECURITY DEFINER RPC since each purpose's current text version comes from private helpers no client may call; the caller is an active or suspended auth.uid() and not one being deleted, only the caller's own rows are read, proved by 50-privacy-consents and the generated matrix (B43 part a)
   - name: authenticated_security_definer_function_executable
