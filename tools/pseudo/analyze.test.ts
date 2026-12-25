@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { analyze, DEV_ONLY, screenName, sourceStrings, STORED_DATA } from './analyze.ts';
+import { exitCode, reportLines, screened, shippedSources, textCount } from './analyze.ts';
 
 const catalogue = {
   'trip.seats': '{{count}} seats left',
@@ -159,9 +160,84 @@ describe('pseudo check: what is not a shipped label', () => {
         },
       ],
       catalogue,
-      sourceStrings(new Map([['a.ts', "const d = 'Metn'; const l = 'Leaving soon';"]])),
+      sourceStrings(
+        new Map([
+          ['apps/console/src/pages/campuses/gate-draft.ts', "const d = 'Metn';"],
+          ['a.ts', "const l = 'Leaving soon';"],
+        ]),
+      ),
       '',
     );
     expect(found.hardCoded.map((finding) => finding.text)).toEqual(['Leaving soon']);
+  });
+});
+
+describe('pseudo check: what the run reads and says', () => {
+  it('still reports a district name written as a label elsewhere', () => {
+    const found = analyze(
+      [{ file: 'apps/console/src/a.test.tsx', texts: [{ text: 'Tripoli' }] }],
+      catalogue,
+      sourceStrings(new Map([['apps/console/src/pages/Mfa.tsx', "const l = 'Tripoli';"]])),
+      '',
+    );
+    expect(found.hardCoded.map((finding) => finding.text)).toEqual(['Tripoli']);
+  });
+
+  const harvest = (file: string, ...texts: string[]) => ({
+    file,
+    texts: texts.map((text) => ({ text })),
+  });
+
+  it('screens out the gallery and the harvest’s own tests', () => {
+    const kept = harvest('apps/mobile/src/features/home/__tests__/Home.test.tsx', 'a');
+    expect(
+      screened([
+        kept,
+        harvest('apps/mobile/src/features/gallery/__tests__/gallery.test.tsx', 'b'),
+        harvest('apps/mobile/src/test/__tests__/pseudo-harvest.test.tsx', 'c'),
+      ]),
+    ).toEqual([kept]);
+    expect(textCount([kept, harvest('apps/console/src/pseudo-harvest.test.ts', 'c')])).toBe(1);
+  });
+
+  it('reads shipped sources and tests apart', () => {
+    expect(
+      shippedSources([
+        'apps/mobile/src/features/home/Home.tsx',
+        'apps/mobile/src/features/home/__tests__/Home.test.tsx',
+        'apps/mobile/src/features/gallery/samples.ts',
+        'apps/mobile/src/test/pseudo-harvest.ts',
+        'packages/i18n/en.json',
+      ]),
+    ).toEqual({
+      shipped: ['apps/mobile/src/features/home/Home.tsx'],
+      fixtures: ['apps/mobile/src/features/home/__tests__/Home.test.tsx'],
+    });
+  });
+
+  it('says what it found, and fails on a finding, a failed test or an app without texts', () => {
+    const none = { hardCoded: [], missingKeys: [], mayBeCut: [] };
+    const one = [{ screen: 's', text: 'Hi there' }];
+    const cut = [{ screen: 's', text: 'Save', key: 'console.save', longer: 7 }];
+    expect(
+      reportLines(
+        { hardCoded: one, missingKeys: one, mayBeCut: cut },
+        new Map([['Hi there', ['a.tsx']]]),
+      ),
+    ).toEqual([
+      '\nTexts written in the source, not in en.json: 1',
+      '  s  "Hi there" (a.tsx)',
+      '\nKeys shown as text: 1',
+      '  s  Hi there',
+      '\nOn a line limit, check on a device or browser: 1',
+      '  s  console.save "Save" (about 7 letters once longer)',
+    ]);
+    const ok = { testsFailed: false, lostApp: false };
+    expect(exitCode(none, ok)).toBe(0);
+    expect(exitCode({ ...none, mayBeCut: cut }, ok)).toBe(0);
+    expect(exitCode({ ...none, hardCoded: one }, ok)).toBe(1);
+    expect(exitCode({ ...none, missingKeys: one }, ok)).toBe(1);
+    expect(exitCode(none, { ...ok, testsFailed: true })).toBe(1);
+    expect(exitCode(none, { ...ok, lostApp: true })).toBe(1);
   });
 });

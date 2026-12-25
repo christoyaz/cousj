@@ -30,7 +30,8 @@ export interface Findings {
 /** The developer gallery (05 §2): its screens and sample texts never ship. */
 export const DEV_ONLY = /[\\/]features[\\/]gallery[\\/]/;
 
-/** 02 §6.2.2's districts: stored with a gate and shown as stored, so not the catalogue's. */
+/** 02 §6.2.2's districts: stored with a gate and shown as stored, so not the catalogue's where their list is. */
+const STORED_LIST = 'pages/campuses/gate-draft.ts';
 export const STORED_DATA = [
   'Beirut',
   'Metn',
@@ -81,6 +82,10 @@ export function screenName(file: string): string {
   return app === '' ? name : `${app}: ${name}`;
 }
 
+const isStored = (text: string, literals: Map<string, string[]>): boolean =>
+  STORED_DATA.includes(text) &&
+  (literals.get(text) ?? []).every((file) => file.endsWith(STORED_LIST));
+
 export function analyze(
   harvests: Harvest[],
   catalogue: Catalogue,
@@ -121,7 +126,7 @@ export function analyze(
           const longer = pseudoLocalize(text).length;
           mayBeCut.set(cut, { key: match.key, screen, text, longer });
         }
-      } else if (written && !STORED_DATA.includes(text)) {
+      } else if (written && !isStored(text, literals)) {
         hardCoded.set(id, { screen, text });
       }
     }
@@ -132,3 +137,54 @@ export function analyze(
     mayBeCut: [...mayBeCut.values()],
   };
 }
+
+const OWN = /pseudo-harvest/;
+
+/** The harvests the findings come from: not the gallery's, not the harvest's own tests'. */
+export const screened = (harvests: Harvest[]): Harvest[] =>
+  harvests.filter(({ file }) => !DEV_ONLY.test(file) && !OWN.test(file));
+
+/** How many texts an app gave; its harvest's own tests always write some, so they do not count. */
+export const textCount = (harvests: Harvest[]): number =>
+  harvests
+    .filter(({ file }) => !OWN.test(file))
+    .reduce((sum, harvest) => sum + harvest.texts.length, 0);
+
+const TEST_FILE = /__tests__|\.test\.|\/test\/|test-setup|testing\.tsx/;
+
+/** The source files a label can ship from, and the tests' own. */
+export function shippedSources(files: string[]): { shipped: string[]; fixtures: string[] } {
+  const sources = files.filter((file) => /\/src\/.*\.tsx?$/.test(`/${file}`) && !OWN.test(file));
+  return {
+    shipped: sources.filter((file) => !TEST_FILE.test(file) && !DEV_ONLY.test(file)),
+    fixtures: sources.filter((file) => TEST_FILE.test(file)),
+  };
+}
+
+export function reportLines(found: Findings, literals: Map<string, string[]>): string[] {
+  const list = <T extends Finding>(title: string, findings: T[], line: (f: T) => string) => [
+    `\n${title}: ${String(findings.length)}`,
+    ...findings
+      .toSorted((a, b) => a.screen.localeCompare(b.screen))
+      .map((finding) => `  ${finding.screen}  ${line(finding)}`),
+  ];
+  return [
+    ...list(
+      'Texts written in the source, not in en.json',
+      found.hardCoded,
+      (f) => `"${f.text}" (${(literals.get(f.text) ?? []).join(', ')})`,
+    ),
+    ...list('Keys shown as text', found.missingKeys, (f) => f.text),
+    ...list(
+      'On a line limit, check on a device or browser',
+      found.mayBeCut,
+      (f) => `${f.key} "${f.text}" (about ${String(f.longer)} letters once longer)`,
+    ),
+  ];
+}
+
+export const exitCode = (
+  found: Findings,
+  run: { testsFailed: boolean; lostApp: boolean },
+): number =>
+  run.lostApp || run.testsFailed || found.hardCoded.length + found.missingKeys.length > 0 ? 1 : 0;
