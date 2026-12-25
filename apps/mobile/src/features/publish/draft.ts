@@ -33,9 +33,6 @@ export function pickerTime(
   return beirutInstant(day, time);
 }
 
-/** `trip.local_time_window`'s default (03 §1.6): the phone cannot read the setting, and the server checks again. */
-export const LOCAL_TIME_WINDOW = { start: '05:00', end: '22:59' };
-
 /** The settings the rules read (03 §1.6), as `app_settings` holds them. */
 export interface PublishRules {
   /** `trip.publish_min_lead`, in minutes. */
