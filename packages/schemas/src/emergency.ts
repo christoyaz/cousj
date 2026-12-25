@@ -31,6 +31,14 @@ export function parseEmergencySettings(answer: unknown): EmergencySettings | nul
   return { enabled, numbers: list.success ? list.data : null };
 }
 
+const saved = z.object({ enabled: z.boolean(), numbers: numbers.nullable() });
+
+/** The copy kept on the phone, read back: null for anything else, as another version of the app might leave. */
+export function parseSavedEmergency(copy: unknown): EmergencySettings | null {
+  const parsed = saved.safeParse(copy);
+  return parsed.success ? parsed.data : null;
+}
+
 const instant = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
 
 const shared = {

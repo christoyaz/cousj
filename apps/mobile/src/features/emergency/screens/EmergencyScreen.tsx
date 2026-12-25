@@ -2,6 +2,7 @@
 // service and its number in red; Share trip details as an outlined button (only for a trip); no promise of
 // monitoring, and never the word "SOS". The pure screen: the route calls, shares and navigates.
 import type { AppIconName } from '@cousj/design-tokens/icons';
+import { tk } from '@cousj/i18n';
 import type { EmergencyNumber } from '@cousj/schemas';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +14,13 @@ const ICONS: Record<string, AppIconName> = {
   '112': 'service.police',
   '140': 'service.redCross',
   '125': 'service.civilDefence',
+};
+
+// The three known services are named in the app's own words; a number the server adds keeps the server's label.
+const NAMES: Record<string, string> = {
+  '112': tk('emergency.police'),
+  '140': tk('emergency.redCross'),
+  '125': tk('emergency.civilDefence'),
 };
 
 export interface EmergencyScreenProps {
@@ -62,35 +70,39 @@ export function EmergencyScreen({
           gap: theme.space['3'],
         }}
       >
-        {numbers.map(({ number, label }) => (
-          <Card
-            key={number}
-            onPress={() => onCall(number)}
-            accessibilityLabel={t('emergency.call.a11y', { label, number })}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
-              <View
-                style={{
-                  width: theme.size.touchMin,
-                  height: theme.size.touchMin,
-                  borderRadius: theme.radius.full,
-                  backgroundColor: theme.colors.error,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <AppIcon name={ICONS[number] ?? 'call'} color="onError" />
+        {numbers.map(({ number, label: served }) => {
+          const known = NAMES[number];
+          const label = known === undefined ? served : t(known);
+          return (
+            <Card
+              key={number}
+              onPress={() => onCall(number)}
+              accessibilityLabel={t('emergency.call.a11y', { label, number })}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
+                <View
+                  style={{
+                    width: theme.size.touchMin,
+                    height: theme.size.touchMin,
+                    borderRadius: theme.radius.full,
+                    backgroundColor: theme.colors.error,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <AppIcon name={ICONS[number] ?? 'call'} color="onError" />
+                </View>
+                <AppText role="cardTitle" style={{ flex: 1, color: theme.colors.error }}>
+                  {t('emergency.call', { label, number })}
+                </AppText>
               </View>
-              <AppText role="cardTitle" style={{ flex: 1, color: theme.colors.error }}>
-                {t('emergency.call', { label, number })}
-              </AppText>
-            </View>
-          </Card>
-        ))}
+            </Card>
+          );
+        })}
         {share === null ? null : (
           <AppButton
             label={t('emergency.share')}
-            variant="secondary"
+            variant="tertiary"
             onPress={share.onPress}
             loading={share.busy}
           />

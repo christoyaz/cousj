@@ -3,7 +3,7 @@
 // means off.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getEmergencySettings } from '@cousj/api-client';
-import type { EmergencyNumber, EmergencySettings } from '@cousj/schemas';
+import { parseSavedEmergency, type EmergencyNumber, type EmergencySettings } from '@cousj/schemas';
 import { useEffect, useState } from 'react';
 import { getSupabase } from '../../lib/supabase';
 import { DEFAULT_NUMBERS } from './numbers';
@@ -19,7 +19,7 @@ export interface Emergency {
 async function savedCopy(): Promise<EmergencySettings | null> {
   try {
     const text = await AsyncStorage.getItem(EMERGENCY_KEY);
-    return text === null ? null : (JSON.parse(text) as EmergencySettings);
+    return text === null ? null : parseSavedEmergency(JSON.parse(text));
   } catch {
     return null;
   }

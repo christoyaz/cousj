@@ -29,7 +29,7 @@ import { TripDayScreen } from './TripDayScreen';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { passengerSeatMarked } from '../trip-wrap-up';
 import { hasWrapUp, opensWrapUp, WrapUpHost } from './WrapUpHost';
-import { EmergencyButton, emergencyEntry } from '../../emergency';
+import { EmergencyButton, emergencyEntry, useEmergency } from '../../emergency';
 
 const REF = 'M36';
 
@@ -103,6 +103,7 @@ function PassengerDayRoute({
 }
 
 export function TripDayRoute() {
+  const urgence = useEmergency().status === 'on';
   const { t } = useTranslation();
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
@@ -190,6 +191,12 @@ export function TripDayRoute() {
           now={now}
           actions={actions}
           onChanged={refetch}
+          // 03 TR-7: an accident or an emergency opens M50. The trip is over, so there is none to share.
+          onInterrupted={(reason) => {
+            if (urgence && (reason === 'accident' || reason === 'emergency')) {
+              router.push('/emergency');
+            }
+          }}
           onBack={() => router.back()}
           onNavigate={() =>
             router.push({ pathname: '/trip/[tripId]/navigate', params: { tripId: query.trip.id } })

@@ -1684,4 +1684,40 @@ describe('TripDayRoute: Emergency (05 M36, X5)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Absent' }));
     expect(emergency()).not.toBeOnTheScreen();
   });
+
+  const interrupt = async (reason: string, urgence: 'on' | 'off') => {
+    mockUrgence = urgence;
+    current = page({ status: 'in_progress' });
+    serve({
+      interrupt_trip: () =>
+        ok({
+          trip_id: TRIP,
+          status: 'cancelled',
+          cancelled_booking_ids: [BOOKING],
+          disputed_booking_ids: [],
+        }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Interrupt trip' }));
+    await fireEvent.press(await screen.findByRole('radio', { name: reason }));
+    await fireEvent.press(screen.getByTestId('tripday.interrupt.sheet-confirm'));
+    await waitFor(() => expect(calls('interrupt_trip')).toHaveLength(1));
+    await waitFor(() => expect(calls('get_trip').length).toBeGreaterThan(1));
+  };
+
+  it.each(['Accident', 'Emergency'])(
+    'opens M50 once a trip is interrupted for %s (03 TR-7), with no trip to share',
+    async (reason) => {
+      await interrupt(reason, 'on');
+      expect(mockPush).toHaveBeenLastCalledWith('/emergency');
+    },
+  );
+
+  it.each([
+    ['Breakdown', 'on'],
+    ['Accident', 'off'],
+  ] as const)('opens nothing after %s with X5 %s', async (reason, urgence) => {
+    await interrupt(reason, urgence);
+    expect(mockPush).not.toHaveBeenCalledWith('/emergency');
+  });
 });

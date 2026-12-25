@@ -33,6 +33,7 @@ import { driverDay, type DayStop } from '../trip-day-driver';
 import { AbsentSheet } from './AbsentSheet';
 import { CodeEntry } from './CodeEntry';
 import { InterruptTripHost } from './InterruptTripHost';
+import type { InterruptReason } from '../interrupt-trip';
 import { useContestWindow } from '../useContestWindow';
 import type { TripDayActions } from '../useTripDayActions';
 
@@ -44,6 +45,8 @@ export interface TripDayScreenProps {
   onNavigate: () => void;
   /** The trip was read as changed by the day itself (Interrupt trip): the route reads it again. */
   onChanged?: () => void;
+  /** The server took an interruption, for this reason. */
+  onInterrupted?: (reason: InterruptReason) => void;
   /** Drawn over the day, and hidden with it while a sheet asks: the Emergency button (X5). */
   overlay?: ReactNode;
 }
@@ -91,9 +94,10 @@ export function TripDayScreen(props: TripDayScreenProps) {
         tripId={props.trip.id}
         visible={interrupting}
         onClose={() => setInterrupting(false)}
-        onDone={() => {
+        onDone={(reason) => {
           setInterrupting(false);
           props.onChanged?.();
+          props.onInterrupted?.(reason);
         }}
       />
       <AbsentSheet

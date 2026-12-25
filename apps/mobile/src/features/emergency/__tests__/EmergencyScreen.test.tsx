@@ -26,6 +26,16 @@ describe('EmergencyScreen (05 M50)', () => {
     expect(p.onCall).toHaveBeenCalledWith('140');
   });
 
+  it("names the three known numbers by the app's own words, and another by the server's", async () => {
+    const numbers = [
+      { number: '112', label: 'ISF' },
+      { number: '175', label: 'Fire brigade' },
+    ];
+    await renderWithI18n(<EmergencyScreen {...props()} numbers={numbers} />);
+    expect(screen.getByRole('button', { name: 'Call Police, 112' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Call Fire brigade, 175' })).toBeOnTheScreen();
+  });
+
   it('offers Share trip details only for a trip, and says when it could not be read', async () => {
     const first = await renderWithI18n(<EmergencyScreen {...props()} />);
     expect(screen.queryByRole('button', { name: 'Share trip details' })).not.toBeOnTheScreen();

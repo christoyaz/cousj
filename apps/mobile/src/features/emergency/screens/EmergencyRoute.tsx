@@ -1,4 +1,4 @@
-// M50's route (05 §3.2 `(public)/emergency`, a modal; X5): no guard, so it opens before sign-in and offline,
+// M50's route (05 §3.2 `(public)/emergency`; X5): no guard, so it opens before sign-in and offline,
 // but only while features.urgence is on. A call hands the number to the phone's dialler (`tel:`, no
 // permission); where there is none, an alert says to call. Share trip details reads get_trip_share_card for
 // the trip it was opened from and opens the OS share sheet with text only; nothing goes anywhere else.

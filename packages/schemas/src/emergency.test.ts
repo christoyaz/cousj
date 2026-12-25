@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseEmergencySettings, parseShareCard } from './emergency.ts';
+import { parseEmergencySettings, parseShareCard, parseSavedEmergency } from './emergency.ts';
 
 const row = {
   number: '112',
@@ -67,5 +67,18 @@ describe('parseShareCard', () => {
 
   it('refuses another shape', () => {
     expect(parseShareCard({ ...base, relation: 'stranger' })).toBeNull();
+  });
+});
+
+describe('parseSavedEmergency', () => {
+  it('gives back a copy of the right shape, and nothing for any other', () => {
+    const copy = { enabled: true, numbers: [{ number: '112', label: 'Police' }] };
+    expect(parseSavedEmergency(copy)).toEqual(copy);
+    expect(parseSavedEmergency({ enabled: true, numbers: null })).toEqual({
+      enabled: true,
+      numbers: null,
+    });
+    expect(parseSavedEmergency({ enabled: true, numbers: '112' })).toBeNull();
+    expect(parseSavedEmergency(null)).toBeNull();
   });
 });
