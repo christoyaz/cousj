@@ -3,7 +3,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isScanned, rawFetches, scanEdgeFunctions, STAGED_PACKAGES } from './edge-fetch.ts';
+import {
+  ALLOWED,
+  isScanned,
+  rawFetches,
+  scanEdgeFunctions,
+  STAGED_PACKAGES,
+} from './edge-fetch.ts';
 
 const RAW: [string, string][] = [
   ['a call', `await fetch(url);`],
@@ -65,6 +71,7 @@ const RAW: [string, string][] = [
   ['the global kept', `const g = globalThis;`],
   ['reflection', `Reflect.get(globalThis, 'fetch');`],
   ['a descriptor', `Object.getOwnPropertyDescriptor(self, 'fetch');`],
+  ['fetch with type arguments', `const h = fetch<string>;`],
 ];
 
 const CLEAN: [string, string][] = [
@@ -106,6 +113,18 @@ describe('edge-fetch-safe', () => {
     expect(isScanned('supabase/functions/x/push.config.ts')).toBe(true);
     expect(isScanned('packages/push/vitest.config.ts')).toBe(false);
     expect(isScanned('supabase/functions/x/handler.test.ts')).toBe(false);
+  });
+
+  it.each(['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'mts', 'cts'])('scans a .%s file', (ext) => {
+    expect(isScanned(`supabase/functions/x/a.${ext}`)).toBe(true);
+  });
+
+  it('leaves out the three files that may hold a raw fetch, and no other', () => {
+    expect([...ALLOWED]).toEqual([
+      'supabase/functions/_shared/project-fetch.ts',
+      'packages/net/src/safe-fetch.ts',
+      'packages/push/src/expo.ts',
+    ]);
   });
 
   it('scans the packages the deploy stages beside the functions', () => {
