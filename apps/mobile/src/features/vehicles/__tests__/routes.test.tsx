@@ -1,4 +1,5 @@
 import { KeyboardAvoidingView, Platform } from 'react-native';
+import { TopOffset } from '../../../ui/RibbonFrame';
 // M46 and M47 wired (05 §3.2 `(app)/profile/vehicles`; review-log X1): the list is read, Save sends one
 // upsert_vehicle with a key and goes back, Remove sends delete_vehicle, and a refusal stays on the form. The
 // server calls are fakes. Fictitious values only.
@@ -168,5 +169,19 @@ describe('CarFormRoute: the keyboard, and the extra off', () => {
     await renderWithI18n(<CarFormRoute />);
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});
+
+describe('CarFormRoute under the ribbon', () => {
+  it('counts what the ribbon takes when it clears the keyboard (05 §4.7)', async () => {
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(
+      <TopOffset.Provider value={72}>
+        <CarFormRoute />
+      </TopOffset.Provider>,
+    );
+    const view = draw.mock.contexts.at(-1) as { props: { keyboardVerticalOffset?: number } };
+    expect(view.props.keyboardVerticalOffset).toBe(72);
+    draw.mockRestore();
   });
 });
