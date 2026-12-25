@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(49);
+select plan(52);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -215,7 +215,18 @@ select is(pg_temp.apply($$select 1$$, '@q', $$update public.trips set status = '
 select is(pg_temp.apply($$select 1$$, '@q', $$update public.trip_stops set status = 'removed' where trip_id = 'a2800000-0000-4000-8000-000000000001' and kind = 'pickup' and status <> 'removed'$$)
   #>> '{answer,reason}', 'stops', 'stops that are no longer the live ones (no route version bump) are not applied');
 
--- Unknown, other-mode and other-trip quotes; a second apply of the same quote.
+-- An estimate does not replace an estimate; a real answer replaces either. The origin is the departure.
+select is(pg_temp.apply($$update public.trips set route_status = 'estimated' where id = 'a2800000-0000-4000-8000-000000000001'$$,
+  '@q || ''{"provider": "fallback"}''::jsonb') #>> '{answer,reason}', 'estimate_over_estimate',
+  'an estimate is not applied over an estimate');
+select is(pg_temp.apply($$update public.trips set route_status = 'estimated' where id = 'a2800000-0000-4000-8000-000000000001'$$)
+  #>> '{trip,status}', 'ready', 'a real answer is applied over an estimate and the route is ready again');
+select is(pg_temp.apply($$select set_config('t.q', jsonb_set(pg_temp.base(), '{stops,0,eta_at}',
+    to_jsonb((select t.departure_at + interval '1 minute' from public.trips as t
+      where t.id = 'a2800000-0000-4000-8000-000000000001'))::jsonb)::text, true)$$) #>> '{answer,reason}', 'origin',
+  'a quote whose origin is not the departure is not applied');
+
+-- Unknown quotes and trips (a quote applied once leaves the route version one higher, so it answers stale next time).
 select is(pg_temp.out(pg_temp.call('svc', format('select svc.apply_route_recompute(%L::uuid, %L::uuid)',
   'a2800000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000000'))), 'not_found quote_id', 'an unknown quote is not_found');
 select is(pg_temp.out(pg_temp.call('svc', format('select svc.apply_route_recompute(%L::uuid, %L::uuid)',

@@ -7,6 +7,8 @@ scheduled or boarding trip (the shape rules of the edit quote, now one shared `p
 and never past it by more than the notify threshold. The mode in trip-quote (part 5b) and the emitter with the
 route-retry job (part 5c) follow.
 
+Answers of `svc.apply_route_recompute` when nothing is applied: `trip_not_open`, `stale`, `expired`, `estimate_over_estimate`, `origin`, `stops`, `pickup_earlier`, `promise_later`, `overlap`.
+
 ## CHANGELOG
 
 ### Added
