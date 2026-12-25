@@ -9,6 +9,8 @@ export interface AccountSnapshot {
   status: 'active' | 'suspended' | 'banned';
   /** The first run is done: 18+ confirmed and the current charter and privacy notice accepted. */
   onboarded: boolean;
+  /** The day a scheduled deletion completes, or later if something still runs (B43); absent when none is scheduled. */
+  deletionDueAt?: string | null;
 }
 
 export interface BootInput {
@@ -32,6 +34,8 @@ export type BootState =
   | { kind: 'unreachable' }
   | { kind: 'updateRequired'; reason: 'version' | 'maintenance' }
   | { kind: 'restricted'; status: 'suspended' | 'banned' }
+  /** The member asked to delete the account: only a trip still being driven may be finished (03 §3.18). */
+  | { kind: 'deletionScheduled'; dueAt: string; offline: boolean }
   | { kind: 'needsOnboarding'; offline: boolean }
   | { kind: 'active'; offline: boolean };
 
@@ -52,6 +56,10 @@ export function isBelow(version: string, min: string): boolean {
 }
 
 function forAccount(account: AccountSnapshot, offline: boolean): BootState {
+  // First of all, whatever else the account is: a member who left asks for nothing else (B43).
+  if (account.deletionDueAt != null) {
+    return { kind: 'deletionScheduled', dueAt: account.deletionDueAt, offline };
+  }
   if (account.status !== 'active') return { kind: 'restricted', status: account.status };
   if (!account.onboarded) return { kind: 'needsOnboarding', offline };
   return { kind: 'active', offline };

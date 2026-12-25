@@ -8,6 +8,8 @@ import type { AccountState } from '@cousj/api-client';
 import type { AccountSnapshot } from './boot-machine';
 
 export const ACCOUNT_STATE_CACHE_KEY = 'account_state_cache';
+/** The date of a scheduled deletion, kept apart from 05 §7.6's four fields (B43); absent when none is scheduled. */
+export const ACCOUNT_DELETION_DUE_KEY = 'account_deletion_due';
 
 /** The part of AsyncStorage the cache uses. */
 export interface CacheStore {
@@ -32,6 +34,8 @@ export async function writeAccountStateCache(
   };
   try {
     await store.setItem(ACCOUNT_STATE_CACHE_KEY, JSON.stringify(entry));
+    if (state.deletionDueAt === undefined) await store.removeItem(ACCOUNT_DELETION_DUE_KEY);
+    else await store.setItem(ACCOUNT_DELETION_DUE_KEY, state.deletionDueAt);
   } catch {
     // Best effort: the next boot online writes it again.
   }
@@ -49,7 +53,10 @@ export async function readAccountStateCache(
     const { status, onboarded } = entry as { status?: unknown; onboarded?: unknown };
     if (typeof status !== 'string' || !STATUSES.includes(status)) return null;
     if (typeof onboarded !== 'boolean') return null;
-    return { status: status as AccountSnapshot['status'], onboarded };
+    const snapshot: AccountSnapshot = { status: status as AccountSnapshot['status'], onboarded };
+    const due = await store.getItem(ACCOUNT_DELETION_DUE_KEY);
+    if (due !== null && !Number.isNaN(Date.parse(due))) snapshot.deletionDueAt = due;
+    return snapshot;
   } catch {
     return null;
   }
@@ -59,6 +66,7 @@ export async function readAccountStateCache(
 export async function clearAccountStateCache(store: CacheStore = AsyncStorage): Promise<void> {
   try {
     await store.removeItem(ACCOUNT_STATE_CACHE_KEY);
+    await store.removeItem(ACCOUNT_DELETION_DUE_KEY);
   } catch {
     // Best effort, as the other prefs of 05 §7.6.
   }

@@ -407,4 +407,46 @@ describe('runBoot (05 §6.1)', () => {
       await runBoot({ client, session: 'present', online: true, build, cache: broken, now }),
     ).toEqual({ kind: 'active', offline: false });
   });
+
+  it("routes a scheduled deletion to its page with the server's date, online and then offline from the cache (B43)", async () => {
+    const due = '2027-01-03T09:00:00+00:00';
+    const online = fakeClient({
+      get_public_config: () => Promise.resolve(ok(config)),
+      get_my_account_state: () =>
+        Promise.resolve(
+          ok(
+            accountRow({
+              deletion_requested_at: '2026-12-24T09:00:00+00:00',
+              deletion_due_at: due,
+            }),
+          ),
+        ),
+    });
+    const { map, store } = memoryStore();
+    expect(
+      await runBoot({
+        client: online.client,
+        session: 'present',
+        online: true,
+        build,
+        cache: store,
+        now,
+      }),
+    ).toEqual({ kind: 'deletionScheduled', dueAt: due, offline: false });
+    expect(map.get('account_deletion_due')).toBe(due);
+    const offline = fakeClient({
+      get_public_config: () => Promise.resolve(noNetwork),
+      get_my_account_state: () => Promise.resolve(noNetwork),
+    });
+    expect(
+      await runBoot({
+        client: offline.client,
+        session: 'present',
+        online: true,
+        build,
+        cache: store,
+        now,
+      }),
+    ).toEqual({ kind: 'deletionScheduled', dueAt: due, offline: true });
+  });
 });
