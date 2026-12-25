@@ -1,7 +1,10 @@
-// B101 part 2: the k6 scripts, run for real under vitest with k6's modules replaced by recorders. What is pinned for
-// the signed-in script: it refuses by itself every target but the local stack; every request goes out with
-// `redirects: 0`; a rate-limited answer is counted apart; an answer that is not what the read returns fails its check.
+// B101 part 2: the k6 scripts, run for real under vitest with k6's modules replaced by recorders. What is pinned:
+// each script refuses by itself every target but the local stack; the signed-in script sends every request with
+// `redirects: 0`, counts a rate-limited answer apart and fails the check of an answer that is not what the read returns;
+// the Realtime script's join that is never answered, refused or closed by the server each fail the run.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Listener = (event: Record<string, unknown>) => void;
 
 const k6 = vi.hoisted(() => {
   const state = {
@@ -13,6 +16,12 @@ const k6 = vi.hoisted(() => {
     }[],
     sleeps: [] as number[],
     expected: [] as number[][],
+    sockets: [] as {
+      url: string;
+      sent: string[];
+      closed: boolean;
+      listeners: Record<string, Listener[]>;
+    }[],
     checks: [] as { name: string; ok: boolean }[],
     answers: [] as {
       status: number;
@@ -94,6 +103,27 @@ vi.mock('k6/data', () => ({
   },
 }));
 vi.mock('k6/execution', () => ({ default: k6.state.exec }));
+vi.mock('k6/encoding', () => ({
+  default: { b64decode: (text: string) => Buffer.from(text, 'base64url').toString('utf8') },
+}));
+vi.mock('k6/websockets', () => ({
+  WebSocket: class {
+    private readonly record: (typeof k6.state.sockets)[number];
+    constructor(url: string) {
+      this.record = { url, sent: [], closed: false, listeners: {} };
+      k6.state.sockets.push(this.record);
+    }
+    addEventListener(name: string, fn: Listener): void {
+      (this.record.listeners[name] ??= []).push(fn);
+    }
+    send(text: string): void {
+      this.record.sent.push(text);
+    }
+    close(): void {
+      this.record.closed = true;
+    }
+  },
+}));
 const jwt = (sub: string): string =>
   `x.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.y`;
 const TOKENS = JSON.stringify([
@@ -118,6 +148,7 @@ beforeEach(() => {
   k6.state.calls.length = 0;
   k6.state.sleeps.length = 0;
   k6.state.expected.length = 0;
+  k6.state.sockets.length = 0;
   k6.state.checks.length = 0;
   k6.state.answers.length = 0;
   k6.state.metrics.clear();
@@ -132,7 +163,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe.each(['signed-in'])('%s.js refuses by itself', (script) => {
+describe.each(['signed-in', 'realtime'])('%s.js refuses by itself', (script) => {
   it.each([
     'https://example.com',
     'https://api.cousj-staging.duckdns.org',
@@ -202,6 +233,93 @@ describe('signed-in.js', () => {
     run(2);
     expect(recorded('rpc_ms')).toEqual([7]);
     expect(recorded('search_ms')).toEqual([7]);
+  });
+});
+
+describe('realtime.js', () => {
+  const start = async (): Promise<(typeof k6.state.sockets)[number]> => {
+    const mod = await load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: '5' });
+    (mod['default'] as () => void)();
+    const socket = k6.state.sockets[0];
+    if (socket === undefined) throw new Error('no socket');
+    return socket;
+  };
+  const fire = (
+    socket: (typeof k6.state.sockets)[number],
+    name: string,
+    event: Record<string, unknown> = {},
+  ): void => {
+    for (const fn of socket.listeners[name] ?? []) fn(event);
+  };
+
+  it('fails the run when too few joins succeeded, and when a join is refused, slow or closed early (review M2)', async () => {
+    const mod = await load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: '5' });
+    expect((mod['options'] as { thresholds: unknown }).thresholds).toEqual({
+      join_ms: ['p(95)<1000'],
+      join_failed: ['count==0'],
+      closed_early: ['count==0'],
+      joined: ['count>=5'],
+    });
+  });
+
+  it('refuses a token file whose members carry no token, instead of running with zero joins', async () => {
+    tokenFile = JSON.stringify([{ user: 'a' }]);
+    await expect(
+      load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: '2' }),
+    ).rejects.toThrow(/refused/);
+  });
+
+  it('joins its own private user topic over ws on the local stack, with the member token', async () => {
+    const socket = await start();
+    expect(socket.url.startsWith('ws://127.0.0.1:54321/realtime/v1/websocket?')).toBe(true);
+    fire(socket, 'open');
+    const join = JSON.parse(socket.sent[0] ?? '{}') as {
+      topic: string;
+      payload: { config: { private: boolean } };
+    };
+    expect(join.topic).toBe('realtime:user:11111111-1111-4111-8111-111111111111');
+    expect(join.payload.config.private).toBe(true);
+  });
+
+  it('counts a join that is never answered as failed when the hold ends', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(recorded('join_failed')).toEqual([1]);
+    expect(socket.closed).toBe(true);
+    fire(socket, 'close');
+    expect(recorded('closed_early')).toEqual([]);
+  });
+
+  it('counts an answered join, and then a clean end, as no failure', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    fire(socket, 'message', {
+      data: JSON.stringify({
+        topic: 'realtime:user:11111111-1111-4111-8111-111111111111',
+        event: 'phx_reply',
+        payload: { status: 'ok' },
+      }),
+    });
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(recorded('joined')).toEqual([1]);
+    expect(recorded('join_failed')).toEqual([]);
+    expect(recorded('closed_early')).toEqual([]);
+  });
+
+  it('counts a refused join, and a socket the server closes early, as failures', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    fire(socket, 'message', {
+      data: JSON.stringify({
+        topic: 'realtime:user:11111111-1111-4111-8111-111111111111',
+        event: 'phx_reply',
+        payload: { status: 'error' },
+      }),
+    });
+    expect(recorded('join_failed')).toEqual([1]);
+    fire(socket, 'close');
+    expect(recorded('closed_early')).toEqual([1]);
   });
 });
 
