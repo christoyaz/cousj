@@ -587,3 +587,11 @@ describe('the helpers', () => {
     expect(toolPath('zizmor', 'win32', {}, () => true)).toMatch(/zizmor\.exe$/);
   });
 });
+
+describe('what the run says it does not cover', () => {
+  it('does not call a script of this repository unwritten', () => {
+    const runner = read('tools/security/all.ts');
+    expect(exists('security/demo-attacks.sh')).toBe(true);
+    expect(runner).not.toContain('demo-attacks.sh: not written');
+  });
+});

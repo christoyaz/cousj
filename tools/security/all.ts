@@ -144,7 +144,7 @@ const NOT_HERE = [
   'ZAP baseline and API scan, and testssl: they need the staging host.',
   'MobSF: it needs a built APK.',
   'Trivy on the container images: not pinned in tools/ci/versions.json yet.',
-  'security/demo-attacks.sh: not written yet.',
+  'security/demo-attacks.sh: run it apart; it adds demo-attacks.txt to the same day folder.',
   'native-guard: it builds the native projects; CI runs it on every pull request.',
   "zizmor's online audits (they ask GitHub): CI runs them on every pull request and nightly.",
   'An edited draft migration that keeps its version is not noticed: run pnpm db:reset first.',
