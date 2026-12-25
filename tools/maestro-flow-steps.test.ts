@@ -181,7 +181,7 @@ describe('trips/driver-late-cancel-reason.yaml', () => {
 // Run 51848956873: the data was reset at 23:57 Beirut and the flow worked out its trip's day after midnight.
 describe('privacy/pages-and-area.yaml', () => {
   const flow = read('privacy/pages-and-area.yaml');
-  const scripts = [...flow.matchAll(/- evalScript: "\$\{(.+)\}"\n/g)].map((m) => m[1] ?? '');
+  const scripts = [...flow.matchAll(/- evalScript: (["'])\$\{(.+)\}\1\n/g)].map((m) => m[2] ?? '');
   /** The chip the flow picks when it starts at `started` and reaches the day chips at `picking`. */
   const chip = (started: string, picking: string): string => {
     const output: Record<string, unknown> = {};
