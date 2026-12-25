@@ -406,7 +406,7 @@ async function main(argv: string[]): Promise<void> {
           username: 'karim.haddad',
           password: realm.PERSONA_PASSWORD,
         });
-        const response = await fetch(`http://${LOCAL_API}/rest/v1/`, {
+        const response = await fetch(`${stack.apiUrl}/rest/v1/`, {
           headers: { apikey: stack.publishableKey, authorization: `Bearer ${token}` },
         });
         if (!response.ok) fail('no API description');
