@@ -2863,6 +2863,8 @@ case "$sql" in
   *cousj_tenant_guard*) echo "\${FAKE_GUARD:-1}" ;;
   *app.env*) echo staging ;;
   *has_schema_privilege*) echo 0 ;;
+  # The wake check: asked as postgres, the role that calls the functions.
+  *"private.call_function"*) [[ "$*" == *"-U postgres"* ]] && printf 'BEGIN\\nwake %s\\nROLLBACK\\n' "\${FAKE_WAKE:-true}" || exit 1 ;;
   # The log-settings query also names auto_explain.log_parameter_max_length, so it is matched first.
   *log_min_duration_statement*) [[ "$*" == *"-U postgres"* ]] && echo "\${FAKE_LOG_SETTINGS:-5,0}" || exit 1 ;;
   *log_parameter_max_length*) echo "\${FAKE_PARAM_LIMITS_ZERO:-2,0}" ;;
@@ -3143,6 +3145,32 @@ case "$url" in https://console.${DOMAIN}/ | http://console.${DOMAIN}/) ${before}
     expect(out).toContain('FAIL idp /admin/ answers');
     expect(out).toContain('FAIL pg_net is open to members');
     expect(out).toContain('smoke: 3 check(s) failed');
+  });
+
+  // 25 Dec 2026: closing pg_net to members had taken the database's own right to call out, and nothing noticed.
+  it('fails when the database cannot call its functions, or the question has no answer', () => {
+    for (const docker of [
+      healthyDocker.replace('${FAKE_WAKE:-true}', 'false'),
+      healthyDocker.replace(
+        '*"private.call_function"*)',
+        '*"private.call_function"*) exit 1 ;; unused)',
+      ),
+    ]) {
+      const h = host(stagingEnv(), { curl: healthyCurl(), docker });
+      const { status, out } = h.run('smoke.sh');
+      expect(status).toBe(1);
+      expect(out).toContain(
+        'FAIL the database cannot queue a call to its functions (no push can be sent; a host whose deploy.sh is older than this check needs the release before it deployed first)',
+      );
+      expect(out).toContain('smoke: 1 check(s) failed');
+    }
+  });
+
+  it('asks that question inside a transaction it rolls back, so nothing is sent', () => {
+    const smoke = read('infra/scripts/smoke.sh');
+    expect(smoke).toContain(
+      `sql_as postgres "begin; select 'wake ' || (private.call_function('notify-dispatch') is not null); rollback;"`,
+    );
   });
 
   // B16c: Realtime seeds its tenant again at every start; the trigger that keeps the row private must be there.
