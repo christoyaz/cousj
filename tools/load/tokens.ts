@@ -25,7 +25,10 @@ export const STAGING_API = 'https://api.cousj-staging.duckdns.org';
 const LOCAL_API_RE = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}$/;
 /** The two hosts a staging sign-in may talk to: our API and our identity provider (01 §7.3, the staging realm). */
 const STAGING_HOSTS = ['api.cousj-staging.duckdns.org', 'idp.cousj-staging.duckdns.org'];
-const MAX_COUNT = 40;
+/** The fictitious members that can sign in on the local stack: what `personaNames` can list (35 of the demo's 40). */
+const MAX_COUNT = 35;
+/** One request of a sign-in may take this long: a stalled hop must not carry a staging sign-in into a quiet window. */
+export const HOP_TIMEOUT_MS = 20_000;
 const MAX_STAGING_COUNT = 20;
 /** The persona codes of staff accounts (a moderator, an admin): a load run never signs one in, nor a banned or suspended one. */
 export const STAFF_CODES: readonly string[] = ['ADM', 'MOD', 'U-BAN', 'U-SUS'];
@@ -124,7 +127,7 @@ function publishableKey(api: string): string {
   return key;
 }
 
-/** A sandbox cannot resolve the sslip.io names of the local issuer: reach them on 127.0.0.1, keeping the Host header. */
+/** A sandbox cannot resolve the sslip.io names of the local issuer: reach them on 127.0.0.1 (Node's fetch sends its own Host header; the dev issuer has a fixed hostname). */
 export function viaLoopback(url: string): { url: string; host: string | null } {
   const m =
     /^(https?:\/\/)([a-z0-9-]+(?:\.[a-z0-9-]+)*\.127\.0\.0\.1\.sslip\.io)(:\d{1,5})?(\/.*)?$/i.exec(
@@ -148,6 +151,7 @@ export function hopAllowed(api: string, url: string): boolean {
   } catch {
     return false;
   }
+  if (parsed.username !== '' || parsed.password !== '') return false;
   if (isStagingApi(api)) {
     return (
       parsed.protocol === 'https:' && parsed.port === '' && STAGING_HOSTS.includes(parsed.hostname)
@@ -163,9 +167,11 @@ export async function hop(api: string, url: string, init: RequestInit = {}): Pro
     );
   }
   const target = viaLoopback(url);
-  const headers = new Headers(init.headers);
-  if (target.host !== null) headers.set('host', target.host);
-  return fetch(target.url, { ...init, headers, redirect: 'manual' });
+  return fetch(target.url, {
+    ...init,
+    redirect: 'manual',
+    signal: AbortSignal.timeout(HOP_TIMEOUT_MS),
+  });
 }
 
 async function signIn(api: string, key: string, username: string): Promise<string> {
@@ -220,7 +226,13 @@ export interface MintDeps {
 export async function mint(args: TokenArgs, deps: MintDeps): Promise<number> {
   const out = assertOutsideRepository(args.out, 'the token file');
   const rows: { user: string; token: string }[] = [];
-  for (const user of deps.names(args.count)) {
+  const names = deps.names(args.count);
+  if (names.length < args.count) {
+    throw new Error(
+      `only ${String(names.length)} of the ${String(args.count)} members asked for can sign in: ask for fewer`,
+    );
+  }
+  for (const user of names) {
     if (rows.length > 0 && args.pauseMs > 0) await deps.sleep(args.pauseMs);
     if (isStagingApi(args.api)) {
       const quiet = quietWindow(deps.now());
