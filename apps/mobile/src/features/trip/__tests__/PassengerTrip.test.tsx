@@ -53,11 +53,17 @@ jest.mock('../request-mutations', () => ({
   useWithdrawRequest: () => ({ submitting: false, withdraw: mockWithdraw }),
 }));
 
-const mockCancel = jest.fn<Promise<unknown>, [{ bookingId: string; ackLate: boolean }]>();
+const mockCancel = jest.fn<
+  Promise<unknown>,
+  [{ bookingId: string; ackLate: boolean; weekly?: boolean }]
+>();
+let mockWeekly: unknown = { status: 'none' };
+const mockWeeklyRefetch = jest.fn();
 let mockTerms: unknown = { status: 'ready', terms: {} };
 const mockRefetch = jest.fn();
 jest.mock('../trip-writes', () => ({
   useBookingCancelTerms: () => ({ query: mockTerms, refetch: mockRefetch }),
+  useWeeklySeat: () => ({ query: mockWeekly, refetch: mockWeeklyRefetch }),
   useCancelBooking: () => ({ submitting: false, cancel: mockCancel }),
 }));
 
@@ -760,6 +766,21 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(screen.getByText('This trip is no longer available.')).toBeOnTheScreen();
   });
 
+  it("draws a booked passenger's range around the live pickup time once there is one (B38b)", async () => {
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        livePickupAt={new Date('2026-12-16T05:52:00Z')}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    // 07:52 in Beirut, give or take 2 min, in place of the planned 07:43 to 07:47.
+    expect(screen.getByText('07:50\u2009\u2060\u2013\u2009\u206007:54')).toBeOnTheScreen();
+  });
+
   it('a booked passenger: the trip, "You\'re booked" and the driver row, with no request or withdraw action (B38)', async () => {
     await renderWithI18n(
       <PassengerTrip
@@ -895,6 +916,72 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
     forgetFind();
     mockMyTrips = [];
     mockMyTripsCalls.length = 0;
+    mockWeekly = { status: 'none' };
+    mockWeeklyRefetch.mockReset();
+  });
+
+  const openSheet = async () => {
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
+  };
+
+  it('offers no choice on a seat that does not renew', async () => {
+    await openSheet();
+    expect(screen.queryByRole('radio', { name: 'Stop my weekly seat' })).toBeNull();
+  });
+
+  it('reads the weekly seat again when the driver ended it under the open sheet', async () => {
+    mockWeekly = { status: 'ready', seat: { seriesBookingId: REQUEST, weekday: 3 } };
+    mockCancel.mockResolvedValue({ ok: false, error: { code: 'invalid_input', params: {} } });
+    await openSheet();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Stop my weekly seat' }));
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(mockWeeklyRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels nothing before it knows whether the seat renews', async () => {
+    mockWeekly = { status: 'loading' };
+    await openSheet();
+    expect(screen.getByText('Checking what this cancellation means…')).toBeOnTheScreen();
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(mockCancel).not.toHaveBeenCalled();
+  });
+
+  it('a weekly read that failed says so, offers to read again and cancels nothing', async () => {
+    mockWeekly = { status: 'error', error: { code: 'network', params: {} } };
+    await openSheet();
+    await fireEvent.press(screen.getByTestId('trip.cancel.weekly.error'));
+    expect(mockWeeklyRefetch).toHaveBeenCalledTimes(1);
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(mockCancel).not.toHaveBeenCalled();
+  });
+
+  it('a weekly seat starts on this day alone, and cancels only that', async () => {
+    mockWeekly = { status: 'ready', seat: { seriesBookingId: REQUEST, weekday: 3 } };
+    mockCancel.mockResolvedValue({ ok: true, late: false });
+    await openSheet();
+    expect(screen.getByRole('radio', { name: /^Only / })).toBeChecked();
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(mockCancel).toHaveBeenCalledWith({ bookingId: REQUEST, ackLate: false });
+  });
+
+  it('"Stop my weekly seat" says what stays, sends the weekly scope and says it stopped', async () => {
+    mockWeekly = { status: 'ready', seat: { seriesBookingId: REQUEST, weekday: 3 } };
+    mockCancel.mockResolvedValue({ ok: true, late: false });
+    await openSheet();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Stop my weekly seat' }));
+    expect(screen.getByText(/Weeks already booked stay/)).toBeOnTheScreen();
+    await fireEvent.press(lastButton('Cancel my seat'));
+    expect(mockCancel).toHaveBeenCalledWith({ bookingId: REQUEST, ackLate: false, weekly: true });
+    expect(screen.getByText(/Your weekly seat has stopped/)).toBeOnTheScreen();
   });
 
   it('a confirmed seat opens the sheet, and a free cancel sends the booking, tells the page and the driver was notified', async () => {

@@ -25,6 +25,7 @@ jest.mock('../trip-writes', () => ({
   useCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
   useCancelTrip: () => ({ submitting: false, cancel: jest.fn() }),
   useBookingCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
+  useWeeklySeat: () => ({ query: { status: 'none' }, refetch: jest.fn() }),
   useCancelBooking: () => ({ submitting: false, cancel: jest.fn() }),
   useRemovePassenger: () => ({ submitting: false, remove: jest.fn() }),
 }));

@@ -50,6 +50,7 @@ const mockTerms: unknown = { status: 'ready', terms: {} };
 const mockRefetch = jest.fn();
 jest.mock('../trip-writes', () => ({
   useBookingCancelTerms: () => ({ query: mockTerms, refetch: mockRefetch }),
+  useWeeklySeat: () => ({ query: { status: 'none' }, refetch: mockRefetch }),
   useCancelBooking: () => ({ submitting: false, cancel: mockCancel }),
 }));
 

@@ -1054,6 +1054,8 @@ All workflows live in `.github/workflows/`. Each starts with `permissions: { con
 | `waf-lane` (added Wed 7 Oct 2026, ADD-SEC) | From B50a, full profile only (01 §7.4): `android-e2e.yml` with `suite: core` and an `e2e` build pointed at `waf-api`; the console Playwright run (Chromium) with a `waf-console` build; the integration HTTP-surface suite and a k6 smoke against `waf-api`; the `/healthz` probe. Detection mode until B99, then blocking mode; uploads the would-block events (or blocks) and the exclusion list to `evidence/waf/<date>/`. Its minutes (≈ 45 a week [I]) are added to §5.10's budget at B50a |
 | `docs-pdf` | `pnpm docs:pdf`, lychee, markdownlint on all docs; counts `TODO(docs)` markers |
 
+*As built, Thu 24 Dec 2026 (B17), `compose-smoke` part 1:* its own file, `compose-smoke.yml`, Saturday 09:17 UTC, by hand and on a pull request that changes it. `tools/ci/compose-smoke.ts` runs the host's own `deploy.sh` on the runner's empty disk with a `.test` domain, then deploys a second time (both run `smoke.sh`), then checks that two clients behind a trusted proxy have their own Auth buckets (PT-RATE-06, first half). `APP_ENV` stays `staging`: preflight accepts only `staging` and `production`. Still to come: the persona flow (sign-in, publish, request, accept, message), the audit address of each client, and the restore drill. The systemd units are installed but none of their services is exercised.
+
 ### 5.5 The iOS simulator lane
 
 No Mac is available, so iOS evidence comes from cloud simulators. An iOS **simulator** build needs no Apple account [V, research 03 §2.2; EAS `"simulator": true`].

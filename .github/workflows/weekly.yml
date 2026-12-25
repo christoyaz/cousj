@@ -1,7 +1,7 @@
 # The weekly run on `main` (design 09 §5.1, §5.4). B02b ships the skeleton with its `docs-pdf` job: the
 # docs checks with the TODO(docs) count, and the docs PDFs built in the pinned pandoc container, kept as
 # an artefact for 14 days. lychee and markdownlint join the job later; the other weekly jobs arrive with
-# their steps (compose-smoke B16, trivy, zap B50, waf-lane B50a). B06 added `ios-sim`, which
+# their steps (trivy, zap B50; compose-smoke is compose-smoke.yml, B17, and waf-lane is waf-lane.yml, B50a). B06 added `ios-sim`, which
 # calls ios-sim.yml for main with the ios-evidence suite (09 §5.4). Sunday 04:00 UTC.
 name: weekly
 

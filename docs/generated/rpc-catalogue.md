@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 91.
+Functions: 92.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -106,6 +106,7 @@ Functions: 91.
 | `update_my_preferences` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | locale_not_en_fr_or_ar: `invalid_input` | — |
 | `update_my_profile` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | faculty_not_an_active_faculty: `invalid_input`; campus_not_an_active_campus: `invalid_input` | — |
 | `update_trip` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `driver_attestation_required` | unknown_trip_or_another_drivers: `not_found`; edit_seq_not_the_one_shown: `version_conflict`; a_patch_that_is_not_a_non_empty_object_or_changes_nothing: `invalid_input`; a_key_outside_03_3_8_campus_and_direction_included: `invalid_input`; departure_latest_arrival_pin_or_an_extras_key: `invalid_input`; scope_other_than_occurrence: `invalid_input`; seats_outside_1_to_4_or_below_booked: `invalid_input`; seats_down_while_boarding_or_any_edit_after_boarding: `invalid_state`; notes_over_300: `invalid_input`; over_limits_trip_edits_per_day: `rate_limited`; same_key_other_arguments: `idempotency_key_reused` | — |
+| `update_trip_series` | U-DRV | `42501`: anon, svc; `account_inactive`: U-SUS, U-NEW, U-BAN | `driver_attestation_required` | another_drivers_series: `not_found`; edited_elsewhere_since: `version_conflict`; same_key_other_arguments: `idempotency_key_reused` | — |
 | `withdraw_contest` | U-ACC | `42501`: anon, svc; `forbidden`: U-DRV | `not_found` | not_open: `invalid_state`; a_system_dispute: `forbidden` | — |
 | `withdraw_ride_request` | U-REQ | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | not_pending: `invalid_state`; unknown_request: `not_found`; an_invite_not_the_drivers_own_or_a_request_not_the_passengers: `not_found`; past_its_expiry: `status expired`; the_invite_withdrawn: `status withdrawn` | — |
 
