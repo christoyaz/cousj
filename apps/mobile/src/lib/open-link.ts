@@ -1,4 +1,4 @@
-// openLink (05 §19.2 day-02; B38): the one place the app hands a link to the phone (the Navigate chooser). Every
+// openLink (05 §19.2 day-02; B38): the place where the Navigate chooser hands a link to the phone. Every
 // build opens it with Linking.openURL. Only an e2e build (`extra.e2eBuild`, set by app.config.ts for the e2e profile
 // and for the Android e2e run's development build; fictitious data, never shipped) opens nothing: it keeps the link
 // as the "last opened link" that ui/E2eUrlLog shows, so a phone flow can assert which link the app built, and an

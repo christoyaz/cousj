@@ -50,5 +50,5 @@ tags:
     visible:
       id: 'e2e.url-log'
     timeout: 30000
-- assertVisible: 'Opened link: https://www\.google\.com/maps/dir/\?api=1&destination=[0-9.]+%2C[0-9.]+&travelmode=driving&dir_action=navigate&waypoints=[0-9.]+%2C[0-9.]+.*'
+- assertVisible: 'Opened link: https://www\.google\.com/maps/dir/[?]api=1&destination=[0-9.]+%2C[0-9.]+&travelmode=driving&dir_action=navigate&waypoints=[0-9.]+%2C[0-9.]+.*'
 - takeScreenshot: day-02-link

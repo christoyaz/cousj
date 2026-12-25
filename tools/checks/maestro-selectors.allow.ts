@@ -68,4 +68,11 @@ export const ALLOW: Allow[] = [
     '(?i).*\\b(nudge|move the pin (up|down|left|right))\\b.*',
   ),
   ...because('a text that never shows, used only to wait', 'wait-only-never-shown'),
+  ...because(
+    "the fixed pieces of the Google Maps link the e2e build shows under its ribbon (Navigate's googleMapsUrl in features/trip/navigate.ts; a URL, not app text)",
+    'https://www.google.com/maps/dir/',
+    'api=',
+    '&destination=',
+    '&travelmode=driving&dir_action=navigate&waypoints=',
+  ),
 ];
