@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 93.
+Functions: 99.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -50,6 +50,7 @@ Functions: 93.
 | `get_my_account_state` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive` | — |
 | `get_my_home_point` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `get_my_profile` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive` | — |
+| `get_my_rating_summary` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `get_my_recent_campuses` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | — | — |
 | `get_my_recent_pins` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | — | — |
 | `get_navigation_stops` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | a_trip_that_has_arrived_completed_or_was_cancelled: `invalid_state`; a_stop_of_a_seat_that_boarded_cancelled_or_was_absent_or_a_stop_with_no_point: `ok` | — |
@@ -62,6 +63,8 @@ Functions: 93.
 | `get_search_time_window` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | — | — |
 | `get_series_booking` | U-ACC, U-DRV | `42501`: anon, svc | `not_found` | unknown_seat_or_not_its_passenger_or_driver_or_a_block_either_way: `not_found` | — |
 | `get_trip` | U-DRV, U-ACC, U-REQ | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_or_null_trip: `not_found`; a_block_between_the_requester_and_the_driver: `not_found`; a_block_between_the_passenger_and_the_driver: `not_found`; a_cancelled_seat: `not_found`; the_drivers_seat_names_its_rider: `person_fields_only`; a_block_or_a_barred_rider_on_a_seat: `rider_null`; a_one_off_detached_or_inactive_series: `series_weekdays_null`; the_trips_own_active_series: `series_weekdays_only` | — |
+| `get_trip_series` | U-DRV | `42501`: anon, svc | `not_found` | unknown_series_or_not_its_driver: `not_found` | — |
+| `get_trip_share_card` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN; `invalid_input`: U-DRV, U-ACC | `not_found` | a_block_between_the_passenger_and_the_driver: `not_found`; a_trip_that_has_ended_lapsed_or_was_cancelled: `invalid_state` | — |
 | `get_trip_wrap_up` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN; `invalid_state`: U-DRV, U-ACC | `not_found` | a_block_between_the_passenger_and_the_driver: `not_found` | — |
 | `get_unread_counts` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
 | `interrupt_trip` | none on the fixtures | `42501`: anon, svc; `invalid_state`: U-DRV | `not_found` | no_client_event_id_a_reason_outside_the_four_or_a_note_over_500: `invalid_input`; replay_of_the_same_client_event_id: `ok` | — |
@@ -72,8 +75,10 @@ Functions: 93.
 | `list_my_consents` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
 | `list_my_passenger_requests` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | — | — |
 | `list_my_reports` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive` | — |
+| `list_my_series` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | an_ended_series_or_seat_or_a_seat_across_a_block: `left out` | — |
 | `list_my_trips` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | a_range_that_is_empty_reversed_or_over_31_days_or_a_role_outside_all_driving_riding: `invalid_input`; another_members_trip_or_booking: `left out`; a_booking_across_a_block: `left out`; a_departure_older_than_30_days: `left out`; a_cancellation_ahead_older_than_24_h: `left out`; a_seat_cancelled_by_a_block_or_another_members_sanction: `reason reads other` | — |
 | `list_notifications` | members | `42501`: anon, svc | `42501` | both_cursors: `invalid_input`; limit_outside_1_to_50: `invalid_input`; a_cursor_that_is_not_one_of_the_callers_rows: `not_found`; account_deleting: `account_inactive` | — |
+| `list_pending_ratings` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `list_places` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive`; null_unknown_or_closed_campus: `not_found` | — |
 | `list_ride_requests` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | a_box_outside_to_answer_sent_history: `invalid_input`; a_pending_request_past_its_expiry: `in no box`; history_older_than_7_x_24_h: `left out`; more_than_50_rows: `the 50 newest` | — |
 | `mark_absent` | none on the fixtures | `42501`: anon, svc; `too_early`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_client_event_id: `invalid_input`; not_confirmed: `invalid_state`; on_a_driver_no_show_booking: `outcome disputed`; after_the_passengers_own_on_board_tap: `outcome disputed`; replay_of_the_same_client_event_id: `ok` | — |
@@ -98,10 +103,11 @@ Functions: 93.
 | `set_my_home_point` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | one_coordinate_only: `invalid_input`; outside_lebanon: `pin_out_of_area` | — |
 | `signal_at_pickup` | none on the fixtures | `42501`: anon, svc; `too_early`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_client_event_id: `invalid_input`; not_the_bookings_driver: `not_found`; booking_not_confirmed: `invalid_state`; before_pickup_minus_15_min: `too_early`; trip_not_boarding_or_in_progress_after_advance: `invalid_state`; same_client_event_id_or_a_second_signal: `ok` | — |
 | `skip_series_date` | U-DRV | `42501`: anon, svc | `not_found` | not_a_date_the_series_runs: `invalid_input`; late_occurrence_without_the_ack: `late_fee_not_acknowledged`; same_key_other_arguments: `idempotency_key_reused` | — |
-| `start_live_session` | none on the fixtures | `42501`: anon, svc; `invalid_state`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | over_limits_live_starts_per_trip: `rate_limited`; not_the_trips_driver: `not_found`; feature_off: `invalid_input`; no_current_live_location_consent: `live_consent_required`; trip_not_in_progress_or_driver_not_started: `invalid_state`; sharing_window_over: `invalid_state`; session_already_active: `ok` | — |
+| `start_live_session` | none on the fixtures | `42501`: anon, svc; `invalid_state`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | over_limits_live_starts_per_trip: `rate_limited`; not_the_trips_driver: `not_found`; feature_off: `invalid_input`; no_current_live_location_consent: `live_consent_required`; trip_not_in_progress_or_driver_not_started: `invalid_state`; from_campus_with_no_live_seat: `invalid_state`; sharing_window_over: `invalid_state`; session_already_active: `ok` | — |
 | `start_trip` | none on the fixtures | `42501`: anon, svc; `too_early`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | before_departure_minus_boarding_lead: `too_early`; not_the_trips_driver: `not_found`; trip_not_scheduled_boarding_or_in_progress: `invalid_state`; no_live_seat: `invalid_state`; already_in_progress: `ok` | — |
 | `stop_live_session` | none on the fixtures | `42501`: anon, svc; `invalid_state`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | reason_other_than_last_dropoff: `invalid_input`; not_the_sessions_driver: `not_found`; a_live_seat_remains: `invalid_state`; already_ended: `ok` | — |
 | `submit_pickup_code` | none on the fixtures | `42501`: anon, svc; `invalid_state`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_client_event_id_or_a_code_not_four_digits: `invalid_input`; a_wrong_code: `ok`; five_wrong_codes_or_boarded_by_the_driver_without_code: `invalid_state`; before_pickup_minus_15_min: `too_early`; replay_of_the_same_client_event_id: `ok` | — |
+| `submit_rating` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | stars_outside_1_to_5_or_tags_outside_the_rated_roles_list: `invalid_input`; not_the_bookings_driver_or_passenger_or_a_block_between_them: `not_found`; booking_never_completed: `invalid_state`; past_completed_at_plus_ratings_window: `too_late`; a_second_rating_of_the_same_booking: `duplicate_request`; same_key_other_arguments: `idempotency_key_reused` | — |
 | `unblock_user` | members | `42501`: anon, svc | `not_found` | no_such_block: `{unblocked: true}`; a_null_target: `invalid_input` | — |
 | `unregister_push_token` | members | `42501`: anon, svc | `42501` | token_too_long_or_missing: `invalid_input` | — |
 | `update_my_preferences` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | locale_not_en_fr_or_ar: `invalid_input` | — |
@@ -113,7 +119,7 @@ Functions: 93.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 42.
+Functions: 43.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -138,6 +144,7 @@ Functions: 42.
 | `admin_list_legal_documents` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
 | `admin_list_places` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_reports` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_filter_key: `invalid_input`; limit_below_one: `invalid_input`; bad_cursor: `invalid_input` | — |
+| `admin_list_search_flags` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | caller_listed: `left out`; day_in_future_or_more_than_2_days_back: `invalid_input` | `search_flag.view` |
 | `admin_list_settings` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_staff` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
 | `admin_overview` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
@@ -162,7 +169,7 @@ Functions: 42.
 
 ## Server functions (`svc`)
 
-Functions: 24.
+Functions: 26.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -184,6 +191,8 @@ Functions: 24.
 | `svc.push_receipts_due` | svc | `42501`: anon | `42501` | — | — |
 | `svc.quote_context` | svc | `42501`: anon | `42501` | campus_closed_missing_or_null: `not_found`; pin_not_lat_lng: `invalid_input`; departure_missing_or_infinite: `invalid_input` | — |
 | `svc.read_route` | svc | `42501`: anon | `42501` | a_missing_or_malformed_key: `null`; a_hit_touches_last_used_at: `last_used_at = now()` | — |
+| `svc.recompute_candidates` | svc | `42501`: anon | `42501` | — | — |
+| `svc.recompute_context` | svc | `42501`: anon | `42501` | trip_missing: `not_found`; trip_not_scheduled_or_boarding: `invalid_state` | — |
 | `svc.refine_context` | svc | `42501`: anon | `42501` | caller_not_an_active_member: `account_inactive`; campus_missing_or_closed: `not_found`; direction_or_pin_out_of_range: `invalid_input`; more_than_ten_trip_ids_or_no_list: `invalid_input` | — |
 | `svc.refine_pins_context` | svc | `42501`: anon | `42501` | caller_not_an_active_member: `account_inactive`; caller_does_not_drive_the_trip_or_unknown_trip: `not_found`; trip_not_scheduled: `invalid_state`; no_list_or_more_than_ten_ids: `invalid_input` | — |
 | `svc.store_edit_quote` | svc | `42501`: anon | `42501` | not_a_json_object: `invalid_input`; an_unknown_key_or_a_mode_other_than_edit: `invalid_input`; a_missing_or_mistyped_field: `invalid_input`; a_stale_route_version_or_a_requester_who_is_not_the_trips_driver: `invalid_input`; stops_not_the_trips_live_ones_in_order_each_at_its_own_point: `invalid_input`; route_line_not_a_geojson_linestring_of_2_to_10000_points: `invalid_input`; trip_not_scheduled: `invalid_state` | — |

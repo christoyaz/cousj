@@ -1,0 +1,696 @@
+// B101 part 2: the k6 scripts, run for real under vitest with k6's modules replaced by recorders. What is pinned:
+// each script refuses by itself every target but the local stack; the signed-in script sends every request with
+// `redirects: 0`, counts a rate-limited answer apart and fails the check of an answer that is not what the read returns;
+// the Realtime script's join that is never answered, refused or closed by the server each fail the run.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Listener = (event: Record<string, unknown>) => void;
+
+const k6 = vi.hoisted(() => {
+  const state = {
+    calls: [] as {
+      method: string;
+      url: string;
+      params: Record<string, unknown>;
+      body?: string | undefined;
+    }[],
+    sleeps: [] as number[],
+    expected: [] as number[][],
+    sockets: [] as {
+      url: string;
+      sent: string[];
+      closed: boolean;
+      opened: boolean;
+      listeners: Record<string, Listener[]>;
+    }[],
+    checks: [] as { name: string; ok: boolean }[],
+    answers: [] as {
+      status: number;
+      body?: string;
+      timings: { duration: number };
+      json: () => unknown;
+    }[],
+    metrics: new Map<string, unknown[]>(),
+    exec: {
+      scenario: { iterationInTest: 0, startTime: 0 },
+      vu: { idInTest: 1, iterationInScenario: 0 },
+    },
+  };
+  const metric = class {
+    private readonly name: string;
+    constructor(name: string) {
+      this.name = name;
+    }
+    add(value: unknown): void {
+      const list = state.metrics.get(this.name) ?? [];
+      list.push(value);
+      state.metrics.set(this.name, list);
+    }
+  };
+  return { state, metric };
+});
+
+vi.mock('k6/http', () => {
+  const record =
+    (method: string) =>
+    (url: string, ...rest: unknown[]) => {
+      const params = (method === 'post' ? rest[1] : rest[0]) as Record<string, unknown>;
+      k6.state.calls.push({
+        method,
+        url,
+        params,
+        body: method === 'post' ? String(rest[0]) : undefined,
+      });
+      return (
+        k6.state.answers.shift() ?? {
+          status: 200,
+          timings: { duration: 5 },
+          // The search-trips function answers {mode, results} (its handler: rank.ts), the RPCs a list.
+          json: () => (url.endsWith('/search-trips') ? { mode: 'refined', results: [] } : []),
+        }
+      );
+    };
+  return {
+    default: {
+      get: record('get'),
+      post: record('post'),
+      expectedStatuses: (...codes: number[]) => {
+        k6.state.expected.push(codes);
+        return null;
+      },
+    },
+  };
+});
+vi.mock('k6', () => ({
+  check: (response: unknown, checks: Record<string, (r: unknown) => boolean>) => {
+    for (const [name, fn] of Object.entries(checks))
+      k6.state.checks.push({ name, ok: fn(response) });
+  },
+  sleep: (seconds: number) => {
+    k6.state.sleeps.push(seconds);
+  },
+}));
+vi.mock('k6/metrics', () => ({
+  Counter: class extends k6.metric {},
+  Trend: class extends k6.metric {},
+  Rate: class extends k6.metric {},
+}));
+vi.mock('k6/data', () => ({
+  SharedArray: class extends Array<unknown> {
+    constructor(_name: string, make: () => unknown[]) {
+      super();
+      this.push(...make());
+    }
+  },
+}));
+vi.mock('k6/execution', () => ({ default: k6.state.exec }));
+vi.mock('k6/encoding', () => ({
+  default: { b64decode: (text: string) => Buffer.from(text, 'base64url').toString('utf8') },
+}));
+vi.mock('k6/websockets', () => ({
+  WebSocket: class {
+    private readonly record: (typeof k6.state.sockets)[number];
+    constructor(url: string) {
+      this.record = { url, sent: [], closed: false, opened: false, listeners: {} };
+      k6.state.sockets.push(this.record);
+    }
+    addEventListener(name: string, fn: Listener): void {
+      (this.record.listeners[name] ??= []).push(fn);
+    }
+    send(text: string): void {
+      // k6 throws InvalidStateError for a send on a socket that is not open yet.
+      if (!this.record.opened) throw new Error('InvalidStateError');
+      this.record.sent.push(text);
+    }
+    close(): void {
+      this.record.closed = true;
+    }
+  },
+}));
+const jwt = (sub: string): string =>
+  `x.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.y`;
+const TOKENS = JSON.stringify([
+  { user: 'm1', token: jwt('11111111-1111-4111-8111-111111111111') },
+  { user: 'm2', token: jwt('22222222-2222-4222-8222-222222222222') },
+  { user: 'm3', token: jwt('33333333-3333-4333-8333-333333333333') },
+]);
+const LOCAL = 'http://127.0.0.1:54321';
+let tokenFile = TOKENS;
+
+async function load(script: string, env: Record<string, string>): Promise<Record<string, unknown>> {
+  vi.resetModules();
+  vi.stubGlobal('__ENV', { COUSJ_LOAD_APIKEY: 'public', SEARCH_DATE: '2026-12-25', ...env });
+  vi.stubGlobal('__VU', 1);
+  vi.stubGlobal('open', () => tokenFile);
+  return (await import(`../../load/k6/${script}.js`)) as Record<string, unknown>;
+}
+const recorded = (name: string): unknown[] => k6.state.metrics.get(name) ?? [];
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  k6.state.calls.length = 0;
+  k6.state.sleeps.length = 0;
+  k6.state.expected.length = 0;
+  k6.state.sockets.length = 0;
+  k6.state.checks.length = 0;
+  k6.state.answers.length = 0;
+  k6.state.metrics.clear();
+  k6.state.exec.scenario.iterationInTest = 0;
+  k6.state.exec.vu.idInTest = 1;
+  k6.state.exec.vu.iterationInScenario = 0;
+  k6.state.exec.scenario.startTime = Date.now();
+  tokenFile = TOKENS;
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe.each(['signed-in', 'realtime'])('%s.js refuses by itself', (script) => {
+  it.each([
+    'https://example.com',
+    'https://api.cousj-staging.duckdns.org',
+    'https://cousj-staging.duckdns.org',
+    'http://127.0.0.1.evil.example:54321',
+    'http://127.0.0.1:54321/',
+    'http://127.0.0.1',
+    '',
+  ])('the target %j', async (target) => {
+    await expect(load(script, { BASE_URL: target })).rejects.toThrow(/refused/);
+  });
+
+  it('a missing key, and accepts the local stack', async () => {
+    await expect(load(script, { BASE_URL: LOCAL, COUSJ_LOAD_APIKEY: '' })).rejects.toThrow(
+      /refused/,
+    );
+    await expect(load(script, { BASE_URL: LOCAL, PROFILE: 'huge' })).rejects.toThrow(/refused/);
+    // The staging read profile is a later part: here the staging profile is refused, with the staging API or with the local stack.
+    for (const target of [LOCAL, 'https://api.cousj-staging.duckdns.org']) {
+      await expect(load(script, { BASE_URL: target, PROFILE: 'staging' })).rejects.toThrow(
+        /refused/,
+      );
+    }
+    await expect(load(script, { BASE_URL: LOCAL })).resolves.toBeTruthy();
+  });
+});
+
+describe('signed-in.js', () => {
+  const answer = (status: number, rows: unknown = []) => ({
+    status,
+    timings: { duration: 7 },
+    json: () => rows,
+  });
+
+  it('sends every request, setup included, with redirects off, to the local stack, with the member as bearer', async () => {
+    const mod = await load('signed-in', { BASE_URL: LOCAL });
+    k6.state.answers.push(answer(200, [{ id: 'c1', code: 'CST' }]));
+    const data = (mod['setup'] as () => { ids: Record<string, string> })();
+    expect(data.ids).toEqual({ CST: 'c1' });
+    for (let n = 0; n < 40; n += 1) {
+      k6.state.exec.scenario.iterationInTest = n;
+      (mod['default'] as (d: unknown) => void)({ ids: { CST: 'c1', CSM: 'c2' } });
+    }
+    expect(k6.state.calls.length).toBeGreaterThan(30);
+    for (const call of k6.state.calls) {
+      expect(call.params['redirects']).toBe(0);
+      expect(call.url.startsWith(`${LOCAL}/rest/v1/`)).toBe(true);
+    }
+  });
+
+  it('counts a rate-limited answer apart and times only the answers that came back 200', async () => {
+    const mod = await load('signed-in', { BASE_URL: LOCAL });
+    const run = (n: number): void => {
+      k6.state.exec.scenario.iterationInTest = n;
+      (mod['default'] as (d: unknown) => void)({ ids: { CST: 'c', CSM: 'c', CLN: 'c' } });
+    };
+    // iteration 0 is a search (pick 3); iteration 2 is not (pick 17).
+    k6.state.answers.push(answer(429));
+    run(0);
+    expect(recorded('rate_limited')).toEqual([1]);
+    expect(recorded('search_ms')).toEqual([]);
+    k6.state.answers.push(answer(200, [{}, {}]));
+    run(0);
+    expect(recorded('search_ms')).toEqual([7]);
+    expect(recorded('search_rows')).toEqual([2]);
+    k6.state.answers.push(answer(200));
+    run(2);
+    expect(recorded('rpc_ms')).toEqual([7]);
+    expect(recorded('search_ms')).toEqual([7]);
+  });
+});
+
+describe('realtime.js', () => {
+  const start = async (): Promise<(typeof k6.state.sockets)[number]> => {
+    const mod = await load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: '5' });
+    (mod['default'] as () => void)();
+    const socket = k6.state.sockets[0];
+    if (socket === undefined) throw new Error('no socket');
+    return socket;
+  };
+  const fire = (
+    socket: (typeof k6.state.sockets)[number],
+    name: string,
+    event: Record<string, unknown> = {},
+  ): void => {
+    if (name === 'open') socket.opened = true;
+    if (name === 'close') socket.opened = false;
+    for (const fn of socket.listeners[name] ?? []) fn(event);
+  };
+
+  it('fails the run when too few joins succeeded, and when a join is refused, slow or closed early (review M2)', async () => {
+    const mod = await load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: '5' });
+    expect((mod['options'] as { thresholds: unknown }).thresholds).toEqual({
+      join_ms: ['p(95)<1000'],
+      join_failed: ['count==0'],
+      closed_early: ['count==0'],
+      joined: ['count>=5'],
+      // A handshake that takes long to finish is a fault of its own: the join time starts at the open.
+      ws_connecting: ['max<10000'],
+    });
+  });
+
+  it('refuses a token file whose members carry no token, instead of running with zero joins', async () => {
+    tokenFile = JSON.stringify([{ user: 'a' }]);
+    await expect(
+      load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: '2' }),
+    ).rejects.toThrow(/refused/);
+  });
+
+  it('joins its own private user topic over ws on the local stack, with the member token', async () => {
+    const socket = await start();
+    expect(socket.url.startsWith('ws://127.0.0.1:54321/realtime/v1/websocket?')).toBe(true);
+    fire(socket, 'open');
+    const join = JSON.parse(socket.sent[0] ?? '{}') as {
+      topic: string;
+      payload: { config: { private: boolean } };
+    };
+    expect(join.topic).toBe('realtime:user:11111111-1111-4111-8111-111111111111');
+    expect(join.payload.config.private).toBe(true);
+  });
+
+  it('counts a join that is never answered as failed when the hold ends', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(recorded('join_failed')).toEqual([1]);
+    expect(socket.closed).toBe(true);
+    fire(socket, 'close');
+    expect(recorded('closed_early')).toEqual([]);
+  });
+
+  it('counts an answered join, and then a clean end, as no failure', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    fire(socket, 'message', {
+      data: JSON.stringify({
+        topic: 'realtime:user:11111111-1111-4111-8111-111111111111',
+        event: 'phx_reply',
+        payload: { status: 'ok' },
+      }),
+    });
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(recorded('joined')).toEqual([1]);
+    expect(recorded('join_failed')).toEqual([]);
+    expect(recorded('closed_early')).toEqual([]);
+  });
+
+  it('counts a refused join, and a socket the server closes early, as failures', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    fire(socket, 'message', {
+      data: JSON.stringify({
+        topic: 'realtime:user:11111111-1111-4111-8111-111111111111',
+        event: 'phx_reply',
+        payload: { status: 'error' },
+      }),
+    });
+    expect(recorded('join_failed')).toEqual([1]);
+    fire(socket, 'close');
+    expect(recorded('closed_early')).toEqual([1]);
+  });
+  const TOPIC = 'realtime:user:11111111-1111-4111-8111-111111111111';
+  const reply = (status: string, topic = TOPIC): Record<string, unknown> => ({
+    data: JSON.stringify({ topic, event: 'phx_reply', payload: { status } }),
+  });
+
+  it('measures the time from the socket opening to the join answer (design 01 §15.2)', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    await vi.advanceTimersByTimeAsync(300);
+    fire(socket, 'message', reply('ok'));
+    expect(recorded('join_ms')).toEqual([300]);
+  });
+
+  it('sends the join with the member token and the key in the URL, and counts the answer once', async () => {
+    const socket = await start();
+    expect(socket.url).toContain('apikey=public&');
+    fire(socket, 'open');
+    const join = JSON.parse(socket.sent[0] ?? '{}') as {
+      event: string;
+      payload: { access_token: string };
+    };
+    expect(join.event).toBe('phx_join');
+    expect(join.payload.access_token).toBe((JSON.parse(TOKENS) as { token: string }[])[0]?.token);
+    fire(socket, 'message', reply('ok'));
+    fire(socket, 'message', reply('error'));
+    expect(recorded('joined')).toEqual([1]);
+    expect(recorded('join_failed')).toEqual([]);
+  });
+
+  it('does not take the answer to another topic, such as the heartbeat reply, for the join (review L5)', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    fire(socket, 'message', reply('ok', 'phoenix'));
+    expect(recorded('joined')).toEqual([]);
+    fire(socket, 'message', {
+      data: JSON.stringify({ topic: TOPIC, event: 'presence_state', payload: {} }),
+    });
+    expect(recorded('joined')).toEqual([]);
+  });
+
+  it('counts a channel the server closes or errors after a good join as a lost connection, once (review M2)', async () => {
+    for (const event of ['phx_close', 'phx_error']) {
+      k6.state.metrics.clear();
+      k6.state.sockets.length = 0;
+      const socket = await start();
+      fire(socket, 'open');
+      fire(socket, 'message', reply('ok'));
+      // the socket itself stays open: only the channel frame says the join is gone
+      fire(socket, 'message', { data: JSON.stringify({ topic: TOPIC, event, payload: {} }) });
+      fire(socket, 'message', { data: JSON.stringify({ topic: TOPIC, event, payload: {} }) });
+      expect(recorded('closed_early')).toEqual([1]);
+      fire(socket, 'close');
+      expect(recorded('closed_early')).toEqual([1]);
+    }
+  });
+
+  it('does not count the channel frame that follows the harness closing its own socket', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    fire(socket, 'message', reply('ok'));
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(socket.closed).toBe(true);
+    fire(socket, 'message', {
+      data: JSON.stringify({ topic: TOPIC, event: 'phx_close', payload: {} }),
+    });
+    fire(socket, 'close');
+    expect(recorded('closed_early')).toEqual([]);
+  });
+
+  it('leaves a channel frame of another topic, and a non-reply event, out of the counts (review lows)', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    fire(socket, 'message', {
+      data: JSON.stringify({ topic: 'realtime:user:other', event: 'phx_close', payload: {} }),
+    });
+    fire(socket, 'message', {
+      data: JSON.stringify({ topic: TOPIC, event: 'presence_state', payload: { status: 'ok' } }),
+    });
+    expect(recorded('closed_early')).toEqual([]);
+    expect(recorded('joined')).toEqual([]);
+    expect(recorded('join_failed')).toEqual([]);
+  });
+
+  it('sends no heartbeat after the server closed the socket', async () => {
+    const mod = await load('realtime', { BASE_URL: LOCAL, PROFILE: 'peak', CONNECTIONS: '5' });
+    (mod['default'] as () => void)();
+    const socket = k6.state.sockets[0];
+    if (socket === undefined) throw new Error('no socket');
+    fire(socket, 'open');
+    fire(socket, 'close');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(socket.sent.filter((text) => text.includes('"heartbeat"'))).toHaveLength(0);
+  });
+
+  it('counts a socket closed before any answer as a failed join as well (review L5)', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    fire(socket, 'close');
+    expect(recorded('join_failed')).toEqual([1]);
+    expect(recorded('closed_early')).toEqual([1]);
+  });
+
+  it('logs a socket error without the key or any token, from the first virtual user (review L1, L2)', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const socket = await start();
+    fire(socket, 'error', { error: 'connection refused' });
+    expect(errors).toHaveBeenCalledTimes(1);
+    const line = String(errors.mock.calls[0]?.[0]);
+    expect(line).toContain('connection refused');
+    expect(line).not.toContain('public');
+    for (const member of JSON.parse(TOKENS) as { token: string }[]) {
+      expect(line).not.toContain(member.token);
+    }
+    errors.mockRestore();
+  });
+
+  it('takes the member by the virtual user number, round and round the token file', async () => {
+    vi.stubGlobal('__VU', 4);
+    const mod = await load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: '5' });
+    vi.stubGlobal('__VU', 4);
+    (mod['default'] as () => void)();
+    const socket = k6.state.sockets[0];
+    if (socket === undefined) throw new Error('no socket');
+    fire(socket, 'open');
+    expect((JSON.parse(socket.sent[0] ?? '{}') as { topic: string }).topic).toBe(TOPIC);
+  });
+});
+
+describe('realtime.js: sizes, the hold and the heartbeat', () => {
+  const sized = (connections: string, extra: Record<string, string> = {}) =>
+    load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: connections, ...extra });
+
+  it.each(['0', '2001', '1.5', 'x'])('refuses %j sockets', async (connections) => {
+    await expect(sized(connections)).rejects.toThrow(/CONNECTIONS/);
+  });
+
+  it('takes 1 and 2,000 sockets, and asks for as many joins as sockets', async () => {
+    for (const connections of ['1', '2000']) {
+      const mod = await sized(connections);
+      expect((mod['options'] as { thresholds: { joined: string[] } }).thresholds.joined).toEqual([
+        `count>=${connections}`,
+      ]);
+    }
+  });
+
+  it('smoke ramps 10 s and holds 10 s; peak 60 s and 60 s; the default size is 50 and 500', async () => {
+    const stages = async (profile: string, connections?: string) => {
+      const env: Record<string, string> = { BASE_URL: LOCAL, PROFILE: profile };
+      if (connections !== undefined) env['CONNECTIONS'] = connections;
+      const mod = await load('realtime', env);
+      return (mod['options'] as { scenarios: { realtime: { stages: unknown[] } } }).scenarios
+        .realtime.stages;
+    };
+    expect(await stages('smoke')).toEqual([
+      { target: 50, duration: '10s' },
+      { target: 50, duration: '10s' },
+      { target: 0, duration: '5s' },
+    ]);
+    expect(await stages('peak')).toEqual([
+      { target: 500, duration: '60s' },
+      { target: 500, duration: '60s' },
+      { target: 0, duration: '5s' },
+    ]);
+  });
+
+  it('opens nothing once the hold is over', async () => {
+    const mod = await sized('5');
+    k6.state.exec.scenario.startTime = Date.now() - 25_000;
+    (mod['default'] as () => void)();
+    expect(k6.state.sockets).toEqual([]);
+    expect(k6.state.sleeps).toEqual([1]);
+  });
+
+  it('joins as the member its virtual user number lands on, and stops opening in the last second of the hold', async () => {
+    const mod = await sized('5');
+    vi.stubGlobal('__VU', 2);
+    (mod['default'] as () => void)();
+    // the join is sent when the socket opens
+    const opening = k6.state.sockets[0];
+    if (opening !== undefined) opening.opened = true;
+    for (const fn of opening?.listeners['open'] ?? []) fn({});
+    const sent = JSON.parse(k6.state.sockets[0]?.sent[0] ?? '{}') as { topic: string };
+    expect(sent.topic).toBe('realtime:user:22222222-2222-4222-8222-222222222222');
+    k6.state.sockets.length = 0;
+    k6.state.exec.scenario.startTime = Date.now() - 19_500;
+    (mod['default'] as () => void)();
+    expect(k6.state.sockets).toEqual([]);
+    k6.state.exec.scenario.startTime = Date.now() - 18_500;
+    (mod['default'] as () => void)();
+    expect(k6.state.sockets).toHaveLength(1);
+  });
+
+  it('sends no heartbeat before the socket is open, and starts them 25 s after it opens (review M1)', async () => {
+    const mod = await sized('5', { PROFILE: 'peak' });
+    (mod['default'] as () => void)();
+    const socket = k6.state.sockets[0];
+    // a handshake that stalls for 40 s: a heartbeat on a socket that is not open would throw in k6
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(socket?.sent).toEqual([]);
+    for (const fn of socket?.listeners['open'] ?? []) {
+      if (socket !== undefined) socket.opened = true;
+      fn({});
+    }
+    await vi.advanceTimersByTimeAsync(24_000);
+    expect((socket?.sent ?? []).filter((text) => text.includes('"heartbeat"'))).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect((socket?.sent ?? []).filter((text) => text.includes('"heartbeat"'))).toHaveLength(1);
+    // it opened but was never answered: at the end of the hold it counts as one failed join
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(recorded('join_failed')).toEqual([1]);
+  });
+
+  it('counts a socket that never opened as a failed join when the hold ends', async () => {
+    const mod = await sized('5');
+    (mod['default'] as () => void)();
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(recorded('join_failed')).toEqual([1]);
+    expect(k6.state.sockets[0]?.closed).toBe(true);
+  });
+
+  it('sends a heartbeat every 25 s while the socket is held, and no more after it closes', async () => {
+    const mod = await sized('5', { PROFILE: 'peak' });
+    (mod['default'] as () => void)();
+    const socket = k6.state.sockets[0];
+    if (socket !== undefined) socket.opened = true;
+    for (const fn of socket?.listeners['open'] ?? []) fn({});
+    await vi.advanceTimersByTimeAsync(51_000);
+    const beats = (socket?.sent ?? []).filter((text) => text.includes('"heartbeat"'));
+    expect(beats).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(socket?.closed).toBe(true);
+    expect((socket?.sent ?? []).filter((text) => text.includes('"heartbeat"'))).toHaveLength(4);
+  });
+
+  it('counts an error on a socket whose join is not answered as one failed join, however many errors follow', async () => {
+    const mod = await sized('5');
+    (mod['default'] as () => void)();
+    const socket = k6.state.sockets[0];
+    for (const fn of socket?.listeners['error'] ?? []) fn({ error: 'refused' });
+    for (const fn of socket?.listeners['error'] ?? []) fn({ error: 'again' });
+    expect(recorded('join_failed')).toEqual([1]);
+  });
+});
+
+describe('signed-in.js on the local profiles judges the answer, not only the status (review M1)', () => {
+  const run = async (n: number, answer: { status: number; json: () => unknown }) => {
+    const mod = await load('signed-in', { BASE_URL: LOCAL });
+    k6.state.exec.scenario.iterationInTest = n;
+    k6.state.answers.push({ ...answer, timings: { duration: 3 } });
+    const turn = (): void => {
+      (mod['default'] as (d: unknown) => void)({ ids: { CST: 'c', CSM: 'c', CLN: 'c' } });
+    };
+    expect(turn).not.toThrow();
+    return k6.state.checks.at(-1);
+  };
+
+  it('fails the check of a search answered 200 with something that is not a list, and of one that is not JSON', async () => {
+    // iteration 0 is a search (pick 3).
+    expect(await run(0, { status: 200, json: () => null })).toEqual({
+      name: 'search_trips answers 200',
+      ok: false,
+    });
+    expect(
+      await run(0, {
+        status: 200,
+        json: () => {
+          throw new Error('not json');
+        },
+      }),
+    ).toEqual({ name: 'search_trips answers 200', ok: false });
+    expect(await run(0, { status: 200, json: () => [] })).toEqual({
+      name: 'search_trips answers 200',
+      ok: true,
+    });
+  });
+
+  it('fails the check of another read answered 200 with no JSON body', async () => {
+    // iteration 2 is not a search (pick 17: list_conversations).
+    const empty = await run(2, { status: 200, json: () => null });
+    expect(empty?.ok).toBe(false);
+    expect((await run(2, { status: 200, json: () => ({}) }))?.ok).toBe(true);
+  });
+});
+
+describe('signed-in.js: what a run asks for and what it counts as wrong (review M1, L1)', () => {
+  const tokens = (JSON.parse(TOKENS) as { token: string }[]).map((m) => m.token);
+  const ids = { CST: 'c', CSM: 'c', CLN: 'c' };
+  const start = async (env: Record<string, string> = {}) => {
+    const mod = await load('signed-in', { BASE_URL: LOCAL, ...env });
+    const turn = (n: number): void => {
+      k6.state.exec.scenario.iterationInTest = n;
+      (mod['default'] as (d: unknown) => void)({ ids });
+    };
+    return { mod, turn };
+  };
+  const names = (): string[] => k6.state.calls.map((c) => c.url.split('/').at(-1) as string);
+
+  it('sends each request as the member the request number lands on, with the key, as bearer', async () => {
+    const { turn } = await start();
+    for (let n = 0; n < 6; n += 1) turn(n);
+    k6.state.calls.forEach((call, n) => {
+      const headers = call.params['headers'] as Record<string, string>;
+      expect(headers['authorization']).toBe(`Bearer ${tokens[n % tokens.length] as string}`);
+      expect(headers['apikey']).toBe('public');
+    });
+  });
+
+  it('asks for the design mix: 10 searches, 4 home, 3 account state, 3 conversations in 20, and a to-campus search', async () => {
+    const { turn } = await start();
+    for (let n = 0; n < 20; n += 1) turn(n);
+    const count = (name: string): number => names().filter((x) => x === name).length;
+    expect(count('search_trips')).toBe(10);
+    expect(count('get_home')).toBe(4);
+    expect(count('get_my_account_state')).toBe(3);
+    expect(count('list_conversations')).toBe(3);
+    const search = k6.state.calls.find((c) => c.url.endsWith('/search_trips'));
+    expect(JSON.parse(search?.body ?? '{}')).toMatchObject({
+      p_direction: 'to_campus',
+      p_local_date: '2026-12-25',
+    });
+  });
+
+  it('writes no check for a rate-limited answer, and passes only 200 and 429 as expected statuses', async () => {
+    const { turn } = await start();
+    k6.state.answers.push({ status: 429, timings: { duration: 1 }, json: () => [] });
+    turn(0);
+    expect(k6.state.checks).toEqual([]);
+    expect(k6.state.expected.length).toBeGreaterThan(0);
+    for (const codes of k6.state.expected) expect(codes).toEqual([200, 429]);
+  });
+
+  it('fails the check of a 500 even when its body is a list, and times nothing for it', async () => {
+    const { turn } = await start();
+    k6.state.answers.push({ status: 500, timings: { duration: 9 }, json: () => [] });
+    turn(0);
+    k6.state.answers.push({ status: 500, timings: { duration: 9 }, json: () => ({}) });
+    turn(2);
+    expect(k6.state.checks.map((c) => c.ok)).toEqual([false, false]);
+    expect(recorded('search_ms')).toEqual([]);
+    expect(recorded('rpc_ms')).toEqual([]);
+  });
+
+  it('judges the run by the design: errors under 0.5 %, search p95 under 300 ms, other reads under 500 ms', async () => {
+    const { mod } = await start();
+    expect((mod['options'] as { thresholds: unknown }).thresholds).toEqual({
+      http_req_failed: ['rate<0.005'],
+      checks: ['rate>0.995'],
+      search_ms: ['p(95)<300'],
+      rpc_ms: ['p(95)<500'],
+    });
+  });
+
+  it('smoke is 5 requests a second for 20 s; peak ramps to 10 a second, bursts to 100 and ends at 0', async () => {
+    const smoke = (await start()).mod['options'] as { scenarios: { signed_in: unknown } };
+    expect(smoke.scenarios.signed_in).toMatchObject({
+      executor: 'constant-arrival-rate',
+      rate: 5,
+      duration: '20s',
+    });
+    const peak = (await start({ PROFILE: 'peak' })).mod['options'] as {
+      scenarios: { signed_in: { stages: { target: number }[] } };
+    };
+    const targets = peak.scenarios.signed_in.stages.map((stage) => stage.target);
+    expect(targets).toEqual([10, 10, 100, 100, 10, 0]);
+  });
+});

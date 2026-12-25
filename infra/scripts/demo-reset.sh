@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# demo-reset.sh [reset | check | staff-password] (design 09 §4.6 and §5.7; B23): puts the fictitious demo dataset on STAGING, dated from
+# demo-reset.sh [reset | check | staff-password | allow-key] (design 09 §4.6 and §5.7; B23): puts the fictitious demo dataset on STAGING, dated from
 # this moment, replacing the members' data that is there. It runs as root on the host, by an administrator
-# (`sudo /opt/cousj/bin/demo-reset.sh`), or later by the nightly's own key, restricted to this one command (09 §5.7;
-# that key and its sudoers line are the student's to add, runbook docs/runbooks/demo-reset.md). It accepts nothing
-# else: no argument is read as SQL, a path or a time.
+# (`sudo /opt/cousj/bin/demo-reset.sh`), or by the nightly's own key, which can run `reset` and nothing else (09 §5.7;
+# `allow-key` below, runbook docs/runbooks/demo-reset.md). It accepts no other argument: none is read as SQL, a path
+# or a time.
 #   reset  (the default) wipes and reloads in ONE transaction: an SQL error anywhere rolls it all back.
 #   check  does everything `reset` does and rolls the transaction back: it proves the wipe and the load go
 #          through on this host's database, and changes nothing.
 #   staff-password  only the first step below: no data is read or changed.
+#   allow-key  reads one Ed25519 PUBLIC key on standard input and lets it run `reset`, nothing else: one forced
+#          command on the deploy account (which replaces an earlier one) and one sudo rule for `reset` alone.
 # The demo data gives two personas a staff role, and every persona's password is public. So, before anything else
 # changes, `reset` gives those two accounts the host's own STAFF_PERSONA_PASSWORD in Keycloak (the realm that already
 # exists: infra/keycloak/set-staff-password.sh, run inside the container), and every mode is refused while that value
@@ -33,12 +35,12 @@ DEMO_MAX_SQL_BYTES=33554432
 # The node image's own non-root user (uid and gid 1000 in the official image).
 DEMO_USER=1000:1000
 
-usage='usage: demo-reset.sh [reset | check | staff-password]'
+usage='usage: demo-reset.sh [reset | check | staff-password | allow-key]'
 mode=reset
 case "$#" in
 0) ;;
 1)
-  [[ "$1" == reset || "$1" == check || "$1" == staff-password ]] || die "$usage"
+  [[ "$1" == reset || "$1" == check || "$1" == staff-password || "$1" == allow-key ]] || die "$usage"
   mode="$1"
   ;;
 *) die "$usage" ;;
@@ -47,6 +49,56 @@ esac
 env_lint || die 'the environment file is not in the strict subset (lines above): nothing was changed'
 app_env="$(env_get APP_ENV)"
 [[ "$app_env" == staging ]] || die 'demo-reset runs on staging only (APP_ENV is not staging): nothing was changed'
+
+# The nightly's key (09 §5.7). It goes on the deploy account, after that account's own line: sshd runs only the forced
+# command of the line whose key signed in, whatever the client asks for, and sudo allows that command with `reset`
+# alone. bootstrap-host.sh keeps this line when it runs again; host-audit.sh expects exactly this sudo rule.
+allow_key() {
+  [[ "$(id -u)" == 0 ]] || die 'allow-key must run as root (sudo): nothing was changed'
+  local etc="${COUSJ_HOST_PREFIX:-}/etc" home="${COUSJ_HOST_PREFIX:-}/home"
+  local dir="$home/deploy/.ssh" bin="$COUSJ_ROOT/bin"
+  local authorized="$dir/authorized_keys" rule="$etc/sudoers.d/cousj-reset"
+  # The account owns its own folder: root follows no link it could have planted there.
+  [[ ! -L "$home/deploy" && ! -L "$dir" && ! -L "$authorized" && ! -L "$authorized.new" ]] ||
+    die "$dir or a file in it is a symbolic link: nothing was changed"
+  [[ -f "$authorized" ]] || die 'there is no deploy account with a key yet (run bootstrap-host.sh first): nothing was changed'
+
+  local lines=() public_re='^ssh-ed25519 (AAAAC3NzaC1lZDI1NTE5[A-Za-z0-9+/]{48})( [^[:cntrl:]]*)?$'
+  mapfile -t lines < <(head -c 8192 | tr -d '\r' | grep -v '^[[:space:]]*$' || true)
+  [[ "${#lines[@]}" -eq 1 && "${lines[0]}" =~ $public_re ]] ||
+    die 'give exactly one ssh-ed25519 PUBLIC key line on standard input: nothing was changed'
+  local key="${BASH_REMATCH[1]}" forced="command=\"sudo -n $bin/demo-reset.sh reset\"," kept
+  # Every line that runs this script goes, however a hand wrote it: one reset key at a time.
+  kept="$(awk '!index($0, "/demo-reset.sh")' "$authorized")"
+  # A key that another line holds would sign in with that line's command, not this one.
+  ! grep -qF "$key" <<<"$kept" || die 'this key is already used by another line of the deploy account (make a new one): nothing was changed'
+  # And a key admin holds would sign in as admin, with full sudo.
+  ! grep -qsF "$key" "$home/admin/.ssh/authorized_keys" || die 'this key belongs to the admin account (make a new one): nothing was changed'
+
+  # The sudo rule first: without the key line it gives nothing to anyone.
+  printf 'deploy ALL=(root) NOPASSWD: %s/demo-reset.sh reset\n' "$bin" >"$rule.tmp"
+  chmod 440 "$rule.tmp"
+  if ! visudo -cf "$rule.tmp" >/dev/null; then
+    rm -f "$rule.tmp"
+    die 'visudo refused the sudo rule: nothing was changed'
+  fi
+  chown root:root "$rule.tmp"
+  mv "$rule.tmp" "$rule"
+  (
+    umask 077
+    printf '%s\n%srestrict ssh-ed25519 %s\n' "$kept" "$forced" "$key" >"$authorized.new"
+  )
+  chmod 600 "$authorized.new"
+  chown deploy:deploy "$authorized.new"
+  mv "$authorized.new" "$authorized"
+  log 'demo-reset: the key may now run demo-reset.sh reset as deploy, and nothing else'
+}
+if [[ "$mode" == allow-key ]]; then
+  allow_key
+  exit 0
+fi
+# Nothing below takes input from the caller, who with the nightly key is on the other end of an SSH connection.
+exec </dev/null
 
 domain="$(env_get PUBLIC_BASE_DOMAIN)"
 issuer="$(env_get KEYCLOAK_ISSUER_URL)"

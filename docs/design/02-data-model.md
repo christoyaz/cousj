@@ -321,7 +321,7 @@ $$;
 ```
 - Roles are read **live** from `user_roles` (instant revocation, ASVS 8.3.2), never from the JWT claims or `user_metadata` (advisor lint 0015 [V]); the `app_priv` claim of section 08 §5.5 is for the UI only.
 - `onboarded_at` is cleared for everyone in one `UPDATE` when a charter or privacy-notice version with `requires_reacceptance` is published, and set again when the member accepts, so the RLS check stays one indexed lookup [I].
-- *As built Thu 24 Dec 2026 (B43):* one publish is the exception, the demo's `privacy@v2` migration, which puts the stamps back (08 §20.8).
+- *As built Thu 24 Dec 2026 (B43):* the exception is the demo's own migrations (`privacy@v2`, `privacy@v3`), which put the stamps back (08 §20.8).
 
 ### 5.3 Blocks, trip links and the ride context
 ```sql
@@ -1130,7 +1130,7 @@ create policy bookings_select on public.bookings for select to authenticated usi
 | `read_only_at` | timestamptz | no | — | `window_end_at + chat.read_only_after_trip` (168 h: a week since S0-126, as built in B35), or cancellation + `chat.read_only_after_cancel` (2 h); a block sets it to now |
 | `purge_after` | timestamptz | no | — | trip end + `chat.purge_after_trip` (30 days); fixed at completion (section 03 TR-8) |
 | `closed_reason` | text | yes | null | `in ('booking_cancelled','blocked','moderation')` |
-| `legal_hold` | boolean | no | false | true while a report on it is `open`, `in_review` or `escalated`, or a contest on its booking is open (maintained by the report, contest and moderation functions; *amended Thu 17 Dec 2026, B42 follow-up*: a contest sets it in `private.open_dispute` and releases it only when no report names the thread) |
+| `legal_hold` | boolean | no | false | true while a report on it is `open`, `in_review` or `escalated`, or a contest on its booking is open (maintained by the report, contest and moderation functions; *amended Thu 17 Dec 2026, B42 follow-up*: a contest sets it in `private.open_dispute` and releases it only when no report names the thread). *Amended Fri 25 Dec 2026 (B40):* closing a report leaves the flag set; the retention job ignores it once no contest is open, every report on the thread is closed and `chat.purge_after_trip` days have passed since the last close |
 | `last_message_at` | timestamptz | yes | null | |
 | `driver_read_at`, `passenger_read_at` | timestamptz | yes | null | unread badges |
 | `created_at` | timestamptz | no | now() | |
@@ -1341,7 +1341,8 @@ create policy moderation_actions_select on public.moderation_actions for select 
 | `created_at` | timestamptz | no | now() | |
 
 - **Keys/indexes:** `unique nulls not distinct (kind, user_id, trip_id, booking_id)`; `(user_id, kind, created_at desc) where status = 'confirmed'` (card counts over `reliability.window`, 12 months).
-- **Counting rule** (`get_reliability_counts(user_id)`): drivers count distinct `trip_id` per kind (three passengers reporting one missed trip = 1 no-show); passengers count rows; only `confirmed` rows count.
+- **Counting rule**: drivers count distinct `trip_id` per kind (three passengers reporting one missed trip = 1 no-show); passengers count rows; only `confirmed` rows count.
+- *As built Thu 24 Dec 2026 (B76 part 1):* the rule is `private.reliability_counts(user_id, p_now)`, which no member can call; the caller's own counts come from `get_my_rating_summary()` (X4) and another member's will come inside the read models that show them. There is no `get_reliability_counts` RPC.
 - **RLS:** SELECT own rows. Others see only the counts. No DML (cancel, absent, no-show and arrival functions; `admin_resolve_dispute`; the contest-window job).
 ```sql
 create policy reliability_events_select on public.reliability_events for select to authenticated using (
@@ -1390,7 +1391,7 @@ create policy disputes_select on public.disputes for select to authenticated usi
 ### 6.9 Ratings (X4)
 
 #### 6.9.1 `ratings` (public, X4)
-**Purpose:** 1–5 stars plus positive tags, double-blind: revealed once both sides have rated (a one-sided rating stays hidden when the 7-day window closes, section 03 `ratings-close`); the average shows after 3 revealed ratings; 1–2 stars offers a private report (APP-CONCEPT §2).
+**Purpose:** 1–5 stars plus positive tags, double-blind: revealed once both sides have rated (a one-sided rating stays hidden when the 7-day window closes; section 03, no job needed); the average shows after 3 revealed ratings; 1–2 stars offers a private report (APP-CONCEPT §2).
 
 | Column | Type | Null | Default | Constraint / note |
 |---|---|---|---|---|
@@ -1407,13 +1408,14 @@ create policy disputes_select on public.disputes for select to authenticated usi
 | `created_at` | timestamptz | no | now() | |
 
 - **Keys/indexes:** `unique (booking_id, rater_id)`; `(ratee_id) where revealed_at is not null` (average); `(window_closes_at) where revealed_at is null`.
-- **RLS:** SELECT the ratings I gave and the revealed ratings about me. Others see `get_rating_summary(user_id)` (average and tag counts after ≥ 3 revealed ratings; the aggregate is kept in `profile_private.rating_avg/rating_count`). No DML (`submit_rating`: a booking in `completed`, within the window, once).
+- **RLS:** SELECT the ratings I gave and the revealed ratings about me. A member reads their own summary with `get_my_rating_summary()`; others will see the average after ≥ 3 revealed ratings inside ride read models, a later part of B76 (there is no by-id RPC). The aggregate is kept in `profile_private.rating_avg/rating_count`. No DML (`submit_rating`: a booking in `completed`, within the window, once).
 ```sql
 create policy ratings_select on public.ratings for select to authenticated using (
   rater_id = (select auth.uid())
   or (ratee_id = (select auth.uid()) and revealed_at is not null));
 ```
 - **Grants:** `select` on all columns.
+*As built Thu 24 Dec 2026 (B75; decisions log):* `booking_id` and `trip_id` are nullable; 12 months after the ride `job_pseudonymise_history` nulls them and `rater_id` and sets the three times to the epoch, and the stars stay with the ratee. That replaces, after 12 months, the retention line below.
 - **Retention:** while both accounts exist; a deleted rater's link is set null and the aggregate stays (section 08 §20.4). **Inventory:** trust · **M** (aggregate) · the rater; the ratee after reveal; ride cards (aggregate) · membership.
 
 ### 6.10 Live location and the trip-day timeline
@@ -2089,7 +2091,7 @@ Section 08 §20.7 names the sub-steps; section 03 §6 runs them in one nightly j
 **Never purged by a job:** `wallet.*` journals, legs, accounts and holds (§10.3), `legal_documents`, `pricing_settings`, the price tables, `vehicle_models`, `impact_records`.
 
 ### 10.2 The other jobs (owned by section 03 §6; listed for the table owners)
-`trip-tick` (every minute: advance trips, expire requests and pins, reminders T−60 and T−15, contest windows, complete trips, stop expired live sessions), `release-due` (X6), `outbox-sweep`, `auto-close`, `moderation-expiry`, `topup-expiry` (X6), `renewal-funds` (X6), `push-receipts`, `materialise-series` (hourly, with weekly renewals in the same transaction), `ratings-close` (X4), `release-blocked-retry` (X6), `wallet-invariants` (X6), `dst-reanchor`, `core-invariants`, `fuel-price-fetch` (X3, section 04). Schedules are UTC; at most 8 jobs run at once and each stays under 10 minutes (Supabase guidance [V, research 12 §5.3]).
+`trip-tick` (every minute: advance trips, expire requests and pins, reminders T−60 and T−15, contest windows, complete trips, stop expired live sessions), `release-due` (X6), `outbox-sweep`, `auto-close`, `moderation-expiry`, `topup-expiry` (X6), `renewal-funds` (X6), `push-receipts`, `materialise-series` (hourly, with weekly renewals in the same transaction), `ratings-prompt` (X4), `release-blocked-retry` (X6), `wallet-invariants` (X6), `dst-reanchor`, `core-invariants`, `fuel-price-fetch` (X3, section 04). Schedules are UTC; at most 8 jobs run at once and each stays under 10 minutes (Supabase guidance [V, research 12 §5.3]).
 
 ### 10.3 Money records
 - In every environment we run, the money is fictitious (MockWallet, « MODE TEST ») and `demo:reset` may truncate the `wallet` schema (guarded, §6.12.3).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withoutRequestId } from './request-id.ts';
+import { withoutRequestId } from '../pentest/lib/request-id.ts';
 
 const ID = '922f22bf-7411-464a-9e70-b6f2dba5a730';
 

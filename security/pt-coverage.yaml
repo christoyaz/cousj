@@ -288,7 +288,8 @@ rows:
     status: partial
     proof:
       - supabase/tests/database/48-live-sessions.test.sql
-    note: "No table can hold a coordinate (T-LIVE-SCHEMA). The grep of every log sink for the route's coordinates after a full trip needs a live session with positions; it runs with the Maestro golden path (B21)."
+      - tools/pentest/log/pt-log-01.int.test.ts
+    note: 'No table can hold a coordinate (T-LIVE-SCHEMA), and a position sent to eta-live and on the live channel is in no local container log. Not searched: the route server and Caddy logs, a database dump, the staging sinks, and a full route on a phone (the Maestro golden path, B21).'
   - id: PT-LIVE-06
     area: Live location
     status: partial
@@ -309,7 +310,7 @@ rows:
     status: partial
     proof:
       - tools/pentest/rate/pt-rate.int.test.ts
-    note: 'A grid of pins stops at the same cap. The monitoring flag (limits.search_flag_per_day, 08 §14.2) is not built, so nothing raises it.'
+    note: 'A grid of pins stops at the same cap. The monitoring flag (limits.search_flag_per_day, 08 §14.2): the server part is built (admin_list_search_flags, 83-search-flags.test.sql); the console page that shows it is not.'
   - id: PT-RATE-03
     area: Limits
     status: proven
@@ -441,8 +442,11 @@ rows:
   # ---- PT-LOG: logs (08 §19) -------------------------------------------------------------------------------------
   - id: PT-LOG-01
     area: Logs
-    status: not_built
-    note: 'Not built yet.'
+    status: partial
+    proof:
+      - tools/pentest/log/pt-log-01.int.test.ts
+      - tools/pentest/log/auth-log-level.int.test.ts
+    note: "After a live trip no container log of the local stack holds a member's message, label, token or coordinate, and none but the local sign-in server's holds a name or e-mail (it logs them at its local level; auth-log-level checks the staging level on a second server). Not searched: the route server, the proxy and WAF logs, the database tables and audit log, a database dump and a phone golden path."
   # ---- PT-DL: deep links (08 §5) ---------------------------------------------------------------------------------
   - id: PT-DL-01
     area: Deep links
@@ -456,7 +460,7 @@ rows:
     status: partial
     proof:
       - tools/pentest/err/pt-err.int.test.ts
-    note: "Malformed payloads give 4xx with no SQL or stack. PostgREST's own hints can name a function or column; that is not asserted away (a gap). The request id is not built in any layer (PostgREST, Edge Functions and Caddy send none), so 'with a request id' is a gap."
+    note: "Malformed payloads give 4xx with no SQL or stack, and a refusal of search-trips or trip-quote carries a request id. PostgREST's own hints can name a function or column; that is not asserted away (a gap), and PostgREST sends no request id."
   # ---- PT-MOB: the mobile build ----------------------------------------------------------------------------
   - id: PT-MOB-01
     area: Mobile

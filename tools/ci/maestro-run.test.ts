@@ -130,12 +130,14 @@ describe('what a flow is given', () => {
     expect(flowEnv('publish/one-day-to-campus.yaml', now)).toEqual({});
   });
 
-  it.each(['requests/declined.yaml', 'requests/withdrawn.yaml', 'requests/expired.yaml'])(
-    '%s signs in a second persona, so the browser is cleared between them',
-    (flow) => {
-      expect(flowEnv(flow, now)).toEqual({ CLEAR_CHROME: 'yes' });
-    },
-  );
+  it.each([
+    'requests/declined.yaml',
+    'requests/withdrawn.yaml',
+    'requests/expired.yaml',
+    'requests/auto-withdraw.yaml',
+  ])('%s signs in a second persona, so the browser is cleared between them', (flow) => {
+    expect(flowEnv(flow, now)).toEqual({ CLEAR_CHROME: 'yes' });
+  });
 
   it('gives the campus flow both trip days and lets it clear the browser', () => {
     const env = flowEnv('find/campus-separation.yaml', new Date('2026-12-24T08:00:00Z'));
@@ -153,6 +155,7 @@ describe('what a flow is given', () => {
 
   it('gives the flow that signs in and searches three times longer than the others', () => {
     expect(flowTimeoutMs('find/campus-separation.yaml')).toBe(900_000);
+    expect(flowTimeoutMs('requests/auto-withdraw.yaml')).toBe(900_000);
     expect(flowTimeoutMs('find/search-request.yaml')).toBe(600_000);
   });
 
