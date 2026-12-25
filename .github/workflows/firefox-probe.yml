@@ -1,0 +1,59 @@
+# TEMPORARY (Fri 25 Dec 2026): finds which request keeps Firefox's "load" from firing on the console's /login (the red
+# nightly 51717915222). Runs only on pushes to its own branch; never merged, removed before the fix pull request lands.
+name: firefox-probe
+
+on:
+  push:
+    branches: [step/b19-firefox-load]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Firefox and its system packages
+        run: pnpm --filter @cousj/console exec playwright install --with-deps firefox
+
+      - name: The console build, served by the pinned Caddy (as pnpm e2e:console does, without a stack)
+        env:
+          VITE_API_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_probe
+          VITE_APP_ENV: local
+          VITE_IDP_END_SESSION_URLS: ''
+        run: |
+          pnpm console:build
+          image="$(grep -E '^caddy:' infra/compose/images.lock | head -n 1 | tr -d ' ')"
+          docker run --rm --detach --name cousj-probe-caddy --network host \
+            --volume "$PWD/apps/console/dist:/srv/console:ro" --volume "$PWD/infra/caddy:/etc/caddy:ro" \
+            --env API_ORIGIN=http://127.0.0.1:54321 --env CSP_UPGRADE= \
+            "$image" caddy run --config /etc/caddy/console-local.Caddyfile --adapter caddyfile
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:8088/login && break; sleep 1; done
+
+      - name: The probe, fresh contexts opening /login (Firefox, both sizes)
+        env:
+          CONSOLE_E2E_BROWSERS: firefox
+          PROBE_ITERATIONS: '120'
+        working-directory: apps/console
+        run: pnpm exec playwright test e2e/firefox-probe.spec.ts --reporter=list
+
+      - name: The failing test itself, repeated (Firefox, both sizes)
+        if: ${{ !cancelled() }}
+        env:
+          CONSOLE_E2E_BROWSERS: firefox
+        working-directory: apps/console
+        run: pnpm exec playwright test e2e/shell.spec.ts --repeat-each=25 --reporter=list
+
+      - name: Caddy's log
+        if: ${{ always() }}
+        run: docker logs cousj-probe-caddy 2>&1 | tail -n 50 || true
