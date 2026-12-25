@@ -560,6 +560,8 @@ end;
 $$;
 create trigger refuse_many_arrivals before insert on public.arrival_events
   for each row execute function tests.refuse_many_arrivals();
+-- No row from pg_cron's own run may land between this call and the read of its job_runs row.
+lock table private.job_runs in share mode;
 select lives_ok($q$ select private.job_auto_close(now()) $q$, '30 failing trips do not fail the auto-close run');
 select is((pg_temp.t1()).status::text, 'arrived', 'the good trip is closed');
 select is((select r.error from private.job_runs as r where r.job = 'auto-close' order by r.id desc limit 1),

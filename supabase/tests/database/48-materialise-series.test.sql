@@ -30,6 +30,8 @@ language sql stable as $$
   from public.trip_series_exceptions as x where x.series_id = p_series
 $$;
 -- A run's count and its job_runs error, so a run that makes nothing is told apart from one that failed (review).
+-- No row from pg_cron's own run may land between this call and the read of its job_runs row.
+lock table private.job_runs in share mode;
 create function pg_temp.run(p_now timestamptz) returns text
 language plpgsql as $$
 declare

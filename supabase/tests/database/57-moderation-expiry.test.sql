@@ -138,6 +138,8 @@ end;
 $$;
 create trigger refuse_many_expiries before update on public.profile_private
   for each row execute function tests.refuse_many_expiries();
+-- No row from pg_cron's own run may land between this call and the read of its job_runs row.
+lock table private.job_runs in share mode;
 select lives_ok($q$ select private.job_moderation_expiry(now()) $q$, '80 failing members do not fail the run');
 select is(pg_temp.acct('U-ACC') ->> 'status', 'active', 'the good suspension ends');
 select is((select r.error from private.job_runs as r where r.job = 'moderation-expiry' order by r.id desc limit 1),
