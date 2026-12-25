@@ -29,3 +29,7 @@ restic/restic:0.19.1@sha256:136600b6ff6843d61d355f7f71f460a166429f35de6fd11b568f
 # The key script of env-assemble.sh (B16a): upstream's utils/add-new-auth-keys.sh runs in this image on the
 # host, with no network, only when the host's environment file is made. Not part of the running stack.
 node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35
+
+# The weekly web scan (tools/security/web-scan.ts, B50; ADR 0028; design 08 §18.1): tools only, never deployed.
+zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+ghcr.io/testssl/testssl.sh:3.2@sha256:58f2a1aeca252dbc41b2cac0b04ddda1819ffcadbc60bc873f27b29eb61692dd

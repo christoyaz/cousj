@@ -991,12 +991,21 @@ psql_as supabase_admin <<'SQL'
 do $$
 declare
   worker text := coalesce(nullif(current_setting('pg_net.username', true), ''), 'postgres');
+  -- The database calls its own functions as postgres (private.call_function: push, receipts, export). The revoke
+  -- from public takes that right from it too, so it gets back by name what net.http_post runs, and no other role does.
+  f regprocedure;
 begin
   execute format('grant select, insert, update, delete on net.http_request_queue, net._http_response to %I',
     worker);
   revoke usage on schema net from public, anon, authenticated;
   revoke execute on all functions in schema net from public, anon, authenticated;
   revoke all on net.http_request_queue, net._http_response from public, anon, authenticated;
+  grant usage on schema net to postgres;
+  grant select, insert on net.http_request_queue to postgres;
+  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'net'::regnamespace
+      and p.proname in ('http_post', '_urlencode_string', '_encode_url_with_params_array', 'wake') loop
+    execute format('grant execute on function %s to postgres', f);
+  end loop;
 end $$;
 SQL
 
