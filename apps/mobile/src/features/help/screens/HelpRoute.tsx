@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Linking, Platform } from 'react-native';
 import { getBuildInfo } from '../../../lib/buildInfo';
+import { useContestWindow } from '../../trip/useContestWindow';
 import { useSupportAddress } from '../queries';
 import { supportMailUrl, type MailKind } from '../support-mail';
 import { HelpScreen } from './HelpScreen';
@@ -14,6 +15,7 @@ export function HelpRoute() {
   const router = useRouter();
   const { t } = useTranslation();
   const support = useSupportAddress();
+  const contestMinutes = useContestWindow(true);
   const address = support.status === 'ready' ? support.address : null;
 
   const open = (kind: MailKind) => {
@@ -39,6 +41,7 @@ export function HelpRoute() {
       }}
       onContact={() => open('contact')}
       onReport={() => open('problem')}
+      contestMinutes={contestMinutes}
     />
   );
 }
