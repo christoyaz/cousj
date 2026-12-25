@@ -1157,6 +1157,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 #### M50 · Emergency (« Urgence ») · X5
 - **Amended (S0-127, Fri 16 Oct 2026)** the three call buttons are **white cards** (outline and light shadow) with a red disc with the service's icon, the service name and the number in red; no red fill. Share trip details is an outlined button.
 - **Route** `app/(public)/emergency.tsx` (modal; reachable from Trip detail, Trip day, Settings and M10, with an optional `tripId` param) · ns `emergency` · `emergency`
+- *As built (B79):* it opens as a normal page, as every route does today. Its entry points show only while `features.urgence` is on; the car joins the share text with X1.
 - **Reads** the `urgence.numbers` setting with **compiled-in defaults** (112 Police/ISF, 140 Red Cross, 125 Civil Defence, research 09 §7.1) and their "checked on" date, so the screen works offline.
 - **Shows** three large buttons "Police · 112", "Red Cross · 140", "Civil Defence · 125" (`tel:` links), **Share trip details** (OS share sheet), footer "CoUSJ does not monitor trips. In danger, call 112."
 - **Share text** "I'm on a CoUSJ carpool. Driver: Karim Haddad. Car: grey Kia Picanto, plate X 90412 (X1). Pickup near Kaslik at 07:37. Arriving at CST Mar Roukoz by 07:55. Trip ref 7F3K." (the campus is the trip's `short_name`; no role, S0-19, and no Verified mark, S0-35 [I]: the text is read outside CoUSJ, where the mark means nothing) A driver's share lists the passengers' full names instead (S0-34). **No live-location link** (none exists).
@@ -1253,6 +1254,8 @@ All wallet screens show the TEST MODE banner (§4.7) and suffix amounts with "(t
 - **Route** `app/(public)/legal/[doc].tsx` (`charter`, `privacy_notice`, `licences`) · **Reads** `get_legal_document(doc)` (version, published date, body) rendered with `markdownLite` (no WebView; links open in the system browser, https only).
 - *Amended Sat 28 Nov 2026 (B24; the student's answer Q84 b):* before sign-in M66 shows the copy of the text bundled in the app; after sign-in it may read `get_legal_document(doc)`, the current published version. anon never calls it: the server gives the texts to signed-in members only (42501 for anon, 02 DM-2).
 - *As built Thu 3 Dec 2026 (B26; decisions log):* the renderer is `features/legal/components/LegalMarkdown.tsx`; a link asks first in the system dialog, naming its host, and opens the system browser only on Open (08 BR-10.2). Until the bundled copy exists (answer sheet item 7), M66 with no session shows M68 and calls nothing; `not_found` is M68 too.
+
+*M66b, notes as built (B26, Fri 25 Dec 2026):* under the licences, About shows « Made by » and the names the build was given (`EXPO_PUBLIC_AUTHORS`; the public repository holds none, and without it there is no line), then one fixed AI-use line.
 
 #### M67 · Help & contact · Core
 - **Amended (S0-125, Fri 16 Oct 2026)** the FAQ first (each question expands in place), then a bottom bar: **Contact support** (filled) and "Report a problem with the app" (text button). *As built Wed 9 Dec 2026 (B26): the bar is 07 §5.1's ActionBar, so "Report a problem with the app" is its soft pill (the student's choice of Thu 12 Nov 2026), not a text button; with no support address, one line replaces both buttons.*
