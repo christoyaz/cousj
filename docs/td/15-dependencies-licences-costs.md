@@ -34,6 +34,7 @@ Direct dependencies; licences as printed by `pnpm licenses list` on 23 Dec 2026.
 | supabase-js, TanStack Query, zod, i18next, react-i18next                                                                                                                                                                                  | MIT                        |
 | Console: react-router, Radix dialog and toast, clsx, tailwind-merge, get-nonce                                                                                                                                                            | MIT                        |
 | Console: class-variance-authority · lucide-react · Inter font (`@fontsource-variable/inter`)                                                                                                                                              | Apache-2.0 · ISC · OFL-1.1 |
+| Mobile: Inter font (`@expo-google-fonts/inter`)                                                                                                                                                                                           | MIT AND OFL-1.1            |
 
 ## The licence check
 
