@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(32);
+select plan(35);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -164,6 +164,21 @@ select pg_catalog.set_config('request.headers', '', true);
 -- deadlock with the refusal and roll its count back (review of the note filter).
 select is((select count(*)::integer from private.idempotency_keys where rpc = 'filter_refusal'), 0,
   'a refusal writes no idempotency row');
+
+-- 10. The marker names the member, so it goes with the account, as the other counters do (08 retention table): account
+-- deletion removes a counter whose subject is the member's id or ends with ':' and that id.
+create temporary table gone as select pg_temp.uid('U-ACC')::text as id;
+select ok((select count(*) from private.rate_limit_counters as c, gone
+    where c.action = 'filter_seen@86400' and position(gone.id in c.subject) > 0) > 0,
+  'before the deletion, a resend marker holds the member''s id');
+set local session_replication_role = replica;
+update public.reports set status = 'dismissed', closed_at = now() where target_user_id = pg_temp.uid('U-ACC');
+update public.profile_private set deletion_requested_at = now() - interval '5 days' where user_id = pg_temp.uid('U-ACC');
+set local session_replication_role = origin;
+select is(svc.delete_account((select id::uuid from gone), now() + interval '11 days') ->> 'user_id', (select id from gone),
+  'the member is deleted');
+select is((select count(*)::integer from private.rate_limit_counters as c, gone where position(gone.id in c.subject) > 0), 0,
+  'and no counter, the resend marker included, still holds their id');
 
 select ok(not has_function_privilege('authenticated', 'private.filter_refusal(uuid, text, text, uuid, text)', 'execute'),
   'a member cannot call the counter');
