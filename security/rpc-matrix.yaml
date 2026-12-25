@@ -2569,6 +2569,8 @@ private:
     - private.check_setting_rules(text, jsonb) # B45 part 1, 06 §9.10, §11: the per-key rules of a settings save (e-mail, label length, x.y.z, https)
     - private.check_eta_tod_factors(text, jsonb) # B45 part 2c, 06 §9.10: the shape rule of eta.tod_factors (windows, factors, overlap)
     - private.hhmm_seconds(jsonb, boolean) # B45 part 2c: "HH:MM" (or "24:00" as an end) in seconds, for the time rules of a settings save
+    - private.check_urgence_numbers() # B79, 06 §9.10: the trigger that checks urgence.numbers; runs as the table, never called
+    - private.keep_urgence_numbers() # B79: the trigger that refuses deleting or renaming the row
     # B12, 03 §1.7, 02 §7.2, 08 §6.8 (drafted by Claude from 03 §1.7 and 02 §5.1's internal-helper family): the
     # status-only Realtime send; SECURITY DEFINER RPCs call it, never a client.
     - private.broadcast(text, text, jsonb)
