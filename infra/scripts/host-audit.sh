@@ -95,20 +95,25 @@ env_file="${COUSJ_ENV_FILE:-/opt/cousj/.env}"
 check 'the environment file is root:root 0600' bash -c "[[ \$(stat -c '%U:%G %a' '$env_file') == 'root:root 600' ]]"
 
 # The deploy user runs root-owned scripts through sudo: deploy.sh (docs/runbooks/staging-host.md) and, once the
-# nightly log search is on, log-scan.sh with no argument (docs/runbooks/log-scan.md). Nothing else.
+# nightly log search is on, log-scan.sh with no argument (docs/runbooks/log-scan.md). Where the nightly reset has its
+# key, also `demo-reset.sh reset` (docs/runbooks/demo-reset.md). Nothing else.
 bin_dir="${COUSJ_BIN_DIR:-/opt/cousj/bin}"
 # bin is a link to the current script folder (B16b), so find follows the one on its command line (-H).
 writable="$(find -H "$bin_dir" \( ! -user root -o -perm /022 \) -print 2>/dev/null || echo "$bin_dir")"
 if [[ -z "$writable" ]]; then pass "$bin_dir is root's and no one else can write to it"; else fail "writable by others or not root's: $(tr '\n' ' ' <<<"$writable")"; fi
 check 'deploy is not in the docker group' bash -c '! id -nG deploy | tr " " "\n" | grep -qx docker'
 sudo_rules_of_deploy_are_known() {
-  local rules deploy_rule search_rule
+  local rules deploy_rule search_rule reset_rule
   rules="$(sudo -l -U deploy 2>/dev/null | sed -n '/may run the following/,$p' | tail -n +2 | tr -s ' ' | LC_ALL=C sort)"
   deploy_rule=" (root) NOPASSWD: $bin_dir/deploy.sh"
   search_rule=" (root) NOPASSWD: $bin_dir/log-scan.sh \"\""
-  [[ "$rules" == "$deploy_rule" || "$rules" == "$deploy_rule"$'\n'"$search_rule" ]]
+  reset_rule=" (root) NOPASSWD: $bin_dir/demo-reset.sh reset"
+  # Each extra rule may be there or not. Sorted in the C locale, demo-reset.sh comes before deploy.sh.
+  [[ "$rules" == "$deploy_rule" || "$rules" == "$deploy_rule"$'\n'"$search_rule" ||
+    "$rules" == "$reset_rule"$'\n'"$deploy_rule" ||
+    "$rules" == "$reset_rule"$'\n'"$deploy_rule"$'\n'"$search_rule" ]]
 }
-check 'sudo lets deploy run deploy.sh and log-scan.sh only' sudo_rules_of_deploy_are_known
+check 'sudo lets deploy run deploy.sh, log-scan.sh and the demo reset only' sudo_rules_of_deploy_are_known
 
 if [[ "$failures" -gt 0 ]]; then
   printf 'host-audit: %d control(s) failed\n' "$failures"
