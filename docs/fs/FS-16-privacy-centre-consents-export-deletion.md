@@ -23,7 +23,7 @@ Drafted Wed 23 Dec 2026 from main at c746a93.
 
 - A signed-in member who is not being deleted. A suspended or banned member can still open the page. (`50-privacy-consents`)
 - Route: Profile → Privacy centre (`apps/mobile/src/app/(account)/privacy/`). (`PrivacyCentreRoute.test.tsx`)
-- Built: the index, "What CoUSJ keeps about you", Consents, Download my data. Not built: the account deletion screens and completion (the database request exists).
+- Built: the index, "What CoUSJ keeps about you", Consents, Download my data. Not built: the account deletion screens (the database request and completion exist).
 
 Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name is the test file of that name under `apps/`, `packages/` or `supabase/`; (no test) means none was found on main.
 
@@ -49,11 +49,11 @@ Data export:
 
 The export holds the member's own data and no other member's name or id (`private.export_data`, `supabase/migrations/`). (`52-export-account`)
 
-Account deletion (B43). The database part of the request is built (`request_account_deletion`, `get_deletion_blockers`, `supabase/migrations/20261222410000_b43_account_deletion_request.sql`); the database erasure function (`svc.delete_account`, `20261223480000_b43_delete_account.sql`) is built but nothing calls it yet; the day-10 job, its Edge Function and the app screens are **not built** (step B43). A request needs a sign-in no older than 10 minutes. At once it cancels the member's trips and seats that have not started, their pending requests, open pins and repeating trips, signs them out and records an audit row; a trip in progress is kept until it is over. The account is then *scheduled*, due ten days after the request: it can start nothing (refusal `account_inactive`, reason `deletion_scheduled`), it has no staff powers, and the last admin who can act cannot request it (`last_admin`). Suspended and banned members can request it too. `get_deletion_blockers` lists what is left: a trip in progress (finish it) and an open dispute (wait for staff). Asking again ends what has become endable and changes nothing else. The answer holds `requested_at`, `due_at` and `blockers`; `get_my_account_state` carries `deletion_due_at`. The "Delete my account" row still leads to the not-found page, because no `/privacy/delete` route exists. (`80-account-deletion-request`)
+Account deletion (B43). The database part of the request is built (`request_account_deletion`, `get_deletion_blockers`, `supabase/migrations/20261222410000_b43_account_deletion_request.sql`); completion is built too: every ten minutes `private.job_complete_deletions` calls `svc.delete_account`, which deletes the profile and the sign-in account (`85-deletion-job`, `83-delete-account`). It never completes before the seventh day, and by the tenth unless a running trip, a seat under a contest, an open mark or a failed attempt holds it; a running suspension, an open report or an open dispute can hold it only until the tenth day ([personal data protection](../sd/06-personal-data-protection.md#account-deletion)). The app screens are **not built** (step B43). A request needs a sign-in no older than 10 minutes. At once it cancels the member's trips and seats that have not started, their pending requests, open pins and repeating trips, signs them out and records an audit row; a trip in progress is kept until it is over. The account is then *scheduled*, due ten days after the request: it can start nothing (refusal `account_inactive`, reason `deletion_scheduled`), it has no staff powers, and the last admin who can act cannot request it (`last_admin`). Suspended and banned members can request it too. `get_deletion_blockers` lists what is left: a trip in progress (finish it) and an open dispute (wait for staff). Asking again ends what has become endable and changes nothing else. The answer holds `requested_at`, `due_at` and `blockers`; `get_my_account_state` carries `deletion_due_at`. The "Delete my account" row still leads to the not-found page, because no `/privacy/delete` route exists. (`80-account-deletion-request`)
 
-Decided by the project owner on Wed 23 Dec 2026 (the request follows this; the goodbye message, the completion and the keeping of a dispute without the name are not built): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec). (no test)
+Decided by the project owner on Wed 23 Dec 2026 (the request and the completion follow this, with the holds above; the goodbye message is not built): the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec). (no test)
 
-TODO(docs): account deletion screens and completion, B43.
+TODO(docs): account deletion screens, B43.
 
 <!-- /hand:flows -->
 
@@ -69,7 +69,7 @@ TODO(docs): account deletion screens and completion, B43.
 | Recent sign-in window (used by step-up actions, the deletion request included) | `wallet.step_up_max_age` | 10 min (`80-account-deletion-request`) |
 
 - A ready file lasts 24 hours; each signed link lasts 15 minutes; the zip is at most 20 MB (12 MB of JSON before zipping). (`51-privacy-export`, `export.test.ts`)
-- An expired export row is deleted 30 days after expiry. Records of failed exports are to be kept 30 days (decided Wed 23 Dec 2026, **not built**: the job never deletes failed rows). (`78-privacy-retention`)
+- An expired export row is deleted 30 days after expiry. Records of failed exports are kept 30 days (decided Wed 23 Dec 2026; `78-privacy-retention`). (`78-privacy-retention`)
 - Consents are append-only; a withdrawal is a new row. A grant must name the current text version. (`14-first-run`)
 - Every export request and consent change is audited. (`51-privacy-export`, `14-first-run`)
 
@@ -96,7 +96,7 @@ stateDiagram-v2
   ready --> expired
 ```
 
-Deletion: an account is *scheduled* once a request is made (`profile_private.deletion_requested_at`); its status does not change. Completion is not built (B43).
+Deletion: an account is *scheduled* once a request is made (`profile_private.deletion_requested_at`); its status does not change. It ends when the completion job deletes the account.
 
 <!-- /hand:states -->
 

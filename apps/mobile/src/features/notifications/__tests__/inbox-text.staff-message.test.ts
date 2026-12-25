@@ -34,3 +34,14 @@ it('contest.resolved says which way it went', () => {
     words('contest.resolved', { dispute_id: ACTION, outcome: 'not_accepted' }),
   );
 });
+it('contest.resolved keeps the trip line under its title', () => {
+  const ctx = { campus_id: ACTION, direction: 'to_campus', departure_at: '2026-10-12T05:00:00Z' };
+  const row = inboxText(
+    t,
+    'contest.resolved',
+    { ...ctx, message: 'Thank you.' },
+    new Map([[ACTION, 'CST']]),
+  );
+  expect(row.description).toContain('CST');
+  expect(row.message).toBe('Thank you.');
+});
