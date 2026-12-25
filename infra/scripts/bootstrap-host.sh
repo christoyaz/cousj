@@ -197,9 +197,21 @@ fi
 
 # --- 6. The deploy key: one line, one command, one sudoers entry ---
 log 'step 6: deploy key'
-# shellcheck disable=SC2016 # $SSH_ORIGINAL_COMMAND is for sshd to expand, not for this script
-printf 'command="sudo -n %s/bin/deploy.sh \\"$SSH_ORIGINAL_COMMAND\\"",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 %s\n' \
-  "$COUSJ_ROOT" "$deploy_key" | put_keys deploy
+# The nightly's reset key (demo-reset.sh allow-key) stays: only a line of exactly that shape is carried over, and
+# never one with the deploy key or an admin key (the first line of a key wins, and admin has full sudo).
+reset_keys=''
+authorized="$HOME_DIR/deploy/.ssh/authorized_keys"
+if [[ -f "$authorized" && ! -L "$authorized" ]]; then
+  reset_keys="$(HELD="$deploy_key $admin_keys" awk -v forced="command=\"sudo -n $COUSJ_ROOT/bin/demo-reset.sh reset\",restrict ssh-ed25519 " \
+    'index($0, forced) == 1 { key = substr($0, length(forced) + 1); if (key ~ /^[A-Za-z0-9+\/]+$/ && !index(ENVIRON["HELD"], key)) print }' \
+    "$authorized")"
+fi
+{
+  # shellcheck disable=SC2016 # $SSH_ORIGINAL_COMMAND is for sshd to expand, not for this script
+  printf 'command="sudo -n %s/bin/deploy.sh \\"$SSH_ORIGINAL_COMMAND\\"",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 %s\n' \
+    "$COUSJ_ROOT" "$deploy_key"
+  [[ -z "$reset_keys" ]] || printf '%s\n' "$reset_keys"
+} | put_keys deploy
 put_sudoers cousj-deploy "deploy ALL=(root) NOPASSWD: $BIN_DIR/deploy.sh"
 
 # --- The DuckDNS timer: the repository's own units (infra/systemd, the ones deploy.sh keeps current from then on) ---
