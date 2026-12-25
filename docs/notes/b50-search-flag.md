@@ -14,6 +14,15 @@ members (the caller left out), `rows` at most 50 of them, most searches first, e
 with `searches` an integer above the threshold. No row holds a search text, a place or a coordinate. Reading the list
 is not audited.
 
+## steps-status
+
+```yaml
+steps:
+  B47:
+    status: in-progress
+    notes: Limits for contests and live starts, and the search flag's server part (the console page is later); T-CAMP-6 and search EXPLAIN evidence absent; campus sweep never run.
+```
+
 ## CHANGELOG
 
 ### Added

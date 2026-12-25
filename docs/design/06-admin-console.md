@@ -936,7 +936,7 @@ All in `public`, POST only, `security definer`, `set search_path = ''`, `revoke 
 | `admin_session_start` | moderator | — | `{ started_at }` | `console.session_start` | P1 |
 | `admin_overview` | moderator | `p_campus_id uuid null` (null = every campus) | tile counts (role-filtered) | — | Core |
 | `admin_list_reports` | moderator | `p_filter jsonb`, `p_cursor text`, `p_limit int` | rows + `next_cursor` | — | Core |
-| `admin_list_search_flags` | moderator | `p_day date null` (null = today in Beirut; at most 2 days back) | `{day, threshold, total, rows[{user_id, display_name, searches}]}`, at most 50 rows | — (reads are not audited) | Core |
+| `admin_list_search_flags` | moderator | `p_day date null` (null = today in Beirut; at most 2 days back) | `{day, threshold, total, rows[{user_id, display_name, searches}]}`, at most 50 rows | — | Core |
 | `admin_get_report` | moderator | `p_report_id` | report DTO | `report.view` | Core |
 | `admin_assign_report` | moderator | `p_report_id`, `p_assignee uuid null` | DTO | `report.assign` | Core |
 | `admin_get_report_conversation` | moderator | `p_report_id`, `p_reason` | messages | `report.conversation_view` | Core |
