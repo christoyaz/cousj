@@ -2,7 +2,9 @@
 // the script is mounted read-only, the target is checked first, the public key travels by name only (its value is
 // never on a command line), and the profile and its size are fixed names, never free text.
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
 import {
   CONTAINER_NAME,
@@ -30,7 +32,6 @@ describe('parseArgs', () => {
       full: false,
       scenario: 'public',
       tokens: null,
-      minutes: null,
     });
     expect(
       parseArgs([
@@ -48,7 +49,6 @@ describe('parseArgs', () => {
       full: true,
       scenario: 'public',
       tokens: null,
-      minutes: null,
     });
   });
 
@@ -357,82 +357,6 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
   });
 });
 
-describe('the staging profile with signed-in members (Christo, 23 Dec 2026)', () => {
-  const env = { COUSJ_LOAD_APIKEY: 'public-key' };
-  const noon = new Date('2026-12-24T12:00:00Z');
-  const staging = [
-    '--target',
-    'https://api.cousj-staging.duckdns.org',
-    '--staging',
-    '--profile',
-    'staging',
-  ];
-
-  it('runs the signed-in reads on staging, with the token file outside the repository', () => {
-    expect(() => plan(parseArgs([...staging, '--scenario', 'signed-in']), env, noon)).toThrow(
-      /--tokens/,
-    );
-    expect(() =>
-      plan(
-        parseArgs([...staging, '--scenario', 'signed-in', '--tokens', `${repoRoot}t.json`]),
-        env,
-        noon,
-      ),
-    ).toThrow(/outside the repository/);
-    const planned = plan(
-      parseArgs([...staging, '--scenario', 'signed-in', '--tokens', '/tmp/t.json']),
-      env,
-      noon,
-    );
-    expect(planned).toMatchObject({
-      scenario: 'signed-in',
-      profile: 'staging',
-      tokens: '/tmp/t.json',
-    });
-    expect(planned.searchDate).toBe('2026-12-25');
-    const args = dockerArgs(planned, '/repo', '1000:1000');
-    expect(args).toContain('PROFILE=staging');
-    expect(args).toContain('BASE_URL=https://api.cousj-staging.duckdns.org');
-    expect(args).toContain('/repo/load/k6:/scripts:ro');
-    expect(args.at(-1)).toBe('/scripts/signed-in.js');
-  });
-
-  it('takes only the api. origin for the staging profile, not the bare host or the identity provider', () => {
-    for (const origin of [
-      'https://cousj-staging.duckdns.org',
-      'https://idp.cousj-staging.duckdns.org',
-      'https://api.cousj-staging.duckdns.org.evil.test',
-    ]) {
-      expect(() =>
-        plan(parseArgs(['--target', origin, '--staging', '--profile', 'staging']), env, noon),
-      ).toThrow(/not allowed|its address/);
-    }
-  });
-
-  it('takes --minutes only where a script reads it: the staging profile with the signed-in scenario', () => {
-    expect(() =>
-      plan(parseArgs([...staging, '--profile', 'staging', '--minutes', '1']), env, noon),
-    ).toThrow(/--minutes belongs to the signed-in scenario/);
-    expect(
-      plan(
-        parseArgs([
-          ...staging,
-          '--profile',
-          'staging',
-          '--scenario',
-          'signed-in',
-          '--tokens',
-          '/tmp/t.json',
-          '--minutes',
-          '2',
-        ]),
-        env,
-        noon,
-      ).minutes,
-    ).toBe(2);
-  });
-});
-
 describe('the certificate authority file of a network with its own', () => {
   const planned = {
     origin: 'https://api.cousj-staging.duckdns.org',
@@ -458,45 +382,6 @@ describe('the certificate authority file of a network with its own', () => {
     );
     expect(() => caFileFrom({ COUSJ_LOAD_CA_FILE: 'ca.pem' })).toThrow(/absolute/);
     expect(() => caFileFrom({ COUSJ_LOAD_CA_FILE: '/a:/b' })).toThrow(/absolute/);
-  });
-});
-
-describe('--minutes (the staging profile only, 1 to 5)', () => {
-  const base = [
-    '--target',
-    'https://api.cousj-staging.duckdns.org',
-    '--staging',
-    '--profile',
-    'staging',
-    '--scenario',
-    'signed-in',
-    '--tokens',
-    '/tmp/t.json',
-  ];
-  const at = new Date('2026-12-24T05:00:00Z');
-
-  it('shortens the staging run and reaches the script as STAGING_MINUTES', () => {
-    const planned = plan(parseArgs([...base, '--minutes', '2']), { COUSJ_LOAD_APIKEY: 'k' }, at);
-    expect(planned.minutes).toBe(2);
-    expect(dockerArgs(planned, '/repo', '1:1')).toContain('STAGING_MINUTES=2');
-    expect(
-      dockerArgs(plan(parseArgs(base), { COUSJ_LOAD_APIKEY: 'k' }, at), '/repo', '1:1').join(' '),
-    ).not.toContain('STAGING_MINUTES');
-  });
-
-  it('refuses a length that is not 1 to 5 whole minutes, and any other profile', () => {
-    for (const bad of ['0', '6', '2.5', 'abc'])
-      expect(() =>
-        plan(parseArgs([...base, '--minutes', bad]), { COUSJ_LOAD_APIKEY: 'k' }, at),
-      ).toThrow(/1 to 5/);
-    expect(() =>
-      plan(
-        parseArgs(['--target', 'http://127.0.0.1:54321', '--minutes', '2']),
-        { COUSJ_LOAD_APIKEY: 'k' },
-        at,
-      ),
-    ).toThrow(/staging profile/);
-    expect(() => parseArgs([...base, '--minutes'])).toThrow(/needs a value/);
   });
 });
 
@@ -728,5 +613,102 @@ describe('review of the signed-in options: files, characters, wiring', () => {
       '--no-usage-report',
       '/scripts/signed-in.js',
     ]);
+  });
+});
+
+describe('the signed-in scenario stays on the local stack in this part', () => {
+  const at = new Date('2026-12-25T12:00:00Z');
+  const env = { COUSJ_LOAD_APIKEY: 'k' };
+
+  it('refuses it on staging, with the staging profile or without (the staging reads come with their evidence)', () => {
+    for (const extra of [['--profile', 'staging'], []]) {
+      expect(() =>
+        plan(
+          parseArgs([
+            '--target',
+            'https://api.cousj-staging.duckdns.org',
+            '--staging',
+            ...extra,
+            '--scenario',
+            'signed-in',
+            '--tokens',
+            '/tmp/t.json',
+          ]),
+          env,
+          at,
+        ),
+      ).toThrow(/local stack/);
+    }
+  });
+
+  it('has no --minutes yet: it is an unknown argument', () => {
+    expect(() => parseArgs(['--target', 'http://127.0.0.1:54321', '--minutes', '2'])).toThrow(
+      /unknown argument --minutes/,
+    );
+  });
+
+  it('refuses a relative path that resolves to a colon (a working directory named `w:rw`)', () => {
+    const before = process.cwd();
+    const base = mkdtempSync(join(tmpdir(), 'cousj-run-'));
+    const odd = join(base, 'w:rw');
+    mkdirSync(odd);
+    try {
+      process.chdir(odd);
+      expect(() =>
+        plan(
+          parseArgs([
+            '--target',
+            'http://127.0.0.1:54321',
+            '--scenario',
+            'signed-in',
+            '--tokens',
+            't.json',
+          ]),
+          env,
+          at,
+        ),
+      ).toThrow(/token file/);
+    } finally {
+      process.chdir(before);
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('the CA file is checked like the token file, before Docker starts', () => {
+  const at = new Date('2026-12-25T12:00:00Z');
+  const base = ['--target', 'http://127.0.0.1:54321'];
+  const make = (isFile: (path: string) => boolean, calls: string[]) => ({
+    root: '/repo',
+    user: null,
+    isFile,
+    now: () => at,
+    exec: (_file: string, args: string[]) => {
+      calls.push(args.join(' '));
+    },
+  });
+
+  it('refuses a relative CA path before the image is pulled', () => {
+    const calls: string[] = [];
+    expect(() =>
+      execute(
+        base,
+        { COUSJ_LOAD_APIKEY: 'k', COUSJ_LOAD_CA_FILE: 'rel.pem' },
+        make(() => true, calls),
+      ),
+    ).toThrow(/COUSJ_LOAD_CA_FILE/);
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses a CA path that is not a regular file, before any Docker call', () => {
+    const calls: string[] = [];
+    expect(() =>
+      execute(
+        base,
+        { COUSJ_LOAD_APIKEY: 'k', COUSJ_LOAD_CA_FILE: '/tmp/nope.pem' },
+        make(() => false, calls),
+      ),
+    ).toThrow(/CA file is not a file/);
+    expect(calls).toEqual([]);
   });
 });
