@@ -322,8 +322,18 @@ export function inboxText(
               old: formatTime(before),
               new: formatTime(after),
             });
+      // The arrow is not read as words: the spoken line says both times (design a11y-annotations P12).
+      const spoken =
+        before === undefined || after === undefined
+          ? {}
+          : {
+              descriptionSpoken: t('notifications.trip.edited.departure.a11y', {
+                old: formatTime(before),
+                new: formatTime(after),
+              }),
+            };
       if (driver === undefined || departure === undefined) {
-        return { ...plain, description: change };
+        return { ...plain, description: change, ...spoken };
       }
       return {
         ...plain,
@@ -332,6 +342,7 @@ export function inboxText(
           day: formatWeekday(departure, 'long'),
         }),
         description: change === plain.description ? undefined : change,
+        ...spoken,
       };
     }
     case 'trip.security_cancelled':
