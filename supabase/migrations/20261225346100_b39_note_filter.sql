@@ -277,6 +277,12 @@ begin
     'expires_at', v_expires, 'price_seen_minor', null));
 end;
 $$;
+revoke all on function public.create_ride_request(uuid, double precision, double precision, text, text, text, uuid, bigint, uuid)
+  from public, anon, service_role;
+grant execute on function public.create_ride_request(uuid, double precision, double precision, text, text, text, uuid, bigint, uuid)
+  to authenticated;
+comment on function public.create_ride_request(uuid, double precision, double precision, text, text, text, uuid, bigint, uuid) is
+  'B31, B37, 03 §4.5: asks for a seat on a published trip from a pickup pin, with an optional note, once or every week on a series occurrence; the driver is told; a blocked caller is answered not_found before the trip is locked.';
 
 create or replace function public.create_invite(
   p_trip_id uuid,
@@ -467,3 +473,7 @@ begin
     'expires_at', v_expires, 'price_seen_minor', null));
 end;
 $$;
+revoke all on function public.create_invite(uuid, uuid, text, uuid, boolean, uuid) from public, anon, service_role;
+grant execute on function public.create_invite(uuid, uuid, text, uuid, boolean, uuid) to authenticated;
+comment on function public.create_invite(uuid, uuid, text, uuid, boolean, uuid) is
+  'B32, 03 §4.5, 05 M28: the driver of a scheduled trip invites a matching open pin''s owner, on its invite quote.';
