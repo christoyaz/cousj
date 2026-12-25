@@ -10,7 +10,7 @@ and does not start if the line did not land. Both are edge and host files (Caddy
 usual deploy. Proved by `caddyfile.test.ts` and `envoy-request-id.test.ts`, and by a run of the real Envoy v1.39.6 with the
 vendored files and the wrapper (the unpatched control replaced the id, the patched one kept it) behind stock Caddy 2.11.9
 with copies of these rules, in front of a small upstream. That run was before `main` began mounting its own listener
-template (25 Dec); since then a real Envoy v1.39.6 loaded that template through the wrapper with
+template (24 Dec); since then a real Envoy v1.39.6 loaded that template through the wrapper with
 `preserve_external_request_id: true`, and the id was not sent through it again.
 
 The files reach the host with the release: deploy.sh unpacks the whole commit (`git archive`) into its own release folder and runs
