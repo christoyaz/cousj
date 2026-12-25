@@ -335,14 +335,18 @@ describe('execute: the order of the Docker calls, their limits and the stop', ()
       new Date('2026-12-25T23:58:00Z'),
       new Date('2026-12-26T00:03:00Z'),
     ]);
-    expect(() => execute(stagingArgv, env, deps)).toThrow(/backup window/);
+    expect(() => {
+      execute(stagingArgv, env, deps);
+    }).toThrow(/backup window/);
     expect(calls.map((c) => c.args[2])).toEqual(['pull']);
   });
 
   it('stops the container only when the run timed out', () => {
     const timeout = Object.assign(new Error('spawnSync docker ETIMEDOUT'), { code: 'ETIMEDOUT' });
     const timed = harness({ verb: 'run', error: timeout });
-    expect(() => execute(argv, env, timed.deps)).toThrow(/ETIMEDOUT/);
+    expect(() => {
+      execute(argv, env, timed.deps);
+    }).toThrow(/ETIMEDOUT/);
     expect(timed.calls.map((c) => c.args.slice(2))).toEqual([
       ['pull', K6_IMAGE],
       expect.arrayContaining(['run']),
@@ -353,7 +357,9 @@ describe('execute: the order of the Docker calls, their limits and the stop', ()
   it('never stops a run that is already going when its own start fails (a name conflict, exit 125)', () => {
     const conflict = Object.assign(new Error('Command failed: docker run'), { status: 125 });
     const failed = harness({ verb: 'run', error: conflict });
-    expect(() => execute(argv, env, failed.deps)).toThrow(/Command failed/);
+    expect(() => {
+      execute(argv, env, failed.deps);
+    }).toThrow(/Command failed/);
     expect(failed.calls.map((c) => c.args[2])).toEqual(['pull', 'run']);
   });
 

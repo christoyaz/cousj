@@ -153,9 +153,14 @@ export function dockerArgs(planned: Plan, root: string): string[] {
   ];
 }
 
-/** Time limits (CLAUDE.md: every long command has one): the image pull, and the run (the longest profile is the 10-minute peak; staging is 5 and a half). */
+/**
+ * Time limits (CLAUDE.md: every long command has one): the image pull, and the run. The longest profile is the peak,
+ * about 5 min 20 s of stages; staging runs 5 and a half minutes. Both are killed hard (SIGKILL): the container is
+ * then stopped by name.
+ */
 export const PULL_TIMEOUT_MS = 5 * 60 * 1000;
 export const RUN_TIMEOUT_MS = 12 * 60 * 1000;
+const STOP_TIMEOUT_MS = 30 * 1000;
 
 export function pullArgs(): string[] {
   return ['pull', K6_IMAGE];
@@ -165,33 +170,77 @@ export function stopArgs(): string[] {
   return ['stop', CONTAINER_NAME];
 }
 
-function main(): void {
-  let started = false;
+/** Every Docker call names the default context, so a context set with `docker context use` cannot send it elsewhere. */
+function onDefaultContext(args: string[]): string[] {
+  return ['--context', 'default', ...args];
+}
+
+export function isTimeout(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'ETIMEDOUT'
+  );
+}
+
+export interface ExecOptions {
+  stdio?: 'inherit' | 'ignore';
+  env?: NodeJS.ProcessEnv;
+  timeout?: number;
+  killSignal?: 'SIGKILL';
+}
+
+export interface Deps {
+  root: string;
+  now: () => Date;
+  exec: (file: string, args: string[], options: ExecOptions) => void;
+}
+
+/**
+ * Plan, pull the image, check the quiet hours again (a slow pull must not carry a staging run into the backup
+ * window), run. The container is stopped only when the run timed out: any other failure of `docker run` (a name
+ * conflict because another run is going, exit 125) must never stop that other run.
+ */
+export function execute(
+  argv: readonly string[],
+  env: Record<string, string | undefined>,
+  deps: Deps,
+): void {
+  const planned = plan(parseArgs(argv), env, deps.now());
+  const options = { stdio: 'inherit', timeout: PULL_TIMEOUT_MS, killSignal: 'SIGKILL' } as const;
+  deps.exec('docker', onDefaultContext(pullArgs()), options);
+  plan(parseArgs(argv), env, deps.now());
   try {
-    const now = new Date();
-    const planned = plan(parseArgs(process.argv.slice(2)), process.env, now);
-    // Pull first, under its own limit, then check the quiet hours again: a slow pull must not push a staging run into the backup window.
-    execFileSync('docker', pullArgs(), {
-      stdio: 'inherit',
-      env: process.env,
-      timeout: PULL_TIMEOUT_MS,
-    });
-    plan(parseArgs(process.argv.slice(2)), process.env, new Date());
-    started = true;
-    execFileSync('docker', dockerArgs(planned, repoRoot.replace(/\/$/, '')), {
-      stdio: 'inherit',
-      env: process.env,
+    deps.exec('docker', onDefaultContext(dockerArgs(planned, deps.root)), {
+      ...options,
       timeout: RUN_TIMEOUT_MS,
     });
   } catch (error) {
-    if (started) {
-      // A timeout kills only the docker client: stop the container itself.
+    if (isTimeout(error)) {
       try {
-        execFileSync('docker', stopArgs(), { stdio: 'ignore', timeout: 30_000 });
+        deps.exec('docker', onDefaultContext(stopArgs()), {
+          stdio: 'ignore',
+          timeout: STOP_TIMEOUT_MS,
+          killSignal: 'SIGKILL',
+        });
       } catch {
         // already gone
       }
     }
+    throw error;
+  }
+}
+
+function main(): void {
+  try {
+    execute(process.argv.slice(2), process.env, {
+      root: repoRoot.replace(/\/$/, ''),
+      now: () => new Date(),
+      exec: (file, args, options) => {
+        execFileSync(file, args, { ...options, env: process.env });
+      },
+    });
+  } catch (error) {
     process.stderr.write(`load: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
   }

@@ -22,7 +22,7 @@ local-only). k6 ends it by itself when more than 1 % of the requests (or of the 
 1. Read the deploy workflow in **all five** states a run can wait in, not only the running one (a `pending` run was missed once):
    `for s in in_progress queued pending waiting requested; do gh api "repos/christoyaz/cousj/actions/workflows/deploy-staging.yml/runs?status=$s&per_page=5" --jq '.total_count'; done`
    must print five zeros, and none may be expected soon (deploys chain every few minutes after landings). The runner
-   refuses 00:00 to 01:20 UTC (the host's backup, with room for the run's 5 and a half minutes) and 03:30 to 04:45 UTC (the nightly), checks again after the image pull, and talks only to a local Docker (no remote `DOCKER_HOST`, no other Docker context).
+   refuses 00:00 to 01:20 UTC (the host's backup, with room for the run's 5 and a half minutes) and 03:30 to 04:45 UTC (the nightly), checks again after the image pull, and talks only to the local Docker: it refuses a `DOCKER_HOST` that is not a local socket or a `DOCKER_CONTEXT` other than `default`, and names `--context default` on every call (so a Docker Desktop `desktop-linux` context is not used).
 2. Someone watches the host's free memory and stops the run under 1 GB (k6 cannot see it).
 
 Start: type the public key without echo, then run (the key is never on a command line): `read -rs COUSJ_LOAD_APIKEY && export COUSJ_LOAD_APIKEY && node tools/load/run.ts --target https://api.cousj-staging.duckdns.org --staging --profile staging`.
