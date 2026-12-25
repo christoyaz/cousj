@@ -11,7 +11,7 @@
 -- What it keeps (the KEEP list below): the reference and configuration data a reset must not lose, because the
 -- demo seed does not rebuild them: the campuses, the holiday calendar, the settings (feature flags and the demo
 -- profile are set by an admin in the console, 09 §10.2), the faculties, the published legal texts, the places, the
--- job log and the route cache. A table that is in neither list is emptied, so a member's data can never survive a
+-- X3 price tables, the job log and the route cache. A table that is in neither list is emptied, so a member's data can never survive a
 -- reset; a configuration table added later must be put in KEEP, or its rows go (tools/seed/demo-wipe.int.test.ts
 -- pins the list, and fails on a KEEP name that no longer exists). A kept table's `created_by` / `updated_by` that
 -- points at a member is set to null first (the member is gone); a NOT NULL one stops the reset.
@@ -45,7 +45,8 @@ do $wipe$
 declare
   c_keep constant text[] := array[
     'public.app_settings', 'public.campuses', 'public.faculties', 'public.holidays', 'public.legal_documents',
-    'public.places', 'private.job_runs', 'private.route_cache'
+    'public.places', 'public.fuel_prices', 'public.electricity_prices', 'public.fx_rates', 'private.job_runs',
+    'private.route_cache'
   ];
   v_missing text;
   v_list text;

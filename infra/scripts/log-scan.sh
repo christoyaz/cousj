@@ -110,6 +110,11 @@ select line from (
   union all select notes from public.trips
   union all select cancel_reason_text from public.trips
   union all select notes from public.trip_series
+  -- The price tables (B69): the notes (machine check codes) and reason of decided rows, not the seeded rows' own citations.
+  union all select n.words from (select notes from public.fuel_prices where decided_by is not null) as f, unnest(f.notes) as n (words)
+  union all select reason from public.fuel_prices where decided_by is not null
+  union all select reason from public.electricity_prices where decided_by is not null
+  union all select reason from public.fx_rates where decided_by is not null
 ) as written (words), regexp_split_to_table(written.words, E'\n') as line
   where length(btrim(line)) >= 12;
 NEEDLESSQL
