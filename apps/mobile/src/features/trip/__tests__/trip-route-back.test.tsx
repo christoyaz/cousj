@@ -69,6 +69,7 @@ jest.mock('../screens/PassengerTrip', () => ({
 }));
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
+  useIsFocused: () => true,
   useRouter: () => ({
     push: mockPush,
     back: mockBack,

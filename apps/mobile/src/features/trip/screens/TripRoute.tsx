@@ -96,9 +96,9 @@ export function TripRoute() {
   // Done on the wrap-up is kept for the trip it was pressed on, so a re-read does not open it again.
   const [closedFor, setClosedFor] = useState<string | null>(null);
 
-  // Back opens Home when there is no history (a link from a notice).
   // The wrap-up steps back while M48 (or any screen over this one) is up, as on the trip day.
   const away = !useIsFocused();
+  // Back opens Home when there is no history (a link from a notice).
   const goBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/');
