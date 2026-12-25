@@ -662,6 +662,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.store_trip_quote(jsonb, text, text[])', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.trip_quote_context(uuid, timestamp with time zone, text[])', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trip_quote_context(uuid, timestamp with time zone, text[])', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trip_quote_context(uuid, timestamp with time zone, text[])', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.recompute_candidates(timestamp with time zone, integer)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.recompute_candidates(timestamp with time zone, integer)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.recompute_candidates(timestamp with time zone, integer)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.running_trips(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.running_trips(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.running_trips(uuid)', false);
