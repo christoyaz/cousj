@@ -137,6 +137,8 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `wallet_limit_exceeded` | 409 | `detail = {"limit": ..., "max_minor": ...}`, where `limit` is `balance`, `monthly_inflow` or `paid_trips_per_day` |
 | `deletion_blocked` | 409 | `detail = {"blockers": [...]}` (§3.18) |
 | `idempotency_key_reused` | 422 | The same `client_request_id` with different arguments |
+| `limit_reached` | 409 | A cap on what a member may hold; `detail = {"max": ...}` (X1: a fourth active car; *added Thu 24 Dec 2026, B57 part 2*) |
+| `vehicle_in_use` | 409 | `upsert_vehicle` changing that car's model or plate, `detail = {"rule": "identity"}` (X1; *added Thu 24 Dec 2026, B57 part 2*) |
 | `rate_limited` | 429 | `detail = {"limit": ..., "retry_after_s": ...}` |
 | `upstream_timeout` | 504 | An Edge Function's own call to the database ran out of its time limit (`search-trips`: its `search_trips` call, 2 s). Raised by a function, never by an RPC; the body has the same four fields (`code` `PT504`, `hint` `errors.upstream_timeout`) *(Added Thu 24 Dec 2026 (B101): the 24 Dec staging burst answered 500 `internal` for it)* |
 | (Postgres `40P01` deadlock, `40001`) | 500 | The client retries with the **same** `client_request_id`; the lock order (§1.8) makes this rare |
@@ -231,6 +233,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `moderation.denylist` (staff, editable; *as built, B35 part 2c*) | [] | — | 08 §9.4, send_message |
 | `limits.trips_per_day` / `limits.reports_per_day` / `limits.exports_per_day` | 10 / 10 / 1 | — | rate limits |
 | `limits.quotes_per_min` | 30 | — | `trip-quote` (§4.3; added Tue 15 Dec 2026, B15 part 3c) |
+| `limits.vehicle_saves_per_day` | 20 | — | `upsert_vehicle`, a Beirut day (08 §14.2; added Thu 24 Dec 2026, B57 part 2; X1) |
 | `wallet.enabled` | false | true | kill switch §3.19 |
 | `wallet.legal.max_balance_minor` / `wallet.legal.max_inflow_month_minor` | 300000 / 1000000 (US$3,000 / US$10,000, BD 13790 Art. 35) [V, 10 §1.3] | — | read-only |
 | `wallet.max_balance_minor` / `wallet.max_inflow_month_minor` | = legal | — | limits |
@@ -1321,6 +1324,15 @@ return private.idem_finish(v_uid, p_client_request_id,
 These moderation and role RPCs are specified in full by section 06 §10; the names above are 06's.
 
 *As built Thu 24 Dec 2026 (B47):* a suspension or a ban can commit while the member's own publish, request or pin call waits for the member's lock, so before an insert into `trips`, `trip_series`, `ride_requests` or `passenger_requests` a trigger (`private.refuse_inactive_author`) checks the signed-in author again (`account_inactive`).
+
+#### Cars (extra X1; client RPCs, as built Fri 25 Dec 2026, B57 piece 2)
+Each checks the caller first, then `features.vehicles`: while it is off it answers `invalid_input` (`field: vehicles`, `rule: not_available`). No trip takes a car yet (a later part of B57).
+
+| Operation | Inputs → returns | Auth | Rules | Errors |
+|---|---|---|---|---|
+| `search_vehicle_models` | `p_q`, `p_year` (optional) → at most 20 `{id, make, model, variant, model_year_from, model_year_to, powertrain, category, consumption_source, l_per_100km, kwh_per_100km, co2_g_per_km}` | active member | 2 to 60 characters; active models (the category rows excluded) whose make and model hold the text or come close to it (trigrams), the text never a pattern; a year must be inside the model's range; an alias keeps its name and id and answers with its twin's powertrain, category and figures | `account_inactive`, `invalid_input` (`q`) |
+| `list_my_vehicles` | → `[{id, vehicle_model_id, make, model, variant, category, powertrain, model_year, colour, plate, seats_max, is_default}]` | active member | The caller's cars not archived, the default first; the full plate | `account_inactive` |
+| `upsert_vehicle` | `p_id` (null: a new car), `p_vehicle_model_id` or `p_fallback_category` (exactly one), `p_model_year`, `p_colour`, `p_plate`, `p_is_default`, `p_client_request_id` → the owner's row | active member | Idempotency (the stored replay holds the id only, so no copy of the plate); the caller's lock (§1.8 level 4); an edit only of the caller's active car; a car that a ride not yet over (or over for less than an hour, while riders still read its plate), or a series not ended, uses keeps its model and plate (`vehicle_in_use`), its year and colour may change; the model active, the category's default row for a fallback; the year in the model's range; the twelve colours; the plate without spaces, upper-cased, `^[A-Z][0-9]{1,6}$` (X1-1); at most three active cars; then `limits.vehicle_saves_per_day`. The first car is the default; `p_is_default` true moves the default, false leaves it | `invalid_input`, `not_found`, `vehicle_in_use`, `limit_reached`, `rate_limited`, `idempotency_key_reused` |
 
 ### 4.10 Privacy centre and account deletion (Core)
 

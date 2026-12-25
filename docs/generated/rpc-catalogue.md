@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 98.
+Functions: 101.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -76,6 +76,7 @@ Functions: 98.
 | `list_my_reports` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive` | — |
 | `list_my_series` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | an_ended_series_or_seat_or_a_seat_across_a_block: `left out` | — |
 | `list_my_trips` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | a_range_that_is_empty_reversed_or_over_31_days_or_a_role_outside_all_driving_riding: `invalid_input`; another_members_trip_or_booking: `left out`; a_booking_across_a_block: `left out`; a_departure_older_than_30_days: `left out`; a_cancellation_ahead_older_than_24_h: `left out`; a_seat_cancelled_by_a_block_or_another_members_sanction: `reason reads other` | — |
+| `list_my_vehicles` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | account_deleting: `account_inactive` | — |
 | `list_notifications` | members | `42501`: anon, svc | `42501` | both_cursors: `invalid_input`; limit_outside_1_to_50: `invalid_input`; a_cursor_that_is_not_one_of_the_callers_rows: `not_found`; account_deleting: `account_inactive` | — |
 | `list_pending_ratings` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `list_places` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive`; null_unknown_or_closed_campus: `not_found` | — |
@@ -98,6 +99,7 @@ Functions: 98.
 | `resume_trip_series` | none on the fixtures | `invalid_state`: U-DRV; `42501`: anon, svc | `not_found` | not_paused: `invalid_state`; cannot_drive: `driver_attestation_required`; no_live_location_consent: `live_consent_required`; past_its_end_date: `invalid_state`; same_key_other_arguments: `idempotency_key_reused` | — |
 | `search_passenger_requests` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | a_trip_not_scheduled: `invalid_state`; past_the_invite_cut_off: `an empty list`; the_limits_of_08_14_2: `rate_limited` | — |
 | `search_trips` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | campus_closed_missing_or_null: `not_found`; direction_not_to_or_from_campus: `invalid_input`; pin_not_lat_lng: `invalid_input`; pin_outside_lebanon_or_not_1_to_100_km: `pin_out_of_area`; date_or_time_missing_or_outside_05_00_to_22_59: `invalid_input`; needed_time_past_or_past_the_horizon: `horizon_exceeded`; limit_outside_1_to_20: `invalid_input`; the_61st_in_10_minutes_or_the_401st_in_a_beirut_day: `rate_limited`; a_row_of_an_active_series: `series_weekdays_only` | — |
+| `search_vehicle_models` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | under_2_characters: `invalid_input` | — |
 | `send_message` | U-DRV, U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | read_only: `invalid_state`; body_and_code: `invalid_input`; code_of_other_side: `invalid_input`; too_many: `rate_limited` | — |
 | `set_my_home_point` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | one_coordinate_only: `invalid_input`; outside_lebanon: `pin_out_of_area` | — |
 | `signal_at_pickup` | none on the fixtures | `42501`: anon, svc; `too_early`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_client_event_id: `invalid_input`; not_the_bookings_driver: `not_found`; booking_not_confirmed: `invalid_state`; before_pickup_minus_15_min: `too_early`; trip_not_boarding_or_in_progress_after_advance: `invalid_state`; same_client_event_id_or_a_second_signal: `ok` | — |
@@ -113,6 +115,7 @@ Functions: 98.
 | `update_my_profile` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | faculty_not_an_active_faculty: `invalid_input`; campus_not_an_active_campus: `invalid_input` | — |
 | `update_trip` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `driver_attestation_required` | unknown_trip_or_another_drivers: `not_found`; edit_seq_not_the_one_shown: `version_conflict`; a_patch_that_is_not_a_non_empty_object_or_changes_nothing: `invalid_input`; a_key_outside_03_3_8_campus_and_direction_included: `invalid_input`; departure_latest_arrival_pin_or_an_extras_key: `invalid_input`; scope_other_than_occurrence: `invalid_input`; seats_outside_1_to_4_or_below_booked: `invalid_input`; seats_down_while_boarding_or_any_edit_after_boarding: `invalid_state`; notes_over_300: `invalid_input`; over_limits_trip_edits_per_day: `rate_limited`; same_key_other_arguments: `idempotency_key_reused` | — |
 | `update_trip_series` | U-DRV | `42501`: anon, svc; `account_inactive`: U-SUS, U-NEW, U-BAN | `driver_attestation_required` | another_drivers_series: `not_found`; edited_elsewhere_since: `version_conflict`; same_key_other_arguments: `idempotency_key_reused` | — |
+| `upsert_vehicle` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | another_members_or_an_archived_car: `not_found`; a_fourth_active_car: `limit_reached`; past_limits_vehicle_saves_per_day: `rate_limited`; a_key_reused_with_other_values: `idempotency_key_reused` | — |
 | `withdraw_contest` | U-ACC | `42501`: anon, svc; `forbidden`: U-DRV | `not_found` | not_open: `invalid_state`; a_system_dispute: `forbidden` | — |
 | `withdraw_ride_request` | U-REQ | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | not_pending: `invalid_state`; unknown_request: `not_found`; an_invite_not_the_drivers_own_or_a_request_not_the_passengers: `not_found`; past_its_expiry: `status expired`; the_invite_withdrawn: `status withdrawn` | — |
 

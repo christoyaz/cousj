@@ -62,6 +62,7 @@ export const SETTING_HELP: ReadonlyMap<string, string> = new Map(
     tk('settings.limits.search_per_day.help'),
     tk('settings.limits.trip_edits_per_day.help'),
     tk('settings.limits.trips_per_day.help'),
+    tk('settings.limits.vehicle_saves_per_day.help'),
     tk('settings.map.glyphs_url.help'),
     tk('settings.map.sprite_url.help'),
     tk('settings.map.tiles_source.help'),
