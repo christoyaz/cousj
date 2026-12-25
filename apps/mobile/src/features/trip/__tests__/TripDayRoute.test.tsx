@@ -1579,6 +1579,44 @@ describe('TripDayRoute: contesting the late-arrival mark from the wrap-up (M41)'
     await screen.findByText('8 min after your promise: a late-arrival mark');
     expect(screen.queryByRole('button', { name: /^Contest the mark/ })).not.toBeOnTheScreen();
   });
+
+  it('comes back after a rating with the riders still to rate', async () => {
+    over();
+    const ride = (bookingId: string, first: string, last: string) => ({
+      booking_id: bookingId,
+      trip_id: TRIP,
+      ratee_role: 'passenger',
+      other: { user_id: OTHER, first_name: first, last_name: last, verified: true },
+      direction: 'to_campus',
+      campus_code: 'CST',
+      departure_at: T('07:30'),
+    });
+    let rides = [ride(BOOKING, 'Jad', 'Tannous'), ride(OTHER, 'Maya', 'Aoun')];
+    serve({
+      get_trip_wrap_up: () => ok(wrapUp([])),
+      list_pending_ratings: () => ok(rides),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Rate Jad Tannous' }));
+    expect(mockPush).toHaveBeenCalledWith(`/rate/${BOOKING}`);
+    // M48 is over the day, then left: the day renders again each time (here on a change of the trip).
+    mockFocused = false;
+    await act(() => {
+      mockTopicChanged?.();
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Rate Jad Tannous' })).not.toBeOnTheScreen(),
+    );
+    rides = [ride(OTHER, 'Maya', 'Aoun')];
+    mockFocused = true;
+    await act(() => {
+      mockTopicChanged?.();
+    });
+    expect(await screen.findByRole('button', { name: 'Rate Maya Aoun' })).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Rate Jad Tannous' })).not.toBeOnTheScreen(),
+    );
+  });
 });
 
 describe('TripDayRoute: interrupting a running trip (03 TR-7; B38 leftovers)', () => {

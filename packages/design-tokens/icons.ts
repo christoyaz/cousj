@@ -4,8 +4,8 @@
 // this map in the PR that first needs it.
 //
 // Left out, because they are drawings and not glyphs: `pin.liveCar` (DriverLiveMarker, §5.3) and
-// `status.live` (the red live dot, §5.5). `rating` (X4: `star` / `star-outline` / `star-half-full`) joins with
-// X4, whose board decides how its three states are named.
+// `status.live` (the red live dot, §5.5). `rating` (X4) has two states so far, `rating.on` and `rating.off` (M48's
+// stars); the half star joins with M49's average.
 //
 // The MDI names are checked against @expo/vector-icons' glyph map by apps/mobile/src/ui/icons.test.ts, and the
 // Lucide names against lucide-react's glyph names by apps/console/src/lib/icons.test.ts (B18b; the six that
@@ -124,6 +124,12 @@ export const icons = {
   // The extras (X1, X3, X4, X6), behind their flags.
   'car.details': { mdi: 'car-info', lucide: 'car-front', mirrorInRtl: false },
   impact: { mdi: 'leaf', lucide: 'leaf', mirrorInRtl: false },
+  'rating.on': { mdi: 'star', lucide: 'star', mirrorInRtl: false },
+  'rating.off': { mdi: 'star-outline', lucide: 'star', mirrorInRtl: false },
+  'tag.punctual': { mdi: 'clock-check-outline', lucide: null, mirrorInRtl: false },
+  'tag.safeDriving': { mdi: 'steering', lucide: null, mirrorInRtl: false },
+  'tag.friendly': { mdi: 'emoticon-happy-outline', lucide: null, mirrorInRtl: false },
+  'tag.cleanCar': { mdi: 'car-wash', lucide: null, mirrorInRtl: false },
   lateCancel: { mdi: 'calendar-remove-outline', lucide: 'calendar-x', mirrorInRtl: false },
   wallet: { mdi: 'wallet-outline', lucide: 'wallet', mirrorInRtl: false },
   held: { mdi: 'lock-outline', lucide: 'lock', mirrorInRtl: false },
