@@ -36,6 +36,11 @@ begin
     and not exists (select 1 from public.ride_requests as q
       where q.passenger_request_id = p.id and q.status = 'pending');
   get diagnostics v_n = row_count; v_rows := v_rows + v_n;
+  -- the points go at 30 days whether or not the row can
+  update public.trip_series as s set home_pin = null, route_line = null
+  where s.status = 'ended' and s.ended_at <= p_now - interval '720 hours'
+    and (s.home_pin is not null or s.route_line is not null);
+  get diagnostics v_n = row_count; v_rows := v_rows + v_n;
   delete from public.trip_series as s where s.status = 'ended' and s.ended_at <= p_now - interval '720 hours'
     and not exists (select 1 from public.trips as t join private.audit_log as a
       on a.action = 'trip.security_cancel' and a.entity_id = t.id::text
@@ -63,6 +68,8 @@ begin
   delete from public.ride_requests as q
   where q.status in ('declined', 'withdrawn', 'expired', 'cancelled')
     and coalesce(q.decided_at, q.expires_at) <= p_now - interval '720 hours'
+    -- a trip still to come can still be cancelled for safety, and that list needs to know who asked
+    and not exists (select 1 from public.trips as t where t.id = q.trip_id and t.status in ('scheduled', 'boarding', 'in_progress'))
     and not exists (select 1 from public.trips as t join private.audit_log as a
       on a.action = 'trip.security_cancel' and a.entity_id = t.id::text
       where t.id = q.trip_id and t.driver_id is not null);
@@ -99,6 +106,38 @@ begin
 end;
 $$;
 revoke all on function private.job_retention_trip_events(timestamptz) from public, anon, authenticated, service_role;
+
+-- replaces: private.job_retention_standing_seats 20261225333000
+-- As there, but a seat of a series with a safety-cancelled trip stays while that trip names its driver (06 §9.11).
+create or replace function private.job_retention_standing_seats(p_now timestamptz default now()) returns integer
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_cutoff timestamptz := ((p_now at time zone 'Asia/Beirut') - interval '12 months') at time zone 'Asia/Beirut';
+  v_deleted integer;
+  v_nulled integer;
+begin
+  -- Rows in id order, the ones another transaction holds left for the next night (level 6 of 03 §1.8; the cascade's own
+  -- update of the bookings follows the seat).
+  delete from public.series_bookings as s
+  where s.id in (
+    select x.id from public.series_bookings as x
+    where x.status = 'ended' and x.ended_at <= v_cutoff
+      and not exists (select 1 from public.trips as t join private.audit_log as a
+        on a.action = 'trip.security_cancel' and a.entity_id = t.id::text
+        where t.series_id = x.series_id and t.driver_id is not null)
+    order by x.id for update skip locked);
+  get diagnostics v_deleted = row_count;
+  update public.series_bookings as s set pickup_point = null
+  where s.id in (
+    select x.id from public.series_bookings as x
+    where x.status = 'ended' and x.pickup_point is not null and x.ended_at <= p_now - interval '720 hours'
+    order by x.id for update skip locked);
+  get diagnostics v_nulled = row_count;
+  return v_deleted + v_nulled;
+end;
+$$;
+revoke all on function private.job_retention_standing_seats(timestamptz) from public, anon, authenticated, service_role;
 
 -- From 20261225333000's text; only the new blocks are added.
 -- replaces: private.job_privacy_retention 20261225333000
