@@ -27,6 +27,21 @@ const RUN_MARGIN_SECONDS = 40;
 const TOKEN_FORMAT = /^[\w-]+\.[\w-]+\.[\w-]+$/;
 const KEY_FORMAT = /^[\w.-]+$/;
 
+/** The public key: not a secret key, and a JWT only with the `anon` role (the key the app itself carries). */
+function isPublicKey(key: string): boolean {
+  if (key.startsWith('sb_secret_')) return false;
+  const parts = key.split('.');
+  if (parts.length !== 3) return true;
+  try {
+    const claims = JSON.parse(Buffer.from(parts[1] ?? '', 'base64url').toString('utf8')) as {
+      role?: unknown;
+    };
+    return claims.role === undefined || claims.role === 'anon';
+  } catch {
+    return true;
+  }
+}
+
 export interface SearchArgs {
   api: string;
   tokens: string;
@@ -46,7 +61,14 @@ export function parseSearchArgs(argv: readonly string[]): SearchArgs {
       idle = /^\d{2,3}$/.test(typed) ? Number(typed) : 0;
       if (idle < 30 || idle > 300)
         throw new RunRefused('--idle is a whole number of seconds from 30 to 300');
-    } else throw new RunRefused(`unknown argument ${String(arg)}`);
+    } else {
+      // Only a plain flag name is echoed: a stray argument may be a pasted token.
+      throw new RunRefused(
+        /^--[a-z-]{1,20}$/.test(String(arg))
+          ? `unknown argument ${String(arg)}`
+          : 'unknown argument',
+      );
+    }
   }
   if (api === undefined) throw new RunRefused('--api is required (our staging API)');
   if (tokens === undefined)
@@ -78,7 +100,7 @@ export function planSearchSteps(
       'COUSJ_STEPS_GO=yes is required (set only after the coordinator and Christo said go)',
     );
   const key = env['COUSJ_LOAD_APIKEY'];
-  if (key === undefined || !KEY_FORMAT.test(key))
+  if (key === undefined || !KEY_FORMAT.test(key) || !isPublicKey(key))
     throw new RunRefused('COUSJ_LOAD_APIKEY is not set, or is not the public key as one word');
   if (options.api !== STAGING_API) throw new RunRefused('--api must be our staging API, exactly');
   const quiet = quietWindow(now);
@@ -103,6 +125,7 @@ export function planSearchSteps(
     throw new RunRefused('the token file could not be read or is not valid JSON');
   }
   const valid = (r: unknown): r is { user: string; token: string } => {
+    if (typeof r !== 'object' || r === null) return false;
     const row = r as { user?: unknown; token?: unknown };
     return (
       typeof row.user === 'string' && typeof row.token === 'string' && TOKEN_FORMAT.test(row.token)
