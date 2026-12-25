@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(28);
+select plan(29);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -122,6 +122,8 @@ select is((select count(*) from private.audit_log where action = 'search_flag.vi
   'one read writes one audit row, search_flag.view');
 select is((select a.actor_id from private.audit_log as a where a.action = 'search_flag.view' order by a.id desc limit 1), pg_temp.uid('MOD'),
   'the row names the moderator who read');
+select is((select a.entity || ':' || a.entity_id from private.audit_log as a where a.action = 'search_flag.view' order by a.id desc limit 1),
+  'search_flag:' || pg_temp.uid('MOD')::text, 'about the search flag list, filed under the reader (as user.search is)');
 select is((select a.diff from private.audit_log as a where a.action = 'search_flag.view' order by a.id desc limit 1),
   jsonb_build_object('day', ((now() at time zone 'Asia/Beirut')::date - 1)::text,
     'result_ids', (select jsonb_agg(r -> 'user_id' order by o) from audited_list, jsonb_array_elements(dto -> 'rows') with ordinality as t (r, o))),
@@ -130,9 +132,9 @@ select pg_temp.list('MOD', '(now() at time zone ''Asia/Beirut'')::date + 1');
 select is((select count(*) from private.audit_log where action = 'search_flag.view'), :flags_before::bigint + 1,
   'a refused read (a day in the future) writes no row');
 create temp table capped_read as select pg_temp.list('MOD') as dto;
-select is((select jsonb_array_length(a.diff -> 'result_ids') from private.audit_log as a
-  where a.action = 'search_flag.view' order by a.id desc limit 1), 50,
-  'a capped read lists the 50 ids it returned, not the 55 flagged');
+select is((select a.diff -> 'result_ids' from private.audit_log as a where a.action = 'search_flag.view' order by a.id desc limit 1),
+  (select jsonb_agg(r -> 'user_id' order by o) from capped_read, jsonb_array_elements(dto -> 'rows') with ordinality as t (r, o)),
+  'a capped read lists exactly the 50 ids it returned, not the 55 flagged');
 
 select * from finish();
 rollback;
