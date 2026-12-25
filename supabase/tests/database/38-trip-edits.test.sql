@@ -173,8 +173,10 @@ select is((select r -> 'probe' -> 'told' from edit1), '["U-ACC", "U-REQ"]'::json
   'trip.edited to the live passenger and the pending requester, not the driver nor a cancelled seat');
 select is((select r -> 'probe' -> 'ctx' from edit1),
   (select jsonb_build_object('edit_seq', 2, 'changed', 'notes,seats_total', 'campus_id', t.campus_id,
-    'direction', t.direction) from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'),
-  'the notice names the fields, never their values');
+    'direction', t.direction, 'driver_name', 'Karim Haddad',
+    'departure_at', to_char(t.departure_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+    from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'),
+  'the notice names the fields, never their values (the trip''s own departure and driver apart)');
 select is((select r -> 'probe' -> 'expiry_kept' from edit1), 'true'::jsonb,
   'the pending request keeps its DL-11 expiry');
 select is((select r -> 'probe' -> 'audit' from edit1),

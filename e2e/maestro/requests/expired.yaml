@@ -1,0 +1,61 @@
+# proof-expiry (M13; row F-09): a request expires. No flow can wait out a request's life (hours), so after the
+# reset the expiry job of the minute tick (03 RQ-5, private.job_expire_requests) is run with a time three days
+# later: the runner does it (tools/ci/maestro-run.ts, flowSql, only with --reset). By hand, after the reset:
+# `select private.job_expire_requests(now() + interval '3 days');` as postgres. The schedule of the job itself is
+# not covered here (supabase/tests/database/26-request-expiry.test.sql covers the job).
+# Léa Azar signs in: her request is in History as Expired, nothing is Sent, and the inbox says so. Then the driver
+# (karim.haddad) signs in: neither seeded request is left to answer, and History shows them as expired.
+# State it needs: the reset, then the SQL above. Two personas: the runner gives CLEAR_CHROME=yes (an emulator only).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 24 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - proof
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'lea.azar'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible:
+      id: 'home.bell'
+    timeout: 30000
+- tapOn:
+    id: 'home.bell'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.list'
+    timeout: 30000
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible: '.*Request expired.*'
+    timeout: 30000
+- takeScreenshot: proof-expiry-inbox
+- back
+- tapOn: 'Requests.*'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible: '.*Expired.*'
+    timeout: 30000
+- assertNotVisible: 'Your request · .*'
+- assertNotVisible: 'Withdraw'
+- takeScreenshot: proof-expiry-passenger
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'karim.haddad'
+- tapOn: 'Requests.*'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible: "Nothing to answer\\.|No requests\\..*"
+    timeout: 30000
+# The driver's History shows both as Expired too.
+- assertVisible: '.*Expired.*'
+- assertVisible: '.*Jad Tannous.*'
+- assertVisible: '.*Léa Azar.*'
+- assertNotVisible: 'Léa Azar.*Asks for a seat.*'
+- assertNotVisible: 'Jad Tannous.*Asks for a seat.*'
+- takeScreenshot: proof-expiry-driver

@@ -121,6 +121,9 @@ insert into public.places (name, kind, location, locality, district, active) val
 insert into public.holidays (local_date, campus_id, name, kind) values ('2027-06-30', null, 'Fixture day off', 'usj');
 insert into public.holidays (local_date, campus_id, name, kind)
 select '2027-06-29', c.id, 'Fixture closure', 'closure' from public.campuses as c where c.code = 'FXTC';
+-- B44: a day far ahead that never passes, for the matrix's delete call.
+insert into public.holidays (local_date, campus_id, name, kind)
+select current_date + 3100, c.id, 'Matrix fixture day', 'closure' from public.campuses as c where c.code = 'FXTC';
 
 -- B11b (02 §6.13.1, §6.13.2): a finished idempotency key of U-DRV and a rate-limit counter.
 insert into private.idempotency_keys (user_id, key, rpc, args_hash, response)
@@ -353,6 +356,11 @@ insert into public.trip_series_exceptions (series_id, local_date, kind, created_
 select 'a2900000-0000-4000-8000-000000000001', '2027-07-05', 'skip', p.user_id
 from tests.personas as p where p.code = 'U-DRV';
 
+-- B29 part 3 (02 §6.3.3): one wall-time row, on T1, so the matrix has a row nobody may read (the trips triggers
+-- write them for series occurrences only, and the fixture has none). Written as the owner.
+insert into private.series_trip_times (trip_id, local_departure, local_latest_arrival)
+select t.id, t.departure_at at time zone 'Asia/Beirut', t.latest_arrival_at at time zone 'Asia/Beirut'
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
 -- B37 part 1 (02 §6.4.4, §12.1): SB1, U-ACC's standing Monday on S1, picked up at Zouk Mosbeh 5 minutes after the
 -- departure (a fixed row, no instant makes it stale); the driver is the series' driver.
 insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)

@@ -110,7 +110,7 @@ from unnest(array['anon', 'authenticated', 'service_role']) as r,
 -- 2. mark_absent (BK-7, DL-1): the driver, from B1's pickup (departure + 11 min) + 5 min.
 select pg_temp.move_t1(now() - interval '10 minutes');
 select matches(pg_temp.run_as('U-DRV', $$select public.mark_absent('a3300000-0000-4000-8000-000000000001',
-    'c3000000-0000-4000-8000-000000000001')$$), '^PT409:too_early$', 'the pickup + 5 min not reached: too_early');
+    'c3000000-0000-4000-8000-000000000001')$$), '^PT409:too_early$', 'PT-PEN-01: « Absent » before it opens (the pickup + 5 min not reached): too_early');
 select is((pg_temp.detail_as('U-DRV', $$select public.mark_absent('a3300000-0000-4000-8000-000000000001',
     'c3000000-0000-4000-8000-000000000001')$$) ->> 'opens_at')::timestamptz,
   (pg_temp.t1()).departure_at + interval '16 minutes', 'its detail.opens_at is the pickup + 5 min');
@@ -205,7 +205,7 @@ select is((select c.hits from private.rate_limit_counters as c
   'one contest counted: the replay is not');
 select matches(pg_temp.run_as('U-ACC', $$select public.open_contest('a3300000-0000-4000-8000-000000000001',
     'passenger_no_show', 'other', null, 'c4000000-0000-4000-8000-000000000002')$$), '^PT409:invalid_state$',
-  'a second contest on the booking: invalid_state');
+  'PT-PEN-02: a second contest on the booking: invalid_state (03 §4.7; design 08 first wrote `duplicate`, which is no error code)');
 
 -- 4. withdraw_contest: the opener only.
 select matches(pg_temp.run_as('U-DRV', format($$select public.withdraw_contest(%L)$$,
@@ -320,7 +320,7 @@ values (pg_temp.uid('U-DRV'), 'driver', 'no_show', 'a2800000-0000-4000-8000-0000
   'a3300000-0000-4000-8000-000000000001', 'pending', now() - interval '1 minute');
 select matches(pg_temp.run_as('U-DRV', $$select public.open_contest('a3300000-0000-4000-8000-000000000001',
     'driver_no_show', 'i_was_there', null, 'c6000000-0000-4000-8000-000000000001')$$), '^PT409:too_late$',
-  'past contest_until (the job not run yet): too_late');
+  'PT-PEN-03: a contest past contest_until (the job not run yet): too_late');
 select is((pg_temp.detail_as('U-DRV', $$select public.open_contest('a3300000-0000-4000-8000-000000000001',
     'driver_no_show', 'i_was_there', null, 'c6000000-0000-4000-8000-000000000001')$$) ->> 'closed_at')::timestamptz,
   now() - interval '1 minute', 'its detail.closed_at is the window''s end');

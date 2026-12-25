@@ -11,9 +11,11 @@
 appId: app.cousj.dev
 tags:
   - map
+  - ios-signed-in
   - core
   - scene:DS-03
   - scene:DS-07
+  - scene:DS-12
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
@@ -69,6 +71,13 @@ tags:
 - assertVisible: 'Show more'
 # M36: the trip day, only while Home offers it.
 - openLink: 'cousj-dev://'
+# iOS asks before it opens a link; Android does not, so the step is skipped there.
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'
 - runFlow:
     when:
       visible:
