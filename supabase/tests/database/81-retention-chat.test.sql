@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(33);
+select plan(34);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.c(p_n integer) returns uuid
@@ -119,6 +119,19 @@ select ok(exists (select 1 from public.conversations where id = pg_temp.c(1)),
 select private.job_retention_chat(pg_temp.due(1) + interval '29 days');
 select ok(not exists (select 1 from public.conversations where id = pg_temp.c(1)), 'and gone on that day, flag set or not');
 rollback to savepoint moderated;
+
+savepoint one_of_two;
+select pg_temp.end_contest();
+update public.conversations set legal_hold = true where id = pg_temp.c(1);
+insert into public.reports (reporter_id, target_kind, target_user_id, conversation_id, category, source, evidence,
+  status, closed_at)
+select r.reporter_id, r.target_kind, r.target_user_id, r.conversation_id, r.category, r.source, r.evidence,
+  'dismissed', now()
+from public.reports as r where r.id = 'a3900000-0000-4000-8000-000000000001';
+select private.job_retention_chat(now() + interval '400 days');
+select ok(exists (select 1 from public.conversations where id = pg_temp.c(1)),
+  'closing one of two reports keeps the thread');
+rollback to savepoint one_of_two;
 
 -- 4. The nightly job runs the step, and names it when it fails.
 savepoint nightly;
