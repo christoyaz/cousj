@@ -968,6 +968,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 
 #### M31 · Cancel · Core (+X6)
 - **Amended (S0-111, Thu 15 Oct 2026)** on a weekly trip or seat the sheet asks the scope: driver "Only Mon 12 Oct" / "Every Monday from now on"; passenger "Only Mon 12 Oct" / "Stop my weekly seat"; see S0-111 in the header.
+- *As built Thu 24 Dec 2026 (B37; decisions log):* a passenger's sheet offers "Only Mon 12 Oct" / "Stop my weekly seat" when `get_cancel_terms(booking, null, 'weekly')` answers; stopping sends `cancel_booking` with the scope `weekly`, which also cancels this day, and a line under the choice says that weeks already booked stay.
 - **Route** `app/(app)/trip/[tripId]/cancel.tsx?target=booking|trip&scope=occurrence|weekly|series_future` · ns `trip.cancel` · `cancel`
 - **Reads** `get_cancel_terms(booking_id | trip_id, scope)` (03 §4.6) → server-computed `{ free, reason: 'window' | 'trip_edited' | 'late', counts_as_late, fee_pct, fee_minor (X6), reason_required, passengers_affected }`. The client only displays these terms.
 - **Writes** `cancel_booking(booking_id, scope, client_request_id)`; `cancel_trip(trip_id, scope, reason_code?, reason_text?, client_request_id)`.
