@@ -907,7 +907,13 @@ describe('PassengerTrip, Cancel my seat (05 M31; B36 part 5)', () => {
 
   const openSheet = async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={booked} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel my seat' }));
   };
