@@ -9,7 +9,7 @@
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -44,6 +44,8 @@ export interface TripDayScreenProps {
   onNavigate: () => void;
   /** The trip was read as changed by the day itself (Interrupt trip): the route reads it again. */
   onChanged?: () => void;
+  /** Drawn over the day, and hidden with it while a sheet asks: the Emergency button (X5). */
+  overlay?: ReactNode;
 }
 
 const TRIP_OVER: Record<string, string> = {
@@ -127,6 +129,7 @@ function TripDayView({
   onAbsent,
   onInterrupt,
   asking,
+  overlay,
 }: TripDayViewProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -475,6 +478,7 @@ function TripDayView({
           ) : null}
         </View>
       </AppBottomSheet>
+      {overlay}
     </View>
   );
 }

@@ -80,6 +80,11 @@ jest.mock('../../legal', () => ({
   useLegalDocument: () => ({ query: { status: 'ready', document: NOTICE }, retry: jest.fn() }),
 }));
 jest.mock('../useNow', () => ({ useNow: () => mockNow }));
+// features.urgence (B79) is useEmergency's (its own test): here the test sets it.
+let mockUrgence: 'on' | 'off' = 'off';
+jest.mock('../../emergency/useEmergency', () => ({
+  useEmergency: () => ({ status: mockUrgence, numbers: [] }),
+}));
 // The live refresh joins trip:<id> (useTripTopic.test.tsx); here the test fires its callback.
 let mockTopicChanged: (() => void) | undefined;
 const mockTopicTrip = jest.fn<undefined, [string]>();
@@ -1653,4 +1658,30 @@ it('names its sheet as it says the new height (05 §14)', async () => {
   expect(await screen.findByText('Jdeideh bridge')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
   expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Trip day, (half|full) height$/));
+});
+
+describe('TripDayRoute: Emergency (05 M36, X5)', () => {
+  const emergency = () => screen.queryByRole('button', { name: 'Emergency' });
+  afterEach(() => {
+    mockUrgence = 'off';
+  });
+
+  it('offers it to the driver while X5 is on, and opens M50 with the trip', async () => {
+    mockUrgence = 'on';
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Emergency' }));
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/emergency',
+      params: { tripId: TRIP },
+    });
+  });
+
+  it('leaves it out of the screen reader while the Absent sheet asks', async () => {
+    mockUrgence = 'on';
+    mockNow = new Date('2026-12-18T07:52:00+02:00');
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('button', { name: 'Emergency' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Absent' }));
+    expect(emergency()).not.toBeOnTheScreen();
+  });
 });

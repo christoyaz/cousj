@@ -194,8 +194,10 @@ export function TripDayRoute() {
           onNavigate={() =>
             router.push({ pathname: '/trip/[tripId]/navigate', params: { tripId: query.trip.id } })
           }
+          overlay={
+            <EmergencyButton tripId={query.trip.id} entry={emergencyEntry(query.trip, now)} />
+          }
         />
-        <EmergencyButton tripId={query.trip.id} entry={emergencyEntry(query.trip, now)} />
       </View>
       <WrapUpHost
         tripId={query.trip.id}
