@@ -306,8 +306,14 @@ export type BlockersQuery =
   | { status: 'error'; error: ReadError }
   | { status: 'ready'; blockers: DeletionBlocker[] };
 
-/** What still runs for the member (M61: a trip in progress, an open dispute), and a way to read it again. */
-export function useDeletionBlockers(): { query: BlockersQuery; reload: () => void } {
+/**
+ * What still runs for the member (M61: a trip in progress, an open dispute), and a way to read it again. With
+ * `keepLast`, a list that was read stays on the screen while a later read is out or fails (05 §4.1 S-ERR).
+ */
+export function useDeletionBlockers(keepLast = false): {
+  query: BlockersQuery;
+  reload: () => void;
+} {
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState<BlockersQuery>({ status: 'loading' });
 
@@ -318,14 +324,19 @@ export function useDeletionBlockers(): { query: BlockersQuery; reload: () => voi
     getDeletionBlockers(getSupabase(), controller.signal)
       .then((result) => {
         if (!live) return;
-        setQuery(
+        setQuery((last) =>
           result.error === null
             ? { status: 'ready', blockers: result.data }
-            : { status: 'error', error: result.error },
+            : keepLast && last.status === 'ready'
+              ? last
+              : { status: 'error', error: result.error },
         );
       })
       .catch(() => {
-        if (live) setQuery({ status: 'error', error: UNKNOWN });
+        if (live)
+          setQuery((last) =>
+            keepLast && last.status === 'ready' ? last : { status: 'error', error: UNKNOWN },
+          );
       })
       .finally(() => clearTimeout(timer));
     return () => {
@@ -333,11 +344,11 @@ export function useDeletionBlockers(): { query: BlockersQuery; reload: () => voi
       clearTimeout(timer);
       controller.abort();
     };
-  }, [attempt]);
+  }, [attempt, keepLast]);
 
   const reload = useCallback(() => {
-    setQuery({ status: 'loading' });
+    setQuery((last) => (keepLast && last.status === 'ready' ? last : { status: 'loading' }));
     setAttempt((n) => n + 1);
-  }, []);
+  }, [keepLast]);
   return { query, reload };
 }
