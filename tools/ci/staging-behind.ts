@@ -1,15 +1,25 @@
 // The nightly's "staging is behind main" check (design 09 §5.3 `changed`; B21): it asks staging's ops-health which
-// commit it runs, and fails when main holds a change under supabase/, apps/console/ or infra/ that staging lacks.
+// commit it runs, and fails when main holds a change of something a deploy ships that staging lacks.
 // Every landing deploys by itself (deploy-staging), so a red run means a deploy failed, rolled back or never ran.
 // Node's own modules only: the job installs nothing.
 import { execFileSync } from 'node:child_process';
 
-/** What a deploy carries (design 09 §5.3). */
-export const PATHS = ['supabase', 'apps/console', 'infra'];
-/** A commit younger than this may still be on its way: the queue, then deploy-staging's 30 minutes. */
-export const DEPLOY_GRACE_MINUTES = 60;
+/** What a deploy ships: design 09 §5.3's three folders, and what deploy.sh builds them with. */
+export const PATHS = [
+  'supabase',
+  'apps/console',
+  'infra',
+  'packages',
+  'package.json',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+];
+/** A commit younger than this may still be on its way: up to 45 minutes in the queue, then a 30 minute deploy. */
+export const DEPLOY_GRACE_MINUTES = 90;
 const TIMEOUT_MS = 10_000;
-const RETRY_PAUSE_MS = 5_000;
+// A running deploy takes ops-health away twice, about 20 seconds each: ask for four minutes before giving up.
+const RETRY_PAUSE_MS = 20_000;
+const TRIES = 13;
 const NAMED_FILES = 10;
 const DOMAIN = /^(?!-)[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -53,7 +63,7 @@ async function deployed(
   url: string,
   token: string,
   deps: Deps,
-): Promise<{ commit: string } | { why: string }> {
+): Promise<{ commit: string } | { why: string; final?: boolean }> {
   try {
     const response = await deps.fetch(url, {
       headers: { 'x-ops-token': token },
@@ -64,7 +74,7 @@ async function deployed(
     // 503 is ops-health saying a check does not hold; it still names its commit.
     if (response.status !== 200 && response.status !== 503) {
       await response.body?.cancel();
-      return { why: `status ${String(response.status)}` };
+      return { why: `status ${String(response.status)}`, final: response.status === 401 };
     }
     const body = (await response.json()) as { version?: unknown } | null;
     const version = body?.version;
@@ -87,7 +97,7 @@ export async function stagingBehind(
   const url = `https://api.${domain}/functions/v1/ops-health`;
 
   let answer = await deployed(url, token, deps);
-  if ('why' in answer) {
+  for (let tries = 1; tries < TRIES && 'why' in answer && answer.final !== true; tries += 1) {
     await deps.sleep(RETRY_PAUSE_MS);
     answer = await deployed(url, token, deps);
   }

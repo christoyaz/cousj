@@ -50,11 +50,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: zizmor --no-progress .github
 
-  # The second half of the design's `changed` (09 §5.3): staging must run what main holds under supabase/,
-  # apps/console/ and infra/. Nothing waits on it: no nightly job tests against staging yet. Off until the student has
+  # The second half of the design's `changed` (09 §5.3): staging must run what main holds of what a deploy ships. Nothing waits on it: no nightly job tests against staging yet. Off until the student has
   # added OPS_HEALTH_TOKEN to staging-e2e and set the variable (docs/runbooks/staging-behind.md).
   staging-behind:
-    if: vars.STAGING_BEHIND_CHECK == 'on' && github.ref == 'refs/heads/main'
+    if: vars.STAGING_BEHIND_CHECK == 'on' && vars.STAGING_DEPLOY == 'on' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: staging-e2e
