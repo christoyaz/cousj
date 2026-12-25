@@ -2093,6 +2093,60 @@ describe('host-audit.sh: who may sign in over SSH (01 §5.4.3)', () => {
   });
 });
 
+describe('host-audit.sh: what deploy may run with sudo (01 §5.4.3; 09 §5.7)', () => {
+  const line = 'sudo lets deploy run deploy.sh, log-scan.sh and the demo reset only';
+  const deploy = '    (root) NOPASSWD: /opt/cousj/bin/deploy.sh';
+  const reset = '    (root) NOPASSWD: /opt/cousj/bin/demo-reset.sh reset';
+  const audit = (...rules: string[]): string =>
+    host(stagingEnv(), {
+      docker: 'exit 0',
+      sshd: 'exit 0',
+      systemctl: 'exit 0',
+      sudo: `printf '%s\\n' 'User deploy may run the following commands on host:' ${rules
+        .map((rule) => `'${rule}'`)
+        .join(' ')}`,
+    }).run('host-audit.sh').out;
+
+  it('passes deploy.sh alone, and deploy.sh with the demo reset of the nightly key', () => {
+    expect(audit(deploy)).toContain(`PASS ${line}`);
+    expect(audit(deploy, reset)).toContain(`PASS ${line}`);
+    expect(audit(reset, deploy)).toContain(`PASS ${line}`);
+  });
+
+  // The nightly log search and the nightly reset each add one rule; a host may have neither, one or both.
+  const search = '    (root) NOPASSWD: /opt/cousj/bin/log-scan.sh ""';
+
+  it.each([
+    ['deploy.sh alone', [deploy]],
+    ['deploy.sh and the log search', [deploy, search]],
+    ['deploy.sh and the demo reset', [deploy, reset]],
+    ['all three', [deploy, search, reset]],
+    ['all three in another order', [reset, search, deploy]],
+  ])('passes %s', (_, rules) => {
+    expect(audit(...rules)).toContain(`PASS ${line}`);
+  });
+
+  it.each([
+    ['a fourth rule beside all three', [deploy, search, reset, '    (root) NOPASSWD: /bin/bash']],
+    ['the reset rule twice', [deploy, reset, reset]],
+    ['both extra rules without deploy.sh', [search, reset]],
+  ])('fails %s', (_, rules) => {
+    expect(audit(...rules)).toContain(`FAIL ${line}`);
+  });
+
+  it('fails any other rule, the demo reset with any argument, and no deploy rule at all', () => {
+    for (const rules of [
+      [deploy, '    (root) NOPASSWD: /opt/cousj/bin/demo-reset.sh'],
+      [deploy, reset, '    (root) NOPASSWD: /usr/bin/docker'],
+      [deploy, '    (ALL) NOPASSWD: ALL'],
+      [deploy, deploy],
+      [reset],
+    ]) {
+      expect(audit(...rules), rules.join(' | ')).toContain(`FAIL ${line}`);
+    }
+  });
+});
+
 describe(
   'deploy.sh: the host scripts and timers update themselves (01 §5.4.2, §6.3; B16b)',
   { timeout: RUN_MS },
@@ -2591,6 +2645,53 @@ describe('host-audit.sh: the bin link (01 §5.4.2; B16b)', () => {
     const out = h.run('host-audit.sh', [], { COUSJ_BIN_DIR: join(h.root, 'bin') }).out;
     expect(out).toContain(`FAIL writable by others or not root's:`);
     expect(out).toContain(join(h.root, 'bin/deploy.sh'));
+  });
+});
+
+describe('host-audit.sh: what deploy may run through sudo (01 §5.4.3; B17)', () => {
+  const line = 'sudo lets deploy run deploy.sh, log-scan.sh and the demo reset only';
+  const audit = (...rules: string[]): string => {
+    const h = host(stagingEnv(), { docker: 'exit 0', sshd: 'exit 0', systemctl: 'exit 0' });
+    const listing = join(h.root, 'sudo-l');
+    writeFileSync(
+      listing,
+      ['User deploy may run the following commands on staging:', ...rules, ''].join('\n'),
+    );
+    // Answers only the question the audit must ask: the rules of `deploy`, not of whoever runs it.
+    writeFileSync(
+      join(h.bin, 'sudo'),
+      `#!/usr/bin/env bash\n[[ "$*" == '-l -U deploy' ]] && cat '${listing}'\n`,
+    );
+    chmodSync(join(h.bin, 'sudo'), 0o755);
+    return h.run('host-audit.sh', [], { COUSJ_BIN_DIR: '/opt/cousj/bin' }).out;
+  };
+  const deploy = '    (root) NOPASSWD: /opt/cousj/bin/deploy.sh';
+  // As sudo 1.9 prints a rule that allows no argument.
+  const search = '    (root) NOPASSWD: /opt/cousj/bin/log-scan.sh ""';
+
+  it('passes deploy.sh alone, and with the log search in either order', () => {
+    expect(audit(deploy)).toContain(`PASS ${line}`);
+    expect(audit(deploy, search)).toContain(`PASS ${line}`);
+    expect(audit(search, deploy)).toContain(`PASS ${line}`);
+  });
+
+  it('fails any third or different rule', () => {
+    for (const rules of [
+      [],
+      [search],
+      [deploy, deploy],
+      [deploy, search, '    (root) NOPASSWD: /usr/bin/docker'],
+      [deploy, '    (root) NOPASSWD: /opt/cousj/bin/log-scan.sh'],
+      [deploy, '    (root) NOPASSWD: /opt/cousj/bin/log-scan.sh *'],
+      [deploy, '    (ALL) NOPASSWD: /opt/cousj/bin/log-scan.sh ""'],
+      [deploy, '    (root) NOPASSWD: /tmp/log-scan.sh ""'],
+      [deploy, '    (root) NOPASSWD: /opt/cousj/bin/demo-reset.sh'],
+      [`${deploy}, /bin/bash`],
+      ['    (ALL) NOPASSWD: ALL'],
+      [deploy, search, '    (root) PASSWD: /bin/bash'],
+    ]) {
+      expect(audit(...rules), rules.join(' | ')).toContain(`FAIL ${line}`);
+    }
   });
 });
 
@@ -3888,6 +3989,32 @@ echo "adduser $*" >> "${log}"; touch "${marks}/user-\${!#}"`,
     expect(existsSync(join(none.root, 'bin'))).toBe(false);
     expect(existsSync(join(none.prefix, 'home/deploy'))).toBe(false);
     expect(readdirSync(join(none.prefix, 'etc/sudoers.d'))).toEqual([]);
+  });
+
+  it('keeps the reset key of demo-reset.sh allow-key when it runs again, and no other added line', () => {
+    // An admin key of its own, so that the guard for it is tried apart from the guard for the deploy key.
+    const ADMIN_KEY = `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5${'A'.repeat(48)}`;
+    const b = boot({}, { adminKeys: `${ADMIN_KEY} ubuntu@laptop\n` });
+    expect(b.run(good(b)).status).toBe(0);
+    const authorized = join(b.prefix, 'home/deploy/.ssh/authorized_keys');
+    const forced = readFileSync(authorized, 'utf8');
+    const RESET_KEY = `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5${'R'.repeat(48)}`;
+    const reset = `command="sudo -n ${b.root}/bin/demo-reset.sh reset",restrict ${RESET_KEY}\n`;
+    const others = [
+      `${reset.trimEnd()} extra`,
+      // The deploy key on a reset line: its first line wins, so the reset key would deploy. Dropped.
+      `command="sudo -n ${b.root}/bin/demo-reset.sh reset",restrict ${KEY}`,
+      // The admin key on a reset line: its private half would sign in as admin too. Dropped.
+      `command="sudo -n ${b.root}/bin/demo-reset.sh reset",restrict ${ADMIN_KEY}`,
+      `command="sudo -n ${b.root}/bin/demo-reset.sh reset" ${KEY}`,
+      `command="sudo -n ${b.root}/bin/demo-reset.sh reset",restrict,pty ${KEY}`,
+      `command="id",restrict ${KEY}`,
+      KEY,
+    ];
+    writeFileSync(authorized, `${forced}${reset}${others.join('\n')}\n`);
+    const { status, out } = b.run(good(b));
+    expect(status, out).toBe(0);
+    expect(readFileSync(authorized, 'utf8')).toBe(`${forced}${reset}`);
   });
 
   it('changes SSH last: sshd -t and the reload come after the keys, sudoers and the timer', () => {

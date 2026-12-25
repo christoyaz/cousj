@@ -8,6 +8,7 @@ import {
   parseMyTrips,
   parseSeriesEnded,
   parseTripCancelled,
+  parseSeriesUpdated,
   parseTripSeries,
   parseTripChange,
   parseTripChangeAcknowledged,
@@ -337,5 +338,18 @@ describe('parseMyTrips: why the driver cancelled', () => {
     const row = seat(status, code);
     expect(row).toBeDefined();
     expect(row).not.toHaveProperty('cancelReason');
+  });
+});
+
+describe('parseSeriesUpdated', () => {
+  const done = { series_id: TRIP, edit_seq: 4, made_trip_ids: [TRIP] };
+
+  it('reads the series and its new version', () => {
+    expect(parseSeriesUpdated(done)).toEqual({ seriesId: TRIP, editSeq: 4 });
+  });
+
+  it('refuses another shape', () => {
+    expect(parseSeriesUpdated({ ...done, edit_seq: '4' })).toBeNull();
+    expect(parseSeriesUpdated(null)).toBeNull();
   });
 });
