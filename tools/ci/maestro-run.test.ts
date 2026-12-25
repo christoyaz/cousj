@@ -164,6 +164,19 @@ describe('what a flow is given', () => {
     expect(flowSql('requests/accept-with-warning.yaml')).toBeUndefined();
   });
 
+  // The weekly flow searches a day of Karim's seeded weekly trip (demo-series.json S1, Tuesday to Friday) after
+  // T1 and T2, whose one-off trips take those days' places in the series, and that is no seeded holiday. Over the
+  // closure that day is past the seven-day horizon (27 Dec below), so the flow is not in the core suite.
+  it.each([
+    ['2026-08-30T09:00:00Z', 'Thu,? 3 Sept'],
+    ['2026-12-10T09:00:00Z', 'Tue,? 15 Dec'],
+    ['2026-12-27T09:00:00Z', 'Tue,? 5 Jan'],
+    ['2027-01-13T09:00:00Z', 'Tue,? 19 Jan'],
+    ['2027-01-17T09:00:00Z', 'Thu,? 21 Jan'],
+  ])('searches a day of the weekly trip at %s', (at, day) => {
+    expect(flowEnv('find/weekly-request.yaml', new Date(at))).toEqual(searcher(day));
+  });
+
   it('lets the two-persona contest flow clear the browser between them', () => {
     expect(flowEnv('arrival/contest-no-show.yaml', now)).toEqual({ CLEAR_CHROME: 'yes' });
   });
