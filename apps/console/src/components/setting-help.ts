@@ -115,6 +115,7 @@ export const SETTING_HELP: ReadonlyMap<string, string> = new Map(
     tk('settings.trip.pin_distance_km.help'),
     tk('settings.trip.publish_horizon.help'),
     tk('settings.trip.publish_min_lead.help'),
+    tk('settings.urgence.numbers.help'),
     tk('settings.visibility.departure_pin_before_acceptance.help'),
     tk('settings.visibility.stops_before_acceptance.help'),
     tk('settings.wallet.enabled.help'),
