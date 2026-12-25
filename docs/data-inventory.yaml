@@ -450,7 +450,12 @@ entries:
     purpose: identification inside rides, from the IdP given_name (read-only for the member)
     sensitivity: M
     source: idp
-    visible_to: [self, ride context, 'staff (through admin_get_dispute, from B42)']
+    visible_to:
+      [
+        self,
+        ride context,
+        'staff (through admin_get_dispute, from B42; admin_list_search_flags, B50)',
+      ]
     legal_basis: membership
     retention: account lifetime
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
@@ -461,7 +466,12 @@ entries:
     purpose: identification inside rides, from the IdP family_name (read-only for the member)
     sensitivity: M
     source: idp
-    visible_to: [self, ride context, 'staff (through admin_get_dispute, from B42)']
+    visible_to:
+      [
+        self,
+        ride context,
+        'staff (through admin_get_dispute, from B42; admin_list_search_flags, B50)',
+      ]
     legal_basis: membership
     retention: account lifetime
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
@@ -1448,7 +1458,7 @@ entries:
     tag: Core
   - table: private.rate_limit_counters
     column: action
-    purpose: the limited action and its window length, <action>@<seconds> (search_trips@600, send_message@60 …), the format enforced by rate_limit_counters_action_chk
+    purpose: the limited action and its window length, <action>@<seconds> (search_trips@600, send_message@60, filter_hit@60 for the word filter's refusals, filter_seen@86400 for its resend marker …), the format enforced by rate_limit_counters_action_chk
     sensitivity: X
     source: system
     visible_to: [system]
@@ -1459,10 +1469,14 @@ entries:
     tag: Core
   - table: private.rate_limit_counters
     column: subject
-    purpose: whom or what the counter limits - a member id, a conversation and member id (chat), a trip or series id (their edits, which account deletion leaves to the 48 h purge) or a hashed IP for a pre-auth path
+    purpose: whom or what the counter limits - a member id, a conversation and member id (chat), a trip or series id (their edits, which account deletion leaves to the 48 h purge) or a hashed IP for a pre-auth path; for the word filter's resend marker, a hash of the request id and text, then ':' and the member id, so that account deletion finds it
     sensitivity: X
     source: system
-    visible_to: [system]
+    visible_to:
+      [
+        system,
+        "staff through admin_list_search_flags (B50: the day's search counts of both kinds, above the flag count)",
+      ]
     legal_basis: membership
     retention: 48 h after the window ends (02 §6.13.2)
     retention_job: private.job_purge_counters
@@ -1473,7 +1487,11 @@ entries:
     purpose: the start of the fixed window
     sensitivity: X
     source: system
-    visible_to: [system]
+    visible_to:
+      [
+        system,
+        "staff through admin_list_search_flags (B50: the day's search counts of both kinds, above the flag count)",
+      ]
     legal_basis: membership
     retention: 48 h after the window ends (02 §6.13.2)
     retention_job: private.job_purge_counters
@@ -1484,7 +1502,11 @@ entries:
     purpose: the hits counted in the window
     sensitivity: X
     source: system
-    visible_to: [system]
+    visible_to:
+      [
+        system,
+        "staff through admin_list_search_flags (B50: the day's search counts of both kinds, above the flag count)",
+      ]
     legal_basis: membership
     retention: 48 h after the window ends (02 §6.13.2)
     retention_job: private.job_purge_counters
@@ -4765,6 +4787,149 @@ entries:
     retention_job: 'private.job_retention_trip_events (B43)'
     on_account_deletion: 'kept; actor_id has no FK and points to nobody once the profile is gone (02 §6 deletion)'
     tag: Core
+  - table: public.ratings
+    column: id
+    purpose: 'the ratings key'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: while the accounts exist
+    retention_job: none (the links are unlinked by svc.delete_account)
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: booking_id
+    purpose: 'the completed seat that is rated'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: trip_id
+    purpose: 'the trip of that seat'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: rater_id
+    purpose: 'who rated; unlinked when that account is deleted'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
+    on_account_deletion: anonymise
+    tag: P1
+  - table: public.ratings
+    column: ratee_id
+    purpose: 'who was rated; unlinked when that account is deleted'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: while the accounts exist
+    retention_job: none (the links are unlinked by svc.delete_account)
+    on_account_deletion: anonymise
+    tag: P1
+  - table: public.ratings
+    column: ratee_role
+    purpose: 'whether the rated member drove or rode'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: while the accounts exist
+    retention_job: none (the links are unlinked by svc.delete_account)
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: stars
+    purpose: 'one to five stars'
+    sensitivity: S
+    source: member
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: while the accounts exist
+    retention_job: none (the links are unlinked by svc.delete_account)
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: tags
+    purpose: 'the positive tags picked'
+    sensitivity: S
+    source: member
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: while the accounts exist
+    retention_job: none (the links are unlinked by svc.delete_account)
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: window_closes_at
+    purpose: 'until when the other side may still rate'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: revealed_at
+    purpose: 'when both sides had rated'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: created_at
+    purpose: 'when the rating was given'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
+    on_account_deletion: retain
+    tag: P1
+  - table: public.profile_private
+    column: rating_avg
+    purpose: 'the average over revealed ratings'
+    sensitivity: S
+    source: system
+    visible_to: [staff through console reads, the export]
+    legal_basis: membership
+    retention: account lifetime
+    retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
+    on_account_deletion: delete
+    tag: P1
+  - table: public.profile_private
+    column: rating_count
+    purpose: 'how many revealed ratings count'
+    sensitivity: S
+    source: system
+    visible_to: [staff through console reads, the export]
+    legal_basis: membership
+    retention: account lifetime
+    retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
+    on_account_deletion: delete
+    tag: P1
   - table: public.disputes
     column: id
     purpose: "the dispute's key"
@@ -5596,7 +5761,7 @@ entries:
     legal_basis: membership
     retention: 'with the trip (02 §6.3.5)'
     retention_job: none
-    on_account_deletion: 'kept with the trip (changed_by has no foreign key, 02 §6.3.5)'
+    on_account_deletion: 'kept with the trip, but when the driver is deleted the old and new notes become null and the old and new place name become one dash, always (B43, private.clear_member_free_text)'
     tag: Core
   - table: public.trip_changes
     column: shifted_stops
@@ -5634,7 +5799,7 @@ entries:
     tag: Core
   - table: public.reports
     column: reporter_id
-    purpose: 'the member who filed the report; never shown to the reported member (08 §13.2)'
+    purpose: "the member who filed the report, empty for the word filter's automatic report; never shown to the reported member (08 §13.2)"
     sensitivity: S
     source: system
     visible_to: [the reporter (status only), staff through audited RPCs (admin_get_report in B40)]
@@ -6376,6 +6541,380 @@ entries:
     retention_job: 'private.job_privacy_retention, its exports sub-step (02 §8 job_retention_exports; B43)'
     on_account_deletion: delete
     tag: Core
+  - table: public.fuel_prices
+    column: id
+    purpose: 'the fuel price row id'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: grade
+    purpose: 'the fuel the price is for: ron95, ron98 or diesel'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: price_lbp_per_20l
+    purpose: 'the official price in LBP per 20 L'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: price_lbp_per_l
+    purpose: 'the same price per litre, computed'
+    sensitivity: R
+    source: derived
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: effective_on
+    purpose: 'the Beirut date the price applies from'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: decision_no
+    purpose: 'the Ministry decision number, when the source gives it'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: source
+    purpose: 'where it was read: IPT, the Ministry, a news page or an admin'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: source_url
+    purpose: 'the page it was read from'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: raw_sha256
+    purpose: 'the hash of the page that was read'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: cross_checks
+    purpose: 'what other public sources gave for the same date'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: notes
+    purpose: 'the results of the soft checks'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: status
+    purpose: 'pending, approved, rejected or superseded'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: decided_by
+    purpose: 'the admin who decided or entered the price (accountability); null for the system or the seed'
+    sensitivity: P
+    source: admin
+    visible_to: [admins]
+    legal_basis: legal
+    retention: 'indefinite; set null when the account goes'
+    retention_job: svc.delete_account (deleting the profile sets it to null through the profiles foreign key)
+    on_account_deletion: set_null
+    tag: X3
+  - table: public.fuel_prices
+    column: decided_at
+    purpose: 'when it was decided'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: reason
+    purpose: 'why it was entered, approved or refused (accountability)'
+    sensitivity: R
+    source: admin
+    visible_to: [admins]
+    legal_basis: legal
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: fetched_at
+    purpose: 'when the page was read'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fuel_prices
+    column: created_at
+    purpose: 'when the row was written'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.3)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.electricity_prices
+    column: id
+    purpose: 'the electricity price row id'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.4)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.electricity_prices
+    column: tier
+    purpose: 'the tariff zone: below or above 700 m'
+    sensitivity: R
+    source: admin
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.4)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.electricity_prices
+    column: period_month
+    purpose: 'the month the tariff is for, as its first day'
+    sensitivity: R
+    source: admin
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.4)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.electricity_prices
+    column: price_lbp_per_kwh
+    purpose: 'the generator tariff in LBP per kWh'
+    sensitivity: R
+    source: admin
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.4)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.electricity_prices
+    column: source_url
+    purpose: 'the page the tariff was published on'
+    sensitivity: R
+    source: admin
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.4)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.electricity_prices
+    column: status
+    purpose: 'approved on entry, superseded by the next'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.4)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.electricity_prices
+    column: decided_by
+    purpose: 'the admin who decided or entered the price (accountability); null for the system or the seed'
+    sensitivity: P
+    source: admin
+    visible_to: [admins]
+    legal_basis: legal
+    retention: 'indefinite; set null when the account goes'
+    retention_job: svc.delete_account (deleting the profile sets it to null through the profiles foreign key)
+    on_account_deletion: set_null
+    tag: X3
+  - table: public.electricity_prices
+    column: reason
+    purpose: 'why it was entered, approved or refused (accountability)'
+    sensitivity: R
+    source: admin
+    visible_to: [admins]
+    legal_basis: legal
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.4)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.electricity_prices
+    column: created_at
+    purpose: 'when the row was written'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.4)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fx_rates
+    column: id
+    purpose: 'the exchange rate row id'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.5)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fx_rates
+    column: rate_lbp_per_usd
+    purpose: 'the official BDL rate in LBP per US$'
+    sensitivity: R
+    source: admin
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.5)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fx_rates
+    column: effective_on
+    purpose: 'the Beirut date the rate applies from'
+    sensitivity: R
+    source: admin
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.5)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fx_rates
+    column: source_url
+    purpose: 'the page the rate was published on'
+    sensitivity: R
+    source: admin
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.5)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fx_rates
+    column: status
+    purpose: 'pending, approved, rejected or superseded'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.5)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fx_rates
+    column: decided_by
+    purpose: 'the admin who decided or entered the price (accountability); null for the system or the seed'
+    sensitivity: P
+    source: admin
+    visible_to: [admins]
+    legal_basis: legal
+    retention: 'indefinite; set null when the account goes'
+    retention_job: svc.delete_account (deleting the profile sets it to null through the profiles foreign key)
+    on_account_deletion: set_null
+    tag: X3
+  - table: public.fx_rates
+    column: reason
+    purpose: 'why it was entered, approved or refused (accountability)'
+    sensitivity: R
+    source: admin
+    visible_to: [admins]
+    legal_basis: legal
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.5)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.fx_rates
+    column: created_at
+    purpose: 'when the row was written'
+    sensitivity: R
+    source: system
+    visible_to: [members (approved and superseded rows), admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings and receipts refer to it (02 §6.11.5)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
   - table: auth.audit_log_entries
     column: instance_id
     purpose: "the sign-in service's instance id, unused by us"

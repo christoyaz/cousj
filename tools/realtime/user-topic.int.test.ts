@@ -16,6 +16,7 @@ import {
   REALTIME_VSN,
   createClient,
   openLiveChannel,
+  sendMessage,
   subscribeConversation,
   subscribeLiveRestart,
   subscribeNotifications,
@@ -24,6 +25,7 @@ import {
   watchLiveCar,
   type RealtimeChannel,
 } from '@cousj/api-client';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { PERSONA_PASSWORD } from '../keycloak/realm.ts';
 import {
@@ -41,7 +43,6 @@ import {
 const API = process.env['SUPABASE_API_URL'] ?? 'http://127.0.0.1:54321';
 const AUTH = `${API}/auth/v1`;
 const REDIRECT = 'cousj-dev://auth/callback';
-const DB_CONTAINER = 'supabase_db_cousj';
 
 /** The local stack's publishable key, from the CLI (a local default, never printed). */
 function publishableKey(): string {
@@ -1070,6 +1071,67 @@ function storedOn(topic: string): number {
     }).trim(),
   );
 }
+
+describe('the word filter over PostgREST (B39; 08 §9.4)', () => {
+  it('a refused line answers invalid_input with HTTP 400, and its hit is committed', async () => {
+    const { conversationId, undo } = plantConversation(karimId, mayaId);
+    onTestFinished(undo);
+    const sql = (input: string): string =>
+      execFileSync('docker', [...PSQL, '-v', 'ON_ERROR_STOP=1'], {
+        input,
+        encoding: 'utf8',
+      }).trim();
+    const before = sql(
+      `select value from public.app_settings where key = 'moderation.denylist';\n`,
+    );
+    const hits = `from private.rate_limit_counters where action = 'filter_hit@60' and subject = '${mayaId}'`;
+    onTestFinished(() => {
+      sql(`update public.app_settings set value = '${before}' where key = 'moderation.denylist';
+        delete ${hits};\n`);
+    });
+    sql(`update public.app_settings set value = '["zzslur"]' where key = 'moderation.denylist';\n`);
+
+    const answer = await maya.rpc('send_message', {
+      p_conversation_id: conversationId,
+      p_body: 'a zzslur line',
+    });
+    expect(answer.status).toBe(400);
+    expect(answer.error).toMatchObject({ code: 'PT400', message: 'invalid_input' });
+    const typed = await sendMessage(
+      maya,
+      conversationId,
+      { body: 'a zzslur line' },
+      randomUUID(),
+      new AbortController().signal,
+    );
+    expect(typed).toMatchObject({ error: { code: 'invalid_input' } });
+
+    // PostgREST cannot write this function's answer as GeoJSON: it would fail after the call and roll the hit back.
+    const session = (await maya.auth.getSession()).data.session;
+    const geo = await Promise.all(
+      ['a zzslur line', 'an ordinary line'].map(async (body) => {
+        const response = await fetch(`${API}/rest/v1/rpc/send_message`, {
+          method: 'POST',
+          headers: {
+            apikey: KEY,
+            authorization: `Bearer ${session?.access_token ?? ''}`,
+            accept: 'application/geo+json',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ p_conversation_id: conversationId, p_body: body }),
+        });
+        return [response.status, await response.json()] as const;
+      }),
+    );
+    expect(geo[0]).toEqual(geo[1]);
+    expect(geo[0]?.[1]).toMatchObject({ message: 'invalid_input' });
+
+    expect(sql(`select coalesce(sum(hits), 0) ${hits};\n`)).toBe('2');
+    expect(
+      sql(`select count(*) from public.messages where conversation_id = '${conversationId}';\n`),
+    ).toBe('0');
+  });
+});
 
 describe('the live: topic, live (B38a part 2; 02 §7.2; 08 §6.8, L-3, PT-LIVE-01..03)', () => {
   it('the driver sends a position and the booked passenger receives it; the passenger sends nothing; nothing is stored', async () => {

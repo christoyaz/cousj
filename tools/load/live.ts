@@ -4,19 +4,22 @@
 // owner (the app's own start needs a started trip, a consent and a phone). `node tools/load/live.ts plant --tokens
 // <file> --out <file>` reads the members from the token file of tools/load/tokens.ts and writes the sessions' file
 // for the runner; `node tools/load/live.ts undo --live <file>` deletes what was planted and puts the flag back.
+// One plant at a time: undo each plant before the next (a second plant would save the flag the first turned on).
 // Local only: it speaks to the database container of the local stack and to nothing else. Fictitious members only.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { read } from '../checks/lib/repo.ts';
 import { assertOutsideRepository, writePrivate } from './paths.ts';
+import { personaNames } from './tokens.ts';
 
-export const LOCAL_CONTAINER = 'supabase_db_cousj';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_SESSIONS = 40;
 
 export function uuidOf(value: string): string {
-  if (!UUID.test(value)) throw new Error(`not a uuid: ${JSON.stringify(value.slice(0, 40))}`);
+  // The value is never echoed: it may be an e-mail or a piece of a token.
+  if (!UUID.test(value)) throw new Error('not a uuid');
   return value;
 }
 
@@ -153,7 +156,7 @@ export function psqlArgs(): string[] {
     'default',
     'exec',
     '-i',
-    LOCAL_CONTAINER,
+    DB_CONTAINER,
     'psql',
     '-U',
     'postgres',
@@ -165,10 +168,48 @@ export function psqlArgs(): string[] {
   ];
 }
 
+/** The one place a file's text is parsed: a failure says what failed, never a piece of the file (a token, an e-mail). */
+function parseJson(text: string, message: string): unknown {
+  let value: unknown;
+  let parsed = true;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    parsed = false;
+  }
+  if (!parsed) throw new Error(message);
+  return value;
+}
+
 /** A member's account id: the `sub` of the token (GoTrue's own, which can differ from the fixture's). */
 function subOf(token: string): string {
   const body = token.split('.')[1] ?? '';
-  return (JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as { sub: string }).sub;
+  const claims = parseJson(
+    Buffer.from(body, 'base64url').toString('utf8'),
+    'a token cannot be read',
+  ) as { sub: string };
+  return claims.sub;
+}
+
+/** The database call: no shell, all three pipes held, and a failure shows the exit status alone (never the server's words). */
+export function runPsql(script: string, run: typeof execFileSync = execFileSync): string {
+  let answer = '';
+  let status = 'unknown';
+  let failed = false;
+  try {
+    answer = run('docker', psqlArgs(), {
+      input: script,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      timeout: 120_000,
+    });
+  } catch (error) {
+    failed = true;
+    const code = (error as { status?: unknown }).status;
+    if (typeof code === 'number') status = String(code);
+  }
+  if (failed) throw new Error(`the database call failed (exit status ${status})`);
+  return answer.trim();
 }
 
 interface LiveFile {
@@ -185,19 +226,33 @@ export interface LiveDeps {
   exists: (path: string) => boolean;
   uuid: () => string;
   out: (text: string) => void;
+  /** The names of the fictitious demo members that may be planted (staff and refused personas are not among them). */
+  allowed: () => readonly string[];
 }
 
 export function plant(args: LiveArgs, deps: LiveDeps): void {
   assertLocalDocker(deps.env);
   const liveFile = assertOutsideRepository(args.live, 'the sessions file');
   assertFreshFile(liveFile, deps.exists);
-  const rows = JSON.parse(deps.readText(args.tokens)) as { user: string; token: string }[];
+  const tokensFile = assertOutsideRepository(args.tokens, 'the token file');
+  const rows = parseJson(deps.readText(tokensFile), 'the token file is not valid JSON') as {
+    user: string;
+    token: string;
+  }[];
   const demo = JSON.parse(deps.readText('supabase/seed/demo.json')) as { drivers: string[] };
   const members = rows.map((r) => ({
     user: r.user,
     id: subOf(r.token),
     driver: demo.drivers.includes(r.user),
   }));
+  const allowed = deps.allowed();
+  if (members.some((m) => !allowed.includes(m.user)))
+    throw new Error('a token file member is not a fictitious demo member');
+  if (
+    new Set(members.map((m) => m.user)).size !== members.length ||
+    new Set(members.map((m) => m.id)).size !== members.length
+  )
+    throw new Error('a member is in the token file twice');
   const sessions = allocate(members, args.sessions);
   // The old value is checked now: an undo that could not put it back would leave the rows behind.
   const flag = restoredFlag(
@@ -222,14 +277,19 @@ export function plant(args: LiveArgs, deps: LiveDeps): void {
   // The ids are written first: a session planted without its file could not be undone.
   deps.writePrivate(liveFile, JSON.stringify(file));
   deps.psql(`begin;\n${sql}commit;\n`);
+  // One plant at a time: a second plant saves the flag the first one turned on, and the undos would not restore it.
   deps.out(
-    `live: ${String(sessions.length)} fictitious live sessions planted on the local database\n`,
+    `live: ${String(sessions.length)} fictitious live sessions planted on the local database; undo them before the next plant\n`,
   );
 }
 
 export function undo(args: LiveArgs, deps: LiveDeps): void {
   assertLocalDocker(deps.env);
-  const file = JSON.parse(deps.readText(args.live)) as LiveFile;
+  const liveFile = assertOutsideRepository(args.live, 'the sessions file');
+  const file = parseJson(
+    deps.readText(liveFile),
+    'the sessions file is not valid JSON',
+  ) as LiveFile;
   const restore = restoredFlag(file.flag);
   deps.psql(
     `begin;\n${undoSql(file.sessions)}update public.app_settings set value = '${restore}'::jsonb where key = 'features.live_location';\ncommit;\n`,
@@ -239,21 +299,17 @@ export function undo(args: LiveArgs, deps: LiveDeps): void {
   );
 }
 
-function realDeps(): LiveDeps {
+export function realDeps(run: typeof execFileSync = execFileSync): LiveDeps {
   return {
     env: process.env,
-    psql: (script) =>
-      execFileSync('docker', psqlArgs(), {
-        input: script,
-        encoding: 'utf8',
-        timeout: 120_000,
-      }).trim(),
+    psql: (script) => runPsql(script, run),
     readText: (path) =>
       path === 'supabase/seed/demo.json' ? read(path) : readFileSync(path, 'utf8'),
     writePrivate,
     exists: existsSync,
     uuid: randomUUID,
     out: (text) => process.stdout.write(text),
+    allowed: () => personaNames(1000),
   };
 }
 

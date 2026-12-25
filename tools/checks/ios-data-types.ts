@@ -48,6 +48,7 @@ export const IOS_DATA_TYPES: Record<string, string[]> = {
     reliability_events: 'reason_text',
     disputes: 'reason_code note',
     reports: 'target_kind category note',
+    ratings: 'stars tags',
   }),
   // Faculty, home campus, the role badge, the declarations, consents, blocks and settings.
   OtherDataTypes: list({

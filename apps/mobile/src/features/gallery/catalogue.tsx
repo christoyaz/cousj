@@ -304,6 +304,12 @@ export const catalogue: Record<string, ComponentType> = {
       <ui.IconTile name="privacy" inRow />
     </Stack>
   ),
+  IconToggle: () => {
+    const { on, setOn } = useSample();
+    return (
+      <ui.IconToggle icon="rating.on" label={S.onMyWay} checked={on} onPress={() => setOn(!on)} />
+    );
+  },
   ListRow: () => (
     <Stack>
       <ui.ListRow
@@ -425,6 +431,17 @@ export const catalogue: Record<string, ComponentType> = {
     return <ui.SeatStepper label={S.seats} value={seats} onChange={setSeats} />;
   },
   SectionHeader: () => <ui.SectionHeader title={S.upcoming} />,
+  StarPicker: () => {
+    const { seats, setSeats } = useSample();
+    return (
+      <ui.StarPicker
+        label={S.stars}
+        value={seats}
+        onChange={setSeats}
+        starLabel={(n) => `${n} ${S.stars}`}
+      />
+    );
+  },
   Skeleton: () => (
     <Stack>
       <ui.Skeleton screen={S.trips} rows={2} />

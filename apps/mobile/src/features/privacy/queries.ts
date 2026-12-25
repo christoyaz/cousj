@@ -5,6 +5,7 @@
 // from a fresh signed link, once that link is on this build's own API origin, for the share sheet.
 import {
   getDataExport,
+  getDeletionBlockers,
   getPrivacySummary,
   listMyConsents,
   requestDataExport,
@@ -13,6 +14,7 @@ import {
   type Consent,
   type ConsentPurpose,
   type ConsentRecord,
+  type DeletionBlocker,
   type DataExportRead,
   type ExportFile,
   type PrivacySummary,
@@ -296,5 +298,57 @@ export function usePrivacySummary(): { query: PrivacySummaryQuery; reload: () =>
     setQuery({ status: 'loading' });
     setAttempt((count) => count + 1);
   }, []);
+  return { query, reload };
+}
+
+export type BlockersQuery =
+  | { status: 'loading' }
+  | { status: 'error'; error: ReadError }
+  | { status: 'ready'; blockers: DeletionBlocker[] };
+
+/**
+ * What still runs for the member (M61: a trip in progress, an open dispute), and a way to read it again. With
+ * `keepLast`, a list that was read stays on the screen while a later read is out or fails (05 §4.1 S-ERR).
+ */
+export function useDeletionBlockers(keepLast = false): {
+  query: BlockersQuery;
+  reload: () => void;
+} {
+  const [attempt, setAttempt] = useState(0);
+  const [query, setQuery] = useState<BlockersQuery>({ status: 'loading' });
+
+  useEffect(() => {
+    let live = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PRIVACY_TIMEOUT_MS);
+    getDeletionBlockers(getSupabase(), controller.signal)
+      .then((result) => {
+        if (!live) return;
+        setQuery((last) =>
+          result.error === null
+            ? { status: 'ready', blockers: result.data }
+            : keepLast && last.status === 'ready'
+              ? last
+              : { status: 'error', error: result.error },
+        );
+      })
+      .catch(() => {
+        if (live)
+          setQuery((last) =>
+            keepLast && last.status === 'ready' ? last : { status: 'error', error: UNKNOWN },
+          );
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [attempt, keepLast]);
+
+  const reload = useCallback(() => {
+    setQuery((last) => (keepLast && last.status === 'ready' ? last : { status: 'loading' }));
+    setAttempt((n) => n + 1);
+  }, [keepLast]);
   return { query, reload };
 }
