@@ -1299,6 +1299,7 @@ return private.idem_finish(v_uid, p_client_request_id,
 - **Validation:** the booking reached `completed`; `now ≤ completed_at + 7 days` (`too_late`); one rating per `(booking, rater)` (`duplicate_request`).
 - **Effects:** insert a hidden rating; if the counterpart already rated, reveal both and refresh both members' aggregates (`rating_avg` and `rating_count` over revealed ratings; the average shows from 3).
 - **Returns:** `{revealed: boolean, offer_report: p_stars <= 2}`. **Notifications:** `rating.revealed` (in-app) to both when revealed.
+*As built Thu 24 Dec 2026 (B75 part 1; decisions log):* the window is `completed_at + ratings.window`; across a block, either way, the ride answers `not_found` and is not listed; `rating.revealed` reaches the first rater (the second has the answer); with `features.ratings` off, `submit_rating` answers `invalid_input` (`not_available`) and `list_pending_ratings` is empty.
 
 ### 4.9 Safety and moderation (Core)
 
@@ -1426,7 +1427,7 @@ All schedules are **UTC** (pg_cron's default is GMT [V]); every job computes Bei
 | `renewal-funds` | `10-59/15 * * * *` | `private.job_retry_unfunded_renewals(now())` | BK-3 / BK-4 | X6 |
 | `push-receipts` | `11-59/15 * * * *` | pg_net → Edge Function `push-receipts` | Reads Expo receipts ≥ 15 min old; prunes dead tokens | P1 |
 | `materialise-series` | `5 * * * *` | `private.job_materialise_series(now())` | §3.2 (SE-3 resumes, SE-4 `ends_on` passed, TR-1, §3.6 renewals) | Core |
-| `ratings-close` | `20 * * * *` | `private.job_ratings_close(now())` | Closes 7-day windows; one-sided ratings stay hidden | X4 |
+| `ratings-prompt` | `3-59/5 * * * *` | `private.job_ratings_prompt(now())` | *(Replaces `ratings-close`, Thu 24 Dec 2026, B75 part 2; decisions log.)* Sends `rating.requested` once to each side of a completed seat from `ratings.prompt_after_arrival` until the window closes. Nothing needs closing: the window is read by `submit_rating` and a one-sided rating stays hidden | X4 |
 | `release-blocked-retry` | `35 * * * *` | `private.job_release_blocked_retry(now())` | WH-7 when the driver's limits allow it again | X6 |
 | `privacy-retention` | `15 0 * * *` (02:15 / 03:15 Beirut) | `private.job_privacy_retention(now())` | Purges: messages and conversations at trip + 30 days unless `legal_hold`; `arrival_events` and `live_sessions` at trip + 30 days unless a dispute or report holds them; passenger and driver pin coordinates (`trip_stops.point` for pickups, drop-offs and the driver's pin, `ride_requests` and `passenger_requests` pins) nulled at trip + 30 days (distances kept for Impact USJ); `route_quotes` older than 1 day; `idempotency_keys` older than 7 days; outbox rows `sent`/`dead`/`cancelled` older than 7 days; `notifications` older than 90 days; closed reports and `audit_log` older than 12 months (unless on hold); bookings and trips older than 12 months pseudonymised (research 05 §4.6). Money records are never purged | Core |
 | `export-sweep` | `20 * * * *` | `private.job_export_sweep(now())` | *(Added Tue 22 Dec 2026, B43 part 7.)* Wakes the Edge Function `export-sweep`, which removes the files of the `exports` bucket that belong to no ready export and are at least an hour old, so an export file is removed within about an hour after its 24 h (01 §11); the nightly job above only marks exports expired and deletes their rows. A wake that cannot be queued is an error in `job_runs` (`wake: not_configured`), and so is a file of the bucket over 26 h old that no ready export names (`files_overdue`) | Core |
@@ -1737,7 +1738,7 @@ pgTAP on the shared personas of 02 §12.1 (U-DRV Karim Haddad, U-ACC Maya Khoury
 | **X1** | `vehicle_id` in publish and edit; the car on the trip page (M26), the M36 peek, the person card (M35) and the share card, never on the TripCard or search results (amended Thu 8 Oct 2026, S0-58; was also on search results) | — |
 | **X2** | the traffic adapter in `trip-quote` (amended Thu 8 Oct 2026, S0-58: live sessions, the `geofence` source and the late-arrival marks moved to Core) | — |
 | **X3** | `private.seat_price` wired into request, accept, renewal and settlement; price edits; `fuel-price-fetch` | — |
-| **X4** | `submit_rating`, `ratings-close`, reliability counts on cards | — |
+| **X4** | `submit_rating`, `ratings-prompt`, reliability counts on cards | — |
 | **X5** | `get_trip_share_card` | — |
 | **X6** | §3.19, §4.11; `release-due`, `renewal-funds`, `topup-expiry`, `release-blocked-retry`, `wallet-invariants` (`wallet-reconcile` is go-live only, critic pass); the money columns of §3.5 | `wallet_journals`, `wallet_topups`, `wallet_provider_events` |
 | **X7** | instant booking (`request-ride`), saved-search alerts, group chat, per-type notification settings | — |

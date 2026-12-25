@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 96.
+Functions: 98.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -77,6 +77,7 @@ Functions: 96.
 | `list_my_series` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | an_ended_series_or_seat_or_a_seat_across_a_block: `left out` | — |
 | `list_my_trips` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | a_range_that_is_empty_reversed_or_over_31_days_or_a_role_outside_all_driving_riding: `invalid_input`; another_members_trip_or_booking: `left out`; a_booking_across_a_block: `left out`; a_departure_older_than_30_days: `left out`; a_cancellation_ahead_older_than_24_h: `left out`; a_seat_cancelled_by_a_block_or_another_members_sanction: `reason reads other` | — |
 | `list_notifications` | members | `42501`: anon, svc | `42501` | both_cursors: `invalid_input`; limit_outside_1_to_50: `invalid_input`; a_cursor_that_is_not_one_of_the_callers_rows: `not_found`; account_deleting: `account_inactive` | — |
+| `list_pending_ratings` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `list_places` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive`; null_unknown_or_closed_campus: `not_found` | — |
 | `list_ride_requests` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | a_box_outside_to_answer_sent_history: `invalid_input`; a_pending_request_past_its_expiry: `in no box`; history_older_than_7_x_24_h: `left out`; more_than_50_rows: `the 50 newest` | — |
 | `mark_absent` | none on the fixtures | `42501`: anon, svc; `too_early`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_client_event_id: `invalid_input`; not_confirmed: `invalid_state`; on_a_driver_no_show_booking: `outcome disputed`; after_the_passengers_own_on_board_tap: `outcome disputed`; replay_of_the_same_client_event_id: `ok` | — |
@@ -105,6 +106,7 @@ Functions: 96.
 | `start_trip` | none on the fixtures | `42501`: anon, svc; `too_early`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | before_departure_minus_boarding_lead: `too_early`; not_the_trips_driver: `not_found`; trip_not_scheduled_boarding_or_in_progress: `invalid_state`; no_live_seat: `invalid_state`; already_in_progress: `ok` | — |
 | `stop_live_session` | none on the fixtures | `42501`: anon, svc; `invalid_state`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | reason_other_than_last_dropoff: `invalid_input`; not_the_sessions_driver: `not_found`; a_live_seat_remains: `invalid_state`; already_ended: `ok` | — |
 | `submit_pickup_code` | none on the fixtures | `42501`: anon, svc; `invalid_state`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_client_event_id_or_a_code_not_four_digits: `invalid_input`; a_wrong_code: `ok`; five_wrong_codes_or_boarded_by_the_driver_without_code: `invalid_state`; before_pickup_minus_15_min: `too_early`; replay_of_the_same_client_event_id: `ok` | — |
+| `submit_rating` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | stars_outside_1_to_5_or_tags_outside_the_rated_roles_list: `invalid_input`; not_the_bookings_driver_or_passenger_or_a_block_between_them: `not_found`; booking_never_completed: `invalid_state`; past_completed_at_plus_ratings_window: `too_late`; a_second_rating_of_the_same_booking: `duplicate_request`; same_key_other_arguments: `idempotency_key_reused` | — |
 | `unblock_user` | members | `42501`: anon, svc | `not_found` | no_such_block: `{unblocked: true}`; a_null_target: `invalid_input` | — |
 | `unregister_push_token` | members | `42501`: anon, svc | `42501` | token_too_long_or_missing: `invalid_input` | — |
 | `update_my_preferences` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | locale_not_en_fr_or_ar: `invalid_input` | — |

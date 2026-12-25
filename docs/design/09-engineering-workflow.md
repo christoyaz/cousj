@@ -2272,7 +2272,7 @@ Every extra runs: design pass → build steps → mini-gate. Its `features.*` fl
 **B74 · X4 design pass** · Depends on B73 · Refs 05 M48, M49. Done when signed.
 
 **B75 · Ratings** · Depends on B74 · Refs 03 §3.14, §9 X4; 08 §13.5 · security-critical
-- **Contents:** `ratings`; `submit_rating`; `ratings-close`; stars and positive tags; the reveal when both have rated within 7 days; the average after 3; a private report offered at 1–2 stars.
+- **Contents:** `ratings`; `submit_rating`; `ratings-prompt`; stars and positive tags; the reveal when both have rated within 7 days; the average after 3; a private report offered at 1–2 stars.
 - **Done when:** RU-RATE and T-RATE-* pass; 03's T-VER-6 rating part passes (a 1-star rating leaves the Verified mark unchanged; pgTAP: `profiles.verified_at` as it was; index S0-38); `e4-01` passes.
 
 **B76 · Reliability counts on ride cards** · Depends on B75 · Refs 03 §3.13; 06 CON-X4
