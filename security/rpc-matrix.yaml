@@ -1852,6 +1852,27 @@ rpcs:
     rules:
       unknown_seat_or_not_its_passenger_or_driver_or_a_block_either_way: not_found
       an_ended_seat: ok # the first ending's answer, nothing written or sent again
+  list_my_series: # 05 M12: the weekly trips the caller drives and the weekly seats they hold
+    call: 'public.list_my_series()'
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: account_inactive
+    rules:
+      an_ended_series_or_seat_or_a_seat_across_a_block: left out
+  get_trip_series: # 05 M33 (read): the series' driver
+    call: "public.get_trip_series('a2900000-0000-4000-8000-000000000001')"
+    allow: [U-DRV]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: not_found
+    rules:
+      unknown_series_or_not_its_driver: not_found
   get_series_booking: # 05 M34 (read): the seat's passenger or its series' driver
     call: "public.get_series_booking('a3700000-0000-4000-8000-000000000001')"
     allow: [U-ACC, U-DRV]
@@ -2565,6 +2586,8 @@ private:
     - private.is_verified(uuid)
     # B29, DS-03: the weekdays of a trip's own active series, read by get_trip and search_trips only.
     - private.series_weekdays(uuid)
+    - private.series_brief(trip_series)
+    - private.series_rule(trip_series)
     # B28 part 1, 02 §9 (drafted by Claude from 02 §5.1's internal-helper family): the status trigger of trips
     # and trip_stops, which calls private.check_transition.
     - private.status_transition()
