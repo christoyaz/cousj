@@ -26,7 +26,7 @@ From the hand-over, STI decides the operating system, the network, the certifica
 - **What exists.** `bootstrap-host.sh` installs the package `unattended-upgrades`, and `host-audit.sh` fails if its service is not enabled (chapter 02). The script writes **no configuration** for it: what it updates, and whether it restarts the machine, is Ubuntu's default for the package (security updates of Ubuntu's own repositories, no automatic reboot). UNVERIFIED: the defaults were not read on a host of this project.
 - **What it does not do.** Docker Engine comes from Docker's own apt repository (chapter 02). Whether `unattended-upgrades` also updates it depends on its list of allowed origins, which the project does not set (UNVERIFIED); do not count on it. A kernel update takes effect only after a reboot, and nothing reboots the host.
 - **Monthly, by hand** (chapter 15): as the `admin` account, `sudo apt-get update`, then `apt list --upgradable` to see what is waiting, including Docker's packages; `sudo apt-get upgrade` for what you accept; `[ -f /var/run/reboot-required ]` to see whether a reboot is wanted.
-- **A planned reboot** is a maintenance window (rule 3): run `backup.sh`, reboot, then check that the stack came back (`docker compose ps` from the current release folder), `sudo infra/scripts/host-audit.sh` and `smoke.sh`. Whether every container restarts by itself after a reboot is UNVERIFIED (the compose files set `restart: unless-stopped` on some services; nobody has rebooted a project host to see all of them return).
+- **A planned reboot** is a maintenance window (rule 3): run `backup.sh`, reboot, then check that the stack came back (`docker compose ps` from the current release folder), `sudo /opt/cousj/current/infra/scripts/host-audit.sh` and `smoke.sh`. Whether every container restarts by itself after a reboot is UNVERIFIED (the compose files set `restart: unless-stopped` on some services; nobody has rebooted a project host to see all of them return).
 - **Docker Engine upgrades** restart the daemon, and with it every container: treat one as a reboot.
 
 ### The container images
@@ -148,7 +148,7 @@ Chapter 13 names the order. In short: treat the value as public, rotate **everyt
 ## Verification
 
 - After each change, `smoke.sh` ends with `smoke: OK` and `ops-health` is green (chapter 10).
-- `sudo infra/scripts/host-audit.sh` still passes after an operating-system change.
+- `sudo /opt/cousj/current/infra/scripts/host-audit.sh` still passes after an operating-system change.
 - Every image of `docker-compose.cousj.yml` appears in `images.lock` with the same digest (`pnpm compose-guard` from a checkout).
 - The calendar of chapter 15 has the date of the change, and the dates of the next expiries (the identity provider's client secret, the backup credential, STI's certificates).
 

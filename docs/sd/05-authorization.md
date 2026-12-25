@@ -76,7 +76,7 @@ A searching member sees the driver's route and the departure point before accept
 - stops shown as approximate areas with no names until acceptance (the setting can be changed by an admin);
 - blocked, suspended and banned members excluded.
 
-Not built: the daily search-volume flag for moderators, and coarsening exact coordinates 30 days after a trip. The departure pin is shown exactly.
+Not built: the daily search-volume flag for moderators. Exact points of a past trip are deleted 30 days after it ends (`83-retention-trip-data`). The departure pin is shown exactly.
 
 ## Blocks
 
