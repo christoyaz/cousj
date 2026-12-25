@@ -106,3 +106,42 @@ describe('a trip from the campus: the passengers board at the campus', () => {
     expect(screen.getByRole('button', { name: 'Absent' })).toBeOnTheScreen();
   });
 });
+
+// After the last passenger leaves a trip from the campus, the server opens no new session (03 §3.16), so the screen
+// must not invite a tap that can only fail. To the campus, sharing goes on to the campus (08 L-5).
+describe('sharing again with no live seat', () => {
+  const STRIP = "You're not sharing your position";
+  const running = (direction: DriverTrip['direction'], seats: DriverTrip['seats']) =>
+    renderWithI18n(
+      <TripDayScreen
+        trip={{
+          ...fromCampus,
+          direction,
+          status: 'in_progress',
+          startedAt: T('17:30'),
+          driverStartedAt: T('17:30'),
+          seats,
+        }}
+        now={at('17:36')}
+        actions={{ ...actions, canResume: true }}
+        onBack={() => undefined}
+        onNavigate={() => undefined}
+      />,
+    );
+
+  it('from the campus with a live seat, offers it', async () => {
+    await running('from_campus', fromCampus.seats);
+    expect(screen.getByText(STRIP)).toBeOnTheScreen();
+  });
+
+  it('from the campus with no live seat, does not offer it', async () => {
+    await running('from_campus', []);
+    expect(screen.queryByText(STRIP)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Navigate' })).toBeOnTheScreen();
+  });
+
+  it('to the campus with no live seat, still offers it', async () => {
+    await running('to_campus', []);
+    expect(screen.getByText(STRIP)).toBeOnTheScreen();
+  });
+});

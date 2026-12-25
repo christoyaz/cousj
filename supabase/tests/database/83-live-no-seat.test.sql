@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(18);
+select plan(19);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -87,6 +87,24 @@ create function pg_temp.start() returns text
 language sql as $$
   select pg_temp.run_as('U-DRV', $q$ select public.start_live_session('a2800000-0000-4000-8000-000000000001') $q$) $$;
 
+-- The rule in a refused start's detail; null when the start is not refused.
+create function pg_temp.rule() returns text
+language plpgsql as $$
+declare
+  v_detail text;
+begin
+  begin
+    perform tests.authenticate_as('U-DRV');
+    perform public.start_live_session('a2800000-0000-4000-8000-000000000001');
+    raise exception 'not refused';
+  exception when others then
+    get stacked diagnostics v_detail = pg_exception_detail;
+  end;
+  perform pg_catalog.set_config('role', 'postgres', true);
+  return case when v_detail like '{%' then v_detail::json ->> 'rule' end;
+end;
+$$;
+
 select pg_temp.running('to_campus');
 select is(pg_temp.run_as('U-ACC', $$ select public.cancel_booking('a3300000-0000-4000-8000-000000000001', 'occurrence', true) $$), 'ok',
   'to a campus: the only seat leaves the running trip');
@@ -103,6 +121,8 @@ select is(pg_temp.ls1(), 'roster_changed', 'the session ends');
 select is(pg_temp.restarts(), 0, 'no live.restart: nobody is left to share with');
 select is(pg_temp.start(), 'PT409:invalid_state', 'and no new session opens');
 select is(pg_temp.live_count(), 0, 'so nothing is shared for the rest of the drive');
+-- The rule does not say why nobody is left: a driver reading the API must not learn that a passenger blocked them.
+select is(pg_temp.rule(), 'nothing_to_share', 'the refusal names a neutral rule');
 
 -- A block on a running trip keeps the seat (DL-9 cancels only trips not yet departed), but the passenger cannot watch.
 select pg_temp.running('from_campus');
