@@ -42,7 +42,7 @@ STI should plan for these; the list is not complete. The current state is in [DG
 - A first run of the runbooks for key rotation, incidents, patching, upgrades and most other routine tasks: they are written, and most have never been run (B100; [runbook index](../runbooks/README.md)).
 - The `release.yml` workflow and release runbook ([DG 06b](../dg/06b-routine-release.md)).
 - The container image scan, and a tool to restore the pre-deploy database dump ([DG 11](../dg/11-upgrades-patching-rotation.md), [06c](../dg/06c-rollback.md)).
-- Account deletion: the server side is built; the app and web pages, the staff runbook and the replay after a restore are not (B43).
+- Account deletion: the server side is built; the app and web pages, the staff tool and the replay after a restore are not (B43); what staff do meanwhile is in the [runbook](../runbooks/deletion-requests.md).
 - No production host exists, and sign-in against USJ's real directory has never been tried (DG 12).
 
 ## Questions for STI and USJ legal
