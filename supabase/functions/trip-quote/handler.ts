@@ -1,7 +1,8 @@
 // trip-quote's HTTP shell (B15 parts 3d and 5b, pin mode, B32 part 4; 03 §4.3): POST with the member's token. Modes
 // `publish`, `insert`, `invite` (invite.ts: a pin's quote, narrowed), `edit` (edit.ts: a trip's new departure) and
 // `pin` (the pin picker's check, pin.ts: svc.pin_context, nothing stored) and `refine` (refine.ts: the search's
-// refined detour, svc.refine_context and one OSRM matrix, nothing stored); `recompute` comes with its step. Order:
+// refined detour, svc.refine_context and one OSRM matrix, nothing stored); the recompute sweep runs on the signed
+// internal wake alone (x-internal-auth, no member token; recompute.ts). Order:
 // the body's shape; the member's own call with the member's token, public.begin_trip_quote,
 // public.begin_insert_quote, public.begin_invite_quote or public.begin_edit_quote (PostgREST checks the token; the
 // caller, the campus, the request, the pin or the trip, the pin's area and the limit are checked in SQL);
@@ -10,7 +11,8 @@
 // is 03 §1.3's body {code, message, details, hint}, so the app reads it as an RPC's. The one log line holds the
 // outcome only, never a coordinate, a token or a body (04 §3.1 PV-2, CLAUDE.md).
 import { projectFetch } from '../_shared/project-fetch.ts';
-import { osrmClient, type Osrm, type OsrmMatrix } from '../_shared/osrm.ts';
+import { verifyInternal } from '../_shared/internal-auth.ts';
+import { OsrmError, osrmClient, type Osrm, type OsrmMatrix } from '../_shared/osrm.ts';
 import { round5 } from '../_shared/geo.ts';
 import { publishQuote, QuoteError, type Direction, type QuoteContext } from './quote.ts';
 import { insertQuote, readInsertContext } from './insert.ts';
@@ -31,6 +33,7 @@ import {
   type ParsedRefine,
   type ParsedRefinePins,
 } from './refine-parse.ts';
+import { readRecomputeContext, recomputeQuote } from './recompute.ts';
 import { parsePin, pinCheck, type ParsedPin, type PinContext, type PinRouter } from './pin.ts';
 
 /** 04 §2.3: the refine mode's OSRM budget; past it the search keeps its own estimates. */
@@ -42,6 +45,8 @@ export interface TripQuoteConfig {
   publicKey: string | undefined;
   serverKey: string | undefined;
   osrmUrl: string | undefined;
+  /** INTERNAL_FUNCTIONS_SECRET (01 §6): checks the signed wake that runs the recompute sweep. */
+  internalSecret?: string | undefined;
 }
 
 export interface TripQuoteOptions {
@@ -83,6 +88,9 @@ const INVITE_KEYS = new Set(['mode', 'trip_id', 'passenger_request_id']);
 const INVITE_REQUEST_KEYS = new Set(['mode', 'request_id']);
 const EDIT_KEYS = new Set(['mode', 'trip_id', 'departure_at']);
 const DAY_MS = 86_400_000;
+/** The sweep's candidates per wake (svc.recompute_candidates caps them too) and its time budget (the rest wait). */
+const SWEEP_LIMIT = 20;
+const SWEEP_BUDGET_MS = 40_000;
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -270,7 +278,7 @@ export function tripQuoteHandler(
   const fetcher = projectFetch(options.config.supabaseUrl, options.fetch);
   const now = options.now ?? Date.now;
   const log = options.log ?? ((line: string) => console.log(line));
-  const { supabaseUrl, publicKey, serverKey, osrmUrl } = options.config;
+  const { supabaseUrl, publicKey, serverKey, osrmUrl, internalSecret } = options.config;
   const client = osrmClient({ url: osrmUrl, ...(options.fetch ? { fetch: options.fetch } : {}) });
   const osrm = options.osrm ?? client;
   const pinRouter = options.pinRouter ?? client;
@@ -648,12 +656,105 @@ export function tripQuoteHandler(
     );
   }
 
+  /**
+   * The recompute sweep (B36 part 5b; 03 §3.7, 04 §3.3.4), run by the signed internal wake and by nothing else: the
+   * trips svc.recompute_candidates names, soonest first, each one's context, the quote (every pickup kept at its
+   * promise, DL-2) and, when the route is not an estimate that is already stored, the store and the apply. One
+   * trip's failure never stops the others, and the wake carries no data. Only counts are answered and logged.
+   */
+  async function sweep(): Promise<Response> {
+    const started = now();
+    const listed = await svc<unknown>('recompute_candidates', { p_limit: SWEEP_LIMIT });
+    if (!Array.isArray(listed) || !listed.every((id) => typeof id === 'string' && UUID.test(id)))
+      throw new Fault('candidates');
+    const ids = (listed as string[]).slice(0, SWEEP_LIMIT).map((id) => id.toLowerCase());
+    const counts = { candidates: ids.length, applied: 0, dropped: 0, skipped: 0, failed: 0 };
+    let osrmDown = false;
+    for (const tripId of ids) {
+      if (now() - started >= SWEEP_BUDGET_MS) break;
+      try {
+        const ctx = readRecomputeContext(
+          await svc<unknown>('recompute_context', { p_trip_id: tripId }),
+        );
+        if (ctx.trip_id.toLowerCase() !== tripId) throw new Fault('context');
+        // OSRM was found down in this wake: only a stale route can use an estimate, so the others do not ask again.
+        if (osrmDown && ctx.route_status !== 'stale') {
+          counts.skipped += 1;
+          continue;
+        }
+        // Only an OSRM that did not answer usefully (`unavailable`) means it is down: `no_route` is an answer about
+        // this trip's stops, and the other trips still ask.
+        let unavailable = false;
+        const quote = await recomputeQuote(ctx, {
+          nearest: (point) => osrm.nearest(point),
+          route: async (points) => {
+            try {
+              return await osrm.route(points);
+            } catch (error) {
+              if (error instanceof OsrmError && error.kind === 'unavailable') unavailable = true;
+              throw error;
+            }
+          },
+        });
+        // An estimate only replaces a stale route (which has no better one): over an estimated route it changes
+        // nothing but the version, and over a ready one (a dataset refresh) it would be a downgrade. Wait for OSRM.
+        if (quote.view.estimated && ctx.route_status !== 'stale') {
+          counts.skipped += 1;
+          if (unavailable) osrmDown = true;
+          continue;
+        }
+        if (unavailable) osrmDown = true;
+        const stored = await svc<{ quote_id?: unknown }>('store_recompute_quote', {
+          p_quote: quote.stored,
+        });
+        if (typeof stored.quote_id !== 'string' || !UUID.test(stored.quote_id))
+          throw new Fault('store');
+        const applied = await svc<{ applied?: unknown }>('apply_route_recompute', {
+          p_trip_id: tripId,
+          p_quote_id: stored.quote_id,
+        });
+        if (applied.applied === true) counts.applied += 1;
+        else counts.dropped += 1;
+      } catch (error) {
+        // The trip moved on in between (the function's own PT404 or PT409): nothing to do, not a fault.
+        const moved = error instanceof SvcRefusal && error.rule();
+        const gone =
+          error instanceof SvcRefusal &&
+          (((error.status === 404 || error.status === 409) &&
+            error.body.code === `PT${String(error.status)}`) ||
+            // Another wake took the trip first: its route version moved under this quote (T-ST-6).
+            (moved && moved.field === 'route_version' && moved.rule === 'stale'));
+        if (gone) counts.skipped += 1;
+        else counts.failed += 1;
+      }
+    }
+    log(
+      `trip-quote: recompute 200 candidates=${String(counts.candidates)} applied=${String(counts.applied)} dropped=${String(counts.dropped)} skipped=${String(counts.skipped)} failed=${String(counts.failed)}`,
+    );
+    return json(200, counts);
+  }
+
   return async (request) => {
     if (request.method !== 'POST') {
       return done(
         json(405, new QuoteError(405, 'invalid_input', { field: 'method', rule: 'post' }).body()),
         'method',
       );
+    }
+    // The internal wake (private.call_function) carries no member token: a request with the header is the wake or
+    // nothing, and a header that does not verify never falls through to the member modes.
+    const wakeHeader = request.headers.get('x-internal-auth');
+    if (wakeHeader !== null) {
+      await request.body?.cancel();
+      const verdict = await verifyInternal(wakeHeader, 'trip-quote', internalSecret, now());
+      if (verdict === 'no_secret' || !present(supabaseUrl) || !present(serverKey))
+        return done(json(500, { message: 'not_configured' }), 'not_configured');
+      if (verdict !== 'ok') return done(json(403, { code: 'forbidden' }), `wake_${verdict}`);
+      try {
+        return await sweep();
+      } catch {
+        return done(json(500, { message: 'internal' }), 'internal');
+      }
     }
     if (!present(supabaseUrl) || !present(publicKey) || !present(serverKey)) {
       return done(json(500, { message: 'not_configured' }), 'not_configured');

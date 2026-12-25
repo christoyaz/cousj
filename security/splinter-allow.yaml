@@ -323,6 +323,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_admin_publish_legal_document_p_kind text, p_version text, p_title text, p_body_md text, p_reason text
     reason: publishes one new version of a legal text (06 §10); takes a reason of 10 to 500 characters and writes one legal_document.publish audit row; it begins with private.require_staff('admin') (a live admin, good standing, aal2 MFA), so any other caller gets forbidden or mfa_required, proved by supabase/tests/database/80-admin-reference-data.test.sql (B45)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_list_search_flags_p_day date
+    reason: the console's search flag list (08 V-10); it begins with private.require_staff('moderator') (a live staff role, good standing, aal2 MFA), so any other caller gets forbidden or mfa_required, and it returns member ids, names and a daily search count only, read from the rate-limit counters (no search text, place or coordinate), proved by supabase/tests/database/83-search-flags.test.sql (B50)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_upsert_campus_p_campus jsonb, p_expected_updated_at timestamp with time zone, p_reason text
     reason: creates or saves a campus (06 §9.7, §10); it begins with private.require_staff('admin') (a live admin, good standing, aal2 MFA, recent SSO) and takes a reason of 10 to 500 characters, so any other caller gets forbidden, mfa_required or reason_required; it validates the code, text, point and outline, refuses a stale updated_at, closing the last open campus and closing one that still has trips, series or pins, and writes one campus.create or campus.update audit row without a coordinate, proved by supabase/tests/database/78-admin-upsert-campus.test.sql (C07, B44)
   - name: authenticated_security_definer_function_executable
@@ -386,6 +389,12 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_get_deletion_blockers_
     reason: by design (03 §4.10), the member reads what stands in the way of their own deletion; it reads only auth.uid()'s trips, seats and disputes, returns ids and an action word (no name, no text) and refuses an account being deleted, proved by supabase/tests/database/80-account-deletion-request.test.sql (B43)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_submit_rating_p_booking_id uuid, p_stars smallint, p_tags text[], p_client_request_id uuid
+    reason: by design (03 §1.1, §4.8; 02 DM-1), a booking's driver or passenger rates the other side through this SECURITY DEFINER RPC since ratings has no client write; the caller is an active auth.uid() and a party to the booking, else not_found, once, inside the window, behind features.ratings, proved by 84-ratings and the generated matrix (B75)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_list_pending_ratings_
+    reason: by design (03 §1.1; 05 M48), a member lists their own completed seats still to rate through this SECURITY DEFINER RPC since the other member's name and the trip are not theirs to read directly; only the caller's own seats, never across a block, proved by 84-ratings and the generated matrix (B75)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_pause_trip_series_p_series_id uuid, p_until date, p_cancel_materialised boolean, p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_client_request_id uuid
     reason: by design (03 §1.1, §4.2), the driver pauses their own weekly series since it has no client write; the caller is auth.uid() and another member's series is not_found, proved by supabase/tests/database/80-series-manage.test.sql (B29)
   - name: authenticated_security_definer_function_executable
@@ -394,6 +403,9 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_end_trip_series_p_series_id uuid, p_cancel_materialised boolean, p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_client_request_id uuid
     reason: by design (03 §1.1, §4.2), the driver ends their own weekly series; the caller is auth.uid() and another member's series is not_found, proved by the same pgTAP file (B29)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_trip_share_card_p_trip_id uuid
+    reason: by design (03 §4.7, §9 X5), a participant of a live trip reads the facts it shares; the caller is auth.uid(), driver or confirmed or boarded rider, anyone else and a blocked rider get not_found, the feature flag is off by default, proved by supabase/tests/database/87-urgence.test.sql (B79)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_skip_series_date_p_series_id uuid, p_local_date date, p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_client_request_id uuid
     reason: by design (03 §1.1, §4.2), the driver skips one date of their own weekly series; the caller is auth.uid() and another member's series is not_found, proved by supabase/tests/database/82-series-skip.test.sql (B29)
@@ -415,3 +427,6 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_series_booking_p_series_booking_id uuid
     reason: by design (03 §1.1, §3.6), a party of a standing weekly seat reads it with the dates still ahead; the caller is auth.uid() and must be the passenger or the series' driver, any other member gets not_found, proved by supabase/tests/rpc/get_series_booking.test.sql, supabase/tests/database/89-seat-ending.test.sql and PT-BOPLA-03 (B37)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_my_rating_summary_
+    reason: by design (03 §1.1; 05 M49), a member reads their own rating average, tag counts and reliability counts through this SECURITY DEFINER RPC since other members' ratings and marks are not theirs to read directly; no argument, only the caller's own, behind features.ratings, proved by 87-rating-summary and the generated matrix (B76)

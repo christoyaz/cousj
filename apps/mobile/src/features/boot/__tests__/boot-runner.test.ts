@@ -192,6 +192,31 @@ describe('runBoot (05 §6.1)', () => {
     expect(map.has('account_state_cache')).toBe(false);
   });
 
+  it('keeps no date of a scheduled deletion from a read that was still out when the session ended', async () => {
+    const { map, store } = memoryStore();
+    let answer: (value: Answer) => void = () => undefined;
+    const slow = fakeClient({
+      get_public_config: () => Promise.resolve(ok(config)),
+      get_my_account_state: () =>
+        new Promise<Answer>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    const older = runBoot({
+      client: slow.client,
+      session: 'present',
+      online: true,
+      build,
+      cache: store,
+      now,
+    });
+    const { client } = fakeClient({ get_public_config: () => Promise.resolve(ok(config)) });
+    await runBoot({ client, session: 'none', online: true, build, cache: store, now });
+    answer(ok(accountRow({ deletion_due_at: '2027-01-03T09:00:00+00:00' })));
+    await older;
+    expect(map.size).toBe(0);
+  });
+
   it('enters the app offline from the cache when the read finds no network', async () => {
     const { client } = fakeClient({
       get_public_config: () => Promise.resolve(noNetwork),
@@ -406,5 +431,47 @@ describe('runBoot (05 §6.1)', () => {
     expect(
       await runBoot({ client, session: 'present', online: true, build, cache: broken, now }),
     ).toEqual({ kind: 'active', offline: false });
+  });
+
+  it("routes a scheduled deletion to its page with the server's date, online and then offline from the cache (B43)", async () => {
+    const due = '2027-01-03T09:00:00+00:00';
+    const online = fakeClient({
+      get_public_config: () => Promise.resolve(ok(config)),
+      get_my_account_state: () =>
+        Promise.resolve(
+          ok(
+            accountRow({
+              deletion_requested_at: '2026-12-24T09:00:00+00:00',
+              deletion_due_at: due,
+            }),
+          ),
+        ),
+    });
+    const { map, store } = memoryStore();
+    expect(
+      await runBoot({
+        client: online.client,
+        session: 'present',
+        online: true,
+        build,
+        cache: store,
+        now,
+      }),
+    ).toEqual({ kind: 'deletionScheduled', dueAt: due, offline: false });
+    expect(map.get('account_deletion_due')).toBe(due);
+    const offline = fakeClient({
+      get_public_config: () => Promise.resolve(noNetwork),
+      get_my_account_state: () => Promise.resolve(noNetwork),
+    });
+    expect(
+      await runBoot({
+        client: offline.client,
+        session: 'present',
+        online: true,
+        build,
+        cache: store,
+        now,
+      }),
+    ).toEqual({ kind: 'deletionScheduled', dueAt: due, offline: true });
   });
 });

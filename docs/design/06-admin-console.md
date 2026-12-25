@@ -340,7 +340,7 @@ grant execute on function public.admin_dismiss_report(uuid, text) to authenticat
 
 ### 5.6 Audit contract
 - Every write RPC calls `private.audit(actor, action, entity, entity_id, diff, reason)` (03 §1.7) in its own transaction. `diff` holds `{field: [before, after]}` for changed fields only, with **no message bodies, e-mails, free-text report details or coordinates** (campus and place coordinates are allowed; they are public places).
-- Sensitive reads are audited too: `report.view`, `report.conversation_view`, `dispute.view`, `user.search`, `user.view`, `ledger.view`, `audit.view`.
+- Sensitive reads are audited too: `report.view`, `report.conversation_view`, `dispute.view`, `user.search`, `user.view`, `search_flag.view`, `ledger.view`, `audit.view`.
 - `user.search` stores `{mode, query_length, result_ids}`, never the query text.
 - Action codes used by the console are listed in §17. `audit_log` is append-only (no `update`/`delete` grant, a trigger that raises).
 
@@ -664,7 +664,7 @@ Late cancellations are not contestable (APP-CONCEPT §2 gives a contest only for
 | Reliability | late cancellations, no-shows, late arrivals (12-month window, 03 `reliability.window`) | Core (counts recorded) / X4 (shown on ride cards) |
 | Blocks | count of system cancellations caused by this member's blocks (03 DL-9); never who was blocked | Core |
 | Vehicle | model, colour, plate, review status | X1 |
-| Ratings | average (after 3), count, tag counts | X4 |
+| Ratings | average (after 3), count, tag counts *(as built Thu 24 Dec 2026, B76: `admin_get_user`'s `ratings` key, null while `features.ratings` is off; tags from revealed ratings only)* | X4 |
 | Wallet | "Open in ledger explorer" button: navigates to `/wallet/ledger` with the user id in router state, never in the query string | X6, admin |
 | Roles | current staff roles | Core |
 
@@ -936,6 +936,7 @@ All in `public`, POST only, `security definer`, `set search_path = ''`, `revoke 
 | `admin_session_start` | moderator | — | `{ started_at }` | `console.session_start` | P1 |
 | `admin_overview` | moderator | `p_campus_id uuid null` (null = every campus) | tile counts (role-filtered) | — | Core |
 | `admin_list_reports` | moderator | `p_filter jsonb`, `p_cursor text`, `p_limit int` | rows + `next_cursor` | — | Core |
+| `admin_list_search_flags` | moderator | `p_day date null` (null = today in Beirut; at most 2 days back) | `{day, threshold, total, rows[{user_id, display_name, searches}]}`, at most 50 rows | `search_flag.view` | Core |
 | `admin_get_report` | moderator | `p_report_id` | report DTO | `report.view` | Core |
 | `admin_assign_report` | moderator | `p_report_id`, `p_assignee uuid null` | DTO | `report.assign` | Core |
 | `admin_get_report_conversation` | moderator | `p_report_id`, `p_reason` | messages | `report.conversation_view` | Core |
@@ -1171,7 +1172,7 @@ Each step starts only when its dependency (another section's step) has merged.
 ---
 
 ## 17. Audit action codes emitted by the console
-`console.access_denied`, `console.session_start`, `audit.view`, `report.view`, `report.assign`, `report.conversation_view`, `report.dismiss`, `report.escalate`, `report.reopen`, `moderation.warn`, `moderation.suspend`, `moderation.ban`, `moderation.lift`, `moderation.remove_message`, `trip.security_cancel`, `content.remove`, `dispute.view`, `dispute.resolve`, `user.search`, `user.view`, `role.grant`, `role.revoke`, `role.bootstrap`, `mfa.reset` (runbook), `campus.create`, `campus.update`, `place.create`, `place.update`, `place.activate`, `place.deactivate`, `calendar.create`, `calendar.update`, `calendar.delete`, `calendar.cancel_day`, `settings.update`, `faculty.upsert`, `legal_document.publish`, `fuel_price.approve`, `fuel_price.reject`, `fuel_price.enter`, `electricity_price.enter`, `fx_rate.enter`, `fx_rate.approve`, `fx_rate.reject`, `pricing.update`, `vehicle_review.approve`, `vehicle_review.downgrade`, `vehicle_review.reject`, `wallet.kill_switch_on`, `wallet.kill_switch_off`, `wallet.withdrawals_pause`, `wallet.withdrawals_resume`, `wallet.invariants_run`, `wallet.release_retry`, `wallet.blocked_refund`, `wallet.adjust`, `wallet.adjust_approve`, `ledger.view`.
+`console.access_denied`, `console.session_start`, `audit.view`, `report.view`, `report.assign`, `report.conversation_view`, `report.dismiss`, `report.escalate`, `report.reopen`, `moderation.warn`, `moderation.suspend`, `moderation.ban`, `moderation.lift`, `moderation.remove_message`, `trip.security_cancel`, `content.remove`, `dispute.view`, `dispute.resolve`, `user.search`, `user.view`, `search_flag.view`, `role.grant`, `role.revoke`, `role.bootstrap`, `mfa.reset` (runbook), `campus.create`, `campus.update`, `place.create`, `place.update`, `place.activate`, `place.deactivate`, `calendar.create`, `calendar.update`, `calendar.delete`, `calendar.cancel_day`, `settings.update`, `faculty.upsert`, `legal_document.publish`, `fuel_price.approve`, `fuel_price.reject`, `fuel_price.enter`, `electricity_price.enter`, `fx_rate.enter`, `fx_rate.approve`, `fx_rate.reject`, `pricing.update`, `vehicle_review.approve`, `vehicle_review.downgrade`, `vehicle_review.reject`, `wallet.kill_switch_on`, `wallet.kill_switch_off`, `wallet.withdrawals_pause`, `wallet.withdrawals_resume`, `wallet.invariants_run`, `wallet.release_retry`, `wallet.blocked_refund`, `wallet.adjust`, `wallet.adjust_approve`, `ledger.view`.
 
 ---
 

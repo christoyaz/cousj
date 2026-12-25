@@ -156,3 +156,43 @@ describe('the pattern inside the k6 script', () => {
     }
   });
 });
+
+describe('the signed-in k6 script', () => {
+  const script = (): string => readFileSync(`${repoRoot}load/k6/signed-in.js`, 'utf8');
+
+  it('refuses every target but the local stack, and knows no staging host at all in this part', () => {
+    expect(script()).toContain('^http:\\/\\/(?:127\\.0\\.0\\.1|localhost|\\[::1\\]):\\d{1,5}$');
+    expect(script()).not.toMatch(/duckdns/);
+    expect(script()).toMatch(/if \(!ALLOWED_TARGET\.test\(BASE_URL\)\) \{\s*throw new Error\(/);
+  });
+
+  it('follows no redirect, counts a rate-limited answer apart and fails the run on any other answer', () => {
+    expect(script()).toMatch(/redirects:\s*0/);
+    expect(script()).toMatch(/checks: \['rate>0\.995'\]/);
+    expect(script()).toMatch(/rate_limited/);
+  });
+
+  it('reads the signed-in members from the token file the runner mounts, and from nowhere else', () => {
+    expect(script()).toContain('/tokens/tokens.json');
+    expect(script()).not.toMatch(/console\./);
+  });
+});
+
+describe('the Realtime k6 script', () => {
+  const script = (): string => readFileSync(`${repoRoot}load/k6/realtime.js`, 'utf8');
+
+  it('refuses every target but the local stack by itself: no staging host in its pattern', () => {
+    expect(script()).toContain('^http:\\/\\/(?:127\\.0\\.0\\.1|localhost|\\[::1\\]):\\d{1,5}$');
+    expect(script()).not.toContain('duckdns');
+  });
+
+  it('reads the members from the mounted token file and joins private topics only', () => {
+    expect(script()).toContain('/tokens/tokens.json');
+    expect(script()).toMatch(/private:\s*true/);
+  });
+
+  it('fails the run when a join is refused or too slow (design 01 §15.2: join under 1 s)', () => {
+    expect(script()).toMatch(/join_ms:\s*\['p\(95\)<1000'\]/);
+    expect(script()).toMatch(/join_failed:\s*\['count==0'\]/);
+  });
+});

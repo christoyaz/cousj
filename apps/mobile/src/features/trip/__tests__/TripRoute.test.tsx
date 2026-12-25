@@ -101,6 +101,11 @@ jest.mock('../useLivePickupAt', () => ({
     return page === null ? undefined : mockLiveAt;
   },
 }));
+// features.urgence (B79) is useEmergency's (its own test): here the test sets it.
+let mockUrgence: 'on' | 'off' = 'off';
+jest.mock('../../emergency/useEmergency', () => ({
+  useEmergency: () => ({ status: mockUrgence, numbers: [] }),
+}));
 jest.mock('../screens/PassengerTrip', () => ({
   PassengerTrip: (props: Record<string, unknown>) => mockPassenger(props),
 }));
@@ -215,11 +220,43 @@ beforeEach(() => {
   mockFocus = undefined;
   mockKeys = 0;
   mockLiveAt = undefined;
+  mockUrgence = 'off';
   mockSubscribe.mockReset();
   mockSubscribe.mockReturnValue({ unsubscribe: jest.fn() });
 });
 
 describe('TripRoute (M26 wired)', () => {
+  const emergency = () => screen.queryByRole('button', { name: 'Emergency' });
+  const openWith = { pathname: '/emergency', params: { tripId: TRIP } };
+
+  it('offers Emergency to the driver and the booked passenger of a running trip, while X5 is on', async () => {
+    mockUrgence = 'on';
+    mockRespond = () => Promise.resolve(ok({ ...driverPage, status: 'boarding' }));
+    const driver = await renderWithI18n(<TripRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Emergency' }));
+    expect(mockPush).toHaveBeenLastCalledWith(openWith);
+    await driver.unmount();
+    mockPush.mockClear();
+    mockRespond = () => Promise.resolve(ok({ ...passengerPage, status: 'boarding' }));
+    await renderWithI18n(<TripRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Emergency' }));
+    expect(mockPush).toHaveBeenLastCalledWith(openWith);
+  });
+
+  it('offers no Emergency to a requester, or while X5 is off', async () => {
+    mockUrgence = 'on';
+    mockRespond = () => Promise.resolve(ok({ ...requesterPage, status: 'boarding' }));
+    const requester = await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(lastPassenger()?.['page']).toBeTruthy());
+    expect(emergency()).not.toBeOnTheScreen();
+    await requester.unmount();
+    mockUrgence = 'off';
+    mockRespond = () => Promise.resolve(ok({ ...driverPage, status: 'boarding' }));
+    await renderWithI18n(<TripRoute />);
+    await screen.findByRole('button', { name: /1 request waiting/ });
+    expect(emergency()).not.toBeOnTheScreen();
+  });
+
   it("reads get_trip and shows the driver's sheet", async () => {
     await renderWithI18n(<TripRoute />);
     expect(await screen.findByText(/^Leaves \d\d:\d\d · at CST by \d\d:\d\d$/)).toBeOnTheScreen();
