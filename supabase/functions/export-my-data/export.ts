@@ -9,6 +9,7 @@
 // anything is built, stored or signed: POST by public.request_data_export, GET by public.get_data_export (another
 // member's export is not_found there). The log line holds no id, token, link or name, and no answer holds a token or
 // a name; anything unexpected is a 502 with no text.
+import { projectFetch } from '../_shared/project-fetch.ts';
 import { gone } from '../_shared/storage-gone.ts';
 import { SvcError, svcRpc } from '../_shared/svc.ts';
 import { summaryHtml } from './summary.ts';
@@ -97,7 +98,7 @@ async function refusal(response: Response): Promise<{ status: number; body: unkn
 }
 
 export function exportHandler(options: ExportOptions): (request: Request) => Promise<Response> {
-  const doFetch = options.fetch ?? fetch;
+  const doFetch = projectFetch(options.config.supabaseUrl, options.fetch);
   const now = options.now ?? (() => new Date());
   const log = options.log ?? ((line: string) => console.log(line));
   const maxBytes = options.maxBytes ?? MAX_BYTES;

@@ -436,6 +436,14 @@ export function parseTripSeries(answer: unknown): { series: TripSeries | null } 
   };
 }
 
+const seriesUpdated = z.object({ series_id: z.uuid(), edit_seq: z.number().int().positive() });
+
+/** update_trip_series' answer; the dates already made (made_trip_ids) are not read here. */
+export function parseSeriesUpdated(answer: unknown): { seriesId: string; editSeq: number } | null {
+  const parsed = seriesUpdated.safeParse(answer);
+  return parsed.success ? { seriesId: parsed.data.series_id, editSeq: parsed.data.edit_seq } : null;
+}
+
 const seriesEnded = z.object({
   series_id: z.uuid(),
   status: z.literal('ended'),

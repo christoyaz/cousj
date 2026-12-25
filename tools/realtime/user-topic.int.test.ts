@@ -24,6 +24,7 @@ import {
   watchLiveCar,
   type RealtimeChannel,
 } from '@cousj/api-client';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { PERSONA_PASSWORD } from '../keycloak/realm.ts';
 import {
@@ -41,7 +42,6 @@ import {
 const API = process.env['SUPABASE_API_URL'] ?? 'http://127.0.0.1:54321';
 const AUTH = `${API}/auth/v1`;
 const REDIRECT = 'cousj-dev://auth/callback';
-const DB_CONTAINER = 'supabase_db_cousj';
 
 /** The local stack's publishable key, from the CLI (a local default, never printed). */
 function publishableKey(): string {
