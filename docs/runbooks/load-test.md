@@ -16,8 +16,7 @@ The runner refuses any target but the local stack and our staging host, before D
 ## Staging
 
 Never without Christo knowing of the run first; the one small run he allowed (23 Dec 2026) is the `staging` profile: **20
-virtual users for 5 minutes, one request a second each, the public config call only** (the signed-in scenarios are
-local-only). k6 ends it by itself when more than 1 % of the requests (or of the checks) fail, counted over the run so far and not before its first 10 s, and a request that gets no answer fails after 5 s; a hung host can still take about 20 s to trip it, so the person watching also stops it. The runner accepts no other profile on staging. Before it starts:
+virtual users for 5 minutes, one request a second each**, either the public config call or, with the token file of fictitious members (`tools/load/tokens.ts`, at most 20, never a staff persona), the signed-in reads (search, My trips, trip detail); the Realtime and live scenarios are local-only. Christo watched the signed-in read runs of 24 Dec 2026 on the host; a stepped search run (5, 10, then 20 members) is his to confirm before it starts. k6 ends the run by itself when more than 1 % of the requests (or of the checks) fail, counted over the run so far and not before its first 10 s, and a request that gets no answer fails after 5 s; a hung host can still take about 20 s to trip it, so the person watching also stops it. The runner accepts no other profile on staging. Before it starts:
 
 1. Read the deploy workflow in **all five** states a run can wait in, not only the running one (a `pending` run was missed once):
    `for s in in_progress queued pending waiting requested; do gh api "repos/christoyaz/cousj/actions/workflows/deploy-staging.yml/runs?status=$s&per_page=5" --jq '.total_count'; done`
