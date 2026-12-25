@@ -173,6 +173,8 @@ describe('fetchPinned, an outage of the host (queue runs, 24 Dec 2026)', () => {
   };
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it('tries again after a 503 or a lost connection, waiting longer each time', async () => {
@@ -183,9 +185,10 @@ describe('fetchPinned, an outage of the host (queue runs, 24 Dec 2026)', () => {
     expect(waits).toEqual([5_000, 15_000]);
   });
 
-  it('tries again with no setting of the caller, as db:advisors runs it', async () => {
+  it('keeps the limits with no setting of the caller, as db:advisors runs it', async () => {
     vi.useFakeTimers();
     const lines = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
     const seen = answers(503, text);
     const got = fetchPinned(url, sha, fresh());
     await vi.advanceTimersByTimeAsync(4_999);
@@ -194,8 +197,16 @@ describe('fetchPinned, an outage of the host (queue runs, 24 Dec 2026)', () => {
     expect(await got).toBe(text);
     expect(seen.calls).toBe(2);
     expect(lines).toHaveBeenCalledTimes(1);
-    lines.mockRestore();
-    vi.useRealTimers();
+
+    const lasting = answers(500);
+    const failed = expect(fetchPinned(url, sha, fresh())).rejects.toThrow('HTTP 500 (3 tries)');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await failed;
+    expect(lasting.calls).toBe(3);
+
+    const busy = answers(429, text);
+    await expect(fetchPinned(url, sha, fresh())).rejects.toThrow('HTTP 429');
+    expect(busy.calls).toBe(1);
   });
 
   it('fails when the outage lasts, and writes no cache', async () => {
