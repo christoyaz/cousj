@@ -413,6 +413,24 @@ describe('signIn: the five hops of the app’s own sign-in, with a stubbed netwo
     await expect(token).rejects.toThrow(/maya\.k: no login form/);
   });
 
+  it('stops at once when the login is not accepted, and tells the student rather than trying another password', async () => {
+    // Keycloak answers a refused password with the login form again (200), not with a redirect.
+    const { token, seen } = run([
+      redirect('http://127.0.0.1:8080/realms/usj-dev/auth'),
+      loginPage(),
+      loginPage(),
+    ]);
+    await expect(token).rejects.toThrow(/maya\.k: the login was not accepted/);
+    await expect(token).rejects.toThrow(/stop and tell the student/);
+    await expect(token).rejects.toThrow(/the public demo password of the repository/);
+    expect(seen).toHaveLength(3);
+    expect(
+      seen.filter(
+        (hop) => hop.init.body instanceof URLSearchParams && hop.init.body.has('password'),
+      ),
+    ).toHaveLength(1);
+  });
+
   it('stops when the redirect after the login carries no code', async () => {
     const { token } = run([
       redirect('http://127.0.0.1:8080/realms/usj-dev/auth'),

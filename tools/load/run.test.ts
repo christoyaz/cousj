@@ -478,6 +478,8 @@ describe('execute: the order of the Docker calls, their limits and the stop', ()
       root: '/repo',
       user: null,
       isFile: () => true,
+      remove: () => undefined,
+      warn: () => undefined,
       now: () => clocks[Math.min(tick++, clocks.length - 1)] as Date,
       exec: (_file: string, args: string[], options: { timeout?: number; killSignal?: string }) => {
         const verb = args[2] as string;
@@ -591,6 +593,8 @@ describe('review of the signed-in options: files, characters, wiring', () => {
       root: '/repo',
       user: '1000:1000',
       isFile: () => false,
+      remove: () => undefined,
+      warn: () => undefined,
       now: () => at,
       exec: (_file: string, args: string[]) => {
         calls.push(args.join(' '));
@@ -608,6 +612,8 @@ describe('review of the signed-in options: files, characters, wiring', () => {
       root: '/repo',
       user: '1000:1000',
       isFile: (path: string) => path === '/tmp/cousj-tokens.json' || path === '/etc/ca/proxy.pem',
+      remove: () => undefined,
+      warn: () => undefined,
       now: () => at,
       exec: (_file: string, args: string[]) => {
         calls.push(args);
@@ -653,31 +659,47 @@ describe('the signed-in scenario stays on the local stack in this part', () => {
   const at = new Date('2026-12-25T12:00:00Z');
   const env = { COUSJ_LOAD_APIKEY: 'k' };
 
-  it('refuses it on staging, with the staging profile or without (the staging reads come with their evidence)', () => {
+  it('refuses the Realtime and live scenarios on staging, with the staging profile or without', () => {
     for (const extra of [['--profile', 'staging'], []]) {
-      expect(() =>
-        plan(
-          parseArgs([
-            '--target',
-            'https://api.cousj-staging.duckdns.org',
-            '--staging',
-            ...extra,
-            '--scenario',
-            'signed-in',
-            '--tokens',
-            '/tmp/t.json',
-          ]),
-          env,
-          at,
-        ),
-      ).toThrow(/local stack|staging profile/);
+      for (const scenario of [
+        ['--scenario', 'realtime'],
+        ['--scenario', 'live', '--live', '/tmp/l.json'],
+      ]) {
+        expect(() =>
+          plan(
+            parseArgs([
+              '--target',
+              'https://api.cousj-staging.duckdns.org',
+              '--staging',
+              ...extra,
+              ...scenario,
+              '--tokens',
+              '/tmp/t.json',
+            ]),
+            env,
+            at,
+          ),
+        ).toThrow(/local stack|staging profile/);
+      }
     }
   });
 
-  it('has no --minutes yet: it is an unknown argument', () => {
-    expect(() => parseArgs(['--target', 'http://127.0.0.1:54321', '--minutes', '2'])).toThrow(
-      /unknown argument --minutes/,
-    );
+  it('refuses the signed-in reads on staging without the staging profile', () => {
+    expect(() =>
+      plan(
+        parseArgs([
+          '--target',
+          'https://api.cousj-staging.duckdns.org',
+          '--staging',
+          '--scenario',
+          'signed-in',
+          '--tokens',
+          '/tmp/t.json',
+        ]),
+        env,
+        at,
+      ),
+    ).toThrow(/staging profile/);
   });
 
   it('refuses a relative path that resolves to a colon (a working directory named `w:rw`)', () => {
@@ -715,6 +737,8 @@ describe('the CA file is checked like the token file, before Docker starts', () 
     root: '/repo',
     user: null,
     isFile,
+    remove: () => undefined,
+    warn: () => undefined,
     now: () => at,
     exec: (_file: string, args: string[]) => {
       calls.push(args.join(' '));
@@ -900,6 +924,8 @@ describe('the live-location scenario (B101 part 2)', () => {
       root: '/repo',
       user: '1:1',
       isFile: (path: string) => path !== '/tmp/l.json',
+      remove: () => undefined,
+      warn: () => undefined,
       now: () => new Date('2026-12-25T12:00:00Z'),
       exec: (_file: string, args: string[]) => {
         calls.push(args);
@@ -977,5 +1003,194 @@ describe('numbers are read as typed, not as converted (review L7)', () => {
         env,
       ),
     ).toThrow(/rate/);
+  });
+});
+
+describe('the signed-in reads on staging (Christo, 23 Dec 2026 and 25 Dec 2026)', () => {
+  const env = { COUSJ_LOAD_APIKEY: 'k' };
+  const noon = new Date('2026-12-25T12:00:00Z');
+  const staging = [
+    '--target',
+    'https://api.cousj-staging.duckdns.org',
+    '--staging',
+    '--profile',
+    'staging',
+    '--scenario',
+    'signed-in',
+  ];
+
+  it('plans them for the staging profile only, with a token file outside the repository', () => {
+    expect(() => plan(parseArgs(staging), env, noon)).toThrow(/--tokens/);
+    expect(() => plan(parseArgs([...staging, '--tokens', `${repoRoot}t.json`]), env, noon)).toThrow(
+      /outside the repository/,
+    );
+    const planned = plan(parseArgs([...staging, '--tokens', '/tmp/t.json']), env, noon);
+    expect(planned).toMatchObject({
+      scenario: 'signed-in',
+      profile: 'staging',
+      tokens: '/tmp/t.json',
+      searchDate: '2026-12-26',
+    });
+    const args = dockerArgs(planned, '/repo', '1000:1000');
+    expect(args).toContain('PROFILE=staging');
+    expect(args).toContain('BASE_URL=https://api.cousj-staging.duckdns.org');
+    expect(args.at(-1)).toBe('/scripts/signed-in.js');
+  });
+
+  it('is refused in the backup window and near the nightly, like every staging run', () => {
+    expect(() =>
+      plan(
+        parseArgs([...staging, '--tokens', '/tmp/t.json']),
+        env,
+        new Date('2026-12-25T00:30:00Z'),
+      ),
+    ).toThrow(/no run against staging now/);
+  });
+
+  it('takes only the api. origin of our staging host, not the bare host or the identity provider', () => {
+    for (const origin of [
+      'https://cousj-staging.duckdns.org',
+      'https://idp.cousj-staging.duckdns.org',
+      'https://api.cousj-staging.duckdns.org.evil.test',
+    ]) {
+      expect(() =>
+        plan(
+          parseArgs([
+            '--target',
+            origin,
+            '--staging',
+            '--profile',
+            'staging',
+            '--scenario',
+            'signed-in',
+            '--tokens',
+            '/tmp/t.json',
+          ]),
+          env,
+          noon,
+        ),
+      ).toThrow(/not allowed|its address/);
+    }
+  });
+
+  describe('--minutes (the staging profile with the signed-in scenario, 1 to 5)', () => {
+    it('shortens the run and reaches the script as STAGING_MINUTES, and is absent otherwise', () => {
+      const planned = plan(
+        parseArgs([...staging, '--tokens', '/tmp/t.json', '--minutes', '2']),
+        env,
+        noon,
+      );
+      expect(planned.minutes).toBe(2);
+      expect(dockerArgs(planned, '/repo', '1:1')).toContain('STAGING_MINUTES=2');
+      const plain = plan(parseArgs([...staging, '--tokens', '/tmp/t.json']), env, noon);
+      expect(dockerArgs(plain, '/repo', '1:1').join(' ')).not.toContain('STAGING_MINUTES');
+    });
+
+    it.each(['0', '6', '2.5', 'abc', '05', ' 2'])('refuses a length of %j', (bad) => {
+      expect(() =>
+        plan(parseArgs([...staging, '--tokens', '/tmp/t.json', '--minutes', bad]), env, noon),
+      ).toThrow(/1 to 5/);
+    });
+
+    it('takes 1 and 5, and is refused with any other profile or scenario, or with no value', () => {
+      for (const ok of ['1', '5']) {
+        expect(
+          plan(parseArgs([...staging, '--tokens', '/tmp/t.json', '--minutes', ok]), env, noon)
+            .minutes,
+        ).toBe(Number(ok));
+      }
+      expect(() =>
+        plan(parseArgs(['--target', 'http://127.0.0.1:54321', '--minutes', '2']), env, noon),
+      ).toThrow(/staging profile/);
+      expect(() =>
+        plan(
+          parseArgs([
+            '--target',
+            'https://api.cousj-staging.duckdns.org',
+            '--staging',
+            '--profile',
+            'staging',
+            '--minutes',
+            '2',
+          ]),
+          env,
+          noon,
+        ),
+      ).toThrow(/signed-in scenario/);
+      expect(() => parseArgs([...staging, '--minutes'])).toThrow(/needs a value/);
+    });
+  });
+
+  describe('the token file is deleted when the run is over', () => {
+    const harness = (failOn?: string, removeFails = false) => {
+      const events: string[] = [];
+      const warnings: string[] = [];
+      const deps = {
+        root: '/repo',
+        user: null,
+        isFile: () => true,
+        now: () => noon,
+        exec: (_file: string, args: string[]) => {
+          events.push(args[2] as string);
+          if (args[2] === failOn) throw new Error(`${failOn} failed`);
+        },
+        remove: (path: string) => {
+          events.push(`remove ${path}`);
+          if (removeFails) throw new Error('busy');
+        },
+        warn: (text: string) => warnings.push(text),
+      };
+      return { deps, events, warnings };
+    };
+    const argv = [...staging, '--tokens', '/tmp/t.json'];
+
+    it('removes it after a good run of the staging profile', () => {
+      const { deps, events } = harness();
+      execute(argv, env, deps);
+      expect(events).toEqual(['pull', 'run', 'remove /tmp/t.json']);
+    });
+
+    it('removes it after a failed run and after a failed pull, and the failure still shows', () => {
+      for (const failOn of ['run', 'pull']) {
+        const { deps, events } = harness(failOn);
+        expect(() => {
+          execute(argv, env, deps);
+        }).toThrow(/failed/);
+        expect(events.at(-1)).toBe('remove /tmp/t.json');
+      }
+    });
+
+    it('says so when it cannot delete the file, and the run result is not hidden', () => {
+      const { deps, warnings } = harness(undefined, true);
+      execute(argv, env, deps);
+      expect(warnings.join('')).toMatch(/delete the token file by hand/);
+      const failing = harness('run', true);
+      expect(() => {
+        execute(argv, env, failing.deps);
+      }).toThrow(/run failed/);
+      expect(failing.warnings.join('')).toMatch(/delete the token file by hand/);
+    });
+
+    it('leaves the file when the run is refused before it begins, and never touches it on the local stack', () => {
+      const early = harness();
+      expect(() => {
+        execute(argv, env, { ...early.deps, now: () => new Date('2026-12-25T00:30:00Z') });
+      }).toThrow(/no run against staging now/);
+      expect(early.events).toEqual([]);
+      const local = harness();
+      execute(
+        [
+          '--target',
+          'http://127.0.0.1:54321',
+          '--scenario',
+          'signed-in',
+          '--tokens',
+          '/tmp/t.json',
+        ],
+        env,
+        local.deps,
+      );
+      expect(local.events).toEqual(['pull', 'run']);
+    });
   });
 });
