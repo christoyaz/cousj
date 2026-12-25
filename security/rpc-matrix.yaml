@@ -2860,6 +2860,9 @@ private:
     # B38 part 1e, 02 §7.2, 05 §8 (drafted by Claude from 02 §5.1's internal-helper family): the statement trigger that
     # sends roster.changed {trip_id} on trip:<id> when a seat enters or leaves the live set.
     - private.broadcast_roster_changed()
+    # B69 part 1, 02 §6.11.3, §9 (drafted by Claude from 02 §5.1's internal-helper family): the price tables' trigger,
+    # a decision's columns only, along pending to approved or rejected and approved to superseded.
+    - private.price_status_only()
     # B35 part 2b, 03 §4.8, 05 M14, M42 (drafted by Claude from 02 §5.1's internal-helper family): who may read chat
     # (active or suspended), and one thread as its member sees it.
     - private.assert_chat_reader(uuid)

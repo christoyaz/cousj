@@ -1571,6 +1571,7 @@ create policy fuel_prices_select on public.fuel_prices for select to authenticat
   status in ('approved','superseded'));
 ```
 - **Grants:** `select` on every column except `decided_by` and `reason`. **Retention:** indefinite (bookings and receipts reference it). **Inventory:** reference · **R**.
+- *As built Thu 24 Dec 2026 (B69 part 1; decisions log), for this table and the two below:* one trigger, `private.price_status_only()`, holds the mutation guard and the three edges of §9 (not `private.check_transition`); `source_url` must be https; a rejected or manual fuel row needs its `reason`, and a decided one its `decided_at`. The electricity tariff and the exchange rate of section 04 §7.7 are seeded; the fuel table of 25 Sep 2026 is not yet, since no copy of the page exists to hash for `raw_sha256`.
 
 #### 6.11.4 `electricity_prices` (public, X3, status-only updates)
 **Purpose:** the admin-set electricity price for EVs; default the monthly official private-generator tariff (APP-CONCEPT §2; section 04 §7.7.3).

@@ -523,6 +523,52 @@ tables:
       any_row: 'true'
     select:
       any_row: []
+  # B69 part 1 (02 §6.11.3 to §6.11.5, §6.14, §12.2 row "pending fuel_prices"): drafted by Claude from those rows.
+  public.fuel_prices: # B69 part 1, 02 §6.11.3: the approved and superseded rows, every member; a pending or rejected row through admin_list_* only (02 §12.2)
+    rls: required
+    rows:
+      in_force: "status = 'approved'"
+      replaced: "status = 'superseded'"
+      waiting: "status = 'pending'"
+      refused: "status = 'rejected'"
+    select:
+      in_force: [members]
+      replaced: [members]
+      waiting: []
+      refused: []
+    columns: # 02 §6.11.3 Grants: every column except who decided and why
+      decided_by: { select: [] }
+      reason: { select: [] }
+  public.electricity_prices: # B69 part 1, 02 §6.11.4: the approved and superseded rows, every member; a pending or rejected row through admin_list_* only (02 §12.2)
+    rls: required
+    rows:
+      in_force: "status = 'approved'"
+      replaced: "status = 'superseded'"
+      waiting: "status = 'pending'"
+      refused: "status = 'rejected'"
+    select:
+      in_force: [members]
+      replaced: [members]
+      waiting: []
+      refused: []
+    columns: # 02 §6.11.3 Grants: every column except who decided and why
+      decided_by: { select: [] }
+      reason: { select: [] }
+  public.fx_rates: # B69 part 1, 02 §6.11.5: the approved and superseded rows, every member; a pending or rejected row through admin_list_* only (02 §12.2)
+    rls: required
+    rows:
+      in_force: "status = 'approved'"
+      replaced: "status = 'superseded'"
+      waiting: "status = 'pending'"
+      refused: "status = 'rejected'"
+    select:
+      in_force: [members]
+      replaced: [members]
+      waiting: []
+      refused: []
+    columns: # 02 §6.11.3 Grants: every column except who decided and why
+      decided_by: { select: [] }
+      reason: { select: [] }
 # Realtime topics (B12; 02 §7.2, 08 §6.8): one SELECT branch per prefix in the policy realtime_select on
 # realtime.messages, and the INSERT branches of realtime_insert (live: only, B38a part 2). `select` names who receives
 # and `insert` who may send from a client; security/matrix-coverage.ts fails when a prefix of the policies is
