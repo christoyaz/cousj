@@ -2902,6 +2902,7 @@ private:
     - private.legal_publish_diff(public.legal_documents)
     - private.publish_demo_legal_texts()
     - private.publish_demo_privacy_v2()
+    - private.publish_demo_privacy_v3()
     - private.publish_legal_document(uuid, text, text, text, text, text) # B45: the publish, also for a migration
   # RLS helpers: authenticated, with no viewer parameter.
   authenticated:

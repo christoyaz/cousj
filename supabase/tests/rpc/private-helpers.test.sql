@@ -803,6 +803,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.publish_demo_privacy_v2()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.publish_demo_privacy_v2()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.publish_demo_privacy_v2()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.publish_demo_privacy_v3()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.publish_demo_privacy_v3()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.publish_demo_privacy_v3()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.publish_legal_document(uuid, text, text, text, text, text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.publish_legal_document(uuid, text, text, text, text, text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.publish_legal_document(uuid, text, text, text, text, text)', false);
