@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(35);
+select plan(38);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -144,6 +144,11 @@ select is(pg_temp.cand($$update public.trips set route_status = 'ready', osrm_da
   'one on the current dataset is not');
 select is(pg_temp.cand($$update public.trips set route_status = 'ready', osrm_dataset_version = 'ds-1' where id = 'a2800000-0000-4000-8000-000000000001'$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), false,
   'and with no dataset set (unset) the dataset is no reason');
+-- A trip with no dataset on record (NULL, as a route made while the setting was unset is stored) is built on another
+-- dataset than a set one: `is distinct from` and not `<>`, which would never name it.
+select is(pg_temp.cand($$update public.trips set route_status = 'ready', osrm_dataset_version = null where id = 'a2800000-0000-4000-8000-000000000001';
+  update public.app_settings set value = '"ds-2"'::jsonb where key = 'route.osrm_dataset_version'$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), true,
+  'a route with no dataset on record is on another dataset than a set one');
 -- Soonest first, and the limit.
 select is(pg_temp.cand($$update public.trips set route_status = 'stale', departure_at = departure_at + interval '10 days', latest_arrival_at = latest_arrival_at + interval '10 days', planned_arrival_at = planned_arrival_at + interval '10 days', window_end_at = window_end_at + interval '10 days' where id = 'a2800000-0000-4000-8000-000000000001';
   update public.trips set route_status = 'stale' where id = 'a2800000-0000-4000-8000-000000000002'$$)::jsonb ->> 0,
@@ -160,6 +165,12 @@ select is(pg_temp.cand($$select svc.store_recompute_quote(pg_temp.base())$$)::js
 select is(pg_temp.cand($$select svc.store_recompute_quote(pg_temp.base());
   update public.trips set route_version = route_version + 1 where id = 'a2800000-0000-4000-8000-000000000001'$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), true,
   'a quote of an older route version does not hold it back');
+-- The back-off is per trip: T1's quote holds T1 back and no other trip (T2 is given the same route version).
+select is(pg_temp.cand($$select svc.store_recompute_quote(pg_temp.base());
+  update public.trips set route_status = 'stale',
+    route_version = (select x.route_version from public.trips as x where x.id = 'a2800000-0000-4000-8000-000000000001')
+  where id = 'a2800000-0000-4000-8000-000000000002'$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000002'::text]), true,
+  'one trip''s recompute quote does not hold another trip back');
 select is(pg_temp.cand($$select svc.store_edit_quote(pg_temp.base() || '{"mode": "edit"}'::jsonb)$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), true,
   'nor does an edit quote');
 
@@ -174,6 +185,24 @@ select is(pg_temp.cand($$update public.trips set route_status = 'estimated' wher
 
 select is(pg_temp.cand($$update public.trips set route_status = 'stale' where id in ('a2800000-0000-4000-8000-000000000001', 'a2800000-0000-4000-8000-000000000002')$$, 1)::jsonb ->> 0,
   'a2800000-0000-4000-8000-000000000001', 'with a limit of one the soonest trip is the one that comes back');
+-- The cap of 20 holds whatever the limit asked: 24 more stale trips on later days, the limit 1000 still gives 20.
+select is(jsonb_array_length(pg_temp.cand($$do $d$
+  declare
+    v_cols text;
+  begin
+    -- every column but the generated ones (is_full)
+    select string_agg(quote_ident(c.column_name), ', ' order by c.ordinal_position) into v_cols
+    from information_schema.columns as c
+    where c.table_schema = 'public' and c.table_name = 'trips' and c.is_generated = 'NEVER';
+    execute 'insert into public.trips (' || v_cols || ') select ' || v_cols || ' from (select (jsonb_populate_record(null::public.trips,
+      to_jsonb(t) || jsonb_build_object(''id'', gen_random_uuid(), ''route_status'', ''stale'',
+      ''departure_at'', t.departure_at + (i + 20) * interval ''1 day'', ''window_end_at'', t.window_end_at + (i + 20) * interval ''1 day'',
+      ''latest_arrival_at'', t.latest_arrival_at + (i + 20) * interval ''1 day'',
+      ''planned_arrival_at'', t.planned_arrival_at + (i + 20) * interval ''1 day''))).*
+      from public.trips as t, generate_series(1, 24) as i where t.id = ''a2800000-0000-4000-8000-000000000001'') as x';
+  end $d$
+$$, 1000)::jsonb), 20,
+  'at most 20 come back whatever the limit (24 stale trips, limit 1000)');
 -- The job's read takes the clock (jobs take p_now): the same list at now(), none for a clock after the trips left, and
 -- a stale trip is only a candidate before it leaves; the quote's age is measured from the clock too.
 select is(private.recompute_candidates(now(), 20), svc.recompute_candidates(20),
