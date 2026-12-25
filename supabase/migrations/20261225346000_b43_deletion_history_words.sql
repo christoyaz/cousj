@@ -29,11 +29,13 @@ begin
       then exists (select 1 from public.bookings as c where c.id = s.booking_id and c.status = 'completed')
       else exists (select 1 from public.bookings as c where c.trip_id = s.trip_id and c.status = 'completed') end);
   -- The trip-change history (trip_changes.fields, one row per edit with the old and new value) keeps the notes and the place name of
-  -- every edit the member made to a trip they drove: the notes become [null, null], the place name ["—", "—"] unless somebody rode the
-  -- trip (the trip's own place name stays then, as above). The table is append-only: a row is deleted and put back, in one pass, with
-  -- the retention job's own exception to the guard (private.forbid_update_delete), set for this loop only and put back as it was after
-  -- it. The row keeps its id, trip, edit_seq, editor, actor, shifted stops, time and every other field. Nothing is added: the table has
-  -- no insert trigger and no notification hangs on it. Only the deleted driver's trips are reached, and only from this trigger.
+  -- every edit the member made to a trip they drove: the notes become [null, null] and the place name ["—", "—"], whether or not
+  -- somebody rode the trip (the trip's own place name stays on a ridden trip, as above, but nobody needs the old and new names of an
+  -- edit: no reader of the history shows them once the driver is gone). The table is append-only: a row is deleted and put back, in one
+  -- pass, with the retention job's own exception to the guard (private.forbid_update_delete), set for this loop only and put back as
+  -- it was after it. The row keeps its id, trip, edit_seq, editor, actor, shifted stops, time and every other field. Nothing is added:
+  -- the table has no insert trigger and no notification hangs on it. Only the deleted driver's trips are reached, and only from this
+  -- trigger.
   v_prev := coalesce(current_setting('cousj.retention_job', true), '');
   perform pg_catalog.set_config('cousj.retention_job', 'on', true);
   for v_row in
@@ -45,8 +47,7 @@ begin
     if v_fields ? 'notes' then
       v_fields := pg_catalog.jsonb_set(v_fields, '{notes}', '[null, null]'::jsonb);
     end if;
-    if v_fields ? 'home_label' and not exists (
-      select 1 from public.bookings as c where c.trip_id = v_row.trip_id and c.status = 'completed') then
+    if v_fields ? 'home_label' then
       v_fields := pg_catalog.jsonb_set(v_fields, '{home_label}', '["—", "—"]'::jsonb);
     end if;
     insert into public.trip_changes (id, trip_id, edit_seq, changed_by, actor, fields, shifted_stops, created_at)
