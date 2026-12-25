@@ -62,6 +62,7 @@ describe('the arguments', () => {
       out: 'out',
       reset: false,
       minutes: 60,
+      fontScale: '1.0',
     });
     expect(parseArgs(['--suite', 'core', '--reset', '--minutes', '45'])).toMatchObject({
       reset: true,
@@ -74,6 +75,7 @@ describe('the arguments', () => {
       out: 'out',
       reset: false,
       minutes: 60,
+      fontScale: '1.0',
     });
   });
 
@@ -199,6 +201,14 @@ describe('what a flow is given', () => {
       expect(day.replace(',?', '')).toBe(written.replace(',', ''));
       expect(day).toContain(',? ');
     }
+  });
+});
+
+describe('the font scale of the device', () => {
+  it('is 1.0 unless the run names another, which the runner puts back after the large-text flow', () => {
+    expect(parseArgs(['--suite', 'core']).fontScale).toBe('1.0');
+    expect(parseArgs(['--suite', 'core', '--font-scale', '2.0']).fontScale).toBe('2.0');
+    expect(() => parseArgs(['--suite', 'core', '--font-scale', 'big'])).toThrow(/maestro-run/);
   });
 });
 

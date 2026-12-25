@@ -25,7 +25,7 @@ The three have different identifiers, so all three can sit side by side on one p
 | `staging`     | `app.cousj.staging` | `preview`       | an internal APK                           | staging                                             | the borrowed phone, the demo, testers      |
 | `production`  | `lb.edu.usj.cousj`  | `production`    | not set in `eas.json` (the store default) | USJ's production stack                              | USJ's stores, built only in USJ's accounts |
 
-The Maestro flows run on an Android emulator in the workflow `android-e2e` (Actions, Run workflow), in two parts side by side, each against its own local stack with the demo data and a development build, so it needs no secret. It has no schedule and is not part of the pull request checks.
+The Maestro flows run on an Android emulator in the workflow `android-e2e` (Actions, Run workflow), in two parts side by side, each against its own local stack with the demo data and a development build, so it needs no secret. The nightly run on `main` calls it only while the repository variable `ANDROID_NIGHTLY` is `on`; it is not part of the pull request checks.
 
 Facts that hold for every profile (`app.config.ts`, design 05 §18):
 

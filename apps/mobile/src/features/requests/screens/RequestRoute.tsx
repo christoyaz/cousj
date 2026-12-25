@@ -61,6 +61,7 @@ export function toRequestToQuote(request: RideRequestDetail): RequestToQuote | n
       direction: trip.direction,
     },
     stopLabel: request.pickup.label,
+    ...(request.scope === 'weekly' ? { weekly: true as const } : {}),
     ...(request.pickup.point === null ? {} : { stopPoint: request.pickup.point }),
     // The promise is a to-campus line only (03): from a campus the screen never reads it.
     promiseAt: trip.latestArrivalAt ?? trip.departureAt,
@@ -158,7 +159,13 @@ export function RequestRoute() {
         sent();
       }
       if (result === null || answered.current) return null;
-      if (!result.ok && !CLOSED_CODES.has(result.error.code)) return result.error;
+      // A weekly request whose weekly trip is gone stays pending: the driver can still decline it (B37).
+      if (
+        !result.ok &&
+        (!CLOSED_CODES.has(result.error.code) || result.error.params?.['field'] === 'series')
+      ) {
+        return result.error;
+      }
       if (result.ok && result.outcome === 'accepted') {
         // The page is left for the trip: say what happened (05 §14 4.1.3).
         AccessibilityInfo.announceForAccessibilityWithOptions(

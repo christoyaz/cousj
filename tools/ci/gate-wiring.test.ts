@@ -59,6 +59,12 @@ const PINNED: [path: string, name: string, body: string][] = [
     'idp:test',
     'pnpm --filter @cousj/tools exec vitest run --config vitest.idp.config.ts',
   ],
+  // B50a: waf-lane.yml runs the WAF lane's own cases every week.
+  [
+    'package.json',
+    'waf:test',
+    'pnpm --filter @cousj/tools exec vitest run --config vitest.waf.config.ts',
+  ],
   // B01b flaky lane (#100): the worker count lives in apps/mobile/jest.config.js (50% of the cores in CI, 2 on a PC
   // plus a memory limit) and is pinned by tools/checks/jest-config.test.ts, so the script carries no --maxWorkers.
   ['apps/mobile/package.json', 'test', 'jest --ci --coverage'],
@@ -2194,7 +2200,10 @@ describe('the nightly runs the pull request suite on main (branches need not be 
     const gate = nightly.jobs['gate'];
     expect(gate?.needs).toBeUndefined();
     expect(gate?.if).toBeUndefined();
-    expect(gate?.outputs).toEqual({ run: '${{ steps.decide.outputs.run }}' });
+    expect(gate?.outputs).toEqual({
+      run: '${{ steps.decide.outputs.run }}',
+      api: '${{ steps.api.outputs.level }}',
+    });
     const steps = gate?.steps ?? [];
     const decide = steps.find((step) => step.id === 'decide');
     expect(decide?.run).toBe('node tools/ci/nightly-gate.ts');
@@ -2246,10 +2255,39 @@ describe('the nightly runs the pull request suite on main (branches need not be 
     expect(prChecks.on['workflow_call'] ?? null).toBeNull();
   });
 
+  // B21: the Android flows each night (design 09 §5.3, §5.6). Off until the student sets the variable
+  // ANDROID_NIGHTLY, once runs by hand have passed on API 34 and 36: a red scheduled run on main stops the line.
+  it('runs the Android flows only when the variable is on and the gate says to run', () => {
+    const android = nightly.jobs['android-e2e'];
+    expect(android?.uses).toBe('./.github/workflows/android-e2e.yml');
+    expect(android?.needs).toBe('gate');
+    expect(android?.if).toBe(
+      "${{ !cancelled() && vars.ANDROID_NIGHTLY == 'on' && needs.gate.outputs.run != 'false' }}",
+    );
+    expect(android?.with).toEqual({
+      suite: 'core',
+      'api-level': "${{ needs.gate.outputs.api || '34' }}",
+    });
+    expect(android?.permissions).toEqual({ contents: 'read' });
+    expect(android).not.toHaveProperty('secrets');
+  });
+
+  it('runs them on API 34 on odd days of the month and API 36 on even ones', () => {
+    const api = nightly.jobs['gate']?.steps?.find((step) => step.id === 'api');
+    expect(api?.run?.trim()).toBe(
+      [
+        'case "$(date -u +%d)" in',
+        '  *[13579]) echo "level=34" >> "$GITHUB_OUTPUT" ;;',
+        '  *) echo "level=36" >> "$GITHUB_OUTPUT" ;;',
+        'esac',
+      ].join('\n'),
+    );
+  });
+
   // actionlint 1.7.12 refuses zizmor's `$/` form in a reusable workflow call, so the calls keep `./` with one
-  // inline ignore of self-repository each, on those lines only (nightly's and weekly's): no other zizmor finding may
+  // inline ignore of self-repository each, on those lines only (nightly's two and weekly's): no other zizmor finding may
   // be silenced in .github.
-  it('silences zizmor only as self-repository on the two call lines (nightly, weekly), and nowhere else in .github', () => {
+  it('silences zizmor only as self-repository on the three call lines (nightly, weekly), and nowhere else in .github', () => {
     const found: string[] = [];
     const visit = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -2269,7 +2307,10 @@ describe('the nightly runs the pull request suite on main (branches need not be 
     // B06 adds the weekly run's call of ios-sim.yml: the same line, the same reason, one more place.
     expect(found).toEqual([
       'nightly.yml: uses: ./.github/workflows/pr-checks.yml # zizmor: ignore[self-repository]',
+      'nightly.yml: uses: ./.github/workflows/android-e2e.yml # zizmor: ignore[self-repository]',
       'weekly.yml: uses: ./.github/workflows/ios-sim.yml # zizmor: ignore[self-repository]',
+      // B21 adds the weekly run's call of android-e2e.yml: the same line, the same reason.
+      'weekly.yml: uses: ./.github/workflows/android-e2e.yml # zizmor: ignore[self-repository]',
     ]);
   });
 
