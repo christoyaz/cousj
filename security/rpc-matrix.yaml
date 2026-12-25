@@ -2541,6 +2541,8 @@ private:
     - private.is_verified(uuid)
     # B29, DS-03: the weekdays of a trip's own active series, read by get_trip and search_trips only.
     - private.series_weekdays(uuid)
+    - private.series_brief(trip_series)
+    - private.series_rule(trip_series)
     # B28 part 1, 02 §9 (drafted by Claude from 02 §5.1's internal-helper family): the status trigger of trips
     # and trip_stops, which calls private.check_transition.
     - private.status_transition()

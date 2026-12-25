@@ -71,7 +71,7 @@ select is((select jsonb_build_object('n', count(*), 'id', min(p ->> 'series_book
 -- 3. a date's state
 insert into public.trip_series_exceptions (series_id, local_date, kind, created_by)
 values (pg_temp.s1(), pg_temp.today() + 2, 'skip', pg_temp.uid('U-DRV'));
-insert into public.holidays (local_date, name, kind) values (pg_temp.today() + 3, 'Fictitious Day', 'university');
+insert into public.holidays (local_date, name, kind) values (pg_temp.today() + 3, 'Fictitious Day', 'usj');
 update public.trips set series_id = pg_temp.s1(), occurrence_date = pg_temp.today() + 1
 where id = 'a2800000-0000-4000-8000-000000000001';
 create temp table n as select d ->> 'local_date' as day, d from jsonb_array_elements(pg_temp.one() -> 'next') as d;

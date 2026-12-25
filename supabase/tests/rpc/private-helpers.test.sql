@@ -284,6 +284,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.series_weekdays(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.series_weekdays(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.series_weekdays(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.series_brief(trip_series)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.series_brief(trip_series)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.series_brief(trip_series)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.series_rule(trip_series)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.series_rule(trip_series)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.series_rule(trip_series)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.status_transition()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.status_transition()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.status_transition()', false);
