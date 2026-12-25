@@ -2765,6 +2765,7 @@ private:
     - private.refuse_scheduled_deletion() # B43: trigger, refuses a new trip, seat, request or pin for a scheduled member
     - private.keep_series_date() # B29: trigger, refuses moving a weekly series occurrence to another date
     - private.refuse_inactive_author() # B47: trigger, refuses the signed-in author's own new trip, series, request or pin once suspended or banned
+    - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
     - private.running_trips(uuid) # B43: the trips a scheduled deletion keeps (in progress, or boarding with someone on board)
     - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each
     - private.deletion_cancel_trip(uuid, timestamp with time zone) # TR-5 for a deletion: the trip, its seats and requests
