@@ -156,7 +156,7 @@ describe("EXPO_PUBLIC_IDP_END_SESSION_URL: the test login server's logout page (
 });
 
 describe("getAuthors: the names on About's authors line (M66b)", () => {
-  const before = process.env.EXPO_PUBLIC_AUTHORS;
+  const before = process.env.EXPO_PUBLIC_AUTHORS as string | undefined;
   afterEach(() => {
     if (before === undefined) delete process.env.EXPO_PUBLIC_AUTHORS;
     else process.env.EXPO_PUBLIC_AUTHORS = before;

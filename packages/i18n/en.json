@@ -1656,6 +1656,8 @@
   "settings.wallet.topup_min_minor.help": "The smallest top-up, in cents. Nothing uses it yet.",
   "settings.wallet.topup_presets_minor.help": "The top-up amounts offered as buttons, in cents. Nothing uses it yet.",
   "settings.wallet.withdraw_min_minor.help": "The smallest withdrawal, in cents. Nothing uses it yet.",
+  "settings.about.aiUse": "Built with AI assistance: Claude Code, as the AI pair, wrote design, code, tests and documents, and other AI tools reviewed changes.",
+  "settings.about.authors": "Made by {{names}}",
   "settings.about.build": "Build",
   "settings.about.commit": "Commit",
   "settings.about.environment": "Environment",
