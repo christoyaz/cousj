@@ -77,6 +77,41 @@ Deno.test(
 );
 
 Deno.test(
+  'a server error that names nothing gets the code `internal`, any other answer keeps its keys',
+  async () => {
+    const bodies: Record<string, [number, unknown]> = {
+      empty500: [500, {}],
+      empty503: [503, {}],
+      named500: [500, { code: 'internal' }],
+      message500: [500, { message: 'upstream' }],
+      error503: [503, { error: 'not_configured' }],
+      empty400: [400, {}],
+      empty401: [401, {}],
+    };
+    const wrapped = withRequestId('f', (req) => {
+      const [status, body] = bodies[new URL(req.url).searchParams.get('k') ?? ''] ?? [500, {}];
+      return Response.json(body, { status });
+    });
+    const answer = async (key: string): Promise<Record<string, unknown>> =>
+      (await (
+        await wrapped(new Request(`http://fn.test/x?k=${key}`, { method: 'POST' }))
+      ).json()) as Record<string, unknown>;
+    const without = (body: Record<string, unknown>): Record<string, unknown> => {
+      const { request_id: id, ...rest } = body;
+      assert.match(String(id), UUID);
+      return rest;
+    };
+    assert.deepEqual(without(await answer('empty500')), { code: 'internal' });
+    assert.deepEqual(without(await answer('empty503')), { code: 'internal' });
+    assert.deepEqual(without(await answer('named500')), { code: 'internal' });
+    assert.deepEqual(without(await answer('message500')), { message: 'upstream' });
+    assert.deepEqual(without(await answer('error503')), { error: 'not_configured' });
+    assert.deepEqual(without(await answer('empty400')), {});
+    assert.deepEqual(without(await answer('empty401')), {});
+  },
+);
+
+Deno.test(
   'a body the function sent with a request_id of its own is not trusted: the server id wins',
   async () => {
     const wrapped = withRequestId('f', () =>

@@ -26,7 +26,8 @@ const MAX_ERROR_BODY = 16 * 1024;
 const GENERIC = { code: 'PT500', message: 'internal' };
 
 /**
- * The answer with its id: the header always, the body's `request_id` for an error that sent a small JSON object.
+ * The answer with its id: the header always, the body's `request_id` for an error that sent a small JSON object
+ * (and, for a server error whose body names no `code`, `message` or `error`, the code `internal`).
  * A body that is read is sent on as the bytes it was, so a body that is not text survives.
  */
 async function stamped(response: Response, id: string): Promise<Response> {
@@ -44,7 +45,16 @@ async function stamped(response: Response, id: string): Promise<Response> {
       try {
         const parsed: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
         if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-          body = JSON.stringify({ ...parsed, request_id: id });
+          // A server error that names nothing (an empty `{}`) would be left without a code once the id is in: it
+          // gets `internal`, the code the functions already use for it.
+          const named = ['code', 'message', 'error'].some(
+            (key) => typeof (parsed as Record<string, unknown>)[key] === 'string',
+          );
+          body = JSON.stringify({
+            ...(response.status >= 500 && !named ? { code: 'internal' } : {}),
+            ...parsed,
+            request_id: id,
+          });
         }
       } catch {
         // Not JSON or not text after all: the bytes go out as they came.

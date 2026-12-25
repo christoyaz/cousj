@@ -4,7 +4,7 @@ B50, request id part 1 (design 08 §15.6, ASVS 16.5.1, PT-ERR-01): every Edge Fu
 `_shared/request-id.ts` wraps the eight functions' `Deno.serve`: the id is the `x-request-id` the request came with when it is
 a UUID (the proxy's once it sets one; nothing is decided on it), else a new one; it goes in the `x-request-id` header of every answer and in the `request_id` of an error answer's JSON
 body; an uncaught fault is a generic 500 `{code: "PT500", message: "internal", request_id}` with nothing of the fault, and
-a failed answer writes one log line with the function, the id and the status (the function's own outcome line, written
+a server error whose body names no `code`, `message` or `error` (an empty `{}`) gets `code: "internal"`, so no 5xx answer is left without a name; a failed answer writes one log line with the function, the id and the status (the function's own outcome line, written
 before it, has no id, so the two are matched by their time). Not done here: the app and the console show
 a reference they make themselves, not this id (the next part), and PostgREST and Auth answers have no id until the proxy
 gives one (a Caddy change, which is a host change and waits for the coordinator).
