@@ -208,7 +208,7 @@ the script (fictitious students of `packages/test-fixtures/personas.json`); the 
   commit's full SHA for `<commit>`; the files go to a new temporary folder). It prints one PASS or FAIL line per rule
   name, never a value (the sign-in rules only: the deploy's full preflight still runs); any FAIL would refuse or roll back the deploy:
   `d=$(mktemp -d) && curl -fsSL https://codeload.github.com/christoyaz/cousj/tar.gz/<commit> | tar -xz -C "$d" --strip-components=1 && sudo bash "$d/infra/scripts/preflight.sh" signin-check`
-- After the first deploy (B16c): `sudo infra/scripts/host-audit.sh` prints `host-audit: OK`, and the deploy
+- After the first deploy (B16c): `sudo /opt/cousj/current/infra/scripts/host-audit.sh` prints `host-audit: OK`, and the deploy
   run's `smoke.sh` lines all read PASS.
 - After the first deploy of a commit with `infra/scripts/lib/host-install.sh`: `ls -l /opt/cousj/bin` shows a link
   into `bin-releases/`, and `systemctl list-timers 'cousj-*'` lists the DNS timer (the backup and drill timers once
