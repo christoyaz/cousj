@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
-import { RETRY_DELAYS_MS } from '../ci/fetch-tool.ts';
 import { read } from './lib/repo.ts';
 import {
   advisorFindings,
   checkAllowList,
   fetchPinned,
   type Lint,
+  SPLINTER_RETRY,
   wrapSplinter,
 } from './advisors.ts';
 
@@ -151,7 +151,7 @@ describe('fetchPinned, an outage of the host (queue runs, 24 Dec 2026)', () => {
   const url = 'https://example.test/f.sql';
   const fresh = (): string => join(mkdtempSync(join(tmpdir(), 'pinned-')), 'file.sql');
   const quiet = (waits: number[] = []) => ({
-    delaysMs: RETRY_DELAYS_MS,
+    ...SPLINTER_RETRY,
     sleep: (ms: number) => {
       waits.push(ms);
       return Promise.resolve();
@@ -175,25 +175,41 @@ describe('fetchPinned, an outage of the host (queue runs, 24 Dec 2026)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('tries again after a 503, a 429 or a lost connection, waiting longer each time', async () => {
+  it('tries again after a 503 or a lost connection, waiting longer each time', async () => {
     const waits: number[] = [];
-    const seen = answers(503, new Error('reset'), 429, text);
+    const seen = answers(503, new Error('reset'), text);
     expect(await fetchPinned(url, sha, fresh(), quiet(waits))).toBe(text);
-    expect(seen.calls).toBe(4);
-    expect(waits).toEqual([...RETRY_DELAYS_MS]);
+    expect(seen.calls).toBe(3);
+    expect(waits).toEqual([5_000, 15_000]);
+  });
+
+  it('tries again with no setting of the caller, as db:advisors runs it', async () => {
+    vi.useFakeTimers();
+    const lines = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const seen = answers(503, text);
+    const got = fetchPinned(url, sha, fresh());
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(seen.calls).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await got).toBe(text);
+    expect(seen.calls).toBe(2);
+    expect(lines).toHaveBeenCalledTimes(1);
+    lines.mockRestore();
+    vi.useRealTimers();
   });
 
   it('fails when the outage lasts, and writes no cache', async () => {
     const seen = answers(503);
     const cache = fresh();
-    await expect(fetchPinned(url, sha, cache, quiet())).rejects.toThrow('HTTP 503 (4 tries)');
-    expect(seen.calls).toBe(4);
+    await expect(fetchPinned(url, sha, cache, quiet())).rejects.toThrow('HTTP 503 (3 tries)');
+    expect(seen.calls).toBe(3);
     expect(existsSync(cache)).toBe(false);
   });
 
-  it('never tries a 404 or another file again', async () => {
+  it('never tries a 404, a 429 or another file again', async () => {
     for (const [answer, error] of [
       [404, 'HTTP 404'],
+      [429, 'HTTP 429'],
       ['select 4;\n', 'refused'],
     ] as const) {
       const seen = answers(answer, text);
