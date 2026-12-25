@@ -6,14 +6,15 @@
 # "Tue 29 Dec"), SEARCH_HOUR and SEARCH_MINUTE (default 08:05, DS-03's "arrive by"), CAMPUS_CODE (CST; the DS-06 run
 # sets CSH, 09 §4.5), DRIVER_NAME ("Karim Haddad"). State it needs: `pnpm demo:reset`, then a trip of Karim's on
 # SEARCH_DAY that the passenger has not booked: on the bare seed, his T1 trip on the first day after today that is
-# not a Monday. The point is a tap on the map near where the picker opens (the passenger's newest recent pin; Rana's
+# not a Monday. The campus sweep (tools/ci/campus-sweep.ts) gives all of these for each active campus, with PIN_PLACE
+# and DRIVER_VERIFIED. By default the point is a tap on the map near where the picker opens (the passenger's newest recent pin; Rana's
 # is on T1's way): from a pin elsewhere the list can be empty.
 # The search is run TO the campus (the form opens "From campus"
 # after 12:00 Beirut and is swapped back). A second run needs `pnpm demo:reset` again: a pending request hides its trip
 # from the search. UNVERIFIED: never run on a device. Android only for the time (set-time.yaml). Not asserted, and so
 # not covered: row 1's detour not above row 2's, the "Pickup" range and "Arrives by" times, prospect stops without
-# names, and DS-03's "Drives this trip every Monday" line (the card passes weeklyDays null on main). The seed has no
-# `places` rows, so DS-11's common spot cannot be shown.
+# names, and DS-03's "Drives this trip every Monday" line (the card passes weeklyDays null on main). DS-11's common spot is picked only
+# in the sweep.
 appId: app.cousj.dev
 tags:
   - find
@@ -31,8 +32,35 @@ tags:
     file: ../common/open-pin-picker.yaml
     env:
       TO_CAMPUS: 'yes'
-- tapOn:
-    point: '50%,30%'
+# The campus sweep (--suite sweep) gives PIN_PLACE, the name of the common spot the trip starts from: the sheet is
+# raised to full by its handle and the spot's row tapped. Otherwise the point is a tap on the map.
+- runFlow:
+    when:
+      true: ${typeof PIN_PLACE !== 'undefined' && !!PIN_PLACE}
+    commands:
+      - tapOn:
+          id: 'app-bottom-sheet-handle'
+      - tapOn:
+          id: 'app-bottom-sheet-handle'
+      - extendedWaitUntil:
+          visible:
+            id: 'app-bottom-sheet-handle'
+            text: 'Show less'
+          timeout: 10000
+      # The list is long (about fifty spots), and a row under the pinned bar still counts as visible: centred.
+      - scrollUntilVisible:
+          element: '${PIN_PLACE}'
+          centerElement: true
+          timeout: 120000
+      - tapOn: '${PIN_PLACE}'
+      - assertVisible:
+          id: 'pin.action'
+- runFlow:
+    when:
+      true: ${typeof PIN_PLACE === 'undefined' || !PIN_PLACE}
+    commands:
+      - tapOn:
+          point: '50%,30%'
 # Confirm is inactive while the point is checked: try again until M22 is back.
 - retry:
     maxRetries: 3
@@ -91,8 +119,18 @@ tags:
       id: 'trip.driver.sheet'
     timeout: 30000
 - assertVisible: 'Signed in with a USJ account'
-- assertVisible: 'Verified.*'
-- assertVisible: '.*Has completed a trip on CoUSJ.*'
+- runFlow:
+    when:
+      true: ${typeof DRIVER_VERIFIED === 'undefined' || DRIVER_VERIFIED != 'no'}
+    commands:
+      - assertVisible: 'Verified.*'
+      - assertVisible: '.*Has completed a trip on CoUSJ.*'
+- runFlow:
+    when:
+      true: ${typeof DRIVER_VERIFIED !== 'undefined' && DRIVER_VERIFIED == 'no'}
+    commands:
+      - assertNotVisible: 'Verified.*'
+      - assertNotVisible: '.*Has completed a trip on CoUSJ.*'
 - takeScreenshot: find-01-person-card
 # Closing the card shows the trip itself (M26): Android's Back, or a tap on the scrim above the sheet on iOS.
 - runFlow:
