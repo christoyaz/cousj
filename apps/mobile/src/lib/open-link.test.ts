@@ -1,7 +1,8 @@
-// openLink (05 §19.2 day-02; B38): the one place the app hands a link to the phone. Every build opens it with
-// Linking.openURL. Only the e2e build (APP_ENV=e2e, the test build, fictitious data) opens nothing: it records the
-// link, so that a phone flow can read what the app would have opened, and an emulator never leaves the app for a
-// browser. A build with no profile is never taken for e2e, so a real link is never held back by mistake.
+// openLink (05 §19.2 day-02; B38): the place where the Navigate chooser hands a link to the phone. Every build opens
+// it with Linking.openURL. Only an e2e build (`extra.e2eBuild`: the e2e profile, or the Android e2e run's development
+// build; fictitious data) opens nothing: it records the link, so that a phone flow can read what the app would have
+// opened, and an emulator never leaves the app for a browser. A build with no such config is never taken for e2e, so a
+// real link is never held back by mistake.
 import { Linking } from 'react-native';
 import { lastOpenedUrl, openLink, resetOpenedUrl, subscribeOpenedUrl } from './open-link';
 
