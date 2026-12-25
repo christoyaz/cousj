@@ -11,8 +11,9 @@ for a moderator or an admin with MFA (else `forbidden` or `mfa_required`). `p_da
 the counters are purged 48 hours after their day; a future day or an older one is `invalid_input` (`field: day`). It
 answers `{day, threshold, total, rows}`: `threshold` is `limits.search_flag_per_day`, `total` the number of flagged
 members (the caller left out), `rows` at most 50 of them, most searches first, each `{user_id, display_name, searches}`
-with `searches` an integer above the threshold. No row holds a search text, a place or a coordinate. Reading the list
-is not audited.
+with `searches` an integer above the threshold. No row holds a search text, a place or a coordinate. Each read is audited as
+`search_flag.view` with `{day, result_ids}` (the ids it returned, at most 50), as `user.search` is, because the list shows
+names. The setting's minimum is 50 (06 AC-16), default 150.
 
 ## steps-status
 
@@ -37,6 +38,7 @@ steps:
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                                                                                                     | Recorded in full |
-| --------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Wed 23 Dec 2026 | B50 | Decided by Claude (technical): the search flag reads the existing daily rate-limit counters (both search functions added, strictly above the threshold, the caller left out, not audited) instead of a new table, so it stores no more than the count design 08 V-10 allows. | 08 V-10          |
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                        | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Wed 23 Dec 2026 | B50 | Decided by Claude (technical): the search flag reads the existing daily rate-limit counters (both search functions added, strictly above the threshold, the caller left out) instead of a new table, so it stores no more than the count design 08 V-10 allows.                                                                 | 08 V-10          |
+| Fri 25 Dec 2026 | B50 | Decided with the PC manager (review of this PR): each read of the list is one audit row, `search_flag.view` with the day and the ids returned; the setting's minimum is 50 so the page cannot list up to 50 members by name each day (06 AC-16). The privacy notice is not changed here; a sentence for it goes to the student. | 06 §6.1, AC-16   |

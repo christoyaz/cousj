@@ -450,7 +450,12 @@ entries:
     purpose: identification inside rides, from the IdP given_name (read-only for the member)
     sensitivity: M
     source: idp
-    visible_to: [self, ride context, 'staff (through admin_get_dispute, from B42)']
+    visible_to:
+      [
+        self,
+        ride context,
+        'staff (through admin_get_dispute, from B42; admin_list_search_flags, B50)',
+      ]
     legal_basis: membership
     retention: account lifetime
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
@@ -461,7 +466,12 @@ entries:
     purpose: identification inside rides, from the IdP family_name (read-only for the member)
     sensitivity: M
     source: idp
-    visible_to: [self, ride context, 'staff (through admin_get_dispute, from B42)']
+    visible_to:
+      [
+        self,
+        ride context,
+        'staff (through admin_get_dispute, from B42; admin_list_search_flags, B50)',
+      ]
     legal_basis: membership
     retention: account lifetime
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)

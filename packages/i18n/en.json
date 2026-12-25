@@ -126,6 +126,7 @@
   "console.audit.action.role.bootstrap": "First admin set up",
   "console.audit.action.role.grant": "Staff role granted",
   "console.audit.action.role.revoke": "Staff role revoked",
+  "console.audit.action.search_flag.view": "Search flags viewed",
   "console.audit.action.settings.update": "Setting changed",
   "console.audit.action.trip.edit": "Trip changed",
   "console.audit.action.trip.publish": "Trip published",

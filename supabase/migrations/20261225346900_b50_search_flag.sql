@@ -8,15 +8,31 @@
 -- strictly above the threshold on that Beirut day (default today, at most 2 days back, never the future: the nightly
 -- purge deletes a counter 48 hours after its day ends, so an older day would answer "nobody" and look clean), the
 -- searches of both kinds added, most first, at most 50 rows (total says how many are flagged). A moderator and an admin
--- read it, with MFA; the caller is left out of the list (06 R-11). Not audited, as the other lists.
+-- read it, with MFA; the caller is left out of the list (06 R-11).
+-- Each read is one audit row, search_flag.view, with the day and the ids of the rows returned (as admin_search_users
+-- writes user.search): the list shows names, and the notice tells members that only the lists of reports and
+-- disagreements are read without a record (decided with the PC manager, Fri 25 Dec 2026).
+-- The setting's minimum is 50 (06 AC-16): a threshold of 1 would list up to 50 active members by name every day.
+-- The audit catalogue gains the action; it is appended to what the function holds, never replaced.
 -- Forward-only.
 
 insert into public.app_settings (key, value, value_schema, visibility, editable, setting_group, phase, description_key)
-values ('limits.search_flag_per_day', '150', '{"type":"integer","minimum":1,"maximum":1000000}', 'staff', true, 'limits', 'Core',
+values ('limits.search_flag_per_day', '150', '{"type":"integer","minimum":50,"maximum":1000000}', 'staff', true, 'limits', 'Core',
   'settings.limits.search_flag_per_day.help');
 
+-- Appended to whatever the function holds when this runs, as 20261225335700 does.
+do $migration$
+begin
+  execute format(
+    'create or replace function private.audit_catalogue() returns jsonb language sql immutable set search_path = %L as %L',
+    '', format('select %L::jsonb', (private.audit_catalogue() || '{
+      "search_flag.view": {"fields": ["day", "result_ids"], "reason": false}
+    }'::jsonb)::text));
+end;
+$migration$;
+
 create function public.admin_list_search_flags(p_day date default null) returns jsonb
-language plpgsql stable security definer set search_path = ''
+language plpgsql security definer set search_path = ''
 as $$
 declare
   v_caller constant uuid := private.require_staff('moderator');
@@ -51,10 +67,15 @@ begin
       order by x.n) filter (where x.n <= 50), '[]'::jsonb)
   into v_total, v_rows
   from numbered as x;
+  -- One row per read, after the answer is known and only for an answer that is given: the day and the ids it lists.
+  perform private.audit(v_caller, 'search_flag.view', 'search_flag', v_caller::text,
+    jsonb_build_object('day', v_day::text,
+      'result_ids', (select coalesce(jsonb_agg(e -> 'user_id' order by o), '[]'::jsonb)
+        from jsonb_array_elements(v_rows) with ordinality as t (e, o))));
   return jsonb_build_object('day', v_day, 'threshold', v_threshold, 'total', v_total, 'rows', v_rows);
 end;
 $$;
 revoke all on function public.admin_list_search_flags(date) from public, anon, service_role;
 grant execute on function public.admin_list_search_flags(date) to authenticated;
 comment on function public.admin_list_search_flags(date) is
-  'The search flag (08 V-10): a moderator or admin with MFA lists the members whose searches in one Beirut day (default today, at most 2 days back, as long as the counters are kept) are above limits.search_flag_per_day, most first, at most 50 rows with the total; counts only, read from the daily rate-limit counters, no search text, place or coordinate; the caller is left out.';
+  'The search flag (08 V-10): a moderator or admin with MFA lists the members whose searches in one Beirut day (default today, at most 2 days back, as long as the counters are kept) are above limits.search_flag_per_day, most first, at most 50 rows with the total; counts only, read from the daily rate-limit counters, no search text, place or coordinate; the caller is left out; each read is audited as search_flag.view with the day and the ids returned.';

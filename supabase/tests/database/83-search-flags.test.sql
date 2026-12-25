@@ -1,11 +1,11 @@
 -- B50 (design 08 V-10, §14.2): public.admin_list_search_flags(p_day), the members whose searches in one Beirut day
 -- passed limits.search_flag_per_day (default 150). Counts only: the list reads the daily rate-limit counters, which hold no
--- search text, place or coordinate. Who may execute it is the generated matrix (supabase/tests/rpc/admin_list_search_flags);
+-- search text, place or coordinate. Each read is audited (search_flag.view: the day and the ids returned). Who may execute it is the generated matrix (supabase/tests/rpc/admin_list_search_flags);
 -- this file proves what it returns. Fictitious personas; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(20);
+select plan(28);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -48,6 +48,11 @@ select is((select value from public.app_settings where key = 'limits.search_flag
   'the setting limits.search_flag_per_day exists, default 150');
 select is((select visibility::text from public.app_settings where key = 'limits.search_flag_per_day'), 'staff',
   'it is a staff setting');
+-- 06 AC-16: a threshold of 1 would list up to 50 active members by name every day.
+select is((select value_schema ->> 'minimum' from public.app_settings where key = 'limits.search_flag_per_day'), '50',
+  'the setting has a minimum of 50');
+select throws_ok($$update public.app_settings set value = '49' where key = 'limits.search_flag_per_day'$$, '23514', null,
+  'a threshold under 50 is refused');
 
 -- Today: ACC 151 (flagged), DRV 150 (not above), REQ 100 + 60 pin searches (flagged: both kinds count), MOD 200 (the caller
 -- is left out). Yesterday: INV 400.
@@ -58,7 +63,6 @@ select pg_temp.hits('U-REQ', 'search_passenger_requests', 0, 60);
 select pg_temp.hits('MOD', 'search_trips', 0, 200);
 select pg_temp.hits('U-INV', 'search_trips', -1, 400);
 select pg_temp.hits('U-PIN', 'request_create', 0, 999); -- another action: never counted
-select count(*) as audit_before from private.audit_log \gset
 
 create temp table mod_list as select pg_temp.list('MOD') as dto;
 select is((select dto -> 'threshold' from mod_list), '150'::jsonb, 'the answer names the threshold');
@@ -104,7 +108,31 @@ select is((select dto -> 'total' from capped_list), '54'::jsonb, 'and total stil
 select is((select array_agg(r ->> 'user_id' order by o) from capped_list, jsonb_array_elements(dto -> 'rows') with ordinality as t (r, o)),
   (select array_agg(s order by s) from (select md5('flag' || i)::uuid::text as s from generate_series(1, 52) as i order by 1 limit 50) as x),
   'equal counts are ordered by user id: the 50 rows are the 50 lowest ids');
-select is((select count(*) from private.audit_log), :audit_before::bigint, 'reading the flags writes no audit row of its own');
+-- A real passenger-pin search is counted too: the driver of T1 (150 trip searches, not flagged) searches once and is above 150.
+select pg_temp.run_as('U-DRV', 'select public.search_passenger_requests(''a2800000-0000-4000-8000-000000000001'')');
+select is((select c.hits from private.rate_limit_counters as c where c.action = 'search_passenger_requests@86400'
+  and c.subject = pg_temp.uid('U-DRV')::text and c.window_start = ((now() at time zone 'Asia/Beirut')::date)::timestamp at time zone 'Asia/Beirut'),
+  1, 'a real search_passenger_requests call is counted in the daily counter');
+select is((select pg_temp.list('MOD') -> 'total'), '55', 'and with it the driver (150 + 1) is flagged: 55 members in all');
+
+-- Each read is one audit row, as admin_search_users writes: the day and the ids it returned, never the counts.
+select count(*) as flags_before from private.audit_log where action = 'search_flag.view' \gset
+create temp table audited_list as select pg_temp.list('MOD', '(now() at time zone ''Asia/Beirut'')::date - 1') as dto;
+select is((select count(*) from private.audit_log where action = 'search_flag.view'), :flags_before::bigint + 1,
+  'one read writes one audit row, search_flag.view');
+select is((select a.actor_id from private.audit_log as a where a.action = 'search_flag.view' order by a.id desc limit 1), pg_temp.uid('MOD'),
+  'the row names the moderator who read');
+select is((select a.diff from private.audit_log as a where a.action = 'search_flag.view' order by a.id desc limit 1),
+  jsonb_build_object('day', ((now() at time zone 'Asia/Beirut')::date - 1)::text,
+    'result_ids', (select jsonb_agg(r -> 'user_id' order by o) from audited_list, jsonb_array_elements(dto -> 'rows') with ordinality as t (r, o))),
+  'the row holds the day and the ids the read returned (yesterday: one member)');
+select pg_temp.list('MOD', '(now() at time zone ''Asia/Beirut'')::date + 1');
+select is((select count(*) from private.audit_log where action = 'search_flag.view'), :flags_before::bigint + 1,
+  'a refused read (a day in the future) writes no row');
+create temp table capped_read as select pg_temp.list('MOD') as dto;
+select is((select jsonb_array_length(a.diff -> 'result_ids') from private.audit_log as a
+  where a.action = 'search_flag.view' order by a.id desc limit 1), 50,
+  'a capped read lists the 50 ids it returned, not the 55 flagged');
 
 select * from finish();
 rollback;
