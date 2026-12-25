@@ -495,8 +495,9 @@ export function main(
   // execFileSync blocks this process, so a signal's default action would end it before the `finally` of execute
   // deleted the token file. These handlers do nothing: the signal also reaches docker (same process group), the
   // container ends, the call returns and the file is deleted. A signal sent to this process alone waits for the run
-  // to end (at most its own timeout).
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+  // to end (at most its own timeout), and one sent during the image pull does not stop the run that follows: stop a run
+  // with Ctrl-C (the whole group) or `docker stop`, never with `kill <pid>`. SIGKILL cannot be caught.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const)
     process.on(signal, () => undefined);
   try {
     execute(argv, env, deps);
