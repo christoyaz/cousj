@@ -2547,6 +2547,9 @@ private:
     - private.copy_series_route(uuid, uuid)
     - private.materialise_series(uuid, timestamp with time zone)
     - private.job_materialise_series(timestamp with time zone)
+    # B37 part 8e, 03 §3.6: the standing passengers' renewal of one occurrence, called only by materialise_series
+    # in its transaction (internal helper family, owner only).
+    - private.renew_series_bookings(uuid, timestamp with time zone, boolean)
     # B29 part 3, 03 §1.5, §6 (drafted by Claude from 03 §1.1 "Internal: other functions and pg_cron (owner)"):
     # the two triggers that keep each occurrence's wall time and the nightly job that restores it.
     - private.anchor_series_trip()
