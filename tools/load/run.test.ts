@@ -281,6 +281,18 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
     });
   });
 
+  it('takes only the api. origin for the staging profile, not the bare host or the identity provider', () => {
+    for (const origin of [
+      'https://cousj-staging.duckdns.org',
+      'https://idp.cousj-staging.duckdns.org',
+      'https://api.cousj-staging.duckdns.org.evil.test',
+    ]) {
+      expect(() =>
+        plan(parseArgs(['--target', origin, '--staging', '--profile', 'staging']), env, noon),
+      ).toThrow(/not allowed|its address/);
+    }
+  });
+
   it('refuses to start in the backup window or near the nightly, and not on the local stack', () => {
     for (const time of [
       '00:00',
@@ -359,11 +371,11 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
 
 describe('the certificate authority file of a network with its own', () => {
   const planned = {
-    origin: 'https://api.cousj-staging.duckdns.org',
-    profile: 'staging' as const,
+    origin: 'http://127.0.0.1:54321',
+    profile: 'smoke' as const,
     scenario: 'signed-in' as const,
     tokens: '/tmp/t.json',
-    searchDate: null,
+    searchDate: '2026-12-26',
   };
 
   it('is added to the container as a read-only file the TLS library trusts, verification staying on', () => {
