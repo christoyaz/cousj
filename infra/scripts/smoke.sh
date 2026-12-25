@@ -240,6 +240,16 @@ net_open="$(sql "select count(*) from (values ('anon'), ('authenticated')) r(rol
                 where n.nspname = 'net' and has_function_privilege(r.role, p.oid, 'execute'))")"
 if [[ "$net_open" == 0 ]]; then pass 'pg_net is closed to anon and authenticated'; else fail 'pg_net is open to members'; fi
 
+# And the database itself must still be able to call its functions (push, receipts, export): without that no push is
+# sent, and an action that notifies a registered phone fails. Asked as the role that calls, in a transaction that is
+# rolled back, so nothing is sent.
+wake="$(sql_as postgres "begin; select 'wake ' || (private.call_function('notify-dispatch') is not null); rollback;")"
+if grep -qx 'wake true' <<<"$wake"; then
+  pass 'the database can call its functions'
+else
+  fail 'the database cannot call its functions (no push can be sent)'
+fi
+
 if [[ "$idp" == on ]]; then
   discovery="$(settled "idp.$domain" /realms/usj-dev/.well-known/openid-configuration | sed '1,/^\r*$/d')"
   if grep -q "\"issuer\":\"https://idp.$domain/realms/usj-dev\"" <<<"$discovery"; then
