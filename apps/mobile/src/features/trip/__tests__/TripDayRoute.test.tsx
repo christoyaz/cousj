@@ -1,7 +1,7 @@
 // M36 Trip day, the driver's view (B38 part 1c): the route reads get_trip and shows the next stop at the peek,
 // the other stops at half and the ActionBar below; every tap sends one fresh event id. The Supabase client is a fake.
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
-import { BackHandler, Dimensions } from 'react-native';
+import { AccessibilityInfo, BackHandler, Dimensions } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { resetConnection, setConnection } from '../../../lib/connection';
@@ -90,11 +90,13 @@ jest.mock('../useTripTopic', () => ({
   },
 }));
 const mockMapStops = jest.fn<undefined, [number]>();
+const mockMapChips = jest.fn<undefined, [string[]]>();
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    RouteMap: ({ stops }: { stops: unknown[] }) => {
+    RouteMap: ({ stops, chips }: { stops: unknown[]; chips: { text: string }[] }) => {
       mockMapStops(stops.length);
+      mockMapChips(chips.map((chip) => chip.text));
       return <View testID="route-map" />;
     },
   };
@@ -307,6 +309,31 @@ describe('TripDayRoute', () => {
     await renderWithI18n(<TripDayRoute />);
     await screen.findByTestId('route-map');
     expect(mockMapStops).toHaveBeenLastCalledWith(2);
+  });
+
+  it('names the times on the map: each stop, and the campus by the promise (07 §5.3)', async () => {
+    current = page({
+      seats: [
+        seat(
+          'b1000000-0000-4000-8000-000000000001',
+          1,
+          '07:36',
+          '07:51',
+          person('Jad', 'Tannous', true),
+        ),
+      ],
+    });
+    serve();
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('route-map');
+    const texts = mockMapChips.mock.lastCall?.[0] ?? [];
+    expect(texts.length).toBeGreaterThanOrEqual(2);
+    expect(texts.at(-1)).toMatch(/^CST by \d\d:\d\d$/);
+    // After acceptance the driver reads who is at each pickup (07 §5.3, S0-34); a stop with no rider, its time.
+    expect(texts.slice(0, -1)).toEqual([
+      expect.stringMatching(/^Jad T\. · \d\d:\d\d$/),
+      expect.stringMatching(/^\d\d:\d\d$/),
+    ]);
   });
 
   it('a started trip offers Navigate, which opens M37, and Arrived from the departure time', async () => {
@@ -1617,4 +1644,13 @@ describe('TripDayRoute: without network (05 §4.1 S-OFF, S0-70)', () => {
       resetConnection();
     }
   });
+});
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await renderWithI18n(<TripDayRoute />);
+  expect(await screen.findByText('Jdeideh bridge')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Trip day, (half|full) height$/));
 });
