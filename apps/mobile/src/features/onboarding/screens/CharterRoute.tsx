@@ -11,7 +11,8 @@
 // the gate still at needsOnboarding would send them back here, and this page home, in a loop. A refusal is
 // a snackbar with its sentence, and the boxes unlock as they were. A refusal a newer text explains (03 §4.1's
 // stale version, or invalid_state: nothing published at the awaited version) also reads the texts again, and
-// the boxes clear when the texts shown change. Continue stays busy until the boot run has answered. Sign out ends the
+// the boxes clear when the texts shown change. When all was accepted but the boot run found no network, the
+// snackbar says so and Continue works again. Continue stays busy until the boot run has answered. Sign out ends the
 // session on this phone and goes to the index, busy until then, and runs once.
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -22,6 +23,7 @@ import { errorText, type AppError, type ErrorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppProgress, AppSnackbar, ErrorState } from '../../../ui';
 import { isAllowed, useBoot } from '../../boot';
+import { OfflineNotice } from '../../connection';
 import { showHowItWorksOnce } from '../../home';
 import { useAcceptFirstRun, useFirstRunTexts, useSignOut } from '../queries';
 import { CharterScreen } from './CharterScreen';
@@ -59,7 +61,14 @@ export function CharterRoute() {
         if (next !== null && isAllowed(next, '/')) {
           arriving?.();
           router.replace('/about-you');
-        } else setLeaving(false);
+          return;
+        }
+        setLeaving(false);
+        // Accepted, but the gate could not read it: the member stays here and is told why (05 §4.4).
+        if (next?.kind === 'needsOnboarding' && next.offline) {
+          setRefusal(errorText({ code: 'network' }, REF));
+          setRefused(true);
+        }
       });
     },
     [rerunBoot, router],
@@ -91,6 +100,7 @@ export function CharterRoute() {
     const failure = errorText(texts.error, REF);
     return (
       <View testID="charter-route-error" style={frame}>
+        <OfflineNotice loaded={false} />
         <ErrorState
           text={t(failure.key, failure.params)}
           onRetry={retry}

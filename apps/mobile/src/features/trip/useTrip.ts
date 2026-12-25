@@ -12,7 +12,7 @@ import {
   type RequesterTrip,
   type RpcResult,
 } from '@cousj/api-client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
 
@@ -53,19 +53,25 @@ export interface TripReadOptions {
    */
   keepOnFailure?: boolean;
 }
+// `refetch` is the background read (a signal, the return to the front). `reload` is the read after the member's own
+// write (cancel, withdraw): it never keeps the old page, so a lost answer shows the error and Try again.
 
 export function useTrip(
   tripId: string,
   options: TripReadOptions = {},
-): { query: TripQuery; refetch: () => void; stale: boolean } {
+): { query: TripQuery; refetch: () => void; reload: () => void; stale: boolean } {
   const keepOnFailure = options.keepOnFailure === true;
   // The state names the trip it belongs to, so another trip's page is never shown under this one.
   const [state, setState] = useState<{ tripId: string; query: TripQuery; stale: boolean } | null>(
     null,
   );
   const [attempt, setAttempt] = useState(0);
+  // The next read follows the member's own write: a read that gets no answer is shown, with its way to try again.
+  const strictNext = useRef(false);
   useEffect(() => {
     if (!UUID.test(tripId)) return undefined;
+    const keep = keepOnFailure && !strictNext.current;
+    strictNext.current = false;
     let live = true;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TRIP_READ_TIMEOUT_MS);
@@ -74,7 +80,7 @@ export function useTrip(
       .then((query) => {
         if (!live) return;
         setState((last) =>
-          keepOnFailure &&
+          keep &&
           query.status === 'error' &&
           NO_ANSWER.has(query.error.code) &&
           last?.tripId === tripId &&
@@ -98,7 +104,16 @@ export function useTrip(
     );
     setAttempt((count) => count + 1);
   }, []);
-  if (!UUID.test(tripId)) return { query: { status: 'notFound' }, refetch, stale: false };
+  const reload = useCallback(() => {
+    strictNext.current = true;
+    refetch();
+  }, [refetch]);
+  if (!UUID.test(tripId)) return { query: { status: 'notFound' }, refetch, reload, stale: false };
   const mine = state?.tripId === tripId ? state : null;
-  return { query: mine?.query ?? { status: 'loading' }, refetch, stale: mine?.stale ?? false };
+  return {
+    query: mine?.query ?? { status: 'loading' },
+    refetch,
+    reload,
+    stale: mine?.stale ?? false,
+  };
 }

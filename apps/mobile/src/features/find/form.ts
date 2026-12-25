@@ -35,6 +35,9 @@ export type FindFormAction =
   | { type: 'day'; day: LocalDate }
   | { type: 'time'; time: string };
 
+/** The points the app filled in by itself (home, or the last used one): a swap of direction drops them. */
+const filledIn = new WeakSet<FindPlace>();
+
 /**
  * Today in Beirut, and the campus and point the caller already has. The direction is the one the caller gives (the
  * route's link, or the one chosen earlier in the session: 05 M22), else the direction of the hour.
@@ -62,11 +65,21 @@ export function findFormReducer(form: FindForm, action: FindFormAction): FindFor
     case 'direction':
       return action.direction === form.direction
         ? form
-        : { ...form, direction: action.direction, time: null };
+        : {
+            ...form,
+            direction: action.direction,
+            time: null,
+            place: form.place !== null && filledIn.has(form.place) ? null : form.place,
+          };
     case 'place':
       return { ...form, place: action.place };
-    case 'prefill':
-      return form.place === null ? { ...form, place: action.place } : form;
+    case 'prefill': {
+      if (form.place !== null) return form;
+      // A copy, so that marking it never marks the caller's own object.
+      const place = { ...action.place };
+      filledIn.add(place);
+      return { ...form, place };
+    }
     case 'day':
       return { ...form, day: action.day };
     case 'time':

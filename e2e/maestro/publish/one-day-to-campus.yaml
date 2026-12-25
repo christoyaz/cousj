@@ -30,6 +30,10 @@ tags:
     visible:
       id: 'publish-campus'
     timeout: 30000
+# A small screen or large text puts the row below the fold, where Maestro does not see it.
+- scrollUntilVisible:
+    element:
+      id: "publish-campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
 - tapOn:
     id: "publish-campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
 - extendedWaitUntil:
@@ -119,6 +123,21 @@ tags:
 - extendedWaitUntil:
     visible: 'Your trip is published'
     timeout: 60000
+# A first publish on a fresh app may open the notifications sheet over the page: "Not now" closes it. Maestro takes the
+# time since the last tap off a wait's limit, so a script starts the clock again after a slow publish.
+- evalScript: ${output.published = true}
+- extendedWaitUntil:
+    visible:
+      id: 'notifications-prompt'
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: 'notifications-prompt'
+    commands:
+      - tapOn:
+          id: 'notifications-prompt-cancel'
 - takeScreenshot: pub-01-published
 - tapOn:
     id: 'published-done'

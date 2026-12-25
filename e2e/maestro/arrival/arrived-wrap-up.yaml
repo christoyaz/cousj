@@ -2,7 +2,7 @@
 # second run, opens the finished trip's day and sees the same wrap-up. One flow, two sides, chosen by ARR_SIDE (given
 # with `maestro test -e ARR_SIDE=passenger`; `pnpm e2e:android` passes none, so it runs the driver's side).
 # Driver side (default; the sign-in sub-flow's default persona karim.haddad): Home, "Open trip day", Start trip if
-# it is still offered, Arrived, then the wrap-up sheet and Done. State it needs: `pnpm demo:reset`, then this run. The
+# it is still offered, Arrived, then the wrap-up sheet and Done. State it needs: `pnpm demo:reset --target local --today-in 220`, then this run. The
 # seed's TODAY trip (Karim driving, Maya riding) leaves 220 s after the reset; Start trip stays offered after that, until
 # the driver taps it (the trip-tick moves the trip to in_progress at departure; the bar then keeps Navigate beside
 # Start trip and Arrived under it); Arrived opens at departure, and the server calls it early, until about 12 minutes after departure, so the flow
@@ -17,6 +17,9 @@ tags:
   - arrival
   - core
   - scene:DS-07
+  # Its own tag, to run this flow alone (android-e2e, suite arr-01).
+  - arr-01
+  - scene:DS-12
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
@@ -42,6 +45,21 @@ tags:
             visible: 'Start trip'
           commands:
             - tapOn: 'Start trip'
+            # The live-location notice comes first while the location permission is not given (08 `live.disclosure`).
+            - extendedWaitUntil:
+                visible:
+                  id: 'live-consent-confirm'
+                  enabled: true
+                timeout: 15000
+                optional: true
+            - runFlow:
+                when:
+                  visible:
+                    id: 'live-consent-confirm'
+                    enabled: true
+                commands:
+                  - tapOn:
+                      id: 'live-consent-confirm'
             # Sharing starts: the foreground location permission, then (Android 13 and up) notifications.
             - extendedWaitUntil:
                 visible: 'While using the app'
@@ -61,6 +79,14 @@ tags:
                   visible: 'Allow'
                 commands:
                   - tapOn: 'Allow'
+            # The server took the tap: the day has its started bar, with no dialog over it and Start trip gone. A tap
+            # that did not go through fails here, not after the wait for Arrived.
+            - extendedWaitUntil:
+                visible: 'Navigate'
+                timeout: 30000
+            - extendedWaitUntil:
+                notVisible: 'Start trip'
+                timeout: 30000
       # Arrived is the bar's text button: inactive until the departure has passed.
       - extendedWaitUntil:
           visible:
@@ -85,6 +111,13 @@ tags:
       true: ${typeof ARR_SIDE !== 'undefined' && ARR_SIDE == 'passenger'}
     commands:
       - openLink: "cousj-dev://trip/${typeof TRIP_ID !== 'undefined' && TRIP_ID || 'd2300000-0000-4000-8000-000000000003'}/day"
+      # iOS asks before it opens a link; Android does not, so the step is skipped there.
+      - runFlow:
+          when:
+            platform: iOS
+            visible: 'Open'
+          commands:
+            - tapOn: 'Open'
 # The wrap-up opens over the trip day for either side once the trip has arrived.
 - extendedWaitUntil:
     visible:

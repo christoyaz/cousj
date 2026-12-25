@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { ActionBar, AppText, ErrorState, Skeleton, ToggleChip } from '../../../ui';
+import { OfflineNotice } from '../../connection';
 import { PageHeadline } from '../components/PageHeadline';
 
 /** One of the two groups: not loaded yet, failed to load, or ready to choose from. */
@@ -145,6 +146,7 @@ export function AboutYouScreen({
             {t('onboarding.aboutYou.intro')}
           </AppText>
         </View>
+        <OfflineNotice />
         <Group
           title={t('onboarding.aboutYou.faculty.title')}
           hint={t('onboarding.aboutYou.faculty.hint')}

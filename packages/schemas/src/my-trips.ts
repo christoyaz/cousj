@@ -271,6 +271,18 @@ export function parseBookingCancelled(answer: unknown): BookingCancelled | null 
   return parsed.success ? { bookingId: parsed.data.booking_id, late: parsed.data.late } : null;
 }
 
+const passengerRemoved = z.object({
+  booking_id: z.uuid(),
+  status: z.literal('cancelled_by_driver'),
+  late: z.boolean(),
+});
+
+/** remove_passenger's answer (03 §4.2): the booking the driver removed, and whether it counted as late. */
+export function parsePassengerRemoved(answer: unknown): BookingCancelled | null {
+  const parsed = passengerRemoved.safeParse(answer);
+  return parsed.success ? { bookingId: parsed.data.booking_id, late: parsed.data.late } : null;
+}
+
 const tripCancelled = z.object({
   cancelled_trip_ids: z.array(z.uuid()).min(1),
   late: z.boolean(),
@@ -366,4 +378,23 @@ export function parseTripChangeAcknowledged(answer: unknown): TripChangeAcknowle
   return parsed.success
     ? { bookingId: parsed.data.booking_id, editSeqSeen: parsed.data.edit_seq_seen }
     : null;
+}
+
+/** The standing weekly seat a booking belongs to (B37), as the weekly cancel terms name it. */
+export interface WeeklySeat {
+  seriesBookingId: string;
+  /** ISO weekday, 1 = Monday. */
+  weekday: number;
+}
+
+const weeklyTerms = z.object({
+  weekly: z.object({ series_booking_id: z.uuid(), weekday: z.number().int().min(1).max(7) }),
+});
+
+/** get_cancel_terms with the scope `weekly`: only its `weekly` part; the terms themselves are the booking's. */
+export function parseWeeklySeat(answer: unknown): { seat: WeeklySeat } | null {
+  const parsed = weeklyTerms.safeParse(answer);
+  if (!parsed.success) return null;
+  const { weekly } = parsed.data;
+  return { seat: { seriesBookingId: weekly.series_booking_id, weekday: weekly.weekday } };
 }

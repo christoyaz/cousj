@@ -60,6 +60,13 @@ and 86 FR 16482.
 - **At submission** (USJ's Apple account, 01 §17.2): with the key set to `false`, App Store Connect asks
   nothing. Set the availability to Lebanon. A PR that adds any encryption library re-opens this ADR.
 
+**Added Wed 23 Dec 2026 (B48 store check).** The manifest had stayed at the device id while the app collected
+more. It now declares Name, EmailAddress, UserID, DeviceID, PreciseLocation, EmailsOrTextMessages,
+OtherUserContent and OtherDataTypes. `tools/checks/ios-data-types.ts` ties each to columns of the data inventory,
+and its test fails on a new member or identity-provider column that is not placed. No crash or usage data: the app
+ships no error tracking or analytics. A location point worked out by the server (not given by a member) is listed
+by hand, so the test does not find a new one.
+
 ## Consequences
 
 - `expo prebuild -p ios` writes `PrivacyInfo.xcprivacy` from this configuration, so the generated project and

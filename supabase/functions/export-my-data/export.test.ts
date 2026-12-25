@@ -741,3 +741,29 @@ Deno.test('a file already gone (404) counts as removed', async () => {
   await handler(post());
   assert.equal(logs[0], 'export-my-data: POST 200 ready_refused');
 });
+
+Deno.test(
+  'Storage says a missing file with HTTP 400 and statusCode 404: it counts as removed',
+  async () => {
+    const { fake, logs, handler } = setUp();
+    fake.answers.set(`POST /storage/v1/object/exports/${PATH}`, () =>
+      json(500, { message: 'boom' }),
+    );
+    fake.answers.set(`DELETE /storage/v1/object/exports/${PATH}`, () =>
+      json(400, { statusCode: '404', error: 'not_found', message: 'Object not found' }),
+    );
+    await handler(post());
+    assert.equal(logs[0], 'export-my-data: POST 200 upload_failed');
+    assert.equal(fake.calls.filter((c) => c.method === 'DELETE').length, 1);
+  },
+);
+
+Deno.test('any other HTTP 400 on the delete still logs the file as left', async () => {
+  const { fake, logs, handler } = setUp();
+  fake.answers.set(`POST /storage/v1/object/exports/${PATH}`, () => json(500, { message: 'boom' }));
+  fake.answers.set(`DELETE /storage/v1/object/exports/${PATH}`, () =>
+    json(400, { statusCode: '400', message: 'bad' }),
+  );
+  await handler(post());
+  assert.equal(logs[0], 'export-my-data: POST 200 upload_failed_file_left');
+});

@@ -11,7 +11,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(51);
+select plan(52);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -91,9 +91,15 @@ select is(pg_temp.refusal(format('select svc.delete_account(%L, null)', (select 
 -- ================================================================================================================
 -- 2. Ready, or not
 -- ================================================================================================================
-insert into auth.sessions (id, user_id) select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-DRV');
+insert into auth.sessions (id, user_id) select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-DRV')
+on conflict (id) do nothing; -- the fixtures already insert them for the staff guard (B19)
 select pg_temp.flip($q$ update public.trips set status = 'in_progress', started_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
+-- B26 (S0-124b): a home point goes the moment the deletion is asked.
+insert into private.home_points (user_id, location)
+values ((select inv from facts), extensions.st_setsrid(extensions.st_makepoint(35.62, 33.98), 4326)::extensions.geography);
 select pg_temp.request('U-INV');
+select is((select count(*) from private.home_points as h where h.user_id = (select inv from facts)), 0::bigint,
+  'the home point is gone as soon as the deletion is asked');
 select pg_temp.request('U-DRV');
 select is(private.deletion_ready((select inv from facts), now()), true, 'a member with only a pin is ready at once');
 select is(private.deletion_ready((select acc from facts), now()), false, 'a member who did not ask is not ready');
@@ -102,7 +108,7 @@ select is(pg_temp.refusal(format('select svc.delete_account(%L, now() + interval
   'PT409:invalid_state:trip_in_progress', 'and the service refuses it');
 select pg_temp.flip($q$ update public.trips set status = 'completed', started_at = now(), arrived_at = now(), completed_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
 select is(private.deletion_ready((select drv from facts), now()), false, 'one with an open dispute is not ready before the tenth day');
-select is(pg_temp.refusal(format('select svc.delete_account(%L, now())', (select drv from facts))), 'PT409:invalid_state:blockers',
+select is(pg_temp.refusal(format('select svc.delete_account(%L, now() + interval ''8 days'')', (select drv from facts))), 'PT409:invalid_state:blockers',
   'the service refuses it, for the dispute');
 select is(private.deletion_ready((select drv from facts),
     (select pp.deletion_requested_at from public.profile_private as pp where pp.user_id = (select drv from facts)) + interval '10 days'),
@@ -131,7 +137,7 @@ insert into auth.audit_log_entries (id, payload, ip_address)
 select 'f0000000-0000-4000-8000-0000000000a3', json_build_object('actor_id', gen_random_uuid()::text, 'action', 'user_deleted', 'traits', json_build_object('user_id', inv::text)), '203.0.113.9' from facts;
 insert into auth.audit_log_entries (id, payload, ip_address)
 values ('f0000000-0000-4000-8000-0000000000a4', '{"actor_id": "b4300000-0000-4000-8000-0000000000aa", "actor_username": "nobody@net.demo.usj.test", "action": "login"}', '203.0.113.10');
-create temp table done_inv as select svc.delete_account((select inv from facts), now()) as answer;
+create temp table done_inv as select svc.delete_account((select inv from facts), now() + interval '7 days') as answer;
 grant select on done_inv to public;
 select is((select count(*) from public.profiles as p where p.id = (select inv from facts)), 0::bigint, 'the profile is gone');
 select is((select count(*) from public.profile_private as p where p.user_id = (select inv from facts)), 0::bigint, 'and its private part');

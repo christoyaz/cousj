@@ -5,6 +5,7 @@
 import { getTripWrapUp, type RpcResult, type TripWrapUp } from '@cousj/api-client';
 import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../lib/errors';
+import { useNotificationTick } from '../../lib/notification-signal';
 import { getSupabase } from '../../lib/supabase';
 
 export const WRAP_UP_READ_TIMEOUT_MS = 10_000;
@@ -34,6 +35,10 @@ export function useWrapUp(
   // completed) reads again but keeps the result on screen until the new answer, and a failed second read keeps it.
   const [state, setState] = useState<{ tripId: string; query: WrapUpQuery } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // A contest decided (or opened by the other side) reaches the member's user: topic alone, and the trip stays
+  // arrived: the result is read again on that signal (05 §7.2 ['wrapUp'], §8): once per signal, the one in flight
+  // dropped, and none for a signal raised before this opened.
+  const tick = useNotificationTick();
   useEffect(() => {
     if (status === null) return undefined;
     let live = true;
@@ -55,7 +60,7 @@ export function useWrapUp(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [tripId, status, attempt]);
+  }, [tripId, status, attempt, tick]);
   const refetch = useCallback(() => {
     setState((last) =>
       last !== null && last.query.status === 'error'

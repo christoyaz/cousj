@@ -117,6 +117,13 @@ function start(
   );
   return { router, named: (n: string) => calls.filter((c) => c.name === n) };
 }
+/** A suspension and a ban need their category; a warning's dialog has none. */
+function pickCategory(dialog: HTMLElement) {
+  const radio = within(dialog).queryByRole('radio', {
+    name: t('console.sanctions.category.harassment'),
+  });
+  if (radio !== null) fireEvent.click(radio);
+}
 async function decide(button: string, confirm: string) {
   const b = await screen.findByRole('button', { name: button });
   await waitFor(() => expect(b).toHaveProperty('disabled', false));
@@ -126,6 +133,7 @@ async function decide(button: string, confirm: string) {
   fireEvent.change(within(dialog).getByRole('textbox', { name: t('console.reason.label') }), {
     target: { value: REASON },
   });
+  pickCategory(dialog);
   fireEvent.click(within(dialog).getByRole('button', { name: confirm }));
 }
 const search = (text: string) => {
@@ -402,6 +410,7 @@ async function writeBan() {
     }),
     { target: { value: 'BAN' } },
   );
+  pickCategory(dialog);
   return () => within(dialog).getByRole('button', { name: t('console.sanctions.ban.confirm') });
 }
 
