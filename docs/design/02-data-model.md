@@ -1857,7 +1857,7 @@ In production the licensed partner's books are authoritative and these tables **
 | Column | Type | Null | Default | Constraint / note |
 |---|---|---|---|---|
 | `action` | text | no | — | the action and its window length in seconds, `<action>@<seconds>`: e.g. `search_trips@600`, `search_trips@86400`, `send_message@60` (amended Fri 13 Nov 2026, B11b cross-check: 08 §14.2 gives one action two limits, and two windows that start at the same instant must not share a row; `private.rl_hit` builds it from its `p_action` and `p_window`). `rate_limit_counters_action_chk`: `action ~ '^[a-z][a-z0-9_.]*@[1-9][0-9]*$'`, one `@` then the whole seconds in digits; `rl_hit` refuses a window that is not whole seconds (`invalid_input`, rule `whole_seconds`) (amended Fri 13 Nov 2026, B11b final review) |
-| `subject` | text | no | — | whom or what is limited: a member id, a conversation and member id (chat), a trip id (trip edits, B47) or a hashed IP for pre-auth paths |
+| `subject` | text | no | — | whom or what is limited: a member id, a conversation and member id (chat), a trip or series id (their edits, B47) or a hashed IP for pre-auth paths |
 | `window_start` | timestamptz | no | — | fixed window |
 | `hits` | integer | no | 0 | |
 

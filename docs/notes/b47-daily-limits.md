@@ -10,7 +10,7 @@ The limits of design 08 §14.2 that were missing or written into a function.
 
 ### Changed
 
-- B47: a trip can be edited 10 times a day, counted per trip (it was 20 a day per driver).
+- B47: a trip, or a weekly series, can be edited 10 times a day each (it was 20 a day per driver).
 
 ## AI-USAGE
 

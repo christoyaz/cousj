@@ -126,7 +126,7 @@ intent: chapter 6 says which jobs run today.
 | Column | Purpose | Sensitivity | Source | Visible to | Legal basis | Retention | Retention job | On account deletion | Tag |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `action` | the limited action and its window length, &lt;action>@&lt;seconds> (search_trips@600, send_message@60 …), the format enforced by rate_limit_counters_action_chk | X | system | system | membership | 48 h after the window ends (02 §6.13.2) | private.job_purge_counters | delete | Core |
-| `subject` | whom or what the counter limits - a member id, a conversation and member id (chat), a trip id (trip edits, which account deletion leaves to the 48 h purge) or a hashed IP for a pre-auth path | X | system | system | membership | 48 h after the window ends (02 §6.13.2) | private.job_purge_counters | delete | Core |
+| `subject` | whom or what the counter limits - a member id, a conversation and member id (chat), a trip or series id (their edits, which account deletion leaves to the 48 h purge) or a hashed IP for a pre-auth path | X | system | system | membership | 48 h after the window ends (02 §6.13.2) | private.job_purge_counters | delete | Core |
 | `window_start` | the start of the fixed window | X | system | system | membership | 48 h after the window ends (02 §6.13.2) | private.job_purge_counters | delete | Core |
 | `hits` | the hits counted in the window | X | system | system | membership | 48 h after the window ends (02 §6.13.2) | private.job_purge_counters | delete | Core |
 
