@@ -76,6 +76,10 @@ export const icons = {
   privacy: { mdi: 'shield-lock-outline', lucide: 'shield', mirrorInRtl: false },
   emergency: { mdi: 'alert-octagon-outline', lucide: 'alert-octagon', mirrorInRtl: false },
   call: { mdi: 'phone', lucide: 'phone', mirrorInRtl: false },
+  // M50's three services (S0-127: a red disc with the service's icon).
+  'service.police': { mdi: 'police-badge-outline', lucide: null, mirrorInRtl: false },
+  'service.redCross': { mdi: 'hospital-box-outline', lucide: null, mirrorInRtl: false },
+  'service.civilDefence': { mdi: 'fire-truck', lucide: null, mirrorInRtl: false },
   share: { mdi: 'share-variant-outline', lucide: 'share-2', mirrorInRtl: false },
   locate: { mdi: 'crosshairs-gps', lucide: 'locate', mirrorInRtl: false },
   zoomIn: { mdi: 'plus', lucide: 'plus', mirrorInRtl: false },

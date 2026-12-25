@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(38);
+select plan(41);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -182,6 +182,14 @@ select is(pg_temp.cand($$update public.trips set route_status = 'estimated' wher
 select is(pg_temp.cand($$update public.trips set route_status = 'estimated' where id = 'a2800000-0000-4000-8000-000000000001';
   select svc.store_recompute_quote(pg_temp.base())$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), false,
   'but an estimated trip whose stored quote is a real route still waits');
+-- The same holds for a stale trip, and for each of the two marks alone: the back-off is for a real route, so a quote that
+-- is estimated, or whose provider is the fallback, never holds a trip back (the apply drops it and the sweep asks again).
+select is(pg_temp.cand($$select svc.store_recompute_quote(pg_temp.base() || '{"provider": "fallback", "estimated": true}'::jsonb)$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), true,
+  'a stale trip whose stored quote is a straight-line fallback is still a candidate');
+select is(pg_temp.cand($$select svc.store_recompute_quote(pg_temp.base() || '{"estimated": true}'::jsonb)$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), true,
+  'a quote marked estimated does not hold a trip back, whatever its provider');
+select is(pg_temp.cand($$select svc.store_recompute_quote(pg_temp.base() || '{"provider": "fallback"}'::jsonb)$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), true,
+  'a quote from the fallback provider does not hold a trip back, whatever its mark');
 
 select is(pg_temp.cand($$update public.trips set route_status = 'stale' where id in ('a2800000-0000-4000-8000-000000000001', 'a2800000-0000-4000-8000-000000000002')$$, 1)::jsonb ->> 0,
   'a2800000-0000-4000-8000-000000000001', 'with a limit of one the soonest trip is the one that comes back');

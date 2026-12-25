@@ -1,11 +1,12 @@
-// M66b, About (05 §3.2, `(app)/settings/about`; 07 §6.1): version, build, commit and environment, the map credits
-// and the open-source licences, which open in place. The full USJ logo waits for USJ's files (07 B-3).
+// M66b, About (05 §3.2, `(app)/settings/about`; 07 §6.1): version, build, commit and environment, the map credits,
+// the open-source licences, which open in place, the authors (when the build names them) and the AI-use line. The full USJ logo waits for USJ's files (07 B-3).
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getBuildInfo } from '../../../lib/buildInfo';
+import { getAuthors } from '../../../lib/env';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton } from '../../../ui/AppIconButton';
 import { AppText } from '../../../ui/AppText';
@@ -17,6 +18,7 @@ export function AboutScreen() {
   const theme = useAppTheme();
   const router = useRouter();
   const info = getBuildInfo();
+  const authors = getAuthors();
   const [open, setOpen] = useState(false);
   // Below the status bar, so the title is not drawn under it (B04d).
   const { top, bottom } = useSafeAreaInsets();
@@ -105,6 +107,16 @@ export function AboutScreen() {
             </AppText>
           </View>
         ) : null}
+        <View style={{ paddingTop: theme.space['4'], gap: theme.space['2'] }}>
+          {authors ? (
+            <AppText role="body" style={ink}>
+              {t('settings.about.authors', { names: authors })}
+            </AppText>
+          ) : null}
+          <AppText role="body" style={ink}>
+            {t('settings.about.aiUse')}
+          </AppText>
+        </View>
         <AppText role="body" style={[ink, { paddingTop: theme.space['4'] }]}>
           {t('common.reportsContact')}
         </AppText>

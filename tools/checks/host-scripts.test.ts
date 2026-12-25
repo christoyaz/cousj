@@ -1452,6 +1452,50 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     return h;
   }
 
+  it('unpacks the edge files with the release and a rollback returns to the release without them (B50, 08 §15.6)', () => {
+    const overlay = read('infra/compose/docker-compose.cousj.yml');
+    const mounted = [...overlay.matchAll(/^\s*- \.\.\/(envoy\/[\w.-]+):\/cousj-envoy\//gm)].map(
+      (match) => match[1] ?? '',
+    );
+    expect(mounted.sort()).toEqual(['envoy/entrypoint.sh', 'envoy/request-id.sed']);
+    const repo = origin();
+    const a = repo.commit('A');
+    const b = repo.commit('B', {
+      'infra/compose/docker-compose.cousj.yml': overlay,
+      ...Object.fromEntries(mounted.map((name) => [`infra/${name}`, read(`infra/${name}`)])),
+    });
+    const h = deployHost();
+    const env = { COUSJ_REPO_URL: repo.dir };
+    const calls = (): string => readFileSync(h.log, 'utf8');
+    const releases = join(h.root, 'releases');
+
+    expect(h.run('deploy.sh', [a], env).status).toBe(0);
+    expect(existsSync(join(releases, a, 'infra/envoy'))).toBe(false);
+
+    // B's smoke test fails: B was unpacked whole (the overlay's mounts exist, readable by the container's root and
+    // by anyone), and the rollback runs the previous release's own compose file, which has no wrapper.
+    writeFileSync(join(h.root, 'smoke-fails'), `${b}\n`);
+    const failed = h.run('deploy.sh', [b], env);
+    expect(failed.status).toBe(1);
+    for (const name of mounted) {
+      const file = join(releases, b, 'infra/compose', '..', name);
+      expect(existsSync(file), name).toBe(true);
+      expect(statSync(file).mode & 0o444, name).toBe(0o444);
+    }
+    expect(calls()).toContain(`releases/${b}/infra/compose/docker-compose.yml up -d --wait`);
+    expect(
+      calls().lastIndexOf(
+        `releases/${a}/infra/compose/docker-compose.yml up -d --wait --remove-orphans`,
+      ),
+    ).toBeGreaterThan(
+      calls().indexOf(`releases/${b}/infra/compose/docker-compose.yml up -d --wait`),
+    );
+    expect(existsSync(join(releases, a, 'infra/envoy'))).toBe(false);
+    expect(
+      spawnSync('readlink', ['-f', join(h.root, 'current')], { encoding: 'utf8' }).stdout.trim(),
+    ).toBe(join(releases, a));
+  });
+
   it('deploys, then puts the previous release back when a step, a refused value or the smoke test fails', () => {
     const repo = origin();
     const a = repo.commit('A');
