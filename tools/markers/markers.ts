@@ -1,11 +1,11 @@
-// The route map's marker images (design 07 §5.3 "Marker set", §6.4 "Marker images"; B14b part E): the four PNGs
+// The route map's marker images (design 07 §5.3 "Marker set", §6.4 "Marker images"; B14b part E): the PNGs
 // RouteMap registers as style images, at @1x, @2x and @3x, drawn from SVG with resvg (the renderer tools/brand
-// uses) so no browser is needed. `mk-start` is the driver's navy circle, `mk-pickup` my teal teardrop and
+// uses) so no browser is needed. `mk-stop-1` to `-4` (and `-you-`) are the numbered stop circles. `mk-start` is the driver's navy circle, `mk-pickup` my teal teardrop and
 // `mk-campus` the campus's navy one; `mk-campus-block` is the invisible 30 x 40 dp box that drops the base labels
 // under a campus pin. The shapes, sizes and shadows are the ones map-lab draws (design/tools/map-lab/page.html:
 // a 6 dp margin round each marker for the soft two-layer shadow, a white 2.5 dp ring or stroke, a white MDI
-// glyph). The numbered stops, the cluster pins and the chips carry text in the phone's own font, so the chip
-// helper draws those on the phone (07 §6.4, S0-46; part F). Every colour is a token (07 §3.2.4); the shadow is
+// glyph). The stop digits are Material Design glyphs (`numeric-1` to `-4`), so no font is
+// needed (07 §6.4, amended 23 Dec 2026); the cluster pins are not drawn yet. Every colour is a token (07 §3.2.4); the shadow is
 // the navy of `elevation` at map-lab's two opacities. The glyph paths are Material Design Icons (`car`,
 // `account`, `school`; Apache-2.0, Pictogrammers Free License; @mdi/js 7.4.47), the set the app already ships.
 // The committed PNGs are only ever this output: `pnpm test` re-renders them and compares (checkMarkers).
@@ -17,7 +17,16 @@ import { decodePng, render, tokenColour } from '../brand/brand.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
 
 export const MARKERS_DIR = 'apps/mobile/assets/map/markers';
-export const MARKER_IDS = ['mk-start', 'mk-pickup', 'mk-campus', 'mk-campus-block'] as const;
+const STOP_NUMBERS = [1, 2, 3, 4] as const; // a trip has at most four seats
+export const MARKER_IDS = [
+  'mk-start',
+  'mk-pickup',
+  'mk-campus',
+  'mk-campus-block',
+  ...STOP_NUMBERS.map((i) => `mk-stop-${String(i) as `${typeof i}`}` as const),
+  ...STOP_NUMBERS.map((i) => `mk-stop-you-${String(i) as `${typeof i}`}` as const),
+  'mk-chip',
+] as const;
 export type MarkerId = (typeof MARKER_IDS)[number];
 export const SCALES = [1, 2, 3] as const;
 
@@ -33,6 +42,13 @@ const TEAR = 'M15 39C13.6 39 2.5 26 2.5 15.5a12.5 12.5 0 0 1 25 0C27.5 26 16.4 3
 export const PIN_TIP_OFFSET = MARGIN + 1;
 const START_DIAMETER = 28; // S0-100
 const RING = 2.5;
+/** A numbered stop (07 §5.3): 22 dp with a 2.5 dp navy ring, my own 24 dp with a 3 dp teal ring. */
+const STOP = { diameter: 22, ring: 2.5, token: 'color.map.pinDriver' };
+const MY_STOP = { diameter: 24, ring: 3, token: 'color.map.pinMine' };
+/** MDI's digits are 10 of 24 units high; at 21 dp they stand as tall as a bold 12 sp capital. */
+const DIGIT_SIZE = 21;
+/** The chip the map stretches round a text (07 §6.4): a 24 dp high white pill, wide enough to stretch little. */
+const CHIP = { width: 100, height: 24, radius: 10 };
 
 // MDI 7.4.47, 24 x 24 viewBox
 const MDI = {
@@ -40,6 +56,12 @@ const MDI = {
   account:
     'M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z',
   school: 'M12,3L1,9L12,15L21,10.09V17H23V9M5,13.18V17.18L12,21L19,17.18V13.18L12,17L5,13.18Z',
+} as const;
+const DIGITS = {
+  1: 'M10,7V9H12V17H14V7H10Z',
+  2: 'M9,7V9H13V11H11A2,2 0 0,0 9,13V17H11L15,17V15H11V13H13A2,2 0 0,0 15,11V9A2,2 0 0,0 13,7H9Z',
+  3: 'M15,15V13.5A1.5,1.5 0 0,0 13.5,12A1.5,1.5 0 0,0 15,10.5V9C15,7.89 14.1,7 13,7H9V9H13V11H11V13H13V15H9V17H13A2,2 0 0,0 15,15',
+  4: 'M9,7V13H13V17H15V7H13V11H11V7H9Z',
 } as const;
 
 /** A number in an SVG attribute. */
@@ -70,6 +92,13 @@ export function markerSize(id: MarkerId): { width: number; height: number } {
     return { width: side, height: side };
   }
   if (id === 'mk-campus-block') return { width: TEAR_W, height: TEAR_H };
+  if (id === 'mk-chip') {
+    return { width: CHIP.width + 2 * MARGIN, height: CHIP.height + 2 * MARGIN };
+  }
+  if (id.startsWith('mk-stop-')) {
+    const side = (id.startsWith('mk-stop-you-') ? MY_STOP : STOP).diameter + 2 * MARGIN;
+    return { width: side, height: side };
+  }
   return { width: TEAR_W + 2 * MARGIN, height: TEAR_H + 2 * MARGIN };
 }
 
@@ -83,6 +112,21 @@ function teardrop(fill: string, glyphPath: string, glyphSize: number): string {
       `<g filter="url(#shadow)"><g transform="translate(${n(MARGIN)} ${n(MARGIN)})">${shape}</g></g>` +
       `<g transform="translate(${n(MARGIN)} ${n(MARGIN)})"><path d="${TEAR}" fill="${fill}" stroke="${WHITE}" ` +
       `stroke-width="${n(RING)}" stroke-linejoin="round"/>${glyph(glyphPath, 15, 15.5, glyphSize)}</g>`,
+  );
+}
+
+function stopCircle(mine: boolean, digit: keyof typeof DIGITS): string {
+  const { diameter, ring, token } = mine ? MY_STOP : STOP;
+  const side = diameter + 2 * MARGIN;
+  const c = side / 2;
+  const colour = tokenColour(token);
+  return svg(
+    side,
+    side,
+    `<defs>${SHADOW_FILTER(side, side)}</defs>` +
+      `<circle cx="${n(c)}" cy="${n(c)}" r="${n(diameter / 2)}" fill="${tokenColour('color.map.chip')}" filter="url(#shadow)"/>` +
+      `<circle cx="${n(c)}" cy="${n(c)}" r="${n((diameter - ring) / 2)}" fill="none" stroke="${colour}" stroke-width="${n(ring)}"/>` +
+      glyph(DIGITS[digit], c, c, DIGIT_SIZE).replace(WHITE, colour),
   );
 }
 
@@ -107,6 +151,16 @@ export function markerSvg(id: MarkerId): string {
       return teardrop(tokenColour('color.map.pinCampus'), MDI.school, 17);
     case 'mk-campus-block':
       return svg(width, height, `<rect width="${n(width)}" height="${n(height)}" fill="none"/>`);
+    case 'mk-chip':
+      return svg(
+        width,
+        height,
+        `<defs>${SHADOW_FILTER(width, height)}</defs>` +
+          `<rect x="${n(MARGIN)}" y="${n(MARGIN)}" width="${n(CHIP.width)}" height="${n(CHIP.height)}" rx="${n(CHIP.radius)}" ` +
+          `fill="${tokenColour('color.map.chip')}" filter="url(#shadow)"/>`,
+      );
+    default:
+      return stopCircle(id.startsWith('mk-stop-you-'), Number(id.slice(-1)) as keyof typeof DIGITS);
   }
 }
 

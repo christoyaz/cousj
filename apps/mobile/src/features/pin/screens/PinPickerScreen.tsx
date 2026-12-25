@@ -397,6 +397,7 @@ export function PinPickerScreen({
       </View>
       <AppBottomSheet
         key={sheetOpensAt}
+        name={t('sheet.name.point.a11y')}
         initialIndex={sheetOpensAt}
         onIndexChange={(index, height) => {
           setSheetIndex(index);
