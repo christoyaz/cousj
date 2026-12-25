@@ -7,6 +7,7 @@
 // stays. The answer and the one log line hold codes only, never the page, a figure or an error's text.
 import { SafeFetchError, safeFetch } from '../../../packages/net/src/index.ts';
 import { verifyInternal } from '../_shared/internal-auth.ts';
+import { projectFetch } from '../_shared/project-fetch.ts';
 import { svcRpc } from '../_shared/svc.ts';
 import { parseFuelPage } from './parse.ts';
 import { restSnapshots, type Snapshots } from './snapshots.ts';
@@ -143,7 +144,12 @@ export function fuelPriceHandler(options: FuelOptions): (request: Request) => Pr
       log({ error: 'not_configured' });
       return reply(500, {});
     }
-    const server = { url: supabaseUrl, key: serverKey, fetch: options.fetch ?? fetch };
+    // The project's own API, database and storage alike, through the one adapter that may (08 §15.5).
+    const server = {
+      url: supabaseUrl,
+      key: serverKey,
+      fetch: projectFetch(supabaseUrl, options.fetch),
+    };
     const rpc = svcRpc(server);
     try {
       const snapshots = restSnapshots({
