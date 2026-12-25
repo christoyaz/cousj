@@ -1,6 +1,6 @@
 # b32-pin-refine-fn
 
-B32 part 5b, the second form of trip-quote's `refine` mode (04 §2.6): one trip of the driver's and up to ten passenger pins named by id. Of the pin refine: 5a `begin_pin_refine` and `svc.refine_pins_context` (database), 5b this (function), next the api-client call and the M28 wiring. Stacked on B30 part 1b-ii (it adds a form to that mode) and needs 5a deployed.
+B32 part 5b, the second form of trip-quote's `refine` mode (04 §2.6): one trip of the driver's and up to ten passenger pins named by id. Of the pin refine: 5a `begin_pin_refine` and `svc.refine_pins_context` (database, on main), 5b this (function). The api-client call and the M28 wiring are on main too. It adds a form to B30 part 1b-ii's mode.
 
 Notes as built:
 
@@ -9,7 +9,7 @@ Notes as built:
 - The answer per pin: `detour_s` in whole `match.detour_bucket_s`, `detour_min_display`, `campus_eta_at` (to a campus only, rounded up to the whole minute; null from a campus) and `breaks_promise`, in the order asked. A pin over `match.max_detour_s`, with no route or that the time model cannot chain is left out; OSRM down, slow (4 s) or answering a wrong shape is `estimates_only` with no result; no trip and no pin is `refined` with no result and no OSRM call. A context that does not fit the ask (an unasked or repeated pin, a bad point, more than one trip, another trip) is a 500, as in the search's form.
 - What the driver can still tell, said once: the numbers depend on the area centre and the driver's own stops only, but whether a pin is listed for a trip still follows the corridor test at the pin's true point (as in `search_passenger_requests`; the same class as the invite quote), and this form is held to the shared `trip_quote` limit of 30 a minute, not the search's pin limits. If OSRM answers `NoSegment` for one pin, the whole call is `estimates_only` (only a null cell leaves a single pin out). The answer follows the order asked, whatever order the read gives.
 - Residual, said once: the ranking is slightly less exact than with true points; the modelled campus time per pin is a function of the area centre and the driver's own stops only.
-- Not here: the M28 screen. The api-client call (`getPinRefine`) is on main; no screen calls it yet.
+- The app's M28 already calls this form (`getPinRefine` through `usePassengerPins`, on main before this part): until now the call was refused and the rows stayed as searched. Once deployed, with routing on, the first ten rows are re-ranked and a pin the answer leaves out disappears unless invited (05). With routing off the answer is `estimates_only` and the rows do not change.
 
 ## AI-USAGE
 
