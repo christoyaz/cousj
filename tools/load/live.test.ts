@@ -3,7 +3,7 @@
 // topic does, and removes them again. The pure parts are tested here: the split of members into sessions and the SQL.
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from '../checks/lib/repo.ts';
-import type { LiveDeps, Session } from './live.ts';
+import type { Ids, LiveDeps, Session } from './live.ts';
 import {
   FLAG_ON_SQL,
   assertFreshFile,
@@ -325,7 +325,7 @@ values ('${U(901)}', '${U(900)}', '${U(1)}', 'live_location@v2', now(), now() + 
 `);
   });
   it('lets no id into SQL unchecked: a trip, session, driver, rider or booking that is not a uuid is refused', () => {
-    const ok = { trip: U(900), session: U(901), bookings: [U(902), U(903), U(904)] } as const;
+    const ok: Ids = { trip: U(900), session: U(901), bookings: [U(902), U(903), U(904)] };
     const bad = "x'; drop table public.trips; --";
     expect(() => plantSql(s, { ...ok, trip: bad })).toThrow(/uuid/);
     expect(() => plantSql(s, { ...ok, session: bad })).toThrow(/uuid/);

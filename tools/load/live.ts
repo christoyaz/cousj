@@ -199,8 +199,9 @@ export function plant(args: LiveArgs, deps: LiveDeps): void {
     driver: demo.drivers.includes(r.user),
   }));
   const sessions = allocate(members, args.sessions);
-  const flag = deps.psql(
-    `select value::text from public.app_settings where key = 'features.live_location';`,
+  // The old value is checked now: an undo that could not put it back would leave the rows behind.
+  const flag = restoredFlag(
+    deps.psql(`select value::text from public.app_settings where key = 'features.live_location';`),
   );
   const file: LiveFile = { flag, sessions: [] };
   let sql = FLAG_ON_SQL;
@@ -233,7 +234,9 @@ export function undo(args: LiveArgs, deps: LiveDeps): void {
   deps.psql(
     `begin;\n${undoSql(file.sessions)}update public.app_settings set value = '${restore}'::jsonb where key = 'features.live_location';\ncommit;\n`,
   );
-  deps.out(`live: ${String(file.sessions.length)} sessions removed, the flag put back\n`);
+  deps.out(
+    `live: ${String(file.sessions.length)} sessions removed, the flag put back; delete the sessions file\n`,
+  );
 }
 
 function realDeps(): LiveDeps {
