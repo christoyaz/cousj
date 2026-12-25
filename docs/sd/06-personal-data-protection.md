@@ -34,7 +34,7 @@ The design lists USJ's data-protection-by-design policy (18 Oct 2022), its reten
 
 ## GDPR benchmark
 
-The article-by-article design is 08 §20.3. Built today: purpose per column in the inventory, export (Art. 15, 20), profile correction (Art. 16), consent withdrawal (Art. 7(3)), private-by-default choices such as no phone number and live positions never stored (Art. 25). Erasure (Art. 17) is built in the database with no screen. Not built: several storage-limitation jobs (Art. 5(1)(e)), a breach runbook (Art. 33; see [chapter 15](15-logging-audit-and-incident-response.md)), a signed DPIA (Art. 35).
+The article-by-article design is 08 §20.3. Built today: purpose per column in the inventory, export (Art. 15, 20), profile correction (Art. 16), consent withdrawal (Art. 7(3)), private-by-default choices such as no phone number and live positions never stored (Art. 25). Erasure (Art. 17) is built in the database with no screen. Not built: the audit log purge (Art. 5(1)(e)), a breach runbook (Art. 33; see [chapter 15](15-logging-audit-and-incident-response.md)), a signed DPIA (Art. 35).
 
 ## Data inventory
 

@@ -49,7 +49,7 @@ The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route
 On the Audit log page an admin:
 
 1. Sees the newest entries of the last seven days (Beirut dates), and asks for the next page. (`AuditPage.test.tsx`)
-2. Narrows them by first and last date, staff member, action type, kind of entity and entity id. Nothing is read until Apply, because each read is itself audited; coming back to the window does not read again. The page refuses a range that is out of order or longer than a year before asking. The filters are not put in the address. (`AuditPage.test.tsx`; the range checks: no test)
+2. Narrows them by first and last date, staff member, action type, kind of entity and entity id. Nothing is read until Apply, because each read is itself audited; coming back to the window does not read again. The page refuses a range that is out of order or longer than a year before asking. The filters are not put in the address. (`AuditPage.test.tsx`)
 3. Opens a row to read the full reason and the change as plain text, with a link to the report, member, contest, campus or settings page it concerns. A withheld row names nobody and offers no change. (`AuditPage.test.tsx`)
 
 Entries that name a report or contest deleted by the retention job are left out or withheld. (`90-retention-reports`, `84-retention-records`)

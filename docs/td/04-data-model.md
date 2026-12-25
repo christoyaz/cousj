@@ -107,6 +107,8 @@ The design's schedule is [02 §10.1](../design/02-data-model.md). On main the ni
 | Finished trips                                                                | Member ids taken off the trip, bookings and requests, stops and change history deleted, after 12 months; a trip that still has a report or contest row is left whole until those rows go | `82-retention-history`    |
 | Job records; past holidays                                                    | 90 days; 2 years                                                                                                                                                                         | `85-retention-reference`  |
 
+Requests, ended series and weekly seats of a trip cancelled for safety are kept until the 12-month step has removed that trip's driver; their exact points still go at 30 days.
+
 Free text on an old trip (request notes, cancellation reasons) is not touched by the 12-month step.
 
 Account deletion is built in the database, with no app screen or web page ([identity and access](07-identity-and-access.md#account-deletion)). Decided by the project owner on Wed 23 Dec 2026: the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec).

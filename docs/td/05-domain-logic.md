@@ -48,7 +48,7 @@ A trip is completed only when the contest window has passed, no booking is still
 | Dispute                | open → decided or withdrawn                                                                                                                             |
 | Data export            | requested → building or failed; building → ready or failed; ready → expired                                                                             |
 
-A suspension pauses a series and a ban ends it; it also ends when its end date passes. An account deletion request ends all of the member's series. The driver can pause, resume or end one of their own series with `pause_trip_series`, `resume_trip_series` and `end_trip_series` (the app calls only the last, from the cancel sheet; `supabase/migrations/20261222670000_b29_series_manage.sql`, `supabase/tests/database/80-series-manage.test.sql`). Pausing and ending can also cancel the trips not yet departed, under the late-cancellation rules, with one push per recipient for the whole action. Resuming needs a driver with the current live-location consent and creates the dates inside the publish horizon. Weekly seats on a series are built ([FS-13](../fs/FS-13-weekly-bookings.md)): a standing seat is booked on each new date and follows the series when it pauses, resumes or ends. Not built: skipping or restoring one date; the `weekly` and `series_future` scopes of `cancel_trip` are refused.
+A suspension pauses a series and a ban ends it; it also ends when its end date passes. An account deletion request ends all of the member's series. The driver can pause, resume or end one of their own series with `pause_trip_series`, `resume_trip_series` and `end_trip_series` (the app calls only the last, from the cancel sheet; `supabase/migrations/20261222670000_b29_series_manage.sql`, `supabase/tests/database/80-series-manage.test.sql`). Pausing and ending can also cancel the trips not yet departed, under the late-cancellation rules, with one push per recipient for the whole action. Resuming needs a driver with the current live-location consent and creates the dates inside the publish horizon. Weekly seats on a series are built ([FS-13](../fs/FS-13-weekly-bookings.md)): a standing seat is booked on each new date and follows the series when it pauses, resumes or ends. Editing a series (`update_trip_series`) and skipping or restoring one date (`skip_series_date`, `restore_series_date`) are database functions with no screen. The `weekly` and `series_future` scopes of `cancel_trip` are refused.
 
 ## Jobs
 
@@ -63,10 +63,12 @@ pg_cron schedules are in UTC. Each job takes its time as a parameter (`p_now`), 
 | `push-receipts`      | every 15 minutes | Reads push receipts and drops dead tokens                                                                                                                  |
 | `materialise-series` | hourly           | Creates the dates of weekly trips inside the publish horizon                                                                                               |
 | `export-sweep`       | hourly           | Removes export files that are no longer needed                                                                                                             |
+| `complete-deletions` | every 10 minutes | Completes account deletions that are ready                                                                                                                 |
+| `dst-reanchor`       | 01:45 UTC        | Keeps each repeating trip at its Beirut time after a clock-rule change                                                                                     |
 | `core-invariants`    | 02:15 UTC        | Checks data invariants                                                                                                                                     |
 | `privacy-retention`  | 00:15 UTC        | See [04 · Retention](04-data-model.md#retention)                                                                                                           |
 
-The design's `route-retry` and `dst-reanchor` jobs, and the jobs of the extras, are not built.
+The design's `route-retry` job and the jobs of the extras are not built.
 
 ## Time rules
 
