@@ -159,11 +159,11 @@ function TripDayView({
       const at = pointOf(trip, s.seq);
       return at === undefined ? [] : [{ at, n: index + 1 }];
     });
-  // The time chips (07 §5.3): each passenger stop's time, at a pickup with who boards there ("Maya K. · 07:44",
-  // S0-34), and "CST by 07:55" at the campus on the way there. A drop-off's riders are not told apart by the read.
-  const chipText = (s: { kind: string; seq: number }, time: string) => {
+  // The time chips (07 §5.3): each passenger stop's time with who it is for ("Maya K. · 07:44", S0-34), and "CST by
+  // 07:55" at the campus on the way there. A seat's stop is its pickup, or from a campus its drop-off (pickupSeq).
+  const chipText = (s: { seq: number }, time: string) => {
     const names = trip.seats
-      .filter((seat) => s.kind === 'pickup' && seat.pickupSeq === s.seq)
+      .filter((seat) => seat.pickupSeq === s.seq)
       .filter((seat) => seat.status === 'confirmed' || seat.status === 'boarded')
       .flatMap((seat) =>
         seat.rider === null

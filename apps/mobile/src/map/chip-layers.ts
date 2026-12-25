@@ -78,7 +78,7 @@ export function timeChipLayer(colors: MapColors, textScale: number) {
     'Noto Sans Bold',
     ['left', 'right', 'bottom', 'top'],
     // In ems, to the text: far enough that the pill clears a stop's marker, or a request pin's wider badge.
-    ['case', ['has', 'badge'], 2.3, 1.9],
+    ['case', ['has', 'badge'], 2.5, 1.9],
   );
   // A time is always drawn, over another if it must be (07 §6.4).
   const layout = { ...layer.layout, 'text-allow-overlap': true, 'icon-allow-overlap': true };
@@ -88,5 +88,14 @@ export function timeChipLayer(colors: MapColors, textScale: number) {
 /** A campus's short name, under its pin where there is room, else beside it; it gives way to what is placed
  * before it. Not above: the pin's own block (cousj-campus-block) covers that side. */
 export function campusChipLayer(colors: MapColors, textScale: number) {
-  return chipLayer(colors, textScale, 'name', 'Noto Sans Regular', ['top', 'left', 'right'], 2.7);
+  // Ems shrink with small text; the pin's block does not.
+  const offset = 2.7 / Math.min(textScale, 1);
+  return chipLayer(
+    colors,
+    textScale,
+    'name',
+    'Noto Sans Regular',
+    ['top', 'left', 'right'],
+    offset,
+  );
 }
