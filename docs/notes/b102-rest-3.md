@@ -18,3 +18,9 @@ pass).
 | Date            | Step | What was done                                                                       |
 | --------------- | ---- | ----------------------------------------------------------------------------------- |
 | Fri 25 Dec 2026 | B102 | Cloud thread (Claude Sonnet): ported the unlanded accessibility pass, its tests in. |
+
+## decisions-log
+
+| Date            | Id   | Decision                                                                                                                            | Recorded in full |
+| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Fri 25 Dec 2026 | B102 | Decided by Claude: when the name on a request page opens the person card it is a button, not a heading, so it is said as pressable. | 05 §14           |
