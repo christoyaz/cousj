@@ -160,14 +160,27 @@ describe('UserDetailPage', () => {
   });
 
   it('shows the average, the count and the tag counts', async () => {
-    const ratings = { average: 4.5, count: 3, tags: { punctual: 2, clean_car: 1 } };
-    setup(() => ok({ ...detail, ratings }));
+    const tags = { punctual: 2, safe_driving: 3, friendly: 4, clean_car: 5 };
+    setup(() => ok({ ...detail, ratings: { average: 4, count: 6, tags } }));
     const region = await block(t('console.users.block.ratings'));
-    expect(region.textContent).toContain('4.5 out of 5');
-    expect(region.textContent).toContain('3');
-    expect(region.textContent).toContain('Punctual');
-    expect(region.textContent).toContain('Clean car');
-    expect(region.textContent).not.toContain('Friendly');
+    const rows = [...region.querySelectorAll('dt')].map((dt) => [
+      dt.textContent,
+      dt.nextElementSibling?.textContent,
+    ]);
+    expect(rows).toEqual([
+      ['Average', '4.0 out of 5'],
+      ['Ratings received', '6'],
+      ['Punctual', '2'],
+      ['Safe driving', '3'],
+      ['Friendly', '4'],
+      ['Clean car', '5'],
+    ]);
+  });
+
+  it('shows no row for a tag nobody gave', async () => {
+    setup(() => ok({ ...detail, ratings: { average: 4.5, count: 3, tags: { punctual: 2 } } }));
+    const region = await block(t('console.users.block.ratings'));
+    expect(within(region).queryByText('Friendly')).toBeNull();
   });
 
   it('says there is no average yet before the third rating', async () => {

@@ -68,6 +68,7 @@ describe('parseAdminUserDetail', () => {
     const ratings = { average: 4.5, count: 3, tags: { punctual: 2 } };
     expect(parseAdminUserDetail({ ...detail, ratings })?.ratings).toEqual(ratings);
     expect(parseAdminUserDetail(detail)?.ratings).toBeNull();
+    expect(parseAdminUserDetail({ ...detail, ratings: null })?.ratings).toBeNull();
     expect(parseAdminUserDetail({ ...detail, ratings: { ...ratings, average: 6 } })).toBeNull();
     expect(parseAdminUserDetail({ ...detail, ratings: { ...ratings, count: -1 } })).toBeNull();
   });

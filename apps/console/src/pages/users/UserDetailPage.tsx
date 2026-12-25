@@ -7,8 +7,8 @@
 // and uses this one read: it reads no second copy of the member, and a change of the account (here or on the Sanctions
 // page) makes the next view read it again. An admin also gets "Manage roles" under the panel, a link to the Staff page
 // (§9.6), where roles are granted and revoked. The Sanctions block and the report links come from the same read
-// (UserHistory.tsx); the X blocks (vehicle, ratings, wallet) are later parts. The server decides who may read and who
-// may act.
+// (UserHistory.tsx); the Ratings block (X4) shows when the server sends it; the other X blocks (vehicle, wallet) are
+// later parts. The server decides who may read and who may act.
 import { adminGetUser, type UserDetail } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
