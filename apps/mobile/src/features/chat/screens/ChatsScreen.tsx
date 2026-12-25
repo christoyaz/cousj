@@ -9,7 +9,10 @@ import { Stack, useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo, useRef } from 'react';
 import { ScrollView } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useReadAgain } from '../../../lib/app-active';
+import { useConnection } from '../../../lib/connection';
 import { errorText } from '../../../lib/errors';
+import { ErrorState } from '../../../ui';
 import { useAppTheme } from '../../../theme/theme';
 import { chatSections } from '../chat-rows';
 import { ChatsList, type ChatsListState } from '../components/ChatsList';
@@ -24,6 +27,10 @@ export function ChatsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const { query, retry, refresh } = useChats();
+  const { offline } = useConnection();
+
+  // And on a new notification or a return to the app (05 §8).
+  useReadAgain(refresh);
 
   // The tab stays mounted while another is in front: read again each time it comes back (not on the first
   // focus, which the mount's own read covers).
@@ -63,6 +70,9 @@ export function ChatsScreen() {
         }}
       >
         <OfflineNotice loaded={query.status === 'ready'} />
+        {!offline && query.status === 'ready' && query.stale !== undefined ? (
+          <ErrorState loaded onRetry={retry} retrying={query.stale.retrying} testID="chats.stale" />
+        ) : null}
         <ChatsList
           state={state}
           now={new Date()}

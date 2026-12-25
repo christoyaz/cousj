@@ -16,7 +16,7 @@
 //   "never blocks silently"), while those behind it still go;
 // - reads older pages (`before` the oldest id held, 30 at a time) when asked, and says whether more lie
 //   beyond them (`older`); an older page never moves the cursor of the live reads (B35 part 3d);
-// - while focused, moves the read marker up to the newest id each time a message of theirs is newer than the
+// - while focused and the app is in front, moves the read marker up to the newest id each time a message of theirs is newer than the
 //   last mark (mark_conversation_read never moves it back).
 // Everything still running when the screen goes is aborted and its answer dropped; the topic is left. What is
 // still unsent goes to waiting-sends.ts, in memory, which sends it while the chat is closed and gives it back
@@ -33,6 +33,7 @@ import {
 import type { Conversation, Message, MessagePage } from '@cousj/schemas';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAppActive } from '../../lib/app-active';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
 import { keepWaiting, takeWaiting, waitingEpoch, watchAccount } from './waiting-sends';
@@ -389,12 +390,26 @@ export function useConversation(
     return () => clearTimeout(timer);
   }, [joined, valid, conversationId]);
 
-  // The read marker, while focused, when a message of theirs is newer than the last mark.
+  // Back in front: read what came while away (05 §8).
+  const appActive = useAppActive();
+  const wasActive = useRef(appActive);
+  useEffect(() => {
+    const returned = appActive && !wasActive.current;
+    wasActive.current = appActive;
+    const session = sessionRef.current;
+    if (!returned || session === null) return;
+    // Before the first read is in, the return reads once more after it, as an event would.
+    if (session.thread === null) session.missed = true;
+    else void readNewer(session);
+  }, [appActive, readNewer]);
+
+  // The read marker, while focused and the app is in front, when a message of theirs is newer than the last mark.
+  const seen = focused && appActive;
   const query = held?.id === conversationId ? held.query : null;
   const messages = query?.status === 'ready' ? query.messages : null;
   useEffect(() => {
     const session = sessionRef.current;
-    if (!focused || messages === null || session === null || !session.alive) return;
+    if (!seen || messages === null || session === null || !session.alive) return;
     const theirs = messages.findLast((message) => !message.mine)?.id ?? 0;
     const newest = newestId(messages) ?? 0;
     if (theirs <= session.marked) return;
@@ -406,7 +421,7 @@ export function useConversation(
       // A mark that failed is tried again on the next render that sees the thread focused.
       if (result.error !== null && session.marked === newest) session.marked = before;
     });
-  }, [focused, messages]);
+  }, [seen, messages]);
 
   const send = useCallback(
     (content: MessageContent) => {
