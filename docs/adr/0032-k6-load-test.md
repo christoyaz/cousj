@@ -5,7 +5,9 @@
 
 ## Decision
 
-1. **Tool and image:** k6 `2.4.0`, as `grafana/k6:2.4.0@sha256:d41bb79c…a7a276` (the digest of its multi-architecture
+This ADR lands with the guard and the k6 script; the runner (`tools/load/run.ts`) lands in the next part of B101.
+
+1. **Tool and image:** k6 `2.4.0`, as `grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276` (the digest of its multi-architecture
    index, written in full in `tools/load/run.ts`, not in `infra/compose/images.lock`, so a deploy never pulls it). It runs in a container on the machine that starts the test; it is
    never installed in the repository, never part of the app or of any image we ship, and its scripts are our own
    code.
@@ -18,10 +20,10 @@
    refuses by itself; a test checks that every origin the guard hands over passes it. The script follows no redirect
    (`redirects: 0`) and fails the run when fewer than 99.5 % of its checks (the answer is 200) pass, so a redirect can neither leave our hosts
    with the key nor pass as a success.
-   2a. **No vendor report.** The runner passes `--no-usage-report`: k6's anonymous usage report would contact Grafana on
-   every run, and CLAUDE.md counts a vendor's report as contacting someone. The first two local runs of the cloud
-   session (23 Dec) were made before the flag existed; that session's network refuses unlisted hosts, so the report
-   most likely never left, but this was not checked.
+   - **No vendor report.** The runner passes `--no-usage-report`: k6's anonymous usage report would contact Grafana on
+     every run, and CLAUDE.md counts a vendor's report as contacting someone. The first two local runs of the cloud
+     session (23 Dec) were made before the flag existed; that session's network refuses unlisted hosts, so the report
+     most likely never left, but this was not checked.
 3. **Small by default, the design load by choice.** The default profile (`smoke`) is 5 requests a second for 20
    seconds. The design's morning peak (01 §15.1: about 10 a second, a burst of 100) needs `--full` and runs on the local
    stack only. Against staging the runner accepts only `--staging` with the `staging` profile (20 virtual users, 5
@@ -43,5 +45,5 @@ nothing of it. Cost row: $0 (a local container; staging runs use the host we alr
 
 ## What is not proven
 
-The runner and a 20-second smoke run passed against the local stack (cloud VM, 23 Dec): 100 requests, none failed,
+The runner (next part) and a 20-second smoke run with it passed against the local stack (cloud VM, 23 Dec): 100 requests, none failed,
 p95 4 ms. No run against staging; no signed-in scenario; no WebSocket (Realtime) scenario; no EXPLAIN evidence yet.

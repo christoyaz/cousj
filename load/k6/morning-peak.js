@@ -23,6 +23,12 @@ if (!ALLOWED_TARGET.test(BASE_URL)) {
 if (PROFILE !== 'smoke' && PROFILE !== 'peak' && PROFILE !== 'staging') {
   throw new Error('refused: PROFILE is smoke, peak or staging');
 }
+if (PROFILE !== 'staging' && BASE_URL.startsWith('https://')) {
+  throw new Error('refused: on our staging host only the staging profile runs');
+}
+if (PROFILE === 'staging' && !BASE_URL.startsWith('https://')) {
+  throw new Error('refused: the staging profile is for our staging host');
+}
 if (KEY === '') throw new Error('refused: COUSJ_LOAD_APIKEY is not set');
 
 const SMOKE = {
