@@ -2547,6 +2547,11 @@ private:
     - private.copy_series_route(uuid, uuid)
     - private.materialise_series(uuid, timestamp with time zone)
     - private.job_materialise_series(timestamp with time zone)
+    # B29 part 3, 03 §1.5, §6 (drafted by Claude from 03 §1.1 "Internal: other functions and pg_cron (owner)"):
+    # the two triggers that keep each occurrence's wall time and the nightly job that restores it.
+    - private.anchor_series_trip()
+    - private.reanchor_series_trip()
+    - private.job_dst_reanchor(timestamp with time zone)
     # B29 part P3a, 03 §4.2 step 7 (drafted by Claude from 03 §1.1 "Internal: other functions and pg_cron (owner)"):
     # the weekly repeat's input checks, which publish_trip's repeat path calls (P3b).
     - private.repeat_date(jsonb, text)
@@ -2673,6 +2678,7 @@ private:
     - private.deletion_due_at(timestamp with time zone) # B43: a scheduled deletion's latest completion, request plus ten days
     - private.deletion_earliest_at(timestamp with time zone) # B43: a scheduled deletion's earliest completion, request plus seven days
     - private.refuse_scheduled_deletion() # B43: trigger, refuses a new trip, seat, request or pin for a scheduled member
+    - private.keep_series_date() # B29: trigger, refuses moving a weekly series occurrence to another date
     - private.refuse_inactive_author() # B47: trigger, refuses the signed-in author's own new trip, series, request or pin once suspended or banned
     - private.running_trips(uuid) # B43: the trips a scheduled deletion keeps (in progress, or boarding with someone on board)
     - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each

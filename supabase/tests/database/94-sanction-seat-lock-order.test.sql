@@ -52,7 +52,7 @@ $$;
 
 select is((select count(*) from baseline as m where m.modes && array['For No Key Update', 'No Key Update', 'For Update']), 0::bigint,
   'before the sanction nothing holds a series row beyond the fixtures'' key share');
-select is(pg_temp.run_as('MOD', format('select public.admin_apply_sanction(%L::uuid, %L, %L, null, ''{}''::uuid[], null)',
+select is(pg_temp.run_as('MOD', format('select public.admin_apply_sanction(%L::uuid, %L, %L, null, ''{}''::uuid[], null, ''other'')',
   pg_temp.uid('U-ACC'), 'suspend_7d', 'Repeated rude messages from a passenger.')) ->> 'action', 'suspend_7d',
   'a passenger with a standing seat is suspended');
 select ok(exists (select 1 from series_modes as m where m.modes && array['For No Key Update', 'No Key Update']),

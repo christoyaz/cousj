@@ -162,7 +162,7 @@ create temp table lbl as select pg_temp.call('U-PIN', pg_temp.req('{"p_pickup_la
 select is((select r.pickup_label from public.ride_requests as r where r.id = (select (l.r #>> '{ok,request_id}')::uuid from lbl as l)),
   'Jounieh highway exit', 'the label is one line: the line break and the bidi override stripped, trimmed (08 §15.2; round 1)');
 select is(pg_temp.out(pg_temp.withdraw('U-PIN', (select (l.r #>> '{ok,request_id}')::uuid from lbl as l))), 'ok', 'withdrawn again');
-select is(pg_temp.try('U-PIN', '{"p_scope": "''weekly''"}'), 'invalid_input not_available', 'weekly waits for B29 (refused until then)');
+select is(pg_temp.try('U-PIN', '{"p_scope": "''weekly''"}'), 'invalid_input not_available', 'weekly on a trip that is no series occurrence is refused (B37 takes it on an occurrence: 84-weekly-request)');
 select is(pg_temp.try('U-PIN', '{"p_scope": "''sometimes''"}'), 'invalid_input one_of', 'an unknown scope');
 select is(pg_temp.try('U-PIN', '{"p_passenger_request_id": "gen_random_uuid()"}'), 'invalid_input not_available',
   'a passenger pin waits for B32');
