@@ -54,7 +54,7 @@ In order. `deploy.sh` logs each step with a time stamp and never prints a value 
 - the database has at least one active campus (the campuses and the 2026-27 holidays arrive by migration, so none of those is seeded by hand). The faculty list also arrives by migration (`20261223080000_b23_faculty_rows.sql`, B23), so the first-run **About you** page has its choices on a new host; the smoke test does not check it;
 - `ops-health` refuses a call without its token and, with it, reports this release and a database that answers;
 - Auth allows SSO only (no e-mail, phone or anonymous sign-up) and has a provider on;
-- Realtime accepts private channels only, and `pg_net` is closed to `anon` and `authenticated`;
+- Realtime accepts private channels only, `pg_net` is closed to `anon` and `authenticated`, and the database can still call its functions (without that no push is sent);
 - on staging, Keycloak publishes the public issuer and its admin routes are not public;
 - the console's own origin serves its page with HSTS and a CSP that has no `unsafe-*` source and `frame-ancestors 'none'`. A first deployment prints `SKIP` instead, since the console is installed after this test.
 
