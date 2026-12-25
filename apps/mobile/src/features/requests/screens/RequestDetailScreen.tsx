@@ -232,7 +232,7 @@ export function RequestDetailScreen({
             <View style={{ flex: 1, gap: theme.space['1'] }}>
               <Pressable
                 accessible
-                accessibilityRole="header"
+                accessibilityRole={onOpenPerson === undefined ? 'header' : 'button'}
                 accessibilityLabel={heading}
                 accessibilityHint={
                   onOpenPerson === undefined ? undefined : t('person.open.a11yHint')

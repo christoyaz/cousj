@@ -2,9 +2,9 @@
 -- seat's passenger can watch (a seat of a blocked or suspended passenger stays on a running trip, and does not count).
 -- Before this, when the only passenger cancelled, was marked absent, blocked or was blocked after Start trip, the
 -- driver's app was asked to restart and went on sending its position until the time limit. Both functions are
--- re-created from their latest text (20261220230000, 20261219090000); grants, comments and triggers are unchanged.
+-- re-created from their latest text (20261220230000, 20261225344600); grants and triggers are unchanged.
 -- replaces: private.notify_live_ended 20261220230000
--- replaces: public.start_live_session 20261219090000
+-- replaces: public.start_live_session 20261225344600
 create or replace function private.notify_live_ended(p_session_id uuid, p_driver_id uuid, p_reason public.live_end_reason)
 returns void
 language plpgsql volatile security definer set search_path = ''
@@ -42,6 +42,7 @@ declare
   v_expires timestamptz;
   v_id uuid;
   v_passenger uuid;
+  v_max integer;
 begin
   perform private.assert_active_member(v_uid);
   select * into v_trip from public.trips as t where t.id = p_trip_id and t.driver_id = v_uid for update;
@@ -65,6 +66,7 @@ begin
       detail = json_build_object('field', 'trip', 'state', v_trip.status, 'allowed', array['in_progress'],
         'rule', 'driver_not_started')::text, hint = 'errors.invalid_state';
   end if;
+
   if v_trip.direction = 'from_campus' and not exists (select 1 from public.bookings as b
       where b.trip_id = v_trip.id and b.status in ('confirmed', 'boarded') and private.is_active_member(b.passenger_id)
         and not private.is_blocked_between(v_uid, b.passenger_id)) then
@@ -85,7 +87,17 @@ begin
       detail = json_build_object('field', 'trip', 'state', v_trip.status, 'allowed', array['in_progress'],
         'rule', 'sharing_window_over')::text, hint = 'errors.invalid_state';
   end if;
-  if found then
+  -- 08 §14.2: limits.live_starts_per_trip (the trip row is locked above, so two starts cannot both be the last one).
+  -- An open session was returned above and is not a new start. A session the server ended (a roster change, L-6, or
+  -- the kill switch) does not count: the app must start again, and a passenger could use up the driver's starts.
+  v_max := (private.setting('limits.live_starts_per_trip') #>> '{}')::integer;
+  if (select count(*) from public.live_sessions as s where s.trip_id = v_trip.id
+      and (s.end_reason is null or s.end_reason not in ('roster_changed', 'switched_off'))) >= v_max then
+    raise exception using errcode = 'PT429', message = 'rate_limited',
+      detail = json_build_object('limit', 'limits.live_starts_per_trip', 'max', v_max)::text,
+      hint = 'errors.rate_limited';
+  end if;
+  if v_old.id is not null then
     update public.live_sessions as s set ended_at = v_now, end_reason = 'cap' where s.id = v_old.id;
   end if;
   insert into public.live_sessions (trip_id, driver_id, consent_version, started_at, expires_at)
@@ -107,4 +119,4 @@ $$;
 revoke all on function public.start_live_session(uuid) from public, anon, service_role;
 grant execute on function public.start_live_session(uuid) to authenticated;
 comment on function public.start_live_session(uuid) is
-  'B38a, 03 §3.16, §4.7: the trip''s driver opens the live session of a running trip they started; locks the kill switch''s row first; refused from a campus with no live seat; tells the live seats (live.started, in-app); metadata only.';
+  'B38a, 03 §3.16, §4.7: the trip''s driver opens the live session of a running trip they started; locks the kill switch''s row first; tells the live seats (live.started, in-app); metadata only; refused from a campus with no live seat.';

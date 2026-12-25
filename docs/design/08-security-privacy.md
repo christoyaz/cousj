@@ -1114,7 +1114,7 @@ All device events are POST bodies (never URLs), carry `client_event_id` for idem
 
 ### 14.1 Mechanism
 - **Database layer (every environment):** `private.rl_hit(p_action text, p_subject text, p_limit int, p_window interval)` keeps fixed-window counters in `rate_limit_counters(action, subject, window_start, hits)` with `insert … on conflict do update set hits = hits + 1 returning hits`; above the limit it raises `rate_limited` (HTTP 429, `detail = {limit, retry_after_s}`) [03 §1.3]. It runs inside the calling RPC's transaction, so a refused call changes nothing. The stored `action` is `<p_action>@<window seconds>`, so the two limits of one action in §14.2 (for example 60 per 10 min and 400 per day) keep separate counters even when their windows start at the same instant. Counters are purged 48 h after their window ends (amended Fri 13 Nov 2026, B11b cross-check; it was 48 h after `window_start`, which would reset a weekly limit; 02 §6.13.2).
-- The subject is the member's id; searches also count per trip for drivers. Values are `app_settings` rows (`limits.*`, `request.*`, `invite.*`, `pin.*`), editable by an admin with a reason.
+- The subject is the member's id (a trip or series id for their edits, B47; a conversation and member id for chat); searches also count per trip for drivers. Values are `app_settings` rows (`limits.*`, `request.*`, `invite.*`, `pin.*`), editable by an admin with a reason.
 - **Auth layer:** Supabase Auth's built-in per-IP limits (§5.3) [V].
 - **Edge layer (self-hosted production):** per-IP limits at the reverse proxy for the REST, Auth, webhook and Realtime routes. Decided (amended Wed 7 Oct 2026, ADD-SEC-RECON; 01 §7.2 wins): Caddy with the `caddy-ratelimit` plugin (Apache-2.0), a custom build from the security step on (01 §3, §7.2; B100); 01 §7.2 owns the routes, the key and the values. Nginx `limit_req` is no longer an option. Staging is the same self-hosted stack (01 AR-1), so it uses the same edge limits.
 - **Client IP (added Wed 7 Oct 2026, ADD-SEC):** every per-IP limit, at the edge and in Auth, counts the **full** client address from the client-IP chain of 01 §7.2 (Caddy trusts only `TRUSTED_PROXY_CIDRS`; GoTrue reads `Sb-Forwarded-For`, which only Caddy writes). The address is masked only when it is logged (§19.1). A client-supplied `X-Forwarded-For` or `Sb-Forwarded-For` never changes the count.
@@ -1142,6 +1142,10 @@ All device events are POST bodies (never URLs), carry `client_event_id` for idem
 | Push token registrations | member | 10 per day (new or moved tokens; a refresh of the member's own token is not counted, B13a review round 1) | `limits.push_tokens_per_day` (new) |
 | Consent grants (`record_consent`) | member | 20 grants per day (every grant call that passes the input checks, a no-op repeat included; a withdrawal is never limited, so withdrawing stays as easy as giving; added Sat 28 Nov 2026, B24 review rounds 1 and 2: the table it appends to and the audit log are append-only) | `limits.consents_per_day` (new) |
 | Sign-in, sign-up, token | IP | Supabase defaults | Auth config |
+
+*As built Wed 23 Dec 2026 (B47):* contests are counted in fixed 7-day Beirut windows; a live start past its limit
+is `rate_limited` with `{limit, max}` and no `retry_after_s`; sessions ended by a roster change (L-6) or the kill switch do not count. The upload, top-up and withdrawal rows come
+with X1 and X6.
 
 **Shared addresses (added Wed 7 Oct 2026, ADD-SEC).** Campus Wi-Fi and mobile carriers put many members behind few addresses (NAT) [I]. The per-IP limits only stop floods; every business limit above is per member. Before go-live (B100) the edge values and Auth's per-IP values are checked against the k6 morning-peak profile and STI's answer on campus NAT (01 OQ-WAF-3), so a busy campus address is not refused at 08:00.
 

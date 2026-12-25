@@ -223,3 +223,16 @@ describe('HelpScreen', () => {
     expect(fill()).toBeUndefined();
   });
 });
+
+// The contest window is a server setting (contest.window; 3 minutes in the demo): the answer says the real one.
+describe('the answer about a driver who did not come', () => {
+  it.each([
+    [1440, /can contest it within 24 h\.$/],
+    [3, /can contest it within 3 min\.$/],
+    [null, /can contest it for a limited time\.$/],
+  ])('with a window of %s minutes', async (contestMinutes, end) => {
+    await renderWithI18n(<HelpScreen {...props({ contestMinutes })} />);
+    await fireEvent.press(screen.getByTestId('help.faq.driverNoShow'));
+    expect(screen.getByText(end)).toBeOnTheScreen();
+  });
+});
