@@ -40,16 +40,17 @@ An ADR is required for:
 | [0024](0024-routing-engine-image.md)              | OSRM serves routes from `v26.9.0-debian`, pinned by digest; its graph is built off the host; off until the graph is there                         | accepted, Wed 23 Dec 2026 | B15                    |
 | [0026](0026-test-waf.md)                          | The test WAF: our Caddy with Coraza and the OWASP CRS, local first                                                                                | accepted, Wed 23 Dec 2026 | B50a                   |
 | [0027](0027-export-share-dependencies.md)         | The data export's share sheet: expo-file-system and expo-sharing (native)                                                                         | accepted, Wed 23 Dec 2026 | B43                    |
+| [0028](0028-web-scanners.md)                      | The weekly web scan runs ZAP and testssl as digest-pinned containers                                                                              | accepted, Wed 23 Dec 2026 | B50                    |
 | [0029](0029-eas-cli-in-actions.md)                | `eas-cli` 28.2.0 in GitHub Actions, from a lockfile of its own, to start Android builds in Expo                                                   | accepted, Thu 24 Dec 2026 | B04                    |
 | [0030](0030-task-manager-patch.md)                | A pnpm patch for expo-task-manager 57.0.24: its Android job is not persisted, so the app needs no boot permission                                 | accepted, Thu 24 Dec 2026 | B38a                   |
 | [0031](0031-screens-mounting-patch.md)            | A pnpm patch for react-native-screens 4.26.2: upstream's fix for a cold-start crash on Android                                                    | accepted, Thu 24 Dec 2026 | B21                    |
 | [0032](0032-k6-load-test.md)                      | k6 2.4.0 (container, pinned by digest) runs the load test; the runner refuses every target but the local stack and our staging host               | accepted, Wed 23 Dec 2026 | B101                   |
+| [0033](0033-ios-sign-in-alert.md)                 | Trap F3: the signed-in iOS flows tap "Continue" on the system's sign-in alert                                                                     | accepted, Fri 25 Dec 2026 | B21                    |
 
 ## Named by the design, not written yet
 
 | ADR                                                                    | Step | Source                          |
 | ---------------------------------------------------------------------- | ---- | ------------------------------- |
 | Moving the repository to WSL, only if the B03 measurements call for it | B03  | `BUILD-STEPS.md` B03; 01 §5.2.1 |
-| The trap F3 option                                                     | B21  | `BUILD-STEPS.md` B21            |
 
 09 §9.5 names "ADR-0001 stack, 0002 environments, 0003 iOS lane". 0001 records the stack's build tools (the workspace toolchain), so 0002 and 0003 keep their subjects ([decisions log](../decisions-log.md), B01b).
