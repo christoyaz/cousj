@@ -9,12 +9,15 @@ entrypoint on a patched copy of the listener template the gateway mounts (`infra
 and does not start if the line did not land. Both are edge and host files (Caddyfile, the compose overlay) and reach staging with the
 usual deploy. Proved by `caddyfile.test.ts` and `envoy-request-id.test.ts`, and by a run of the real Envoy v1.39.6 with the
 vendored files and the wrapper (the unpatched control replaced the id, the patched one kept it) behind stock Caddy 2.11.9
-with copies of these rules, in front of a small upstream.
+with copies of these rules, in front of a small upstream. That run was before `main` began mounting its own listener
+template (25 Dec); since then a real Envoy v1.39.6 loaded that template through the wrapper with
+`preserve_external_request_id: true`, and the id was not sent through it again.
 
 The files reach the host with the release: deploy.sh unpacks the whole commit (`git archive`) into its own release folder and runs
 Docker Compose from there, so `infra/envoy` is present, readable, before anything starts, and no change of deploy.sh or its lib is
 needed (`host-scripts.test.ts` pins it with the real overlay and files). A rollback returns to the previous release's own
-folder and compose file, which has no wrapper, so the gateway goes back to the unpatched one.
+folder and compose file; while that release predates this change it has no wrapper, so the gateway goes back to the
+unpatched one.
 
 ## CHANGELOG
 
