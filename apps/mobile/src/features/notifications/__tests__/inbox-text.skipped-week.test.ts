@@ -12,8 +12,9 @@ beforeAll(async () => {
   t = (await createI18n(en)).t;
 });
 const TRIP = '00000000-0000-4000-8000-0000000000b1';
+const CAMPUS = '3f2b8c1e-6a4d-4b7e-9c2a-1d5e8f0a7b3c';
 const read = (type: string, ctx: Record<string, string | boolean>) =>
-  inboxText(t, type, ctx, new Map());
+  inboxText(t, type, ctx, new Map([[CAMPUS, 'CST']]));
 
 describe('the passenger, booking.renewal_skipped', () => {
   it('names the date and tells the passenger to look for another ride', () => {
@@ -22,12 +23,12 @@ describe('the passenger, booking.renewal_skipped', () => {
       departure_at: '2027-06-28T04:30:00Z',
     });
     expect(row.title).toMatch(/^Your weekly seat on .*28.* couldn't be booked$/);
-    expect(row.description).toBe('Look for another ride for that day.');
+    expect(row.message).toBe('Look for another ride for that day.');
   });
   it('keeps the same sentence without a date when the ctx lacks one', () => {
     const row = read('booking.renewal_skipped', { trip_id: TRIP });
     expect(row.title).toBe("Your weekly seat couldn't be booked");
-    expect(row.description).toBe('Look for another ride for that day.');
+    expect(row.message).toBe('Look for another ride for that day.');
   });
 });
 
@@ -36,14 +37,31 @@ describe('the driver, series_booking.week_skipped', () => {
   it('says the seat is open to others when the ctx says so', () => {
     const row = read('series_booking.week_skipped', { ...at, seat_open: true });
     expect(row.title).toMatch(/^One weekly seat on .*28.* wasn't renewed$/);
-    expect(row.description).toBe("It's open to other passengers.");
+    expect(row.message).toBe("It's open to other passengers.");
   });
   it('leaves that sentence out when the car is full or the trip is not running', () => {
     const row = read('series_booking.week_skipped', { ...at, seat_open: false });
     expect(row.title).toMatch(/wasn't renewed$/);
-    expect(row.description ?? '').not.toContain('open to other passengers');
+    expect(row.message ?? '').not.toContain('open to other passengers');
   });
   it('leaves it out when the ctx does not say', () => {
-    expect(read('series_booking.week_skipped', at).description ?? '').not.toContain('open');
+    expect(read('series_booking.week_skipped', at).message ?? '').not.toContain('open');
   });
+});
+
+describe('the second line names the campus and the direction (03 §3.20, T-CAMP-9)', () => {
+  const ctx = {
+    trip_id: TRIP,
+    campus_id: CAMPUS,
+    direction: 'to_campus',
+    departure_at: '2027-06-28T04:30:00Z',
+  };
+  it.each(['booking.renewal_skipped', 'series_booking.week_skipped'])(
+    '%s keeps the campus line and puts its advice under it',
+    (type) => {
+      const row = read(type, { ...ctx, seat_open: true });
+      expect(row.description).toMatch(/· to CST$/);
+      expect(row.message).toBeDefined();
+    },
+  );
 });

@@ -24,7 +24,7 @@ export interface InboxText {
   title: string;
   description?: string;
   descriptionSpoken?: string;
-  /** What staff wrote to everyone on the trip; the row shows it whole. */
+  /** What staff wrote to everyone on the trip, or the app's own advice (a skipped week); the row shows it whole. */
   message?: string;
 }
 
@@ -246,7 +246,7 @@ function skippedWeek(
   const departure = instant(ctx, 'departure_at');
   const title =
     departure === undefined ? plain.title : t(words.dated, { date: formatDate(departure) });
-  return words.withBody ? { ...plain, title, description: t(words.body) } : { ...plain, title };
+  return words.withBody ? { ...plain, title, message: t(words.body) } : { ...plain, title };
 }
 
 /** The row's icon and words; never throws. */
