@@ -6,6 +6,8 @@
 -- window (BK-12); the opener may withdraw; a window that closes with no contest confirms the mark. Recorded, no
 -- money. T1 is moved in time as the owner. Fictitious people only; everything rolls back.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(115);
@@ -239,8 +241,6 @@ select matches(pg_temp.run_as('U-ACC', $$select public.open_contest('a3300000-00
   'a confirmed mark is not contested again');
 select pg_temp.reset($$update public.reliability_events set status = 'pending', resolved_at = null,
   contest_until = now() where booking_id = 'a3300000-0000-4000-8000-000000000001'$$);
--- No row from pg_cron's own run may land between this call and the read of its job_runs row.
-lock table private.job_runs in share mode;
 select private.job_trip_tick(now());
 select is((pg_temp.re1('passenger')).status::text, 'confirmed', 'the minute tick runs the window job');
 select is((select r.error from private.job_runs as r where r.job = 'trip-tick' order by r.id desc limit 1), null,
