@@ -16,6 +16,17 @@ const VIEWPORTS = {
 } as const;
 
 type Browser = keyof typeof BROWSERS;
+/**
+ * Firefox only (Fri 25 Dec 2026, the red nightlies 51717915222 and the one of 23 Dec): Caddy sends
+ * `Cross-Origin-Opener-Policy: same-origin` (design 08), and on the first navigation of a page, from about:blank to
+ * such a document, Firefox swaps process. Playwright's navigation then never settles, so `goto` waits out its
+ * timeout although the page is complete and no request is open (150 fresh opens of /login in CI: tablet 27 failed,
+ * desktop 6 with the header, 0 of 150 without it; waiting for `domcontentloaded` or `commit` fails the same way).
+ * The preference turns off that process swap in the test browser only; the server still sends the header and the
+ * header spec still checks it.
+ */
+const FIREFOX_PREFS = { 'browser.tabs.remote.useCrossOriginOpenerPolicy': false };
+
 const wanted = (process.env['CONSOLE_E2E_BROWSERS'] ?? 'chromium')
   .split(',')
   .map((name) => name.trim())
@@ -38,7 +49,11 @@ export default defineConfig({
   projects: wanted.flatMap((browser) =>
     Object.entries(VIEWPORTS).map(([size, viewport]) => ({
       name: `${browser}-${size}`,
-      use: { ...BROWSERS[browser], viewport },
+      use: {
+        ...BROWSERS[browser],
+        viewport,
+        ...(browser === 'firefox' ? { launchOptions: { firefoxUserPrefs: FIREFOX_PREFS } } : {}),
+      },
     })),
   ),
 });
