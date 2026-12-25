@@ -42,7 +42,7 @@ A **✓ Verified** mark next to a name means that member has completed a ride (a
 3. On a repeating trip, switch on **Every Monday** (the trip's weekday) if you want the seat every week. It is already on if you searched with **Every week**.
 4. Tap **Request a seat** again to send it.
 
-When the driver accepts a weekly request, this date is booked and so is each new date after it, with a "Seat renewed" notice. A week is left out without a notice if the trip is full or you already have something at that time.
+When the driver accepts a weekly request, this date is booked and so is each new date after it, with a "Seat renewed" notice. If a week cannot be booked (for example the car is full), you are told "Your weekly seat on … couldn't be booked", so look for another ride for that day.
 
 You may have up to five requests open at once. When one is accepted, your other requests for the same day and direction are withdrawn for you ("Withdrawn automatically: another request was accepted"). A request closes by itself after 12 hours, or 15 minutes before the trip leaves, whichever is first, and you cannot request a trip that leaves in less than 15 minutes.
 

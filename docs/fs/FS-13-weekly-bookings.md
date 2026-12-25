@@ -10,7 +10,7 @@
 | Screens | M12, M22, M27, M31 |
 | Console pages | — |
 | Settings | — |
-| Notifications | booking.renewed, series_booking.ended |
+| Notifications | booking.renewed, booking.renewal_skipped, series_booking.week_skipped, series_booking.ended |
 | Test flows | — |
 | Brief and addendum rows | F-07, F-08, F-09, O-12, ADD-DOC-FEAT |
 | Status | designed |
@@ -21,7 +21,7 @@
 
 Tests cited below: `database/` is `supabase/tests/database/`; `*/__tests__/` paths are under `apps/mobile/src/features/`.
 
-- A weekly seat is asked for on one date of a repeating trip (FS-05). That date must still belong to an active series, must not have been edited on its own, and its Beirut weekday must be one the series runs on. (`database/84-weekly-request.test.sql`)
+- A weekly seat is asked for on one date of a repeating trip (FS-05). That date must still belong to an active series, and its Beirut weekday must be one the series runs on. (`database/84-weekly-request.test.sql`)
 - The caller meets the rules of an ordinary seat request (FS-07) and holds no active or paused weekly seat on that series and weekday. (`database/84-weekly-request.test.sql`)
 - The trip page offers the switch when this trip's weekday is one of the series' weekdays. (`trip/__tests__/PassengerTrip.test.tsx`)
 
@@ -37,7 +37,7 @@ Tests cited below: `database/` is `supabase/tests/database/`; `*/__tests__/` pat
 
 **Accept.** The driver's request page says the request is for every week (M29). Accepting books this date and makes the standing seat in the same step. If the series has ended or paused, or the date has left it, the accept is refused and the request stays pending, so the driver can still decline it. A driver who accepts one date does not accept it weekly by another route: passenger invites are for one date only (FS-10). (`database/84-weekly-accept.test.sql`, `requests/__tests__/RequestRoute.test.tsx`; invites: no test)
 
-**Renew.** When a new date of the series is created, the server books each active seat of that weekday on it, puts the pickup on the route and sends the passenger an inbox notice (`booking.renewed`). A seat made after a date already exists is filled in by the next hourly run. A date is skipped for one passenger, with no notice, when the trip is full or was edited on its own, the passenger already has a booking on it, something at that time or a ride for that need that day, is not an active member, or a block stands between the two members. A skipped date is not queued. (`database/87-series-renewal.test.sql`, `database/87-series-renewal-cases.test.sql`; some skip reasons: no test)
+**Renew.** When a new date of the series is created, the server books each active seat of that weekday on it, puts the pickup on the route and sends the passenger an inbox notice (`booking.renewed`). A seat made after a date already exists is filled in by the next hourly run. A week is skipped for one passenger when the trip is full, the passenger has something else at that time or a ride for that need that day, is suspended, or the driver moved that date to another time the same day. Both sides are then told, with no cause (`booking.renewal_skipped` to the passenger, `series_booking.week_skipped` to the driver). Nobody is told when a block stands, the passenger already has a booking on that trip (also one they cancelled), the driver skipped the date, it is a holiday, or or the date was moved to another day. A skipped week is not queued. (`database/87-series-renewal.test.sql`, `database/87-series-renewal-cases.test.sql`, `database/88-series-renewal-notices.test.sql`)
 
 **Cancel one date.** "Cancel my seat" asks "Only Mon 12 Oct" or "Stop my weekly seat". The first cancels that booking; the seat stays and later dates are still booked. (`database/89-weekly-cancel.test.sql`, `trip/__tests__/PassengerTrip.test.tsx`)
 
