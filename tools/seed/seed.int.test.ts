@@ -193,7 +193,7 @@ function seriesProblems(now: Date): string[] {
 }
 
 describe('the demo seed on the local database', () => {
-  it('loads the 40 members and the 22 trips with their stops', () => {
+  it('loads the 40 members and the 35 trips with their stops', () => {
     expect(
       seeded(`select json_build_object(
         'users', (select count(*) from auth.users),
@@ -201,7 +201,7 @@ describe('the demo seed on the local database', () => {
         'profiles', (select count(*) from public.profiles where is_demo),
         'links', (select count(*) from private.identity_links),
         'roles', (select count(*) from public.user_roles),
-        -- the 22 one-off trips; the series' own occurrences (IE2) depend on the day of the reset and are counted below
+        -- the 35 one-off trips (22, and the 13 of B104's density); the series' own occurrences (IE2) depend on the day of the reset and are counted below
         'trips', (select count(*) from public.trips where series_id is null),
         'stops', (select count(*) from public.trip_stops as s join public.trips as t on t.id = s.trip_id
                   where t.series_id is null),
@@ -212,8 +212,8 @@ describe('the demo seed on the local database', () => {
       profiles: 40,
       links: 40,
       roles: 2,
-      trips: 22,
-      stops: 57,
+      trips: 35,
+      stops: 88,
       blocks: 2,
     });
   });
@@ -290,7 +290,7 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     );
   });
 
-  it('seeds the rides: 13 seats (7 upcoming, 6 completed), 12 pending requests, one chat per seat', () => {
+  it('seeds the rides: 18 seats (7 upcoming, 11 completed), 12 pending requests, one chat per seat', () => {
     expect(
       seeded(`select json_build_object(
         'confirmed', (select count(*) from public.bookings where status = 'confirmed'),
@@ -308,10 +308,10 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
         'unsourced', (select count(*) from public.bookings where status = 'completed' and arrival_source is null))`),
     ).toEqual({
       confirmed: 7,
-      completed: 6,
+      completed: 11,
       pending: 12,
-      accepted: 17, // the 13 seats, the 2 absent passengers of IE2 and the 2 late cancellations of IE3
-      chats: 17,
+      accepted: 22, // the 18 seats (B104's 5 past commutes among them), the 2 absent passengers of IE2 and the 2 late cancellations of IE3
+      chats: 22,
       quiet: 0,
       future: 0,
       seats_ok: true,
@@ -408,7 +408,7 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
                         and user_id in ('${KARIM}', '${MAYA}')),
         'pushes', (select count(*) from private.notification_outbox as o join public.notifications as n
                      on n.id = o.notification_id where n.dedupe_key like 'seed:%'))`),
-    ).toEqual({ accepted: 17, seats: 17, invited: 4, unread_seeded: 4, unread_demo: 0, pushes: 0 });
+    ).toEqual({ accepted: 22, seats: 22, invited: 4, unread_seeded: 4, unread_demo: 0, pushes: 0 });
   });
 
   it('DS-02 and DS-03: the demo profile, no upcoming Monday trip for Karim but today’s on a Monday, no completed drive for the find-01 driver', () => {

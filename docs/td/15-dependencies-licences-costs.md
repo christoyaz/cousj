@@ -34,10 +34,11 @@ Direct dependencies; licences as printed by `pnpm licenses list` on 23 Dec 2026.
 | supabase-js, TanStack Query, zod, i18next, react-i18next                                                                                                                                                                                  | MIT                        |
 | Console: react-router, Radix dialog and toast, clsx, tailwind-merge, get-nonce                                                                                                                                                            | MIT                        |
 | Console: class-variance-authority · lucide-react · Inter font (`@fontsource-variable/inter`)                                                                                                                                              | Apache-2.0 · ISC · OFL-1.1 |
+| Mobile: Inter font (`@expo-google-fonts/inter`)                                                                                                                                                                                           | MIT AND OFL-1.1            |
 
 ## The licence check
 
-[`tools/checks/licences.ts`](../../tools/checks/licences.ts) runs in every pull request. It accepts OSI-approved licences and ODbL-1.0, CC-BY-4.0, CC0-1.0 and OFL-1.1; it refuses GPL, AGPL and LGPL in the app or console bundles. On 23 Dec 2026 it reported `OK (865 packages, 604 shipped in the app or the console)`.
+[`tools/checks/licences.ts`](../../tools/checks/licences.ts) runs in every pull request. It accepts OSI-approved licences and ODbL-1.0, CC-BY-4.0, CC0-1.0 and OFL-1.1; it refuses GPL, AGPL and LGPL in the app or console bundles. On 23 Dec 2026 it reported `OK (865 packages, 604 shipped in the app or the console)`. That shipped count left out what the apps ship through workspace packages; since 24 Dec 2026 it is counted (the report below lists what ships).
 
 It checks npm packages only, not container images, and it does not check that each external host has a register row.
 
@@ -49,7 +50,7 @@ Exceptions ([`security/licence-exceptions.yaml`](../../security/licence-exceptio
 | Semgrep image | LGPL-2.1 engine; the image also holds a proprietary binary | CI only; only the LGPL engine runs                                        |
 | splinter SQL  | none stated                                                | database advisor, fetched at a pinned commit in CI, never copied          |
 
-A generated licence report (design 09 §9.3) is **not built yet**; `pnpm -r licenses list --prod` lists the production licences. A software bill of materials comes from `pnpm sbom` ([ADR 0004](../adr/0004-sbom-tool.md)).
+The generated licence report (design 09 §9.3) is [`docs/generated/licences.md`](../generated/licences.md): a dated snapshot of the production npm packages, written by hand with `node tools/docs/licences.ts` after `pnpm install`, not checked for drift. It does not cover container images, Deno imports, native libraries or development dependencies. A software bill of materials comes from `pnpm sbom` ([ADR 0004](../adr/0004-sbom-tool.md)).
 
 ## Map data, style, fonts and icons
 

@@ -3,16 +3,22 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
+import type { RoutesFile } from '../golden/routes.ts';
 import { campusPoints } from '../tiles/build.ts';
 import {
   checkGraph,
+  COORDINATE_LINE,
   GOLDEN,
   LOAD_REQUESTS,
   loadGraph,
+  logLeaks,
   MAX_SNAP_M,
   MEMORY_LIMIT,
   percentile95,
+  routeDistances,
+  routeFile,
   serveArgs,
+  shownLog,
 } from './check.ts';
 
 const BASE = 'http://127.0.0.1:5055';
@@ -163,5 +169,142 @@ describe('the load on the server (04 §3.1: route p95 < 500 ms, /table p95 < 100
     expect(percentile95(Array.from({ length: 100 }, (_, i) => 100 - i))).toBe(95);
     expect(percentile95([7])).toBe(7);
     expect(percentile95([])).toBe(0);
+  });
+});
+
+describe('the routes of packages/test-fixtures/golden/routes.json', () => {
+  const routes = routeFile();
+  const answering =
+    (km: (url: string) => number): ((url: string) => Promise<Response>) =>
+    (url) =>
+      Promise.resolve(
+        km(url) < 0
+          ? Response.json({ code: 'NoRoute' }, { status: 400 })
+          : Response.json({ code: 'Ok', routes: [{ distance: km(url) * 1000 }] }),
+      );
+
+  it('asks every one of the 12, from its own start to its own end, and prints each distance', async () => {
+    const asked: string[] = [];
+    const lines = await routeDistances(BASE, routes, (url) => {
+      asked.push(url);
+      return answering(() => 12.34)(url);
+    });
+    const file = JSON.parse(
+      readFileSync(join(repoRoot, 'packages/test-fixtures/golden/routes.json'), 'utf8'),
+    ) as RoutesFile;
+    expect(routes).toHaveLength(12);
+    expect(asked).toEqual(
+      file.routes.map(
+        (r) =>
+          `${BASE}/route/v1/driving/${String(r.from.lon)},${String(r.from.lat)};${String(r.to.lon)},${String(r.to.lat)}?overview=false`,
+      ),
+    );
+    expect(lines).toEqual(file.routes.map((r) => `${r.id}: 12.3 km`));
+  });
+
+  it('says so where the graph has no route', async () => {
+    const lines = await routeDistances(
+      BASE,
+      routes,
+      answering(() => -1),
+    );
+    expect(lines).toContain('golden-dora-cst: no route');
+    expect(lines).toHaveLength(12);
+  });
+
+  it('says so where the server gives no answer, and asks the rest', async () => {
+    const lines = await routeDistances(BASE, routes, (url) =>
+      url.includes('35.5575') || url.includes('35.6195')
+        ? Promise.reject(new Error('socket hang up'))
+        : answering(() => 1)(url),
+    );
+    expect(lines).toContain('golden-kaslik-exit-cst: no answer');
+    expect(lines).toHaveLength(12);
+  });
+});
+
+// PT-LOG-01 (design 08 §19.2, 04 PV-2): every OSRM URL carries coordinates, so the router must write none of them.
+describe('the routing log holds no coordinate', () => {
+  const compose = (file: string) =>
+    (
+      parse(readFileSync(join(repoRoot, 'infra/compose', file), 'utf8')) as {
+        services: { osrm: { command: string[]; ports?: unknown } };
+      }
+    ).services.osrm;
+
+  it.each(['docker-compose.cousj.yml', 'docker-compose.dev.yml'])(
+    'runs the router at errors only, since its warnings name the request, and publishes no port (%s)',
+    (file) => {
+      const { command, ports } = compose(file);
+      expect(command[command.indexOf('--verbosity') + 1]).toBe('ERROR');
+      expect(command.filter((arg) => arg === '--verbosity')).toHaveLength(1);
+      expect(ports).toBeUndefined();
+    },
+  );
+
+  it("counts a line by the host's own nightly pattern for coordinates", () => {
+    const scan = readFileSync(join(repoRoot, 'infra/scripts/log-scan.sh'), 'utf8');
+    expect(scan).toContain(`'${COORDINATE_LINE}'`);
+  });
+
+  const quiet = () => Promise.resolve(Response.json({ code: 'NoRoute' }, { status: 400 }));
+
+  it('asks the router for what it refuses too, then reads its log', async () => {
+    const asked: string[] = [];
+    let readAfter = -1;
+    await logLeaks(
+      BASE,
+      (url) => {
+        asked.push(url);
+        return quiet();
+      },
+      () => {
+        readAfter = asked.length;
+        return '';
+      },
+    );
+    expect(asked.length).toBeGreaterThanOrEqual(2);
+    expect(asked.every((url) => /3[34]\.\d{4}/.test(url))).toBe(true);
+    expect(readAfter).toBe(asked.length);
+  });
+
+  it('still reads the log when the server has died, and says it did not answer', async () => {
+    const dead = () => Promise.reject(new TypeError('fetch failed'));
+    const { problems } = await logLeaks(BASE, dead, () => '');
+    expect(problems).toEqual(['log: the server did not answer']);
+  });
+
+  it('shows a failed server log without the lines that name a place', () => {
+    const shown = shownLog('killed\n200 /route/v1/driving/35.6,33.9;35.5,33.8\nLAT=33.9\n');
+    expect(shown).toContain('killed');
+    expect(shown).not.toContain('33.');
+    expect(shown).toContain('2 line(s) withheld');
+  });
+
+  // The job log is public: the container's own output reaches it only through shownLog.
+  it('prints the container log no other way', () => {
+    const source = readFileSync(join(repoRoot, 'tools/osrm/check.ts'), 'utf8');
+    expect(source).not.toContain("docker(['logs'");
+    expect(source.match(/console\.log\(shownLog\(containerLog\(\)\)\)/g)).toHaveLength(2);
+  });
+
+  it('passes a log of warnings that name no place', async () => {
+    const log = () => '[warn] Loading took 3.2104 s\n[info] version v26.9.0\n';
+    expect((await logLeaks(BASE, quiet, log)).problems).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a request line',
+      '25-12-2026 10:00:00 127.0.0.1 - - 200 /route/v1/driving/35.6,33.9;35.5,33.8',
+    ],
+    ['a request line with short numbers', '200 /table/v1/driving/35.6,33.9;35.5,33.8'],
+    ['a bare coordinate', '[warn] no segment near 35.561234,33.866012'],
+    ['a named one', '[error] LAT=33.9'],
+  ])('fails on %s, and does not repeat it', async (_name, line) => {
+    const { problems, lines } = await logLeaks(BASE, quiet, () => `ok\n${line}\n`);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('1 line');
+    expect([...problems, ...lines].join('\n')).not.toContain('33.');
   });
 });

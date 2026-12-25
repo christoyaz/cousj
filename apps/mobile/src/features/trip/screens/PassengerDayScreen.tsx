@@ -15,7 +15,7 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { decodePolyline } from '../../../lib/polyline';
-import { formatTime } from '../../../lib/time';
+import { formatTime, pickupRange } from '../../../lib/time';
 import { RouteMap, type LatLng } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import {
@@ -34,6 +34,7 @@ import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { quickReplyKey, quickReplySet } from '../../chat';
 import { OfflineNotice } from '../../connection';
 import type { LiveCarView } from '../../live/live-car';
+import { myStop } from '../my-stop';
 import { passengerDay } from '../trip-day-passenger';
 import { useAnnounceChange } from '../useAnnounceChange';
 import { useSayLine } from '../useSayLine';
@@ -111,15 +112,8 @@ export function PassengerDayScreen({
   const campusAt = latLng(
     trip.stops.find((s) => s.kind === (toCampus ? 'destination' : 'origin'))?.point,
   );
-  const named = trip.stops.filter(
-    (s) => (s.kind === 'pickup' || s.kind === 'dropoff') && s.label === trip.myBooking.pickupLabel,
-  );
-  // two stops can share a name (the nearest place): my promised time then tells mine apart
-  const promisedMine = named.filter((s) => s.promisedAt === trip.myBooking.promisedAt);
-  const mine = named.length > 1 ? (promisedMine[0] ?? named[0]) : named[0];
-  // a live time only of a stop surely mine: never another rider's
-  const mySeq = named.length === 1 || promisedMine.length === 1 ? mine?.seq : undefined;
-  const myStop = latLng(mine?.point);
+  const { mine, mySeq } = myStop(trip);
+  const myPoint = latLng(mine?.point);
   const departure = toCampus
     ? latLng(trip.stops.find((s) => s.kind === 'origin')?.point)
     : undefined;
@@ -141,6 +135,33 @@ export function PassengerDayScreen({
     liveCampusAt > day.arrivesBy.getTime()
       ? new Date(liveCampusAt)
       : null;
+  // The time chips (07 §5.3, S0-34): "You · 07:41" on my own stop and the campus's time on the way there; no other
+  // rider is named or placed. My stop reads the card's time (to the campus, the centre of its pickup range, gone once
+  // I am on board) and is only placed when it is surely mine.
+  const riding = ['confirmed', 'boarded'].includes(trip.myBooking.status) && day.bar !== 'over';
+  const myEta = liveStopAt ?? (mine?.etaAt == null ? null : Date.parse(mine.etaAt));
+  let myTime: string | null = null;
+  if (mySeq !== undefined && riding) {
+    if (!toCampus && myEta !== null) {
+      myTime = formatTime(new Date(Math.round(myEta / 60_000) * 60_000));
+    } else if (toCampus && day.pickup !== null) {
+      const { from, to } = pickupRange(
+        liveStopAt === undefined ? day.pickup.etaAt : new Date(liveStopAt),
+        day.pickup.promisedAt,
+      );
+      myTime = formatTime(new Date((from.getTime() + to.getTime()) / 2));
+    }
+  }
+  const campusBy = day.bar === 'over' ? null : by;
+  const code = trip.campus.code;
+  const chips = [
+    ...(myPoint !== undefined && myTime !== null
+      ? [{ at: myPoint, text: t('map.chip.you', { time: myTime }) }]
+      : []),
+    ...(campusAt !== undefined && campusBy !== null
+      ? [{ at: campusAt, text: t('map.chip.campusBy', { code, time: campusBy }) }]
+      : []),
+  ];
   // The late line is announced when it first shows and when it moves by 2 min or more from what was announced
   // (05 M36 A11y): a drift of a minute is not read out, and the changes add up until they reach 2 min.
   const lateMs = lateAt === null ? null : lateAt.getTime();
@@ -203,9 +224,14 @@ export function PassengerDayScreen({
         <RouteMap
           route={route}
           {...(departure === undefined ? {} : { departure })}
-          {...(myStop === undefined ? {} : { myStop })}
+          {...(myPoint === undefined ? {} : { myStop: myPoint })}
           {...(carAt === undefined ? {} : { car: carAt })}
-          campus={{ at: campusAt, code: trip.campus.code }}
+          chips={chips}
+          campus={{
+            at: campusAt,
+            code,
+            ...(campusBy === null ? { shortName: trip.campus.shortName } : {}),
+          }}
           attributionBottom={sheetHeight}
           testID="tripday.map"
         />
@@ -228,6 +254,7 @@ export function PassengerDayScreen({
         />
       </View>
       <AppBottomSheet
+        name={t('sheet.name.tripDay.a11y')}
         testID="tripday.sheet"
         onIndexChange={(_index, height) => setSheetHeight(height)}
         peek={

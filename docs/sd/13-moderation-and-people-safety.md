@@ -8,15 +8,15 @@ This chapter covers what a member can do about another member, what staff can do
 
 ## Status in brief
 
-| Area                                                 | State on `main`                                                                                                                                                                                                      |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Report, block, charter, chat term filter             | Built (database and app)                                                                                                                                                                                             |
-| Staff report queue, triage, warn, suspend, ban, lift | Built (database and console pages). The console has sign-in, callback, no-access and MFA pages (component tests); a sign-in from a browser was run on a local stack only, not in CI (B19, `apps/console/e2e-stack/`) |
-| Contests (no-show and late-arrival marks)            | Built                                                                                                                                                                                                                |
-| Ratings (X4)                                         | **Not built**                                                                                                                                                                                                        |
-| Urgence screen (X5)                                  | **Not built**; `features.urgence` is off                                                                                                                                                                             |
-| Escalation to USJ's harassment procedure             | **Not built** and not written; an in-console "escalate" only moves a report to administrators                                                                                                                        |
-| Retention of reports, sanctions and chats            | Chats: built (30 days after the trip unless held). Closed reports and ended sanctions: built, 12 months (B43)                                                                                                        |
+| Area                                                 | State on `main`                                                                                                                                                                                             |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Report, block, charter, chat term filter             | Built (database and app)                                                                                                                                                                                    |
+| Staff report queue, triage, warn, suspend, ban, lift | Built (database and console pages). The console has sign-in, callback, no-access and MFA pages (component tests); a sign-in from a browser runs on a local stack and in CI (B19, `apps/console/e2e-stack/`) |
+| Contests (no-show and late-arrival marks)            | Built                                                                                                                                                                                                       |
+| Ratings (X4)                                         | **Not built**                                                                                                                                                                                               |
+| Urgence screen (X5)                                  | **Not built**; `features.urgence` is off                                                                                                                                                                    |
+| Escalation to USJ's harassment procedure             | **Not built** and not written; an in-console "escalate" only moves a report to administrators                                                                                                               |
+| Retention of reports, sanctions and chats            | Chats: built (30 days after the trip unless held). Closed reports and ended sanctions: built, 12 months (B43)                                                                                               |
 
 None of this has a device or staging run recorded here; the proofs are database, component and console tests.
 
@@ -66,4 +66,6 @@ None of this has a device or staging run recorded here; the proofs are database,
 - The app has a help page with a support contact and no emergency feature. It makes no promise of a response to an emergency.
 - Serious cases (threats, harassment as a possible offence) belong to USJ's own procedure, outside the app. That procedure, the moderators' names and the response times are for USJ to set.
 
-TODO(docs): the harassment escalation path to USJ's procedure and moderator service levels (with STI); ratings (X4 mini-gate); Urgence screen (X5 mini-gate); report retention (B43).
+Closed reports and their evidence, and ended sanctions, are deleted after 12 months by the nightly job (`90-retention-reports.test.sql`); an open report, open contest or held chat keeps what it needs.
+
+TODO(docs): the harassment escalation path to USJ's procedure and moderator service levels (with STI); ratings (X4 mini-gate); Urgence screen (X5 mini-gate).
