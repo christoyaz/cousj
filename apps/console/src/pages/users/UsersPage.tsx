@@ -94,12 +94,17 @@ export function UsersPage() {
         />
       ) : null}
       {/* Always mounted, so a screen reader hears the outcome of each search (06 §8.3). */}
-      <p aria-live="polite" className={found.data?.rows.length === 0 ? undefined : 'sr-only'}>
-        {found.data === undefined
-          ? ''
-          : found.data.rows.length === 0
-            ? t('console.users.search.none')
-            : t('console.users.search.count', { found: found.data.rows.length })}
+      <p
+        aria-live="polite"
+        className={found.isFetching || found.data?.rows.length === 0 ? undefined : 'sr-only'}
+      >
+        {found.isFetching
+          ? t('console.users.search.searching')
+          : found.data === undefined
+            ? ''
+            : found.data.rows.length === 0
+              ? t('console.users.search.none')
+              : t('console.users.search.count', { found: found.data.rows.length })}
       </p>
       {found.data === undefined || found.data.rows.length === 0 ? null : (
         <>

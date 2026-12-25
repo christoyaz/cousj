@@ -7,12 +7,11 @@
 // topic (useTripTopic) reads the trip again when it changes, for the driver's day and the passenger's alike. Once the
 // trip has arrived the wrap-up (M40) opens over it, for either (WrapUpHost).
 import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
-import { useAppTheme } from '../../../theme/theme';
-import { ErrorState } from '../../../ui';
+import { ErrorState, Skeleton } from '../../../ui';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { endLiveSharing } from '../../live/live-start';
 import { useLiveCar } from '../../live/useLiveCar';
@@ -24,10 +23,12 @@ import { useTripDayActions } from '../useTripDayActions';
 import { useTripTopic } from '../useTripTopic';
 import { usePassengerDayActions } from '../usePassengerDayActions';
 import { usePickupCode } from '../usePickupCode';
+import { DayStatePage } from './DayStatePage';
 import { PassengerDayScreen, type PassengerDayPage } from './PassengerDayScreen';
 import { TripDayScreen } from './TripDayScreen';
 import { hiddenFromAccessibility } from '../../../ui/state';
-import { hasWrapUp, WrapUpHost } from './WrapUpHost';
+import { passengerSeatMarked } from '../trip-wrap-up';
+import { hasWrapUp, opensWrapUp, WrapUpHost } from './WrapUpHost';
 
 const REF = 'M36';
 
@@ -58,18 +59,23 @@ function PassengerDayRoute({
     passengerDay(trip, now).status === 'live' &&
     (trip.myBooking.status === 'confirmed' || trip.myBooking.status === 'boarded');
   const car = useLiveCar(tripId, live, trip);
+  // My mark or my result is read here while the trip still runs for the others (05 M39 Accept, M40, §6.8): a seat
+  // marked absent (or under review) reads and contests it, a seat dropped off shows its result.
+  const absent = passengerSeatMarked(trip.status, trip.myBooking.status);
+  const early = trip.myBooking.status === 'completed';
+  // early also covers an interrupted trip on which my seat had completed
+  const up = opensWrapUp(trip.status, absent || early, early);
+  const focused = useIsFocused();
   return (
     <>
-      <View
-        style={{ flex: 1 }}
-        {...(hasWrapUp(trip.status) && !wrapUp.closed ? hiddenFromAccessibility : {})}
-      >
+      <View style={{ flex: 1 }} {...(up && !wrapUp.closed ? hiddenFromAccessibility : {})}>
         <PassengerDayScreen
           trip={trip}
           now={now}
           actions={actions}
           pickupCode={pickupCode}
           car={car}
+          focused={focused}
           onBack={() => router.back()}
           onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
           onMessage={(conversationId) =>
@@ -83,6 +89,10 @@ function PassengerDayRoute({
         viewer="passenger"
         direction={trip.direction}
         campus={trip.campus.shortName}
+        absent={absent}
+        early={early}
+        completedSeat={early}
+        review={trip.myBooking.status === 'disputed'}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
       />
@@ -91,7 +101,6 @@ function PassengerDayRoute({
 }
 
 export function TripDayRoute() {
-  const theme = useAppTheme();
   const { t } = useTranslation();
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
@@ -106,6 +115,26 @@ export function TripDayRoute() {
   const now = useNow();
   const actions = useTripDayActions(tripId, refetch);
   useTripTopic(tripId, refetch);
+  // The clock starts a trip at its departure and says so on the trip topic. A message that is late or lost must not
+  // leave the open day on « Start trip » with no « Arrived »: past the departure, a day that still reads the trip as
+  // not started reads it again at each tick of the clock (every 30 s, until the trip reads as started).
+  const notStarted =
+    query.status === 'ready' &&
+    (query.trip.status === 'scheduled' || query.trip.status === 'boarding') &&
+    now.getTime() >= Date.parse(query.trip.departureAt);
+  // (The read the screen made when it opened counts: only a later tick reads again.)
+  const openedAt = useRef(now);
+  useEffect(() => {
+    if (notStarted && now !== openedAt.current) refetch();
+  }, [notStarted, now, refetch]);
+  // Back from the background with the day still open: the clock, the driver or a cancel may have changed the trip
+  // while the phone was away and the topic's messages do not arrive then, so the day reads the trip again.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refetch();
+    });
+    return () => subscription.remove();
+  }, [refetch]);
   // The trip is over (arrived, completed, cancelled): sharing ends with it (04 §5.7), whichever screen started it.
   const overTrip =
     query.status === 'ready' &&
@@ -118,12 +147,16 @@ export function TripDayRoute() {
   }, [overTrip]);
 
   if (query.status === 'loading') {
-    return <View style={{ flex: 1, backgroundColor: theme.colors.surface }} />;
+    return (
+      <DayStatePage onBack={() => router.back()} testID="tripday.loading">
+        <Skeleton screen={t('tripday.loading.screen')} rows={2} testID="tripday.loading" />
+      </DayStatePage>
+    );
   }
   if (query.status === 'error') {
     const failure = errorText(query.error, REF);
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+      <DayStatePage onBack={() => router.back()} testID="tripday.error">
         <ErrorState
           text={t(failure.key, failure.params)}
           onRetry={refetch}
@@ -131,7 +164,7 @@ export function TripDayRoute() {
           retrying={query.retrying}
           testID="tripday.error"
         />
-      </View>
+      </DayStatePage>
     );
   }
   // get_trip's passenger page is the booked passenger's (parsePassengerTrip).
@@ -141,11 +174,14 @@ export function TripDayRoute() {
   if (query.status === 'notFound' || query.trip.relation !== 'driver') {
     return <Redirect href={`/trip/${tripId}`} />;
   }
+  const completedSeat = query.trip.seats.some((seat) => seat.status === 'completed');
   return (
     <>
       <View
         style={{ flex: 1 }}
-        {...(hasWrapUp(query.trip.status) && !wrapUpClosed ? hiddenFromAccessibility : {})}
+        {...(hasWrapUp(query.trip.status, completedSeat) && !wrapUpClosed
+          ? hiddenFromAccessibility
+          : {})}
       >
         <TripDayScreen
           trip={query.trip}
@@ -162,6 +198,7 @@ export function TripDayRoute() {
         tripId={query.trip.id}
         status={query.trip.status}
         viewer="driver"
+        completedSeat={completedSeat}
         direction={query.trip.direction}
         campus={query.trip.campus.shortName}
         closed={wrapUp.closed}

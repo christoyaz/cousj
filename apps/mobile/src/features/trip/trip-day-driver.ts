@@ -63,6 +63,8 @@ export interface DriverDay {
   bar: DayBar;
   /** Arrived is open: from the departure time. */
   arrived: boolean;
+  /** False from a campus with no live seat: the server opens no new session then (03 §3.16, 08 L-5). */
+  shareable: boolean;
 }
 
 const LIVE: ReadonlySet<DriverTripSeat['status']> = new Set(['confirmed', 'boarded']);
@@ -98,14 +100,29 @@ export function driverDay(
 ): DriverDay {
   const ordered = [...trip.stops].sort((a, b) => a.seq - b.seq);
   let pickups = 0;
+  // From a campus everyone boards at the campus (03: the pickup time is the departure), so the campus stop is the
+  // pickup point of every seat; the server stores a seat's stop on its drop-off there, and those stops are only
+  // to drop off at.
+  const fromCampus = trip.direction === 'from_campus';
+  const isPickup = (s: TripStop) => s.kind === 'pickup' || (fromCampus && s.kind === 'origin');
   const people = ordered
-    .filter((s) => s.kind === 'pickup' || s.kind === 'dropoff')
-    .map((s) => ({ stop: s, row: row(s, s.kind === 'pickup' ? (pickups += 1) : null) }))
+    .filter((s) => isPickup(s) || s.kind === 'dropoff')
+    .map((s) => ({
+      stop: s,
+      row: row(s, s.kind === 'pickup' ? (pickups += 1) : null),
+    }))
     .filter(({ stop }) => stop.status === 'pending');
   // No call marks a pickup stop done before the arrival, so progress comes from the seats: a stop is left behind
   // once none of its seats needs the driver (on board, absent, cancelled). With no seat data (an older
   // server) the stop's own status is all there is.
-  const seatsAt = (seq: number) => trip.seats.filter((s) => s.pickupSeq === seq);
+  const originSeq = ordered.find((s) => s.kind === 'origin')?.seq;
+  const seatsAt = (seq: number) =>
+    fromCampus
+      ? seq === originSeq
+        ? // a seat that reported the driver was released: it leaves with its stop to a campus, here it is only left out
+          trip.seats.filter((s) => s.status !== 'driver_no_show')
+        : []
+      : trip.seats.filter((s) => s.pickupSeq === seq);
   // At a stop shared by two seats, the one not reached yet comes first.
   // A seat the passenger boarded still waits for the driver's code while it is open (and not left with « Not now »).
   const codeOnly = (s: DriverTripSeat) =>
@@ -114,12 +131,14 @@ export function driverDay(
     seatsAt(seq).find((s) => s.status === 'confirmed' && s.atPickupAt === null) ??
     seatsAt(seq).find(needsDriver) ??
     seatsAt(seq).find(codeOnly);
-  const actionable = people.filter(
-    ({ stop }) => stop.kind !== 'pickup' || seatsAt(stop.seq).length === 0 || waiting(stop.seq),
+  // The campus of a trip from it shows only while a seat still needs the driver there, never as a stop with no one.
+  const actionable = people.filter(({ stop }) =>
+    stop.kind === 'origin'
+      ? waiting(stop.seq) !== undefined
+      : stop.kind !== 'pickup' || seatsAt(stop.seq).length === 0 || waiting(stop.seq),
   );
   const first = actionable[0];
-  const seat =
-    first === undefined || first.stop.kind !== 'pickup' ? undefined : waiting(first.stop.seq);
+  const seat = first === undefined || !isPickup(first.stop) ? undefined : waiting(first.stop.seq);
   const campusStop = ordered.find((s) =>
     trip.direction === 'to_campus' ? s.kind === 'destination' : s.kind === 'origin',
   );
@@ -173,5 +192,6 @@ export function driverDay(
     campus: campusStop === undefined ? null : row(campusStop, null),
     bar,
     arrived: trip.status === 'in_progress' && now.getTime() >= new Date(trip.departureAt).getTime(),
+    shareable: !fromCampus || live,
   };
 }

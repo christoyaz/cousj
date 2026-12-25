@@ -1,6 +1,7 @@
 // M63b, Blocked members (05 M63 "full name only, no mark" and an Unblock button per row). A pure screen fed
 // by props. Fictitious personas only (02 §12.1).
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n, spokenTexts, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import { BlockedMembersScreen, type BlockedMembersScreenProps } from '../index';
@@ -86,5 +87,16 @@ describe('BlockedMembersScreen (M63b)', () => {
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(p.onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('offline (05 §4.1, S-OFF)', () => {
+  beforeEach(() => setConnection({ offline: true }));
+  afterEach(() => resetConnection());
+
+  it('greys every Unblock and says why once', async () => {
+    await renderWithI18n(<BlockedMembersScreen {...props(ready)} />);
+    expect(screen.getByRole('button', { name: 'Unblock Karim Haddad' })).toBeDisabled();
+    expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
   });
 });

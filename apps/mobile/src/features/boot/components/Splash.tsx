@@ -9,7 +9,8 @@ import { useAppTheme } from '../../../theme/theme';
 import { AppProgress, AppText, useAnnounce } from '../../../ui';
 
 const LOGO_WIDTH = 160; // S0-73, S0-82: the logo as drawn on "Signing you in…" and the launch problems
-const LOGO_RATIO = 1024 / 408; // the picture's own width over its height
+// Both sides are set: with only a width, Yoga took the picture's own height and drew it about 1024 wide.
+const LOGO_HEIGHT = (LOGO_WIDTH * 408) / 1024;
 
 export interface SplashProps {
   /** The sentence, already translated. */
@@ -43,7 +44,7 @@ export function Splash({ text, busy = false, testID = 'splash' }: SplashProps) {
         accessible={false}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={{ width: LOGO_WIDTH, aspectRatio: LOGO_RATIO }}
+        style={{ width: LOGO_WIDTH, height: LOGO_HEIGHT }}
         testID={`${testID}.logo`}
       />
       {busy ? <AppProgress /> : null}

@@ -8,10 +8,10 @@
 // the values are already set. `pnpm dev:up` and the idp test suite run it. Local stack only.
 // Usage: node tools/keycloak/auth-gucs.ts
 import { execFileSync } from 'node:child_process';
+import { AUTH_CONTAINER, DB_CONTAINER } from '../checks/lib/containers.ts';
 import { FAKE_TENANT, loadPersonas } from './realm.ts';
 
-export const DB_CONTAINER = 'supabase_db_cousj';
-export const AUTH_CONTAINER = 'supabase_auth_cousj';
+export { AUTH_CONTAINER, DB_CONTAINER };
 
 /** The three settings, in their order; the doctor checks this same list (the retro review of #80, B01b). */
 export const AUTH_GUC_NAMES = [

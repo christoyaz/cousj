@@ -30,3 +30,27 @@ function subscribe(listener: () => void): () => void {
 export function useNotificationTick(): number {
   return useSyncExternalStore(subscribe, getNotificationTick, getNotificationTick);
 }
+
+// "Rows were marked read": the inbox's mark answers after its own screen may have gone, and a count read sent
+// before the server committed it still has the old rows, so the bell reads again when the mark has answered.
+let reads = 0;
+const readListeners = new Set<() => void>();
+
+export function signalRead(): void {
+  reads += 1;
+  for (const listener of [...readListeners]) listener();
+}
+
+function subscribeRead(listener: () => void): () => void {
+  readListeners.add(listener);
+  return () => {
+    readListeners.delete(listener);
+  };
+}
+
+const getReads = () => reads;
+
+/** The number of marks answered so far, re-rendering the caller on each. */
+export function useReadTick(): number {
+  return useSyncExternalStore(subscribeRead, getReads, getReads);
+}

@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   getDataExport,
+  getPrivacySummary,
   listMyConsents,
   requestDataExport,
   signDataExport,
@@ -71,6 +72,30 @@ describe('listMyConsents', () => {
       data: null,
       error: { code: 'unknown', params: {}, hint: null },
     });
+  });
+});
+
+describe('getPrivacySummary', () => {
+  it('calls get_privacy_summary() once and parses the answer', async () => {
+    const calls: string[] = [];
+    const fake = {
+      rpc: (name: 'get_privacy_summary') => {
+        calls.push(name);
+        return {
+          abortSignal: () =>
+            Promise.resolve({
+              data: { trips_months: 12, chats_read_only_hours: 168, chats_delete_days: 30 },
+              error: null,
+              status: 200,
+            }),
+        };
+      },
+    };
+    expect(await getPrivacySummary(fake, new AbortController().signal)).toEqual({
+      data: { tripsMonths: 12, chatsReadOnlyHours: 168, chatsDeleteDays: 30 },
+      error: null,
+    });
+    expect(calls).toEqual(['get_privacy_summary']);
   });
 });
 

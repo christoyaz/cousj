@@ -4,10 +4,12 @@
 // open a short list sheet, a row a kind. It reads the counts the Requests and Trips badges read. Nothing waits:
 // nothing is drawn. Notes as built: a changed trip opens Trips' "Changed · review" row, not the trip itself
 // (get_home sends counts, no trip id); contests and ratings join with B38 and X4.
+import { tokens } from '@cousj/design-tokens';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { ListRow, ModalSheet, StatusStrip } from '../../../ui';
+import { AppButton, ListRow, ModalSheet, StatusStrip } from '../../../ui';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 export type AttentionKind = 'requests' | 'invites' | 'tripChanges';
 
@@ -38,6 +40,8 @@ export function AttentionLine({ attention, onOpen }: AttentionLineProps) {
       text: t('home.attention.tripChanges', { count: attention.tripChanges }),
     });
   }
+  // The list goes with its second kind, and stays closed when one comes back.
+  if (listing && kinds.length < 2) setListing(false);
   const [first] = kinds;
   if (first === undefined) return null;
   const open = (kind: AttentionKind) => {
@@ -60,6 +64,9 @@ export function AttentionLine({ attention, onOpen }: AttentionLineProps) {
           onDismiss={() => setListing(false)}
           testID="home.attention.sheet"
         >
+          <View style={{ paddingHorizontal: tokens.layout.gutter }}>
+            <SheetTitle title={t('home.attention.title')} />
+          </View>
           {kinds.map((k) => (
             <ListRow
               key={k.kind}
@@ -68,6 +75,16 @@ export function AttentionLine({ attention, onOpen }: AttentionLineProps) {
               testID={`home.attention.${k.kind}`}
             />
           ))}
+          {/* For a member who cannot swipe it down or tap the scrim (WCAG 2.5.7). */}
+          <View style={{ paddingHorizontal: tokens.layout.gutter }}>
+            <AppButton
+              size="lg"
+              variant="tertiary"
+              label={t('common.close')}
+              onPress={() => setListing(false)}
+              testID="home.attention.close"
+            />
+          </View>
         </ModalSheet>
       )}
     </View>

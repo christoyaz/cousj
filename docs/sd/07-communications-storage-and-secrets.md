@@ -26,20 +26,20 @@ Tests: `tools/checks/caddyfile.test.ts`, `console-site.test.ts`, and the Playwri
 
 ## WAF compatibility and USJ's security mechanisms
 
-**Compatibility with a WAF is not yet shown.** The test WAF lane (OWASP CRS), its exclusion file, PT-WAF-01..06, PT-EDGE-01 and PT-WS-01 are not built (B50a, B99). USJ's WAF product is unknown; "F5" is an inference (08 §16.6), and compatibility with it can only be claimed after STI tests it.
+**Compatibility with USJ’s WAF is not yet shown.** The test WAF lane is partly built (B50a parts 1 and 2): Caddy with Coraza and the OWASP CRS 4.25.3 in front of the edge configuration, with a stand-in for the API (`pnpm waf:test`, `tools/waf/lane.int.test.ts`) or in front of the real local stack (`infra/waf/docker-compose.stack.yml`), run by hand ([ADR 0026](../adr/0026-test-waf.md)). It blocks when set to block (the default only logs), and its scoped exclusions are in `infra/waf/cousj-exclusions.conf`. On a developer machine, the integration and sign-in suites passed through it in front of the local stack, in detection mode and in blocking mode at paranoia levels 1 and 2 ([annex J](annex-j-security-test-plan.md)); Coraza does not inspect WebSocket frames. The lane is not part of CI. Not built or not shown: the `waf-*` staging names, any run on staging, the app and console screens through the WAF, the WebSocket cases (PT-WAF-05, PT-WS-01) and PT-EDGE-01 against a server. USJ’s WAF product is unknown; "F5" is an inference (08 §16.6), and compatibility with it can only be claimed after STI tests it.
 
 Already in place: the edge can trust a named front proxy for the client address (`TRUSTED_PROXY_CIDRS`); the app turns a block page or other non-JSON answer into the error `edge_blocked` (`apps/mobile/src/features/pin/pin-check.ts` and others); no server rule depends on a WAF.
 
-| USJ mechanism                         | How CoUSJ is designed to fit (08 §16.6)                           | State                                                         |
-| ------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------- |
-| WAF                                   | Narrow, recorded exclusions; no JavaScript challenge on API hosts | Lane not built; [Annex I](annex-i-waf-integration-summary.md) |
-| Reverse proxy and HARICA certificates | `files` or `http` TLS mode, trusted proxy list                    | Modes configured; not tried with STI                          |
-| Entra ID policies (MFA)               | Sign-in only through USJ's tenant                                 | Not tried: a test identity provider stands in                 |
-| Egress firewall                       | A short list of outbound hosts (01 §5.5)                          | Checklist owed (DG)                                           |
-| SIEM                                  | Logs without personal data                                        | Forwarding not built                                          |
-| Backup and data-protection policies   | [Chapter 6](06-personal-data-protection.md)                       | No DPO approval is recorded                                   |
+| USJ mechanism                         | How CoUSJ is designed to fit (08 §16.6)                           | State                                                          |
+| ------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------- |
+| WAF                                   | Narrow, recorded exclusions; no JavaScript challenge on API hosts | Local lane only; [Annex I](annex-i-waf-integration-summary.md) |
+| Reverse proxy and HARICA certificates | `files` or `http` TLS mode, trusted proxy list                    | Modes configured; not tried with STI                           |
+| Entra ID policies (MFA)               | Sign-in only through USJ's tenant                                 | Not tried: a test identity provider stands in                  |
+| Egress firewall                       | A short list of outbound hosts (01 §5.5)                          | Checklist owed (DG)                                            |
+| SIEM                                  | Logs without personal data                                        | Forwarding not built                                           |
+| Backup and data-protection policies   | [Chapter 6](06-personal-data-protection.md)                       | No DPO approval is recorded                                    |
 
-TODO(docs): the WAF lane's result and claim, with the CRS version, paranoia level and exclusions (B50a, B99).
+TODO(docs): the WAF claim, after the lane runs against staging in blocking mode (B50a, B99).
 
 ## Storage on the device
 
@@ -48,6 +48,7 @@ TODO(docs): the WAF lane's result and claim, with the CRS version, paranoia leve
 | Session                                                   | AES-256-GCM ciphertext in AsyncStorage; the key in Keychain or Keystore, this device only, when unlocked. Identity-provider tokens are removed before storage (`apps/mobile/src/lib/large-secure-store.ts`, `supabase.ts`) |
 | Account state (status, onboarded, driver attested, time)  | Plain AsyncStorage (`features/boot/account-cache.ts`). Sign-out does not clear it yet.                                                                                                                                     |
 | Preferences (navigation app, pin tip, map-location asked) | Plain AsyncStorage; no personal content                                                                                                                                                                                    |
+| Data export copy                                          | Temporary ZIP in the app cache while it is shared; removed as described in [chapter 6](06-personal-data-protection.md#export) (`apps/mobile/src/lib/export-file.ts`)                                                       |
 | Live positions                                            | Not stored                                                                                                                                                                                                                 |
 | Android backup                                            | Off (`allowBackup: false`)                                                                                                                                                                                                 |
 | Console                                                   | Session in memory; only the PKCE verifier in `sessionStorage` (`apps/console/src/auth/consoleAuthStorage.ts`)                                                                                                              |
@@ -59,7 +60,7 @@ Not inspected on a device or emulator file system (PT-MOB-03, B99). iOS behaviou
 - Data sits in Postgres and the Storage files on the host. Export files are in a private bucket. Encryption at rest of the host disk is the host provider's or STI's; the project configures none.
 - `infra/scripts/backup.sh` dumps the database and the storage folder into a **restic repository (encrypted)** in Azure Blob storage, keeps 7 daily and 4 weekly snapshots, and checks a sample weekly; `restore.sh` and `restore-drill.sh` restore it (ADR 0021, [runbook](../runbooks/backups.md)). The data export files are left out of the copy, so no snapshot taken after the release with this change is deployed holds them; older snapshots may hold export files until retention drops them (about 28 days).
 - Each deploy also writes a database dump to the host's own disk (owner-only file, the last 5 kept; `infra/scripts/deploy.sh`). The project does not encrypt these dumps.
-- No backup or restore run on a host is recorded in the repository.
+- A restore drill on the local stack is recorded (`pnpm drill:restore`, `evidence/steps/b17/restore-drill-local.md`): database only, fictitious data. The first scheduled staging backup that passed ran on 24 Dec 2026 at 00:30 UTC, as reported by the project owner (decisions log; no output of that run is kept in the repository). No restore on the host, and no restore of the storage files, is recorded.
 
 ## Secrets
 
@@ -71,13 +72,15 @@ Rules: no secret in the repository or in the app. The app holds only the publish
 | `INTERNAL_FUNCTIONS_SECRET`, `BAN_HASH_KEY`, `OPS_HEALTH_TOKEN`                                                   | Host environment file (the first two also in the database Vault; the last also in GitHub) |
 | `KEYCLOAK_SECRET`, `KC_BOOTSTRAP_ADMIN_PASSWORD` (test identity provider); `AZURE_SECRET` (Entra, when used)      | Host environment file                                                                     |
 | `EXPO_ACCESS_TOKEN`; Firebase file and FCM key                                                                    | Host; Expo's credential store ([runbook](../runbooks/push-credentials.md))                |
+| `STAFF_PERSONA_PASSWORD` (the two fictitious staff accounts of the test identity provider)                        | Host environment file; set on the accounts by `infra/scripts/demo-reset.sh`               |
 | `DUCKDNS_TOKEN`, `RESTIC_PASSWORD`, `AZURE_ACCOUNT_SAS` or `AZURE_ACCOUNT_KEY`                                    | Host environment file                                                                     |
 | `STAGING_SSH_KEY`, `STAGING_HOST`, `STAGING_KNOWN_HOSTS`, `LAND_APP_PRIVATE_KEY`, `CODEMAGIC_API_TOKEN`           | GitHub secrets                                                                            |
+| `EXPO_TOKEN` (starts an Android build)                                                                            | GitHub environment `eas-build` (`tools/ci/eas-build.test.ts`)                             |
 | Android signing key                                                                                               | Managed by Expo's build service ([runbook](../runbooks/eas-keystores.md))                 |
 
-The deploy key can only ask the host to run a forced command for a commit of `main` (ADR 0020).
+The deploy key runs one forced command on the host, which accepts only a commit of `main` or one of a few fixed requests (console rollback, test push, map data) (ADR 0020; `infra/scripts/deploy.sh`, `tools/checks/host-scripts.test.ts`).
 
-**Rotation:** the runbook RB-03 is not written (B100). The design's periods and handover owners are 08 §17.1; rotate everything at once if CI may be compromised (08 §17.2).
+**Rotation:** the runbook [RB-03](../runbooks/rotation.md) has never been run. The design's periods and handover owners are 08 §17.1; rotate everything at once if CI may be compromised (08 §17.2).
 
 ## Deliberately not done
 
