@@ -23,6 +23,8 @@ const mockPush = jest.fn();
 let mockParams: Record<string, string> = {};
 let mockKeys = 0;
 let mockSeries: Record<string, unknown> | null = null;
+// Set to hold the series read back, so it arrives after what the test does next.
+let mockSeriesHeld: Promise<unknown> | null = null;
 
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
@@ -45,8 +47,12 @@ jest.mock('../../../lib/supabase', () => ({
       select: () => ({
         eq: () => ({
           limit: () => ({
-            abortSignal: () =>
-              Promise.resolve({ data: [{ series: mockSeries }], error: null, status: 200 }),
+            abortSignal: () => {
+              const answer = { data: [{ series: mockSeries }], error: null, status: 200 };
+              return mockSeriesHeld === null
+                ? Promise.resolve(answer)
+                : mockSeriesHeld.then(() => answer);
+            },
           }),
         }),
       }),
@@ -1262,6 +1268,59 @@ describe('EditTripRoute on a weekly trip (S0-111, DS-06)', () => {
       await screen.findByText(/^Saved for the coming weeks, but not for this day/),
     ).toBeOnTheScreen();
     expect(screen.queryByText(/latest version/)).toBeNull();
+  });
+
+  it('every week: the weeks saved are said when the trip can no longer be edited', async () => {
+    let reads = 0;
+    mockRespond = byName({
+      get_trip: () => ok(reads++ === 0 ? driverPage : { ...driverPage, status: 'cancelled' }),
+      update_trip: () => raised('invalid_state', 409),
+      update_trip_series: () => updated,
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await every());
+    await changeSeats();
+    await fireEvent.press(save());
+    expect(await screen.findByTestId('trip.edit.unavailable')).toBeOnTheScreen();
+    expect(screen.getByText(/^Saved for the coming weeks, but not for this day/)).toBeOnTheScreen();
+  });
+
+  it('every week: a series read that was out before the save does not undo it', async () => {
+    let reads = 0;
+    let refusals = 0;
+    mockRespond = byName({
+      get_trip: () => ok({ ...driverPage, edit_seq: reads++ === 0 ? 4 : 5 }),
+      update_trip: () => raised(refusals++ === 0 ? 'version_conflict' : 'rate_limited', 429),
+      update_trip_series: () => updated,
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await every();
+    let release: () => void = () => undefined;
+    mockSeriesHeld = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await changeSeats();
+    await fireEvent.press(save());
+    await waitFor(() => expect(names().filter((name) => name === 'get_trip')).toHaveLength(2));
+    await fireEvent.press(await every());
+    await changeSeats();
+    await fireEvent.press(save());
+    await waitFor(() => expect(names().filter((name) => name === 'update_trip')).toHaveLength(2));
+    // The held read answers now, still with the 3 seats of before the save.
+    await act(async () => {
+      release();
+      await mockSeriesHeld;
+    });
+    mockSeriesHeld = null;
+    await fireEvent.press(await every());
+    await fireEvent.press(screen.getByRole('button', { name: 'One seat fewer' }));
+    await waitFor(() => expect(save()).toBeEnabled());
+    await fireEvent.press(save());
+    await waitFor(() =>
+      expect(names().filter((name) => name === 'update_trip_series')).toHaveLength(2),
+    );
+    const sent = mockCalls.filter((call) => call.name === 'update_trip_series');
+    expect(sent[1]?.args).toMatchObject({ p_expected_edit_seq: 8, p_patch: { seats_total: 3 } });
   });
 
   it('every week: says nobody is told when only the weekly trip changes', async () => {

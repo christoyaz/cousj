@@ -234,7 +234,8 @@ export function EditTripRoute() {
   const [seenRead, setSeenRead] = useState<TripSeries | null>(null);
   if (read !== null && read !== seenRead) {
     setSeenRead(read);
-    setSeries(read);
+    // A read that was out before a save here answers with the older version: the saved one stays.
+    if (series === null || read.editSeq >= series.editSeq) setSeries(read);
   }
   const [scope, setScope] = useState<EditScopeValue>('occurrence');
   const [form, setForm] = useState<Form | null>(null);
@@ -282,6 +283,48 @@ export function EditTripRoute() {
 
   const back = () => router.back();
 
+  // The snackbar sits above the bottom inset, over the page.
+  const snackbar = (
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        top: theme.space['0'],
+        start: theme.space['0'],
+        end: theme.space['0'],
+        bottom,
+      }}
+    >
+      {unread && notice?.key === CONFLICT && !seriesKept ? null : (
+        <AppSnackbar
+          visible={notice !== null}
+          message={
+            notice === null
+              ? ''
+              : seriesKept
+                ? t(
+                    seriesKept === 'unsure'
+                      ? tk('trip.edit.scope.series.keptUnsure')
+                      : tk('trip.edit.scope.series.kept'),
+                    {
+                      reason:
+                        // The page could not be read again, so no "latest version" is promised.
+                        unread && notice.key === CONFLICT
+                          ? t('states.refreshFailed')
+                          : t(notice.key, notice.params ?? {}),
+                    },
+                  )
+                : t(notice.key, notice.params ?? {})
+          }
+          onDismiss={() => setNotice(null)}
+          testID="trip.edit.refusal"
+        />
+      )}
+    </View>
+  );
+  // The weeks may be saved while the trip can no longer be shown: that is still said.
+  const kept = seriesKept ? snackbar : null;
+
   if (query.status === 'loading') {
     return <View style={{ flex: 1, backgroundColor: theme.colors.surface }} />;
   }
@@ -297,6 +340,7 @@ export function EditTripRoute() {
           retrying={query.retrying}
           testID="trip.edit.error"
         />
+        {kept}
       </View>
     );
   }
@@ -311,6 +355,7 @@ export function EditTripRoute() {
             testID="trip.edit.unavailable"
           />
         </View>
+        {kept}
       </View>
     );
   }
@@ -605,43 +650,7 @@ export function EditTripRoute() {
         onCancel={() => setLate(null)}
         testID="trip.edit.late"
       />
-      {/* The snackbar sits above the bottom inset, over the page. */}
-      <View
-        pointerEvents="box-none"
-        style={{
-          position: 'absolute',
-          top: theme.space['0'],
-          start: theme.space['0'],
-          end: theme.space['0'],
-          bottom,
-        }}
-      >
-        {unread && notice?.key === CONFLICT && !seriesKept ? null : (
-          <AppSnackbar
-            visible={notice !== null}
-            message={
-              notice === null
-                ? ''
-                : seriesKept
-                  ? t(
-                      seriesKept === 'unsure'
-                        ? tk('trip.edit.scope.series.keptUnsure')
-                        : tk('trip.edit.scope.series.kept'),
-                      {
-                        reason:
-                          // The page could not be read again, so no "latest version" is promised.
-                          unread && notice.key === CONFLICT
-                            ? t('states.refreshFailed')
-                            : t(notice.key, notice.params ?? {}),
-                      },
-                    )
-                  : t(notice.key, notice.params ?? {})
-            }
-            onDismiss={() => setNotice(null)}
-            testID="trip.edit.refusal"
-          />
-        )}
-      </View>
+      {snackbar}
     </KeyboardAvoidingView>
   );
 }
