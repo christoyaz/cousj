@@ -72,7 +72,7 @@ The TLS grade (testssl) and the Realtime non-member test are not in `smoke.sh`; 
 
 ## After the deployment
 
-1. **Check the host.** `sudo infra/scripts/host-audit.sh` now ends with `host-audit: OK`: the environment-file control passes, the deploy account has no Docker group, and its one sudo line is `deploy.sh`.
+1. **Check the host.** `sudo /opt/cousj/current/infra/scripts/host-audit.sh` now ends with `host-audit: OK`: the environment-file control passes, the deploy account has no Docker group, and its one sudo line is `deploy.sh`.
 2. **Check the host's own scripts.** `ls -l /opt/cousj/bin` shows a link into `/opt/cousj/bin-releases/`, and `systemctl list-timers 'cousj-*'` lists the timers whose scripts exist in the release (the DNS timer, the backup and the restore drill; the DNS timer is installed on every host and only works with a DuckDNS name, see chapter 02).
 3. **Check the jobs.** From the host, as `admin` (UNVERIFIED: not yet run on a host):
 
@@ -111,7 +111,7 @@ Nobody is an administrator until the host's owner makes one: there is no hidden 
 - `sudo infra/scripts/preflight.sh` printed `preflight: OK` before, and the deployment's log ends with `deployed <commit>`.
 - Every `smoke.sh` line reads `PASS`, and the run ends with `smoke: OK`.
 - `readlink /opt/cousj/current` names the release you asked for.
-- `sudo infra/scripts/host-audit.sh` ends with `host-audit: OK`.
+- `sudo /opt/cousj/current/infra/scripts/host-audit.sh` ends with `host-audit: OK`.
 - The first administrator signs in to the console and sees its pages.
 - The mobile app reaches the host: a member signs in on the phone (staging: through Keycloak). Device behaviour is checked in the phone sessions of the gates, not by this chapter.
 
