@@ -379,3 +379,11 @@ describe('M28 on iOS, an invite is refused', () => {
     expect(said).toEqual([["This request isn't open any more.", { queue: false }]]);
   });
 });
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await renderWithI18n(<FindPassengersScreen {...props(ready([MAYA, ELIE, NOUR]))} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Passengers, (half|full) height$/));
+});
