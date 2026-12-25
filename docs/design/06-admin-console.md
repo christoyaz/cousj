@@ -359,26 +359,26 @@ grant execute on function public.admin_dismiss_report(uuid, text) to authenticat
 ### 6.2 Response headers (Caddy)
 ```caddyfile
 {$CONSOLE_HOST} {
-	root * /srv/console
-	encode zstd gzip
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "no-referrer"
-		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
-		Cross-Origin-Opener-Policy "same-origin"
-		Cross-Origin-Resource-Policy "same-origin"
-		X-Robots-Tag "noindex, nofollow"
-		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: {$API_ORIGIN} {$TILES_ORIGIN}; font-src 'self'; connect-src {$API_ORIGIN} {$TILES_ORIGIN}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; {$CSP_UPGRADE:upgrade-insecure-requests}"
-		-Server
-	}
-	@html path /index.html
-	header @html Cache-Control "no-store"
-	header /assets/* Cache-Control "public, max-age=31536000, immutable"
-	try_files {path} /index.html
-	templates @html
-	file_server
-	import pii_free_log        # section 01 §7.2 filtered access-log block as a Caddy snippet (snippet name proposed)
+root * /srv/console
+encode zstd gzip
+header {
+Strict-Transport-Security "max-age=31536000; includeSubDomains"
+X-Content-Type-Options "nosniff"
+Referrer-Policy "no-referrer"
+Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
+Cross-Origin-Opener-Policy "same-origin"
+Cross-Origin-Resource-Policy "same-origin"
+X-Robots-Tag "noindex, nofollow"
+Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: {$API_ORIGIN} {$TILES_ORIGIN}; font-src 'self'; connect-src {$API_ORIGIN} {$TILES_ORIGIN}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; {$CSP_UPGRADE:upgrade-insecure-requests}"
+-Server
+}
+@html path /index.html
+header @html Cache-Control "no-store"
+header /assets/* Cache-Control "public, max-age=31536000, immutable"
+try_files {path} /index.html
+templates @html
+file_server
+import pii_free_log        # section 01 §7.2 filtered access-log block as a Caddy snippet (snippet name proposed)
 }
 ```
 - This block lives in section 01's template `infra/caddy/Caddyfile.tmpl`; the headers on every site (01 §7.2) are a subset of these.
@@ -751,6 +751,7 @@ Column names are section 02's `campuses` (integration pass: `address_label` → 
 - **Seed:** the 2026-27 USJ calendar (`https://www.usj.edu.lb/pdf/calendrier27.pdf`, research 02 [V]) and the Lebanese public holidays in it; Eid al-Fitr (10–11 Mar 2027) with `confirmed = false`.
 - **RPCs:** `admin_upsert_holiday(p_holiday jsonb, p_cancel_booked boolean, p_reason, p_dry_run boolean)`, `admin_delete_holiday(p_id, p_reason)` (02 names; 03 §4.12). A date in the past cannot be created, edited or deleted (`past_date`); duplicates → `duplicate_holiday`.
 - *As built Wed 23 Dec 2026 (B44, the database side; decisions log):* also `admin_list_holidays(p_campus_id)`; `p_holiday` keys are `id` (an update), `local_date`, `campus_id`, `name`, `kind`, `confirmed`, `source_url`, `note`, with the date and campus fixed after create; `source_url` is https only (R-6); a dry run needs no reason; a one-off trip counts as an occurrence; only trips not yet left are touched.
+- *As built Wed 23 Dec 2026 (B44, the Calendar page):* the box is ticked only for a new closure, never on an edit; the page lists the academic year from 1 September and later.
 - **Effect on trips (AC-15):**
   - The materialisation job skips the date from its next run (03 §6).
   - Occurrences **already materialised** on that date, to or from the row's campus (every campus when `campus_id` is null), are listed by the dry run ("N trip occurrences with M booked passengers already exist on this date"). Section 03 §3.2 applies on save: the ones **without a booking** are cancelled (reason `holiday`, no mark) and the drivers of **booked** ones get `trip.holiday_prompt` (keep or cancel). The booked ones are cancelled too only if the admin ticks "Also cancel the booked occurrences" (`p_cancel_booked = true`; ticked by default for `closure`, unticked for holidays; typed confirmation `CANCEL DAY`); they are then system cancellations with `cancel_reason = 'holiday'` (02 enum): no reliability mark, full return of held money (X6), every driver and passenger notified.
@@ -802,7 +803,7 @@ Admin only. `VersionedSettingsForm` groups, plus read-only system facts.
 - **Row:** time, actor (`UserChip` or "system" / "deployment"), action, entity, reason (truncated).
 - **Detail sheet:** the full reason and the `diff` as escaped JSON; a link to the entity when a console page exists for it.
 - **Not in v1:** export, deletion, editing (none exists), alerting.
-- *As built Wed 23 Dec 2026, B20:* `p_filter` is `{from, to, actor_id, action, entity, entity_id}` (Beirut dates; `action` is a prefix), `p_cursor` is `{at, id}`, at most 50 rows; a row is `{id, at, actor, action, entity, entity_id, reason, diff, withheld}`. Each read writes `audit.view` with the filter used (`entity_id` only when it is a uuid). An admin who is a party (R-11) does not get the rows of a report or contest about them, nor the cancellation a block made of their booking, nor an `audit.view` that asked for one of those (no admin gets a block's cancellation, or a read asking for it, once the 12-month job has removed the booking's members); a decision about them (with the role a ban revoked), or one that closed their report, is `withheld` (no actor, reason or diff, and no match on the actor filter). *As built Thu 24 Dec 2026, B43:* once the 12-month job has deleted a report, nobody can tell who was a party to it, so no admin gets its rows or a search that named it, and every decision that closed it (or whose own row is gone) is `withheld`; the member page and a report's audit rows withhold that decision the same way, and a report kept past its 12 months shows its resolution reason only to whoever closed it. Whoever made a decision still reads it: a standing ban's reason after its report is deleted is visible only to the admin who gave it, which bears on lift decisions. Another admin's search by an id that names nothing is left out.
+- *As built Wed 23 Dec 2026, B20:* `p_filter` is `{from, to, actor_id, action, entity, entity_id}` (Beirut dates; `action` is a prefix), `p_cursor` is `{at, id}`, at most 50 rows; a row is `{id, at, actor, action, entity, entity_id, reason, diff, withheld}`. Each read writes `audit.view` with the filter used (`entity_id` only when it is a uuid). An admin who is a party (R-11) does not get the rows of a report or contest about them, nor the cancellation a block made of their booking, nor an `audit.view` that asked for one of those (no admin gets a block's cancellation, or a read asking for it, once the 12-month job has removed the booking's members); a decision about them (with the role a ban revoked), or one that closed their report, is `withheld` (no actor, reason or diff, and no match on the actor filter). *As built Thu 24 Dec 2026, B43:* once the 12-month job has deleted a report or contest, nobody can tell who was a party to it, so no admin gets its rows or another admin's search that named it, and every decision that closed it (or whose own row is gone) is `withheld`; the member page and a report's audit rows withhold that decision the same way, and a report kept past its 12 months shows its resolution reason only to whoever closed it. Whoever made a decision still reads it: a standing ban's reason after its report is deleted is visible only to the admin who gave it, which bears on lift decisions. Another admin's search by an id that names nothing is left out.
 - *As built Thu 24 Dec 2026, B40:* a `trip.security_cancel` row is `withheld` from an admin who drove, rode, asked to ride, held a weekly seat or filed a report in any trip that action took, or is a party to a report it named.
   With `series_future` the series' standing weekly seats end too, and their holders get `series_booking.ended` in the same single push.
 - *As built Wed 23 Dec 2026, B20 (the page):* filters apply on Apply only and a focus never reads again, since each read is audited; the action filter offers one prefix per area; the sheet links to a report, member, contest, campus or the settings, and to nothing for other entities.
@@ -1048,6 +1049,7 @@ Delivered through `private.emit` (03 §1.7) to the staff member's in-app inbox a
 - Deduplication key per item (for example `staff.report_new:<report_id>`); at most one push per staff member per 10 minutes per event type (digest text "3 items need review") [I].
 - *As built Wed 23 Dec 2026 (B40):* `staff.report_new` comes from an insert trigger on `reports`; a report about a staff member goes to the admins only (§5.3); the push limit is one per fixed ten-minute window, with the generic staff text and no digest count.
 - A staff member cannot mute these in v1 (per-type notification settings are X7 and cover them then).
+- *Amended Wed 23 Dec 2026 (B41 staff-alert gap):* a member block does not silence them either: `private.emit` skips a recipient who blocked the actor for every event except `staff.*`, so an admin who blocked the member who filed a report, opened a dispute or granted a role still gets the alert, in the inbox and as a push. The actor still never gets an alert about their own action.
 
 ---
 

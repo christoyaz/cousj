@@ -760,6 +760,21 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(screen.getByText('This trip is no longer available.')).toBeOnTheScreen();
   });
 
+  it("draws a booked passenger's range around the live pickup time once there is one (B38b)", async () => {
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        livePickupAt={new Date('2026-12-16T05:52:00Z')}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    // 07:52 in Beirut, give or take 2 min, in place of the planned 07:43 to 07:47.
+    expect(screen.getByText('07:50\u2009\u2060\u2013\u2009\u206007:54')).toBeOnTheScreen();
+  });
+
   it('a booked passenger: the trip, "You\'re booked" and the driver row, with no request or withdraw action (B38)', async () => {
     await renderWithI18n(
       <PassengerTrip

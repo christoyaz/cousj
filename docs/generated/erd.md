@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-44 tables in the schemas `public`, `private`, `svc` and `wallet`, 81 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+45 tables in the schemas `public`, `private`, `svc` and `wallet`, 82 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -134,6 +134,11 @@ erDiagram
     timestamptz expires_at
     uuid subject_request_id "nullable"
     uuid subject_passenger_request_id "nullable"
+  }
+  private_series_trip_times {
+    uuid trip_id PK, FK
+    timestamp local_departure
+    timestamp local_latest_arrival "nullable"
   }
   private_session_sso {
     uuid session_id PK
@@ -639,6 +644,7 @@ erDiagram
   public_notifications ||--o{ private_notification_outbox : "notification_outbox_notification_id_fkey"
   public_bookings ||--o| private_pickup_codes : "pickup_codes_booking_id_fkey"
   public_trips |o--o{ private_route_quotes : "route_quotes_trip_id_fkey"
+  public_trips ||--o| private_series_trip_times : "series_trip_times_trip_id_fkey"
   public_profiles ||--o{ private_session_sso : "session_sso_user_id_fkey"
   public_profiles |o--o{ public_app_settings : "app_settings_updated_by_fkey"
   public_bookings |o--o{ public_arrival_events : "arrival_events_booking_id_fkey"
