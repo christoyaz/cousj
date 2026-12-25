@@ -98,7 +98,7 @@ async function load(script: string, env: Record<string, string>): Promise<Record
   vi.resetModules();
   vi.stubGlobal('__ENV', { COUSJ_LOAD_APIKEY: 'public', SEARCH_DATE: '2026-12-25', ...env });
   vi.stubGlobal('__VU', 1);
-  vi.stubGlobal('open', (path: string) => tokenFile);
+  vi.stubGlobal('open', () => tokenFile);
   return (await import(`../../load/k6/${script}.js`)) as Record<string, unknown>;
 }
 const recorded = (name: string): unknown[] => k6.state.metrics.get(name) ?? [];
