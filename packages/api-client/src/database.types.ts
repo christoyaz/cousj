@@ -2705,6 +2705,7 @@ export type Database = {
       get_my_account_state: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_home_point: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_profile: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_my_rating_summary: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_recent_campuses: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_recent_pins: { Args: Record<PropertyKey, never>; Returns: Json };
       get_navigation_stops: { Args: { p_trip_id: string }; Returns: Json };
