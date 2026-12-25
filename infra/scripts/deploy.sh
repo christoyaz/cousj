@@ -1008,11 +1008,16 @@ begin
       and p.proname in ('http_post', '_urlencode_string', '_encode_url_with_params_array', 'wake') loop
     execute format('grant execute on function %s to postgres', f);
   end loop;
-  -- On a host where no push could be sent until now: what has been due for over an hour is old news by now, so it is
-  -- not sent in one burst. The messages stay in each member's inbox.
+  -- On a host where no push could be sent until now: jobs that failed on it catch up first, then every push due by
+  -- now is cancelled, so no one gets a burst of old news. The messages stay in each member's inbox.
   if was_closed then
+    perform private.job_trip_tick(now());
+    perform private.job_moderation_expiry(now());
+    perform private.job_auto_close(now());
+    perform private.job_materialise_series(now());
+    perform private.job_complete_deletions(now());
     update private.notification_outbox set status = 'cancelled', last_error = 'wake_was_closed'
-      where status in ('pending', 'failed') and not_before < now() - interval '1 hour';
+      where status in ('pending', 'failed') and not_before <= now();
   end if;
 end $$;
 SQL
