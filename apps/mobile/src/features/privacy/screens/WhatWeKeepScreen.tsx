@@ -2,7 +2,7 @@
 // each kind of data with how long it is kept, plain text with nothing to press, each kind read with its time
 // as one item. The times follow 08 §20.7's retention jobs and 05 M58 as amended: the profile while the
 // account exists; trips and bookings kept without the member's name after 12 months (the pseudonymisation
-// job), unless a report or disagreement is linked to the trip; chats read-only after the trip (7 days,
+// job; some other records can still name the member); chats read-only after the trip (7 days,
 // S0-126) and deleted later unless a report or disagreement holds them; live positions never stored, only a trip's start, end and arrival. The times come from get_privacy_summary(),
 // so nothing is claimed until the server has sent them. The money line comes with the wallet (X6, off).
 import type { PrivacySummary } from '@cousj/api-client';
