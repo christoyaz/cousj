@@ -125,6 +125,7 @@ describe('staging-behind', () => {
   it.each([
     'supabase/migrations/b.sql',
     'infra/compose/a.yml',
+    'tools/seed/seed.ts',
     'packages/schemas/a.ts',
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',
