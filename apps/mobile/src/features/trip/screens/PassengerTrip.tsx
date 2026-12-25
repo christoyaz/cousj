@@ -21,7 +21,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText, type ErrorText } from '../../../lib/errors';
-import { formatWeekdays } from '../../../lib/time';
+import { formatDate, formatWeekday, formatWeekdays } from '../../../lib/time';
 import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
@@ -39,7 +39,7 @@ import {
 import { PersonCardScreen, usePersonCard } from '../../profile';
 import { useRequestSeat, useWithdrawRequest } from '../request-mutations';
 import { changeRows } from '../trip-change';
-import { useBookingCancelTerms, useCancelBooking } from '../trip-writes';
+import { useBookingCancelTerms, useCancelBooking, useWeeklySeat } from '../trip-writes';
 import { useCancelledSeat } from '../useCancelledSeat';
 import { useNow } from '../useNow';
 import { useKeepSeat, useTripChange, type ChangeQuery } from '../useTripChange';
@@ -103,6 +103,8 @@ interface Shown {
   driverId: string | null;
   /** "Monday" or "Mon · Wed · Fri": the weekdays the driver makes this trip, for the person card (B29); null for a one-off. */
   weeklyDays: string | null;
+  /** This trip's weekday, "Monday", when it repeats weekly (M27's "Every Monday"). */
+  weeklyOn?: string;
   /** The request sheet's stop, for a prospect only. */
   stop: RequestStop | null;
   /** The pending request's id, for a requester only. */
@@ -123,6 +125,15 @@ function movedDeparture(query: ChangeQuery): { old: Date; new: Date } | null {
   return departure === null || departure.old === null
     ? null
     : { old: departure.old, new: departure.new };
+}
+
+/**
+ * The weekly seat is for the trip's own day, not every day the driver makes. A trip moved to a day the weekly
+ * trip does not run offers none, since no accept could give it.
+ */
+function weeklyOnOf(days: readonly number[] | null, departureAt: string): string | undefined {
+  const day = formatWeekday(new Date(departureAt), 'long');
+  return days?.some((d) => formatWeekdays([d]) === day) === true ? day : undefined;
 }
 
 function fromPage(
@@ -231,6 +242,7 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
       driver,
       driverId: null,
       weeklyDays: formatWeekdays(row.seriesWeekdays),
+      weeklyOn: weeklyOnOf(row.seriesWeekdays, row.departureAt),
       stop: { direction: 'from_campus', label: place.label },
       requestId: null,
       bookingId: null,
@@ -251,6 +263,7 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
     driver,
     driverId: null,
     weeklyDays: formatWeekdays(row.seriesWeekdays),
+    weeklyOn: weeklyOnOf(row.seriesWeekdays, row.departureAt),
     stop: {
       direction: 'to_campus',
       label: place.label,
@@ -423,6 +436,10 @@ export function PassengerTrip({
   if (bookingId === null && cancelling) setCancelling(false);
   const cancelTerms = useBookingCancelTerms(bookingId ?? '', cancelling && bookingId !== null);
   const cancelBooking = useCancelBooking();
+  const weeklySeat = useWeeklySeat(bookingId ?? '', cancelling && bookingId !== null);
+  /** "Stop my weekly seat" is chosen; each opening starts on this day alone. */
+  const [stopWeekly, setStopWeekly] = useState(false);
+  const weekly = weeklySeat.query.status === 'ready' && stopWeekly;
   // M32: the driver's change the passenger has not reviewed, on a confirmed seat only (get_trip's `changed`).
   const booked = page?.relation === 'passenger' ? page : null;
   const changed = booked !== null && booked.myBooking.changed && shown?.seat === 'confirmed';
@@ -516,18 +533,28 @@ export function PassengerTrip({
     if (bookingId === null || cancelTerms.query.status !== 'ready') return;
     setCancelError(null);
     void cancelBooking
-      .cancel({ bookingId, ackLate: cancelTerms.query.terms.countsAsLate })
+      .cancel({
+        bookingId,
+        ackLate: cancelTerms.query.terms.countsAsLate,
+        ...(weekly ? { weekly: true } : {}),
+      })
       .then((result) => {
         if (result === null) return;
         if (result.ok) {
           setCancelling(false);
-          setCancelled(t('trip.cancel.seat.done', { name: shown.driver.name }));
+          setCancelled(
+            t(weekly ? tk('trip.cancel.seat.weekly.done') : tk('trip.cancel.seat.done'), {
+              name: shown.driver.name,
+            }),
+          );
           setCancelledHere(tripId);
           onChanged();
           return;
         }
         setCancelError(errorText(result.error, REF_CANCEL));
         if (result.error.code === TERMS_CHANGED) cancelTerms.refetch();
+        // The driver may have ended the weekly seat under the sheet: read it again, so the choice goes.
+        if (weekly && result.error.code === 'invalid_input') weeklySeat.refetch();
         // The seat or the trip moved on under the page (05 §4.4 `invalid_state`: refetch).
         if (result.error.code === 'invalid_state') onClosed();
       });
@@ -551,13 +578,15 @@ export function PassengerTrip({
   const onCancelFree = () => {
     setReviewing(false);
     setCancelError(null);
+    setStopWeekly(false);
     setCancelling(true);
   };
 
-  const onSubmit = ({ note }: { note: string }) => {
+  const onSubmit = ({ note, weekly }: { note: string; weekly?: true }) => {
     if (shown.pickup === null) return;
     setRequestError(null);
-    void requestSeat.request({ tripId, pickup: shown.pickup, note }).then((result) => {
+    const ask = { tripId, pickup: shown.pickup, note, ...(weekly ? { weekly } : {}) };
+    void requestSeat.request(ask).then((result) => {
       if (result === null) return;
       if (result.ok) {
         setAsking(false);
@@ -631,6 +660,7 @@ export function PassengerTrip({
             : {}),
           onCancel: () => {
             setCancelError(null);
+            setStopWeekly(false);
             setCancelling(true);
           },
           ...(changed
@@ -681,6 +711,8 @@ export function PassengerTrip({
             campus={shown.trip.campus}
             stop={shown.stop}
             now={now}
+            weeklyOn={shown.weeklyOn}
+            weeklyPreset={prospect?.weekly === true}
             onSubmit={onSubmit}
             onClose={() => setAsking(false)}
             submitting={requestSeat.submitting}
@@ -724,6 +756,17 @@ export function PassengerTrip({
           onConfirm={onConfirmCancel}
           onKeep={() => setCancelling(false)}
           onRetry={cancelTerms.refetch}
+          weeklyRead={weeklySeat.query}
+          onRetryWeekly={weeklySeat.refetch}
+          weekly={
+            weeklySeat.query.status !== 'ready'
+              ? undefined
+              : {
+                  date: formatDate(shown.trip.departureAt),
+                  stop: stopWeekly,
+                  onStop: setStopWeekly,
+                }
+          }
         />
       )}
       {snackbarAt(Math.max(sheetHeight, bottom))}

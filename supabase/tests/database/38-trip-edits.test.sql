@@ -9,7 +9,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(54);
+select plan(55);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -189,6 +189,11 @@ select is(pg_temp.call('U-DRV', $s$with a as (select public.update_trip('a280000
     select public.update_trip('a2800000-0000-4000-8000-000000000002', 3, '{"notes": "Two"}') from a$s$,
     'select null::jsonb', $s$update public.app_settings set value = '1' where key = 'limits.trip_edits_per_day'$s$)
     ->> 'message', 'rate_limited', 'over limits.trip_edits_per_day');
+select is(pg_temp.call('U-DRV', $s$select public.update_trip('a2800000-0000-4000-8000-000000000002', 2,
+      '{"notes": "One"}')$s$,
+    $q$select to_jsonb((select string_agg(c.subject, ',') from private.rate_limit_counters as c
+      where c.action = 'update_trip@86400'))$q$) -> 'probe', to_jsonb('a2800000-0000-4000-8000-000000000002'::text),
+  'the day''s edits are counted per trip, not per driver (08 §14.2)');
 select is(pg_temp.call('U-DRV', $s$with a as (select public.update_trip('a2800000-0000-4000-8000-000000000002', 2,
       '{"notes": "One"}', 'occurrence', null, false, 'f3600000-0000-4000-8000-000000000001') as v)
     select to_jsonb(public.update_trip('a2800000-0000-4000-8000-000000000002', 2, '{"notes": "One"}', 'occurrence',

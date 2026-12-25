@@ -5,6 +5,8 @@
 // now opens M28 (B32 M28-P5) on top of the trip's page, so its Back lands there; a series with no trip yet has no
 // such button. The notifications sheet (S0-78) comes over this page when the phone was never asked (B25).
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
 import { NotificationsPromptHost } from '../../notifications/NotificationsPromptHost';
 import { returnTripForm } from '../form';
 import { usePublishDraft } from '../PublishDraftProvider';
@@ -14,6 +16,7 @@ import { PublishedScreen } from './PublishedScreen';
 export function PublishDoneRoute() {
   const router = useRouter();
   const { published, campuses, dispatch, setPublished } = usePublishDraft();
+  const [asking, setAsking] = useState(false);
   if (published === null) return null;
   const { form, tripId, firstDepartureAt } = published;
   const campus =
@@ -22,28 +25,35 @@ export function PublishDoneRoute() {
       : '';
   return (
     <>
-      <PublishedScreen
-        day={firstDepartureAt === null ? form.day : beirutDate(new Date(firstDepartureAt))}
-        direction={form.direction}
-        campus={campus}
-        repeat={form.repeat}
-        undated={tripId === null}
-        onFindPassengers={
-          tripId === null
-            ? undefined
-            : () => {
-                router.replace(`/trip/${tripId}`);
-                router.push({ pathname: '/trip/[tripId]/passengers', params: { tripId } });
-              }
-        }
-        onAddReturn={() => {
-          dispatch({ type: 'replace', form: returnTripForm(form) });
-          setPublished(null);
-          router.replace('/publish');
-        }}
-        onDone={() => router.replace(tripId === null ? '/trips' : `/trip/${tripId}`)}
-      />
-      <NotificationsPromptHost show context="publish" />
+      {/* The page is out of the screen reader's reach while the notifications sheet is over it. */}
+      <View
+        style={{ flex: 1 }}
+        accessibilityElementsHidden={asking}
+        importantForAccessibility={asking ? 'no-hide-descendants' : 'auto'}
+      >
+        <PublishedScreen
+          day={firstDepartureAt === null ? form.day : beirutDate(new Date(firstDepartureAt))}
+          direction={form.direction}
+          campus={campus}
+          repeat={form.repeat}
+          undated={tripId === null}
+          onFindPassengers={
+            tripId === null
+              ? undefined
+              : () => {
+                  router.replace(`/trip/${tripId}`);
+                  router.push({ pathname: '/trip/[tripId]/passengers', params: { tripId } });
+                }
+          }
+          onAddReturn={() => {
+            dispatch({ type: 'replace', form: returnTripForm(form) });
+            setPublished(null);
+            router.replace('/publish');
+          }}
+          onDone={() => router.replace(tripId === null ? '/trips' : `/trip/${tripId}`)}
+        />
+      </View>
+      <NotificationsPromptHost show context="publish" onVisibleChange={setAsking} />
     </>
   );
 }

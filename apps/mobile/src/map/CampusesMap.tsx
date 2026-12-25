@@ -18,6 +18,7 @@ import { useMemo, type Ref } from 'react';
 import { useWindowDimensions, type NativeSyntheticEvent } from 'react-native';
 import { useAppTheme } from '../theme/theme';
 import { useTopOffset } from '../ui/RibbonFrame';
+import { CAMPUS_LABEL_LAYER_ID, campusChipLayer } from './chip-layers';
 import { CousjMap, type CousjMapHandle } from './CousjMap';
 import { fitFrame, type HomeFocus } from './home-frame';
 import { MARKER_IMAGES } from './marker-images';
@@ -70,14 +71,15 @@ export function CampusesMap({
       type: 'FeatureCollection' as const,
       features: campuses.map((c) => ({
         type: 'Feature' as const,
-        properties: { id: c.id, code: c.code },
+        properties: { id: c.id, code: c.code, name: c.shortName },
         geometry: { type: 'Point' as const, coordinates: [c.at.lng, c.at.lat] },
       })),
     }),
     [campuses],
   );
+  const { width, height: windowHeight, fontScale } = useWindowDimensions();
+  const labelStyle = useMemo(() => campusChipLayer(theme.map, fontScale), [theme.map, fontScale]);
   // One campus is a box with no size: the map centres on it at its default zoom instead.
-  const { width, height: windowHeight } = useWindowDimensions();
   const height = windowHeight - useTopOffset(); // the ribbon's head is above the map's page
   // A focus frames the member's rounded area with its campus, zoom 9 to 13; none frames every campus.
   const frame = focus
@@ -115,6 +117,7 @@ export function CampusesMap({
           if (typeof id === 'string') onSelect(id);
         }}
       >
+        <Layer {...(labelStyle as unknown as LayerProps)} id={CAMPUS_LABEL_LAYER_ID} />
         {CAMPUS_LAYERS.map((id) => (
           // The style is plain data checked by route-layers.test.ts; MapLibre's types want its own expression tuples.
           <Layer key={id} {...(styles[id] as unknown as LayerProps)} id={id} />

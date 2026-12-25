@@ -8,6 +8,7 @@ export * from './src/campus-points.ts';
 export * from './src/campuses.ts';
 export * from './src/consents.ts';
 export * from './src/account-deletion.ts';
+export * from './src/privacy-summary.ts';
 export * from './src/data-export.ts';
 export * from './src/first-run-writes.ts';
 export * from './src/push-tokens.ts';

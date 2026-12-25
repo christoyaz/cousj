@@ -292,7 +292,7 @@ it('control: opened after the withdrawal, the page says it is no longer open', a
 const WITHDRAWN = { ...DETAIL, status: 'withdrawn', decided_at: '2026-12-17T04:00:00+00:00' };
 const openCard = async () => {
   await fireEvent.press(
-    screen.getByRole('header', { name: 'Maya Khoury, Verified, asks for a seat' }),
+    screen.getByRole('button', { name: 'Maya Khoury, Verified, asks for a seat' }),
   );
   await act(() => jest.advanceTimersByTimeAsync(1_000));
 };

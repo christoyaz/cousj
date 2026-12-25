@@ -45,11 +45,19 @@ describe('parseReportList (admin_list_reports)', () => {
           target: { id: TARGET, displayName: 'Maya Khoury' },
           reporter: { id: REPORTER, displayName: 'Karim Saad' },
           assignedTo: null,
+          automatic: false,
           openOnTarget: 2,
         },
       ],
       nextCursor: 'abc=',
     });
+  });
+
+  it('keeps the mark of a report the system filed itself, on the queue and on the detail', () => {
+    const own = { ...row, reporter: null, automatic: true };
+    expect(parseReportList({ rows: [own], next_cursor: null })?.rows[0]?.automatic).toBe(true);
+    expect(parseReportDetail({ ...detail, reporter: null, automatic: true })?.automatic).toBe(true);
+    expect(parseReportDetail(detail)?.automatic).toBe(false);
   });
 
   it('keeps a missing person as null and an empty page as no rows and no cursor', () => {

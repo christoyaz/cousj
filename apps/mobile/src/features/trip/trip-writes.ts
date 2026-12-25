@@ -9,13 +9,18 @@
 import {
   cancelBooking,
   cancelTrip,
+  endTripSeries,
   getCancelTerms,
+  getTripSeries,
+  getWeeklySeat,
   quoteEdit,
   removePassenger,
   updateTrip,
   type CancelTerms,
   type DriverCancelReason,
   type EditQuote,
+  type TripSeries,
+  type WeeklySeat,
 } from '@cousj/api-client';
 import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../lib/errors';
@@ -86,6 +91,61 @@ function useTermsRead(
       controller.abort();
     };
   }, [kind, id, open, read]);
+  const refetch = useCallback(() => setAttempt((count) => count + 1), []);
+  return { query: state?.read === read ? state.query : { status: 'loading' }, refetch };
+}
+
+export type WeeklyQuery =
+  | { status: 'loading' }
+  | { status: 'none' }
+  | { status: 'ready'; seat: WeeklySeat }
+  | { status: 'error'; error: AppError };
+
+/** The refusals that say this seat has no weekly stop; any other failure leaves it unknown. */
+const NOT_WEEKLY = new Set(['invalid_input', 'invalid_state', 'not_found']);
+
+/**
+ * The seat's standing weekly booking, read each time `open` turns true. Until it answers, a cancel could leave a
+ * weekly seat renewing with no way back to stop it, so a fault is its own state and is read again.
+ */
+export function useWeeklySeat(
+  bookingId: string,
+  open: boolean,
+): { query: WeeklyQuery; refetch: () => void } {
+  const [opens, setOpens] = useState(0);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpens((count) => count + 1);
+  }
+  const [attempt, setAttempt] = useState(0);
+  const read = `${bookingId}:${String(opens)}:${String(attempt)}`;
+  const [state, setState] = useState<{ read: string; query: WeeklyQuery } | null>(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    let live = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), LIMIT_MS);
+    void getWeeklySeat(getSupabase(), bookingId, controller.signal)
+      .then(
+        (result): WeeklyQuery => {
+          if (result.error === null) return { status: 'ready', seat: result.data.seat };
+          return NOT_WEEKLY.has(result.error.code)
+            ? { status: 'none' }
+            : { status: 'error', error: appError(result.error) };
+        },
+        (): WeeklyQuery => ({ status: 'error', error: UNKNOWN }),
+      )
+      .then((query) => {
+        if (live) setState({ read, query });
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [bookingId, open, read]);
   const refetch = useCallback(() => setAttempt((count) => count + 1), []);
   return { query: state?.read === read ? state.query : { status: 'loading' }, refetch };
 }
@@ -276,13 +336,17 @@ export type CancelBookingResult = { ok: true; late: boolean } | { ok: false; err
 /** M31's Cancel my seat for the passenger: the late acknowledgement is true only once the notice was shown. */
 export function useCancelBooking(): {
   submitting: boolean;
-  cancel: (input: { bookingId: string; ackLate: boolean }) => Promise<CancelBookingResult | null>;
+  cancel: (input: {
+    bookingId: string;
+    ackLate: boolean;
+    weekly?: boolean;
+  }) => Promise<CancelBookingResult | null>;
 } {
   const { submitting, run } = useWrite();
   const cancel = useCallback(
-    (input: { bookingId: string; ackLate: boolean }) =>
+    (input: { bookingId: string; ackLate: boolean; weekly?: boolean }) =>
       run(
-        JSON.stringify([input.bookingId, input.ackLate]),
+        JSON.stringify([input.bookingId, input.ackLate, input.weekly === true]),
         async (clientRequestId, signal): Promise<CancelBookingResult> => {
           try {
             const result = await cancelBooking(
@@ -302,4 +366,80 @@ export function useCancelBooking(): {
     [run],
   );
   return { submitting, cancel };
+}
+
+/**
+ * The trip's weekly series, read each time `open` turns true. Null while it loads, for a one-off trip and when the
+ * read fails: the sheet then offers only this trip.
+ */
+export function useTripSeries(tripId: string, open: boolean, attempt = 0): TripSeries | null {
+  // Each opening is its own read, as the terms': a sheet opened again never shows the last opening's series.
+  const [opens, setOpens] = useState(0);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpens((count) => count + 1);
+  }
+  const read = `${tripId}:${String(opens)}:${String(attempt)}`;
+  const [state, setState] = useState<{ read: string; series: TripSeries | null } | null>(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    let live = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), LIMIT_MS);
+    void getTripSeries(getSupabase(), tripId, controller.signal)
+      .then(
+        (result) => (result.error === null ? result.data.series : null),
+        () => null,
+      )
+      .then((series) => {
+        if (live) setState({ read, series });
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [tripId, open, read]);
+  return state?.read === read ? state.series : null;
+}
+
+/** end_trip_series, cancelling the trips that have not left; the same idempotency rule as a cancel. */
+export function useEndSeries(): {
+  submitting: boolean;
+  end: (input: {
+    seriesId: string;
+    reasonCode: DriverCancelReason | null;
+    reasonText: string;
+    ackLate: boolean;
+  }) => Promise<CancelTripResult | null>;
+} {
+  const { submitting, run } = useWrite();
+  const end = useCallback(
+    (input: {
+      seriesId: string;
+      reasonCode: DriverCancelReason | null;
+      reasonText: string;
+      ackLate: boolean;
+    }) => {
+      const sent = { ...input, reasonText: input.reasonText.trim() };
+      return run(
+        JSON.stringify([sent.seriesId, sent.reasonCode, sent.reasonText, sent.ackLate]),
+        async (clientRequestId, signal): Promise<CancelTripResult> => {
+          try {
+            const result = await endTripSeries(getSupabase(), { ...sent, clientRequestId }, signal);
+            return result.error === null
+              ? { ok: true, late: result.data.late, refundedBookings: result.data.refundedBookings }
+              : { ok: false, error: appError(result.error) };
+          } catch {
+            return { ok: false, error: UNKNOWN };
+          }
+        },
+        (answer) => answer.ok,
+      );
+    },
+    [run],
+  );
+  return { submitting, end };
 }
