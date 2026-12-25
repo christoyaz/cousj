@@ -2094,7 +2094,7 @@ describe('host-audit.sh: who may sign in over SSH (01 §5.4.3)', () => {
 });
 
 describe('host-audit.sh: what deploy may run with sudo (01 §5.4.3; 09 §5.7)', () => {
-  const line = 'sudo lets deploy run deploy.sh and the demo reset only';
+  const line = 'sudo lets deploy run deploy.sh, log-scan.sh and the demo reset only';
   const deploy = '    (root) NOPASSWD: /opt/cousj/bin/deploy.sh';
   const reset = '    (root) NOPASSWD: /opt/cousj/bin/demo-reset.sh reset';
   const audit = (...rules: string[]): string =>
@@ -2111,6 +2111,27 @@ describe('host-audit.sh: what deploy may run with sudo (01 §5.4.3; 09 §5.7)', 
     expect(audit(deploy)).toContain(`PASS ${line}`);
     expect(audit(deploy, reset)).toContain(`PASS ${line}`);
     expect(audit(reset, deploy)).toContain(`PASS ${line}`);
+  });
+
+  // The nightly log search and the nightly reset each add one rule; a host may have neither, one or both.
+  const search = '    (root) NOPASSWD: /opt/cousj/bin/log-scan.sh ""';
+
+  it.each([
+    ['deploy.sh alone', [deploy]],
+    ['deploy.sh and the log search', [deploy, search]],
+    ['deploy.sh and the demo reset', [deploy, reset]],
+    ['all three', [deploy, search, reset]],
+    ['all three in another order', [reset, search, deploy]],
+  ])('passes %s', (_, rules) => {
+    expect(audit(...rules)).toContain(`PASS ${line}`);
+  });
+
+  it.each([
+    ['a fourth rule beside all three', [deploy, search, reset, '    (root) NOPASSWD: /bin/bash']],
+    ['the reset rule twice', [deploy, reset, reset]],
+    ['both extra rules without deploy.sh', [search, reset]],
+  ])('fails %s', (_, rules) => {
+    expect(audit(...rules)).toContain(`FAIL ${line}`);
   });
 
   it('fails any other rule, the demo reset with any argument, and no deploy rule at all', () => {
@@ -2628,7 +2649,7 @@ describe('host-audit.sh: the bin link (01 §5.4.2; B16b)', () => {
 });
 
 describe('host-audit.sh: what deploy may run through sudo (01 §5.4.3; B17)', () => {
-  const line = 'sudo lets deploy run deploy.sh and log-scan.sh only';
+  const line = 'sudo lets deploy run deploy.sh, log-scan.sh and the demo reset only';
   const audit = (...rules: string[]): string => {
     const h = host(stagingEnv(), { docker: 'exit 0', sshd: 'exit 0', systemctl: 'exit 0' });
     const listing = join(h.root, 'sudo-l');
