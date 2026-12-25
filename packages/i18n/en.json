@@ -2050,6 +2050,7 @@
   "map.chip.leaves": "Leaves {{code}} {{time}}",
   "map.chip.pickup": "Pickup {{time}}",
   "map.chip.rider": "{{name}} · {{time}}",
+  "map.chip.you": "You · {{time}}",
   "map.controls.fitRoute.a11y": "Show the whole route",
   "map.controls.myLocation.a11y": "My location",
   "map.controls.zoomIn.a11y": "Zoom in",
