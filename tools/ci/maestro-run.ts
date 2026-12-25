@@ -6,7 +6,7 @@
 // run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
-// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map test] [--out <folder>]
+// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map test] [--font-scale <x.y>] [--out <folder>]
 import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -163,6 +163,8 @@ export interface Options {
   part?: Part;
   /** The map to set after each reset: a run with no tile server draws no map otherwise. */
   map?: 'test';
+  /** The device's font scale, put back after the one flow that needs 2.0. */
+  fontScale: string;
 }
 
 /** One of the runs that share a suite side by side: every flow is in exactly one. */
@@ -200,6 +202,7 @@ export function parseArgs(argv: string[]): Options {
     out: 'out',
     reset: false,
     minutes: 60,
+    fontScale: '1.0',
   };
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i];
@@ -223,7 +226,8 @@ export function parseArgs(argv: string[]): Options {
       const [number, of] = value.split('/').map(Number) as [number, number];
       if (number > of) fail(`no such part: ${value}`);
       options.part = { number, of };
-    } else fail(`unknown argument or value: ${String(name)} ${value}`);
+    } else if (name === '--font-scale' && /^[12]\.[0-9]$/.test(value)) options.fontScale = value;
+    else fail(`unknown argument or value: ${String(name)} ${value}`);
   }
   if (options.suite === '') fail('name the suite: --suite <tag>');
   return options;
@@ -441,7 +445,7 @@ async function main(): Promise<void> {
         timeout: flowTimeoutMs(file),
       },
     );
-    if (large) fontScale('1.0');
+    if (large) fontScale(options.fontScale);
     if (options.record) {
       // The stop mark ends the loop; SIGINT lets the running part close its file, then it is pulled.
       adb([

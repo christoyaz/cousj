@@ -33,7 +33,7 @@ class Session {
   private readonly proc: ChildProcessWithoutNullStreams;
   private out = '';
   private err = '';
-  private waiting: ((text: string) => void) | null = null;
+  private waiting: ((text: string, error: string) => void) | null = null;
   readonly name: string;
 
   constructor(name: string) {
@@ -53,32 +53,37 @@ class Session {
     this.proc.stderr.setEncoding('utf8');
     this.proc.stdout.on('data', (chunk: string) => {
       this.out += chunk;
-      const at = this.out.indexOf(END);
-      if (at >= 0 && this.waiting !== null) {
-        const text = this.out.slice(0, at).trim();
-        this.out = this.out.slice(at + END.length).replace(/^\r?\n/, '');
-        const resolve = this.waiting;
-        this.waiting = null;
-        resolve(text);
-      }
+      this.settle();
     });
     this.proc.stderr.on('data', (chunk: string) => {
       this.err += chunk;
+      this.settle();
     });
+  }
+
+  /** The two pipes arrive in either order, so a run is over only once the marker has come through both. */
+  private settle(): void {
+    const at = this.out.indexOf(END);
+    const errAt = this.err.indexOf(END);
+    if (at < 0 || errAt < 0 || this.waiting === null) return;
+    const text = this.out.slice(0, at).trim();
+    const error = this.err.slice(0, errAt).trim();
+    this.out = this.out.slice(at + END.length).replace(/^\r?\n/, '');
+    this.err = this.err.slice(errAt + END.length).replace(/^\r?\n/, '');
+    const done = this.waiting;
+    this.waiting = null;
+    done(text, error);
   }
 
   /** Sends SQL; resolves with what it printed. A database error is a test fault here, so it rejects. */
   run(sql: string): Promise<string> {
     if (this.waiting !== null) throw new Error(`${this.name}: a run is still pending`);
     return new Promise((resolve, reject) => {
-      this.waiting = (text) => {
-        if (this.err !== '') {
-          const err = this.err;
-          this.err = '';
-          reject(new Error(`${this.name}: ${err}`));
-        } else resolve(text);
+      this.waiting = (text, error) => {
+        if (error !== '') reject(new Error(`${this.name}: ${error}`));
+        else resolve(text);
       };
-      this.proc.stdin.write(`${sql}\n\\echo ${END}\n`);
+      this.proc.stdin.write(`${sql}\n\\warn ${END}\n\\echo ${END}\n`);
     });
   }
 
@@ -852,12 +857,21 @@ update public.trips set seats_booked = 1 where id = '${trip(95)}';`,
     // Both are settled below; a deadlock victim must not surface as an unhandled rejection meanwhile.
     suspended.catch(() => undefined);
     expect(await waitingOnLock('s43-suspend', suspended)).toBe('Lock/advisory');
+    const settled = suspended.then(
+      () => 'done',
+      (e: unknown) => String(e),
+    );
     await gate.commit();
     const answer = await accepted;
     await accepts.commit();
-    await suspended;
-    await suspension.commit();
+    // The accept gave the suspended member a seat while the suspension waited: it stops whole, never as a deadlock
+    // victim, and the next try ends that seat too.
+    expect(await settled).toMatch(/invalid_state/);
     expect(outcome(answer)).toBe('accepted');
+    owner(`select private.suspend_effects('${p}', now() + interval '7 days', now());`);
+    expect(owner(`select status from public.bookings where trip_id = '${trip(94)}';`)).toBe(
+      'cancelled_by_system',
+    );
   });
 
   it('suspension against a cancel of a series trip: the series lock does not deadlock the foreign key check', async () => {
@@ -891,6 +905,28 @@ update public.trips set seats_booked = 1 where id = '${trip(95)}';`,
     await suspended;
     await suspension.commit();
     expect(owner(`select status from public.trips where id = '${trip(92)}';`)).toBe('cancelled');
+  });
+
+  // A seat accepted while a suspension waits for the member's lock is on a trip it did not lock: it stops whole.
+  it('a suspension stops when a seat appeared while it waited for a lock', async () => {
+    const [d, p] = [member(31), member(32)];
+    psql(ownerSql.trip(96, d, 'to_campus', 5, '07:30') + ownerSql.request(96, 96, p));
+    const accepts = open('s44-accept');
+    await accepts.begin(d);
+    const answer = await accepts.call(accept(request(96), quote(96)));
+    expect(outcome(answer)).toBe('accepted');
+    const suspension = open('s44-suspend');
+    await suspension.beginOwner();
+    const suspended = suspension.run(
+      `select private.suspend_effects('${p}', now() + interval '7 days', now());`,
+    );
+    const refused = expect(suspended).rejects.toThrow(/invalid_state/);
+    expect(await waitingOnLock('s44-suspend', suspended)).toBe('Lock/advisory');
+    await accepts.commit();
+    await refused;
+    expect(owner(`select status from public.bookings where trip_id = '${trip(96)}';`)).toBe(
+      'confirmed',
+    );
   });
 
   // Issue #785 (03 §1.8): a run over two series holds the first while it waits for the second driver's lock, which
