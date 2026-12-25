@@ -136,3 +136,23 @@ describe('trips/late-passenger-cancel.yaml', () => {
     );
   });
 });
+
+// Since #966 a trip.edited notice carries the driver and the day, so its row is titled with them, not the plain
+// "Trip changed" of a notice with neither (inbox-text.ts). Run 51832363317 waited for the old title.
+describe('the flows that open a trip-change notice', () => {
+  const strings = JSON.parse(
+    readFileSync(resolve(folder, '../../packages/i18n/en.json'), 'utf8'),
+  ) as Record<string, string>;
+  const title = strings['notifications.trip.edited.title'] ?? '';
+
+  it.each([
+    'trips/edit-time.yaml',
+    'trips/edit-notifies-free-cancel.yaml',
+    'notifications/inbox-routes.yaml',
+  ])('%s taps the title that names the driver and the day', (name) => {
+    const tapped = /- tapOn: "(\.\*[^"\n]*)"/.exec(read(name))?.[1] ?? '(none)';
+    const row = title.replace('{{driver}}', 'Karim Haddad').replace('{{day}}', 'Thursday');
+    expect(`${row}, Departure 07:30 → 07:40, unread`).toMatch(new RegExp(`^${tapped}$`));
+    expect(strings['notifications.trip.edited.title.plain']).not.toMatch(new RegExp(tapped));
+  });
+});
