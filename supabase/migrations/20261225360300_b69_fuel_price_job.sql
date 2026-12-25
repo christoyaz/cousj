@@ -1,9 +1,9 @@
 -- B69 part 4, extra X3's hourly wake of the Edge Function fuel-price-fetch (design 04 §7.7.1; 03 §6; 08 PR-8). The job
 -- does nothing while features.pricing is off, so no host asks IPT for a page before the extra opens.
 
--- 01 §10.1: the wake's name catalogue, with fuel-price-fetch. 20261222230000's function, copied whole with the one name
--- added (nothing replaced it since).
--- replaces: private.call_function 20261222230000
+-- 01 §10.1: the wake's name catalogue, with fuel-price-fetch. 20261225347200's function (which added trip-quote), copied
+-- whole with the one name added.
+-- replaces: private.call_function 20261225347200
 create or replace function private.call_function(p_name text) returns bigint
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -12,7 +12,8 @@ declare
   v_secret text;
   v_ts text;
 begin
-  if p_name is null or p_name not in ('notify-dispatch', 'push-receipts', 'export-sweep', 'fuel-price-fetch') then
+  if p_name is null or p_name not in ('notify-dispatch', 'push-receipts', 'export-sweep', 'trip-quote',
+    'fuel-price-fetch') then
     raise exception using errcode = 'PT400', message = 'invalid_input',
       detail = json_build_object('field', 'name', 'rule', 'catalogue')::text, hint = 'errors.invalid_input';
   end if;

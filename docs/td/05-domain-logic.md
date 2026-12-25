@@ -65,11 +65,12 @@ pg_cron schedules are in UTC. Each job takes its time as a parameter (`p_now`), 
 | `export-sweep`       | hourly           | Removes export files that are no longer needed                                                                                                             |
 | `fuel-price-fetch`   | hourly           | Wakes the reader of the fuel price page, by day and only while `features.pricing` is on (extra X3, off)                                                    |
 | `complete-deletions` | every 10 minutes | Completes account deletions that are ready                                                                                                                 |
+| `route-retry`        | every 10 minutes | Wakes the route recompute sweep while a future trip's route is stale, estimated or on an old map dataset                                                   |
 | `dst-reanchor`       | 01:45 UTC        | Keeps each repeating trip at its Beirut time after a clock-rule change                                                                                     |
 | `core-invariants`    | 02:15 UTC        | Checks data invariants                                                                                                                                     |
 | `privacy-retention`  | 00:15 UTC        | See [04 · Retention](04-data-model.md#retention)                                                                                                           |
 
-The design's `route-retry` job and the jobs of the extras are not built.
+The design's jobs of the extras are not built.
 
 ## Time rules
 
