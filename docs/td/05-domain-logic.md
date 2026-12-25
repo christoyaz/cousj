@@ -63,10 +63,11 @@ pg_cron schedules are in UTC. Each job takes its time as a parameter (`p_now`), 
 | `push-receipts`      | every 15 minutes | Reads push receipts and drops dead tokens                                                                                                                  |
 | `materialise-series` | hourly           | Creates the dates of weekly trips inside the publish horizon                                                                                               |
 | `export-sweep`       | hourly           | Removes export files that are no longer needed                                                                                                             |
+| `route-retry`        | every 10 minutes | Wakes the route recompute sweep while a future trip's route is stale, estimated or on an old map dataset                                                   |
 | `core-invariants`    | 02:15 UTC        | Checks data invariants                                                                                                                                     |
 | `privacy-retention`  | 00:15 UTC        | See [04 · Retention](04-data-model.md#retention)                                                                                                           |
 
-The design's `route-retry` and `dst-reanchor` jobs, and the jobs of the extras, are not built.
+The design's `dst-reanchor` job, and the jobs of the extras, are not built.
 
 ## Time rules
 
