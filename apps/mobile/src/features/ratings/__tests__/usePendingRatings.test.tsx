@@ -35,7 +35,7 @@ it('keeps the list when the read for a new key fails', async () => {
     initialProps: { key: 'a' },
   });
   await waitFor(() => expect(hook.result.current.query.status).toBe('ready'));
-  await act(async () => hook.rerender({ key: 'b' }));
+  await hook.rerender({ key: 'b' });
   expect(mockRpc).toHaveBeenCalledTimes(2);
   expect(hook.result.current.query).toMatchObject({ status: 'ready', rides: [{}] });
 });
@@ -44,6 +44,6 @@ it('a first read that fails is an error, and Try again reads again', async () =>
   mockRpc.mockReturnValueOnce(failed).mockReturnValue(ok);
   const hook = await renderHook(() => usePendingRatings(true));
   await waitFor(() => expect(hook.result.current.query.status).toBe('error'));
-  await act(async () => hook.result.current.refetch());
+  await act(() => hook.result.current.refetch());
   await waitFor(() => expect(hook.result.current.query.status).toBe('ready'));
 });
