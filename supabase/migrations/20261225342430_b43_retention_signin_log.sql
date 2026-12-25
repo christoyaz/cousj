@@ -20,8 +20,8 @@ revoke all on function private.job_retention_signin_log(timestamptz) from public
 comment on function private.job_retention_signin_log(timestamptz) is
   'Nightly privacy-retention step (08 §20.7): auth.audit_log_entries rows 30 days old or older, and undated ones. Returns the rows deleted.';
 
--- From 20261225336420's text; only the new blocks are added.
--- replaces: private.job_privacy_retention 20261225336420
+-- From 20261225342420's text; only the new blocks are added.
+-- replaces: private.job_privacy_retention 20261225342420
 create or replace function private.job_privacy_retention(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
