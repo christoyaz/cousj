@@ -2627,6 +2627,53 @@ describe('host-audit.sh: the bin link (01 §5.4.2; B16b)', () => {
   });
 });
 
+describe('host-audit.sh: what deploy may run through sudo (01 §5.4.3; B17)', () => {
+  const line = 'sudo lets deploy run deploy.sh and log-scan.sh only';
+  const audit = (...rules: string[]): string => {
+    const h = host(stagingEnv(), { docker: 'exit 0', sshd: 'exit 0', systemctl: 'exit 0' });
+    const listing = join(h.root, 'sudo-l');
+    writeFileSync(
+      listing,
+      ['User deploy may run the following commands on staging:', ...rules, ''].join('\n'),
+    );
+    // Answers only the question the audit must ask: the rules of `deploy`, not of whoever runs it.
+    writeFileSync(
+      join(h.bin, 'sudo'),
+      `#!/usr/bin/env bash\n[[ "$*" == '-l -U deploy' ]] && cat '${listing}'\n`,
+    );
+    chmodSync(join(h.bin, 'sudo'), 0o755);
+    return h.run('host-audit.sh', [], { COUSJ_BIN_DIR: '/opt/cousj/bin' }).out;
+  };
+  const deploy = '    (root) NOPASSWD: /opt/cousj/bin/deploy.sh';
+  // As sudo 1.9 prints a rule that allows no argument.
+  const search = '    (root) NOPASSWD: /opt/cousj/bin/log-scan.sh ""';
+
+  it('passes deploy.sh alone, and with the log search in either order', () => {
+    expect(audit(deploy)).toContain(`PASS ${line}`);
+    expect(audit(deploy, search)).toContain(`PASS ${line}`);
+    expect(audit(search, deploy)).toContain(`PASS ${line}`);
+  });
+
+  it('fails any third or different rule', () => {
+    for (const rules of [
+      [],
+      [search],
+      [deploy, deploy],
+      [deploy, search, '    (root) NOPASSWD: /usr/bin/docker'],
+      [deploy, '    (root) NOPASSWD: /opt/cousj/bin/log-scan.sh'],
+      [deploy, '    (root) NOPASSWD: /opt/cousj/bin/log-scan.sh *'],
+      [deploy, '    (ALL) NOPASSWD: /opt/cousj/bin/log-scan.sh ""'],
+      [deploy, '    (root) NOPASSWD: /tmp/log-scan.sh ""'],
+      [deploy, '    (root) NOPASSWD: /opt/cousj/bin/demo-reset.sh'],
+      [`${deploy}, /bin/bash`],
+      ['    (ALL) NOPASSWD: ALL'],
+      [deploy, search, '    (root) PASSWD: /bin/bash'],
+    ]) {
+      expect(audit(...rules), rules.join(' | ')).toContain(`FAIL ${line}`);
+    }
+  });
+});
+
 describe('dns-update.sh (01 §5.6.3)', () => {
   const token = '0123abcd-0000-4000-8000-00000000abcd';
   const curl = (answer: string, log: string): string =>
