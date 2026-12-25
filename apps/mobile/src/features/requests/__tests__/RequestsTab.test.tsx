@@ -535,6 +535,17 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
     });
   });
 
+  it('still drops an expired request when only the history box failed at its expiry', async () => {
+    await expiring('2026-12-18T02:59:00Z', async () => {
+      mockRespond = (call) =>
+        (call.args as { p_box?: string }).p_box === 'history' ? failed() : boxes({})(call);
+      await pass(62_000);
+      mockRespond = boxes({});
+      await pass(60_000);
+      expect(card()).toBeNull();
+    });
+  });
+
   it('asks again when the server still has a request the phone counts as expired', async () => {
     // The phone is ahead: the server keeps the row at first.
     await expiring('2026-12-18T02:59:59Z', async () => {

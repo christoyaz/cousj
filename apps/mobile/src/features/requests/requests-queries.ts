@@ -157,7 +157,13 @@ export function useRideRequests(): { state: RequestsState; refetch: () => void }
     ])
       .then(
         ([toAnswer, sent, history, pins]) => {
-          if (live && toAnswer.error === null && sent.error === null && pins.error === null) {
+          if (
+            live &&
+            toAnswer.error === null &&
+            sent.error === null &&
+            history.error === null &&
+            pins.error === null
+          ) {
             setExpiries(
               [...toAnswer.data, ...sent.data, ...pins.data].map((row) =>
                 Date.parse(row.expiresAt),
