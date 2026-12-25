@@ -20,6 +20,7 @@ import { DateTime } from '../../components/DateTime';
 import { StatusBadge } from '../../components/StatusBadge';
 import { UserChip } from '../../components/UserChip';
 import { REPORT_STATUS_TONE } from './labels';
+import { Reporter } from './Reporter';
 
 const SELECT =
   'min-h-12 rounded-md border border-input bg-card px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring';
@@ -118,7 +119,7 @@ export function ReportsPage() {
     {
       id: 'reporter',
       header: t('console.reports.col.reporter'),
-      cell: (r) => <UserChip member={r.reporter} />,
+      cell: (r) => <Reporter report={r} />,
     },
     {
       id: 'open',

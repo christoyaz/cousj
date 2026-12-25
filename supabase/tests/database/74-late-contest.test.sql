@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(38);
+select plan(40);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects: 'ok', or '<SQLSTATE>:<message>' with nothing kept.
@@ -192,6 +192,16 @@ select is((pg_temp.mark()).status::text || ':' || ((pg_temp.mark()).resolved_at 
 select is(pg_temp.disputes('withdrawn'), 1, 'the dispute is withdrawn');
 select is(pg_temp.contest('U-DRV', 'other', null, 'c6000000-0000-4000-8000-0000000000a3'),
   'PT409:invalid_state', 'no second contest after a withdrawal: invalid_state');
+
+-- 5b. limits.contests_per_week (08 §14.2; B47) covers the late-arrival contest too.
+select pg_temp.fresh(901);
+do $$ begin perform pg_temp.tap(); end $$;
+do $$ begin perform private.rl_hit('open_contest', pg_temp.uid('U-DRV')::text, 100, interval '7 days'); end $$;
+update public.app_settings set value = '1' where key = 'limits.contests_per_week';
+select is(pg_temp.contest('U-DRV', 'other', null, 'c6000000-0000-4000-8000-0000000000f1'), 'PT429:rate_limited',
+  'a late-arrival contest past limits.contests_per_week: rate_limited');
+select is(pg_temp.disputes('open'), 0, 'and no contest is opened');
+update public.app_settings set value = '5' where key = 'limits.contests_per_week';
 
 -- 6. The window: past it, the mark is too late; an on-time trip has no mark.
 select pg_temp.fresh(901);

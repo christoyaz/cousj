@@ -132,6 +132,7 @@ export type {
   ReportListRow,
   ReportSource,
   ReportStatus,
+  SecurityCancel,
 } from '@cousj/schemas';
 export {
   adminAssignReport,
@@ -142,6 +143,7 @@ export {
   adminListReports,
   adminRemoveMessage,
   adminReopenReport,
+  adminSecurityCancel,
   DEFAULT_REPORT_STATUSES,
   REPORT_CATEGORIES,
   REPORT_SOURCES,
@@ -154,6 +156,8 @@ export {
   type ReportConversationClient,
   type ReportFilter,
   type ReportListRequest,
+  type SecurityCancelClient,
+  type SecurityCancelRequest,
 } from './src/console-reports.ts';
 export type { PushRegistration, PushUnregistration } from '@cousj/schemas';
 export {
@@ -300,15 +304,18 @@ export type { DeletionBlocker, DeletionRequest } from '@cousj/schemas';
 // B43: the privacy centre's reads.
 export {
   getDataExport,
+  getPrivacySummary,
   listMyConsents,
   requestDataExport,
   signDataExport,
   type ConsentsClient,
   type DataExportClient,
   type ExportFunctionClient,
+  type PrivacySummaryClient,
 } from './src/privacy.ts';
 export type {
   Consent,
+  PrivacySummary,
   ConsentListPurpose,
   DataExportRead,
   DataExportRow,
@@ -435,15 +442,20 @@ export type {
   TripChange,
   TripChangeAcknowledged,
   TripChangeField,
+  TripSeries,
   TripUpdated,
+  WeeklySeat,
 } from '@cousj/schemas';
 export { DRIVER_CANCEL_REASONS } from '@cousj/schemas';
 export {
   acknowledgeTripChange,
   cancelBooking,
   cancelTrip,
+  endTripSeries,
   getCancelTerms,
+  getWeeklySeat,
   getLastTripChange,
+  getTripSeries,
   listMyTrips,
   removePassenger,
   updateTrip,
@@ -653,6 +665,20 @@ export {
   type UpsertCampusInput,
   type UpsertPlaceInput,
 } from './src/admin-campuses.ts';
+// C08 (B44): the console's calendar calls.
+export type { HolidayRow, HolidaySaved } from '@cousj/schemas';
+export {
+  adminDeleteHoliday,
+  adminListHolidays,
+  adminPreviewHoliday,
+  adminUpsertHoliday,
+  type DeleteHolidayInput,
+  type HolidayClient,
+  type HolidayFields,
+  type HolidayKind,
+  type PreviewHolidayInput,
+  type SaveHolidayInput,
+} from './src/admin-holidays.ts';
 // B41: the console's Staff list.
 export type { RoleGranted, RoleRevoked, StaffMember } from '@cousj/schemas';
 export {

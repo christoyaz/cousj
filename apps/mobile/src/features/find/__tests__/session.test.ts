@@ -102,3 +102,21 @@ describe('the direction of the session', () => {
     expect(rememberedDirection()).toBeNull();
   });
 });
+
+// 05 M22 (S0-90): the "Every week" choice of the search travels with its rows, so the request sheet of a trip
+// of the results can start with its own switch on.
+describe('the weekly choice of a search', () => {
+  beforeEach(() => forgetFind());
+
+  it.each([
+    [true, true],
+    [false, false],
+    [undefined, false],
+  ])('hands weekly %s of the search on to the prospect as %s', (weekly, expected) => {
+    startSearch({ ...SEARCH, weekly });
+    const search = currentSearch();
+    if (search === null) throw new Error('no search');
+    rememberResults(search, [TRIP]);
+    expect(prospectTrip(TRIP.tripId)?.weekly).toBe(expected);
+  });
+});

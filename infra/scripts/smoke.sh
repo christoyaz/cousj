@@ -170,6 +170,16 @@ else
   fail 'app.env does not match APP_ENV'
 fi
 
+# 02 §14.6: production holds no demo data and no demo setting. Anything but 'none' fails, a query error included.
+if [[ "$app_env" == production ]]; then
+  demo="$(sql "select coalesce(string_agg(rule || ':' || found, ' '), 'none') from private.production_guard()")"
+  if [[ "$demo" == none ]]; then
+    pass 'no demo data or demo setting in the production database'
+  else
+    fail "the production database holds demo data or a demo setting (${demo:-no answer})"
+  fi
+fi
+
 # 01 §14.1, AR-7: both parameter limits are 0 in the running server (pg_settings reports the base unit, so a
 # value of 0 reads "0"), so no slow-query or error line prints a bind value such as a coordinate or a name; and
 # no role or database overrides either limit (a limit is settable per role and per database, which this session's
@@ -244,6 +254,37 @@ if [[ "$idp" == on ]]; then
       fail "idp $path answers"
     fi
   done
+fi
+
+# The console's own origin (B18c; 06 §6.2). deploy.sh installs this release's console after this test, so what answers
+# here is this release's Caddy site over the files already live. Before a first deploy there are none, and Caddy's
+# 404 carries none of the headers, so there is nothing to judge.
+if [[ -f "$(env_get COUSJ_DATA_DIR)/console/index.html" ]]; then
+  console_page="$(settled "console.$domain" /)"
+  console_head="$(sed '/^\r\{0,1\}$/q' <<<"$console_page")"
+  console_csp="$(grep -i '^content-security-policy:' <<<"$console_head" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
+  # A browser takes the first frame-ancestors of a policy, and reads its keywords in any case.
+  framing="$(tr ';' '\n' <<<"${console_csp#*:}" | grep -m 1 -E '^[[:space:]]*frame-ancestors([[:space:]]|$)')"
+  framing_none="^[[:space:]]*frame-ancestors[[:space:]]+'none'[[:space:]]*\$"
+  if [[ "$(status_of "$console_head")" == 200 ]]; then
+    pass 'the console serves its page'
+  else
+    # A console file that breaks the page blocks every deploy until it is replaced, and this is how.
+    fail 'the console does not answer 200 (its Caddy site, or the files live now: console-rollback puts the previous ones back)'
+  fi
+  # max-age=0 switches HSTS off.
+  if grep -Eqi '^strict-transport-security:.*max-age="?0*[1-9]' <<<"$console_head"; then
+    pass 'the console sends HSTS'
+  else
+    fail 'the console sends no HSTS header'
+  fi
+  if [[ "$framing" =~ $framing_none && "$console_csp" != *unsafe-* ]]; then
+    pass 'the console CSP allows no unsafe source and no framing'
+  else
+    fail 'the console has no CSP, or one that allows an unsafe source or framing'
+  fi
+else
+  printf 'SKIP the console has no files yet (a first deploy): not checked\n'
 fi
 
 if [[ "$failures" -gt 0 ]]; then

@@ -21,7 +21,8 @@ import { useTranslation } from 'react-i18next';
 import { usePinWithdrawn } from '../../../lib/pin-consent';
 import { CampusesMap, type CousjMapHandle } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
-import { MandatorySheet, MapControls, MapUnavailable, WhereToCard } from '../../../ui';
+import { useConnection } from '../../../lib/connection';
+import { ErrorState, MandatorySheet, MapControls, MapUnavailable, WhereToCard } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { useAnnounce } from '../../../ui/useAnnounce';
 import { AttentionLine, type AttentionKind } from '../components/AttentionLine';
@@ -31,6 +32,7 @@ import { HowItWorksSheet } from '../components/HowItWorksSheet';
 import { NextRide } from '../components/NextRide';
 import { useHomeFocus } from '../home-focus';
 import { useHome, useHomeBell } from '../home-queries';
+import { useNextPickupAt } from '../useNextPickupAt';
 import { useClockSince } from '../useClockSince';
 import { useAboutYouRequired } from '../about-you-required';
 import { useHowItWorksIntro } from '../how-it-works-intro';
@@ -63,6 +65,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   useAboutYouRequired();
   const query = useHome();
   const bell = useHomeBell();
+  const { offline } = useConnection();
   const points = useCampusPoints();
   const [cardHeight, setCardHeight] = useState(0);
   const [styleFailed, setStyleFailed] = useState(false);
@@ -75,9 +78,12 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
     if (title.current !== null) AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus');
   }, []);
   const home = query.status === 'ready' ? query.home : null;
+  // Offline, the offline strip says why; this strip is for a refresh that failed with the network there.
+  const stale = query.status === 'ready' && !offline ? query.refresh : undefined;
   const now = fixed ?? (query.status === 'ready' ? query.readAt : new Date());
   const next = home?.next ?? null;
   const clock = useClockSince(now);
+  const livePickupAt = useNextPickupAt(next, clock);
   // The map is drawn once the campus points are read; where they cannot be (or there is no campus), its place is
   // "Map unavailable". While they are read, nothing is drawn.
   const drawn = points.status === 'ready' && points.points.length > 0;
@@ -135,6 +141,15 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
             onOffer={() => router.push('/publish')}
           >
             <OfflineNotice line={false} loaded={home !== null} />
+            {stale === undefined ? null : (
+              <ErrorState
+                loaded
+                line={false}
+                onRetry={stale.retry}
+                retrying={stale.retrying}
+                testID="home.refresh"
+              />
+            )}
             {home === null ? null : (
               <AttentionLine
                 attention={home.attention}
@@ -146,6 +161,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
                 next={next}
                 now={now}
                 clock={clock}
+                livePickupAt={livePickupAt}
                 onOpen={() =>
                   router.push({ pathname: '/trip/[tripId]', params: { tripId: next.tripId } })
                 }

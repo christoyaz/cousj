@@ -19,6 +19,7 @@
 #   enabled provider owns (Keycloak's demo domains, the Entra test directory's onmicrosoft.com one), so two
 #   providers could share one; production allows anything but USJ's tenant and domains; the redirect list
 #   holds another environment's app scheme or a wildcard; the token lifetime or session time-box differs.
+# - in production, the running database holds demo data or a demo setting (02 §14.6).
 # `preflight.sh signin-check` runs the sign-in rules and reads Auth's live settings: PASS or FAIL per rule name,
 # nothing changed, no value printed.
 # The last-backup age check arrives with the backups (B17). No value is ever printed.
@@ -392,6 +393,37 @@ for name in EDGE_RATE_AUTH_PER_MIN EDGE_RATE_REALTIME_PER_MIN EDGE_RATE_API_PER_
   value="$(env_get "$name")"
   [[ -z "$value" || "$value" =~ ^[1-9][0-9]{0,5}$ ]] || refuse "$name must be a positive number"
 done
+
+# 02 §14.6: a production database that already runs holds no demo data. A first start has no database yet, and one
+# from before the guard has no function: smoke.sh checks both after the deploy. A question that fails refuses.
+if [[ "$app_env" == production ]]; then
+  # The demo tenant and domains, as deploy.sh is about to write them.
+  [[ "$(env_get AUTH_ALLOWED_TIDS)" != *11111111-1111-4111-8111-111111111111* ]] ||
+    refuse 'production must not allow the demo tenant (AUTH_ALLOWED_TIDS)'
+  domains="$(env_get AUTH_ALLOWED_EMAIL_DOMAINS)"
+  # The pattern sits in a variable: written in the test itself, Semgrep cannot read this file.
+  demo_domain='[,. ]demo\.usj\.test[, ]'
+  [[ ! ",${domains,,}," =~ $demo_domain ]] ||
+    refuse 'production must not allow a demo domain (AUTH_ALLOWED_EMAIL_DOMAINS)'
+  release="$(cd "$SCRIPT_DIR/../.." && pwd)"
+  ask() { compose "$release" exec -T db psql -X -At -U supabase_admin -d postgres -c "$1" 2>/dev/null; }
+  unknown='the production database could not be checked for demo data'
+  if ! running="$(compose "$release" ps --status running -q db 2>/dev/null)"; then
+    refuse "$unknown"
+  elif [[ -n "$running" ]]; then
+    exists="$(ask "select to_regprocedure('private.production_guard(boolean)') is not null")"
+    if [[ "$exists" == t ]]; then
+      if demo="$(ask "select coalesce(string_agg(rule || ':' || found, ' '), 'none') from private.production_guard(false)")" &&
+        [[ -n "$demo" ]]; then
+        [[ "$demo" == none ]] || refuse "the production database holds demo data or a demo setting ($demo)"
+      else
+        refuse "$unknown"
+      fi
+    elif [[ "$exists" != f ]]; then
+      refuse "$unknown"
+    fi
+  fi
+fi
 
 if on idp-dev; then
   staff_password

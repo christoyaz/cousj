@@ -1,7 +1,7 @@
 # M17 with no map (05 M17 States: "Map unavailable"; the sheet opens at full; demo scene DS-11): the pin page says so,
 # opens with its sheet at full ("Show less"), keeps "Use my location" and "Confirm this point", and has no zoom
 # buttons; the handle then brings it down to the peek. Tagged `nomap`: it is the one flow that runs where no map tiles
-# are served. UNVERIFIED: never run on a device; a map cached by an earlier flow would load and turn it red.
+# are served. A map cached by an earlier flow would load and turn it red.
 appId: app.cousj.dev
 tags:
   - map
@@ -15,6 +15,13 @@ tags:
 - extendedWaitUntil:
     visible: 'Map unavailable'
     timeout: 30000
+# The sheet vanished once the point's check ended and the peek grew (reduced motion, as on this emulator):
+# assert only after that moment.
+- extendedWaitUntil:
+    visible:
+      id: 'pin.action-primary'
+      enabled: true
+    timeout: 60000
 - assertVisible: 'Show less'
 - assertVisible:
     id: 'pin-use-my-location'

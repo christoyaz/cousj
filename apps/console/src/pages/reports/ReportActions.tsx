@@ -43,7 +43,7 @@ function actionsFor(status: ReportDetail['status'], admin: boolean): readonly Ac
 }
 
 /** Both controls refresh the report and the queue after a change, and the Decide panel after a refused state. */
-function useRefresh(reportId: string) {
+export function useRefresh(reportId: string) {
   const queryClient = useQueryClient();
   return async () => {
     // The Audit trail (['report', id, 'audit']) is re-read too, but nothing waits for it: a slow trail must not hold a button.
@@ -229,7 +229,13 @@ export function DecidePanel({ d }: { d: ReportDetail }) {
           pending={decide.isPending}
           consequence={
             <div className="grid gap-1">
-              {action === null ? null : <p>{t(`console.reports.decide.consequence.${action}`)}</p>}
+              {action === null ? null : (
+                <p>
+                  {action === 'dismiss' && d.reporter === null
+                    ? t('console.reports.decide.consequence.dismissNoReporter')
+                    : t(`console.reports.decide.consequence.${action}`)}
+                </p>
+              )}
               {decide.error === null ? null : (
                 <DialogRefusal code={failureCode(decide.error)} reference={reference} />
               )}
