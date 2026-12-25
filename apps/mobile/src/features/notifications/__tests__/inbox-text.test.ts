@@ -40,6 +40,10 @@ function catalogue(): Entry[] {
 // 03 §3.20, amended Sat 28 Nov 2026 (B25): an X3 staff event the catalogue's list lacks.
 const AMENDED = ['staff.fuel_price_failed'];
 
+// 03 §3.20's trip events, by family.
+const TRIP_EVENT =
+  /^(trip|request|invite|booking|series|series_booking|reminder|late_arrival|arrival)\./;
+
 let t: TFunction;
 beforeAll(async () => {
   t = (await createI18n(en)).t;
@@ -86,6 +90,22 @@ describe('inboxText: a sentence for every catalogue event (B34)', () => {
     expect(inboxText(t, 'trip.cancelled', ctx, codes).description).toBe('Mon 12 Oct · from CST');
     expect(inboxText(t, 'moderation.warned', ctx, codes).description).toBeUndefined();
   });
+
+  // 03 §3.20 "In-app texts name the campus", T-CAMP-9, the campus by its code, as the S10-Inbox
+  // board draws it. The ctx here carries no member name; 03 §3.20 lists the rows that, with one,
+  // still name no campus.
+  it.each(events.filter((event) => TRIP_EVENT.test(event)))(
+    '%s with no member name names the campus and the direction (T-CAMP-9)',
+    (event) => {
+      for (const [direction, words] of [
+        ['to_campus', 'to CST'],
+        ['from_campus', 'from CST'],
+      ] as const) {
+        const ctx = { campus_id: CAMPUS, direction, departure_at: '2026-10-12T14:30:00Z' };
+        expect(inboxText(t, event, ctx, codes).description).toBe(`Mon 12 Oct · ${words}`);
+      }
+    },
+  );
 
   it('shows what the moderator wrote under a trip cancelled for safety (06 §9.3)', () => {
     const ctx: NotificationCtx = {
