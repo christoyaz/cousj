@@ -6,9 +6,32 @@
 // 03 §1.3's codes with what the field error needs (S0-101), never sentences.
 import { formatTime } from '../../lib/time';
 import type { TripDirection } from '../../ui';
+import { beirutDate, beirutInstant, type LocalDate } from './when';
 
 /** `trip.local_time_window`'s default (03 §1.6): the phone cannot read the setting, and the server checks again. */
 export const LOCAL_TIME_WINDOW = { start: '05:00', end: '22:59' };
+
+/**
+ * Where a time picker opens on `day`: the Beirut time of day of `want`, brought inside the window, so that it is a
+ * time the server takes where the day has one. `earliest` and `latest` are the server's first and last instants.
+ */
+export function pickerTime(
+  day: LocalDate,
+  { want, earliest, latest }: { want: Date; earliest: Date; latest: Date },
+  window: PublishRules['localTimeWindow'] = LOCAL_TIME_WINDOW,
+): Date {
+  const { start, end } = window;
+  let time = formatTime(want);
+  if (time < start) time = start;
+  else if (time > end) {
+    time = day === beirutDate(earliest) && beirutInstant(day, end) >= earliest ? end : start;
+  }
+  if (beirutInstant(day, time) > latest) {
+    const last = formatTime(latest);
+    time = last < start ? start : last;
+  }
+  return beirutInstant(day, time);
+}
 
 /** The settings the rules read (03 §1.6), as `app_settings` holds them. */
 export interface PublishRules {
