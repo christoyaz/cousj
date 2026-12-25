@@ -1563,6 +1563,7 @@
   "settings.limits.push_tokens_per_day.help": "The most phones one account may register for notifications in a day.",
   "settings.limits.quotes_per_min.help": "The most route calculations one account may ask for in a minute.",
   "settings.limits.reports_per_day.help": "The most reports one account may file in a day.",
+  "settings.limits.search_flag_per_day.help": "The trip and pin searches in one day past which a member is listed for moderators.",
   "settings.limits.search_per_10min.help": "The most ride searches one account may run in ten minutes.",
   "settings.limits.search_per_day.help": "The most ride searches one account may run in a day.",
   "settings.limits.trip_edits_per_day.help": "The most changes one trip may have in a day.",

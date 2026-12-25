@@ -2,6 +2,9 @@
 
 The limits of design 08 §14.2 that were missing or written into a function.
 
+Owed (found in review, not new here): the app words every rate limit as "try again in a minute"; the weekly contest cap
+needs its own sentence.
+
 ## CHANGELOG
 
 ### Added

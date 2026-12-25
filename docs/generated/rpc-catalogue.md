@@ -111,7 +111,7 @@ Functions: 91.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 42.
+Functions: 43.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -136,6 +136,7 @@ Functions: 42.
 | `admin_list_legal_documents` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
 | `admin_list_places` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_reports` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_filter_key: `invalid_input`; limit_below_one: `invalid_input`; bad_cursor: `invalid_input` | — |
+| `admin_list_search_flags` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_settings` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_staff` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
 | `admin_overview` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |

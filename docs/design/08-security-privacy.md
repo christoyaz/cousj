@@ -1144,7 +1144,8 @@ All device events are POST bodies (never URLs), carry `client_event_id` for idem
 | Sign-in, sign-up, token | IP | Supabase defaults | Auth config |
 
 *As built Wed 23 Dec 2026 (B47):* contests are counted in fixed 7-day Beirut windows; a live start past its limit
-is `rate_limited` with `{limit, max}` and no `retry_after_s`; sessions ended by a roster change (L-6) or the kill switch do not count. The upload, top-up and withdrawal rows come
+is `rate_limited` with `{limit, max}` and no `retry_after_s`; sessions ended by a roster change (L-6) or the kill switch do not count; the search flag is the moderator read
+`admin_list_search_flags` (user id, day, count), with no console page yet. The upload, top-up and withdrawal rows come
 with X1 and X6.
 
 **Shared addresses (added Wed 7 Oct 2026, ADD-SEC).** Campus Wi-Fi and mobile carriers put many members behind few addresses (NAT) [I]. The per-IP limits only stop floods; every business limit above is per member. Before go-live (B100) the edge values and Auth's per-IP values are checked against the k6 morning-peak profile and STI's answer on campus NAT (01 OQ-WAF-3), so a busy campus address is not refused at 08:00.

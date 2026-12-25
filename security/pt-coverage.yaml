@@ -306,10 +306,11 @@ rows:
     note: 'The 61st search in ten minutes is HTTP 429 with retry_after_s and a refused call uses no hit.'
   - id: PT-RATE-02
     area: Limits
-    status: partial
+    status: proven
     proof:
       - tools/pentest/rate/pt-rate.int.test.ts
-    note: 'A grid of pins stops at the same cap. The monitoring flag (limits.search_flag_per_day, 08 §14.2) is not built, so nothing raises it.'
+      - supabase/tests/database/80-limits.test.sql
+    note: 'A grid of pins stops at the same cap on every campus and only searches that ran are counted; past limits.search_flag_per_day the member is listed for a moderator (no console page yet).'
   - id: PT-RATE-03
     area: Limits
     status: proven
@@ -320,7 +321,7 @@ rows:
   - id: PT-RATE-04
     area: Limits
     status: not_local
-    note: "Auth's per-IP limits (supabase/config.toml [auth.rate_limit]) would lock the suite's own sign-ins for five minutes; run in the self-pentest on staging (B99)."
+    note: "Auth's per-IP limits (supabase/config.toml [auth.rate_limit]) would lock the suite's own sign-ins for five minutes; run in the self-pentest on staging (B99). One run by hand on 23 Dec met it from one connection; a second, over many connections, was inconclusive (evidence/pentest/2026-12-23/pt-rate-04.md)."
   - id: PT-RATE-05
     area: Limits
     status: partial
