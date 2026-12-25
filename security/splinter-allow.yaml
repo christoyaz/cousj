@@ -436,3 +436,6 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_upsert_vehicle_p_id uuid, p_vehicle_model_id bigint, p_fallback_category text, p_model_year integer, p_colour text, p_plate text, p_is_default boolean, p_client_request_id uuid
     reason: by design (03 §1.1, review-log X1-3, X1-7), a member adds or edits a car of their own; another member's car is not_found, at most three, a daily limit, proved by supabase/tests/database/88-vehicle-rpcs.test.sql and the generated matrix (B57)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_my_rating_summary_
+    reason: by design (03 §1.1; 05 M49), a member reads their own rating average, tag counts and reliability counts through this SECURITY DEFINER RPC since other members' ratings and marks are not theirs to read directly; no argument, only the caller's own, behind features.ratings, proved by 87-rating-summary and the generated matrix (B76)

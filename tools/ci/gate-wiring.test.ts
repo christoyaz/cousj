@@ -69,7 +69,12 @@ const PINNED: [path: string, name: string, body: string][] = [
   // plus a memory limit) and is pinned by tools/checks/jest-config.test.ts, so the script carries no --maxWorkers.
   ['apps/mobile/package.json', 'test', 'jest --ci --coverage'],
   // B01b review round 2: every other script that a workflow runs, directly or through another script.
-  ['package.json', 'lint', 'eslint . --max-warnings 0'],
+  // ESLint ran out of Node's default 4 GB heap on the runners (25 Dec), so the script raises the limit.
+  [
+    'package.json',
+    'lint',
+    'node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js . --max-warnings 0',
+  ],
   ['package.json', 'format:check', 'prettier --check .'],
   [
     'package.json',

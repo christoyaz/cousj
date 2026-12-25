@@ -19,3 +19,8 @@ export {
   type DeleteAccountState,
 } from './screens/DeleteAccountScreen';
 export { GoodbyeScreen, type GoodbyeScreenProps } from './screens/GoodbyeScreen';
+export { DeletionScheduledRoute } from './screens/DeletionScheduledRoute';
+export {
+  DeletionScheduledScreen,
+  type DeletionScheduledScreenProps,
+} from './screens/DeletionScheduledScreen';
