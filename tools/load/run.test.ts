@@ -112,6 +112,9 @@ describe('dockerArgs', () => {
       scenario: 'public',
       tokens: null,
       searchDate: null,
+      connections: null,
+      live: null,
+      rate: null,
     },
     '/repo',
   );
@@ -204,6 +207,9 @@ describe('the signed-in scenario (B101 part 2)', () => {
         scenario: 'signed-in',
         tokens: '/tmp/t.json',
         searchDate: '2026-12-25',
+        connections: null,
+        live: null,
+        rate: null,
       },
       '/repo',
     );
@@ -220,6 +226,9 @@ describe('the signed-in scenario (B101 part 2)', () => {
       scenario: 'signed-in' as const,
       tokens: '/tmp/t.json',
       searchDate: '2026-12-25',
+      connections: null,
+      live: null,
+      rate: null,
     };
     const args = dockerArgs(planned, '/repo', '1000:1000');
     expect(args.slice(args.indexOf('--user'), args.indexOf('--user') + 2)).toEqual([
@@ -237,6 +246,9 @@ describe('the signed-in scenario (B101 part 2)', () => {
         scenario: 'public',
         tokens: null,
         searchDate: null,
+        connections: null,
+        live: null,
+        rate: null,
       },
       '/repo',
     );
@@ -382,6 +394,9 @@ describe('the certificate authority file of a network with its own', () => {
     scenario: 'signed-in' as const,
     tokens: '/tmp/t.json',
     searchDate: '2026-12-26',
+    connections: null,
+    live: null,
+    rate: null,
   };
 
   it('is added to the container as a read-only file the TLS library trusts, verification staying on', () => {
@@ -765,6 +780,8 @@ describe('the Realtime scenario (B101 part 2)', () => {
           '--target',
           'https://api.cousj-staging.duckdns.org',
           '--staging',
+          '--profile',
+          'staging',
           '--scenario',
           'realtime',
           '--tokens',
@@ -848,6 +865,8 @@ describe('the live-location scenario (B101 part 2)', () => {
           '--target',
           'https://api.cousj-staging.duckdns.org',
           '--staging',
+          '--profile',
+          'staging',
           '--scenario',
           'live',
           '--tokens',
@@ -886,7 +905,9 @@ describe('the live-location scenario (B101 part 2)', () => {
         calls.push(args);
       },
     };
-    expect(() => execute(base, env, deps)).toThrow(/sessions file is not a file/);
+    expect(() => {
+      execute(base, env, deps);
+    }).toThrow(/sessions file is not a file/);
     expect(calls).toEqual([]);
   });
 });
