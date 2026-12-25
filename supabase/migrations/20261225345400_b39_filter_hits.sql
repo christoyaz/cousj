@@ -13,7 +13,6 @@
 -- ran, which would roll the count back (security review), and it ignores spaces inside the type (targeted check).
 -- So only the types a client of this function sends are taken, compared without spaces or parameters. A query
 -- string is the other way in; the edge refuses it, and overwrites Accept too (infra/caddy). Owner only.
--- replaces: public.send_message 20261216020000
 
 create function private.filter_cap(p_uid uuid) returns void
 language plpgsql volatile security definer set search_path = ''
@@ -99,7 +98,8 @@ end;
 $$;
 revoke all on function private.filter_refusal(uuid, text, text, uuid, text) from public, anon, authenticated, service_role;
 
--- 03 §4.8: send_message as 20261216020000 wrote it, with step 4b changed.
+-- 03 §4.8: send_message as 20261225344600 wrote it, with step 4b changed.
+-- replaces: public.send_message 20261225344600
 create or replace function public.send_message(
   p_conversation_id uuid,
   p_body text default null,
@@ -185,11 +185,12 @@ begin
     end if;
   end if;
 
-  -- 5. The limits (03 §4.8; 08 §9.3, §14): chat.max_per_minute per conversation per sender, and 300 a Beirut day per
-  -- sender (08 §9.3's figure; no setting holds it).
+  -- 5. The limits (03 §4.8; 08 §9.3, §14): chat.max_per_minute per conversation per sender, and
+  -- limits.messages_per_day a Beirut day per sender.
   perform private.rl_hit('send_message', v_conv.id::text || ':' || v_uid::text,
     (private.setting('chat.max_per_minute') #>> '{}')::integer, interval '1 minute');
-  perform private.rl_hit('send_message_day', v_uid::text, 300, interval '1 day');
+  perform private.rl_hit('send_message_day', v_uid::text,
+    (private.setting('limits.messages_per_day') #>> '{}')::integer, interval '1 day');
 
   -- 6. The message; 1b's trigger broadcasts message.created {message_id} on conversation:<id>.
   begin

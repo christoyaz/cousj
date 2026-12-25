@@ -1302,7 +1302,7 @@ rpcs:
       read_only: invalid_state # past read_only_at, or closed by moderation or a lifted block (detail.reason read_only)
       body_and_code: invalid_input # exactly one of a body and a quick reply; 1 to chat.max_chars after trimming
       code_of_other_side: invalid_input # 03 §3.15's set for the sender's side
-      too_many: rate_limited # chat.max_per_minute per conversation per sender; 300 a day per sender (08 §9.3)
+      too_many: rate_limited # chat.max_per_minute per conversation per sender; limits.messages_per_day per sender (08 §14.2)
   list_conversations: # B35 part 2b, 05 M14: the caller's own threads (37-chat-reads proves the rules)
     call: 'public.list_conversations()'
     allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-SUS, U-PAST, U-CXL, MOD, ADM] # U-SUS reads (03 §4.8)
@@ -1581,6 +1581,7 @@ rpcs:
       U-BAN: account_inactive
     others: not_found # a passenger included: the trip is never revealed to a non-driver
     rules:
+      over_limits_live_starts_per_trip: rate_limited # 08 §14.2: a new start past limits.live_starts_per_trip
       not_the_trips_driver: not_found
       feature_off: invalid_input # not_available
       no_current_live_location_consent: live_consent_required # on a published trip not yet started too (T-START-2)
@@ -1652,6 +1653,7 @@ rpcs:
       U-DRV: forbidden # the driver's side contests driver_no_show, not passenger_no_show
     others: not_found # a co-passenger, U-SUS and U-BAN included: no part in B1 (assert_not_deleted lets them call)
     rules:
+      over_limits_contests_per_week: rate_limited # 08 §14.2: the contest past limits.contests_per_week
       unknown_subject_or_a_reason_outside_the_subjects_list: invalid_input # 05 M41's lists
       payment_before_x6: invalid_input
       a_late_arrival_reason_outside_accident_or_emergency_road_closure_police_check_other: invalid_input

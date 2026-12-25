@@ -380,6 +380,82 @@ export function parseTripChangeAcknowledged(answer: unknown): TripChangeAcknowle
     : null;
 }
 
+/** The weekly series a driver's trip belongs to (B29), as its owner reads it from the tables. */
+export interface TripSeries {
+  id: string;
+  /** ISO weekdays, 1 = Monday. */
+  weekdays: number[];
+  status: 'active' | 'paused' | 'ended';
+  /** The series' version, which update_trip_series takes. */
+  editSeq: number;
+  /** What the weekly trip makes: Beirut "HH:MM" clock times (no promise from a campus), the seats, the note. */
+  departureTime: string;
+  latestArrivalTime: string | null;
+  seatsTotal: number;
+  notes: string | null;
+}
+
+/** A Postgres `time`, read to the minute. */
+const clockTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d(:\d\d)?$/)
+  .transform((time) => time.slice(0, 5));
+
+const tripSeries = z.object({
+  series: z
+    .object({
+      id: z.uuid(),
+      weekdays: z.array(z.number().int().min(1).max(7)).min(1),
+      status: z.enum(['active', 'paused', 'ended']),
+      edit_seq: z.number().int().positive(),
+      local_departure_time: clockTime,
+      local_latest_arrival_time: clockTime.nullable(),
+      seats_total: z.number().int().min(1).max(4),
+      notes: z.string().nullable(),
+    })
+    .nullable(),
+});
+
+/** The read's rows: one, whose `series` is null for a one-off trip. No row or another shape is null. */
+export function parseTripSeries(answer: unknown): { series: TripSeries | null } | null {
+  const parsed = z.tuple([tripSeries]).safeParse(answer);
+  if (!parsed.success) return null;
+  const { series } = parsed.data[0];
+  if (series === null) return { series: null };
+  return {
+    series: {
+      id: series.id,
+      weekdays: series.weekdays,
+      status: series.status,
+      editSeq: series.edit_seq,
+      departureTime: series.local_departure_time,
+      latestArrivalTime: series.local_latest_arrival_time,
+      seatsTotal: series.seats_total,
+      notes: series.notes,
+    },
+  };
+}
+
+const seriesEnded = z.object({
+  series_id: z.uuid(),
+  status: z.literal('ended'),
+  cancelled_trip_ids: z.array(z.uuid()),
+  late: z.boolean(),
+  refunded_bookings: count,
+});
+
+export function parseSeriesEnded(answer: unknown): (TripCancelled & { seriesId: string }) | null {
+  const parsed = seriesEnded.safeParse(answer);
+  if (!parsed.success) return null;
+  const d = parsed.data;
+  return {
+    seriesId: d.series_id,
+    tripIds: d.cancelled_trip_ids,
+    late: d.late,
+    refundedBookings: d.refunded_bookings,
+  };
+}
+
 /** The standing weekly seat a booking belongs to (B37), as the weekly cancel terms name it. */
 export interface WeeklySeat {
   seriesBookingId: string;

@@ -1459,7 +1459,7 @@ entries:
     tag: Core
   - table: private.rate_limit_counters
     column: subject
-    purpose: the member id (or a hashed IP for a pre-auth path) the counter limits; for the word filter's resend marker, a hash of the request id and text, then ':' and the member id, so that account deletion finds it
+    purpose: whom or what the counter limits - a member id, a conversation and member id (chat), a trip or series id (their edits, which account deletion leaves to the 48 h purge) or a hashed IP for a pre-auth path; for the word filter's resend marker, a hash of the request id and text, then ':' and the member id, so that account deletion finds it
     sensitivity: X
     source: system
     visible_to: [system]

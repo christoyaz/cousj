@@ -144,8 +144,8 @@ select is(pg_temp.out(pg_temp.call('U-ACC', pg_temp.edit('{"seats_total": 2}'), 
   pg_temp.uid('U-ACC')))), 'not_found', 'another driver''s series');
 select is(pg_temp.out(pg_temp.call('U-DRV', pg_temp.edit('{"seats_total": 2}'), p_setup => format(
   $q$insert into private.rate_limit_counters (action, subject, window_start, hits)
-     values ('update_trip@86400', %L, date_trunc('day', now(), 'Asia/Beirut'), 20)$q$, pg_temp.uid('U-DRV')::text))),
-  'rate_limited', 'trip edits share one daily limit');
+     values ('update_trip@86400', 'a8300000-0000-4000-8000-000000000001', date_trunc('day', now(), 'Asia/Beirut'),
+       10)$q$))), 'rate_limited', 'a series takes limits.trip_edits_per_day changes a day, counted on the series');
 -- What the edit is for: the dates made next take the new time; the one already made keeps its own.
 create function pg_temp.made_times() returns jsonb
 language plpgsql as $$
