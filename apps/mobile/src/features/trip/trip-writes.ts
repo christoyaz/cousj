@@ -9,7 +9,9 @@
 import {
   cancelBooking,
   cancelTrip,
+  endTripSeries,
   getCancelTerms,
+  getTripSeries,
   getWeeklySeat,
   quoteEdit,
   removePassenger,
@@ -17,6 +19,7 @@ import {
   type CancelTerms,
   type DriverCancelReason,
   type EditQuote,
+  type TripSeries,
   type WeeklySeat,
 } from '@cousj/api-client';
 import { useCallback, useEffect, useState } from 'react';
@@ -363,4 +366,80 @@ export function useCancelBooking(): {
     [run],
   );
   return { submitting, cancel };
+}
+
+/**
+ * The trip's weekly series, read each time `open` turns true. Null while it loads, for a one-off trip and when the
+ * read fails: the sheet then offers only this trip.
+ */
+export function useTripSeries(tripId: string, open: boolean, attempt = 0): TripSeries | null {
+  // Each opening is its own read, as the terms': a sheet opened again never shows the last opening's series.
+  const [opens, setOpens] = useState(0);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpens((count) => count + 1);
+  }
+  const read = `${tripId}:${String(opens)}:${String(attempt)}`;
+  const [state, setState] = useState<{ read: string; series: TripSeries | null } | null>(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    let live = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), LIMIT_MS);
+    void getTripSeries(getSupabase(), tripId, controller.signal)
+      .then(
+        (result) => (result.error === null ? result.data.series : null),
+        () => null,
+      )
+      .then((series) => {
+        if (live) setState({ read, series });
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [tripId, open, read]);
+  return state?.read === read ? state.series : null;
+}
+
+/** end_trip_series, cancelling the trips that have not left; the same idempotency rule as a cancel. */
+export function useEndSeries(): {
+  submitting: boolean;
+  end: (input: {
+    seriesId: string;
+    reasonCode: DriverCancelReason | null;
+    reasonText: string;
+    ackLate: boolean;
+  }) => Promise<CancelTripResult | null>;
+} {
+  const { submitting, run } = useWrite();
+  const end = useCallback(
+    (input: {
+      seriesId: string;
+      reasonCode: DriverCancelReason | null;
+      reasonText: string;
+      ackLate: boolean;
+    }) => {
+      const sent = { ...input, reasonText: input.reasonText.trim() };
+      return run(
+        JSON.stringify([sent.seriesId, sent.reasonCode, sent.reasonText, sent.ackLate]),
+        async (clientRequestId, signal): Promise<CancelTripResult> => {
+          try {
+            const result = await endTripSeries(getSupabase(), { ...sent, clientRequestId }, signal);
+            return result.error === null
+              ? { ok: true, late: result.data.late, refundedBookings: result.data.refundedBookings }
+              : { ok: false, error: appError(result.error) };
+          } catch {
+            return { ok: false, error: UNKNOWN };
+          }
+        },
+        (answer) => answer.ok,
+      );
+    },
+    [run],
+  );
+  return { submitting, end };
 }

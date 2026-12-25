@@ -57,6 +57,6 @@ The gateway's token check is off for the functions (ADR 0017), so each checks it
 
 Database counters (`private.rl_hit`) return `rate_limited` with the time to wait. Limits are settings (08 §14.2). A call that is refused or fails rolls its count back, so these limits count successful calls; the per-address edge limits ([chapter 7](07-communications-storage-and-secrets.md)) count every request.
 
-Limited today: publishing and editing trips, trip quotes, searching trips and passenger requests, creating ride requests, invites and passenger requests, messages (short window and daily), reports, blocks, consents, data export, push-token registration, staff user search.
+Limited today: publishing and editing trips, trip quotes, searching trips and passenger requests, creating ride requests, invites and passenger requests, contests, live starts per trip, messages (short window and daily), reports, blocks, consents, data export, push-token registration, staff user search.
 
 Attack tests cover part of the limits on the local stack (`tools/pentest/rate/pt-rate.int.test.ts`; `security/pt-coverage.yaml` says which cases are partial). PT-RATE tests against a deployed host are not run (B99). The sign-in service's own limits are not set by the project's staging configuration and have not been verified.

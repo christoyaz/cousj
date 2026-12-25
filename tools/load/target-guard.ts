@@ -1,7 +1,8 @@
 // Where a load test may point (design 08 §25.2: "load and burst tests (k6) run only against the self-hosted staging
 // host, never against third parties"; CLAUDE.md: security testing only against our own `local` stack and our own
-// `staging` host). Everything that is not exactly one of those origins is refused: a bare address of another
-// machine, a look-alike name, a name with a login in front, a port, a path. The runner checks the target here
+// `staging` host). Everything that is not one of those origins is refused: a bare address of another machine, a
+// look-alike name, a name with a login in front, a path (a spelling that the URL parser turns into an allowed origin,
+// such as a decimal loopback address, is that origin: the runner uses the origin returned, never the raw text). The runner checks the target here
 // before Docker starts, and the k6 script carries the same pattern (K6_ALLOWED_TARGET) so it refuses by itself too.
 
 /** The names of our staging host that a test may use (08 §25.2; the API is the load target, so www is not listed). */
@@ -13,8 +14,8 @@ export const STAGING_HOSTS: readonly string[] = [
 const LOCAL_HOSTS: readonly string[] = ['127.0.0.1', 'localhost', '[::1]'];
 
 /**
- * What the k6 script accepts as BASE_URL, with no flag to open it: the local stack over HTTP or the staging API
- * over HTTPS, an origin only: the same origins as the guard accepts (a test checks that every one the guard hands over passes).
+ * What the k6 script accepts as BASE_URL, with no flag to open it: the local stack over HTTP or the staging host
+ * (its bare name or its `api.` name) over HTTPS, an origin only: the same origins as the guard accepts (a test checks that every one the guard hands over passes).
  */
 export const K6_ALLOWED_TARGET =
   /^(?:http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}|https:\/\/(?:api\.)?cousj-staging\.duckdns\.org)$/;

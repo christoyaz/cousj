@@ -92,6 +92,20 @@ describe('the pattern inside the k6 script', () => {
     expect(script).toMatch(/redirects:\s*0/);
     expect(script).toMatch(/checks:\s*CHECKS/);
     expect(script).toMatch(/: \['rate>0\.995'\]/);
+    // The staging run aborts itself above 1 % failed requests or checks (Christo, 23 Dec 2026), and a pass is a 200.
+    expect(script).toMatch(/threshold: 'rate<0\.01', \.\.\.ABORT/);
+    expect(script).toMatch(/threshold: 'rate>0\.99', \.\.\.ABORT/);
+    expect(script).toMatch(/r\.status === 200/);
+  });
+
+  it('refuses by itself a profile that does not fit its target: staging runs only the staging profile', () => {
+    const script = readFileSync(`${repoRoot}load/k6/morning-peak.js`, 'utf8');
+    expect(script).toMatch(
+      /if \(PROFILE !== 'staging' && BASE_URL\.startsWith\('https:\/\/'\)\) \{\s*throw new Error\(/,
+    );
+    expect(script).toMatch(
+      /if \(PROFILE === 'staging' && !BASE_URL\.startsWith\('https:\/\/'\)\) \{\s*throw new Error\(/,
+    );
   });
 
   it('is the same text as the one the script carries, so the script refuses by itself too', () => {

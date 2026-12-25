@@ -369,3 +369,11 @@ describe('execute: the order of the Docker calls, their limits and the stop', ()
     expect(isTimeout('ETIMEDOUT')).toBe(false);
   });
 });
+
+describe('the k6 script keeps the stop rule of the staging run', () => {
+  it('aborts the run itself above 1 % failures: abortOnFail on, and the failed-requests threshold uses it', () => {
+    const script = readFileSync(`${repoRoot}load/k6/morning-peak.js`, 'utf8');
+    expect(script).toMatch(/ABORT = \{ abortOnFail: true/);
+    expect(script).toMatch(/http_req_failed:\s*FAILED/);
+  });
+});
