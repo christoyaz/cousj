@@ -3058,7 +3058,9 @@ case "$url" in https://console.${DOMAIN}/ | http://console.${DOMAIN}/) ${before}
       const h = host(stagingEnv(), { curl: healthyCurl(), docker });
       const { status, out } = h.run('smoke.sh');
       expect(status).toBe(1);
-      expect(out).toContain('FAIL the database cannot call its functions (no push can be sent)');
+      expect(out).toContain(
+        'FAIL the database cannot queue a call to its functions (no push can be sent; a host whose deploy.sh is older than this check needs the release before it deployed first)',
+      );
       expect(out).toContain('smoke: 1 check(s) failed');
     }
   });

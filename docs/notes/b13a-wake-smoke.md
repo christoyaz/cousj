@@ -6,7 +6,7 @@ The smoke test asks whether the database can call its functions (B13a).
 
 ### Added
 
-- B13a: a deploy fails its smoke test, and rolls back, when the database cannot call its functions.
+- B13a: a deploy fails its smoke test, and rolls back, when the database cannot queue a call to its functions. On a host already set up, deploy the release that repairs that right first: the check passes only once the installed `deploy.sh` is that one.
 
 ## AI-USAGE
 
