@@ -242,6 +242,20 @@ rpcs:
     others: forbidden
     rules:
       reason_outside_10_to_500: reason_required
+  admin_list_search_flags: # 08 V-10: members above limits.search_flag_per_day searches in a Beirut day, counts only; moderator or admin, MFA
+    call: 'public.admin_list_search_flags()'
+    allow: [MOD, ADM]
+    deny:
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      caller_listed: left out # staff are not flagged to themselves (06 R-11)
+      day_in_future_or_more_than_2_days_back: invalid_input # the counters are purged after 48 hours
+    audit: search_flag.view # the day and the ids returned (06 §6.1, as user.search)
   # C07 part 2 (06 §9.7, §10, §5.6): the one write to campuses, drafted by Claude from 06 §10's row (admin only, MFA,
   # a reason, audited). The call creates a closed campus; what it validates, refuses and logs is proved by
   # supabase/tests/database/78-admin-upsert-campus.test.sql.
@@ -1761,6 +1775,24 @@ rpcs:
   # B38 trip-day reads (03 §4.7, 05 M37, M40; drafted by Claude from 03 §1.2: a read is not on the list of calls a
   # suspended or banned member may still make, so both check assert_active_member, as get_trip does). The rules rows
   # are proven by supabase/tests/database/48-trip-day-reads.test.sql.
+  # B79, X5 (03 §4.7 get_trip_share_card; 05 M50). features.urgence is off, so a participant is told not_available
+  # (checked after the participant, so a stranger learns nothing). The answers with the flag on are proven by
+  # supabase/tests/database/87-urgence.test.sql.
+  get_trip_share_card: # the trip's driver, or a passenger with a confirmed or boarded seat
+    call: "public.get_trip_share_card('a2800000-0000-4000-8000-000000000001')"
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      U-DRV: invalid_input # features.urgence off
+      U-ACC: invalid_input # B1's passenger, the same
+    others: not_found
+    rules:
+      a_block_between_the_passenger_and_the_driver: not_found
+      a_trip_that_has_ended_lapsed_or_was_cancelled: invalid_state
   get_navigation_stops: # 03 §4.7: the trip's driver only, for a scheduled, boarding or running trip
     call: "public.get_navigation_stops('a2800000-0000-4000-8000-000000000001')"
     allow: [U-DRV] # T1 is scheduled
@@ -2589,6 +2621,8 @@ private:
     - private.check_setting_rules(text, jsonb) # B45 part 1, 06 §9.10, §11: the per-key rules of a settings save (e-mail, label length, x.y.z, https)
     - private.check_eta_tod_factors(text, jsonb) # B45 part 2c, 06 §9.10: the shape rule of eta.tod_factors (windows, factors, overlap)
     - private.hhmm_seconds(jsonb, boolean) # B45 part 2c: "HH:MM" (or "24:00" as an end) in seconds, for the time rules of a settings save
+    - private.check_urgence_numbers() # B79, 06 §9.10: the trigger that checks urgence.numbers; runs as the table, never called
+    - private.keep_urgence_numbers() # B79: the trigger that refuses deleting or renaming the row
     # B12, 03 §1.7, 02 §7.2, 08 §6.8 (drafted by Claude from 03 §1.7 and 02 §5.1's internal-helper family): the
     # status-only Realtime send; SECURITY DEFINER RPCs call it, never a client.
     - private.broadcast(text, text, jsonb)

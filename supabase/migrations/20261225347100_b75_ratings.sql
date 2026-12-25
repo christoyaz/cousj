@@ -2,7 +2,7 @@
 -- submit_rating and list_pending_ratings, all behind features.ratings (off). The window is the booking's completed_at
 -- plus ratings.window; a rating stays hidden until the other side has rated. Across a block, either way, the ride is
 -- not there (decisions log). rating.requested and the window job are part 2.
--- replaces: private.export_data 20261225335950
+-- replaces: private.export_data 20261225346900
 -- replaces: private.job_pseudonymise_history 20261225333000
 create type public.rating_tag as enum ('punctual', 'safe_driving', 'friendly', 'clean_car');
 
@@ -502,7 +502,8 @@ as $$
           'user_message', a.user_message, 'at', a.created_at) order by a.created_at, a.id), '[]')
       from public.moderation_actions as a where a.target_user_id = p_uid),
     -- "Who accessed my data" (Law 81 Art. 99; 08 §20.10): each staff read of the member's page, a staff search
-    -- that listed the member, and each staff read of a contest the member is in or of a report the member filed,
+    -- that listed the member, each staff read of the search flag list that named the member, and each staff read of a
+    -- contest the member is in or of a report the member filed,
     -- with the time, the staff role (moderator or admin) and the stated reason; never the staff member's name or
     -- id. A new read code in the audit catalogue is added here, on purpose.
     'staff_access', (
@@ -514,6 +515,9 @@ as $$
         union all
         select x.* from private.audit_log as x
         where x.entity = 'search' and x.action = 'user.search' and x.diff -> 'result_ids' ? p_uid::text
+        union all
+        select x.* from private.audit_log as x
+        where x.entity = 'search_flag' and x.action = 'search_flag.view' and x.diff -> 'result_ids' ? p_uid::text
         union all
         select x.* from private.audit_log as x
         where x.entity = 'dispute' and x.action = 'dispute.view'

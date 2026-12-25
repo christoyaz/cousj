@@ -437,7 +437,7 @@ select is(
     'features.urgence', 'features.vehicles', 'features.wallet', 'late.full_refund_after_s', 'late.grace_s',
     'late.half_refund_pct', 'late.reevaluate_window', 'noshow.absent_after_pickup', 'noshow.driver_report_after_pickup',
     'profile', 'ratings.min_for_average', 'ratings.prompt_after_arrival', 'ratings.window', 'request.note_max_chars',
-    'trip.publish_horizon', 'wallet.enabled', 'wallet.legal.max_balance_minor', 'wallet.legal.max_inflow_month_minor',
+    'trip.publish_horizon', 'urgence.numbers', 'wallet.enabled', 'wallet.legal.max_balance_minor', 'wallet.legal.max_inflow_month_minor',
     'wallet.max_balance_minor', 'wallet.max_inflow_month_minor', 'wallet.topup_min_minor', 'wallet.topup_presets_minor',
     'wallet.withdraw_min_minor'],
   'the member rows are exactly 02 §6.11.8''s list (features.*, profile, the member-facing rules, the wallet limits)');
@@ -452,7 +452,7 @@ select is(
     'limits.consents_per_day', 'limits.contests_per_week', 'limits.exports_per_day', 'limits.live_starts_per_trip', 'limits.messages_per_day', 'limits.pin_search_per_10min', 'limits.pin_search_per_day',
     'limits.push_tokens_per_day', 'limits.quotes_per_min',
     'limits.reports_per_day',
-    'limits.search_per_10min', 'limits.search_per_day', 'limits.trip_edits_per_day', 'limits.trips_per_day',
+    'limits.search_flag_per_day', 'limits.search_per_10min', 'limits.search_per_day', 'limits.trip_edits_per_day', 'limits.trips_per_day',
     'match.corridor_radius_m', 'match.detour_bucket_s',
     'match.max_detour_s', 'match.max_results', 'match.refine_top_n', 'match.time_window_min', 'moderation.ban_requires_admin',
     'moderation.denylist', 'moderation.involved_report_days', 'moderation.involved_ride_days', 'moderation.suspend_days',
@@ -488,7 +488,7 @@ select is(
        when s.key in ('features.vehicles') then 'X1'
        when s.key in ('features.pricing') then 'X3'
        when s.key in ('features.ratings') or s.key like 'ratings.%' then 'X4'
-       when s.key in ('features.urgence') then 'X5'
+       when s.key in ('features.urgence', 'urgence.numbers') then 'X5'
        when s.key in ('features.wallet', 'cancel.passenger_late_fee_pct') or s.key like 'wallet.%'
          or s.key like 'release.%' or s.key like 'series.%' then 'X6'
        when s.key like 'features.%' and s.key <> 'features.live_location' then 'X7'

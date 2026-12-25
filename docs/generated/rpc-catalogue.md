@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 98.
+Functions: 99.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -64,6 +64,7 @@ Functions: 98.
 | `get_series_booking` | U-ACC, U-DRV | `42501`: anon, svc | `not_found` | unknown_seat_or_not_its_passenger_or_driver_or_a_block_either_way: `not_found` | — |
 | `get_trip` | U-DRV, U-ACC, U-REQ | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_or_null_trip: `not_found`; a_block_between_the_requester_and_the_driver: `not_found`; a_block_between_the_passenger_and_the_driver: `not_found`; a_cancelled_seat: `not_found`; the_drivers_seat_names_its_rider: `person_fields_only`; a_block_or_a_barred_rider_on_a_seat: `rider_null`; a_one_off_detached_or_inactive_series: `series_weekdays_null`; the_trips_own_active_series: `series_weekdays_only` | — |
 | `get_trip_series` | U-DRV | `42501`: anon, svc | `not_found` | unknown_series_or_not_its_driver: `not_found` | — |
+| `get_trip_share_card` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN; `invalid_input`: U-DRV, U-ACC | `not_found` | a_block_between_the_passenger_and_the_driver: `not_found`; a_trip_that_has_ended_lapsed_or_was_cancelled: `invalid_state` | — |
 | `get_trip_wrap_up` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN; `invalid_state`: U-DRV, U-ACC | `not_found` | a_block_between_the_passenger_and_the_driver: `not_found` | — |
 | `get_unread_counts` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
 | `interrupt_trip` | none on the fixtures | `42501`: anon, svc; `invalid_state`: U-DRV | `not_found` | no_client_event_id_a_reason_outside_the_four_or_a_note_over_500: `invalid_input`; replay_of_the_same_client_event_id: `ok` | — |
@@ -118,7 +119,7 @@ Functions: 98.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 42.
+Functions: 43.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -143,6 +144,7 @@ Functions: 42.
 | `admin_list_legal_documents` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
 | `admin_list_places` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_reports` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_filter_key: `invalid_input`; limit_below_one: `invalid_input`; bad_cursor: `invalid_input` | — |
+| `admin_list_search_flags` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | caller_listed: `left out`; day_in_future_or_more_than_2_days_back: `invalid_input` | `search_flag.view` |
 | `admin_list_settings` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_staff` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
 | `admin_overview` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |

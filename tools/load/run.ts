@@ -1,9 +1,10 @@
 // The load test's runner (B101; design 09 §4.13, 08 §25.2): `node tools/load/run.ts --target <origin>
-// [--profile smoke|peak] [--staging] [--full]`. It checks the target first (target-guard.ts), then runs k6 in its
-// pinned container with the morning-peak script of load/k6/ (needs Docker). k6 is an AGPL tool that runs here and is
-// never shipped (ADR 0032). The members' public key (the same one the app carries) travels in the environment as
-// COUSJ_LOAD_APIKEY: the container is given its name only, so its value is on no command line. Fictitious data only:
-// this part calls the public config RPC; the signed-in morning peak is the next part.
+// [--profile smoke|peak|staging] [--staging] [--full] [--scenario public|signed-in] [--tokens <file>]`. It checks the target first (target-guard.ts), then runs k6 in its pinned container with a
+// script of load/k6/ (needs Docker). k6 is an AGPL tool that runs here and is never shipped (ADR 0032). The
+// members' public key (the same one the app carries) travels in the environment as COUSJ_LOAD_APIKEY: the
+// container is given its name only, so its value is on no command line. Fictitious data only. The public scenario
+// calls the public config RPC; the signed-in scenario reads with fictitious members' tokens (tools/load/tokens.ts
+// writes the file, outside the repository, mounted read-only).
 //   smoke  a few requests a second for 20 s: the default, small enough for the local stack.
 //   peak   design 01 §15.1: about 10 requests a second, a burst of 100; on the local stack only with --full, and
 //          against staging not at all yet (Christo allowed only the staging profile below).
@@ -12,7 +13,10 @@
 //          (00:00 to 01:20 UTC, the backup) or near its nightly (03:46 UTC), see quietWindow. Stop it at once with
 //          `docker stop cousj-load-k6` (the container's name).
 import { execFileSync } from 'node:child_process';
+import { statSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
+import { assertOutsideRepository } from './paths.ts';
 import { checkTarget } from './target-guard.ts';
 
 /** k6 2.4.0 by the digest of its multi-architecture index (ADR 0032). */
@@ -25,11 +29,21 @@ const PROFILES = ['smoke', 'peak', 'staging'] as const;
 export const CONTAINER_NAME = 'cousj-load-k6';
 export type Profile = (typeof PROFILES)[number];
 
+const SCENARIOS = ['public', 'signed-in'] as const;
+export type Scenario = (typeof SCENARIOS)[number];
+const SCRIPT: Record<Scenario, string> = {
+  public: 'morning-peak.js',
+  'signed-in': 'signed-in.js',
+};
+
 export interface Options {
   target: string;
   profile: Profile;
   staging: boolean;
   full: boolean;
+  scenario: Scenario;
+  /** The signed-in scenario's token file (tools/load/tokens.ts writes it); null for the public one. */
+  tokens: string | null;
 }
 
 export function parseArgs(argv: readonly string[]): Options {
@@ -37,6 +51,8 @@ export function parseArgs(argv: readonly string[]): Options {
   let profile: Profile = 'smoke';
   let staging = false;
   let full = false;
+  let scenario: Scenario = 'public';
+  let tokens: string | null = null;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--target') {
@@ -49,18 +65,56 @@ export function parseArgs(argv: readonly string[]): Options {
         throw new Error(`unknown profile ${String(value)} (use ${PROFILES.join(' or ')})`);
       }
       profile = value as Profile;
+    } else if (arg === '--scenario') {
+      const value = argv[(i += 1)];
+      if (!SCENARIOS.includes(value as Scenario)) {
+        throw new Error(`unknown scenario ${String(value)} (use ${SCENARIOS.join(' or ')})`);
+      }
+      scenario = value as Scenario;
+    } else if (arg === '--tokens') {
+      tokens = argv[(i += 1)] ?? null;
+      if (tokens === null) throw new Error('--tokens needs a value');
     } else if (arg === '--staging') staging = true;
     else if (arg === '--full') full = true;
     else throw new Error(`unknown argument ${String(arg)}`);
   }
   if (target === undefined)
     throw new Error('--target is required (the local stack or our staging host)');
-  return { target, profile, staging, full };
+  return { target, profile, staging, full, scenario, tokens };
 }
 
 export interface Plan {
   origin: string;
   profile: Profile;
+  scenario: Scenario;
+  tokens: string | null;
+  /** The Beirut day the signed-in searches ask for (tomorrow, from the machine's clock); null otherwise. */
+  searchDate: string | null;
+}
+
+/** Tomorrow in Beirut as `YYYY-MM-DD`: the search reads a day in the publish horizon (03 §4.4). */
+export function beirutTomorrow(now: Date): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Beirut',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+  return parts;
+}
+
+/**
+ * A file the container will mount: outside the repository by real path, and a plain path. A colon or a control
+ * character would add a mount option or a second mount to `-v host:container:ro` (the Docker daemon refuses most of
+ * them, but the runner does not rely on that).
+ */
+function outsideRepository(path: string, what: string): string {
+  // The resolved path is what the mount gets: a relative one must not pick up a colon from the working directory.
+  // eslint-disable-next-line no-control-regex
+  if (/[:\u0000-\u001f\u007f]/.test(resolve(path))) {
+    throw new Error(`${what}: the path holds a colon or a control character`);
+  }
+  return assertOutsideRepository(path, what);
 }
 
 /**
@@ -125,31 +179,64 @@ export function plan(
       "COUSJ_LOAD_APIKEY is not set (the stack's public key, the one the app carries)",
     );
   }
-  return { origin: checked.origin, profile: options.profile };
+  let tokens: string | null = null;
+  if (options.scenario !== 'public') {
+    // The signed-in members are fictitious personas and their tokens go to the local stack only. The staging reads
+    // (Christo's small run, 23 Dec 2026) come with their evidence and runbook text in a later part.
+    const local = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}$/.test(checked.origin);
+    if (!local) {
+      throw new Error('the signed-in scenario runs on the local stack only');
+    }
+    if (options.tokens === null) {
+      throw new Error('--tokens <file> is required for this scenario (node tools/load/tokens.ts)');
+    }
+    tokens = outsideRepository(options.tokens, 'the token file');
+  } else if (options.tokens !== null) {
+    throw new Error('--tokens belongs to the signed-in scenario');
+  }
+  return {
+    origin: checked.origin,
+    profile: options.profile,
+    scenario: options.scenario,
+    tokens,
+    searchDate: options.scenario === 'signed-in' ? beirutTomorrow(now) : null,
+  };
 }
 
 /** The `docker` arguments: the pinned image, the script mounted read-only, the key by name, no shell. */
-export function dockerArgs(planned: Plan, root: string): string[] {
+export function dockerArgs(
+  planned: Plan,
+  root: string,
+  user: string | null = null,
+  caFile: string | null = null,
+): string[] {
   return [
     'run',
     '--rm',
+    // The token file is the caller's own (mode 0600): k6 reads it as the caller, not as its image's user.
+    ...(planned.tokens === null || user === null ? [] : ['--user', user]),
     '--name',
     CONTAINER_NAME,
     '--network',
     'host',
     '-v',
     `${root}/load/k6:/scripts:ro`,
+    ...(planned.tokens === null ? [] : ['-v', `${planned.tokens}:/tokens/tokens.json:ro`]),
+    // Only where the network puts its own certificate authority in the path (a cloud session's proxy): the file
+    // is added to the container's trust, verification stays on.
+    ...(caFile === null ? [] : ['-v', `${caFile}:/ca/ca.pem:ro`, '-e', 'SSL_CERT_FILE=/ca/ca.pem']),
     '-e',
     'COUSJ_LOAD_APIKEY',
     '-e',
     `BASE_URL=${planned.origin}`,
     '-e',
     `PROFILE=${planned.profile}`,
+    ...(planned.searchDate === null ? [] : ['-e', `SEARCH_DATE=${planned.searchDate}`]),
     K6_IMAGE,
     'run',
     // k6's anonymous usage report would contact Grafana on every run: off (CLAUDE.md, no vendor reports).
     '--no-usage-report',
-    '/scripts/morning-peak.js',
+    `/scripts/${SCRIPT[planned.scenario]}`,
   ];
 }
 
@@ -192,6 +279,10 @@ export interface ExecOptions {
 
 export interface Deps {
   root: string;
+  /** The caller's `uid:gid` for k6 to read the 0600 token file as, or null where there is none. */
+  user: string | null;
+  /** Whether a path is a regular file (Docker would create a directory for a missing mount source). */
+  isFile: (path: string) => boolean;
   now: () => Date;
   exec: (file: string, args: string[], options: ExecOptions) => void;
 }
@@ -207,11 +298,18 @@ export function execute(
   deps: Deps,
 ): void {
   const planned = plan(parseArgs(argv), env, deps.now());
+  if (planned.tokens !== null && !deps.isFile(planned.tokens)) {
+    throw new Error('the token file is not a file (node tools/load/tokens.ts writes it)');
+  }
+  const caFile = caFileFrom(env);
+  if (caFile !== null && !deps.isFile(caFile)) {
+    throw new Error('COUSJ_LOAD_CA_FILE: the CA file is not a file');
+  }
   const options = { stdio: 'inherit', timeout: PULL_TIMEOUT_MS, killSignal: 'SIGKILL' } as const;
   deps.exec('docker', onDefaultContext(pullArgs()), options);
   plan(parseArgs(argv), env, deps.now());
   try {
-    deps.exec('docker', onDefaultContext(dockerArgs(planned, deps.root)), {
+    deps.exec('docker', onDefaultContext(dockerArgs(planned, deps.root, deps.user, caFile)), {
       ...options,
       timeout: RUN_TIMEOUT_MS,
     });
@@ -231,10 +329,24 @@ export function execute(
   }
 }
 
+/** COUSJ_LOAD_CA_FILE: an absolute path to a PEM file of certificate authorities to trust in the container, or none. */
+export function caFileFrom(env: Record<string, string | undefined>): string | null {
+  const file = env['COUSJ_LOAD_CA_FILE'];
+  if (file === undefined || file === '') return null;
+  if (!/^\/[\w./-]+$/.test(file))
+    throw new Error('COUSJ_LOAD_CA_FILE: an absolute path (letters, digits, . _ - /)');
+  return file;
+}
+
 function main(): void {
   try {
     execute(process.argv.slice(2), process.env, {
       root: repoRoot.replace(/\/$/, ''),
+      isFile: (path) => statSync(path, { throwIfNoEntry: false })?.isFile() === true,
+      user:
+        process.getuid === undefined || process.getgid === undefined
+          ? null
+          : `${String(process.getuid())}:${String(process.getgid())}`,
       now: () => new Date(),
       exec: (file, args, options) => {
         execFileSync(file, args, { ...options, env: process.env });
