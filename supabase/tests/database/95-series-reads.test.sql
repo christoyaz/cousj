@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(19);
+select plan(27);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -36,6 +36,23 @@ create function pg_temp.today() returns date language sql stable as $$ select (n
 -- S1 on every day of the week, so the 7 days are all series dates, whatever today is; no holiday of the seed's.
 update public.trip_series set weekdays = '{1,2,3,4,5,6,7}' where id = pg_temp.s1();
 delete from public.holidays where local_date between pg_temp.today() and pg_temp.today() + 7;
+delete from public.trip_series_exceptions where series_id = pg_temp.s1();
+-- The dates the job could still make a trip on now (03 §3.2): departing after the publish lead, inside the horizon.
+create function pg_temp.open_dates() returns jsonb language sql stable as $$
+  select coalesce(jsonb_agg(d.day order by d.day), '[]')
+  from (select pg_temp.today() + i as day from generate_series(0, 7) as i) as d
+  where (d.day + time '07:30') at time zone 'Asia/Beirut'
+      > now() + make_interval(mins => (private.setting('trip.publish_min_lead') #>> '{}')::integer)
+    and (d.day + time '07:30') at time zone 'Asia/Beirut' <= private.publish_horizon_end(now())
+$$;
+create function pg_temp.dates() returns jsonb language sql as $$
+  select coalesce(jsonb_agg((d ->> 'local_date')::date order by d ->> 'local_date'), '[]')
+  from jsonb_array_elements(pg_temp.one() -> 'next') as d
+$$;
+create function pg_temp.on_day(p_n integer) returns jsonb language sql as $$
+  select d - 'local_date' from jsonb_array_elements(pg_temp.one() -> 'next') as d
+  where d ->> 'local_date' = (pg_temp.today() + p_n)::text
+$$;
 
 -- 1. list_my_series
 select is((select jsonb_agg(x ->> 'id') from jsonb_array_elements(pg_temp.mine('U-DRV') -> 'driving') as x),
@@ -60,10 +77,7 @@ select is(pg_temp.one() - array['campus', 'next', 'passengers', 'weekdays', 'edi
     'local_departure_time', '07:30', 'local_latest_arrival_time', '07:55', 'tz', 'Asia/Beirut', 'seats_total', 3,
     'status', 'active', 'paused_until', null, 'ends_on', null, 'starts_on', '2026-11-30', 'notes', null),
   'the driver reads the rule');
-select is((select jsonb_build_object('n', count(*), 'first', min(d ->> 'local_date'), 'last', max(d ->> 'local_date'))
-    from jsonb_array_elements(pg_temp.one() -> 'next') as d),
-  jsonb_build_object('n', 7, 'first', pg_temp.today()::text, 'last', (pg_temp.today() + 6)::text),
-  'and the series dates from today for 7 days');
+select is(pg_temp.dates(), pg_temp.open_dates(), 'and the dates a trip can still be made on, to the horizon');
 select is((select jsonb_build_object('n', count(*), 'id', min(p ->> 'series_booking_id'),
     'name', min(p -> 'member' ->> 'last_name')) from jsonb_array_elements(pg_temp.one() -> 'passengers') as p),
   jsonb_build_object('n', 1, 'id', pg_temp.sb(), 'name', 'Khoury'), 'and the standing passengers');
@@ -88,12 +102,46 @@ select is((select jsonb_build_object('skipped', d -> 'skipped', 'holiday', d -> 
     from jsonb_array_elements(pg_temp.one() -> 'next') as d where d ->> 'local_date' = (pg_temp.today() + 3)::text),
   '{"skipped": null, "holiday": "Fictitious Day"}'::jsonb, 'a holiday the driver drives anyway');
 
+-- 3b. a trip is listed whatever its date says; the other filters are for dates with none
+delete from public.trip_series_exceptions where series_id = pg_temp.s1();
+delete from public.holidays where name = 'Fictitious Day';
+update public.trip_series set weekdays = array[extract(isodow from pg_temp.today() + 2)]::smallint[] where id = pg_temp.s1();
+select is(pg_temp.dates(), jsonb_build_array(pg_temp.today() + 1, pg_temp.today() + 2),
+  'only the series weekday, and the date that has a trip');
+update public.trip_series set weekdays = '{1,2,3,4,5,6,7}', starts_on = pg_temp.today() + 3,
+  ends_on = pg_temp.today() + 4 where id = pg_temp.s1();
+select is(pg_temp.dates(), jsonb_build_array(pg_temp.today() + 1, pg_temp.today() + 3, pg_temp.today() + 4),
+  'nothing before the series starts or after it ends');
+update public.trip_series set starts_on = '2026-11-30', ends_on = null where id = pg_temp.s1();
+insert into public.trip_series_exceptions (series_id, local_date, kind)
+values (pg_temp.s1(), pg_temp.today() + 2, 'conflict_skip'), (pg_temp.s1(), pg_temp.today() + 3, 'holiday_skip');
+select is(array[pg_temp.on_day(2) ->> 'skipped', pg_temp.on_day(3) ->> 'skipped'],
+  array['conflict_skip', 'holiday_skip'], 'what the job recorded');
+delete from public.trip_series_exceptions where series_id = pg_temp.s1();
+insert into public.holidays (local_date, campus_id, name, kind)
+select pg_temp.today() + 3, c.id, 'Elsewhere Day', 'usj' from public.campuses as c where c.code = 'CSM';
+select is(pg_temp.on_day(3) ->> 'holiday', null, 'another campus''s holiday is not this one''s');
+delete from public.holidays where name = 'Elsewhere Day';
+insert into public.holidays (local_date, name, kind) values (pg_temp.today() + 3, 'Fictitious Day', 'usj');
+update public.trip_series set skip_holidays = false where id = pg_temp.s1();
+select is(pg_temp.on_day(3) ->> 'skipped', null, 'a series that drives on holidays');
+update public.trip_series set skip_holidays = true, status = 'paused', paused_until = pg_temp.today() + 4
+where id = pg_temp.s1();
+select is((select jsonb_agg(d) from jsonb_array_elements(pg_temp.dates()) as d
+    where (d #>> '{}')::date < pg_temp.today() + 4),
+  jsonb_build_array(pg_temp.today() + 1), 'a paused series lists no date it will not run, only the trip already made');
+select is(pg_temp.mine('U-DRV') -> 'driving' -> 0 ->> 'status', 'paused', 'and stays in the list');
+update public.trip_series set status = 'active', paused_until = null where id = pg_temp.s1();
+
 -- 4. blocks, ended rows, other members
 create temp table before_block as select pg_temp.uid('U-DRV') as drv, pg_temp.uid('U-ACC') as acc;
 insert into public.blocks (blocker_id, blocked_id) select acc, drv from before_block;
 select is(pg_temp.one() -> 'passengers', '[]'::jsonb, 'a blocked passenger is not listed to the driver');
 select is(pg_temp.mine('U-ACC') -> 'riding', '[]'::jsonb, 'nor the blocked driver''s seat to the passenger');
 delete from public.blocks where blocker_id = pg_temp.uid('U-ACC') and blocked_id = pg_temp.uid('U-DRV');
+insert into public.blocks (blocker_id, blocked_id) select drv, acc from before_block;
+select is(pg_temp.mine('U-ACC') -> 'riding', '[]'::jsonb, 'a block the other way hides the seat too');
+delete from public.blocks where blocker_id = pg_temp.uid('U-DRV') and blocked_id = pg_temp.uid('U-ACC');
 update public.series_bookings set status = 'ended', ended_at = now() where id = pg_temp.sb();
 select is(pg_temp.mine('U-ACC') -> 'riding', '[]'::jsonb, 'an ended seat is not listed');
 select is(pg_temp.one() -> 'passengers', '[]'::jsonb, 'nor its passenger');

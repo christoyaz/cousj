@@ -16,6 +16,6 @@
 
 ## decisions-log
 
-| Date            | Id               | Decision                                                                                                                                                                                                                    | Recorded in full |
-| --------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Fri 25 Dec 2026 | B29-SERIES-READS | Decided by Claude (easy to change): a weekly seat's holder reads the campus, direction, time and status of the weekly trip, not the driver's place label, days or seats. Only the driver reads the rule; blocks hide seats. | design 03 §4.2   |
+| Date            | Id               | Decision                                                                                                                                                                                                                                              | Recorded in full |
+| --------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Fri 25 Dec 2026 | B29-SERIES-READS | Decided by Claude (easy to change): a weekly seat's holder reads the campus, direction, time and status of the weekly trip, not the driver's place label, days or seats. These reads give the rule to the driver only, and hide seats across a block. | design 03 §4.2   |
