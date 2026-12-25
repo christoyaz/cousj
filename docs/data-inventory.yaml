@@ -2317,7 +2317,7 @@ entries:
     legal_basis: membership
     retention: with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3)
     retention_job: none
-    on_account_deletion: 'kept (future trips cancelled first, 03 §3.18; past ones pseudonymised, 08 §20.4)'
+    on_account_deletion: 'the typed place name of the deleting member becomes the one character —, unless somebody rode (a completed seat), when it stays as design 02 keeps labels; the row stays (future ones cancelled first, 03 §3.18; B43 free-text piece)'
     tag: Core
   - table: public.trips
     column: departure_at
@@ -2536,7 +2536,7 @@ entries:
     legal_basis: membership
     retention: with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3)
     retention_job: none
-    on_account_deletion: 'kept (future trips cancelled first, 03 §3.18; past ones pseudonymised, 08 §20.4)'
+    on_account_deletion: "the deleting driver's own words are cleared (null) in the same deletion, the trip stays (future trips cancelled first, 03 §3.18; B43 free-text piece)"
     tag: Core
   - table: public.trips
     column: payment_mode
@@ -2746,7 +2746,7 @@ entries:
     legal_basis: membership
     retention: with the trip; deleted at its 12-month pseudonymisation (02 §6.3.4)
     retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
-    on_account_deletion: 'kept (future trips cancelled first, 03 §3.18; the owner set null)'
+    on_account_deletion: 'the typed place name of the deleting member becomes the one character —, unless somebody rode (a completed seat), when it stays as design 02 keeps labels; the row stays (future ones cancelled first, 03 §3.18; B43 free-text piece)'
     tag: Core
   - table: public.trip_stops
     column: planned_eta_at
@@ -3410,7 +3410,7 @@ entries:
     legal_basis: membership
     retention: 'closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4)'
     retention_job: 'private.job_privacy_retention, its closed-requests sub-step (08 §20.7; B43)'
-    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null'
+    on_account_deletion: 'deleted when the member is the passenger (03 §3.18 as built, B43 part 5b); an invite they sent as driver is kept, driver set null, and its note is cleared (B43 free-text piece)'
     tag: Core
   - table: public.ride_requests
     column: status
@@ -3799,7 +3799,7 @@ entries:
     legal_basis: membership
     retention: 'kept; after 12 months passenger_id and driver_id are set null (02 §6.4.5)'
     retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
-    on_account_deletion: "kept; the deleting member's id (passenger_id or driver_id) is set null, future bookings cancelled first (03 §3.18, 08 §20.11)"
+    on_account_deletion: 'the typed place name of the deleting member becomes the one character —, unless that seat completed, when it stays as design 02 keeps labels; the row stays (future ones cancelled first, 03 §3.18; B43 free-text piece)'
     tag: Core
   - table: public.bookings
     column: pickup_offset_s
@@ -4045,7 +4045,7 @@ entries:
     legal_basis: membership
     retention: 'with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3)'
     retention_job: none
-    on_account_deletion: 'kept (future trips cancelled first, 03 §3.18; past ones pseudonymised, 08 §20.4)'
+    on_account_deletion: "the deleting driver's own words are cleared (null) in the same deletion, the trip stays (future trips cancelled first, 03 §3.18; B43 free-text piece)"
     tag: Core
   - table: public.trips
     column: late_cancel
@@ -4078,7 +4078,7 @@ entries:
     legal_basis: membership
     retention: 'kept; after 12 months passenger_id and driver_id are set null (02 §6.4.5)'
     retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (08 §20.7; B43)'
-    on_account_deletion: "kept; the deleting member's id (passenger_id or driver_id) is set null, future bookings cancelled first (03 §3.18, 08 §20.11)"
+    on_account_deletion: "the deleting member's own cancel reason is cleared (null) in the same deletion; the other person's reason stays; the row stays (B43 free-text piece)"
     tag: Core
   - table: public.bookings
     column: cancel_lead_s

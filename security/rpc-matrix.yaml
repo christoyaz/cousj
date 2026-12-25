@@ -2502,6 +2502,8 @@ private:
     # B37 part 1b, 03 §3.18: the trigger function that deletes a deleted passenger's standing seats before the profile goes.
     - private.delete_member_seats()
     - private.clear_member_route_quotes()
+    # B43, PT-PRIV-02: the trigger function that clears a deleted member's own words and typed place names from the trips and seats that stay.
+    - private.clear_member_free_text()
     - private.refix_conversations(uuid)
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
@@ -2580,6 +2582,10 @@ private:
     - private.copy_series_route(uuid, uuid)
     - private.materialise_series(uuid, timestamp with time zone)
     - private.job_materialise_series(timestamp with time zone)
+    # B37 part 8e, 03 §3.6: the standing passengers' renewal of one occurrence, called only by materialise_series
+    # in its transaction (internal helper family, owner only).
+    - private.renew_series_bookings(uuid, timestamp with time zone, boolean)
+    - private.lock_series_renewal(uuid[], timestamp with time zone)
     # B29 part 3, 03 §1.5, §6 (drafted by Claude from 03 §1.1 "Internal: other functions and pg_cron (owner)"):
     # the two triggers that keep each occurrence's wall time and the nightly job that restores it.
     - private.anchor_series_trip()
