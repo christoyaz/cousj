@@ -253,6 +253,7 @@ describe('realtime.js', () => {
     event: Record<string, unknown> = {},
   ): void => {
     if (name === 'open') socket.opened = true;
+    if (name === 'close') socket.opened = false;
     for (const fn of socket.listeners[name] ?? []) fn(event);
   };
 
@@ -263,6 +264,8 @@ describe('realtime.js', () => {
       join_failed: ['count==0'],
       closed_early: ['count==0'],
       joined: ['count>=5'],
+      // A handshake that takes long to finish is a fault of its own: the join time starts at the open.
+      ws_connecting: ['max<10000'],
     });
   });
 
@@ -392,6 +395,31 @@ describe('realtime.js', () => {
     });
     fire(socket, 'close');
     expect(recorded('closed_early')).toEqual([]);
+  });
+
+  it('leaves a channel frame of another topic, and a non-reply event, out of the counts (review lows)', async () => {
+    const socket = await start();
+    fire(socket, 'open');
+    fire(socket, 'message', {
+      data: JSON.stringify({ topic: 'realtime:user:other', event: 'phx_close', payload: {} }),
+    });
+    fire(socket, 'message', {
+      data: JSON.stringify({ topic: TOPIC, event: 'presence_state', payload: { status: 'ok' } }),
+    });
+    expect(recorded('closed_early')).toEqual([]);
+    expect(recorded('joined')).toEqual([]);
+    expect(recorded('join_failed')).toEqual([]);
+  });
+
+  it('sends no heartbeat after the server closed the socket', async () => {
+    const mod = await load('realtime', { BASE_URL: LOCAL, PROFILE: 'peak', CONNECTIONS: '5' });
+    (mod['default'] as () => void)();
+    const socket = k6.state.sockets[0];
+    if (socket === undefined) throw new Error('no socket');
+    fire(socket, 'open');
+    fire(socket, 'close');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(socket.sent.filter((text) => text.includes('"heartbeat"'))).toHaveLength(0);
   });
 
   it('counts a socket closed before any answer as a failed join as well (review L5)', async () => {
