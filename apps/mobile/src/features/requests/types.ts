@@ -146,4 +146,6 @@ export type RequestsState =
       toAnswer: readonly ToAnswerItem[];
       sent: readonly SentItem[];
       history: readonly HistoryItem[];
+      /** A later read failed: these rows are from before it (05 §4.1 S-ERR). */
+      stale?: { retrying: boolean };
     };

@@ -8,7 +8,7 @@
 // reads it again, and the campus page says so with Try again and Get help. The picker lists the
 // member's recent campuses first (get_my_recent_campuses, as M22 does); a failed read leaves them out.
 import { getMyRecentCampuses } from '@cousj/api-client';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -39,6 +39,7 @@ export function PublishRouteRoute() {
   const { campus } = useLocalSearchParams<{ campus?: string }>();
   const { form, dispatch, campuses, retryCampuses, quote, fresh } = usePublishDraft();
   const now = useClock();
+  const focused = useIsFocused();
 
   const [recent, setRecent] = useState<readonly string[]>();
   useEffect(() => {
@@ -159,6 +160,7 @@ export function PublishRouteRoute() {
         }
         now={now}
         rules={DEFAULT_PUBLISH_RULES}
+        focused={focused}
         usualDurationS={quote.status === 'ready' ? quote.quote.durationS : undefined}
         quotePending={quote.status !== 'ready'}
         quoteProblem={quoteProblem}

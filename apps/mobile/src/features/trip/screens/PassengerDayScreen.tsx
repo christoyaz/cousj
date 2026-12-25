@@ -34,6 +34,7 @@ import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { quickReplyKey, quickReplySet } from '../../chat';
 import { OfflineNotice } from '../../connection';
 import type { LiveCarView } from '../../live/live-car';
+import { myStop } from '../my-stop';
 import { passengerDay } from '../trip-day-passenger';
 import { useAnnounceChange } from '../useAnnounceChange';
 import { useSayLine } from '../useSayLine';
@@ -111,15 +112,8 @@ export function PassengerDayScreen({
   const campusAt = latLng(
     trip.stops.find((s) => s.kind === (toCampus ? 'destination' : 'origin'))?.point,
   );
-  const named = trip.stops.filter(
-    (s) => (s.kind === 'pickup' || s.kind === 'dropoff') && s.label === trip.myBooking.pickupLabel,
-  );
-  // two stops can share a name (the nearest place): my promised time then tells mine apart
-  const promisedMine = named.filter((s) => s.promisedAt === trip.myBooking.promisedAt);
-  const mine = named.length > 1 ? (promisedMine[0] ?? named[0]) : named[0];
-  // a live time only of a stop surely mine: never another rider's
-  const mySeq = named.length === 1 || promisedMine.length === 1 ? mine?.seq : undefined;
-  const myStop = latLng(mine?.point);
+  const { mine, mySeq } = myStop(trip);
+  const myPoint = latLng(mine?.point);
   const departure = toCampus
     ? latLng(trip.stops.find((s) => s.kind === 'origin')?.point)
     : undefined;
@@ -203,9 +197,9 @@ export function PassengerDayScreen({
         <RouteMap
           route={route}
           {...(departure === undefined ? {} : { departure })}
-          {...(myStop === undefined ? {} : { myStop })}
+          {...(myPoint === undefined ? {} : { myStop: myPoint })}
           {...(carAt === undefined ? {} : { car: carAt })}
-          campus={{ at: campusAt, code: trip.campus.code }}
+          campus={{ at: campusAt, code: trip.campus.code, shortName: trip.campus.shortName }}
           attributionBottom={sheetHeight}
           testID="tripday.map"
         />
@@ -228,6 +222,7 @@ export function PassengerDayScreen({
         />
       </View>
       <AppBottomSheet
+        name={t('sheet.name.tripDay.a11y')}
         testID="tripday.sheet"
         onIndexChange={(_index, height) => setSheetHeight(height)}
         peek={

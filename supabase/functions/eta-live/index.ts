@@ -5,6 +5,7 @@
 // server key: every read is the member's own.
 import { firstSecretKey } from '../_shared/config.ts';
 import { etaLiveHandler } from './handler.ts';
+import { withRequestId } from '../_shared/request-id.ts';
 
 function key(direct: string, keys: string): string | undefined {
   const value = Deno.env.get(direct);
@@ -12,11 +13,14 @@ function key(direct: string, keys: string): string | undefined {
 }
 
 Deno.serve(
-  etaLiveHandler({
-    config: {
-      supabaseUrl: Deno.env.get('SUPABASE_URL'),
-      publicKey: key('SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_PUBLISHABLE_KEYS'),
-      osrmUrl: Deno.env.get('OSRM_URL'),
-    },
-  }),
+  withRequestId(
+    'eta-live',
+    etaLiveHandler({
+      config: {
+        supabaseUrl: Deno.env.get('SUPABASE_URL'),
+        publicKey: key('SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_PUBLISHABLE_KEYS'),
+        osrmUrl: Deno.env.get('OSRM_URL'),
+      },
+    }),
+  ),
 );

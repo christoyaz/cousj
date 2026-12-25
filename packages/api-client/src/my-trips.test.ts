@@ -1,18 +1,23 @@
 // B36's typed calls (03 §4.2, §4.6; 05 M12, M30, M31, M32; 09 §2.6): each is one call under the caller's abort
 // signal, sends only what the member chose (never a fee or a price), and refuses an answer about another booking
 // or trip than the one sent.
+import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import {
   acknowledgeTripChange,
   cancelBooking,
   cancelTrip,
+  endTripSeries,
+  getTripSeries,
   getCancelTerms,
   getLastTripChange,
+  getWeeklySeat,
   listMyTrips,
   removePassenger,
   updateTrip,
   type MyTripsClient,
 } from '../index.ts';
+import type { Database } from './database.types.ts';
 
 type Answer = () => Promise<{ data: unknown; error: unknown; status: number }>;
 
@@ -145,6 +150,34 @@ describe('getCancelTerms', () => {
   });
 });
 
+describe('getWeeklySeat', () => {
+  const answer = {
+    free: true,
+    reason: 'window',
+    counts_as_late: false,
+    fee_minor: null,
+    reason_required: false,
+    passengers_affected: null,
+    weekly: { series_booking_id: OTHER, weekday: 3 },
+  };
+
+  it('asks the weekly terms of the booking and reads the standing seat', async () => {
+    const { client, sent } = rpcClient(ok(answer));
+    const result = await getWeeklySeat(client, BOOKING, signal());
+    expect(sent[0]).toMatchObject({
+      name: 'get_cancel_terms',
+      args: { p_booking_id: BOOKING, p_scope: 'weekly' },
+    });
+    expect(result.data).toEqual({ seat: { seriesBookingId: OTHER, weekday: 3 } });
+  });
+
+  it('refuses an answer with no standing seat in it', async () => {
+    const { client } = rpcClient(ok({ ...answer, weekly: null }));
+    const result = await getWeeklySeat(client, BOOKING, signal());
+    expect(result.error?.code).toBe('unknown');
+  });
+});
+
 describe('cancelBooking', () => {
   const done = {
     booking_id: BOOKING,
@@ -166,6 +199,17 @@ describe('cancelBooking', () => {
       p_ack_late: true,
       p_client_request_id: IDEMPOTENCY,
     });
+    expect(result.data).toEqual({ bookingId: BOOKING, late: false });
+  });
+
+  it('sends the weekly scope when the weekly seat stops too', async () => {
+    const { client, sent } = rpcClient(ok({ ...done, weekly: true }));
+    const result = await cancelBooking(
+      client,
+      { bookingId: BOOKING, ackLate: false, clientRequestId: IDEMPOTENCY, weekly: true },
+      signal(),
+    );
+    expect(sent[0]?.args).toMatchObject({ p_scope: 'weekly' });
     expect(result.data).toEqual({ bookingId: BOOKING, late: false });
   });
 
@@ -373,5 +417,78 @@ describe('the last change and its acknowledgement', () => {
       (await acknowledgeTripChange(behind.client, { bookingId: BOOKING, editSeq: 3 }, signal()))
         .error?.code,
     ).toBe('unknown');
+  });
+});
+
+describe('endTripSeries', () => {
+  const SERIES = '5e6f7a8b-9c0d-4e1f-8a3b-4c5d6e7f8a9b';
+  const done = {
+    series_id: SERIES,
+    status: 'ended',
+    cancelled_trip_ids: [],
+    late: false,
+    refunded_bookings: 0,
+  };
+  const input = {
+    seriesId: SERIES,
+    reasonCode: null,
+    reasonText: '',
+    ackLate: false,
+    clientRequestId: IDEMPOTENCY,
+  };
+
+  it('ends the series and cancels its trips, even when none were left', async () => {
+    const { client, sent } = rpcClient(ok(done));
+    const result = await endTripSeries(client, input, signal());
+    expect(result.data).toEqual({
+      seriesId: SERIES,
+      tripIds: [],
+      late: false,
+      refundedBookings: 0,
+    });
+    expect(sent[0]).toMatchObject({
+      name: 'end_trip_series',
+      args: {
+        p_series_id: SERIES,
+        p_cancel_materialised: true,
+        p_ack_late: false,
+        p_client_request_id: IDEMPOTENCY,
+      },
+    });
+  });
+
+  it('refuses an answer about another series', async () => {
+    const { client } = rpcClient(ok({ ...done, series_id: OTHER }));
+    expect((await endTripSeries(client, input, signal())).error).not.toBeNull();
+  });
+});
+
+describe('getTripSeries', () => {
+  it("selects that trip's series, its days and status only, as a table read", async () => {
+    const urls: string[] = [];
+    const client = createClient<Database>('http://127.0.0.1:54321', 'publishable-key-placeholder', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        fetch: (request) => {
+          urls.push(request instanceof Request ? request.url : request.toString());
+          return Promise.resolve(
+            new Response(JSON.stringify([{ series: null }]), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        },
+      },
+    });
+    const result = await getTripSeries(client, TRIP, signal());
+    expect(result.data).toEqual({ series: null });
+    const url = new URL(urls[0] ?? '');
+    expect(url.pathname).toBe('/rest/v1/trips');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      select:
+        'series:trip_series(id,weekdays,status,edit_seq,local_departure_time,local_latest_arrival_time,seats_total,notes)',
+      id: `eq.${TRIP}`,
+      limit: '1',
+    });
   });
 });

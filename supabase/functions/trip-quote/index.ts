@@ -5,6 +5,7 @@
 // counts as down and every quote is the straight-line estimate of 04 §3.7.
 import { firstSecretKey } from '../_shared/config.ts';
 import { tripQuoteHandler } from './handler.ts';
+import { withRequestId } from '../_shared/request-id.ts';
 
 function key(direct: string, keys: string): string | undefined {
   const value = Deno.env.get(direct);
@@ -12,12 +13,15 @@ function key(direct: string, keys: string): string | undefined {
 }
 
 Deno.serve(
-  tripQuoteHandler({
-    config: {
-      supabaseUrl: Deno.env.get('SUPABASE_URL'),
-      publicKey: key('SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_PUBLISHABLE_KEYS'),
-      serverKey: key('SUPABASE_SECRET_KEY', 'SUPABASE_SECRET_KEYS'),
-      osrmUrl: Deno.env.get('OSRM_URL'),
-    },
-  }),
+  withRequestId(
+    'trip-quote',
+    tripQuoteHandler({
+      config: {
+        supabaseUrl: Deno.env.get('SUPABASE_URL'),
+        publicKey: key('SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_PUBLISHABLE_KEYS'),
+        serverKey: key('SUPABASE_SECRET_KEY', 'SUPABASE_SECRET_KEYS'),
+        osrmUrl: Deno.env.get('OSRM_URL'),
+      },
+    }),
+  ),
 );

@@ -116,6 +116,20 @@ describe('getTrip, the requester page', () => {
 });
 
 describe('createRideRequest', () => {
+  it("sends scope 'weekly' only when the weekly seat is asked for", async () => {
+    const answer = ok({
+      request_id: REQUEST,
+      expires_at: '2026-12-16T05:05:00+00:00',
+      price_seen_minor: null,
+    });
+    const { client, sent } = rpcClient(answer);
+    const signal = new AbortController().signal;
+    await createRideRequest(client, { ...input, weekly: true }, signal);
+    await createRideRequest(client, { ...input, weekly: false }, signal);
+    expect((sent[0] as { args: Record<string, unknown> }).args['p_scope']).toBe('weekly');
+    expect((sent[1] as { args: Record<string, unknown> }).args).not.toHaveProperty('p_scope');
+  });
+
   it('sends the pin, its label, the note and the key, and nothing else', async () => {
     const { client, sent } = rpcClient(
       ok({ request_id: REQUEST, expires_at: '2026-12-16T05:05:00+00:00', price_seen_minor: null }),
