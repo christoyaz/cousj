@@ -1,0 +1,10 @@
+# Not part of any deployment: hands the request to the local Supabase gateway on this machine.
+{
+	auto_https off
+	admin off
+}
+:8000 {
+	reverse_proxy host.docker.internal:54321 {
+		header_up Host 127.0.0.1:54321
+	}
+}

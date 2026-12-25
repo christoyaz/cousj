@@ -172,6 +172,31 @@ describe('usePassengerDayActions', () => {
     expect(typeof calls('confirm_arrival')[0]?.args['p_client_ts']).toBe('string');
   });
 
+  it("a trip the driver never started: « I've arrived » says why and reads the trip again", async () => {
+    const { onChanged, result } = await setup();
+    mockRespond = () => ({
+      data: null,
+      error: {
+        code: 'PT409',
+        message: 'invalid_state',
+        details: JSON.stringify({ state: 'confirmed', rule: 'driver_not_started' }),
+        hint: 'errors.invalid_state',
+      },
+      status: 409,
+    });
+    await act(() => {
+      result.current.arrived();
+    });
+    await waitFor(() =>
+      expect(result.current.notice).toEqual({
+        kind: 'error',
+        key: 'errors.invalid_state.driver_not_started',
+        params: {},
+      }),
+    );
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+  });
+
   it("a quick reply goes to this trip's conversation, and does not read the trip again", async () => {
     const { onChanged, result } = await setup();
     await waitFor(() => expect(result.current.conversationId).toBe(CONVERSATION));
@@ -275,7 +300,7 @@ describe('arrival taps without network (05 §9.1)', () => {
     expect(result.current.notice).toEqual(expect.objectContaining({ kind: 'error' }));
   });
 
-  it('a kept tap refused later shows over the notice of a quick reply that failed', async () => {
+  it('a kept tap refused later shows over the waiting line, with a quick reply queued behind it', async () => {
     const { result } = await setup();
     mockThrows = true;
     await act(() => {
@@ -285,8 +310,9 @@ describe('arrival taps without network (05 §9.1)', () => {
     await act(() => {
       result.current.quickReply('on_my_way');
     });
-    const lost = { kind: 'error', key: 'errors.network', params: {} };
-    await waitFor(() => expect(result.current.notice).toEqual(lost));
+    // the quick reply waits for the network like the arrival tap: one waiting line for both
+    const lost = willSend;
+    expect(result.current.notice).toEqual(lost);
     mockThrows = false;
     mockRespond = () => ({
       data: null,
@@ -312,5 +338,89 @@ describe('arrival taps without network (05 §9.1)', () => {
     });
     await backOnline();
     expect(calls('report_driver_no_show')).toHaveLength(1);
+  });
+
+  it("« I've arrived » withdraws a waiting « Driver didn't come »: the driver came after all (03 BK-6, BK-8)", async () => {
+    const { result } = await setup();
+    mockRespond = () => offline;
+    await act(() => {
+      result.current.driverNoShow();
+    });
+    await waitFor(() => expect(result.current.notice).toEqual(willSend));
+    mockRespond = () => ok(completed);
+    await act(() => {
+      result.current.arrived();
+    });
+    await backOnline();
+    await waitFor(() => expect(calls('confirm_arrival').length).toBeGreaterThan(0));
+    // the one try that got no answer was the whole of it: nothing is sent for it again
+    expect(calls('report_driver_no_show')).toHaveLength(1);
+  });
+
+  it('keeps a quick reply that got no answer and sends it when the network is back, without reading the trip', async () => {
+    const { onChanged, result } = await setup();
+    await waitFor(() => expect(result.current.conversationId).toBe(CONVERSATION));
+    mockRespond = () => offline;
+    await act(() => {
+      result.current.quickReply('on_my_way');
+    });
+    await waitFor(() => expect(result.current.notice).toEqual(willSend));
+    mockRespond = () => ok({ message_id: 1, created_at: '2026-12-18T07:00:00+02:00' });
+    await backOnline();
+    await waitFor(() => expect(calls('send_message')).toHaveLength(2));
+    expect(calls('send_message')[1]?.args).toEqual(calls('send_message')[0]?.args);
+    await waitFor(() => expect(result.current.notice).toBeNull());
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+});
+
+// 05 §4.4: invalid_state on an arrival tap means the mark is already there; any refused tap of a changed trip reads
+// the trip again, but only the arrival taps may say « already recorded » (a seat cancelled meanwhile refuses the rest).
+describe('a tap refused as invalid_state (DS-07)', () => {
+  const refuse = (state: string) => () => ({
+    data: null,
+    error: { code: 'PT409', message: 'invalid_state', details: JSON.stringify({ state }) },
+    status: 409,
+  });
+  it("I've arrived says it was already recorded and reads the trip again", async () => {
+    mockRespond = refuse('completed');
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.arrived();
+    });
+    await waitFor(() =>
+      expect(result.current.notice).toEqual({
+        kind: 'error',
+        key: 'tripday.alreadyRecorded',
+        params: {},
+      }),
+    );
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  });
+  it("I'm on board reads the trip again without saying it was recorded", async () => {
+    mockRespond = refuse('cancelled');
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.boarded();
+    });
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(result.current.notice).toEqual(expect.objectContaining({ kind: 'error' }));
+    expect(result.current.notice).not.toEqual(
+      expect.objectContaining({ key: 'tripday.alreadyRecorded' }),
+    );
+  });
+  it('a quick reply the chat refuses is not « already recorded » and reads no trip', async () => {
+    const { onChanged, result } = await setup();
+    mockRespond = refuse('read_only');
+    await act(() => {
+      result.current.quickReply('on_my_way');
+    });
+    await waitFor(() =>
+      expect(result.current.notice).toEqual(expect.objectContaining({ kind: 'error' })),
+    );
+    expect(result.current.notice).not.toEqual(
+      expect.objectContaining({ key: 'tripday.alreadyRecorded' }),
+    );
+    expect(onChanged).not.toHaveBeenCalled();
   });
 });

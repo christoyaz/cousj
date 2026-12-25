@@ -7,9 +7,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   getMyRecentCampuses,
+  getSearchTimeWindow,
   SEARCH_FUNCTION_TIMEOUT_MS,
   searchTrips,
   type RecentCampusesClient,
+  type SearchTimeWindowClient,
   type SearchTripsClient,
   type SearchTripsQuery,
 } from '../index.ts';
@@ -58,7 +60,9 @@ function rpcClient(answer: Answer) {
       return answer();
     },
   });
-  const client: SearchTripsClient & RecentCampusesClient = { rpc: call };
+  const client: SearchTripsClient & RecentCampusesClient & SearchTimeWindowClient = {
+    rpc: call,
+  };
   return { client, calls };
 }
 
@@ -128,7 +132,17 @@ describe('searchTrips through the search-trips function', () => {
     const result = await searchTrips(client, query, new AbortController().signal);
     expect(result.data?.map((r) => r.tripId)).toEqual([tripId]);
     expect(result.data?.[0]).not.toHaveProperty('detourS');
+    expect(result.estimated).toBe(true);
     expect(rpcCalls).toEqual([]);
+  });
+
+  it('says a refined answer is not an estimate', async () => {
+    const { client } = functionClient(
+      () => Promise.resolve({ data: { mode: 'refined', results: [refinedRow] }, error: null }),
+      ok([]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.estimated).toBeUndefined();
   });
 
   it.each([
@@ -172,6 +186,7 @@ describe('searchTrips through the search-trips function', () => {
     const { client, rpcCalls } = functionClient(invoke, ok([row]));
     const result = await searchTrips(client, query, new AbortController().signal);
     expect(result.error).toBeNull();
+    expect(result.estimated).toBe(true);
     expect(result.data?.map((r) => r.tripId)).toEqual([tripId]);
     expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
   });
@@ -228,6 +243,59 @@ describe('searchTrips through the search-trips function', () => {
     expect(result.data).toBeNull();
     expect(result.error).toMatchObject({ code: 'rate_limited' });
     expect(rpcCalls).toEqual([]);
+  });
+
+  it("does not read the RPC after the function's own upstream_timeout (504): a burst's slow database is not asked twice", async () => {
+    const slow = new Response(
+      JSON.stringify({
+        code: 'PT504',
+        message: 'upstream_timeout',
+        details: null,
+        hint: 'errors.upstream_timeout',
+      }),
+      { status: 504 },
+    );
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: null, error: new Error('x'), response: slow }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.data).toBeNull();
+    expect(result.error).toMatchObject({
+      code: 'upstream_timeout',
+      hint: 'errors.upstream_timeout',
+    });
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it('does not take upstream_timeout for ours on any status but 504', async () => {
+    const other = new Response(JSON.stringify({ message: 'upstream_timeout', details: null }), {
+      status: 500,
+    });
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: null, error: new Error('x'), response: other }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
+  });
+
+  it('still falls back on a 504 that is the platform gateway, not our function', async () => {
+    const gateway = new Response(
+      JSON.stringify({
+        code: 'IDLE_TIMEOUT',
+        message: 'Request idle timeout limit (150s) reached',
+      }),
+      { status: 504 },
+    );
+    const { client, rpcCalls } = functionClient(
+      () => Promise.resolve({ data: null, error: new Error('x'), response: gateway }),
+      ok([row]),
+    );
+    const result = await searchTrips(client, query, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(rpcCalls.map((c) => c.name)).toEqual(['search_trips']);
   });
 
   it('falls back on a refusal that is not one of ours (a gateway page, a platform 404)', async () => {
@@ -358,6 +426,7 @@ describe('searchTrips', () => {
     ).toEqual({
       data: [],
       error: null,
+      estimated: true,
     });
   });
 
@@ -478,4 +547,27 @@ describe('getMyRecentCampuses', () => {
       error: unknownError,
     });
   });
+});
+
+// 04 §2.5: the window search_trips searched, in minutes each side of the asked time.
+describe('getSearchTimeWindow', () => {
+  it('calls get_search_time_window and gives the minutes', async () => {
+    const { client, calls } = rpcClient(ok(45));
+    expect(await getSearchTimeWindow(client, new AbortController().signal)).toEqual({
+      data: 45,
+      error: null,
+    });
+    expect(calls.map(({ name }) => name)).toEqual(['get_search_time_window']);
+  });
+
+  it.each([0, -30, 1.5, '30', null])(
+    'gives the unknown error on an answer of %j',
+    async (value) => {
+      const { client } = rpcClient(ok(value));
+      expect(await getSearchTimeWindow(client, new AbortController().signal)).toEqual({
+        data: null,
+        error: unknownError,
+      });
+    },
+  );
 });

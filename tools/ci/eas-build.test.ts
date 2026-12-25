@@ -91,6 +91,44 @@ describe('the build', () => {
     }
   });
 
+  // GitHub's alerts on this lockfile (24 Dec 2026). The scan (osv.ts) reads it too; this holds floors in unit tests.
+  it.each([
+    ['tar', '8.0.2'],
+    ['ws', '8.23.0'],
+    ['node-forge', '1.4.4'],
+    ['uuid', '11.1.1'],
+  ])('keeps every %s in that lockfile at %s or newer', (name, floor) => {
+    const lock = JSON.parse(
+      readFileSync(join(repoRoot, 'tools/ci/eas-cli/package-lock.json'), 'utf8'),
+    ) as { packages: Record<string, { version: string }> };
+    const found = Object.entries(lock.packages)
+      .filter(([path]) => path.endsWith(`node_modules/${name}`))
+      .map(([, entry]) => entry.version);
+    expect(found.length).toBeGreaterThan(0);
+    for (const version of found) {
+      expect(version.localeCompare(floor, 'en', { numeric: true }), version).toBeGreaterThanOrEqual(
+        0,
+      );
+    }
+  });
+
+  it('keeps every semver 7 in that lockfile at 7.8.6 or newer', () => {
+    const lock = JSON.parse(
+      readFileSync(join(repoRoot, 'tools/ci/eas-cli/package-lock.json'), 'utf8'),
+    ) as { packages: Record<string, { version: string }> };
+    const found = Object.entries(lock.packages)
+      .filter(([path]) => path.endsWith('node_modules/semver'))
+      .map(([, entry]) => entry.version)
+      .filter((version) => version.startsWith('7.'));
+    expect(found.length).toBeGreaterThan(0);
+    for (const version of found) {
+      expect(
+        version.localeCompare('7.8.6', 'en', { numeric: true }),
+        version,
+      ).toBeGreaterThanOrEqual(0);
+    }
+  });
+
   it('checks eas.json first, then starts one Android build without waiting', () => {
     const check = scripts.indexOf('node tools/ci/eas-check.ts "$PROFILE"');
     const build = scripts.indexOf('build --platform android --profile "$PROFILE"');

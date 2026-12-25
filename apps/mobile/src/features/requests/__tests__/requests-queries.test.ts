@@ -36,7 +36,7 @@ function row(over: Partial<RideRequestRow>): RideRequestRow {
 }
 
 describe('toRequestsState', () => {
-  it('maps a request on my trip to a To answer card without an effect (the quote comes on M29)', () => {
+  it('maps a request on my trip to a To answer card without an effect (its quote gives it), with the promise', () => {
     const state = toRequestsState({ toAnswer: [row({})], sent: [], history: [] });
     expect(state).toEqual({
       status: 'ready',
@@ -51,11 +51,35 @@ describe('toRequestsState', () => {
             campus: 'CST Mar Roukoz',
             direction: 'to_campus',
           },
+          tripVersion: `${TRIP.routeVersion}:${TRIP.editSeq}:${TRIP.departureAt}`,
+          promiseAt: TRIP.latestArrivalAt,
         },
       ],
       sent: [],
       history: [],
     });
+  });
+
+  it('maps an invite to me as an invite, its pickup left to M29', () => {
+    const state = toRequestsState({
+      toAnswer: [row({ kind: 'invite', role: 'passenger' })],
+      sent: [],
+      history: [],
+    });
+    expect(state.status === 'ready' && state.toAnswer).toEqual([
+      expect.objectContaining({ kind: 'invite', id: 'r1' }),
+    ]);
+  });
+
+  it('maps an invite I sent to its own Sent card', () => {
+    const state = toRequestsState({
+      toAnswer: [],
+      sent: [row({ id: 'r3', kind: 'invite', role: 'driver' })],
+      history: [],
+    });
+    expect(state.status === 'ready' && state.sent).toEqual([
+      expect.objectContaining({ kind: 'invite', id: 'r3' }),
+    ]);
   });
 
   it('maps a request I sent to a Sent card', () => {
@@ -144,4 +168,32 @@ describe('toAnswerCount (the Requests tab badge, 05 §3.3)', () => {
     expect(toAnswerCount([row({}), row({ id: 'r3' }), hidden])).toBe(2);
     expect(toAnswerCount([])).toBe(0);
   });
+});
+
+it('lists my own open ride requests under Sent (S0-99)', () => {
+  const state = toRequestsState({ toAnswer: [], sent: [], history: [] }, [
+    {
+      id: 'aaaaaaaa-0000-4000-8000-000000000001',
+      direction: 'to_campus',
+      timeKind: 'arrive_by',
+      campus: { id: 'c', code: 'CST', shortName: 'CST Mar Roukoz' },
+      pinLabel: 'Jal el Dib',
+      localDate: '2026-12-18',
+      localTime: '07:55',
+      neededAt: '2026-12-18T05:55:00+00:00',
+      note: null,
+      expiresAt: '2026-12-18T05:40:00+00:00',
+      createdAt: '2026-12-17T05:00:00+00:00',
+    },
+  ]);
+  expect(state.sent).toEqual([
+    {
+      kind: 'rideRequest',
+      id: 'aaaaaaaa-0000-4000-8000-000000000001',
+      area: 'Jal el Dib',
+      campus: 'CST Mar Roukoz',
+      direction: 'to_campus',
+      at: '2026-12-18T05:55:00+00:00',
+    },
+  ]);
 });

@@ -249,3 +249,26 @@ describe('parseAdminUserDetail', () => {
     expect(parseAdminUserDetail(answer)).toBeNull();
   });
 });
+
+describe('parseAdminUserDetail: the reason category (S0-82)', () => {
+  const row = {
+    id: '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f',
+    action: 'suspend',
+    suspend_days: 7,
+    starts_at: '2026-12-17T08:00:00+00:00',
+    ends_at: '2026-12-24T08:00:00+00:00',
+    created_at: '2026-12-17T08:00:00+00:00',
+    lifts_action_id: null,
+    lifted: false,
+    actor: null,
+    reason: null,
+  };
+
+  it('keeps the category, and reads a row without one as none', () => {
+    const parsed = parseAdminUserDetail({
+      ...detail,
+      sanctions: [{ ...row, reason_code: 'harassment' }, row],
+    });
+    expect(parsed?.sanctions.map((s) => s.reason_code)).toEqual(['harassment', null]);
+  });
+});

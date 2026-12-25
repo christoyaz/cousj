@@ -30,7 +30,7 @@ Before:
 - [ ] You read the commit's changes in `CHANGELOG.md` and the migrations it adds. Does any change remove something the running app still uses (rule 2)?
 - [ ] A recent backup exists: `/opt/cousj/backups/backup_ok` is written last by `backup.sh`, so its time stamp is the time of the last good backup (chapter 09). The check of the backup's age inside `preflight.sh` is not built yet (UNVERIFIED how long ago is too long: chapter 09 says what the nightly timer does).
 - [ ] The host has the room: at least 2.5 GB of available memory (the console build refuses below it) and disk for the new release, its dump and the console build (chapter 06a).
-- [ ] Nobody else is deploying: the script takes a lock and stops with `another deploy is running`.
+- [ ] Nobody else is deploying: the script takes a lock and stops with `another deploy is running`. A map or graph upload holds the same lock. A GitHub Actions run tries up to ten times in all, 60 seconds apart, only for that refusal.
 - [ ] If the release carries a breaking change, decide the order: raise `app.min_version` only when the new build is available to members (see "Settings that tell the app" below).
 
 Deploy:
@@ -98,5 +98,5 @@ See chapter 06c. In short: a release that fails its own smoke test is put back b
 ## Pausing and replaying on staging
 
 - To stop the automatic staging deployments, set the repository variable `STAGING_DEPLOY` to anything but `on`. Runs are then skipped; set it back to `on` to resume. A later push deploys the head of `main`; nothing is replayed.
-- To deploy a particular older commit of `main`, start the `deploy-staging` workflow by hand and give the commit; the host refuses a commit that is not on `main`.
-- A deployment that waits for another one is queued (only the newest waiting run is kept); do not cancel a running one.
+- To deploy a particular older commit of `main`, start the `deploy-staging` workflow by hand and give the commit; the host refuses a commit that is not on `main`, and an older commit that predates the host-file, node-image and functions-tree checks of the current script (it says why and changes nothing).
+- A deployment that waits for another one is queued (only the newest waiting run is kept); do not cancel a running one. A run that reaches the host while it is locked waits and retries, as above.

@@ -27,6 +27,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # The stack's ports 54320 to 54329 lie in Linux's range for outgoing connections, so a connection of an earlier
+      # step (an image pull, the install) could hold one when Docker binds it (tools/ci/stack-ports.test.ts).
+      - name: Keep the stack's ports free
+        run: |
+          set -euo pipefail
+          sudo ss -tanpH '( sport >= :54320 and sport <= :54329 )'
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - uses: $/.github/actions/setup-pnpm
 
       - name: The local stack and the demo data, so a member can sign in (design 01 §5.2.2)

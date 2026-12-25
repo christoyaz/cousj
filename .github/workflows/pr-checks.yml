@@ -10,7 +10,7 @@
 # B18 added the console's build to `unit`; the audit of Mon 23 Nov 2026 (M8) added migrations-immutable to
 # `static`; C3 (Fri 27 Nov 2026) folded the `idp` and `canary` jobs into `db`, so one job starts the stack.
 # Wed 9 Dec 2026: main no longer requires branches to be up to date (the student's yes), so nightly.yml calls this
-# workflow on main (workflow_call): `static`, `unit` and `db` run there from this one definition, on each night that
+# workflow on main (workflow_call): `static`, `unit`, `db` and `integration` run there from this one definition, on each night that
 # main moved since the last green run (nightly.yml's gate).
 # Wed 16 Dec 2026 (the merge queue): the queue runs this workflow on each merge group commit (merge_group), the PR
 # on top of main and of every PR ahead of it. Every job runs there, ci-ok included (no PR-title step: the PR passed
@@ -250,10 +250,10 @@ jobs:
 
   # The database job (design 09 §5.2; B03a): the Supabase CLI stack, every migration, pgTAP, the SQL lint and
   # splinter. B10 added the config check, the generated persona matrix and its coverage check; B11c the data
-  # inventory check, the types drift and the ERD check; B13b the pinned Deno, the Edge Functions' Deno tests and
-  # the push rail end to end (the integration suite serves the functions itself, with a generated test secret).
-  # C3 (Fri 27 Nov 2026) the canary and the identity provider tests, each folded in from its own job: the stack
-  # starts once a run, and no other job may start it (tools/ci/gate-wiring.test.ts).
+  # inventory check, the types drift and the ERD check; B13b the pinned Deno and the Edge Functions' Deno tests.
+  # C3 (Fri 27 Nov 2026) folded the identity provider tests in from their own job. Thu 24 Dec 2026 (landing speed):
+  # the integration suite and the canary moved to the integration job, which runs beside this one, so each starts a
+  # stack of its own; no third job may (tools/ci/gate-wiring.test.ts pins which check runs where).
   db:
     if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false && (github.event.action != 'edited' || github.event.changes.base != null))
     runs-on: ubuntu-latest
@@ -262,6 +262,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # The stack's ports (supabase/config.toml) lie inside Linux's range for outgoing connections, so any
+      # connection of the runner can hold one when the stack starts. Reserving does not take back a port already
+      # held, so what holds one is printed first.
+      - name: Keep the stack's ports free
+        run: |
+          set -euo pipefail
+          sudo ss -tanpH '( sport >= :54320 and sport <= :54329 )'
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
 
       - uses: $/.github/actions/setup-pnpm
 
@@ -305,26 +314,16 @@ jobs:
       - name: Edge Functions, deno check, deno lint and deno test (design 09 §2, §5.2; B13b)
         run: pnpm functions:test
 
-      - name: Keycloak, realm usj-dev, for the integration suite's sign-ins (B12)
-        run: docker compose -f infra/compose/docker-compose.dev.yml up -d --wait keycloak
-
-      - name: Integration suite, the Realtime topic harness (design 09 §4.4; B12)
-        run: pnpm int:test
-
       - name: SQL lint, plpgsql_check (design 09 §2.4)
         run: pnpm db:lint
 
       - name: splinter (design 09 §4.14)
         run: pnpm db:advisors
 
-      # The canary (design 08 §7.5, 09 §4.3; B10), folded in from its own job (C3): a test-only migration gives
-      # private.canary a wrong policy, and the step passes only when the pgTAP run then fails on the canary's file
-      # alone. canary.ts drops the table afterwards. pnpm verify runs it on the same database, after the main run.
-      - name: The pgTAP run must fail on the wrong policy (the canary)
-        run: node tools/security/canary.ts
+      - name: Keycloak, realm usj-dev, for the sign-in tests (B07, B08a)
+        run: docker compose -f infra/compose/docker-compose.dev.yml up -d --wait keycloak
 
-      # The identity provider tests (design 01 §8.2; B07, B08a, B09), folded in from the idp job (C3). Keycloak is
-      # already up for the integration suite. pnpm verify runs them last, on the same stack.
+      # The identity provider tests (design 01 §8.2; B07, B08a, B09). pnpm verify runs them last, on the same stack.
       - name: Claim and sign-in tests (pnpm idp:test)
         run: pnpm idp:test
 
@@ -341,17 +340,44 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
+      # The system packages' .deb files, cached too (Thu 24 Dec 2026): a slow package mirror took 13 minutes of the
+      # job's 25 to hand over Playwright's fonts. apt downloads no file it finds in its archives folder; a newer
+      # version than the cached one is fetched as before. Saved on main only, like the browsers. apt takes a file
+      # from that folder by its size alone, so the cache is trusted as far as the browsers' one is: main writes it.
+      - name: Playwright's system packages, restored
+        id: playwright-apt-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/playwright-apt
+          key: playwright-apt-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
       - name: Playwright's browsers and their system packages (design 06 §13.3)
         env:
           CONSOLE_E2E_BROWSERS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'chromium,firefox,webkit' || 'chromium' }}
         run: |
+          mkdir -p ~/.cache/playwright-apt
+          sudo apt-get clean
+          sudo cp ~/.cache/playwright-apt/*.deb /var/cache/apt/archives/ 2>/dev/null || true
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99-keep-debs >/dev/null
           IFS=',' read -ra browsers <<< "$CONSOLE_E2E_BROWSERS"
           pnpm --filter @cousj/console exec playwright install --with-deps "${browsers[@]}"
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/playwright-apt/ {} +
+          du -sh ~/.cache/playwright-apt
 
       - name: Console end-to-end, Playwright and axe behind Caddy (pnpm e2e:console)
         env:
           CONSOLE_E2E_BROWSERS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'chromium,firefox,webkit' || 'chromium' }}
         run: pnpm e2e:console
+
+      # The seeded console specs (apps/console/e2e-stack; B46): a real sign-in with its second factor on the demo
+      # seed, on the same stack. Last of the database steps, since demo:reset replaces the database.
+      - name: Console sign-in and the demo seed (e2e-stack)
+        env:
+          KEYCLOAK_ISSUER_URL: http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev
+          GOTRUE_CALLBACK_URL: http://api.127.0.0.1.sslip.io:54321/auth/v1/callback
+        run: |
+          pnpm demo:reset --target local
+          pnpm e2e:console -- --config playwright.stack.config.ts
 
       - name: Playwright's browsers, saved (main only)
         if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && steps.playwright-cache.outputs.cache-hit != 'true'
@@ -359,6 +385,71 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+
+      - name: Playwright's system packages, saved (main only)
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && steps.playwright-apt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/playwright-apt
+          key: ${{ steps.playwright-apt-cache.outputs.cache-primary-key }}
+
+      - name: Keycloak and GoTrue logs
+        if: failure() || cancelled()
+        run: |
+          docker compose -f infra/compose/docker-compose.dev.yml logs keycloak
+          docker logs supabase_auth_cousj
+
+      # Issue #100: the stack runs without vector and logflare, so a failed job kept no Realtime log to read.
+      # cancelled() too: a job that reaches timeout-minutes is cancelled, not failed (round 2 of the review).
+      - name: Realtime logs
+        if: failure() || cancelled()
+        run: docker logs --timestamps supabase_realtime_cousj
+
+  # The integration job (design 09 §4.4, §5.2): a stack of its own, Keycloak, then the integration suite (B12, the
+  # push rail end to end included, B13b: it serves the functions itself, with a generated test secret) and the
+  # canary, on the database that suite wrote to.
+  integration:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false && (github.event.action != 'edited' || github.event.changes.base != null))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The stack's ports (supabase/config.toml) lie inside Linux's range for outgoing connections, so any
+      # connection of the runner can hold one when the stack starts. Reserving does not take back a port already
+      # held, so what holds one is printed first.
+      - name: Keep the stack's ports free
+        run: |
+          set -euo pipefail
+          sudo ss -tanpH '( sport >= :54320 and sport <= :54329 )'
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
+      - uses: $/.github/actions/setup-pnpm
+
+      - name: Supabase local stack (design 01 §5.2.2)
+        # The sign-in host of config.toml, the defaults of tools/dev/lan-env.ts (lan-env.test.ts keeps them equal).
+        env:
+          KEYCLOAK_ISSUER_URL: http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev
+          GOTRUE_CALLBACK_URL: http://api.127.0.0.1.sslip.io:54321/auth/v1/callback
+        run: pnpm exec supabase start -x vector,logflare,studio
+
+      - name: Migrations from scratch
+        run: pnpm db:reset
+
+      - name: Keycloak, realm usj-dev, for the integration suite's sign-ins (B12)
+        run: docker compose -f infra/compose/docker-compose.dev.yml up -d --wait keycloak
+
+      - name: Integration suite, the Realtime topic harness (design 09 §4.4; B12)
+        run: pnpm int:test
+
+      # The canary (design 08 §7.5, 09 §4.3; B10), folded in from its own job (C3): a test-only migration gives
+      # private.canary a wrong policy, and the step passes only when the pgTAP run then fails on the canary's file
+      # alone. canary.ts drops the table afterwards. pnpm verify runs it on the same database, after the integration suite, and so does this job: its pgTAP
+      # run also proves the other files pass on a database that suite wrote to.
+      - name: The pgTAP run must fail on the wrong policy (the canary)
+        run: node tools/security/canary.ts
 
       - name: Keycloak and GoTrue logs
         if: failure() || cancelled()
@@ -381,7 +472,7 @@ jobs:
   # tools/ci/ci-ok.ts (up to 40 minutes, RUNNING_LIMIT_MS), so the job's own limit sits above that wait.
   ci-ok:
     if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-    needs: [static, unit, db]
+    needs: [static, unit, db, integration]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

@@ -10,7 +10,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(70);
+select plan(89);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects: 'ok', or '<SQLSTATE>:<message>' with nothing kept.
@@ -82,6 +82,17 @@ begin
   execute format('insert into public.trips (%1$s) select %1$s from nt', v_cols);
 end;
 $$;
+create function pg_temp.token(p_user text) returns void language sql as $$
+  delete from public.push_tokens where user_id = pg_temp.uid(p_user);
+  insert into public.push_tokens (user_id, token, platform, app_version)
+  values (pg_temp.uid(p_user), 'ExponentPushToken[' || p_user || ']', 'android', '1.0.0') $$;
+create function pg_temp.ping(p_user text, p_key text) returns void language sql as $$
+  select pg_catalog.set_config('request.jwt.claims', '{}', true), pg_catalog.set_config('request.jwt.claim.sub', '', true);
+  select private.emit('trip.cancelled', pg_temp.uid(p_user), '{"trip_id": "a2800000-0000-4000-8000-000000000001"}'::jsonb,
+    'b43test:' || p_key || ':' || p_user) $$;
+create function pg_temp.queued(p_user text, p_status text default null) returns bigint language sql as $$
+  select count(*) from private.notification_outbox as o
+  where o.recipient_id = pg_temp.uid(p_user) and o.dedupe_key like 'b43test:%' and (p_status is null or o.status::text = p_status) $$;
 create function pg_temp.flip(p_sql text) returns void language plpgsql as $$
 begin
   set local session_replication_role = replica;
@@ -117,7 +128,18 @@ select pg_temp.flip($q$ update public.profile_private set account_status = 'acti
 -- 2. A member with a pin: asked, scheduled, signed out, nothing new
 -- ================================================================================================================
 insert into auth.sessions (id, user_id)
-select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-ACC');
+select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-ACC')
+on conflict (id) do nothing; -- the fixtures already hold them
+select pg_temp.token('U-INV');
+select pg_temp.token('U-DRV');
+select pg_temp.token('U-UNR');
+select pg_temp.ping('U-UNR', 'before');
+select pg_temp.ping('U-INV', 'failedrow');
+select pg_temp.ping('U-INV', 'sentrow');
+update private.notification_outbox set status = 'failed' where dedupe_key = 'b43test:failedrow:U-INV';
+update private.notification_outbox set status = 'sent' where dedupe_key = 'b43test:sentrow:U-INV';
+select pg_temp.ping('U-INV', 'before');
+select is(pg_temp.queued('U-INV', 'pending'), 1::bigint, 'a push is queued for the member before the request');
 create temp table asked as select pg_temp.request('U-INV') as answer;
 grant select on asked to public;
 select is((select answer -> 'blockers' from asked), '[]'::jsonb, 'the request answers with no blocker left');
@@ -130,6 +152,17 @@ select is((select count(*) from auth.sessions as s where s.user_id = pg_temp.uid
   'the member is signed out everywhere');
 select is((select count(*) from auth.sessions as s where s.user_id = pg_temp.uid('U-ACC')), 1::bigint,
   'and nobody else is');
+select is((select count(*) from public.push_tokens as t where t.user_id = pg_temp.uid('U-INV')), 0::bigint,
+  'the member''s push tokens are gone');
+select is(pg_temp.queued('U-INV', 'cancelled'), 2::bigint, 'the queued and the failed push are cancelled');
+select is(pg_temp.queued('U-INV', 'sent'), 1::bigint, 'a push already sent stays sent');
+select is(pg_temp.queued('U-UNR', 'pending'), 1::bigint, 'another member''s queued push is left alone');
+select is((select count(*) from public.push_tokens as t where t.user_id = pg_temp.uid('U-UNR')), 1::bigint, 'and so is their token');
+select pg_temp.ping('U-UNR', 'after');
+select is(pg_temp.queued('U-UNR', 'pending'), 2::bigint, 'and they are still sent new pushes');
+select pg_temp.ping('U-INV', 'after');
+select is(pg_temp.queued('U-INV'), 3::bigint, 'and no new push is queued');
+select is(pg_temp.notes('U-INV', 'trip.cancelled'), 4::bigint, 'though the in-app notices are still stored');
 select is(pg_temp.audits('U-INV'), 1::bigint, 'one audit row, with the member as the entity');
 select is((select a.diff from private.audit_log as a where a.action = 'account.deletion_requested'
     and a.entity_id = pg_temp.uid('U-INV')::text),
@@ -242,6 +275,14 @@ select is((select a.diff from private.audit_log as a where a.action = 'account.d
     and a.entity_id = pg_temp.uid('U-DRV')::text),
   '{"trips_cancelled": 2, "seats_cancelled": 0, "requests_cancelled": 0}'::jsonb, 'the audit counts the trip');
 select is(pg_temp.state('trips', 'a2800000-0000-4000-8000-000000000002'), 'in_progress', 'the trip in progress is kept');
+select is((select count(*) from public.push_tokens as t where t.user_id = pg_temp.uid('U-DRV')), 1::bigint,
+  'a driver with a trip running keeps the push token');
+select pg_temp.ping('U-DRV', 'running');
+select is(pg_temp.queued('U-DRV', 'pending'), 1::bigint, 'and is still told what happens on that trip');
+select ok(svc.outbox_claim(100) is not null, 'the dispatcher claims its due pushes while the trip runs');
+select is(pg_temp.queued('U-DRV', 'sending'), 1::bigint, 'and that push goes out');
+update private.notification_outbox set status = 'pending', claimed_at = null
+where recipient_id = pg_temp.uid('U-DRV') and status = 'sending';
 select is(pg_temp.run_as('U-DRV', $q$select public.get_trip('a2800000-0000-4000-8000-000000000002')$q$), 'ok',
   'the driver can still read it');
 select is(pg_temp.run_as('U-DRV', $q$select public.get_navigation_stops('a2800000-0000-4000-8000-000000000002')$q$), 'ok',
@@ -269,6 +310,16 @@ update rq set id = gen_random_uuid(), passenger_id = pg_temp.uid('U-UNR');
 select throws_ok($q$ insert into public.ride_requests select * from rq $q$, 'PT403', 'account_inactive', 'no new request to a scheduled driver');
 select pg_temp.flip($q$ update public.trips set status = 'arrived' where id = 'a2800000-0000-4000-8000-000000000002' $q$);
 select is(pg_temp.blockers('U-DRV') -> 0 ->> 'kind', 'open_dispute', 'an arrived trip is not a blocker');
+select pg_temp.ping('U-DRV', 'arrived');
+select is(pg_temp.queued('U-DRV', 'pending'), 1::bigint, 'once the trip is over no further push is queued');
+select ok(svc.outbox_claim(100) is not null, 'the dispatcher claims its due pushes');
+select is(pg_temp.queued('U-DRV', 'cancelled'), 1::bigint, 'the push queued during the trip is cancelled at claim once it is over');
+select is(pg_temp.queued('U-DRV', 'sending'), 0::bigint, 'and is not sent');
+select is((select o.last_error from private.notification_outbox as o where o.dedupe_key = 'b43test:running:U-DRV'), 'deletion',
+  'with the reason named: the deletion, not a missing token');
+select pg_temp.request('U-DRV');
+select is((select count(*) from public.push_tokens as t where t.user_id = pg_temp.uid('U-DRV')), 0::bigint,
+  'a later request, with the trip over, clears the token');
 select is(pg_temp.reason_of(pg_temp.uid('U-DRV')), 'deletion_scheduled', 'and keeps nothing of the account');
 select pg_temp.flip($q$ update public.trips set status = 'in_progress' where id = 'a2800000-0000-4000-8000-000000000002' $q$);
 select pg_temp.flip($q$ insert into public.user_roles (user_id, role, granted_by, reason)
