@@ -238,7 +238,7 @@ describe('CalendarPage', () => {
     expect(screen.getByText('The source address must start with https://')).toBeTruthy();
     const review = screen.getByRole('button', { name: 'Review' });
     expect((review as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.submit(review.closest('form')!);
+    fireEvent.submit(review.closest('form') as HTMLFormElement);
     expect(writes(calls)).toHaveLength(0);
     type('Source web address (optional)', 'https://example.test/cal.pdf');
     expect((review as HTMLButtonElement).disabled).toBe(false);
@@ -252,7 +252,7 @@ describe('CalendarPage', () => {
           (step === 'the dry run' || !(call.args as { p_dry_run?: boolean }).p_dry_run)) ||
         call.name === 'admin_delete_holiday';
       const { calls } = setup(['admin'], (call) =>
-        gone(call) ? refused('not_found') : answer(call),
+        gone(call) ? refused('not_found', 404) : answer(call),
       );
       const reads = () => calls.filter((c) => c.name === 'admin_list_holidays').length;
       if (step === 'the delete') {
