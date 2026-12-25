@@ -404,6 +404,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_end_trip_series_p_series_id uuid, p_cancel_materialised boolean, p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_client_request_id uuid
     reason: by design (03 §1.1, §4.2), the driver ends their own weekly series; the caller is auth.uid() and another member's series is not_found, proved by the same pgTAP file (B29)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_trip_share_card_p_trip_id uuid
+    reason: by design (03 §4.7, §9 X5), a participant of a live trip reads the facts it shares; the caller is auth.uid(), driver or confirmed or boarded rider, anyone else and a blocked rider get not_found, the feature flag is off by default, proved by supabase/tests/database/87-urgence.test.sql (B79)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_skip_series_date_p_series_id uuid, p_local_date date, p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_client_request_id uuid
     reason: by design (03 §1.1, §4.2), the driver skips one date of their own weekly series; the caller is auth.uid() and another member's series is not_found, proved by supabase/tests/database/82-series-skip.test.sql (B29)
   - name: authenticated_security_definer_function_executable

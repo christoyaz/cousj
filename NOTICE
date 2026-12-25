@@ -35,7 +35,8 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
   © OpenStreetMap contributors © OpenMapTiles.
 In the repository only, not shipped in the app: the vendored AI-assistant skills in `.claude/skills`
 (B04d): `expo-router`, Copyright (c) 2025-present 650 Industries, Inc. (aka Expo), MIT; `react-native-testing`,
-Copyright (c) 2018 Callstack and Rally Health, MIT. Each folder holds its LICENSE file.
+Copyright (c) 2018 Callstack and Rally Health, MIT; `expo-animation` (from expo/skills), Copyright (c) 2026 Emil
+Kowalski, MIT. Each folder holds its LICENSE file.
 
 Expected entries, as the design plans them:
 - Map data: OpenStreetMap contributors, Open Database License (ODbL) 1.0 (the seed's campus data, above).

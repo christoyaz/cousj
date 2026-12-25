@@ -10,6 +10,16 @@ import { describe, expect, it } from 'vitest';
 import { repoRoot, walk } from './lib/repo.ts';
 
 const VENDORED: Record<string, { source: string; files: Record<string, string> }> = {
+  'expo-animation': {
+    // expo/skills, plugins/expo/skills/expo-animation (agents/openai.yaml left out: OpenAI agent metadata); the
+    // skill folder has its own LICENSE (MIT, Copyright (c) 2026 Emil Kowalski).
+    source: 'expo/skills@05754e71d02abe0d2d7a2fb5259ccac41f5ea59c (Wed 28 Oct 2026)',
+    files: {
+      LICENSE: '57b46f1fd11dc62351ea548104a88aa3f659c11b',
+      'RECIPES.md': '92c64f12cd118df764499466eb0315b233a52c76',
+      'SKILL.md': '015ebb22382b1b0d1621002773ab71af94f2d24b',
+    },
+  },
   'expo-router': {
     // expo/skills, plugins/expo/skills/expo-router (agents/openai.yaml left out: OpenAI agent metadata); the
     // skill folder has no LICENSE, so it is the repository's (the same file as plugins/expo/LICENSE).
