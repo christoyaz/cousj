@@ -51,7 +51,11 @@ describe('usePublishFlow', () => {
     const d = deps();
     const { result } = await start(d);
     expect(d.publish).toHaveBeenCalledWith('q1', KEY, expect.any(AbortSignal));
-    expect(result.current.state).toEqual({ step: 'published', tripId: TRIP });
+    expect(result.current.state).toEqual({
+      step: 'published',
+      tripId: TRIP,
+      firstDepartureAt: '2026-12-15T05:25:00Z',
+    });
   });
 
   // B29: a weekly publish names its series, and its trips may be none yet (it starts later, or every date is skipped).
@@ -66,7 +70,7 @@ describe('usePublishFlow', () => {
       error: null,
     };
     const { result } = await start(deps({ publish: jest.fn().mockResolvedValue(weekly) }));
-    expect(result.current.state).toEqual({ step: 'published', tripId: TRIP });
+    expect(result.current.state).toMatchObject({ step: 'published', tripId: TRIP });
   });
 
   it('is published with no trip when a series has none yet', async () => {
@@ -75,7 +79,11 @@ describe('usePublishFlow', () => {
       error: null,
     };
     const { result } = await start(deps({ publish: jest.fn().mockResolvedValue(later) }));
-    expect(result.current.state).toEqual({ step: 'published', tripId: null });
+    expect(result.current.state).toEqual({
+      step: 'published',
+      tripId: null,
+      firstDepartureAt: null,
+    });
   });
 
   it('fails on a one-off answer with no trip, as before', async () => {
@@ -101,7 +109,7 @@ describe('usePublishFlow', () => {
     expect(d.publish).toHaveBeenCalledTimes(2);
     expect(jest.mocked(d.publish).mock.calls[1]?.[1]).toBe(KEY);
     expect(d.newKey).toHaveBeenCalledTimes(1);
-    expect(result.current.state).toEqual({ step: 'published', tripId: TRIP });
+    expect(result.current.state).toMatchObject({ step: 'published', tripId: TRIP });
   });
 
   it('publishes nothing and records nothing after Not now', async () => {
@@ -113,6 +121,19 @@ describe('usePublishFlow', () => {
     expect(result.current.state).toEqual({ step: 'idle' });
     expect(d.grant).not.toHaveBeenCalled();
     expect(d.publish).toHaveBeenCalledTimes(1);
+  });
+
+  // The sheet that asked can report its close after the page took it away: that Not now changes nothing.
+  it.each([
+    ['published', published, 'published'],
+    ['refused', refused('booking_conflict'), 'failed'],
+    ['sent to M08', refused('driver_attestation_required'), 'attestation'],
+  ])('keeps a publish that was %s when a Not now comes after it', async (_how, answer, step) => {
+    const { result } = await start(deps({ publish: jest.fn().mockResolvedValue(answer) }));
+    await act(() => {
+      result.current.notNow();
+    });
+    expect(result.current.state.step).toBe(step);
   });
 
   it('keeps the consent open with the error when the grant is refused', async () => {
@@ -213,7 +234,7 @@ describe('usePublishFlow', () => {
     });
     await act(() => result.current.publish());
     expect(jest.mocked(d.publish).mock.calls.map((call) => call[1])).toEqual([KEY, KEY]);
-    expect(result.current.state).toEqual({ step: 'published', tripId: TRIP });
+    expect(result.current.state).toMatchObject({ step: 'published', tripId: TRIP });
   });
 
   it('ignores Not now while the grant is being recorded', async () => {
@@ -243,6 +264,6 @@ describe('usePublishFlow', () => {
       answer(granted as Awaited<ReturnType<PublishFlowDeps['grant']>>);
       await accepting;
     });
-    expect(result.current.state).toEqual({ step: 'published', tripId: TRIP });
+    expect(result.current.state).toMatchObject({ step: 'published', tripId: TRIP });
   });
 });

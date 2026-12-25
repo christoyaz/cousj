@@ -4,7 +4,7 @@
 # B03a pins the CLI's image (newer than 01's 17.6.1.136 of 27 Sep 2026); the compose stack runs it too (B16a).
 supabase/postgres:17.12.0.002@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92
 # Keycloak, the realm usj-dev (docker-compose.dev.yml, B07; 01 §3, §8.2).
-quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
 # OSRM, the routing engine and its graph builder (B15, ADR 0024; tools/osrm/build.ts), Debian, amd64 and arm64.
 ghcr.io/project-osrm/osrm-backend:v26.9.0-debian@sha256:8a1b1bc938412f15f9b5b32d794c4ec6bf4a85dfbbabfa0a014b70b187edb53b
 
@@ -29,3 +29,7 @@ restic/restic:0.19.1@sha256:136600b6ff6843d61d355f7f71f460a166429f35de6fd11b568f
 # The key script of env-assemble.sh (B16a): upstream's utils/add-new-auth-keys.sh runs in this image on the
 # host, with no network, only when the host's environment file is made. Not part of the running stack.
 node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35
+
+# The weekly web scan (tools/security/web-scan.ts, B50; ADR 0028; design 08 §18.1): tools only, never deployed.
+zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+ghcr.io/testssl/testssl.sh:3.2@sha256:58f2a1aeca252dbc41b2cac0b04ddda1819ffcadbc60bc873f27b29eb61692dd

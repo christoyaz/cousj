@@ -4,13 +4,15 @@
 
 **Draft status.** Written from the code and the scripts; `pnpm console:dev`, `pnpm console:build`, the console tests and `pnpm e2e:console` were then run on a Linux cloud machine on Wed 23 Dec 2026, with a headless Chromium ([the Linux transcript](transcript-linux-cloud-2026-12-23.md)). Statements that still depend on a run say UNVERIFIED; what the code does not do yet says NOT BUILT.
 
-**What you can do with the console today, in one paragraph.** You can build it, start it, open it in a browser and see the sign-in page `/login`; every staff page sends a signed-out visitor there. You **cannot get signed in on the local stack** yet (section 7.5): authenticator codes are off locally and the return address is not allowed. The pages behind the shell read staff-only data through `admin_*` calls and open only to a signed-in staff member.
+**What you can do with the console today, in one paragraph.** You can build it, start it, open it in a browser, see its shell, its environment badge and its pages, and sign in on the local stack with a demo staff account (section 7.5). The top bar shows the staff member's name and **Sign out**. The pages behind the shell are for signed-in staff: a signed-out visitor is sent to `/login`.
 
 ## 7.1 What the console is
 
 The CoUSJ staff console is a web application for moderators and administrators (design 06 §1.1): reports, contests, users, sanctions, staff, rules and settings. It is React 19 with Vite, in `apps/console`. It never writes to a table directly: it calls the server's `admin_*` functions only, and keeps no token or personal data in browser storage (design 06 §2). Members never use it; the app (chapter 06) is their side.
 
-The pages that exist in the code today are the shell (top bar, environment badge, a "Menu" button under 1024 px wide), the Overview at `/`, Reports (`/reports`, `/reports/:id`), Contests (`/contests`, `/contests/:id`), Rules (`/rules`), App settings (`/settings`), Sanctions (`/sanctions`), Staff (`/staff`), the campus list and campus page (`/campuses`, `/campuses/:id`), Users (`/users`, `/users/:id`) and the audit log (`/audit`), the sign-in pages (`/login`, `/auth/callback`, `/mfa`, `/no-access`, outside the shell), and a "Page not found" for everything else (`apps/console/src/router.tsx`). The sidebar links each of these pages (Staff and roles, Audit log and App settings for admins only). The top bar shows the staff member's name and Sign out. Changing places has its database calls (`admin_list_places`, `admin_upsert_place`, `admin_set_place_active`) but no screen; the calendar, pricing and wallet pages of design 06 §9 are not written either (NOT BUILT).
+The pages that exist in the code today are the shell (top bar, environment badge, a "Menu" button under 1024 px wide), the Overview at `/`, Reports (`/reports`, `/reports/:id`), Contests (`/contests`, `/contests/:id`), Rules (`/rules`), App settings (`/settings`), Sanctions (`/sanctions`), Staff (`/staff`), the campus list and campus page (`/campuses`, `/campuses/:id`), Users (`/users`, `/users/:id`), the calendar (`/calendar`) and the audit log (`/audit`), the sign-in pages (`/login`, `/auth/callback`, `/mfa`, `/no-access`, outside the shell), and a "Page not found" for everything else (`apps/console/src/router.tsx`). The sidebar links each of these pages (Staff and roles, Audit log and App settings for admins only). The top bar shows the staff member's name and Sign out. Changing places has its database calls (`admin_list_places`, `admin_upsert_place`, `admin_set_place_active`) but no screen; the pricing and wallet pages of design 06 §9 are not written either (NOT BUILT).
+
+**Publishing a legal text (administrators).** The server call exists (`admin_publish_legal_document`); its page does not yet. Publishing a new charter or privacy notice makes **every member accept again, administrators included**: the console refuses you with `forbidden` until you have accepted the new text in the app. So publish only when you have the app at hand. The first charter and privacy notice of a new installation cannot go through this call, since nobody is onboarded before both exist. An approved text comes in as one forward migration per version that calls `private.publish_legal_document(null, kind, version, title, body, reason)`, the charter before the privacy notice; it reaches staging and production with the normal deploy. The repository is public: a text names an office or role address, never a person.
 
 ## 7.2 Before you start
 
@@ -18,11 +20,11 @@ The pages that exist in the code today are the shell (top bar, environment badge
 - `pnpm install` has run (chapter 02). The console needs nothing else installed.
 - The console needs **two public values** and one label from your local stack. They are written in plain text into the page, so they are never secrets (chapter 03, section 3.5):
 
-| Name                            | Local value                                                                     |
-| ------------------------------- | ------------------------------------------------------------------------------- |
-| `VITE_API_URL`                  | the stack's API address, `http://127.0.0.1:54321`                               |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | the stack's publishable key (`sb_publishable_…`), from `supabase status -o env` |
-| `VITE_APP_ENV`                  | `local`                                                                         |
+| Name                            | Local value                                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `VITE_API_URL`                  | the stack's API address, `http://127.0.0.1:54321`                                                                  |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | the stack's publishable key (`sb_publishable_…`): `PUBLISHABLE_KEY`, not `ANON_KEY`, from `supabase status -o env` |
+| `VITE_APP_ENV`                  | `local`                                                                                                            |
 
 Put them in `apps/console/.env` (git ignores every `.env`; only the `.env.example` is committed), or in the shell you start Vite from. `VITE_IDP_END_SESSION_URLS` may stay empty locally: only sign-out uses it. A secret key, a legacy JWT or a plain-HTTP address on any label other than `local` is refused at start-up, and the error names the variable and never prints its value (`apps/console/src/config.ts`).
 
@@ -65,7 +67,7 @@ pnpm e2e:console
 3. starts Caddy in a Docker container named `cousj-console-e2e` (the image pinned by digest in `infra/compose/images.lock`, host networking, `dist/` mounted read-only) with the site block that staging uses (`infra/caddy/sites/console.caddy`), on **port 8088**, with `CSP_UPGRADE` empty so the page may call the plain-HTTP local API;
 4. runs Playwright (`apps/console/e2e`) against `http://localhost:8088/`, and then removes the container, printing its log first when a test failed.
 
-The spec files in `apps/console/e2e` (44 tests passed in the run of Wed 23 Dec 2026; the signed-out redirect, deep link and Sign out checks were added after it) include the response headers of design 06 §6.2 and the per-response nonce (`headers.spec.ts`); the shell (`shell.spec.ts`): it starts after `get_public_config()`, a signed-out visitor is sent to `/login`, a signed-in deep link shows "Page not found", Sign out returns to `/login`, the menu opens under 1024 px, the "service unavailable" screen with Retry, nothing in browser storage and no cookie; and the report decisions of demo scene DS-08 against a fake staff API (`moderation.spec.ts`), since a real sign-in cannot be completed yet. The helper `fixtures.ts` gives the specs an axe accessibility check and a listener for CSP violations. The pull-request runs use Chromium; `CONSOLE_E2E_BROWSERS` (a comma list of `chromium`, `firefox`, `webkit`) picks others, and the nightly run uses all three (design 09 §5.2).
+The spec files in `apps/console/e2e` (44 tests passed in the run of Wed 23 Dec 2026; the signed-out redirect, deep link and Sign out checks were added after it) include the response headers of design 06 §6.2 and the per-response nonce (`headers.spec.ts`); the shell (`shell.spec.ts`): it starts after `get_public_config()`, a signed-out visitor is sent to `/login`, a signed-in deep link shows "Page not found", Sign out returns to `/login`, the menu opens under 1024 px, the "service unavailable" screen with Retry, nothing in browser storage and no cookie; and the report decisions of demo scene DS-08 against a fake staff API (`moderation.spec.ts`), without a real sign-in (the real one is section 7.5). The helper `fixtures.ts` gives the specs an axe accessibility check and a listener for CSP violations. The pull-request runs use Chromium; `CONSOLE_E2E_BROWSERS` (a comma list of `chromium`, `firefox`, `webkit`) picks others, and the nightly run uses all three (design 09 §5.2).
 
 Two things to know before you try it:
 
@@ -74,17 +76,17 @@ Two things to know before you try it:
 
 No script keeps the Caddy-served console running for you to browse: the test removes it when it ends (NOT BUILT; a person who wants to click through the production headers needs a staging host, deployment guide chapter 07).
 
-## 7.5 Signing in: not finished
+## 7.5 Signing in on the local stack
 
-Design 06 §4 describes the flow: `/login` with one button ("Sign in with your USJ account"), the redirect through the identity provider (Keycloak locally), `/auth/callback`, then `admin_whoami()` decides between the console, `/no-access` and `/mfa`. All four pages are built. The session lives in memory only (`consoleAuthStorage`); only the PKCE verifier uses `sessionStorage`. A signed-out visitor who asks for a staff page is sent to `/login` (`RequireStaff.test.tsx`).
+Design 06 §4 describes the flow: `/login` with one button ("Sign in with your USJ account"), the redirect through the identity provider (Keycloak locally), `/auth/callback`, then `admin_whoami()` decides between the console, `/no-access` and `/mfa`. The session lives in memory only (`consoleAuthStorage`); only the PKCE verifier uses `sessionStorage`, so reloading the page means signing in again.
 
-What is already prepared on the database side:
+1. Load the demo data: `pnpm demo:reset --target local` (chapter 05).
+2. Sign in with one of the two **staff** accounts, both fictitious (`supabase/seed/demo.json`): `lina.fares@demo.usj.test`, a **moderator**, or `joseph.chahine@demo.usj.test`, an **administrator**. Their password in the local Keycloak realm is the one all demo personas share, `cousj-demo`, which works only against your own stack (`tools/keycloak/realm.ts`).
+3. On `/mfa`, the first sign-in shows a QR code and a key. Add it to an authenticator app and type the 6-digit code. Later sign-ins ask only for the code. Staff calls need this second factor (design 06 §4.5); the local stack has TOTP on (`[auth.mfa.totp]` in `supabase/config.toml`).
 
-- The demo data gives two **staff** accounts, both fictitious (`supabase/seed/demo.json`, `packages/test-fixtures/personas.json`): `lina.fares@demo.usj.test`, a **moderator**, and `joseph.chahine@demo.usj.test`, an **administrator**. They exist only after `pnpm demo:reset --target local` (chapter 05). Their password in the local Keycloak realm is the one all demo personas share, `cousj-demo`, which is fictitious and works only against your own stack (`tools/keycloak/realm.ts`).
-- **MFA.** Staff calls need a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`; a missing setting counts as on (design 06 §4.5). The `/mfa` page enrols or asks for a code, but authenticator codes are off locally (`[auth.mfa.totp]`), so a local staff member could not pass it today.
-- **The redirect allow-list.** Design 06 §4.1 says the local stack's allow-list must gain `http://localhost:5173/auth/callback` and `http://localhost:8088/auth/callback`. `supabase/config.toml`'s `additional_redirect_urls` holds only `https://127.0.0.1:3000` and the app's `cousj-dev://auth/callback` today, so the sign-in page's return address is not accepted locally and the browser does not come back to the console: in the run of Wed 23 Dec 2026 the Keycloak form accepted the persona, and the browser was then sent to `http://127.0.0.1:3000`, where nothing listens. It is a change to the sign-in configuration and belongs to step B19.
+The sign-in comes back only to `http://localhost:5173/auth/callback` (`pnpm console:dev`) and `http://localhost:8088/auth/callback` (the Caddy-served build), which `supabase/config.toml` lists. A stack that was already running must be restarted to read a changed `config.toml`.
 
-When the rest of the sign-in lands, this section is rewritten with the real steps; until then, treat the console as something you can build, serve and test, not something you can use.
+The automated version of these steps is `pnpm e2e:console -- --config playwright.stack.config.ts`, after step 1: it signs in as the moderator with a computed code and checks the Overview's counts (`apps/console/e2e-stack`). It first removes the authenticator of the staff account it uses, so an app you added by hand for that account must be added again afterwards.
 
 ## 7.6 Check it
 

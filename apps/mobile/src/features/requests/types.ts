@@ -46,12 +46,16 @@ export type ToAnswerItem =
       id: string;
       otherMember: OtherMember;
       trip: TripRef;
-      pickupFrom: string;
-      pickupTo: string;
-      arrivesBy: string;
+      /**
+       * The pickup range and the latest arrival, from the passenger's invite quote: the list's rows carry none, so
+       * the card has no pickup line until a caller has them (M29 asks for the quote).
+       */
+      pickupFrom?: string;
+      pickupTo?: string;
+      arrivesBy?: string;
     };
 
-/** What I sent: my ride request pin (S0-99) or a request to a driver (S0-107). */
+/** What I sent: my ride request pin (S0-99), a request to a driver (S0-107) or an invite to a passenger. */
 export type SentItem =
   | {
       kind: 'rideRequest';
@@ -64,7 +68,7 @@ export type SentItem =
       /** Arrive by (to the campus) or leave at (from it). */
       at: string;
     }
-  | { kind: 'request'; id: string; otherMember: OtherMember; trip: TripRef };
+  | { kind: 'request' | 'invite'; id: string; otherMember: OtherMember; trip: TripRef };
 
 /** A request or invite of the last 7 days that is closed. */
 export interface HistoryItem {
@@ -90,6 +94,8 @@ export type RequestDetail =
       id: string;
       otherMember: OtherMember;
       trip: TripRef;
+      /** The requester asks for the weekly seat on the trip's weekday (B37). */
+      weekly?: true;
       /** The requester's exact point, as the driver sees it ("Jal el Dib, by the bus stop"). */
       stopLabel: string;
       /** Where that point is on the map (M29's map); absent when the read gave none. */
@@ -140,4 +146,6 @@ export type RequestsState =
       toAnswer: readonly ToAnswerItem[];
       sent: readonly SentItem[];
       history: readonly HistoryItem[];
+      /** A later read failed: these rows are from before it (05 §4.1 S-ERR). */
+      stale?: { retrying: boolean };
     };

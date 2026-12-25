@@ -21,7 +21,9 @@ export function useStaff(): Staff | null | undefined {
     staleTime: 5 * 60_000,
     queryFn: async ({ signal }) => unwrap(await adminWhoami(client, signal)),
   });
-  if (query.isError) return null;
+  // A passing fault on a later read keeps the last good answer, so no control or typed draft is taken away. A
+  // refusal has dropped that answer (query-client), so it reads as null.
+  if (query.isError && query.data === undefined) return null;
   return query.data === undefined
     ? undefined
     : { id: query.data.userId, admin: query.data.roles.includes('admin') };

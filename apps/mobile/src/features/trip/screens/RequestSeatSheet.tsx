@@ -1,7 +1,7 @@
 // M27, "Request a seat": the sheet over the trip (05 M27; S0-95, S0-109, S0-160; 03 create_ride_request; B31).
 // The title, the driver's full name with the day and the campus in grey, your pickup (its label, the range
 // and the minutes it adds for the driver; from a campus your drop-off, whose detail line is not drawn), the
-// optional note (200 characters, trimmed when sent), no expiry line, then "Request a seat". While it is
+// optional note (200 characters, trimmed when sent), the "Every Monday" switch on a weekly trip, no expiry line, then "Request a seat". While it is
 // sent the button is busy, so a second tap sends nothing; a failed send shows the caller's message above
 // it. It takes typed props and calls no server; the modal sheet around it comes with the screen.
 import { tokens } from '@cousj/design-tokens';
@@ -10,8 +10,11 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatTime, pickupRange } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppText, NoteField, StatusStrip } from '../../../ui';
+import { AppButton, AppText, NoteField, StatusStrip, SwitchRow } from '../../../ui';
 import { tripDay } from '../trip-day';
+import { SheetTitle } from '../../../ui/SheetTitle';
+import { useConnection } from '../../../lib/connection';
+import { OfflineReason } from '../../connection';
 
 export type RequestStop =
   | {
@@ -35,8 +38,14 @@ export interface RequestSeatSheetProps {
   stop: RequestStop;
   /** The caller's clock, for "Today" and "Tomorrow". */
   now: Date;
+  /** The trip repeats weekly and this is its weekday, "Monday": the sheet offers "Every Monday" (S0-90). */
+  weeklyOn?: string;
+  /** The search asked for every week (M22): the switch starts on. */
+  weeklyPreset?: boolean;
   /** Sends the request; the note comes trimmed, empty when none was written. */
-  onSubmit: (request: { note: string }) => void;
+  onSubmit: (request: { note: string; weekly?: true }) => void;
+  /** As a sheet: its visible Close (a11y P9, G8: no drag-only way out). */
+  onClose?: () => void;
   submitting?: boolean;
   /** The message of a failed send, already translated. */
   error?: string;
@@ -58,13 +67,18 @@ export function RequestSeatSheet({
   campus,
   stop,
   now,
+  weeklyOn,
+  weeklyPreset = false,
   onSubmit,
   submitting = false,
+  onClose,
   error,
 }: RequestSeatSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [note, setNote] = useState('');
+  const [weekly, setWeekly] = useState(weeklyPreset);
+  const { offline } = useConnection();
   const grey = { color: theme.colors.onSurfaceVariant };
   const lineOf = (spoken: boolean) => {
     const values = {
@@ -88,9 +102,7 @@ export function RequestSeatSheet({
       }}
     >
       <View>
-        <AppText role="screenTitle" accessibilityRole="header">
-          {t('trip.request.title')}
-        </AppText>
+        <SheetTitle title={t('trip.request.title')} />
         <AppText role="secondary" style={grey} accessibilityLabel={lineOf(true)}>
           {lineOf(false)}
         </AppText>
@@ -112,6 +124,16 @@ export function RequestSeatSheet({
           </AppText>
         )}
       </View>
+      {weeklyOn === undefined ? null : (
+        <SwitchRow
+          label={t('trip.request.weekly.label', { weekday: weeklyOn })}
+          supporting={t('trip.request.weekly.hint')}
+          checked={weekly}
+          onChange={setWeekly}
+          disabled={submitting}
+          testID="trip.request.weekly"
+        />
+      )}
       <NoteField
         label={t('trip.request.note.label')}
         value={note}
@@ -124,11 +146,26 @@ export function RequestSeatSheet({
         icon="seats"
         label={t('trip.request.submit')}
         loading={submitting}
+        disabled={offline}
         onPress={() => {
-          onSubmit({ note: note.trim() });
+          onSubmit({
+            note: note.trim(),
+            ...(weekly && weeklyOn !== undefined ? { weekly: true } : {}),
+          });
         }}
         testID="trip.request.submit"
       />
+      <OfflineReason />
+      {onClose === undefined ? null : (
+        <AppButton
+          variant="tertiary"
+          size="lg"
+          label={t('common.close')}
+          onPress={onClose}
+          disabled={submitting}
+          testID="trip.request.close"
+        />
+      )}
     </View>
   );
 }

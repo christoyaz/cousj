@@ -1,6 +1,7 @@
 // The settings pages under failed re-reads and another admin's saves (console deep check of 24 Dec 2026, rows 7, 9,
 // 10, 11 and 28; design 06 §8.2, §11).
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { QueryClient } from '@tanstack/react-query';
 import { createQueryClient } from '../../api/query-client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { consoleI18n } from '../../i18n';
@@ -31,11 +32,27 @@ const setting = (
 });
 
 const pause = () => act(() => new Promise<void>((done) => setTimeout(done, 40)));
-const comeBack = () =>
-  act(async () => {
-    window.dispatchEvent(new Event('visibilitychange'));
-    await new Promise((done) => setTimeout(done, 40));
+
+// The page under test. No test counts on how fast a reply comes: the helpers wait for it.
+let page: { queries: QueryClient; reads: () => number };
+/** Every read and save answered, the page rendered, and the focus it defers moved. */
+const settled = async () => {
+  await waitFor(() => expect(page.queries.isFetching() + page.queries.isMutating()).toBe(0), {
+    timeout: 8000, // a failed read is tried once more, a second later
   });
+  await pause();
+  await pause();
+};
+/** The tab comes back: the registry is read again, and the answer is on the page. */
+const comeBack = async () => {
+  const before = page.reads();
+  await act(() => {
+    window.dispatchEvent(new Event('visibilitychange'));
+    return Promise.resolve();
+  });
+  await waitFor(() => expect(page.reads()).toBeGreaterThan(before));
+  await settled();
+};
 const field = () => screen.getByRole<HTMLInputElement>('spinbutton', { name: KEY, hidden: true });
 const typeInto = (element: HTMLElement, value: string) =>
   fireEvent.change(element, { target: { value } });
@@ -65,7 +82,13 @@ function open(state: { own: number; ownValue: number; other: number; readsFail: 
       setting('match.refine_top_n', 10, state.other),
     ]);
   });
-  renderPage(client, [{ path: '/rules', element: <RulesPage /> }], '/rules', createQueryClient());
+  const queries = createQueryClient();
+  page = {
+    queries,
+    reads: () =>
+      calls.filter((c) => c.name !== 'admin_whoami' && c.name !== 'admin_update_settings').length,
+  };
+  renderPage(client, [{ path: '/rules', element: <RulesPage /> }], '/rules', queries);
   return { calls };
 }
 const start = () => ({ own: 3, ownValue: 2, other: 1, readsFail: false });
@@ -114,7 +137,8 @@ describe('settings, part of an open review is overtaken', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     const told = screen.getByRole('alert');
     expect(told.textContent).toBe(t('console.settings.conflict', { key: KEY }));
-    expect(document.activeElement).not.toBe(document.body);
+    // The focus moves a tick after the line appears (takeLostFocus), so it is waited for, not read at once.
+    await waitFor(() => expect(document.activeElement).toBe(told));
   });
 
   it('says nothing about a key typed and then put back', async () => {
@@ -138,7 +162,7 @@ describe('settings, part of an open review is overtaken', () => {
     fireEvent.click(review());
     giveReason();
     confirmSave();
-    await pause();
+    await settled();
     state.own += 1;
     state.ownValue = 9;
     await comeBack();
@@ -171,7 +195,6 @@ describe('settings, what is typed stays as typed', () => {
     state.own = 4;
     state.ownValue = 3;
     await comeBack();
-    await pause();
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(document.activeElement).toBe(other);
   });
@@ -203,7 +226,7 @@ describe('settings, after a save', () => {
     fireEvent.click(review());
     giveReason();
     confirmSave();
-    await pause();
+    await settled();
     expect(confirm()).toBeNull();
     expect(field().value).toBe('5');
     expect(calls.filter((c) => c.name === 'admin_update_settings')).toHaveLength(1);
@@ -219,7 +242,7 @@ describe('settings, after a save', () => {
     giveReason();
     confirmSave();
     const line = await screen.findByText(t('console.settings.saved'));
-    await pause();
+    await settled(); // and it stays there, once everything the save started is over
     expect(document.activeElement).toBe(line);
   });
 });
