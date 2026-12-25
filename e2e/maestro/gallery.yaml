@@ -1,6 +1,7 @@
 # The gallery's screenshots (design 07 §11.6; B05b): each of the three pages of the developer gallery, from top to
 # bottom, one shot a screenful, for a person to compare with the design and look for text cut off. It asserts
-# nothing about how a page looks. NOT RUN: never run on an emulator or a phone; written from the gallery's source.
+# nothing about how a page looks. NOT RUN in this form: its first emulator run
+# timed out on the components page, and the change made for that has not run.
 # By hand only (the suite `gallery`, no other tag): Actions, android-e2e, suite=gallery, api-level=34,
 # orientation=portrait, dark-mode=false, and per setting:
 #   about 411 dp, text 1.0: profile empty, font-scale 1.0    about 411 dp, text 2.0: profile empty, font-scale 2.0
@@ -9,7 +10,8 @@
 # The design (07 §11.6) asks for the 360 and 320 dp ones; the default AVD, pixel_6, is about 411 dp.
 # The shots carry the page and a number, not the setting: the run's artifact name carries it
 # (android-e2e-34-<full|w360|small>-portrait-light-<font-scale>-1).
-# Not shot: what a button of the components page opens (sheets, snackbar).
+# Not shot: what a button of the components page opens (sheets, snackbar), and the loading spinners: the flow taps
+# "Hold still" first, since a looping spinner never lets the screen settle. A swipe waits 500 ms at most for that.
 appId: app.cousj.dev
 tags:
   - gallery
@@ -37,6 +39,7 @@ tags:
           start: '3%, 75%'
           end: '3%, 40%'
           duration: 1500
+          waitToSettleTimeoutMs: 500
 - assertVisible:
     id: 'gallery-end'
 - takeScreenshot: gallery-colours-end
@@ -61,6 +64,7 @@ tags:
           start: '3%, 75%'
           end: '3%, 40%'
           duration: 1500
+          waitToSettleTimeoutMs: 500
 - assertVisible:
     id: 'gallery-end'
 - takeScreenshot: gallery-type-end
@@ -70,6 +74,9 @@ tags:
       id: 'gallery-page-components'
     direction: UP
     timeout: 120000
+# The samples that spin for good are held still first: the screen would never settle.
+- tapOn:
+    id: 'gallery-still'
 - tapOn:
     id: 'gallery-page-components'
 - evalScript: ${output.shot = 0}
@@ -85,6 +92,7 @@ tags:
           start: '3%, 75%'
           end: '3%, 40%'
           duration: 1500
+          waitToSettleTimeoutMs: 500
 - assertVisible:
     id: 'gallery-end'
 - takeScreenshot: gallery-components-end

@@ -100,4 +100,6 @@ export const S = {
   showTheBusySheet: 'Show the busy sheet',
   showTheDisabledSheet: 'Show the disabled sheet',
   endOfPage: 'End of page',
+  holdStill: 'Hold still',
+  spinnerHeldStill: 'Spinner, held still',
 } as const;

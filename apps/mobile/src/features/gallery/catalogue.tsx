@@ -1,7 +1,14 @@
 // Every component of the `ui` barrel, with the states its props give (07 §5, §11.6; pressed and focused show only
 // under a finger or a keyboard). The sample people and places are made up.
 import { tokens } from '@cousj/design-tokens';
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { StyleSheet, View } from 'react-native';
 import * as ui from '../../ui';
 import { S } from './samples';
@@ -11,6 +18,12 @@ const at = (time: string) => new Date(`2027-01-11T${time}:00+02:00`);
 
 /** Drawn nowhere here: the tab bar is a navigator and the sheets' host wraps the whole app. */
 export const NOT_SHOWN = ['AppTabs', 'SheetHost'];
+
+/**
+ * On, the samples that animate for good are drawn without their animation: a looping spinner never lets the screen
+ * settle, which e2e/maestro/gallery.yaml waits for before it swipes and looks.
+ */
+export const Still = createContext(false);
 
 export function Heading({ title }: { title: string }) {
   return (
@@ -90,27 +103,33 @@ function useSample() {
 }
 
 export const catalogue: Record<string, ComponentType> = {
-  ActionBar: () => (
-    <Stack>
-      <ui.ActionBar primary={{ label: S.publishTrip, onPress: noop }} />
-      <ui.ActionBar
-        primary={{ label: S.requestSeat, onPress: noop, loading: true }}
-        start={{ label: S.changeTime, onPress: noop }}
-        text={{ label: S.notNow, onPress: noop }}
-      />
-      <ui.ActionBar primary={{ label: S.publishTrip, onPress: noop, disabled: true }} />
-    </Stack>
-  ),
-  AppButton: () => (
-    <Stack>
-      {VARIANTS.map((variant) => (
-        <ui.AppButton key={variant} variant={variant} label={variant} onPress={noop} />
-      ))}
-      <ui.AppButton size="lg" icon="action.find" label={S.largeWithAnIcon} onPress={noop} />
-      <ui.AppButton label={S.disabled} disabled onPress={noop} />
-      <ui.AppButton label={S.loading} loading onPress={noop} />
-    </Stack>
-  ),
+  ActionBar: () => {
+    const still = useContext(Still);
+    return (
+      <Stack>
+        <ui.ActionBar primary={{ label: S.publishTrip, onPress: noop }} />
+        <ui.ActionBar
+          primary={{ label: S.requestSeat, onPress: noop, loading: !still }}
+          start={{ label: S.changeTime, onPress: noop }}
+          text={{ label: S.notNow, onPress: noop }}
+        />
+        <ui.ActionBar primary={{ label: S.publishTrip, onPress: noop, disabled: true }} />
+      </Stack>
+    );
+  },
+  AppButton: () => {
+    const still = useContext(Still);
+    return (
+      <Stack>
+        {VARIANTS.map((variant) => (
+          <ui.AppButton key={variant} variant={variant} label={variant} onPress={noop} />
+        ))}
+        <ui.AppButton size="lg" icon="action.find" label={S.largeWithAnIcon} onPress={noop} />
+        <ui.AppButton label={S.disabled} disabled onPress={noop} />
+        <ui.AppButton label={S.loading} loading={!still} onPress={noop} />
+      </Stack>
+    );
+  },
   AppIcon: () => (
     <Stack>
       <ui.AppIcon name="campus" />
@@ -125,7 +144,12 @@ export const catalogue: Record<string, ComponentType> = {
       <ui.AppIconButton icon="call" accessibilityLabel={S.call} disabled onPress={noop} />
     </Stack>
   ),
-  AppProgress: () => <ui.AppProgress accessibilityLabel={S.loading} />,
+  AppProgress: () =>
+    useContext(Still) ? (
+      <ui.AppText role="caption">{S.spinnerHeldStill}</ui.AppText>
+    ) : (
+      <ui.AppProgress accessibilityLabel={S.loading} />
+    ),
   AppSnackbar: () => (
     <Opens label={S.showTheSnackbar}>
       {(close) => (

@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIcon, AppText, ToggleChip, type TextRole } from '../../../ui';
-import { catalogue, Heading } from '../catalogue';
+import { catalogue, Heading, Still } from '../catalogue';
 import { S } from '../samples';
 
 const PAGES = { colours: S.colours, type: S.typeSpaceAndIcons, components: S.components };
@@ -61,6 +61,7 @@ function TypeAndSpace() {
 
 export function GalleryScreen() {
   const [page, setPage] = useState<Page>('colours');
+  const [still, setStill] = useState(false);
   const insets = useSafeAreaInsets();
   // The root stack draws no header, so the page keeps clear of the system bars itself.
   const safe = {
@@ -69,28 +70,38 @@ export function GalleryScreen() {
   };
   return (
     <ScrollView testID="gallery" contentContainerStyle={[styles.page, safe]}>
-      <View style={styles.pages} accessibilityRole="radiogroup">
-        {(Object.keys(PAGES) as Page[]).map((key) => (
-          <ToggleChip
-            key={key}
-            kind="radio"
-            label={PAGES[key]}
-            testID={`gallery-page-${key}`}
-            checked={page === key}
-            onChange={() => setPage(key)}
-          />
-        ))}
+      <View style={styles.pages}>
+        <View style={styles.pages} accessibilityRole="radiogroup">
+          {(Object.keys(PAGES) as Page[]).map((key) => (
+            <ToggleChip
+              key={key}
+              kind="radio"
+              label={PAGES[key]}
+              testID={`gallery-page-${key}`}
+              checked={page === key}
+              onChange={() => setPage(key)}
+            />
+          ))}
+        </View>
+        <ToggleChip
+          label={S.holdStill}
+          testID="gallery-still"
+          checked={still}
+          onChange={setStill}
+        />
       </View>
       {page === 'colours' ? <Colours /> : null}
       {page === 'type' ? <TypeAndSpace /> : null}
-      {page === 'components'
-        ? Object.entries(catalogue).map(([name, Section]) => (
-            <View key={name} style={styles.section}>
-              <Heading title={name} />
-              <Section />
-            </View>
-          ))
-        : null}
+      <Still.Provider value={still}>
+        {page === 'components'
+          ? Object.entries(catalogue).map(([name, Section]) => (
+              <View key={name} style={styles.section}>
+                <Heading title={name} />
+                <Section />
+              </View>
+            ))
+          : null}
+      </Still.Provider>
       {/* e2e/maestro/gallery.yaml scrolls each page until this shows; a text, so no view flattening drops it. */}
       <AppText role="caption" testID="gallery-end">
         {S.endOfPage}
