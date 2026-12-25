@@ -75,6 +75,7 @@ export function GalleryScreen() {
             key={key}
             kind="radio"
             label={PAGES[key]}
+            testID={`gallery-page-${key}`}
             checked={page === key}
             onChange={() => setPage(key)}
           />
@@ -90,6 +91,10 @@ export function GalleryScreen() {
             </View>
           ))
         : null}
+      {/* e2e/maestro/gallery.yaml scrolls each page until this shows; a text, so no view flattening drops it. */}
+      <AppText role="caption" testID="gallery-end">
+        {S.endOfPage}
+      </AppText>
     </ScrollView>
   );
 }

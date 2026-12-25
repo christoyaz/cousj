@@ -120,8 +120,12 @@ export function flowSql(file: string): string | undefined {
     : undefined;
 }
 
-/** How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each. */
+/**
+ * How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each; the gallery
+ * flow swipes and shoots every screenful of three long pages.
+ */
 export function flowTimeoutMs(file: string): number {
+  if (file === 'gallery.yaml') return 1_500_000;
   return file === 'find/campus-separation.yaml' ? 900_000 : 600_000;
 }
 

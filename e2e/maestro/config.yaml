@@ -6,6 +6,7 @@
 flows:
   - 'launch.yaml'
   - 'ios-about.yaml'
+  - 'gallery.yaml'
   - 'auth/*'
   - 'home/*'
   - 'pins/*'

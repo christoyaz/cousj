@@ -1,0 +1,89 @@
+# The gallery's screenshots (design 07 §11.6; B05b): each of the three pages of the developer gallery, from top to
+# bottom, one shot a screenful, for a person to compare with the design and look for text cut off. It asserts
+# nothing about how a page looks. NOT RUN: never run on an emulator or a phone; written from the gallery's source.
+# By hand only (the suite `gallery`, no other tag): Actions, android-e2e, suite=gallery, api-level=34,
+# orientation=portrait, dark-mode=false, and per setting:
+#   about 411 dp, text 1.0: profile empty, font-scale 1.0    about 411 dp, text 2.0: profile empty, font-scale 2.0
+#   320 dp, text 1.0:       profile small, font-scale 1.0    320 dp, text 2.0:       profile small, font-scale 2.0
+# The design asks for 360 dp too; the lane's inputs cannot make it (its default AVD, pixel_6, is about 411 dp).
+# The shots carry the page and a number, not the setting: the run's artifact name carries it
+# (android-e2e-34-<full|small>-portrait-light-<font-scale>-1).
+# Not shot: what a button of the components page opens (sheets, snackbar).
+appId: app.cousj.dev
+tags:
+  - gallery
+---
+- runFlow: common/start-dev-client.yaml
+- runFlow: common/sign-in.yaml
+- openLink: 'cousj-dev://gallery'
+- extendedWaitUntil:
+    visible:
+      id: 'gallery'
+    timeout: 30000
+# Colours. A swipe moves less than a screenful, so two shots overlap; it starts in the page's padding, off any control.
+- tapOn:
+    id: 'gallery-page-colours'
+- evalScript: ${output.shot = 0}
+- repeat:
+    times: 80
+    while:
+      notVisible:
+        id: 'gallery-end'
+    commands:
+      - evalScript: ${output.shot = output.shot + 1}
+      - takeScreenshot: gallery-colours-${100 + output.shot}
+      - swipe:
+          start: '3%, 75%'
+          end: '3%, 40%'
+          duration: 1500
+- assertVisible:
+    id: 'gallery-end'
+- takeScreenshot: gallery-colours-end
+# Back up to the chips, then type, space and icons.
+- scrollUntilVisible:
+    element:
+      id: 'gallery-page-type'
+    direction: UP
+    timeout: 120000
+- tapOn:
+    id: 'gallery-page-type'
+- evalScript: ${output.shot = 0}
+- repeat:
+    times: 80
+    while:
+      notVisible:
+        id: 'gallery-end'
+    commands:
+      - evalScript: ${output.shot = output.shot + 1}
+      - takeScreenshot: gallery-type-${100 + output.shot}
+      - swipe:
+          start: '3%, 75%'
+          end: '3%, 40%'
+          duration: 1500
+- assertVisible:
+    id: 'gallery-end'
+- takeScreenshot: gallery-type-end
+# Back up to the chips, then every component.
+- scrollUntilVisible:
+    element:
+      id: 'gallery-page-components'
+    direction: UP
+    timeout: 120000
+- tapOn:
+    id: 'gallery-page-components'
+- evalScript: ${output.shot = 0}
+- repeat:
+    times: 120
+    while:
+      notVisible:
+        id: 'gallery-end'
+    commands:
+      - evalScript: ${output.shot = output.shot + 1}
+      - takeScreenshot: gallery-components-${100 + output.shot}
+      - swipe:
+          start: '3%, 75%'
+          end: '3%, 40%'
+          duration: 1500
+- assertVisible:
+    id: 'gallery-end'
+- takeScreenshot: gallery-components-end
