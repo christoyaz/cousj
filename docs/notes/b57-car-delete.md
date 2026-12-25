@@ -19,4 +19,4 @@ Extra X1, piece 3 of B57: delete a car and read a trip's car (database only; `fe
 
 | Date            | Id  | Decision                                                                                                                                                                  | Recorded in full                                 |
 | --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Fri 25 Dec 2026 | B57 | Decided by Claude: removing a car archives it; a deleted default passes to the oldest car left; a deleted car is hidden from riders once its plate may no longer be read. | `20261225348000_b57_car_delete_and_trip_car.sql` |
+| Fri 25 Dec 2026 | B57 | Decided by Claude: removing a car archives it; a deleted default passes to the oldest car left; a deleted car is hidden from riders once its plate may no longer be read. | `20261225349300_b57_car_delete_and_trip_car.sql` |

@@ -442,3 +442,6 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_trip_vehicle_p_trip_id uuid
     reason: by design (review-log X1-2; 08 AZ-10), the trip's car for a member linked to the trip; the plate only to the driver and a confirmed, boarded or completed passenger up to the trip's end + 1 h, else not_found or no plate, proved by supabase/tests/database/90-vehicle-delete-trip-car.test.sql and the generated matrix (B57)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_my_rating_summary_
+    reason: by design (03 §1.1; 05 M49), a member reads their own rating average, tag counts and reliability counts through this SECURITY DEFINER RPC since other members' ratings and marks are not theirs to read directly; no argument, only the caller's own, behind features.ratings, proved by 87-rating-summary and the generated matrix (B76)
