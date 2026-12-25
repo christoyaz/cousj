@@ -28,7 +28,7 @@
 | DM-9 | **Staff read through RPCs, never through RLS.** No policy has a moderator or admin branch; every console read is an audited `admin_*` DTO (section 06 R-4, section 08 §6.3) | pgTAP: as `MOD` and `ADM`, a direct `select` on any member table returns only their own rows |
 | DM-10 | **No live-location coordinate is ever stored.** Arrival evidence is coarse buckets only | `live_sessions` and `arrival_events` have no geo column and nothing named `lat%`, `lng%`, `lon%` or `coord%` (pgTAP T-GEO-1); `arrival_events.evidence` has a whitelist CHECK (§6.10.2) |
 | DM-11 | **Money is exact and append-only.** Integer US-cent `bigint` amounts (`_minor`), double-entry journals that sum to zero, balances changed only by the ledger trigger, no overdraft, a hash chain | CHECK constraints, a deferred constraint trigger, an append-only trigger, a transaction-local guard setting (§6.12) |
-| DM-12 | **Append-only history.** `audit_log`, `wallet_journals`, `wallet_ledger`, `moderation_actions`, `consents`, `arrival_events`, `pricing_settings`, `trip_changes` never change; only the retention job may delete | `private.forbid_update_delete()` trigger + `revoke update, delete, truncate` from every API role; `audit_log` and `wallet_ledger` also carry `prev_hash`/`row_hash` (section 08 §10.3, §13.4) |
+| DM-12 | **Append-only history.** `audit_log`, `wallet_journals`, `wallet_ledger`, `moderation_actions`, `consents`, `arrival_events`, `pricing_settings`, `trip_changes` never change; only the retention job may delete (one more caller, B43 25 Dec 2026: the trigger that clears a deleted driver's words deletes and re-inserts that driver's `trip_changes` rows with their notes and place names cleared, under the same transaction-local setting) | `private.forbid_update_delete()` trigger + `revoke update, delete, truncate` from every API role; `audit_log` and `wallet_ledger` also carry `prev_hash`/`row_hash` (section 08 §10.3, §13.4) |
 | DM-13 | **Retention is code.** Every personal field has a retention rule run by a `pg_cron` job that calls a `private.job_*` function taking `p_now` (testable) | §10 (with section 03 §6 and section 08 §20.7) |
 | DM-14 | **Test-first and inventoried.** Every policy row is a line in `security/rls-matrix.yaml` (section 08 §7.2), generated into pgTAP; every column is a line in `docs/data-inventory.yaml`; CI fails on a missing line | §11, §12 |
 
@@ -321,7 +321,7 @@ $$;
 ```
 - Roles are read **live** from `user_roles` (instant revocation, ASVS 8.3.2), never from the JWT claims or `user_metadata` (advisor lint 0015 [V]); the `app_priv` claim of section 08 §5.5 is for the UI only.
 - `onboarded_at` is cleared for everyone in one `UPDATE` when a charter or privacy-notice version with `requires_reacceptance` is published, and set again when the member accepts, so the RLS check stays one indexed lookup [I].
-- *As built Thu 24 Dec 2026 (B43):* one publish is the exception, the demo's `privacy@v2` migration, which puts the stamps back (08 §20.8).
+- *As built Thu 24 Dec 2026 (B43):* the exception is the demo's own migrations (`privacy@v2`, `privacy@v3`), which put the stamps back (08 §20.8).
 
 ### 5.3 Blocks, trip links and the ride context
 ```sql
@@ -1130,7 +1130,7 @@ create policy bookings_select on public.bookings for select to authenticated usi
 | `read_only_at` | timestamptz | no | — | `window_end_at + chat.read_only_after_trip` (168 h: a week since S0-126, as built in B35), or cancellation + `chat.read_only_after_cancel` (2 h); a block sets it to now |
 | `purge_after` | timestamptz | no | — | trip end + `chat.purge_after_trip` (30 days); fixed at completion (section 03 TR-8) |
 | `closed_reason` | text | yes | null | `in ('booking_cancelled','blocked','moderation')` |
-| `legal_hold` | boolean | no | false | true while a report on it is `open`, `in_review` or `escalated`, or a contest on its booking is open (maintained by the report, contest and moderation functions; *amended Thu 17 Dec 2026, B42 follow-up*: a contest sets it in `private.open_dispute` and releases it only when no report names the thread) |
+| `legal_hold` | boolean | no | false | true while a report on it is `open`, `in_review` or `escalated`, or a contest on its booking is open (maintained by the report, contest and moderation functions; *amended Thu 17 Dec 2026, B42 follow-up*: a contest sets it in `private.open_dispute` and releases it only when no report names the thread). *Amended Fri 25 Dec 2026 (B40):* closing a report leaves the flag set; the retention job ignores it once no contest is open, every report on the thread is closed and `chat.purge_after_trip` days have passed since the last close |
 | `last_message_at` | timestamptz | yes | null | |
 | `driver_read_at`, `passenger_read_at` | timestamptz | yes | null | unread badges |
 | `created_at` | timestamptz | no | now() | |
@@ -1390,7 +1390,7 @@ create policy disputes_select on public.disputes for select to authenticated usi
 ### 6.9 Ratings (X4)
 
 #### 6.9.1 `ratings` (public, X4)
-**Purpose:** 1–5 stars plus positive tags, double-blind: revealed once both sides have rated (a one-sided rating stays hidden when the 7-day window closes, section 03 `ratings-close`); the average shows after 3 revealed ratings; 1–2 stars offers a private report (APP-CONCEPT §2).
+**Purpose:** 1–5 stars plus positive tags, double-blind: revealed once both sides have rated (a one-sided rating stays hidden when the 7-day window closes; section 03, no job needed); the average shows after 3 revealed ratings; 1–2 stars offers a private report (APP-CONCEPT §2).
 
 | Column | Type | Null | Default | Constraint / note |
 |---|---|---|---|---|
@@ -1414,6 +1414,7 @@ create policy ratings_select on public.ratings for select to authenticated using
   or (ratee_id = (select auth.uid()) and revealed_at is not null));
 ```
 - **Grants:** `select` on all columns.
+*As built Thu 24 Dec 2026 (B75; decisions log):* `booking_id` and `trip_id` are nullable; 12 months after the ride `job_pseudonymise_history` nulls them and `rater_id` and sets the three times to the epoch, and the stars stay with the ratee. That replaces, after 12 months, the retention line below.
 - **Retention:** while both accounts exist; a deleted rater's link is set null and the aggregate stays (section 08 §20.4). **Inventory:** trust · **M** (aggregate) · the rater; the ratee after reveal; ride cards (aggregate) · membership.
 
 ### 6.10 Live location and the trip-day timeline
@@ -2089,7 +2090,7 @@ Section 08 §20.7 names the sub-steps; section 03 §6 runs them in one nightly j
 **Never purged by a job:** `wallet.*` journals, legs, accounts and holds (§10.3), `legal_documents`, `pricing_settings`, the price tables, `vehicle_models`, `impact_records`.
 
 ### 10.2 The other jobs (owned by section 03 §6; listed for the table owners)
-`trip-tick` (every minute: advance trips, expire requests and pins, reminders T−60 and T−15, contest windows, complete trips, stop expired live sessions), `release-due` (X6), `outbox-sweep`, `auto-close`, `moderation-expiry`, `topup-expiry` (X6), `renewal-funds` (X6), `push-receipts`, `materialise-series` (hourly, with weekly renewals in the same transaction), `ratings-close` (X4), `release-blocked-retry` (X6), `wallet-invariants` (X6), `dst-reanchor`, `core-invariants`, `fuel-price-fetch` (X3, section 04). Schedules are UTC; at most 8 jobs run at once and each stays under 10 minutes (Supabase guidance [V, research 12 §5.3]).
+`trip-tick` (every minute: advance trips, expire requests and pins, reminders T−60 and T−15, contest windows, complete trips, stop expired live sessions), `release-due` (X6), `outbox-sweep`, `auto-close`, `moderation-expiry`, `topup-expiry` (X6), `renewal-funds` (X6), `push-receipts`, `materialise-series` (hourly, with weekly renewals in the same transaction), `ratings-prompt` (X4), `release-blocked-retry` (X6), `wallet-invariants` (X6), `dst-reanchor`, `core-invariants`, `fuel-price-fetch` (X3, section 04). Schedules are UTC; at most 8 jobs run at once and each stays under 10 minutes (Supabase guidance [V, research 12 §5.3]).
 
 ### 10.3 Money records
 - In every environment we run, the money is fictitious (MockWallet, « MODE TEST ») and `demo:reset` may truncate the `wallet` schema (guarded, §6.12.3).
@@ -2314,6 +2315,8 @@ Named personas (the pgTAP codes of §12.1 and the demo script of PLAN §2.4): **
 | Series occurrences in the 7-day horizon | 34 | 8 series: 5 to a campus (CST 2, among them Karim's S1; CSM, CSH (from Kesrouan, on Wednesdays, at CSH by about 08:00), CFDSS 1 each; 06:45–08:15, `latest_arrival_time` 20–40 min later), 3 from a campus (CST, Karim's 17:30 return; CIS; CLS; 15:30–18:30) |
 | One-off upcoming | 16 | at least one to or from each of the 9 campuses (campus update, 2 Oct 2026), including 3 cancelled (one **late** driver cancellation with a short reason), 1 full, T2 (Karim, to CSM) and Karim's trip today (Kaslik exit → CST, departing at the reset + 8 min (the phone flows ask for + 3 min 40 s), promise + 50 min, 3 seats, with Maya Khoury's confirmed booking; demo script §8.1 (3)); none of them leaves CST on a Wednesday between 12:30 and 13:30 towards Dbayeh exit (demo script §8.2 (3)) |
 | Past | 10 | the last 7 days: 8 `completed` (T0, T3 and T4 among them, all Karim's; identity rules, 2 Oct 2026; one of the others goes to CST 2 days ago, driven by a generated member, with Maya Khoury's completed booking, demo script §8.1 (4)), 1 `lapsed`, 1 `cancelled` |
+
+*(As built, Thu 24 Dec 2026, B104: the one-off trips are 35: 8 more upcoming trips leave CSM, CSH, CFDSS, CIS, CLN, CLS, CZB and CZB-TAA (with CST's, every campus has a driver both ways even on a holiday, when the weekly series make none), and 5 more completed commutes with one completed seat each reach back to 13 days, so past trips are 15. None is a trip a demo scene reads, and none of the new upcoming trips goes to a campus.)*
 
 - **Matching:** 12 pending requests (RQ1 and Léa Azar's, both on T1, whose promise holds with their stops, and no other on Karim's trips; demo script §8.1 (2), §8.2 (9)), 4 pending invites (IV1), 8 pins (6 `open`, 1 `matched`, 1 `expired`; at least 3 campuses among them), 3 standing weekly bookings. *(As built, Wed 23 Dec 2026: IV1 is not seeded, since it would change two demo scenes; the 4 invites are between generated members. The weekly bookings are not seeded yet.)*
 - **Bookings (27):** 18 upcoming `confirmed` (4 from weekly renewals), 6 `completed` (among them Léa Azar's and Tarek Daher's on T0 and Maya Khoury's B3 on T3), 2 `no_show` (one with an open driver-side dispute; Léa Azar's B4 on T4, its mark confirmed), 1 `cancelled_by_passenger` late (U-CXL pattern). *(Identity rules, Fri 2 Oct 2026: 26 → 27 with B4, so the demo shows a lost mark.)* *(S0-38, same day: B4 now shows instead that a confirmed no-show leaves Léa Azar's mark in place.)*

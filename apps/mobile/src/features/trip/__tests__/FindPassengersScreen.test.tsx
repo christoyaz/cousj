@@ -361,7 +361,7 @@ describe('M28 without matches', () => {
       />,
     );
     expect(
-      screen.getByText('Too many actions in a short time. Try again in a minute.'),
+      screen.getByText('Too many actions in a short time. Try again later.'),
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);

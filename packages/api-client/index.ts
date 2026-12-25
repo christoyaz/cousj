@@ -456,11 +456,13 @@ export {
   getWeeklySeat,
   getLastTripChange,
   getTripSeries,
+  updateTripSeries,
   listMyTrips,
   removePassenger,
   updateTrip,
   type CancelTripInput,
   type RemovePassengerInput,
+  type SeriesPatch,
   type MyTripsClient,
   type MyTripsRole,
   type TripPatch,
@@ -697,3 +699,4 @@ export {
   type GetUserClient,
   type SearchUsersClient,
 } from './src/admin-users.ts';
+export { getEmergencySettings, getTripShareCard } from './src/emergency.ts';
