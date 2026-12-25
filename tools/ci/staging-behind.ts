@@ -4,12 +4,14 @@
 // Node's own modules only: the job installs nothing.
 import { execFileSync } from 'node:child_process';
 
-/** What a deploy ships: design 09 §5.3's three folders, and what deploy.sh builds them with. */
+/** What a deploy ships: design 09 §5.3's three folders, what deploy.sh builds them with, and the demo data scripts the host runs. */
 export const PATHS = [
   'supabase',
   'apps/console',
   'infra',
   'packages',
+  // demo-reset.sh runs these from the deployed release.
+  'tools/seed',
   'package.json',
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',

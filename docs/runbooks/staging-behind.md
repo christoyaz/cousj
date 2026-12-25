@@ -1,8 +1,8 @@
 # Runbook: the nightly's "staging is behind main" check
 
 `nightly.yml`, job `staging-behind` (design 09 §5.3; B21). It asks staging's `ops-health` which commit it runs and
-turns red when `main` holds a change under `supabase/`, `apps/console/`, `infra/`, `packages/` or the root package
-files that is over 90 minutes old and not on staging. It is off until the steps below are done, and whenever
+turns red when `main` holds a change under `supabase/`, `apps/console/`, `infra/`, `packages/`, `tools/seed/` or
+the root package files that is over 90 minutes old and not on staging. It is off until the steps below are done, and whenever
 `STAGING_DEPLOY` is not `on`.
 
 ## Switch it on (the student)
