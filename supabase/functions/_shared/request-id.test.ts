@@ -16,7 +16,7 @@ Deno.test('takes the id the proxy gave when it is a UUID, else makes a new one',
   assert.equal(requestIdOf(new Headers({ 'x-request-id': GIVEN.toUpperCase() })), GIVEN);
   for (const bad of [
     `x${GIVEN}`,
-    `${GIVEN}\n`,
+    `${GIVEN}, ${GIVEN}`,
     '',
     'abc',
     `${GIVEN}x`,
@@ -247,7 +247,11 @@ Deno.test(
     );
     const out = await wrapped(request());
     assert.deepEqual(new Uint8Array(await out.arrayBuffer()), binary);
-    assert.notEqual(out.headers.get('content-length'), '4x');
+    const contentLength = out.headers.get('content-length');
+    assert.ok(
+      contentLength === null || contentLength === String(binary.length),
+      'the length is dropped or true',
+    );
     const big = JSON.stringify({ message: 'x', pad: 'a'.repeat(20_000) });
     const large = withRequestId('f', () =>
       Response.json(JSON.parse(big), {
