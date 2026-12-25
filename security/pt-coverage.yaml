@@ -151,7 +151,7 @@ rows:
     proof:
       - tools/pentest/bopla/pt-bopla.int.test.ts
       - supabase/tests/rls/public.profiles.test.sql
-    note: 'Swept for identifiers, phone, role and the Verified date: the success answers of every member RPC that carries data about others (a member RPC is swept or excluded with a reason), search-trips and the five trip-quote modes through the running functions, eta-live and export-my-data through their own handlers over the live database (routing stubbed; the export holds no other member e-mail, object id or account id). Excluded as the caller own data or a published text. Refusal bodies are not scanned for identifiers. Direct table reads rest on the column grants and RLS tests.'
+    note: 'Swept for identifiers, phone, role and the Verified date: the success answers of every member RPC that carries data about others (a member RPC is swept or excluded with a reason), search-trips and five of the six trip-quote modes (publish, pin, edit, insert, invite) through the running functions, eta-live and export-my-data through their own handlers over the live database (routing stubbed; the export holds no other member e-mail, object id or account id). Excluded as the caller own data or a published text. Not swept: the refine mode of trip-quote, whose answer by its source holds a trip id, a version, rounded detours and a flag. Refusal bodies are not scanned for identifiers, apart from two. Direct table reads rest on the column grants and RLS tests.'
   - id: PT-BOPLA-04
     area: Properties
     status: not_built
@@ -341,7 +341,7 @@ rows:
       - tools/pentest/inj/pt-inj.int.test.ts
       - tools/pentest/inj/pt-inj-state.int.test.ts
       - tools/pentest/inj/pt-inj-staff.int.test.ts
-    note: 'Every text parameter of every member-callable function, staff ones included, over PostgREST (a new one fails the run until it is attacked), with the SQL metacharacter strings reaching it, and each string field of the member Edge Function bodies: no 5xx, no SQL in the answer, schema unchanged. Where a success uses its state up, only the three SQL strings and the filter string are sent. Filter syntax in table reads is PT-INJ-03; that no SQL is built from a string is also held by the sql-conventions check.'
+    note: 'Every text parameter of every member-callable function, staff ones included, over PostgREST (a new one fails the run until it is attacked), with the SQL metacharacter strings reaching it, and each string field of the member Edge Function bodies: no 5xx, no SQL in the answer, schema (in the first run, the public rows) unchanged. Where a success uses its state up, only the three SQL strings and the filter string are sent. Filter syntax in table reads is PT-INJ-03; that no SQL is built from a string is also held by the sql-conventions check.'
   - id: PT-INJ-02
     area: Injection
     status: partial
@@ -349,7 +349,7 @@ rows:
       - tools/pentest/inj/pt-inj.int.test.ts
       - tools/pentest/inj/pt-inj-state.int.test.ts
       - tools/pentest/inj/pt-inj-staff.int.test.ts
-    note: 'Every jsonb parameter of a member-callable function gets the strings inside one key or list item and reaches its checks with them. Its other keys do not get them, and arguments of other types (numbers, ids, times, id lists) are refused by their type and are not attacked here. Log lines are PT-INJ-04.'
+    note: 'Every jsonb parameter of a member-callable function gets the strings inside one key or list item and reaches its checks with them, save report_arrival.p_evidence, where they sit under a key the function does not know. Its other keys do not get them, and arguments of other types (numbers, ids, times, id lists) are refused by their type and are not attacked here. Log lines are PT-INJ-04.'
   - id: PT-INJ-03
     area: Injection
     status: proven
@@ -374,7 +374,7 @@ rows:
     status: partial
     proof:
       - tools/ci/eslint-config.test.ts
-    note: 'The lint bans raw HTML in the console. Component tests show member-written text drawn as text: a report note, trip note, request note, message and stop label (ReportDetailPage), a contest note (ContestDetailPage), names (UsersPage), audit rows (AuditTrail, AuditPage) and errors (ErrorMessage); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: markup arriving from the identity provider and rendered end to end in a browser.'
+    note: 'The lint bans raw HTML in the console. Component tests show member-written text drawn as text: a report note, trip note, request note, message and stop label (ReportDetailPage), a contest note (ContestDetailPage), names (UsersPage), audit rows (AuditTrail, AuditPage), and an error never shows what the server sent (ErrorMessage); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: markup arriving from the identity provider and rendered end to end in a browser.'
   - id: PT-XSS-03
     area: XSS
     status: proven
@@ -417,7 +417,7 @@ rows:
       - tools/pentest/priv/pt-priv-02.int.test.ts
       - supabase/tests/database/80-account-deletion-request.test.sql
       - supabase/tests/database/87-deletion-coverage.test.sql
-    note: 'A deletion asked through the API and completed by its job, for a member who files a report, is reported, offers a trip with one seat request and asks for an export: every column of the app, sign-in, Storage and broadcast tables is searched for the planted values and their identifiers, and only the listed places keep any. Not tested: other words and place names on trips and seats that stay, the trip edit history, cancel reasons, the 12-month removals, the removal of the export file (its function is not run here) and the delete screen. Backups are not covered.'
+    note: "A deletion asked through the API and completed by its job, for a member who files a report, is reported, offers a trip with one seat request and asks for an export: every column of the app, sign-in, Storage and broadcast tables is searched for the planted values and their identifiers, and only the listed places keep any. Not tested here: cancel reasons, the pickup names of the member's own seats, invite notes, trips somebody rode, the trip edit history, the 12-month removals, the removal of the export file (its function is not run here) and the delete screen. Backups are not covered."
   - id: PT-PRIV-03
     area: Privacy
     status: proven
@@ -561,6 +561,25 @@ rows:
       - supabase/tests/database/02-audit-log.test.sql
       - supabase/tests/rls/private.audit_log.test.sql
     note: 'Not even the owner updates, deletes or truncates the audit log; staff have no write on it.'
+  # ---- PT-PEN: penalties (08 §25.4) ------------------------------------------------------------------------------
+  - id: PT-PEN-01
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: '« Absent » before it opens is refused with too_early.'
+  - id: PT-PEN-02
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: 'A second contest on the booking is refused with invalid_state (design 08 first wrote duplicate, which is no error code).'
+  - id: PT-PEN-03
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: 'A contest past contest_until is refused with too_late.'
   # ---- PT-AUTHZ, PT-EF: no session and no signature --------------------------------------------------------
   - id: PT-AUTHZ-01
     area: Anonymous

@@ -1,6 +1,6 @@
 // M40 over the trip day (05 M40, S0-116; B38): the wrap-up opens as a sheet once the trip has arrived (or completed),
 // for the driver and for a booked passenger alike, and Done closes it. It reads get_trip_wrap_up (useWrapUp) only
-// while the trip is over, and not at all before. Reopening the trip day reads it again and shows it again: the
+// while the trip is over (or, for a seat marked absent, under way or interrupted), and not at all before. Reopening the trip day reads it again and shows it again: the
 // finished trip keeps its result. The route owns the trip and whether the sheet was closed (it outlives a failed
 // trip read, which unmounts this host, and it hides the day from TalkBack while the sheet is up: the sheet's
 // contract); this takes only what it needs of it. A seat the viewer may contest (M41) shows ContestSheet in this same
@@ -66,14 +66,21 @@ export interface WrapUpHostProps {
 
 /**
  * The sheet opens for a trip that has arrived, and for a cancelled one on which a seat had completed (interrupted
- * mid-way, TR-7: get_trip_wrap_up answers that seat's two parties); any other cancelled or a lapsed trip has none.
+ * mid-way, TR-7: get_trip_wrap_up answers that seat's two parties); any other cancelled trip opens it only for a
+ * no-show mark (below), and a lapsed trip has none.
  */
 export const hasWrapUp = (status: string, completedSeat = false): boolean =>
   status === 'arrived' || status === 'completed' || (status === 'cancelled' && completedSeat);
 
-/** Whether the sheet is up for this trip: it has arrived, or it runs and the viewer's part is marked or over. */
+/**
+ * A trip the sheet may open for before it has arrived: it runs, or the driver interrupted it (`cancelled`) and the
+ * viewer's seat carries a no-show mark, which stays contestable for 24 h (03 §4.7).
+ */
+const opensEarly = (status: string): boolean => status === 'in_progress' || status === 'cancelled';
+
+/** Whether the sheet is up for this trip: it has arrived, or it runs (or was interrupted) and the viewer's part is marked or over. */
 export const opensWrapUp = (status: string, underWay: boolean, completedSeat = false): boolean =>
-  hasWrapUp(status, completedSeat) || (underWay && status === 'in_progress');
+  hasWrapUp(status, completedSeat) || (underWay && opensEarly(status));
 
 export function WrapUpHost({
   tripId,
@@ -89,7 +96,7 @@ export function WrapUpHost({
   completedSeat = false,
 }: WrapUpHostProps) {
   const { t } = useTranslation();
-  const underWay = (absent || early) && status === 'in_progress';
+  const underWay = (absent || early) && opensEarly(status);
   const over = hasWrapUp(status, completedSeat) || underWay;
   const { query, refetch } = useWrapUp(tripId, over ? status : null);
   // get_trip does not say why a trip was cancelled, and only an interrupted one has a result: a refusal closes the

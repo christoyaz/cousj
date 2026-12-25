@@ -56,8 +56,10 @@ select is((select x.created_by from public.trip_series_exceptions as x
 select is((select s.materialised_through from public.trip_series as s where s.id = pg_temp.s1()), date '2027-07-02',
   'materialised_through is the last date made');
 select is((select count(*)::int from public.trips as t where t.series_id = pg_temp.s1() and t.status = 'scheduled'
-  and t.driver_id = pg_temp.uid('U-DRV') and t.direction = 'to_campus' and t.seats_total = 3 and t.seats_booked = 0
-  and t.home_label = 'Kaslik' and t.route_version = 1 and not t.detached
+  and t.driver_id = pg_temp.uid('U-DRV') and t.direction = 'to_campus' and t.seats_total = 3
+  -- B37: Monday's occurrence carries U-ACC's standing seat (fixture SB1), renewed in the same run; the others stay empty.
+  and t.seats_booked = (case when t.occurrence_date = date '2027-06-28' then 1 else 0 end)
+  and t.home_label = 'Kaslik' and t.route_version = 1 + t.seats_booked and not t.detached
   and t.campus_id = (select c.id from public.campuses as c where c.code = 'CST')), 4,
   'each is a scheduled trip of the series'' driver, campus, direction, seats and label');
 select is((select array_agg(distinct to_char(t.latest_arrival_at at time zone 'Asia/Beirut', 'HH24:MI')
@@ -69,13 +71,16 @@ select is((select count(*)::int from public.trips as t join public.trip_series a
   where t.series_id = pg_temp.s1() and extensions.st_equals(t.home_pin::extensions.geometry, s.home_pin::extensions.geometry)
     and extensions.st_equals(t.route_line::extensions.geometry, s.route_line::extensions.geometry)
     and t.route_distance_m = 20300 and t.route_duration_s = 1320 and t.base_distance_m = 20300
-    and t.base_duration_s = 1320 and t.route_status = 'ready'), 4,
+    and t.base_duration_s = 1320
+    and t.route_status = (case when t.seats_booked > 0 then 'stale' else 'ready' end)::public.route_status), 4,
   'each carries the series'' pin and base route (copy_series_route)');
 select is((select array_agg(distinct concat_ws(' ', st.seq, st.kind, st.label, st.owner_id = pg_temp.uid('U-DRV'),
     to_char(st.planned_eta_at at time zone 'Asia/Beirut', 'HH24:MI'), st.leg_distance_m, st.status))
   from public.trip_stops as st join public.trips as t on t.id = st.trip_id where t.series_id = pg_temp.s1()),
-  array['0 origin Kaslik t 07:30 pending', '1 destination CST Mar Roukoz 07:52 20300 pending'],
-  'two stops each: the driver''s pin at 07:30, the campus at 07:52');
+  array['0 origin Kaslik t 07:30 pending', '1 destination CST Mar Roukoz 07:52 20300 pending',
+    -- B37: Monday's renewed seat adds the pickup (5 minutes after the departure) and moves the campus stop up one.
+    '1 pickup Zouk Mosbeh f 07:35 pending', '2 destination CST Mar Roukoz 07:52 20300 pending'],
+  'two stops each, the driver''s pin at 07:30 and the campus at 07:52, and Monday''s standing passenger''s pickup between them');
 select is((select count(*)::int from public.trip_stops as st join public.trips as t on t.id = st.trip_id
   join public.campuses as c on c.id = t.campus_id
   where t.series_id = pg_temp.s1() and st.kind = 'destination'
@@ -105,6 +110,9 @@ select is(pg_temp.exc(pg_temp.s1()), array['2027-06-30 holiday_skip', '2027-07-0
   'the dates already made are passed over');
 select is((select s.materialised_through from public.trip_series as s where s.id = pg_temp.s1()), date '2027-07-07',
   'materialised_through moves on');
+-- (B37: Monday's renewed booking, and its conversation, go first)
+delete from public.conversations where booking_id in (select b.id from public.bookings as b join public.trips as t on t.id = b.trip_id where t.series_id = pg_temp.s1());
+delete from public.bookings where trip_id in (select t.id from public.trips as t where t.series_id = pg_temp.s1());
 delete from public.trips where series_id = pg_temp.s1();
 delete from public.trip_series_exceptions where series_id = pg_temp.s1() and kind <> 'skip';
 update public.trip_series set materialised_through = null where id = pg_temp.s1();

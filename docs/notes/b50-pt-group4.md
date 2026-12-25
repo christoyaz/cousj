@@ -1,20 +1,19 @@
 # b50-pt-group4
 
-B50: closes gaps the attack-test register recorded. PT-BOPLA-03 now sweeps the writes that need a route quote, the
-trip-day and dispute writes and the member Edge Functions. PT-INJ-01 and -02 call each remaining text and jsonb
-parameter with the state it needs (`tools/pentest/inj/pt-inj-state.int.test.ts`). PT-XSS-01 and -02 gain component
-tests for member-written texts that had none. `security/pt-coverage.yaml` says what each row still lacks. The new
-injection run adds about three minutes to `pnpm int:test`. Two dated records are added under `evidence/`: the check
-that each stored field is needed, and a local run of the test WAF.
+B50: brings the attack-test register up to date: what the response sweep reads and does not, the component tests that
+show member-written text drawn as text, and the three penalty rows (PT-PEN-01 to 03), proven by the no-show database
+test. Adds those component tests and two dated records under `evidence/`: the check that each stored field is needed,
+and a local run of the test WAF. The injection run also sends its strings in the
+refine request of `trip-quote`, which main added.
 
 ## CHANGELOG
 
 ### Added
 
-- Attack tests for injection strings and private fields in the calls that need a trip, a seat or a staff session.
+- Tests that member-written text holding markup is drawn as text, and the records of the field and WAF checks.
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                  |
-| --------------- | ---- | ------------------------------------------------------------------------------ |
-| Thu 24 Dec 2026 | B50  | Cloud thread (Claude Sonnet): the attack list's BOPLA, injection and XSS gaps. |
+| Date            | Step | What was done                                                                        |
+| --------------- | ---- | ------------------------------------------------------------------------------------ |
+| Thu 24 Dec 2026 | B50  | Cloud thread (Claude Sonnet): the attack register, XSS component tests, two records. |

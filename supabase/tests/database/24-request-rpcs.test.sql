@@ -125,7 +125,7 @@ select is((select row(st_y(rq.pickup_point::geometry), st_x(rq.pickup_point::geo
   'the pin rounded to 5 decimals (02 §1.2)');
 select is((select rq.note from rq), E'Café at the gate\n\n\nThanks', 'the note normalised (08 §15.2): NFC, no bidi, 3 line breaks, trimmed');
 select is((select rq.expires_at from rq), least((select t.departure_at from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000002')
-  - interval '15 minutes', now() + interval '12 hours'), 'expires_at = least(departure − 15 min, now + 12 h) (03 DL-11)');
+  - interval '15 minutes', now() + interval '12 hours'), 'RU-EXP: expires_at = least(departure − 15 min, now + 12 h) (03 DL-11)');
 select is((select row(m.r #>> '{ok,request_id}' = rq.id::text, (m.r #>> '{ok,expires_at}')::timestamptz = rq.expires_at,
     m.r #> '{ok,price_seen_minor}')::text from made as m, rq), '(t,t,null)', 'the response: the id, the expiry, no price (X3)');
 select is((select row(n.type, n.ctx ->> 'request_id' = rq.id::text,
@@ -152,8 +152,8 @@ select is(pg_temp.try('U-PIN', '{"p_pickup_label": "''  ''"}'), 'invalid_input r
 select is(pg_temp.try('U-PIN', jsonb_build_object('p_pickup_label', quote_literal(repeat('l', 81)))), 'invalid_input max_length',
   'a label over 80 characters');
 select is(pg_temp.try('U-PIN', jsonb_build_object('p_note', quote_literal(repeat('n', 201)))), 'invalid_input max_length',
-  'a note over 200 characters');
-select is(pg_temp.try('U-PIN', jsonb_build_object('p_note', quote_literal(repeat('n', 200)))), 'ok', 'a 200-character note');
+  'RU-SEAT (note): a note over 200 characters');
+select is(pg_temp.try('U-PIN', jsonb_build_object('p_note', quote_literal(repeat('n', 200)))), 'ok', 'RU-SEAT (note): a 200-character note');
 select pg_temp.set('request.note_max_chars', '300');
 select is(pg_temp.try('U-PIN', jsonb_build_object('p_note', quote_literal(repeat('n', 250)))), 'invalid_input max_length',
   'a staff limit above 200 is clamped to the column''s 200: no raw check_violation (round 1)');
@@ -162,7 +162,7 @@ create temp table lbl as select pg_temp.call('U-PIN', pg_temp.req('{"p_pickup_la
 select is((select r.pickup_label from public.ride_requests as r where r.id = (select (l.r #>> '{ok,request_id}')::uuid from lbl as l)),
   'Jounieh highway exit', 'the label is one line: the line break and the bidi override stripped, trimmed (08 §15.2; round 1)');
 select is(pg_temp.out(pg_temp.withdraw('U-PIN', (select (l.r #>> '{ok,request_id}')::uuid from lbl as l))), 'ok', 'withdrawn again');
-select is(pg_temp.try('U-PIN', '{"p_scope": "''weekly''"}'), 'invalid_input not_available', 'weekly waits for B29 (refused until then)');
+select is(pg_temp.try('U-PIN', '{"p_scope": "''weekly''"}'), 'invalid_input not_available', 'weekly on a trip that is no series occurrence is refused (B37 takes it on an occurrence: 84-weekly-request)');
 select is(pg_temp.try('U-PIN', '{"p_scope": "''sometimes''"}'), 'invalid_input one_of', 'an unknown scope');
 select is(pg_temp.try('U-PIN', '{"p_passenger_request_id": "gen_random_uuid()"}'), 'invalid_input not_available',
   'a passenger pin waits for B32');
@@ -192,7 +192,7 @@ update public.profile_private set account_status = 'active', suspended_until = n
 create temp table soon as select pg_temp.trip('U-PIN', now() + interval '14 minutes') as d14,
   pg_temp.trip('U-PAST', now() + interval '16 minutes') as d16;
 create temp table late as select pg_temp.call('U-UNR', pg_temp.req(jsonb_build_object('p_trip_id', quote_literal((select d14 from soon))))) as r;
-select is((select pg_temp.out(r) from late), 'too_late', 'a departure in 14 min is too late (the 15-min cut-off)');
+select is((select pg_temp.out(r) from late), 'too_late', 'RU-EXP: a departure in 14 min is too late (the 15-min cut-off)');
 select is((select row(r ->> 'state', (r #>> '{detail,closed_at}')::timestamptz
     = (select t.departure_at from public.trips as t where t.id = (select d14 from soon)) - interval '15 minutes')::text from late),
   '(PT409,t)', 'a 409 with the closing time');
