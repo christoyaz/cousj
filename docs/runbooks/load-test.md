@@ -29,7 +29,7 @@ before its first 10 s; a request that gets no answer fails after 5 s, so a hung 
 watching the host's memory also stops it. The runner accepts no other profile on staging.
 
 Before it starts: (1) read the deploy workflow, no `deploy-staging` run in progress
-(ask for each of `status=in_progress`, `queued`, `pending`, `waiting`, `requested` at `repos/christoyaz/cousj/actions/workflows/deploy-staging.yml/runs`:
+(in **all five** states a run can wait in: `for s in in_progress queued pending waiting requested; do gh api "repos/christoyaz/cousj/actions/workflows/deploy-staging.yml/runs?status=$s&per_page=5" --jq '.total_count'; done` must print five zeros;
 a deploy that is only `pending` starts within seconds, and a deploy overlapping the run turns its numbers into a deploy's, as the
 first run of 24 Dec 2026 showed: the host's load rose from 2.8 to 7.4 on 2 processors and 16 searches failed) and none waiting; the
 runner refuses 00:00 to 01:20 UTC (the host's backup, with room for the run's 5 and a half minutes) and 03:30 to 04:45 UTC
@@ -38,7 +38,7 @@ key (public by design: the staging console's `/config.js` carries it) is in a fi
 
 Steps (the key stays in the environment, never on a command line):
 
-1. `export COUSJ_LOAD_APIKEY="$(cat /tmp/lt/staging-key)"`
+1. `read -rs COUSJ_LOAD_APIKEY < /tmp/lt/staging-key && export COUSJ_LOAD_APIKEY` (the key is never on a command line)
 2. `node tools/load/tokens.ts --api https://api.cousj-staging.duckdns.org --out /tmp/lt/staging-tokens.json --count 20`
    (the minter's every hop stays on our staging API and identity provider; the sign-in is the app's own PKCE flow).
    It signs in with the public demo password of the repository. If staging's members have another one the minter stops
@@ -74,7 +74,7 @@ step failed, follows no redirect, and prints times and counts only (never a mess
 
 1. The same "before it starts" list as above (no deploy in any of the five states, free memory watched).
 2. `node tools/load/tokens.ts --api https://api.cousj-staging.duckdns.org --out /tmp/lt/staging-tokens.json --count 20`
-3. `COUSJ_STEPS_GO=yes COUSJ_LOAD_APIKEY="$(cat /tmp/lt/staging-key)" node tools/load/search-steps.ts --api https://api.cousj-staging.duckdns.org --tokens /tmp/lt/staging-tokens.json`
+3. `read -rs COUSJ_LOAD_APIKEY < /tmp/lt/staging-key && export COUSJ_LOAD_APIKEY`, then `COUSJ_STEPS_GO=yes node tools/load/search-steps.ts --api https://api.cousj-staging.duckdns.org --tokens /tmp/lt/staging-tokens.json`
 
 On the host, four windows, started before step 1; the markers are the step start and end times the script prints:
 
