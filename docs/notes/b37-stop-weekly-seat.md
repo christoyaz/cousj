@@ -6,7 +6,7 @@ A passenger stops a weekly seat from the trip page (B37; 05 M31, S0-111).
 
 ### Added
 
-- B37: "Cancel my seat" on a weekly seat asks "Only this day" or "Stop my weekly seat".
+- B37: "Cancel my seat" on a weekly seat asks "Only Mon 12 Oct" (this day) or "Stop my weekly seat".
 
 ## AI-USAGE
 

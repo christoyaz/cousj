@@ -77,7 +77,11 @@ export function PassengerCancelSheet({
               style={{
                 flexDirection: 'row',
                 flexWrap: 'wrap',
-                gap: theme.space['2'],
+                columnGap: theme.space['2'],
+                // Each 32 dp chip has 8 dp of slop above and below: room for two stacked slops between wrapped
+                // rows and for one above the first and below the last, so each target stays 48 dp.
+                rowGap: theme.size.touchMin - theme.space['7'],
+                paddingVertical: (theme.size.touchMin - theme.space['7']) / 2,
                 paddingVertical: (theme.size.touchMin - theme.space['7']) / 2,
               }}
             >
