@@ -22,9 +22,12 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton, ErrorState, Skeleton, StatusStrip } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
+import { useLivePickupAt } from '../useLivePickupAt';
 import { useRequesterRefresh } from '../useRequesterRefresh';
 import { useTrip } from '../useTrip';
+import { useNow } from '../useNow';
 import { useTripTopic } from '../useTripTopic';
+import { EmergencyButton, emergencyEntry } from '../../emergency';
 import { DayStatePage } from './DayStatePage';
 import { DriverTripPage } from './DriverTripPage';
 import { PassengerTrip } from './PassengerTrip';
@@ -63,6 +66,8 @@ function FloatingBack({ onBack }: { onBack: () => void }) {
 export function TripRoute() {
   const { t } = useTranslation();
   const router = useRouter();
+  // Ticks, so Emergency appears at T-60 on a page left open (05 M26).
+  const now = useNow();
   const {
     tripId = '',
     show,
@@ -70,6 +75,12 @@ export function TripRoute() {
   } = useLocalSearchParams<{ tripId?: string; show?: string; sheet?: string }>();
   // A later read with no answer keeps the page and says so (05 §4.1 S-ERR).
   const { query, refetch, stale } = useTrip(tripId, { keepOnFailure: true });
+  // The driver's live time at my pickup (B38b). Not on a page kept after a failed re-read: it may number the stops
+  // as they were.
+  const livePickupAt = useLivePickupAt(
+    !stale && query.status === 'ready' && query.trip.relation === 'passenger' ? query.trip : null,
+    new Date(),
+  );
   // The page as it was when a write worked: while it is still the one shown, the strip says the change is saved.
   const [writtenOn, setWrittenOn] = useState<object | null>(null);
   // Only the trip's driver and a booked passenger are let into the topic (08 §6.8); the first read says which.
@@ -117,6 +128,8 @@ export function TripRoute() {
     refetch();
   };
   const saved = writtenOn === query;
+  // A read answered after the write: the request the passenger view sent is now the server's to say.
+  const readSinceWrite = writtenOn !== null && !saved;
   const notice = stale ? (
     <StatusStrip
       kind="error"
@@ -146,11 +159,22 @@ export function TripRoute() {
           onClosed={refetch}
           notice={notice}
           unreadWrite={stale && saved}
+          readSinceWrite={readSinceWrite}
           showDriver={show === 'driver'}
           openChanges={sheet === 'changes'}
+          livePickupAt={livePickupAt}
         />
       )}
       <FloatingBack onBack={goBack} />
+      {query.status === 'ready' && query.trip.relation === 'driver' ? (
+        <EmergencyButton tripId={tripId} entry={emergencyEntry(query.trip, now)} />
+      ) : null}
+      {query.status === 'ready' && query.trip.relation === 'passenger' ? (
+        <EmergencyButton
+          tripId={tripId}
+          entry={emergencyEntry(query.trip, now, query.trip.myBooking.status)}
+        />
+      ) : null}
     </View>
   );
   // A notice about the arrival, a no-show or a contest asks for M40 here (05 §3.2): the driver and a booked

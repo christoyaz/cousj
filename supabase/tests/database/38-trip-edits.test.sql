@@ -9,7 +9,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(54);
+select plan(55);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -173,8 +173,10 @@ select is((select r -> 'probe' -> 'told' from edit1), '["U-ACC", "U-REQ"]'::json
   'trip.edited to the live passenger and the pending requester, not the driver nor a cancelled seat');
 select is((select r -> 'probe' -> 'ctx' from edit1),
   (select jsonb_build_object('edit_seq', 2, 'changed', 'notes,seats_total', 'campus_id', t.campus_id,
-    'direction', t.direction) from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'),
-  'the notice names the fields, never their values');
+    'direction', t.direction, 'driver_name', 'Karim Haddad',
+    'departure_at', to_char(t.departure_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+    from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'),
+  'the notice names the fields, never their values (the trip''s own departure and driver apart)');
 select is((select r -> 'probe' -> 'expiry_kept' from edit1), 'true'::jsonb,
   'the pending request keeps its DL-11 expiry');
 select is((select r -> 'probe' -> 'audit' from edit1),
@@ -187,6 +189,11 @@ select is(pg_temp.call('U-DRV', $s$with a as (select public.update_trip('a280000
     select public.update_trip('a2800000-0000-4000-8000-000000000002', 3, '{"notes": "Two"}') from a$s$,
     'select null::jsonb', $s$update public.app_settings set value = '1' where key = 'limits.trip_edits_per_day'$s$)
     ->> 'message', 'rate_limited', 'over limits.trip_edits_per_day');
+select is(pg_temp.call('U-DRV', $s$select public.update_trip('a2800000-0000-4000-8000-000000000002', 2,
+      '{"notes": "One"}')$s$,
+    $q$select to_jsonb((select string_agg(c.subject, ',') from private.rate_limit_counters as c
+      where c.action = 'update_trip@86400'))$q$) -> 'probe', to_jsonb('a2800000-0000-4000-8000-000000000002'::text),
+  'the day''s edits are counted per trip, not per driver (08 §14.2)');
 select is(pg_temp.call('U-DRV', $s$with a as (select public.update_trip('a2800000-0000-4000-8000-000000000002', 2,
       '{"notes": "One"}', 'occurrence', null, false, 'f3600000-0000-4000-8000-000000000001') as v)
     select to_jsonb(public.update_trip('a2800000-0000-4000-8000-000000000002', 2, '{"notes": "One"}', 'occurrence',

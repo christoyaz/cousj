@@ -8,10 +8,12 @@ import {
   parseConsents,
   parseDataExportRead,
   parseExportFile,
+  parsePrivacySummary,
   parseRpcError,
   type Consent,
   type DataExportRead,
   type ExportFile,
+  type PrivacySummary,
 } from '@cousj/schemas';
 import { settle, type Pending, type RpcResult } from './first-run-reads.ts';
 import { transportError } from './transport-error.ts';
@@ -27,6 +29,23 @@ export async function listMyConsents(
   signal: AbortSignal,
 ): Promise<RpcResult<Consent[]>> {
   return settle(await client.rpc('list_my_consents').abortSignal(signal), signal, parseConsents);
+}
+
+/** The part of a client getPrivacySummary uses. */
+export interface PrivacySummaryClient {
+  rpc(name: 'get_privacy_summary'): { abortSignal(signal: AbortSignal): Pending };
+}
+
+/** The retention times "What CoUSJ keeps about you" shows (05 M58). */
+export async function getPrivacySummary(
+  client: PrivacySummaryClient,
+  signal: AbortSignal,
+): Promise<RpcResult<PrivacySummary>> {
+  return settle(
+    await client.rpc('get_privacy_summary').abortSignal(signal),
+    signal,
+    parsePrivacySummary,
+  );
 }
 
 /** The part of a client getDataExport uses; a SupabaseClient typed with the generated Database has it. */

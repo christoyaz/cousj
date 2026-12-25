@@ -224,13 +224,15 @@ delete from public.arrival_events where booking_id = 'a3300000-0000-4000-8000-00
 select set_config('cousj.retention_job', '', true);
 -- B38 part 1d: and B1's dispute (DP1, restrict too).
 delete from public.disputes where booking_id = 'a3300000-0000-4000-8000-000000000001';
+-- B75: and RA1, its planted rating (restrict too).
+delete from public.ratings where booking_id = 'a3300000-0000-4000-8000-000000000001';
 select is(pg_temp.state2('delete from public.bookings where id = ''a3300000-0000-4000-8000-000000000001''',
   'do $d$ begin if exists (select 1 from public.trip_stops where booking_id = ''a3300000-0000-4000-8000-000000000001'') '
   || 'then raise exception using errcode = ''P0002''; end if; end $d$'), 'ok', 'a booking''s stop goes with it (cascade)');
 select columns_are('public', 'ride_requests', array['id', 'kind', 'trip_id', 'passenger_id', 'driver_id', 'scope',
   'pickup_point', 'pickup_label', 'note', 'status', 'closed_reason', 'expires_at', 'decided_at', 'created_at', 'updated_at',
   'booking_id', 'latest_quote_id', 'detour_m', 'detour_s', 'pickup_eta_at', 'campus_eta_at', 'breaks_promise',
-  'passenger_request_id', 'invite_quote_id'],
+  'passenger_request_id', 'invite_quote_id', 'weekly_weekday'],
   'ride_requests gains the booking, the latest quote''s numbers and B32''s pin and invite quote (02 §6.4.3)');
 select col_not_null('public', 'ride_requests', 'breaks_promise', 'breaks_promise is not null');
 select col_default_is('public', 'ride_requests', 'breaks_promise', 'false', 'and false by default');

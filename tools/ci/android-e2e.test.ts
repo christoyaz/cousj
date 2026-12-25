@@ -74,7 +74,7 @@ describe('the run', () => {
       'pnpm demo:reset --target local',
       'pnpm mobile:dev',
       'adb install',
-      'node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --map test --out out',
+      'node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --map test --font-scale "$FONT_SCALE" --out out',
     ].map((part) => scripts.indexOf(part));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -92,12 +92,20 @@ describe('the run', () => {
     expect(job?.strategy).toEqual({ 'fail-fast': false, matrix: { part: [1, 2] } });
     expect(job?.env?.['PART']).toBe('${{ matrix.part }}');
     const upload = steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
-    expect(upload?.with?.['name']).toBe('android-e2e-${{ matrix.part }}');
+    expect(upload?.with?.['name']).toBe(
+      "android-e2e-${{ inputs.api-level }}-${{ inputs.profile || 'full' }}-${{ inputs.orientation }}-${{ inputs.dark-mode && 'dark' || 'light' }}-${{ inputs.font-scale }}-${{ matrix.part }}",
+    );
   });
 
   it("hides the dev client's floating button in this build only", () => {
     const build = steps.find((s) => s.run?.includes('assembleDebug'));
     expect(build?.env?.['COUSJ_E2E_BUILD']).toBe('1');
+  });
+
+  it("serves the app's e2e build flag from the dev server too (the link recorder, flow day-02)", () => {
+    // The dev client reads its config (`extra.e2eBuild`) from the server's manifest, not from the build's own env.
+    const server = steps.find((s) => s.run?.includes('pnpm mobile:dev'));
+    expect(server?.env?.['COUSJ_E2E_BUILD']).toBe('1');
   });
 
   it('names the AVD folder, gives up on a dead emulator, and warms the bundle before the flows', () => {
@@ -116,7 +124,9 @@ describe('the run', () => {
     const uploads = steps.filter((s) => s.uses?.startsWith('actions/upload-artifact@'));
     const scenes = uploads.find((s) => s.with?.['path'] === 'out/scenes/');
     expect(scenes?.if).toBe('always()');
-    expect(scenes?.with?.['name']).toBe('android-scenes-${{ matrix.part }}');
+    expect(scenes?.with?.['name']).toBe(
+      "android-scenes-${{ inputs.api-level }}-${{ inputs.profile || 'full' }}-${{ inputs.orientation }}-${{ inputs.dark-mode && 'dark' || 'light' }}-${{ inputs.font-scale }}-${{ matrix.part }}",
+    );
     expect(scenes?.with?.['retention-days']).toBe(90);
     expect(scenes?.with?.['if-no-files-found']).toBe('ignore');
   });

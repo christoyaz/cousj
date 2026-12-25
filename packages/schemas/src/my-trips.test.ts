@@ -6,7 +6,10 @@ import {
   parsePassengerRemoved,
   parseCancelTerms,
   parseMyTrips,
+  parseSeriesEnded,
   parseTripCancelled,
+  parseSeriesUpdated,
+  parseTripSeries,
   parseTripChange,
   parseTripChangeAcknowledged,
   parseTripUpdated,
@@ -173,6 +176,18 @@ describe('the cancel and edit answers', () => {
     expect(parsePassengerRemoved(answer)).toEqual({ bookingId: BOOKING, late: false });
     expect(parsePassengerRemoved({ ...answer, status: 'cancelled_by_passenger' })).toBeNull();
     expect(parsePassengerRemoved({ ...answer, late: 'no' })).toBeNull();
+    expect(parsePassengerRemoved({ ...answer, booking_id: 'not-a-uuid' })).toBeNull();
+    expect(parsePassengerRemoved({ ...answer, booking_id: null })).toBeNull();
+    expect(parsePassengerRemoved({ ...answer, late: null })).toBeNull();
+    expect(
+      parsePassengerRemoved({ booking_id: BOOKING, status: 'cancelled_by_driver' }),
+    ).toBeNull();
+    expect(parsePassengerRemoved(null)).toBeNull();
+    // Keys the client does not read are dropped, not passed on.
+    expect(parsePassengerRemoved({ ...answer, fee_minor: 500 })).toEqual({
+      bookingId: BOOKING,
+      late: false,
+    });
   });
 
   it('reads cancel_trip', () => {
@@ -247,6 +262,58 @@ describe('parseTripChange', () => {
   });
 });
 
+describe('the weekly series (B29)', () => {
+  const series = {
+    id: TRIP,
+    weekdays: [1],
+    status: 'active',
+    edit_seq: 3,
+    local_departure_time: '07:30:00',
+    local_latest_arrival_time: null,
+    seats_total: 3,
+    notes: null,
+  };
+
+  it('reads a weekly trip and a one-off from the one row', () => {
+    expect(parseTripSeries([{ series }])).toEqual({
+      series: {
+        id: TRIP,
+        weekdays: [1],
+        status: 'active',
+        editSeq: 3,
+        departureTime: '07:30',
+        latestArrivalTime: null,
+        seatsTotal: 3,
+        notes: null,
+      },
+    });
+    expect(parseTripSeries([{ series: null }])).toEqual({ series: null });
+  });
+
+  it('refuses no row, two rows and an unknown status', () => {
+    expect(parseTripSeries([])).toBeNull();
+    expect(parseTripSeries([{ series }, { series }])).toBeNull();
+    expect(parseTripSeries([{ series: { ...series, status: 'deleted' } }])).toBeNull();
+  });
+
+  it('reads an ended series with the trips it cancelled, which may be none', () => {
+    const answer = {
+      series_id: TRIP,
+      status: 'ended',
+      cancelled_trip_ids: [],
+      late: false,
+      refunded_bookings: 0,
+    };
+    expect(parseSeriesEnded(answer)).toEqual({
+      seriesId: TRIP,
+      tripIds: [],
+      late: false,
+      refundedBookings: 0,
+    });
+    expect(parseSeriesEnded({ ...answer, status: 'active' })).toBeNull();
+  });
+});
+
 // 05 M12: "cancelled occurrences stay visible for 24 h with the reason".
 describe('parseMyTrips: why the driver cancelled', () => {
   const seat = (status: string, code: string | null) =>
@@ -271,5 +338,18 @@ describe('parseMyTrips: why the driver cancelled', () => {
     const row = seat(status, code);
     expect(row).toBeDefined();
     expect(row).not.toHaveProperty('cancelReason');
+  });
+});
+
+describe('parseSeriesUpdated', () => {
+  const done = { series_id: TRIP, edit_seq: 4, made_trip_ids: [TRIP] };
+
+  it('reads the series and its new version', () => {
+    expect(parseSeriesUpdated(done)).toEqual({ seriesId: TRIP, editSeq: 4 });
+  });
+
+  it('refuses another shape', () => {
+    expect(parseSeriesUpdated({ ...done, edit_seq: '4' })).toBeNull();
+    expect(parseSeriesUpdated(null)).toBeNull();
   });
 });

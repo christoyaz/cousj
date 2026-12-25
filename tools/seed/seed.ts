@@ -344,12 +344,25 @@ function planTrip(spec: TripSpec, now: Date, today: string): PlanTrip {
 export const ISSUER_SHAPE =
   /^https?:\/\/[a-z0-9]+(?:[.-][a-z0-9]+)*(?::\d{1,5})?\/realms\/[A-Za-z0-9_-]+$/;
 
+export interface DemoOptions {
+  /** Seconds from the reset to today's departure, in place of demo.json's (the phone flows need it soon). */
+  todayInS?: number;
+}
+
 /** The whole demo layer for a reset at `now`; `issuer` is the realm the identities belong to (default: local). */
-export function demoPlan(now: Date, issuer: string = ISSUER): DemoPlan {
+export function demoPlan(now: Date, issuer: string = ISSUER, options: DemoOptions = {}): DemoPlan {
   if (!ISSUER_SHAPE.test(issuer))
     throw new Error('seed: the issuer must look like https://host/realms/name');
   const today = beirutDate(now);
-  const trips = data.trips.map((spec) => planTrip(spec, now, today));
+  const trips = data.trips.map((spec) =>
+    planTrip(
+      spec.day === 'today' && options.todayInS !== undefined
+        ? { ...spec, offsetS: options.todayInS }
+        : spec,
+      now,
+      today,
+    ),
+  );
   // 02 §14.3, S0-38: the mark at the first completed drive with a completed booking, or the first completed
   // booking, oldest first, as private.mark_verified will stamp it (B38).
   const verified = new Map<string, string>();
@@ -397,8 +410,8 @@ export const rows = (list: string[][]): string =>
   list.map((r) => `  (${r.join(', ')})`).join(',\n');
 
 /** The demo layer as SQL, without its transaction (the integration test runs it inside its own). */
-export function demoSql(now: Date, issuer: string = ISSUER): string {
-  const plan = demoPlan(now, issuer);
+export function demoSql(now: Date, issuer: string = ISSUER, options: DemoOptions = {}): string {
+  const plan = demoPlan(now, issuer, options);
   const at = (ms: number): string => ts(new Date(now.getTime() + ms).toISOString());
   const byName = new Map(plan.members.map((m) => [m.username, m]));
   const id = (username: string): string => lit(byName.get(username)?.sub ?? '');
@@ -523,7 +536,7 @@ ${rows(
       lit(m.sub),
       `'privacy_notice'::public.consent_purpose`,
       `'grant'::public.consent_action`,
-      lit('privacy@v2'),
+      lit('privacy@v3'),
       at(-30 * DAY_MS),
     ],
   ]),
@@ -594,8 +607,8 @@ where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[])
 }
 
 /** The script demo:reset loads: the demo layer in one transaction, so a failure leaves nothing half-seeded. */
-export function demoScript(now: Date, issuer: string = ISSUER): string {
-  return `begin;\n${demoSql(now, issuer)}\ncommit;\n`;
+export function demoScript(now: Date, issuer: string = ISSUER, options: DemoOptions = {}): string {
+  return `begin;\n${demoSql(now, issuer, options)}\ncommit;\n`;
 }
 
 /** Every e-mail address in `text` that is not on a reserved .test domain (02 §14.2). */

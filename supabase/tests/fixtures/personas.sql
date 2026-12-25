@@ -121,6 +121,9 @@ insert into public.places (name, kind, location, locality, district, active) val
 insert into public.holidays (local_date, campus_id, name, kind) values ('2027-06-30', null, 'Fixture day off', 'usj');
 insert into public.holidays (local_date, campus_id, name, kind)
 select '2027-06-29', c.id, 'Fixture closure', 'closure' from public.campuses as c where c.code = 'FXTC';
+-- B44: a day far ahead that never passes, for the matrix's delete call.
+insert into public.holidays (local_date, campus_id, name, kind)
+select current_date + 3100, c.id, 'Matrix fixture day', 'closure' from public.campuses as c where c.code = 'FXTC';
 
 -- B11b (02 §6.13.1, §6.13.2): a finished idempotency key of U-DRV and a rate-limit counter.
 insert into private.idempotency_keys (user_id, key, rpc, args_hash, response)
@@ -353,6 +356,11 @@ insert into public.trip_series_exceptions (series_id, local_date, kind, created_
 select 'a2900000-0000-4000-8000-000000000001', '2027-07-05', 'skip', p.user_id
 from tests.personas as p where p.code = 'U-DRV';
 
+-- B29 part 3 (02 §6.3.3): one wall-time row, on T1, so the matrix has a row nobody may read (the trips triggers
+-- write them for series occurrences only, and the fixture has none). Written as the owner.
+insert into private.series_trip_times (trip_id, local_departure, local_latest_arrival)
+select t.id, t.departure_at at time zone 'Asia/Beirut', t.latest_arrival_at at time zone 'Asia/Beirut'
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
 -- B37 part 1 (02 §6.4.4, §12.1): SB1, U-ACC's standing Monday on S1, picked up at Zouk Mosbeh 5 minutes after the
 -- departure (a fixed row, no instant makes it stale); the driver is the series' driver.
 insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
@@ -481,6 +489,18 @@ insert into public.data_exports (id, user_id, status, requested_at, next_allowed
 select 'e4300000-0000-4000-8000-000000000004', p.user_id, 'requested', now() - interval '1 minute',
   now() - interval '1 second'
 from tests.personas as p where p.code = 'U-DRV';
+
+-- B75 part 1 (02 §6.9.1): RA1, U-ACC's rating of U-DRV on B1, not revealed; RA2, U-DRV's of U-CXL on bx, revealed. Planted
+-- for the matrix's ratings rows (the writer is submit_rating).
+insert into public.ratings (id, booking_id, trip_id, rater_id, ratee_id, ratee_role, stars, window_closes_at, revealed_at)
+select v.id::uuid, b.id, b.trip_id, x.user_id, y.user_id, v.role::public.trip_role, 5, now() + interval '7 days', v.revealed
+from (values ('a3b00000-0000-4000-8000-000000000001', 'a3300000-0000-4000-8000-000000000001', 'U-ACC', 'U-DRV', 'driver',
+    null::timestamptz),
+  ('a3b00000-0000-4000-8000-000000000002', 'a3300000-0000-4000-8000-000000000002', 'U-DRV', 'U-CXL', 'passenger', now()))
+  as v (id, booking, rater, ratee, role, revealed)
+join public.bookings as b on b.id = v.booking::uuid
+join tests.personas as x on x.code = v.rater
+join tests.personas as y on y.code = v.ratee;
 
 -- B43 part 5b (03 §3.18): a member who asked to delete their account 11 days ago and has nothing left, so svc.delete_account's
 -- matrix call can succeed. Not a persona: no session, no role, no row in tests.personas, so no generated test calls as them.

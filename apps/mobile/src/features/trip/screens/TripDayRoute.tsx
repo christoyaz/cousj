@@ -29,6 +29,7 @@ import { TripDayScreen } from './TripDayScreen';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { passengerSeatMarked } from '../trip-wrap-up';
 import { hasWrapUp, opensWrapUp, WrapUpHost } from './WrapUpHost';
+import { EmergencyButton, emergencyEntry, useEmergency } from '../../emergency';
 
 const REF = 'M36';
 
@@ -65,6 +66,7 @@ function PassengerDayRoute({
   const early = trip.myBooking.status === 'completed';
   // early also covers an interrupted trip on which my seat had completed
   const up = opensWrapUp(trip.status, absent || early, early);
+  const focused = useIsFocused();
   return (
     <>
       <View style={{ flex: 1 }} {...(up && !wrapUp.closed ? hiddenFromAccessibility : {})}>
@@ -74,12 +76,14 @@ function PassengerDayRoute({
           actions={actions}
           pickupCode={pickupCode}
           car={car}
+          focused={focused}
           onBack={() => router.back()}
           onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
           onMessage={(conversationId) =>
             router.push({ pathname: '/chat/[conversationId]', params: { conversationId } })
           }
         />
+        <EmergencyButton tripId={tripId} entry={emergencyEntry(trip, now, trip.myBooking.status)} />
       </View>
       <WrapUpHost
         tripId={trip.id}
@@ -99,6 +103,7 @@ function PassengerDayRoute({
 }
 
 export function TripDayRoute() {
+  const urgence = useEmergency().status === 'on';
   const { t } = useTranslation();
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
@@ -186,9 +191,18 @@ export function TripDayRoute() {
           now={now}
           actions={actions}
           onChanged={refetch}
+          // 03 TR-7: an accident or an emergency opens M50. The trip is over, so there is none to share.
+          onInterrupted={(reason) => {
+            if (urgence && (reason === 'accident' || reason === 'emergency')) {
+              router.push('/emergency');
+            }
+          }}
           onBack={() => router.back()}
           onNavigate={() =>
             router.push({ pathname: '/trip/[tripId]/navigate', params: { tripId: query.trip.id } })
+          }
+          overlay={
+            <EmergencyButton tripId={query.trip.id} entry={emergencyEntry(query.trip, now)} />
           }
         />
       </View>

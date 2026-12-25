@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-44 tables in the schemas `public`, `private`, `svc` and `wallet`, 81 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+46 tables in the schemas `public`, `private`, `svc` and `wallet`, 86 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -29,6 +29,8 @@ erDiagram
     timestamptz until "nullable"
     uuid[] report_ids
     text kind
+    uuid[] decided_report_ids
+    uuid underlying_action_id "nullable"
   }
   private_home_points {
     uuid user_id PK, FK
@@ -132,6 +134,11 @@ erDiagram
     timestamptz expires_at
     uuid subject_request_id "nullable"
     uuid subject_passenger_request_id "nullable"
+  }
+  private_series_trip_times {
+    uuid trip_id PK, FK
+    timestamp local_departure
+    timestamp local_latest_arrival "nullable"
   }
   private_session_sso {
     uuid session_id PK
@@ -414,6 +421,8 @@ erDiagram
     timestamptz deletion_requested_at "nullable"
     timestamptz created_at
     timestamptz updated_at
+    numeric rating_avg "nullable"
+    int4 rating_count
   }
   public_profiles {
     uuid id PK, FK
@@ -436,6 +445,19 @@ erDiagram
     text app_version
     timestamptz created_at
     timestamptz last_seen_at
+  }
+  public_ratings {
+    uuid id PK
+    uuid booking_id FK, UK "nullable"
+    uuid trip_id FK "nullable"
+    uuid rater_id FK, UK "nullable"
+    uuid ratee_id FK "nullable"
+    trip_role ratee_role
+    int2 stars
+    rating_tag[] tags
+    timestamptz window_closes_at
+    timestamptz revealed_at "nullable"
+    timestamptz created_at
   }
   public_reliability_events {
     int8 id PK
@@ -499,6 +521,7 @@ erDiagram
     bool breaks_promise
     uuid passenger_request_id FK "nullable"
     uuid invite_quote_id "nullable"
+    int2 weekly_weekday "nullable"
   }
   public_series_bookings {
     uuid id PK
@@ -636,6 +659,7 @@ erDiagram
   public_notifications ||--o{ private_notification_outbox : "notification_outbox_notification_id_fkey"
   public_bookings ||--o| private_pickup_codes : "pickup_codes_booking_id_fkey"
   public_trips |o--o{ private_route_quotes : "route_quotes_trip_id_fkey"
+  public_trips ||--o| private_series_trip_times : "series_trip_times_trip_id_fkey"
   public_profiles ||--o{ private_session_sso : "session_sso_user_id_fkey"
   public_profiles |o--o{ public_app_settings : "app_settings_updated_by_fkey"
   public_bookings |o--o{ public_arrival_events : "arrival_events_booking_id_fkey"
@@ -678,6 +702,10 @@ erDiagram
   public_campuses |o--o{ public_profiles : "profiles_home_campus_id_fkey"
   auth_users ||--o| public_profiles : "profiles_id_fkey"
   public_profiles ||--o{ public_push_tokens : "push_tokens_user_id_fkey"
+  public_bookings |o--o{ public_ratings : "ratings_booking_id_fkey"
+  public_profiles |o--o{ public_ratings : "ratings_ratee_id_fkey"
+  public_profiles |o--o{ public_ratings : "ratings_rater_id_fkey"
+  public_trips |o--o{ public_ratings : "ratings_trip_id_fkey"
   public_bookings |o--o{ public_reliability_events : "reliability_events_booking_id_fkey"
   public_profiles |o--o{ public_reliability_events : "reliability_events_resolved_by_fkey"
   public_trips ||--o{ public_reliability_events : "reliability_events_trip_id_fkey"

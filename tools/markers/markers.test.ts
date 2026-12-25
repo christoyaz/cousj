@@ -14,7 +14,7 @@ import {
   markerSvg,
 } from './markers.ts';
 
-// Design 07 §5.3 "Marker set" and §6.4 "Marker images": the four PNGs of the route map, at @1x, @2x and @3x.
+// Design 07 §5.3 "Marker set" and §6.4 "Marker images": the PNGs of the route map, at @1x, @2x and @3x.
 const at = (image: ReturnType<typeof decodePng>, x: number, y: number): number[] => [
   ...image.pixels.subarray((y * image.width + x) * 4, (y * image.width + x) * 4 + 4),
 ];
@@ -31,8 +31,25 @@ const file = (name: string) => {
 };
 
 describe('the marker set', () => {
-  it('has the four ids the route layers name, each at @1x, @2x and @3x', () => {
-    expect([...MARKER_IDS]).toEqual(['mk-start', 'mk-pickup', 'mk-campus', 'mk-campus-block']);
+  it('has the ids the route layers name, each at @1x, @2x and @3x', () => {
+    expect([...MARKER_IDS]).toEqual([
+      'mk-start',
+      'mk-pickup',
+      'mk-campus',
+      'mk-campus-block',
+      // A trip has at most four seats, so four numbered stops, and my own in the "you" variant.
+      'mk-stop-1',
+      'mk-stop-2',
+      'mk-stop-3',
+      'mk-stop-4',
+      'mk-stop-you-1',
+      'mk-stop-you-2',
+      'mk-stop-you-3',
+      'mk-stop-you-4',
+      'mk-chip',
+      'mk-other',
+      'mk-cluster',
+    ]);
     expect([...SCALES]).toEqual([1, 2, 3]);
     expect(markerFiles().map((f) => f.path)).toEqual(
       MARKER_IDS.flatMap((id) => ['', '@2x', '@3x'].map((suffix) => `${id}${suffix}.png`)),
@@ -47,6 +64,33 @@ describe('the marker set', () => {
     expect(file('mk-pickup@2x.png')).toMatchObject({ width: 84, height: 104 });
     expect(file('mk-campus@3x.png')).toMatchObject({ width: 126, height: 156 });
     expect(file('mk-start@3x.png')).toMatchObject({ width: 120, height: 120 });
+  });
+
+  it('draws a numbered stop as a white circle with a coloured ring and number (07 §5.3)', () => {
+    // 22 dp with a 2.5 dp navy ring; my own 24 dp with a 3 dp teal ring; the 6 dp shadow margin round both
+    expect(file('mk-stop-1.png')).toMatchObject({ width: 34, height: 34 });
+    expect(file('mk-stop-you-1.png')).toMatchObject({ width: 36, height: 36 });
+    for (const [name, centre, radius, token] of [
+      ['mk-stop-1@3x.png', 17 * 3, 11, 'color.map.pinDriver'],
+      ['mk-stop-you-1@3x.png', 18 * 3, 12, 'color.map.pinMine'],
+    ] as const) {
+      const image = file(name);
+      // on the ring, left of the centre; between the ring and the number; on the number's stem
+      expect(hex(at(image, centre - (radius - 1) * 3, centre))).toBe(tokenColour(token));
+      expect(hex(at(image, centre - 6 * 3, centre))).toBe(tokenColour('color.map.chip'));
+      expect(hex(at(image, centre + 2, centre))).toBe(tokenColour(token));
+    }
+  });
+
+  it('draws the chip the map stretches round a text: a white pill with the shadow margin', () => {
+    expect(file('mk-chip.png')).toMatchObject({ width: 112, height: 36 });
+    expect(file('mk-other.png')).toMatchObject({ width: 32, height: 32 });
+    expect(hex(at(file('mk-chip.png'), 56, 18))).toBe(tokenColour('color.map.chip'));
+  });
+
+  it('draws each number differently', () => {
+    const pixels = [1, 2, 3, 4].map((n) => file(`mk-stop-${String(n)}@3x.png`).pixels.join());
+    expect(new Set(pixels).size).toBe(4);
   });
 
   it('makes the campus block an invisible 30 x 40 dp box, with every pixel transparent', () => {
@@ -101,6 +145,7 @@ describe('the marker set', () => {
         'color.map.pinDriver',
         'color.map.pinMine',
         'color.map.pinCampus',
+        'color.map.routeAlt', // another driver's ring and car (07 §5.3)
         'color.sys.light.onPrimaryContainer',
       ].map(tokenColour),
     );

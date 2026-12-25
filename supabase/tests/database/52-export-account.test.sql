@@ -48,8 +48,8 @@ $$;
 -- The sections of 08 §20.10, as built on main: no more, no fewer.
 select is(pg_temp.keys(pg_temp.data('U-ACC')),
   array['account', 'arrival_events', 'attestations', 'blocks', 'bookings', 'consents', 'conversations', 'disputes',
-    'format', 'home_point', 'live_sessions', 'moderation_actions', 'notifications', 'pins', 'reliability_events', 'reports_filed',
-    'requests', 'staff_access', 'staff_roles', 'trip_series', 'trips'],
+    'format', 'home_point', 'live_sessions', 'moderation_actions', 'notifications', 'pins', 'ratings', 'reliability_events',
+    'reports_filed', 'requests', 'staff_access', 'staff_roles', 'standing_seats', 'trip_series', 'trips'],
   'the export has the sections of 08 §20.10 that exist, and nothing else');
 select is(private.export_data(pg_temp.uid('U-ACC')) ->> 'format', 'cousj-export/1', 'the format is versioned');
 
@@ -219,6 +219,8 @@ select private.audit(pg_temp.uid('ADM'), 'user.view', 'user', pg_temp.uid('U-ACC
 select private.audit(pg_temp.uid('ADM'), 'user.view', 'user', pg_temp.uid('U-REQ')::text);
 select private.audit(pg_temp.uid('ADM'), 'user.search', 'search', pg_temp.uid('ADM')::text,
   jsonb_build_object('mode', 'name', 'query_length', 4, 'result_ids', jsonb_build_array(pg_temp.uid('U-ACC'), pg_temp.uid('U-REQ'))));
+select private.audit(pg_temp.uid('MOD'), 'search_flag.view', 'search_flag', pg_temp.uid('MOD')::text,
+  jsonb_build_object('day', '2026-12-24', 'result_ids', jsonb_build_array(pg_temp.uid('U-ACC'))));
 select private.audit(pg_temp.uid('MOD'), 'dispute.view', 'dispute', 'a3800000-0000-4000-8000-0000000000d1');
 select private.audit(pg_temp.uid('MOD'), 'report.view', 'report', 'a3900000-0000-4000-8000-000000000001');
 select private.audit(pg_temp.uid('MOD'), 'report.view', 'report', gen_random_uuid()::text);
@@ -227,8 +229,8 @@ select private.audit(pg_temp.uid('MOD'), 'moderation.warn', 'user', pg_temp.uid(
 select is(
   (select array_agg(a ->> 'action' || ':' || (a ->> 'role') order by a ->> 'action', a ->> 'role')
    from jsonb_array_elements(pg_temp.data('U-ACC') -> 'staff_access') as a),
-  array['dispute.view:moderator', 'report.view:moderator', 'user.search:admin', 'user.view:admin', 'user.view:moderator'],
-  'each staff read of the member, of their contest, of their report and each search that listed them, with the staff role');
+  array['dispute.view:moderator', 'report.view:moderator', 'search_flag.view:moderator', 'user.search:admin', 'user.view:admin', 'user.view:moderator'],
+  'each staff read of the member, of their contest, of their report, each search and each search flag list that named them, with the staff role');
 select is(pg_temp.keys(pg_temp.data('U-ACC') -> 'staff_access' -> 0), array['action', 'at', 'reason', 'role'],
   'an entry has the time, the role, the action and the reason');
 select is(

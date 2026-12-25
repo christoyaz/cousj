@@ -31,22 +31,34 @@ export function parseAgo(argv: readonly string[]): number {
   return Number(value);
 }
 
+/** `--today-in <seconds>`: when today's trip leaves, in place of the demo's own time; nothing without it. */
+export function parseTodayIn(argv: readonly string[]): number | undefined {
+  const at = argv.indexOf('--today-in');
+  if (at === -1) return undefined;
+  const value = argv[at + 1] ?? '';
+  if (!/^\d+$/.test(value) || Number(value) >= 86_400) {
+    throw new Error('demo:reset: --today-in takes whole seconds, under a day');
+  }
+  return Number(value);
+}
+
 /** The one accepted target; anything else throws with the reason. */
 export function parseTarget(argv: readonly string[]): 'local' {
   parseAgo(argv);
+  parseTodayIn(argv);
   const targets: string[] = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] ?? '';
     if (arg === '--target') {
       targets.push(argv[i + 1] ?? '');
       i += 1;
-    } else if (arg === '--ago') {
+    } else if (arg === '--ago' || arg === '--today-in') {
       i += 1;
     } else if (arg.startsWith('--target=')) {
       targets.push(arg.slice('--target='.length));
     } else {
       throw new Error(
-        `demo:reset: unknown argument ${arg}; they are --target local and --ago <minutes>`,
+        `demo:reset: unknown argument ${arg}; they are --target local, --ago <minutes> and --today-in <seconds>`,
       );
     }
   }
@@ -96,14 +108,17 @@ export function resetSteps(root: string, node: string): ResetStep[] {
 export const LEGAL_TEXTS_SQL = `set app.env = 'local';
 select private.publish_demo_legal_texts();
 select private.publish_demo_privacy_v2();
+select private.publish_demo_privacy_v3();
 `;
 
 /* v8 ignore next -- @preserve */
 async function main(): Promise<void> {
   let agoMin: number;
+  let todayInS: number | undefined;
   try {
     parseTarget(process.argv.slice(2));
     agoMin = parseAgo(process.argv.slice(2));
+    todayInS = parseTodayIn(process.argv.slice(2));
   } catch (error) {
     console.error((error as Error).message);
     process.exitCode = 2;
@@ -169,7 +184,7 @@ async function main(): Promise<void> {
       'ON_ERROR_STOP=1',
     ],
     {
-      input: demoScript(now),
+      input: demoScript(now, undefined, todayInS === undefined ? {} : { todayInS }),
       encoding: 'utf8',
       timeout: 120_000,
       stdio: ['pipe', 'ignore', 'inherit'],
