@@ -1404,6 +1404,7 @@
   "profile.edit.field.email": "USJ e-mail",
   "profile.edit.field.fullName": "Full name",
   "profile.edit.field.locked": "Locked to your USJ account",
+  "profile.edit.field.car": "Car",
   "profile.edit.field.home": "Home",
   "profile.edit.fromUsj": "From your USJ account",
   "profile.edit.home.remove": "Remove home point",
