@@ -232,3 +232,10 @@ for the member's own events.
 Nothing here changes data. Running the script again puts every file it owns back as it should be (not `bin`, once deploys keep it). A wrong value: fix the file and deploy the same commit again. A lost or leaked key:
 remove its `authorized_keys` line, make a new pair (step 4) and replace the GitHub secret. The trial VM can be
 stopped and its data kept; do not delete it without the student's yes.
+
+## After a Postgres image upgrade
+
+A new image can carry new clock-change rules for Lebanon (design 03 §1.5). Straight after the upgrade, run
+`select private.job_dst_reanchor();` once, as the database owner: it moves weekly trips back to their Beirut time
+without waiting for the nightly run. Then read the newest `dst-reanchor` row of `private.job_runs`; a non-null `error`
+names the trips that need a look. If the call itself fails (a deadlock with a member's action), run it again.

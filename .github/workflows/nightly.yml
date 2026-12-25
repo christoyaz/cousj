@@ -1,6 +1,8 @@
 # The nightly run on `main` (design 09 §5.1, §5.3). B02b ships the skeleton with its `security-deep` job:
 # gitleaks over the whole history, osv-scanner on the lockfile and zizmor on every workflow. B21 adds
-# `changed`, `nightly-android-e2e`, `console-e2e` and `log-grep`. 00:00 UTC is the staging host's
+# `changed`, `nightly-android-e2e`, `console-e2e` and `log-grep`.
+# As built (B21): `changed` is the `gate` job, `console-e2e` is inside `pr-suite` (Chromium, Firefox and WebKit on a
+# scheduled or manual run), the Android run is `android-e2e` below; `log-grep` is not built. 00:00 UTC is the staging host's
 # up time on option (a), Oracle (09 §5.1). Wed 9 Dec 2026: `pr-suite` runs the pull request suite on main, since
 # main no longer requires branches to be up to date (design 09 §2.9), only when main moved since its last green run
 # (`gate`, the lighter option). A red nightly on main stops the line like a P0 (CLAUDE.md).
@@ -59,6 +61,7 @@ jobs:
       actions: read # the earlier nightly runs on main and their jobs
     outputs:
       run: ${{ steps.decide.outputs.run }}
+      api: ${{ steps.api.outputs.level }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,13 +81,21 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: node tools/ci/nightly-gate.ts
 
+      # API 34 on odd days of the month, API 36 on even ones (design 09 §5.3).
+      - id: api
+        run: |
+          case "$(date -u +%d)" in
+            *[13579]) echo "level=34" >> "$GITHUB_OUTPUT" ;;
+            *) echo "level=36" >> "$GITHUB_OUTPUT" ;;
+          esac
+
   # The pull request suite on main (Wed 9 Dec 2026, design 09 §2.9, §5.3): `static`, `unit`, `db` and `integration` of
   # pr-checks.yml, called from the same commit, so the two never differ. Two pull requests that were each green on
   # an older main can break main together; this run catches it by the next morning. At most about 20 minutes a
   # night, nothing on a night with no merge after a green nightly (the gate above).
   # `./`, not `$/`: actionlint 1.7.12 (tools/ci/versions.json) refuses `$/` in a reusable workflow call. zizmor's
   # self-repository finding is a false positive here: GitHub reads a called workflow from the caller's own commit,
-  # never from the runner's files, so no earlier step can swap it. The one ignore in .github (gate-wiring test).
+  # never from the runner's files, so no earlier step can swap it. One of the three ignores in .github (gate-wiring test).
   pr-suite:
     needs: gate
     # `!cancelled()`: a failed gate still lets this job start; its empty output is not 'false', so the suite runs.
@@ -96,3 +107,17 @@ jobs:
       contents: read
       pull-requests: read
       actions: read
+
+  # The Android flows (B21; design 09 §5.3, §5.6): the `core` flows on an emulator against the local stack on the
+  # runner, at most two hours, whenever the gate lets pr-suite run. Off until the variable ANDROID_NIGHTLY is `on`: set it
+  # once runs of android-e2e by hand have passed on API 34 and on API 36, since a red scheduled run on main stops the line. zizmor's
+  # self-repository finding is the same false positive as on pr-suite.
+  android-e2e:
+    needs: gate
+    if: ${{ !cancelled() && vars.ANDROID_NIGHTLY == 'on' && needs.gate.outputs.run != 'false' }}
+    uses: ./.github/workflows/android-e2e.yml # zizmor: ignore[self-repository]
+    with:
+      suite: core
+      api-level: ${{ needs.gate.outputs.api || '34' }}
+    permissions:
+      contents: read
