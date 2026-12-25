@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(40);
+select plan(41);
 set local search_path = "$user", public, extensions;
 -- trips_touch stamps updated_at on every update; the cases below set it by hand (rolled back with the rest).
 alter table public.trips disable trigger trips_touch;
@@ -82,8 +82,10 @@ select private.job_route_retry(now());
 select is(pg_temp.last_error(), 'backlog', 'a run that never finished is not counted (the five finished runs still make a backlog)');
 delete from private.job_runs where job = 'route-retry';
 select pg_temp.prior_runs(5, 10, 2);
-select private.job_route_retry(now() - interval '5 days');
+update public.trips set updated_at = now() - interval '6 days' where id = 'a2800000-0000-4000-8000-000000000001';
+select is(private.job_route_retry(now() - interval '5 days'), 2, 'five days back the route had been stale for a day: a wake for a stale route');
 select is(pg_temp.last_error(), null, 'the hour is counted back from p_now (the earlier runs are after that p_now, so none counts)');
+update public.trips set updated_at = now() - interval '2 hours' where id = 'a2800000-0000-4000-8000-000000000001';
 delete from private.job_runs where job = 'route-retry';
 select pg_temp.prior_runs(5, 10, 2);
 update public.trips set route_status = 'estimated' where id = 'a2800000-0000-4000-8000-000000000001';
