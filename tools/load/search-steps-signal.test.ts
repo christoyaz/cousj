@@ -114,6 +114,45 @@ describe('a signal during the stepped search run', () => {
     }
   }, 20_000);
 
+  it('says so on stderr when the delete fails after stdout is gone (the exit hook cannot stay silent)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cousj-steps-'));
+    const tokens = join(dir, 'tokens.json');
+    writeFileSync(tokens, JSON.stringify(rows));
+    try {
+      const child = start(tokens, { FAIL_REMOVE: '1' });
+      let err = '';
+      child.stderr?.on('data', (chunk: Buffer) => {
+        err += chunk.toString();
+      });
+      child.stdout?.once('data', () => {
+        child.stdout?.destroy();
+      });
+      const code = await finish(child);
+      expect(code).not.toBe(0);
+      expect(err).toMatch(/delete the token file by hand/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20_000);
+
+  it('exits 1 from the real command line when it refuses, with the reason on stderr and no request', async () => {
+    const child = spawn(
+      process.execPath,
+      [new URL('./search-steps.ts', import.meta.url).pathname],
+      {
+        env: { PATH: process.env['PATH'] ?? '' },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    let err = '';
+    child.stderr.on('data', (chunk: Buffer) => {
+      err += chunk.toString();
+    });
+    const code = await finish(child);
+    expect(code).toBe(1);
+    expect(err).toMatch(/^search-steps: /);
+  }, 20_000);
+
   it('refuses a symbolic link as the token file with the real lstat, and deletes nothing', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cousj-steps-'));
     const tokens = join(dir, 'tokens.json');

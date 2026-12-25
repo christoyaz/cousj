@@ -628,6 +628,32 @@ describe('cli: what a person sees and the exit code (review M3)', () => {
       expect(code).toBe(1);
     });
 
+    it('keeps the stop-signal handler while the final delete runs: a signal then still ends with the file deleted', async () => {
+      let calls = 0;
+      const exits: number[] = [];
+      const code = await cli(args, env, {
+        fetcher: fakeFetcher(okAnswer).fetcher,
+        sleep: noSleep,
+        readFile: file(rows),
+        isLink: () => linked,
+        now: fixed,
+        remove: (path) => {
+          removed.push(path);
+          calls += 1;
+          // The final delete after the run: a stop signal arrives while it works.
+          if (calls === 1) process.emit('SIGTERM');
+        },
+        out: () => undefined,
+        err: () => undefined,
+        exit: (status) => {
+          exits.push(status);
+        },
+      });
+      expect(exits).toEqual([1]);
+      expect(removed).toEqual([TOKENS, TOKENS]);
+      expect(code).toBe(0);
+    });
+
     it('says so, with fixed text, and exits 1 when it cannot be deleted, even after a good run', async () => {
       removeFails = true;
       const r = await run(fakeFetcher(okAnswer).fetcher);
