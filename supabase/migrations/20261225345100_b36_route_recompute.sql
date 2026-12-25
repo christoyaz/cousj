@@ -283,8 +283,8 @@ begin
     return jsonb_build_object('applied', false, 'reason', 'estimate_over_estimate');
   end if;
   -- The origin is the departure: a quote that starts anywhere else is not one for this trip (as check_edit_quote
-  -- asks of an edit, to within a second as publish does), and its stops would break the trip's own time checks.
-  if abs(extract(epoch from (v_quote.stops -> 0 ->> 'eta_at')::timestamptz - v_trip.departure_at)) >= 1 then
+  -- asks of an edit, here to within a second as publish allows; a missing time refuses too), and its stops would break the trip's own time checks.
+  if coalesce(abs(extract(epoch from (v_quote.stops -> 0 ->> 'eta_at')::timestamptz - v_trip.departure_at)) >= 1, true) then
     return jsonb_build_object('applied', false, 'reason', 'origin');
   end if;
   v_arrival := (v_quote.stops -> -1 ->> 'eta_at')::timestamptz;
