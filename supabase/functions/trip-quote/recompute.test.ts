@@ -224,3 +224,34 @@ Deno.test(
     assert.equal(legs[2]!.leg_distance_m, 2_000, 'edit mode is unchanged');
   },
 );
+
+// A renewed seat (private.renew_booking) inserts its stop with no legs and moves the later stops up, so the stop after
+// it keeps the leg that was measured from the stop before the insertion (here the whole 16 km from the origin): its
+// seqs are contiguous, but that stored leg is not the live one. With OSRM down it is the straight line too (04 §3.7).
+Deno.test(
+  'OSRM down after a seat was renewed: the leg after a stop with no legs is the straight line, not the stored one',
+  async () => {
+    const c = ctx();
+    const renewed: RecomputeContext = {
+      ...c,
+      stops: [
+        c.stops[0]!,
+        { ...c.stops[1]!, leg_distance_m: null, leg_duration_s: null },
+        { ...c.stops[2]!, leg_distance_m: 16_000, leg_duration_s: 1_600 },
+      ],
+    };
+    const { stored } = await recomputeQuote(renewed, downOsrm);
+    const first = fallbackLeg(renewed.stops[0]!.point, renewed.stops[1]!.point);
+    const last = fallbackLeg(renewed.stops[1]!.point, renewed.stops[2]!.point);
+    const legs = stored.stops as { leg_distance_m?: number; leg_duration_s?: number }[];
+    assert.deepEqual(
+      [legs[1]!.leg_distance_m, legs[1]!.leg_duration_s],
+      [first.distanceM, first.durationS],
+    );
+    assert.deepEqual(
+      [legs[2]!.leg_distance_m, legs[2]!.leg_duration_s],
+      [last.distanceM, last.durationS],
+    );
+    assert.equal(stored.distance_m, first.distanceM + last.distanceM);
+  },
+);

@@ -451,6 +451,32 @@ Deno.test(
 );
 
 Deno.test(
+  'OSRM found down by a stale trip: the estimated trips after it are not asked either',
+  async () => {
+    let routes = 0;
+    const counting: Osrm = {
+      nearest: downOsrm.nearest,
+      route: (points) => {
+        routes += 1;
+        return downOsrm.route(points);
+      },
+    };
+    const api = fakeApi({
+      candidates: ok([T1, T2, T3]),
+      ctx: (body) =>
+        ok(
+          ctxOf(String(body.p_trip_id), {
+            route_status: body.p_trip_id === T1 ? 'stale' : 'estimated',
+          }),
+        ),
+    });
+    const r = await sweep(api, counting);
+    assert.deepEqual(r.json, { candidates: 3, applied: 1, dropped: 0, skipped: 2, failed: 0 });
+    assert.equal(routes, 1, 'the stale T1 finds it down; T2 and T3 are not asked');
+  },
+);
+
+Deno.test(
   'a trip with no road route (OSRM up, no_route) does not make the wake think OSRM is down',
   async () => {
     let routes = 0;
