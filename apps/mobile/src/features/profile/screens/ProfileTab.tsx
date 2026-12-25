@@ -16,6 +16,7 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { ConfirmSheet, ErrorState, Skeleton } from '../../../ui';
 import { signOutHere } from '../../restricted';
+import { useMyVehicles } from '../../vehicles';
 import { useMyProfile } from '../queries';
 import { ProfileScreen, type ProfileDestination } from './ProfileScreen';
 import { OfflineNotice } from '../../connection';
@@ -32,6 +33,7 @@ const PATHS: Record<ProfileDestination, string> = {
   privacyCentre: '/privacy',
   blockedMembers: '/profile/blocked',
   myReports: '/profile/reports',
+  myCars: '/profile/vehicles',
   settings: '/settings',
   help: '/help',
   charter: '/legal/charter',
@@ -43,6 +45,7 @@ export function ProfileTab() {
   const { t } = useTranslation();
   const profile = useMyProfile();
   const { state } = profile;
+  const cars = useMyVehicles();
   const [asking, setAsking] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   // One page per tap: a second tap before this tab is focused again opens nothing.
@@ -83,6 +86,7 @@ export function ProfileTab() {
           router.push(PATHS[destination]);
         }}
         onSignOut={() => setAsking(true)}
+        showCars={cars.state.status === 'ready'}
       />
     );
   } else {
