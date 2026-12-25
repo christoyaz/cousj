@@ -1,6 +1,5 @@
 // The load test's runner (B101; design 09 §4.13, 08 §25.2): `node tools/load/run.ts --target <origin>
-// [--profile smoke|peak|staging] [--staging] [--full] [--scenario public|signed-in] [--tokens <file>]
-// [--minutes 1..5]`. It checks the target first (target-guard.ts), then runs k6 in its pinned container with a
+// [--profile smoke|peak|staging] [--staging] [--full] [--scenario public|signed-in] [--tokens <file>]`. It checks the target first (target-guard.ts), then runs k6 in its pinned container with a
 // script of load/k6/ (needs Docker). k6 is an AGPL tool that runs here and is never shipped (ADR 0032). The
 // members' public key (the same one the app carries) travels in the environment as COUSJ_LOAD_APIKEY: the
 // container is given its name only, so its value is on no command line. Fictitious data only. The public scenario
@@ -15,6 +14,7 @@
 //          `docker stop cousj-load-k6` (the container's name).
 import { execFileSync } from 'node:child_process';
 import { statSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { assertOutsideRepository } from './paths.ts';
 import { checkTarget } from './target-guard.ts';
@@ -44,8 +44,6 @@ export interface Options {
   scenario: Scenario;
   /** The signed-in scenario's token file (tools/load/tokens.ts writes it); null for the public one. */
   tokens: string | null;
-  /** The staging profile's length in whole minutes, as typed (1 to 5); absent for its 5. */
-  minutes?: string | null;
 }
 
 export function parseArgs(argv: readonly string[]): Options {
@@ -55,7 +53,6 @@ export function parseArgs(argv: readonly string[]): Options {
   let full = false;
   let scenario: Scenario = 'public';
   let tokens: string | null = null;
-  let minutes: string | null = null;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--target') {
@@ -77,16 +74,13 @@ export function parseArgs(argv: readonly string[]): Options {
     } else if (arg === '--tokens') {
       tokens = argv[(i += 1)] ?? null;
       if (tokens === null) throw new Error('--tokens needs a value');
-    } else if (arg === '--minutes') {
-      minutes = argv[(i += 1)] ?? null;
-      if (minutes === null) throw new Error('--minutes needs a value');
     } else if (arg === '--staging') staging = true;
     else if (arg === '--full') full = true;
     else throw new Error(`unknown argument ${String(arg)}`);
   }
   if (target === undefined)
     throw new Error('--target is required (the local stack or our staging host)');
-  return { target, profile, staging, full, scenario, tokens, minutes };
+  return { target, profile, staging, full, scenario, tokens };
 }
 
 export interface Plan {
@@ -96,8 +90,6 @@ export interface Plan {
   tokens: string | null;
   /** The Beirut day the signed-in searches ask for (tomorrow, from the machine's clock); null otherwise. */
   searchDate: string | null;
-  /** The staging profile's length in whole minutes (1 to 5); absent or null for the script's 5. */
-  minutes?: number | null;
 }
 
 /** Tomorrow in Beirut as `YYYY-MM-DD`: the search reads a day in the publish horizon (03 §4.4). */
@@ -117,8 +109,9 @@ export function beirutTomorrow(now: Date): string {
  * them, but the runner does not rely on that).
  */
 function outsideRepository(path: string, what: string): string {
+  // The resolved path is what the mount gets: a relative one must not pick up a colon from the working directory.
   // eslint-disable-next-line no-control-regex
-  if (/[:\u0000-\u001f\u007f]/.test(path)) {
+  if (/[:\u0000-\u001f\u007f]/.test(resolve(path))) {
     throw new Error(`${what}: the path holds a colon or a control character`);
   }
   return assertOutsideRepository(path, what);
@@ -188,13 +181,11 @@ export function plan(
   }
   let tokens: string | null = null;
   if (options.scenario !== 'public') {
-    // The signed-in members are fictitious personas. Their tokens go to the local stack, or to our staging host for
-    // Christo's one small run only (profile staging, the signed-in reads): never another scenario there.
+    // The signed-in members are fictitious personas and their tokens go to the local stack only. The staging reads
+    // (Christo's small run, 23 Dec 2026) come with their evidence and runbook text in a later part.
     const local = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}$/.test(checked.origin);
-    if (!local && options.profile !== 'staging') {
-      throw new Error(
-        'the signed-in scenario runs on the local stack; on staging only the staging profile runs, and only the signed-in reads',
-      );
+    if (!local) {
+      throw new Error('the signed-in scenario runs on the local stack only');
     }
     if (options.tokens === null) {
       throw new Error('--tokens <file> is required for this scenario (node tools/load/tokens.ts)');
@@ -203,24 +194,12 @@ export function plan(
   } else if (options.tokens !== null) {
     throw new Error('--tokens belongs to the signed-in scenario');
   }
-  let minutes: number | null = null;
-  if (options.minutes !== undefined && options.minutes !== null) {
-    if (options.profile !== 'staging') throw new Error('--minutes belongs to the staging profile');
-    if (options.scenario !== 'signed-in')
-      throw new Error(
-        '--minutes belongs to the signed-in scenario (the other scripts run 5 minutes)',
-      );
-    if (!/^[1-5]$/.test(options.minutes))
-      throw new Error('--minutes is a whole number from 1 to 5');
-    minutes = Number(options.minutes);
-  }
   return {
     origin: checked.origin,
     profile: options.profile,
     scenario: options.scenario,
     tokens,
     searchDate: options.scenario === 'signed-in' ? beirutTomorrow(now) : null,
-    minutes,
   };
 }
 
@@ -253,9 +232,6 @@ export function dockerArgs(
     '-e',
     `PROFILE=${planned.profile}`,
     ...(planned.searchDate === null ? [] : ['-e', `SEARCH_DATE=${planned.searchDate}`]),
-    ...(planned.minutes === undefined || planned.minutes === null
-      ? []
-      : ['-e', `STAGING_MINUTES=${String(planned.minutes)}`]),
     K6_IMAGE,
     'run',
     // k6's anonymous usage report would contact Grafana on every run: off (CLAUDE.md, no vendor reports).
@@ -325,18 +301,18 @@ export function execute(
   if (planned.tokens !== null && !deps.isFile(planned.tokens)) {
     throw new Error('the token file is not a file (node tools/load/tokens.ts writes it)');
   }
+  const caFile = caFileFrom(env);
+  if (caFile !== null && !deps.isFile(caFile)) {
+    throw new Error('COUSJ_LOAD_CA_FILE: the CA file is not a file');
+  }
   const options = { stdio: 'inherit', timeout: PULL_TIMEOUT_MS, killSignal: 'SIGKILL' } as const;
   deps.exec('docker', onDefaultContext(pullArgs()), options);
   plan(parseArgs(argv), env, deps.now());
   try {
-    deps.exec(
-      'docker',
-      onDefaultContext(dockerArgs(planned, deps.root, deps.user, caFileFrom(env))),
-      {
-        ...options,
-        timeout: RUN_TIMEOUT_MS,
-      },
-    );
+    deps.exec('docker', onDefaultContext(dockerArgs(planned, deps.root, deps.user, caFile)), {
+      ...options,
+      timeout: RUN_TIMEOUT_MS,
+    });
   } catch (error) {
     if (isTimeout(error)) {
       try {

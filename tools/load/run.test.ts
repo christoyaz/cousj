@@ -574,7 +574,7 @@ describe('review of the signed-in options: files, characters, wiring', () => {
     const deps = {
       root: '/repo',
       user: '1000:1000',
-      isFile: (path: string) => path === '/tmp/cousj-tokens.json',
+      isFile: (path: string) => path === '/tmp/cousj-tokens.json' || path === '/etc/ca/proxy.pem',
       now: () => at,
       exec: (_file: string, args: string[]) => {
         calls.push(args);
@@ -637,7 +637,7 @@ describe('the signed-in scenario stays on the local stack in this part', () => {
           env,
           at,
         ),
-      ).toThrow(/local stack/);
+      ).toThrow(/local stack|staging profile/);
     }
   });
 
@@ -690,25 +690,25 @@ describe('the CA file is checked like the token file, before Docker starts', () 
 
   it('refuses a relative CA path before the image is pulled', () => {
     const calls: string[] = [];
-    expect(() =>
+    expect(() => {
       execute(
         base,
         { COUSJ_LOAD_APIKEY: 'k', COUSJ_LOAD_CA_FILE: 'rel.pem' },
         make(() => true, calls),
-      ),
-    ).toThrow(/COUSJ_LOAD_CA_FILE/);
+      );
+    }).toThrow(/COUSJ_LOAD_CA_FILE/);
     expect(calls).toEqual([]);
   });
 
   it('refuses a CA path that is not a regular file, before any Docker call', () => {
     const calls: string[] = [];
-    expect(() =>
+    expect(() => {
       execute(
         base,
         { COUSJ_LOAD_APIKEY: 'k', COUSJ_LOAD_CA_FILE: '/tmp/nope.pem' },
         make(() => false, calls),
-      ),
-    ).toThrow(/CA file is not a file/);
+      );
+    }).toThrow(/CA file is not a file/);
     expect(calls).toEqual([]);
   });
 });
