@@ -2482,6 +2482,62 @@ describe('infra/systemd: the timers and services (01 §6.3; B16b)', () => {
   });
 });
 
+describe('host-audit.sh: the sudo settings of deploy (01 §5.4.3; B16a)', () => {
+  const line = 'sudo settings for deploy are the stock ones';
+  const audit = (...above: string[]): string => {
+    const h = host(stagingEnv(), { docker: 'exit 0', sshd: 'exit 0', systemctl: 'exit 0' });
+    const listing = join(h.root, 'sudo-l');
+    writeFileSync(
+      listing,
+      [
+        ...above,
+        'User deploy may run the following commands on staging:',
+        '    (root) NOPASSWD: /opt/cousj/bin/deploy.sh',
+        '',
+      ].join('\n'),
+    );
+    writeFileSync(
+      join(h.bin, 'sudo'),
+      `#!/usr/bin/env bash\n[[ "$*" == '-l -U deploy' ]] && cat '${listing}'\n`,
+    );
+    chmodSync(join(h.bin, 'sudo'), 0o755);
+    return h.run('host-audit.sh').out;
+  };
+  const header = 'Matching Defaults entries for deploy on staging:';
+  // As sudo 1.9.15 prints the lines of Ubuntu 24.04's own /etc/sudoers.
+  const path =
+    'secure_path=/usr/local/sbin\\:/usr/local/bin\\:/usr/sbin\\:/usr/bin\\:/sbin\\:/bin\\:/snap/bin';
+  const stock = `    env_reset, mail_badpass, ${path}, use_pty`;
+
+  it('passes Ubuntu 24.04 as installed', () => {
+    expect(audit(header, stock, '')).toContain(`PASS ${line}`);
+  });
+
+  it('fails any other setting, and a listing it cannot read', () => {
+    for (const above of [
+      [],
+      [header, `${stock}, setenv`, ''],
+      [header, `${stock}, !env_reset`, ''],
+      [header, `${stock}, env_keep+=BASH_ENV`, ''],
+      [header, `${stock}, env_file=/tmp/env`, ''],
+      [header, '    env_reset, mail_badpass, use_pty', ''],
+      [header, `    env_reset, secure_path=/tmp\\:/usr/bin`, ''],
+      [header, `    env_reset, ${path}\\:/home/deploy/bin`, ''],
+      [
+        header,
+        stock,
+        '',
+        'Runas and Command-specific defaults for deploy:',
+        '    Defaults>root setenv',
+        '',
+      ],
+      ['Sorry, a line this audit does not know', header, stock, ''],
+    ]) {
+      expect(audit(...above), above.join(' | ')).toContain(`FAIL ${line}`);
+    }
+  });
+});
+
 describe('host-audit.sh: published ports (01 §5.4.3)', () => {
   const audit = (ports: string): string => {
     const h = host(stagingEnv(), {
