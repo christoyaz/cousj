@@ -232,10 +232,10 @@ describe('the routing log holds no coordinate', () => {
     ).services.osrm;
 
   it.each(['docker-compose.cousj.yml', 'docker-compose.dev.yml'])(
-    'runs the router at warnings only and publishes no port (%s)',
+    'runs the router at errors only, since its warnings name the request, and publishes no port (%s)',
     (file) => {
       const { command, ports } = compose(file);
-      expect(command[command.indexOf('--verbosity') + 1]).toBe('WARNING');
+      expect(command[command.indexOf('--verbosity') + 1]).toBe('ERROR');
       expect(command.filter((arg) => arg === '--verbosity')).toHaveLength(1);
       expect(ports).toBeUndefined();
     },

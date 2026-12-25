@@ -3,7 +3,7 @@
 // each golden route's distance, and for every campus of the design list that it lies within route.max_snap_m of a
 // road and has a route from the first golden start. It also answers every route of the golden file (04 §3.9) and
 // prints its distance, so a distance can be recorded from a build that sends nothing. Usage: node tools/osrm/check.ts [--out <folder>]
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -210,6 +210,50 @@ function peakMemory(): string {
   }
 }
 
+/** infra/scripts/log-scan.sh's pattern for a coordinate (its test holds the two equal). */
+export const COORDINATE_LINE = String.raw`(^|[^a-z_])(lat|lng)=|(^|[^0-9.:]|[^0-9]:)3[3-6]\.[0-9]{4,}([^0-9a-z%]|$)`;
+/** A request line carries coordinates whatever their length. */
+const REQUEST_LINE = /\/(route|table|nearest|match|trip|tile)\/v1\//;
+
+/**
+ * PT-LOG-01 (design 08 §19.2, 04 PV-2): after the checks and the load, the server is asked what it refuses, with
+ * coordinates, and its whole log is searched. The lines themselves are never repeated.
+ */
+export async function logLeaks(
+  base: string,
+  fetch: Fetch,
+  logs: () => string,
+): Promise<{ problems: string[]; lines: string[] }> {
+  const refused = [
+    // Open sea: no road to start from. Then a request the server cannot parse.
+    `${base}/route/v1/driving/34.512345,33.912345;35.562012,33.866012`,
+    `${base}/route/v1/driving/35.562012,33.866012;oops?overview=false`,
+  ];
+  for (const url of refused) await (await fetch(url)).text();
+  const coordinate = new RegExp(COORDINATE_LINE, 'i');
+  const all = logs()
+    .split('\n')
+    .filter((line) => line !== '');
+  const leaked = all.filter((line) => coordinate.test(line) || REQUEST_LINE.test(line)).length;
+  return {
+    problems:
+      leaked === 0
+        ? []
+        : [`log: ${String(leaked)} line(s) of the server hold a coordinate or a request path`],
+    lines: [`Server log: ${String(all.length)} line(s), ${String(leaked)} with a coordinate`],
+  };
+}
+
+/** Everything the container wrote, both streams: `docker()` above returns standard output only. */
+function containerLog(): string {
+  const run = spawnSync('docker', ['logs', CONTAINER], {
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (run.status !== 0) throw new Error('docker logs failed');
+  return `${run.stdout}\n${run.stderr}`;
+}
+
 /** Waits until the server answers: a large graph takes a few seconds to load. */
 async function ready(base: string): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt++) {
@@ -238,8 +282,9 @@ async function main(): Promise<void> {
     const golden = await checkGraph(base, campusPoints(), (url) => fetch(url));
     const file = await routeDistances(base, routeFile(), (url) => fetch(url));
     const load = await loadGraph(base, (url) => fetch(url));
-    const problems = [...golden.problems, ...load.problems];
-    const lines = [...golden.lines, ...file, ...load.lines];
+    const leaks = await logLeaks(base, (url) => fetch(url), containerLog);
+    const problems = [...golden.problems, ...load.problems, ...leaks.problems];
+    const lines = [...golden.lines, ...file, ...load.lines, ...leaks.lines];
     const memory = docker(['stats', '--no-stream', '--format', '{{.MemUsage}}', CONTAINER]);
     const report = [
       `Graph on disk: ${(bytes / 1048576).toFixed(0)} MiB`,
