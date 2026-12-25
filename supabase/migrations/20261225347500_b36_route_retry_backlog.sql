@@ -1,6 +1,6 @@
 -- B36 part 5c follow-up (PC manager's review of #1095): the retry job only knows that a wake was queued, never what the
 -- function answered (pg_net's answer does not reach job_runs), so a function that always refuses (403, 500) would look
--- healthy. The sign is a STALE route (a removed stop) that is still a candidate after an hour of wakes: a wake always
+-- healthy. The sign is a STALE route (a removed stop) that is still a candidate after an hour of wakes: a wake normally
 -- clears a stale route, even with OSRM down (the straight-line estimate replaces it, 04 §3.7). So the run says what it
 -- woke for in `rows`: 1 = a wake for estimated routes or an old dataset only (these wait for OSRM, so they can stay
 -- candidates for as long as OSRM is missing, as on a host with no routing engine), 2 = a wake with a stale route among
@@ -30,7 +30,6 @@ begin
         select exists (select 1 from public.trips as t
           where t.id in (select c::uuid from jsonb_array_elements_text(v_candidates) as c) and t.route_status = 'stale')
         into v_stale;
-        v_rows := case when v_stale then 2 else 1 end;
         if v_stale then
           -- The finished runs of the 65 minutes before p_now (one every ten, so six when the job ran every time).
           select count(*), count(*) filter (where r.rows = 2) into v_runs, v_woken
@@ -41,6 +40,8 @@ begin
             v_error := 'backlog';
           end if;
         end if;
+        -- Last, so a fault above leaves rows at 0: the wake queued in this block is rolled back with it.
+        v_rows := case when v_stale then 2 else 1 end;
       end if;
     end if;
   exception when others then

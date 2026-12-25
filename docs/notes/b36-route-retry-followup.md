@@ -1,7 +1,7 @@
 # b36-route-retry-followup
 
 B36 part 5c follow-up, from the PC manager's review of #1095: the retry job only knows that a wake was queued, never
-what `trip-quote` answered, so a function that always refuses stayed unseen. A wake always clears a stale route (an
+what `trip-quote` answered, so a function that always refuses stayed unseen. A wake normally clears a stale route (an
 estimate replaces it with OSRM down), so a stale route that is still woken for in every run of the last hour (at least
 five earlier runs, each with `rows = 2`) is the sign: the run records `backlog` (the wake is still sent) and
 `ops-health` counts it as a failed run. Estimated and old-dataset routes wait for OSRM and may stay candidates for as
