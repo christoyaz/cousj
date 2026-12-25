@@ -16,6 +16,7 @@ import { Link } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
 import { DataTable, type DataTableColumn } from '../../components/DataTable';
+import { RULES_GROUPS } from '../settings/groups';
 import { DateTime } from '../../components/DateTime';
 import { DetailSheet } from '../../components/DetailSheet';
 import { UserChip } from '../../components/UserChip';
@@ -48,6 +49,7 @@ const ENTITIES = [
   'consent',
   'data_export',
   'dispute',
+  'holiday',
   'place',
   'report',
   'search',
@@ -99,7 +101,9 @@ function pageOf({ entity, entityId }: AuditListRow): string | null {
   if (entity === 'report') return `/reports/${id}`;
   if (entity === 'user') return `/users/${id}`;
   if (entity === 'dispute') return `/contests/${id}`;
-  if (entity === 'setting') return '/settings';
+  // The rules keys are on their own page (06 §9.11).
+  if (entity === 'setting')
+    return RULES_GROUPS.includes(entityId.split('.')[0] ?? '') ? '/rules' : '/settings';
   if (entity === 'campus') return `/campuses/${id}`;
   return null;
 }

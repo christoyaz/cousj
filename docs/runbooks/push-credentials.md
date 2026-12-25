@@ -48,7 +48,11 @@ that so). EAS then takes the project's variables of that environment only:
    - There is no `EXPO_PUBLIC_GLITCHTIP_DSN`: the project runs no error-tracking server (15 Dec 2026).
 
 4. **The two tokens are different.**
-   - `EXPO_TOKEN`: a GitHub **repository secret**, for EAS builds started from Actions (`ios-fallback.yml`, planned).
+   - `EXPO_TOKEN`: a secret of the GitHub **environment `eas-build`** (required reviewer: you; branch `main` only), for
+     the Android builds started from Actions (`eas-android-build.yml`). Never a repository secret. Make the environment
+     and its two rules first, then add the secret. Use a token of an Expo robot user with the lowest role that can
+     build. Before the first run: both keystores exist (`eas-keystores.md`), and in the Expo project's settings
+     **Unauthenticated access to internal builds** is off, or anyone with a build's address can install it.
    - `EXPO_ACCESS_TOKEN`: the host's `/opt/cousj/.env`, for push sends (`notify-dispatch`); enhanced push security is on,
      so a send without it is refused. Make a separate Expo token for each, so one can be revoked alone.
 5. **The host's push URL** (`/opt/cousj/.env`): `EXPO_PUSH_URL=https://exp.host/--/api/v2` (not secret).

@@ -23,7 +23,17 @@ jest.mock('expo-router', () => ({
   ...jest.requireActual<Record<string, unknown>>('expo-router'),
   useRouter: () => mockRouter,
 }));
-jest.mock('../../../lib/supabase', () => ({ getSupabase: () => ({ rpc: mockRpc }) }));
+/** The setting's read (app_settings, contest.window), as a signed-in member gets it. */
+const mockFrom = () => ({
+  select: () => ({
+    eq: () => ({
+      abortSignal: () => Promise.resolve({ data: [{ value: 3 }], error: null, status: 200 }),
+    }),
+  }),
+});
+jest.mock('../../../lib/supabase', () => ({
+  getSupabase: () => ({ rpc: mockRpc, from: mockFrom }),
+}));
 jest.mock('../../../lib/buildInfo', () => ({
   getBuildInfo: () => ({
     version: '1.0.0',
@@ -66,6 +76,13 @@ beforeEach(() => {
 });
 
 describe('HelpRoute', () => {
+  it("says the server's contest window in the answer about a driver who did not come", async () => {
+    mockAnswers.push(config('support@demo.usj.test'));
+    await renderWithI18n(<HelpRoute />);
+    await fireEvent.press(screen.getByTestId('help.faq.driverNoShow'));
+    expect(await screen.findByText(/can contest it within 3 min\.$/)).toBeOnTheScreen();
+  });
+
   it('opens the mail app to the public address, with the version and the support code', async () => {
     mockAnswers.push(config('support@demo.usj.test'));
     await renderWithI18n(<HelpRoute />);
@@ -212,5 +229,20 @@ describe('HelpRoute', () => {
     await renderWithI18n(<HelpRoute />);
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
+  });
+
+  it('offers Try again after a failed read, and reads the address again (05 §4.1 S-ERR)', async () => {
+    mockAnswers.push(NO_NETWORK, config('support@demo.usj.test'));
+    await renderWithI18n(<HelpRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: CONTACT })).toBeOnTheScreen();
+    expect(screen.queryByText(NONE)).toBeNull();
+  });
+
+  it('offers no Try again when the server answers that there is no address', async () => {
+    mockAnswers.push(config(''));
+    await renderWithI18n(<HelpRoute />);
+    expect(await screen.findByText(NONE)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });

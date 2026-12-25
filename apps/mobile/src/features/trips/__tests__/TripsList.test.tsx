@@ -186,6 +186,17 @@ describe('TripsList (05 M12)', () => {
     expect(screen.getByText('Cancelled by driver')).toHaveStyle({ color: sys.error });
   });
 
+  it.each([
+    ['car_problem', 'Cancelled by driver: car problem'],
+    ['illness', 'Cancelled by driver: illness'],
+    ['emergency', 'Cancelled by driver: emergency'],
+    ['schedule_change', 'Cancelled by driver: schedule change'],
+    ['holiday', 'Cancelled by driver: holiday'],
+  ] as const)('a cancelled seat says why: %s (05 M12)', async (cancelReason, words) => {
+    await renderWithI18n(list({ upcoming: [{ ...tuesdayRide, cancelReason }] }));
+    expect(screen.getByText(words)).toBeOnTheScreen();
+  });
+
   it('a completed past drive reads "Left 17:30" and the passengers, with no seats left', async () => {
     await renderWithI18n(list());
     expect(

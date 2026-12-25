@@ -28,21 +28,23 @@
 
 <!-- hand:flows -->
 
+Tests cited below: `database/`, `hooks/` and `rpc/` are under `supabase/tests/`, `functions/` under `supabase/`; other `*/__tests__/` paths are under `apps/mobile/src/features/`.
+
 Main flow (M26, M27; `apps/mobile/src/features/trip/`):
 
-1. The trip page shows the driver, times, seats, note and the stops by area only. For a repeating trip the driver card also says which weekdays the driver makes it (FS-05).
-2. "Request a seat" sends the pickup (or drop-off) point, its label and an optional note (`create_ride_request`).
-3. The driver is notified (`request.created`). The passenger sees the request on the trip page and in Requests.
+1. The trip page shows the driver, times, seats, note and the stops by area only. For a repeating trip the driver card also says which weekdays the driver makes it (FS-05). (`trip/__tests__/TripDetailSheet.test.tsx`, `trip/__tests__/PassengerTrip.test.tsx`)
+2. "Request a seat" sends the pickup (or drop-off) point, its label and an optional note (`create_ride_request`). (`trip/__tests__/RequestSeatSheet.test.tsx`, `database/24-request-rpcs.test.sql`)
+3. The driver is notified (`request.created`). The passenger sees the request on the trip page and in Requests. (`database/24-request-rpcs.test.sql`, `requests/__tests__/requests-queries.test.ts`)
 
 Alternative flows:
 
-- Withdraw while pending (`withdraw_ride_request`); the other side is told in the inbox.
-- Expiry: the minute job expires it and tells the passenger (`request.expired`).
-- A block between the two, or an inactive driver: `not_found`.
+- Withdraw while pending (`withdraw_ride_request`); the other side is told in the inbox. (`database/24-request-rpcs.test.sql`)
+- Expiry: the minute job expires it and tells the passenger (`request.expired`). (`database/26-request-expiry.test.sql`)
+- A block between the two, or an inactive driver: `not_found`. (`database/24-request-rpcs.test.sql`)
 
-After acceptance the page shows the booked passenger's view (FS-09, FS-12). `get_trip` answers only the driver, a booked passenger or a member with a pending request; before a request the app shows the search result's data.
+After acceptance the page shows the booked passenger's view (FS-09, FS-12). `get_trip` answers only the driver, a booked passenger or a member with a pending request; before a request the app shows the search result's data. (`database/20-trip-read.test.sql`, `database/20-trip-read-passenger.test.sql`)
 
-Not built: weekly requests (`scope` `weekly` is refused, FS-13) and prices. Any device run of this flow is not claimed here.
+On a repeating trip the sheet also offers a weekly request ([FS-13](FS-13-weekly-bookings.md)). Not built: prices. Any device run of this flow is not claimed here. (`database/24-request-rpcs.test.sql` for the refusals)
 
 <!-- /hand:flows -->
 
@@ -52,13 +54,13 @@ Not built: weekly requests (`scope` `weekly` is refused, FS-13) and prices. Any 
 
 | Rule | `app_settings` key and default |
 | --- | --- |
-| Expires at the earlier of departure − 15 min and now + 12 h | `request.expiry_before_departure` = 15 min, `request.ttl` = 12 h |
-| Pending requests per passenger | `request.max_pending_per_passenger` = 5 |
-| Requests created per Beirut day | `request.max_created_per_day` = 20 |
-| Note length | `request.note_max_chars` = 200 (capped at 200) |
-| After a decline between the two, either way, no new request for 7 days | `request.decline_cooldown_days` = 7 |
+| Expires at the earlier of departure − 15 min and now + 12 h | `request.expiry_before_departure` = 15 min, `request.ttl` = 12 h (`database/24-request-rpcs.test.sql`) |
+| Pending requests per passenger | `request.max_pending_per_passenger` = 5 (`database/24-request-rpcs.test.sql`) |
+| Requests created per Beirut day | `request.max_created_per_day` = 20 (`database/24-request-rpcs.test.sql`) |
+| Note length | `request.note_max_chars` = 200 (capped at 200) (`database/24-request-rpcs.test.sql`) |
+| After a decline between the two, either way, no new request for 7 days | `request.decline_cooldown_days` = 7 (`database/58-invites-limits.test.sql`) |
 
-One pending or accepted request per trip and passenger. The passenger must not already drive at that time, nor hold a seat for the same direction that day or at an overlapping time. Pickup label required, at most 80 characters.
+One pending or accepted request per trip and passenger. The passenger must not already drive at that time, nor hold a seat for the same direction that day or at an overlapping time. Pickup label required, at most 80 characters. (`database/24-request-rpcs.test.sql`, `database/28-accept.test.sql`)
 
 <!-- /hand:rules -->
 
@@ -92,15 +94,15 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `not_found` | trip not visible or not open |
-| `trip_full` | no seat |
-| `too_late` | the request window is closed |
-| `duplicate_request` | already pending or accepted |
-| `booking_conflict` | overlapping drive or seat |
-| `rate_limited` | cool-down, pending limit or daily limit |
-| `pin_out_of_area`, `invalid_input` | bad point, label, note or unsupported argument |
-| `invalid_state` | withdrawing a request that is not pending |
-| `account_inactive` | caller not active |
+| `not_found` | trip not visible or not open (`database/24-request-rpcs.test.sql`) |
+| `trip_full` | no seat (`database/24-request-rpcs.test.sql`) |
+| `too_late` | the request window is closed (`database/24-request-rpcs.test.sql`) |
+| `duplicate_request` | already pending or accepted (`database/24-request-rpcs.test.sql`) |
+| `booking_conflict` | overlapping drive or seat (`database/24-request-rpcs.test.sql`) |
+| `rate_limited` | cool-down, pending limit or daily limit (`database/24-request-rpcs.test.sql`, `database/58-invites-limits.test.sql`) |
+| `pin_out_of_area`, `invalid_input` | bad point, label, note or unsupported argument (`database/24-request-rpcs.test.sql`) |
+| `invalid_state` | withdrawing a request that is not pending (`database/24-request-rpcs.test.sql`) |
+| `account_inactive` | caller not active (`rpc/create_ride_request.test.sql`) |
 
 Sources: `supabase/migrations/20261128210000_b31_request_rpcs.sql` and later replacements; tests `supabase/tests/database/24-request-rpcs.test.sql`, `26-request-expiry.test.sql`.
 

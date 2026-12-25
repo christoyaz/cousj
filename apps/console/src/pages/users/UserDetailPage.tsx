@@ -17,8 +17,10 @@ import { Link, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
+import { AuditTrail } from '../../components/AuditTrail';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
+import { Button } from '../../components/ui/Button';
 import { DecideControls } from '../sanctions/DecideControls';
 import { statusLabel } from '../sanctions/labels';
 import { roleLabel } from '../staff/labels';
@@ -44,22 +46,36 @@ export function UserDetailPage() {
     queryFn: async ({ signal }) => unwrap(await adminGetUser(client, id.toLowerCase(), signal)),
   });
 
+  const failed = member.isError ? (
+    <div className="grid justify-items-start gap-4">
+      <ErrorMessage
+        code={member.error instanceof ReadFailure ? member.error.code : 'unknown'}
+        reference={reference}
+      />
+      <Button variant="outline" onClick={() => void member.refetch()} disabled={member.isFetching}>
+        {t('console.table.retry')}
+      </Button>
+    </div>
+  ) : null;
   let body: ReactNode;
   if (
     !valid ||
     (member.isError && member.error instanceof ReadFailure && member.error.code === 'not_found')
   ) {
     body = <p role="alert">{t('console.users.detail.notFound')}</p>;
-  } else if (member.isError) {
-    const code = member.error instanceof ReadFailure ? member.error.code : 'unknown';
-    body = <ErrorMessage code={code} reference={reference} />;
   } else if (member.data === undefined) {
-    body = <p role="status">{t('console.users.detail.loading')}</p>;
+    body = member.isError ? failed : <p role="status">{t('console.users.detail.loading')}</p>;
   } else {
-    body = <Detail member={member.data} />;
+    // A failed re-read keeps the member and what was just recorded on screen, and says so above them.
+    body = (
+      <>
+        {failed}
+        <Detail member={member.data} />
+      </>
+    );
   }
   return (
-    <div className="grid gap-6">
+    <div className="@container grid gap-6">
       <Link
         to="/users"
         className="min-h-12 w-fit underline focus-visible:outline-2 focus-visible:outline-ring"
@@ -80,7 +96,7 @@ function Detail({ member }: { member: UserDetail }) {
   return (
     <>
       <h1 className="text-2xl font-semibold">{member.display_name}</h1>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_22rem] @3xl:items-start">
         <div className="grid gap-6">
           <Block title={t('console.users.block.identity')}>
             <Row label={t('console.users.row.faculty')}>{member.faculty ?? notGiven}</Row>
@@ -152,6 +168,7 @@ function Detail({ member }: { member: UserDetail }) {
               </ul>
             )}
           </Block>
+          <AuditTrail entity="user" id={member.user_id} />
         </div>
         <div className="grid gap-4 lg:sticky lg:top-4">
           <Block title={t('console.users.decide.title')}>

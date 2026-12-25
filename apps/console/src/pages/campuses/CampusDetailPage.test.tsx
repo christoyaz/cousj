@@ -4,9 +4,13 @@
 // refusal reads in the console's words. Queried by role and name (09 §4.10); the server is faked at the client.
 import { focusManager } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asStaff, fakeClient, ok, renderPage, type Answer, type Call } from '../reports/testing';
 import { CampusDetailPage } from './CampusDetailPage';
+
+// The preview has its own tests; here only what the form hands it.
+const preview = vi.hoisted(() => vi.fn<(props: Record<string, unknown>) => null>(() => null));
+vi.mock('./CampusMapPreview', () => ({ CampusMapPreview: preview }));
 
 const AT = '2026-12-17T08:00:00+00:00';
 const ID = '00000000-0000-4000-8000-0000000000c1';
@@ -115,6 +119,17 @@ async function confirm(button: string, word?: string) {
 }
 
 describe('CampusDetailPage', () => {
+  it('hands the preview the point and outline as typed (S0-138)', async () => {
+    setup();
+    await type('Latitude', '33.9');
+    expect(preview.mock.lastCall?.[0]).toEqual({
+      point: [35.56, 33.9],
+      outline: record.geofence,
+    });
+    await type('Longitude', 'east');
+    expect(preview.mock.lastCall?.[0]).toMatchObject({ point: null });
+  });
+
   it('shows the campus in the form, with the code fixed and a link to OpenStreetMap', async () => {
     setup();
     expect(await screen.findByRole('heading', { level: 1, name: 'CST Mar Roukoz' })).toBeTruthy();
@@ -470,5 +485,122 @@ describe('CampusDetailPage', () => {
     await waitFor(() => expectOff(save, 'There is nothing to save yet.'));
     expect(document.activeElement).toBe(save);
     expect(save.disabled).toBe(false);
+  });
+
+  it('has a tab for the gates, and keeps the form’s edits while it shows', async () => {
+    const { calls } = setup({ list: [row] });
+    await type('Name', 'My edit');
+    expect(screen.getByRole('tablist', { name: 'Campus sections' })).toBeTruthy();
+    const details = screen.getByRole('tab', { name: 'Campus details' });
+    const gates = screen.getByRole('tab', { name: 'Gates and pickup points' });
+    expect(details.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(details, { key: 'ArrowRight' });
+    expect(gates.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(gates);
+    await waitFor(() => expect(calls.some((call) => call.name === 'admin_list_places')).toBe(true));
+    fireEvent.click(details);
+    expect(((await field('Name')) as HTMLInputElement).value).toBe('My edit');
+  });
+
+  it('has no gates tab for a campus not created yet', async () => {
+    setup({ path: '/campuses/new', list: [] });
+    await field('Code');
+    expect(screen.queryByRole('tab')).toBeNull();
+  });
+});
+
+describe('CampusDetailPage, a creation whose answer is lost', () => {
+  const created = '00000000-0000-4000-8000-0000000000c9';
+  const lost: Answer = {
+    data: null,
+    error: { code: '', message: 'TypeError: Failed to fetch', details: null, hint: null },
+    status: 0,
+  };
+
+  async function create({ down = 0 } = {}) {
+    const stored: unknown[] = [];
+    let failing = 0;
+    const { client, calls } = fakeClient(
+      asStaff(['admin'], (call) => {
+        if (call.name === 'admin_list_campuses') return failing-- > 0 ? lost : ok([...stored]);
+        const sent = (call.args as { p_campus: Record<string, unknown> }).p_campus;
+        const plain = { aliases: [], geofence: null, geofence_kind: 'fallback', active: false };
+        stored.push({ ...row, ...plain, ...sent, id: created });
+        failing = down;
+        return lost;
+      }),
+    );
+    const router = renderPage(
+      client,
+      [{ path: '/campuses/:id', element: <CampusDetailPage /> }],
+      '/campuses/new',
+    );
+    await type('Code', 'NEW');
+    await type('Name', 'A new campus');
+    await type('Short name', 'New');
+    await type('Address', 'Somewhere');
+    await type('Latitude', '33.8');
+    await type('Longitude', '35.5');
+    await press('Create campus');
+    await confirm('Save campus');
+    const writes = () => calls.filter((call) => call.name === 'admin_upsert_campus');
+    const reads = () => calls.filter((call) => call.name === 'admin_list_campuses');
+    return { router, writes, reads };
+  }
+
+  it('finds the campus that was created, and opens it', async () => {
+    const { router, writes } = await create();
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/campuses/${created}`));
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('looks for it before sending it again, when the list could not be read', async () => {
+    const { router, writes, reads } = await create({ down: 1 });
+    await waitFor(() => expect(reads().length).toBeGreaterThanOrEqual(2));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Save campus' }).hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    await confirm('Save campus');
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/campuses/${created}`));
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('never calls changed fields saved: it says the campus is there', async () => {
+    const { router, writes, reads } = await create({ down: 1 });
+    await waitFor(() => expect(reads().length).toBeGreaterThanOrEqual(2));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Save campus' }).hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await type('Address', 'Elsewhere');
+    await press('Create campus');
+    await confirm('Save campus');
+    expect(await screen.findByText(/Your earlier save went through/)).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/campuses/new');
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('never calls a corrected code saved', async () => {
+    const { writes, reads } = await create({ down: 1 });
+    await waitFor(() => expect(reads().length).toBeGreaterThanOrEqual(2));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Save campus' }).hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await type('Code', 'OTHER');
+    await press('Create campus');
+    await confirm('Save campus');
+    expect(await screen.findByText(/Your earlier save went through/)).toBeTruthy();
+    expect(screen.queryByText('The campus was saved.')).toBeNull();
+    expect(writes()).toHaveLength(1);
   });
 });

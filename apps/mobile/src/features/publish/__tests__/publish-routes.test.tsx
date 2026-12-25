@@ -7,10 +7,21 @@
 // driver_attestation_required opens M08; another refusal is a snackbar with its sentence. M21's Done opens the
 // trip's page (M26) and Add the return trip starts M16 again from the campus to the same point, the time
 // empty. The Supabase client is a fake that answers as postgrest-js does; the quote, the campus list and the
-// notice are fakes; the persona's point and the campus are fixtures. Queried by role and name.
+// notice are fakes; the persona's point and the campus are fixtures. Queried by role and name. Then what goes
+// wrong (B28 fixes): a publish whose answer was lost, a campus closed meanwhile, a refused or failed quote, no
+// campus yet and a campus list that cannot be read.
 import type { Campus, LegalDocument } from '@cousj/api-client';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
+import { AccessibilityInfo, BackHandler, Platform } from 'react-native';
+import {
+  createElement,
+  Fragment,
+  useEffect,
+  useImperativeHandle,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { putPinResult, takePinResult } from '../../../lib/pin-result';
 import { renderWithI18n } from '../../../test/render';
 import { initialPublishForm, type PublishForm } from '../form';
@@ -20,12 +31,20 @@ import { PublishDoneRoute } from '../screens/PublishDoneRoute';
 import { PublishReviewRoute } from '../screens/PublishReviewRoute';
 import { PublishRouteRoute } from '../screens/PublishRouteRoute';
 import { PublishSeatsRoute } from '../screens/PublishSeatsRoute';
+import { formatDate } from '../../../lib/time';
 
 // The notifications sheet is the push lane's (its own suites prove when it opens); here only that the page draws it.
-const mockPrompt = jest.fn<undefined, [{ show: boolean; context: string }]>();
+type PromptProps = { show: boolean; context: string; onVisibleChange?: (open: boolean) => void };
+const mockPrompt = jest.fn<undefined, [PromptProps]>();
+/** Set by a test to draw the sheet as open. */
+let mockPromptOpen = false;
 jest.mock('../../notifications/NotificationsPromptHost', () => ({
-  NotificationsPromptHost: (props: { show: boolean; context: string }) => {
+  NotificationsPromptHost: (props: PromptProps) => {
     mockPrompt(props);
+    const { onVisibleChange } = props;
+    jest.requireActual<typeof import('react')>('react').useEffect(() => {
+      if (mockPromptOpen) onVisibleChange?.(true);
+    }, [onVisibleChange]);
     return null;
   },
 }));
@@ -35,6 +54,12 @@ type Call = { name: string; args: unknown; signal: AbortSignal };
 
 const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
+/** The keys Publish takes, when a test tells them apart; else the one below. */
+let mockKeys: string[] = [];
+const mockRetryCampuses = jest.fn();
+/** False while another page of the stack covers the one drawn. */
+let mockFocused = true;
+let mockCampuses: object;
 const mockPush = jest.fn<undefined, [unknown]>();
 const mockReplace = jest.fn<undefined, [unknown]>();
 const mockBack = jest.fn<undefined, []>();
@@ -75,8 +100,8 @@ jest.mock('../../legal', () => ({
 }));
 jest.mock('../../campuses', () => ({
   useActiveCampuses: () => ({
-    query: { status: 'ready', campuses: [mockCampus] },
-    retry: jest.fn(),
+    query: mockCampuses,
+    retry: mockRetryCampuses,
   }),
   useCampusPoints: () => mockCampusPoints,
 }));
@@ -92,7 +117,7 @@ jest.mock('../../../map', () => ({
 }));
 jest.mock('expo-crypto', () => ({
   ...jest.requireActual<object>('expo-crypto'),
-  randomUUID: () => '7f9c2b1e-4a3d-4e5f-8a6b-9c0d1e2f3a4b',
+  randomUUID: () => mockKeys.shift() ?? '7f9c2b1e-4a3d-4e5f-8a6b-9c0d1e2f3a4b',
 }));
 // The real expo-router (the theme uses it), with a router whose moves the tests read; a focus effect runs
 // as the page is drawn.
@@ -113,12 +138,14 @@ jest.mock('expo-router', () => ({
     },
   }),
   useLocalSearchParams: () => mockParams,
+  useIsFocused: () => mockFocused,
   useFocusEffect: (effect: () => void) => {
     jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
   },
 }));
 
 const IDEMPOTENCY = '7f9c2b1e-4a3d-4e5f-8a6b-9c0d1e2f3a4b';
+const KEYS = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'];
 const TRIP_ID = '3c2b1a09-8f7e-4d6c-9b5a-4e3d2c1b0a9f';
 const QUOTE_ID = '5e4d3c2b-1a09-4f8e-8d7c-6b5a4e3d2c1b';
 const mockCampus: Campus = {
@@ -182,6 +209,14 @@ function DraftProbe() {
   return null;
 }
 
+/** Whether the screen reader is kept off this node (07 a11y-annotations P9). */
+function behindHidden(node: ReturnType<typeof screen.getByRole>): boolean {
+  for (let n: typeof node | null = node; n !== null; n = n.parent) {
+    if (n.props['importantForAccessibility'] === 'no-hide-descendants') return true;
+  }
+  return false;
+}
+
 function renderIn(page: ReactNode, initialForm?: PublishForm) {
   return renderWithI18n(
     <PublishDraftProvider quoter={quoter} initialForm={initialForm}>
@@ -194,6 +229,10 @@ function renderIn(page: ReactNode, initialForm?: PublishForm) {
 const sent = () => mockCalls.map(({ name, args }) => ({ name, args }));
 
 beforeEach(() => {
+  mockKeys = [];
+  mockFocused = true;
+  mockRetryCampuses.mockClear();
+  mockCampuses = { status: 'ready', campuses: [mockCampus] };
   mockCalls.length = 0;
   mockRespond = () => Promise.resolve(published);
   mockPush.mockClear();
@@ -239,6 +278,22 @@ describe('M16 wired', () => {
     mockParams = { campus: '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a' };
     await renderIn(<PublishRouteRoute />);
     expect(seen()?.campusId).toBeNull();
+  });
+
+  it('offers the recent campuses first in the campus picker (05 M16)', async () => {
+    mockRespond = (call) =>
+      Promise.resolve(
+        call.name === 'get_my_recent_campuses'
+          ? ok([{ campus_id: mockCampus.id, last_chosen_at: '2026-12-01T08:00:00Z' }])
+          : published,
+      );
+    await renderIn(<PublishRouteRoute />, filled());
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'To CST Mar Roukoz. Change the campus' }),
+    );
+    expect(
+      await screen.findByRole('radio', { name: 'CST Mar Roukoz, Mkalles, Mar Roukoz, recent' }),
+    ).toBeOnTheScreen();
   });
 
   it('opens M17 with the purpose, the direction and the campus', async () => {
@@ -478,6 +533,17 @@ describe('M20 wired', () => {
     expect(keys).toEqual([IDEMPOTENCY, IDEMPOTENCY]);
   });
 
+  it('hides the review from the screen reader while the consent sheet is over it', async () => {
+    mockRespond = () => Promise.resolve(raised('live_consent_required', 409));
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(publish());
+    await screen.findByText(NOTICE.bodyMd, { includeHiddenElements: true });
+    const behind = screen.getByRole('button', { name: 'Publish', includeHiddenElements: true });
+    expect(behindHidden(behind)).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+    expect(behindHidden(publish())).toBe(false);
+  });
+
   it('records nothing and publishes nothing more with Not now', async () => {
     mockRespond = () => Promise.resolve(raised('live_consent_required', 409));
     await renderIn(<PublishReviewRoute />, filled());
@@ -535,6 +601,22 @@ describe('M21 wired', () => {
     );
   });
 
+  it('hides the page from the screen reader while the notifications sheet is over it', async () => {
+    mockPromptOpen = true;
+    await renderIn(
+      <>
+        <PublishReviewRoute />
+        <PublishDoneRoute />
+      </>,
+      filled(),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    await screen.findByText('Your trip is published', { includeHiddenElements: true });
+    mockPromptOpen = false;
+    const done = screen.getByRole('button', { name: 'Done', includeHiddenElements: true });
+    expect(behindHidden(done)).toBe(true);
+  });
+
   it("opens the trip's page with Done", async () => {
     await publishThenDone();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
@@ -576,6 +658,25 @@ describe('M21 wired', () => {
     expect(mockReplace).toHaveBeenLastCalledWith(`/trip/${TRIP_ID}`);
   });
 
+  it('names the first date the server made, not the chosen day it skipped', async () => {
+    const later = new Date(Date.parse(DEPARTURE) + 7 * 24 * 3600_000).toISOString();
+    mockRespond = () =>
+      Promise.resolve(ok({ series_id: SERIES_ID, trip_ids: [TRIP_ID], first_departure_at: later }));
+    await renderIn(
+      <>
+        <PublishReviewRoute />
+        <PublishDoneRoute />
+      </>,
+      filled({ repeat: true }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    await screen.findByText('Your trip is published');
+    const date = formatDate(new Date(later));
+    expect(
+      screen.getByText(`${date}, then every ${weekday} · To CST Mar Roukoz`),
+    ).toBeOnTheScreen();
+  });
+
   it('opens My trips with Done when a series has no trip yet', async () => {
     mockRespond = () =>
       Promise.resolve(ok({ series_id: SERIES_ID, trip_ids: [], first_departure_at: null }));
@@ -588,6 +689,8 @@ describe('M21 wired', () => {
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
     await screen.findByText('Your trip is published');
+    // No date is made yet (holidays, or it starts later), so the line names none.
+    expect(screen.getByText(`Every ${weekday} · To CST Mar Roukoz`)).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Find passengers now' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(mockReplace).toHaveBeenLastCalledWith('/trips');
@@ -604,5 +707,334 @@ describe('M21 wired', () => {
       leaveAt: null,
       arriveBy: null,
     });
+  });
+});
+
+/**
+ * publish_trip as the database runs it (idem_begin, 03 §1.4, and step 8): the same key and arguments replay, the
+ * same key with others is idempotency_key_reused, another key at the same time is booking_conflict. The first
+ * answer is lost on the way back, after the trip was made.
+ */
+function lossyServer() {
+  let made: { key: string; hash: string } | null = null;
+  mockRespond = ({ name, args }) => {
+    if (name !== 'publish_trip') return Promise.resolve(ok([]));
+    const { p_client_request_id: key, ...rest } = args as { p_client_request_id: string };
+    const hash = JSON.stringify(rest);
+    if (made === null) {
+      made = { key, hash };
+      return Promise.resolve({
+        data: null,
+        error: { message: 'TypeError: Network request failed', details: '', hint: '', code: '' },
+        status: 0,
+      });
+    }
+    if (made.key !== key) return Promise.resolve(raised('booking_conflict', 409));
+    return Promise.resolve(made.hash === hash ? published : raised('idempotency_key_reused', 422));
+  };
+}
+const quoteOf = (quoteId: string, ttlMs: number) => ({
+  data: {
+    quoteId,
+    durationS: 22 * 60,
+    expiresAt: new Date(Date.now() + ttlMs).toISOString(),
+    route: null,
+  },
+  error: null,
+});
+const button = (name: string) => screen.getByRole('button', { name });
+/** Lets the 500 ms quote wait and its answer pass. */
+const settleQuote = () => act(() => new Promise<void>((done) => setTimeout(done, 700)));
+
+describe('M20: a publish whose answer was lost', () => {
+  it('Publish again after the 10 min quote ran out finds the trip', async () => {
+    lossyServer();
+    mockKeys = [...KEYS];
+    quoter
+      .mockResolvedValueOnce(quoteOf(QUOTE_ID, 1_500))
+      .mockResolvedValue(quoteOf(TRIP_ID, 600_000));
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(button('Publish'));
+    await screen.findByText('No connection. Check your network and try again.');
+    await act(() => new Promise<void>((done) => setTimeout(done, 1_600)));
+    await fireEvent.press(button('Publish'));
+    await waitFor(() => expect(mockCalls).toHaveLength(2));
+    await act(() => Promise.resolve());
+    expect(screen.queryByText(/already sent with different details/)).toBeNull();
+    expect(mockReplace).toHaveBeenCalledWith('/publish/done');
+  });
+
+  it('Back, Next and Publish again with the same draft finds the trip', async () => {
+    lossyServer();
+    mockKeys = [...KEYS];
+    let show: (page: ReactNode) => void = () => undefined;
+    function Pages() {
+      const [page, setPage] = useState<ReactNode>(<PublishReviewRoute key="first" />);
+      useEffect(() => {
+        show = setPage;
+      }, []);
+      return page;
+    }
+    await renderIn(<Pages />, filled());
+    await fireEvent.press(button('Publish'));
+    await screen.findByText('No connection. Check your network and try again.');
+    await act(() => show(<PublishSeatsRoute />));
+    await act(() => show(<PublishReviewRoute key="second" />));
+    await fireEvent.press(button('Publish'));
+    await waitFor(() => expect(mockCalls).toHaveLength(2));
+    await act(() => Promise.resolve());
+    expect(
+      screen.queryByText('This clashes with another trip or ride at the same time.'),
+    ).toBeNull();
+    expect(mockReplace).toHaveBeenCalledWith('/publish/done');
+  });
+});
+
+describe('M20: what is kept of an unanswered publish', () => {
+  const sentArgs = () =>
+    mockCalls
+      .filter(({ name }) => name === 'publish_trip')
+      .map(({ args }) => args as Record<string, unknown>);
+
+  it('sends a weekly publish again with the same key and quote', async () => {
+    const lost = {
+      data: null,
+      error: { message: 'TypeError: Network request failed', details: '', hint: '', code: '' },
+      status: 0,
+    };
+    let calls = 0;
+    mockRespond = () =>
+      Promise.resolve(
+        (calls += 1) === 1
+          ? lost
+          : ok({ series_id: SERIES_ID, trip_ids: [TRIP_ID], first_departure_at: DEPARTURE }),
+      );
+    quoter
+      .mockResolvedValueOnce(quoteOf(QUOTE_ID, 1_500))
+      .mockResolvedValue(quoteOf(TRIP_ID, 600_000));
+    await renderIn(<PublishReviewRoute />, filled({ repeat: true }));
+    await fireEvent.press(button('Publish'));
+    await screen.findByText('No connection. Check your network and try again.');
+    await act(() => new Promise<void>((done) => setTimeout(done, 1_600)));
+    await fireEvent.press(button('Publish'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/publish/done'));
+    const [first, second] = sentArgs();
+    expect(second).toEqual(first);
+  });
+
+  it('takes a new key once the form changed', async () => {
+    lossyServer();
+    mockKeys = [...KEYS];
+    let back: () => void = () => undefined;
+    function Pages() {
+      const { dispatch } = usePublishDraft();
+      const [page, setPage] = useState('first');
+      useEffect(() => {
+        back = () => {
+          dispatch({ type: 'seats', seats: 2 });
+          setPage('second');
+        };
+      }, [dispatch]);
+      return <PublishReviewRoute key={page} />;
+    }
+    await renderIn(<Pages />, filled());
+    await fireEvent.press(button('Publish'));
+    await screen.findByText('No connection. Check your network and try again.');
+    await act(() => back());
+    await fireEvent.press(button('Publish'));
+    await waitFor(() => expect(mockCalls).toHaveLength(2));
+    const [first, second] = sentArgs();
+    expect(second?.['p_client_request_id']).not.toBe(first?.['p_client_request_id']);
+    expect(second?.['p_seats']).toBe(2);
+  });
+});
+
+describe('M20: a campus closed while the trip was written', () => {
+  it('says the campus is closed, reads the campuses again and stays up without it', async () => {
+    mockRespond = () => Promise.resolve(raised('not_found', 404, { field: 'campus_id' }));
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(button('Publish'));
+    await waitFor(() => expect(mockCalls).toHaveLength(1));
+    await act(() => Promise.resolve());
+    expect(
+      screen.getByText('This campus is closed for new trips. Choose another campus.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText("This trip isn't available.")).toBeNull();
+    expect(mockRetryCampuses).toHaveBeenCalled();
+  });
+});
+
+describe('M16: the point, the campus and the quote', () => {
+  it('with no campus yet, the point row leads somewhere', async () => {
+    await renderIn(<PublishRouteRoute />);
+    const row = screen.getByRole('button', { name: /^Where (do you start|are you heading)\?/ });
+    const state = row.props.accessibilityState as { disabled?: boolean } | undefined;
+    if (state?.disabled === true) return; // off would be honest too
+    await fireEvent.press(row);
+    const led =
+      mockPush.mock.calls.length > 0 ||
+      screen.queryAllByRole('radio', { name: /^CST Mar Roukoz/ }).length > 0;
+    expect(led).toBe(true);
+  });
+
+  it("starts with the member's last campus (05 M16 Shows, 5.B Offer a ride)", async () => {
+    mockRespond = () =>
+      Promise.resolve(ok([{ campus_id: mockCampus.id, last_chosen_at: '2026-12-01T08:00:00Z' }]));
+    await renderIn(<PublishRouteRoute />);
+    await waitFor(() => expect(mockCalls).toHaveLength(2));
+    // The two reads of the page: the last campus, and the home point that fills the start in (S0-124b).
+    expect((mockCalls as { name: string }[]).map((c) => c.name)).toEqual([
+      'get_my_recent_campuses',
+      'get_my_home_point',
+    ]);
+    await act(() => Promise.resolve());
+    expect(seen()?.campusId).toBe(mockCampus.id);
+  });
+
+  it('prefers the campus of the link to the last one', async () => {
+    const mockNear = { ...mockCampus, id: '1c6b4d2f-8e3a-4f9b-8d7c-2a3f4e5d6c7b', code: 'CXB' };
+    mockCampuses = { status: 'ready', campuses: [mockCampus, mockNear] };
+    mockParams = { campus: mockNear.id };
+    mockRespond = () =>
+      Promise.resolve(ok([{ campus_id: mockCampus.id, last_chosen_at: '2026-12-01T08:00:00Z' }]));
+    await renderIn(<PublishRouteRoute />);
+    await waitFor(() => expect(mockCalls).toHaveLength(2));
+    // The two reads of the page: the last campus, and the home point that fills the start in (S0-124b).
+    expect((mockCalls as { name: string }[]).map((c) => c.name)).toEqual([
+      'get_my_recent_campuses',
+      'get_my_home_point',
+    ]);
+    await act(() => Promise.resolve());
+    expect(seen()?.campusId).toBe(mockNear.id);
+  });
+
+  it('asks the quote again from Try again after no connection', async () => {
+    quoter.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'network', params: {}, hint: null, status: 0 },
+    });
+    await renderIn(<PublishRouteRoute />, filled());
+    await settleQuote();
+    expect(button('Next')).toBeDisabled();
+    await fireEvent.press(button('Try again'));
+    await waitFor(() => expect(button('Next')).toBeEnabled());
+    expect(quoter).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['rate_limited', 'edge_blocked'] as const)(
+    'asks the quote again from Try again after %s (05 §4.4)',
+    async (code) => {
+      quoter.mockResolvedValueOnce({
+        data: null,
+        error: { code, params: {}, hint: null, status: 429 },
+      });
+      await renderIn(<PublishRouteRoute />, filled());
+      await settleQuote();
+      expect(button('Next')).toBeDisabled();
+      await fireEvent.press(button('Try again'));
+      await waitFor(() => expect(button('Next')).toBeEnabled());
+    },
+  );
+
+  it.each([true, false])(
+    'on iPhone says a failed quote only from the page in front (in front: %s)',
+    async (inFront) => {
+      mockFocused = inFront;
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      const said = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+        .mockImplementation(() => undefined);
+      // The spy of the case before is the same one: its calls are not this case's.
+      said.mockClear();
+      quoter.mockResolvedValueOnce({
+        data: null,
+        error: { code: 'network', params: {}, hint: null, status: 0 },
+      });
+      await renderIn(<PublishRouteRoute />, filled());
+      await settleQuote();
+      expect(said.mock.calls.length > 0).toBe(inFront);
+      jest.restoreAllMocks();
+    },
+  );
+
+  it('keeps Next off for a point the chosen campus refuses (05 M16 Accept)', async () => {
+    quoter.mockResolvedValue({
+      data: null,
+      error: { code: 'pin_out_of_area', params: { field: 'pin', rule: 'too_close' }, hint: null },
+    });
+    await renderIn(<PublishRouteRoute />, filled({ campusId: mockCampus.id }));
+    await settleQuote();
+    expect(quoter).toHaveBeenCalled();
+    expect(button('Next')).toBeDisabled();
+  });
+
+  it('says why when the chosen campus refuses the point', async () => {
+    quoter.mockResolvedValue({
+      data: null,
+      error: { code: 'pin_out_of_area', params: { field: 'pin', rule: 'too_close' }, hint: null },
+    });
+    await renderIn(<PublishRouteRoute />, filled({ campusId: mockCampus.id }));
+    await settleQuote();
+    expect(
+      screen.getByText('This point is outside the area CoUSJ serves for now.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('keeps Next off for "by 07:40" after 07:30 while the drive is still being asked', async () => {
+    quoter.mockImplementation(() => new Promise(() => undefined));
+    await renderIn(<PublishRouteRoute />, filled({ leaveAt: '07:30', arriveBy: '07:40' }));
+    await settleQuote();
+    expect(button('Next')).toBeDisabled();
+  });
+
+  it('keeps a way to read the campuses again after its snackbar has gone', async () => {
+    mockCampuses = {
+      status: 'error',
+      error: { code: 'network', params: {} },
+      retrying: false,
+    };
+    jest.useFakeTimers();
+    try {
+      await renderIn(<PublishRouteRoute />);
+      expect(button('Try again')).toBeOnTheScreen(); // control: offered at first
+      await act(() => jest.advanceTimersByTimeAsync(10_100)); // its 10 s
+      await act(() => jest.advanceTimersByTimeAsync(2_000)); // its fade
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull(); // control: gone by now
+      // The campus row is the only thing left to press.
+      await fireEvent.press(screen.getByRole('button', { name: /· campus$/ }));
+      expect(
+        mockRetryCampuses.mock.calls.length > 0 ||
+          screen.queryByRole('button', { name: 'Try again' }) !== null,
+      ).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('M16: Android Back with the campus list open', () => {
+  it('closes the list and keeps the draft, and listens only while the list is open', async () => {
+    const handlers: (() => boolean | null | undefined)[] = [];
+    const add = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation((_event, handler) => {
+        const press = handler as () => boolean;
+        handlers.push(press);
+        return { remove: () => void handlers.splice(handlers.indexOf(press), 1) };
+      });
+    await renderIn(<PublishRouteRoute />, filled());
+    expect(handlers).toHaveLength(0);
+    await fireEvent.press(button('To CST Mar Roukoz. Change the campus'));
+    expect(screen.getByTestId('publish-campus-scroll')).toBeOnTheScreen();
+    let taken: boolean | null | undefined = false;
+    await act(() => {
+      taken = handlers.at(-1)?.();
+    });
+    expect(taken).toBe(true);
+    expect(screen.queryByTestId('publish-campus-scroll')).toBeNull();
+    expect(button('Next')).toBeOnTheScreen();
+    expect(seen()?.campusId).toBe(mockCampus.id);
+    expect(handlers).toHaveLength(0);
+    add.mockRestore();
   });
 });

@@ -20,6 +20,8 @@ export type TabIcon = Extract<AppIconName, `tab.${string}`>;
 export interface AppTabsProps {
   /** The counts of Trips, Requests and Chats. */
   counts: TabCounts;
+  /** A mandatory sheet is up over the tabs: TalkBack must not reach the bar behind it. */
+  behindSheet?: boolean;
 }
 
 export interface TabSpec {

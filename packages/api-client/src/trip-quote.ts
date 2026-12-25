@@ -1,22 +1,27 @@
 // quotePublish (B15; 04): one call to the trip-quote Edge Function in mode `publish`, under the caller's abort
 // signal; quoteInsert (B15 part 5b, for B33's M29): the same call in mode `insert`, the driver's quote for one
-// pending request on their trip; quoteInvite (B32 part 4): mode `invite`, the quote of an invite for a pin; quotePin (B27, for 05 M17): mode `pin`, the pin picker's check of one point. The answer is parsed with @cousj/schemas. functions-js resolves and never rejects: a non-2xx comes
+// pending request on their trip; quoteEdit (B36 part 3c, for M30): mode `edit`, the driver's quote for a trip's new departure; quoteInvite (B32 part 4): mode `invite`, the quote of an invite for a pin; quotePin (B27, for 05 M17): mode `pin`, the pin picker's check of one point. The answer is parsed with @cousj/schemas. functions-js resolves and never rejects: a non-2xx comes
 // back as an error with the unread Response, a network fault or an abort as an error without one (status 0:
 // `network`, or `timeout` when the signal aborted). The function's error body has a PostgREST RPC error's
 // shape, so it goes through the same parser (new codes pin_off_road and route_too_short).
 import {
+  parseEditQuote,
   parseInsertQuote,
   parseInviteQuote,
   parsePinQuote,
+  parsePinRefine,
+  PIN_REFINE_MAX,
   parsePublishQuote,
+  type EditQuote,
   type InsertQuote,
   type InviteQuote,
   type PinQuote,
+  type PinRefineAnswer,
   type PublishQuote,
 } from '@cousj/schemas';
 import { settle, type RpcResult } from './first-run-reads.ts';
 
-export type { InsertQuote, InviteQuote, PinQuote, PublishQuote };
+export type { EditQuote, InsertQuote, InviteQuote, PinQuote, PinRefineAnswer, PublishQuote };
 
 /** The caller rounds the pin before it is sent. */
 export interface PublishQuoteInput {
@@ -87,6 +92,32 @@ export async function quoteInsert(
   return invokeQuote(client, { mode: 'insert', request_id: requestId }, signal, parseInsertQuote);
 }
 
+export interface EditQuoteInput {
+  tripId: string;
+  /** The new departure; the server reads the trip, its stops and its promise itself. */
+  departureAt: Date;
+}
+
+/**
+ * The driver's quote for moving a scheduled trip's departure (03 §4.3 edit): the answer's `quoteId` is what
+ * update_trip is then called with (`p_route_quote_id`). `breaksPromise` is measured against the trip's CURRENT promise,
+ * which the patch may move: the screen asks `p_ack_late_risk` of the driver by comparing `campusEtaAt` with the
+ * promise after the patch, as update_trip does. A caller who is not the trip's driver gets `not_found`. Throws a RangeError when
+ * `departureAt` is an invalid Date (a programming error: the screen holds a valid time).
+ */
+export async function quoteEdit(
+  client: TripQuoteClient,
+  input: EditQuoteInput,
+  signal: AbortSignal,
+): Promise<RpcResult<EditQuote>> {
+  return invokeQuote(
+    client,
+    { mode: 'edit', trip_id: input.tripId, departure_at: input.departureAt.toISOString() },
+    signal,
+    parseEditQuote,
+  );
+}
+
 export interface InviteQuoteInput {
   tripId: string;
   /** The pin the invite comes from (`passenger_requests.id`). */
@@ -151,6 +182,29 @@ export async function quotePin(
     },
     signal,
     parsePinQuote,
+  );
+}
+
+/**
+ * The driver's refine of the passenger pins along their trip (B32, 04 §2.6; M28): mode `refine` with the trip and
+ * the first ten pin ids, never a coordinate. An answer about a pin that was not asked is a fault.
+ */
+export async function getPinRefine(
+  client: TripQuoteClient,
+  tripId: string,
+  pinIds: readonly string[],
+  signal: AbortSignal,
+): Promise<RpcResult<PinRefineAnswer>> {
+  const asked = pinIds.slice(0, PIN_REFINE_MAX);
+  const known = new Set(asked.map((id) => id.toLowerCase()));
+  return invokeQuote(
+    client,
+    { mode: 'refine', trip_id: tripId, passenger_request_ids: asked },
+    signal,
+    (answer) => {
+      const parsed = parsePinRefine(answer);
+      return parsed?.results.every((r) => known.has(r.id.toLowerCase())) ? parsed : null;
+    },
   );
 }
 

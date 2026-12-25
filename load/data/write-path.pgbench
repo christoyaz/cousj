@@ -1,0 +1,29 @@
+-- B101 part 2: the write path of a booked ride, as pgbench runs it on the LOCAL database (docs/runbooks/load-test.md):
+-- the driver accepts a pending request, then the two members swap three chat messages and each reads the thread and
+-- the conversation list. Each member calls as the `authenticated` role with their own claims, as PostgREST does.
+select w.request_id as req, w.quote_id as q, w.driver_id as drv, w.passenger_id as pax, w.trip_id as trip
+  from (select nextval('public.load_work_seq') as k) as s join public.load_work as w on w.n = s.k \gset
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":":drv","role":"authenticated"}', true);
+select public.accept_ride_request(':req', ':q');
+commit;
+select id as conv from public.conversations where trip_id = ':trip' \gset
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":":pax","role":"authenticated"}', true);
+select public.send_message(':conv', 'load message one', null, gen_random_uuid());
+commit;
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":":drv","role":"authenticated"}', true);
+select public.send_message(':conv', 'load message two', null, gen_random_uuid());
+select public.list_messages(':conv', null, null, 30);
+select public.list_conversations();
+commit;
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":":pax","role":"authenticated"}', true);
+select public.send_message(':conv', 'load message three', null, gen_random_uuid());
+select public.list_conversations();
+commit;

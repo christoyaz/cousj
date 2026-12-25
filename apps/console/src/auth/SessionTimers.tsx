@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Button } from '../components/ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/Dialog';
+import { useReturnFocus } from '../components/ui/useReturnFocus';
 import { useAuth } from './AuthProvider';
 
 const MINUTE = 60_000;
@@ -23,6 +24,7 @@ export function SessionTimers() {
   const navigate = useNavigate();
   const { startedAt, endLocal } = useAuth();
   const [warning, setWarning] = useState(false);
+  const returnFocus = useReturnFocus(warning);
   const lastActivity = useRef(0);
   const warned = useRef(false);
 
@@ -48,7 +50,7 @@ export function SessionTimers() {
       if (leaving) return;
       leaving = true;
       // The tab forgets the session at once (endLocal's first step); the server's answer is not waited for.
-      endLocal().catch(() => undefined);
+      endLocal(reason).catch(() => undefined);
       void navigate(`/login?reason=${reason}`, { replace: true });
     }
 
@@ -100,6 +102,8 @@ export function SessionTimers() {
         onInteractOutside={(event) => {
           event.preventDefault();
         }}
+        // The dialog opens by itself, with no button to go back to: focus returns to the field the person was in.
+        onCloseAutoFocus={returnFocus}
       >
         <DialogTitle>{t('console.session.idle.title')}</DialogTitle>
         <DialogDescription>{t('console.session.idle.body')}</DialogDescription>

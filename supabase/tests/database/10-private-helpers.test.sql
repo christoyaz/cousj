@@ -449,7 +449,7 @@ select is(
     'chat.read_only_after_cancel', 'chat.read_only_after_trip', 'eta.long_leg_slice_s', 'eta.tod_factors',
     'invite.max_created_per_day', 'invite.max_detour_growth_s', 'invite.max_pending_per_passenger',
     'invite.max_pending_per_trip', 'limits.blocks_per_day',
-    'limits.consents_per_day', 'limits.exports_per_day', 'limits.pin_search_per_10min', 'limits.pin_search_per_day',
+    'limits.consents_per_day', 'limits.contests_per_week', 'limits.exports_per_day', 'limits.live_starts_per_trip', 'limits.messages_per_day', 'limits.pin_search_per_10min', 'limits.pin_search_per_day',
     'limits.push_tokens_per_day', 'limits.quotes_per_min',
     'limits.reports_per_day',
     'limits.search_per_10min', 'limits.search_per_day', 'limits.trip_edits_per_day', 'limits.trips_per_day',

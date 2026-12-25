@@ -10,20 +10,28 @@
 // terms (X6) show only while the server lists them. S-LOAD and S-ERR as 05 §4.1. What each action does is
 // the caller's.
 import type { Consent } from '@cousj/api-client';
+import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useConnection } from '../../../lib/connection';
 import { formatDate } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { ConfirmSheet, ErrorState, ListRow, Skeleton } from '../../../ui';
+import { AppText, ConfirmSheet, ErrorState, ListRow, Skeleton } from '../../../ui';
+import { OfflineNotice } from '../../connection/OfflineNotice';
 import { PrivacyBar } from '../components/PrivacyBar';
 
 export type ConsentsState =
   | { status: 'loading' }
   | { status: 'error'; /** The mapped message, already translated. */ text: string }
-  | { status: 'ready'; consents: Consent[] };
+  | {
+      status: 'ready';
+      consents: Consent[];
+      /** The latest read failed: these are the rows read before (05 §4.1 S-ERR with data). */
+      stale?: boolean;
+    };
 
 /** Where a row leads: a legal text, or the phone's settings. */
 export type ConsentDestination = 'charter' | 'privacy_notice' | 'settings';
@@ -37,6 +45,8 @@ export interface ConsentsScreenProps {
   onWithdraw: (consent: Consent) => void;
   onBack: () => void;
   onRetry: () => void;
+  /** True while that retry runs: the error's "Try again" is busy (07 §5.11). */
+  retrying?: boolean;
   /** "Get help" on the error state opens M67 (05 §4.1; B26). */
   onHelp: () => void;
 }
@@ -79,11 +89,13 @@ export function ConsentsScreen({
   onWithdraw,
   onBack,
   onRetry,
+  retrying = false,
   onHelp,
 }: ConsentsScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
+  const { offline } = useConnection();
   const [asking, setAsking] = useState<Consent | null>(null);
   const title = t('privacy.consents.title');
   // The sheet closes once its withdrawal has run (busy back to null), whatever the answer.
@@ -163,6 +175,7 @@ export function ConsentsScreen({
         importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
       >
         <PrivacyBar title={title} onBack={onBack} testID="privacy-consents-bar" />
+        <OfflineNotice loaded={state.status === 'ready'} />
         {state.status === 'ready' ? (
           <ScrollView
             contentContainerStyle={{
@@ -170,6 +183,17 @@ export function ConsentsScreen({
               paddingBottom: bottom + theme.space['6'],
             }}
           >
+            {/* Offline, the offline strip above says it all: no retry then (05 §4.1 S-OFF). */}
+            {!offline && state.stale === true ? (
+              <View style={{ paddingHorizontal: tokens.layout.gutter }}>
+                <ErrorState
+                  loaded
+                  onRetry={onRetry}
+                  retrying={retrying}
+                  testID="privacy-consents-refresh"
+                />
+              </View>
+            ) : null}
             {state.consents.map((c) => {
               const action = press(c);
               return (
@@ -199,6 +223,7 @@ export function ConsentsScreen({
               <ErrorState
                 text={state.text}
                 onRetry={onRetry}
+                retrying={retrying}
                 onHelp={onHelp}
                 testID="privacy-consents-error"
               />
@@ -213,11 +238,19 @@ export function ConsentsScreen({
         confirm={{
           label: sheet === null ? '' : t(sheet.confirm),
           destructive: true,
+          disabled: offline,
           busy: asking !== null && busy === asking.purpose,
           onPress: () => {
             if (asking !== null) onWithdraw(asking);
           },
         }}
+        content={
+          offline ? (
+            <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t('states.offline.short')}
+            </AppText>
+          ) : undefined
+        }
         cancelLabel={t('common.cancel')}
         onCancel={() => setAsking(null)}
         testID="privacy-consents-withdraw"

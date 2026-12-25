@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  quoteEdit,
   quoteInsert,
   quoteInvite,
   quoteInviteForRequest,
@@ -505,5 +506,96 @@ describe('quoteInviteForRequest', () => {
       data: null,
       error: { code: 'not_found', params: { field: 'request_id' }, hint: 'errors.not_found' },
     });
+  });
+});
+
+const editAnswer = {
+  quote_id: '3f0c1c52-8a57-4d0e-9a52-0d5d3a1f7b11',
+  expires_at: '2026-12-23T05:10:00.000Z',
+  route_version: 3,
+  departure_at: '2026-12-23T05:20:00.000Z',
+  arrival_at: '2026-12-23T05:50:00.000Z',
+  campus_eta_at: '2026-12-23T05:50:00.000Z',
+  breaks_promise: false,
+  late_by_s: 0,
+  estimated: false,
+  shifts: [{ stop_id: '7b0c1c52-8a57-4d0e-9a52-0d5d3a1f7b44', shift_s: -600 }],
+  route: '_p~iF~ps|U',
+  stops: [
+    {
+      seq: 0,
+      kind: 'origin',
+      stop_id: '7b0c1c52-8a57-4d0e-9a52-0d5d3a1f7b44',
+      eta_at: '2026-12-23T05:20:00.000Z',
+    },
+    {
+      seq: 1,
+      kind: 'destination',
+      stop_id: '8b0c1c52-8a57-4d0e-9a52-0d5d3a1f7b55',
+      eta_at: '2026-12-23T05:50:00.000Z',
+    },
+  ],
+};
+
+describe('quoteEdit', () => {
+  it('sends the mode, the trip and the new departure as an instant, and parses the answer', async () => {
+    const { client, calls } = fake(() => ({ data: editAnswer, error: null }));
+    const signal = new AbortController().signal;
+    const result = await quoteEdit(
+      client,
+      { tripId, departureAt: new Date('2026-12-23T07:20:00+02:00') },
+      signal,
+    );
+    expect(result.error).toBeNull();
+    expect(result.data).toMatchObject({
+      quoteId: editAnswer.quote_id,
+      routeVersion: 3,
+      departureAt: editAnswer.departure_at,
+      breaksPromise: false,
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.name).toBe('trip-quote');
+    expect(calls[0]?.signal).toBe(signal);
+    expect(calls[0]?.body).toStrictEqual({
+      mode: 'edit',
+      trip_id: tripId,
+      departure_at: '2026-12-23T05:20:00.000Z',
+    });
+  });
+
+  it('a malformed answer is an error, not a quote', async () => {
+    const { client } = fake(() => ({ data: { ...editAnswer, quote_id: 'x' }, error: null }));
+    const result = await quoteEdit(
+      client,
+      { tripId, departureAt: new Date() },
+      new AbortController().signal,
+    );
+    expect(result.data).toBeNull();
+    expect(result.error).not.toBeNull();
+  });
+
+  it.each([
+    [404, 'not_found', '{"field":"trip_id"}', { field: 'trip_id' }],
+    [409, 'invalid_state', '{"field":"trip"}', { field: 'trip' }],
+    [409, 'route_changed', '{"field":"trip_id"}', { field: 'trip_id' }],
+    [429, 'rate_limited', null, {}],
+  ] as const)('reads a %i %s refusal', async (status, code, details, params) => {
+    const body = JSON.stringify({
+      code: `PT${String(status)}`,
+      message: code,
+      details,
+      hint: `errors.${code}`,
+    });
+    const { client } = fake(failure(status, body));
+    expect(
+      await quoteEdit(client, { tripId, departureAt: new Date() }, new AbortController().signal),
+    ).toStrictEqual({ data: null, error: { code, params, hint: `errors.${code}` } });
+  });
+
+  it('an invalid Date is a programming error', async () => {
+    const { client } = fake(() => ({ data: editAnswer, error: null }));
+    await expect(
+      quoteEdit(client, { tripId, departureAt: new Date('x') }, new AbortController().signal),
+    ).rejects.toThrow(RangeError);
   });
 });

@@ -16,9 +16,9 @@ Design: [08 §19](../design/08-security-privacy.md). Operations detail: DG [chap
 | Sign-in hook refusals                             | rule code and provider name only                                                                                                               | container rotation              | Built                                                                  |
 | Containers (database, API, auth, Realtime, proxy) | Docker `json-file`, 10 MB x 5 per container; the database logs DDL and slow statements                                                         | about 14 days at staging volume | Built in the compose file and deploy script; host values not read back |
 | Error tracking                                    | none: no error server ([ADR 0017](../adr/0017-staging-host-and-stack.md))                                                                      |                                 | Not used                                                               |
-| `private.job_runs`                                | job name, times, row counts, SQLSTATE                                                                                                          | no purge                        | Built                                                                  |
+| `private.job_runs`                                | job name, times, row counts, SQLSTATE                                                                                                          | 90 days                         | Built                                                                  |
 
-The design's test that searches all logs for e-mails, tokens and coordinates after an end-to-end run (PT-LOG-01) is **not built**. The "no personal data in logs" rule therefore rests on code review.
+The design's test that searches all logs for e-mails, tokens and coordinates after an end-to-end run (PT-LOG-01) is **not built**. The local test WAF lane checks only its own logs (`tools/waf/lane.int.test.ts`). For the rest, the "no personal data in logs" rule rests on code review.
 
 ## The audit log
 
@@ -39,7 +39,7 @@ Limits:
 ## Monitoring
 
 - `ops-health` function: database reachable, notification backlog, stale jobs, backup age and disk use, and the map router when configured. Token-protected (`supabase/functions/ops-health/`).
-- `uptime-probe` workflow: every two hours, host reachability and certificate dates; a failed run e-mails the maintainer. It runs only when the repository variables enable it.
+- `uptime-probe` workflow: every two hours, host reachability and certificate dates; a failed run e-mails the maintainer. It runs only when the repository variables enable it; no run is recorded here.
 - Nightly `core-invariants` job: compares seat counts and bookings and alerts administrators.
 - Hourly `export-sweep` records `files_overdue` if an export file outlives its life.
 - Not built: log-based alerting, rate-limit abuse alerts, wallet invariants.

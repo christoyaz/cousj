@@ -1,0 +1,90 @@
+# priv-01 (05 §19.2): the whole find-then-request path with location denied: the point is placed by a tap on the map
+# after "Not now" on the map's location explainer, the search runs, and a seat is asked for; no location prompt shows.
+# start-dev-client.yaml denies the Android location permission. Run it signed in as the passenger:
+# MAESTRO_PERSONA_USERNAME=maya.khoury. SEARCH_DAY (REQUIRED, the day chip's text, e.g. "Mon 28 Dec") is given with
+# `maestro test -e`, as for find-01; SEARCH_HOUR / SEARCH_MINUTE default to 08:05. State it needs: `pnpm demo:reset`,
+# then a trip of Karim Haddad's on SEARCH_DAY that Maya has not booked (see find-01). A second run needs a reset.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026. Android only
+# (set-time.yaml cannot set the iOS wheels). Not covered: a "common spot" instead of a map tap.
+# Not in the `core` suite: the Android lane gives it no SEARCH_DAY (tools/ci/maestro-run.ts).
+appId: app.cousj.dev
+tags:
+  - privacy
+---
+- runFlow: ../common/start-dev-client.yaml
+# Signs in as this persona itself: the Android lane runs each flow with no persona given.
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: maya.khoury
+- assertTrue:
+    condition: ${typeof SEARCH_DAY !== 'undefined' && !!SEARCH_DAY}
+    label: 'SEARCH_DAY was given (maestro test -e SEARCH_DAY="Mon 28 Dec")'
+- runFlow:
+    file: ../common/open-pin-picker.yaml
+    env:
+      TO_CAMPUS: 'yes'
+- assertNotVisible: 'While using the app'
+- takeScreenshot: priv-01-pin-picker
+- tapOn:
+    point: '50%,30%'
+# Confirm is inactive while the point is checked: try again until M22 is back.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: 'find.time'
+    timeout: 30000
+- repeat:
+    times: 4
+    while:
+      notVisible: '${SEARCH_DAY}'
+    commands:
+      - swipe:
+          from:
+            id: 'find.day'
+          direction: LEFT
+- tapOn: '${SEARCH_DAY}'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'find.time'
+      HOUR: "${typeof SEARCH_HOUR !== 'undefined' && SEARCH_HOUR || '08'}"
+      MINUTE: "${typeof SEARCH_MINUTE !== 'undefined' && SEARCH_MINUTE || '05'}"
+- tapOn:
+    id: 'find.action'
+- extendedWaitUntil:
+    visible:
+      id: 'results.list'
+    timeout: 60000
+- takeScreenshot: priv-01-results
+- tapOn: 'Karim Haddad.*'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 30000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet'
+    timeout: 30000
+- tapOn:
+    id: 'trip.action'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.request.sheet'
+    timeout: 30000
+- tapOn:
+    id: 'trip.request.submit'
+- extendedWaitUntil:
+    visible: 'Request pending'
+    timeout: 30000
+- assertNotVisible: 'While using the app'
+- takeScreenshot: priv-01-pending

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseRemovedMessage,
+  parseSecurityCancel,
   parseReportAction,
   parseReportConversation,
   parseReportDetail,
@@ -44,11 +45,19 @@ describe('parseReportList (admin_list_reports)', () => {
           target: { id: TARGET, displayName: 'Maya Khoury' },
           reporter: { id: REPORTER, displayName: 'Karim Saad' },
           assignedTo: null,
+          automatic: false,
           openOnTarget: 2,
         },
       ],
       nextCursor: 'abc=',
     });
+  });
+
+  it('keeps the mark of a report the system filed itself, on the queue and on the detail', () => {
+    const own = { ...row, reporter: null, automatic: true };
+    expect(parseReportList({ rows: [own], next_cursor: null })?.rows[0]?.automatic).toBe(true);
+    expect(parseReportDetail({ ...detail, reporter: null, automatic: true })?.automatic).toBe(true);
+    expect(parseReportDetail(detail)?.automatic).toBe(false);
   });
 
   it('keeps a missing person as null and an empty page as no rows and no cursor', () => {
@@ -260,10 +269,18 @@ describe('the report conversation', () => {
           id: '41',
           sender: 'target',
           body: 'Fictitious line.',
+          quickReply: null,
           sentAt: AT,
           removed: false,
         },
-        { id: '42', sender: 'system', body: 'Fictitious line.', sentAt: AT, removed: true },
+        {
+          id: '42',
+          sender: 'system',
+          body: 'Fictitious line.',
+          quickReply: null,
+          sentAt: AT,
+          removed: true,
+        },
       ],
       truncated: true,
     });
@@ -282,5 +299,19 @@ describe('the report conversation', () => {
       messageId: '41',
     });
     expect(parseRemovedMessage({ action_id: ID })).toBeNull();
+  });
+});
+
+describe('a safety cancel', () => {
+  it('reads what was cancelled', () => {
+    expect(
+      parseSecurityCancel({
+        action_id: ID,
+        trips_cancelled: 2,
+        bookings_cancelled: 3,
+        requests_cancelled: 1,
+      }),
+    ).toEqual({ actionId: ID, tripsCancelled: 2, bookingsCancelled: 3, requestsCancelled: 1 });
+    expect(parseSecurityCancel({ action_id: ID })).toBeNull();
   });
 });

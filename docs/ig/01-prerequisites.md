@@ -37,6 +37,8 @@ The default for USJ machines is **Docker Engine inside WSL2** (on Linux, the Doc
 
 The doctor's Docker line only asks the engine for its server version, so it passes with either.
 
+If `docker` answers that it cannot connect, the engine is not started. On Ubuntu with systemd, `sudo systemctl start docker`; on a WSL Ubuntu without systemd, `sudo service docker start`.
+
 ## 1.4 Plain Linux (Ubuntu LTS) and macOS
 
 **Ubuntu LTS** (a fresh WSL Ubuntu distro counts). Install Git, Node 24 (any way that gives 24.12 or newer 24.x, for example the `.nvmrc` value with nvm), Corepack for pnpm and Docker Engine, and give your user the right to run `docker` without `sudo`. Everything else comes from `pnpm install` and `pnpm setup:tools`. This is the Linux the CI and the host scripts run on, so `pnpm verify:fast` and the stack are expected to work. UNVERIFIED until B107 runs it on a plain machine.

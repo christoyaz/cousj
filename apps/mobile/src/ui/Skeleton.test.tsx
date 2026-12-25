@@ -280,3 +280,50 @@ describe('Skeleton (07 §5.11 "Loading"; 05 §4.1 S-LOAD)', () => {
     expect(announce.mock.calls).toEqual([[pseudo, { queue: true }]]);
   });
 });
+
+describe('Skeleton in the trip card’s shape (07 §5.11: "the card’s layout"; 05 M23)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+  const draw = async () => {
+    await renderWithI18n(<Skeleton screen="Results" rows={2} layout="tripCard" />);
+    await pass(300);
+  };
+  const all = (part: string) => screen.queryAllByTestId(`${ID}-${part}`, hidden);
+
+  it('draws each card as its two times, the divider and the driver row, with no tile', async () => {
+    await draw();
+    expect(all('row')).toHaveLength(2);
+    expect(all('times')).toHaveLength(2);
+    expect(all('divider')).toHaveLength(2);
+    expect(all('driver')).toHaveLength(2);
+    expect(tiles()).toEqual([]);
+    expect(visibleTexts()).toEqual([]);
+  });
+
+  it('has the driver’s round avatar at the card’s size, and every shape hidden', async () => {
+    await draw();
+    const [avatar] = all('avatar');
+    expect(avatar).toHaveStyle({
+      width: tokens.size.avatarMd,
+      height: tokens.size.avatarMd,
+      borderRadius: tokens.radius.full,
+    });
+    for (const shape of [...all('avatar'), ...bars()]) {
+      expect(isHiddenFromAccessibility(shape)).toBe(true);
+    }
+    expect(screen.getByLabelText('Loading Results')).toBeOnTheScreen();
+  });
+
+  it('spaces the cards as the results do, and ends the driver row with the chevron', async () => {
+    await draw();
+    expect(screen.getByTestId(`${ID}-cards`, hidden)).toHaveStyle({ gap: tokens.space['3'] });
+    expect(all('chevron')).toHaveLength(2);
+  });
+
+  it('has one line in place of the two times for a ride from the campus', async () => {
+    await renderWithI18n(<Skeleton screen="Results" rows={1} layout="tripCardLeaves" />);
+    await pass(300);
+    expect(all('times')).toHaveLength(1);
+    expect(bars()).toHaveLength(3); // the departure, the name, the seats chip
+  });
+});

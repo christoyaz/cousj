@@ -93,8 +93,35 @@ database restore_<time>"` when done.
   `sudo /opt/cousj/current/infra/scripts/restore.sh <snapshot id> --live`, then type the phrase it shows. It stops
   every service except the database, saves the live database to `/opt/cousj/backups/pre-restore/`, recreates it
   from the snapshot and tells you to deploy. Run `deploy.sh <sha of the current release>` to start everything, then
-  replay the account deletions newer than the backup (01 §13.1; the domain routine is not built yet: list them from
-  `audit_log` by hand). It refuses while a deploy runs (nothing is changed); wait for the deploy, or stop it first.
+  replay the account deletions newer than the backup (01 §13.1; nothing replays them: the restored `audit_log` is the backup's and
+  does not hold them: list them from the copy in `backups/pre-restore/<time>.dump`). It refuses while a deploy runs (nothing is changed); wait for the deploy, or stop it first.
+  On staging the restored database holds its staff roles: see "A rebuilt host" below before restoring onto one.
+- **Old data comes back with a restore.** A backup holds what was stored when it was taken, so rows that the
+  nightly job has deleted since are back, and so is every push that was still waiting. The database's own scheduled
+  jobs (`pg_cron`) start again at once and work on the old data; nothing leaves while the other services are stopped.
+  After `--live` and before `deploy.sh`, run this (`compose` as below). It runs the retention job, then every job that
+  can queue a push, so that whatever came due since the backup is queued now, and **last** it cancels every unsent
+  push, so that none is sent again after the deploy (the messages stay in each member's inbox):
+
+  ```bash
+  compose exec -T db psql -U supabase_admin -d postgres <<'SQL'
+  select private.job_privacy_retention(now());
+  select private.job_trip_tick(now());
+  select private.job_auto_close(now());
+  select private.job_moderation_expiry(now());
+  select private.job_materialise_series(now());
+  update private.notification_outbox set status = 'cancelled', last_error = 'restored from a backup'
+    where status in ('pending', 'sending', 'failed');
+  SQL
+  ```
+
+  Read what it prints: an error must be explained before the deploy (a backup taken before 23 December 2026 has no
+  retention job: that one error is expected, and the other statements still run; run the job after the deploy). Then
+  `compose exec -T db psql -U supabase_admin -d postgres -c "select error from private.job_runs where job = 'privacy-retention' order by id desc limit 1"`
+  must show an empty error. Deploy right after: what comes due while the deploy runs is pushed as usual. Run the
+  retention job once more after the deploy, which may bring newer steps. It removes only what has passed its period:
+  accounts deleted since the backup are replayed by hand, as above.
+
 - **A `--live` that failed:** the message says which state it left. If the database is "gone or only partly
   restored", everything but the database is stopped and the copy from before is
   `/opt/cousj/backups/pre-restore/<time>.dump`. In the compose project of the current release (`compose` below stands
@@ -121,7 +148,24 @@ database restore_<time>"` when done.
   and the passwords from `.env`; applying the old hashes over them could lock the services out. Read the file, apply a
   single statement by hand only if a role is truly missing, and delete the copy afterwards.
 - **A rebuilt host:** follow `staging-host.md`, put the same four names in the new `.env`, deploy once, then restore
-  `--live`.
+  `--live`. On staging, between the deploy and the restore, run `sudo /opt/cousj/bin/demo-reset.sh staff-password`: the
+  new Keycloak has the public password on the staff accounts, and the restored database gives them their roles back.
+  The restore leaves Keycloak's own database alone, so the private password stays. If it was not run first, run it
+  right after the next deploy, then a full `demo-reset.sh` (it replaces the restored data) if anyone could have signed
+  in as staff in between: only that removes their console sessions and authenticators.
+
+## The drill on the local stack
+
+`pnpm drill:restore -- --replace-local-database` (Linux as root, a running local stack on this machine's Docker
+socket; it **replaces the local
+database**) runs `backup.sh`, `restore-drill.sh` and `restore.sh --live` as they are, against the local database and
+a repository in a temporary folder, with fictitious settings. It then checks the replaced database: every migration
+and scheduled job is there, pg_net is closed to members, Realtime is private only, the audit chain holds, an unsent push comes back and the statements above leave none to send, and a row
+past its period comes back with the restore and is removed by the retention job. It proves the scripts and the dump,
+not the host, Azure or the timers: the drill of step 7 is still needed there. If the live replacement fails or is
+interrupted, the local database may be incomplete and the copy it saved goes with the temporary folder: run
+`pnpm db:reset`. A run is recorded in
+`evidence/steps/b17/restore-drill-local.md`.
 
 ## When it fails
 
