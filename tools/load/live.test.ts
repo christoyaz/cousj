@@ -214,6 +214,79 @@ describe('plant and undo, with the database and the files replaced', () => {
     expect(a.events).toEqual([]);
     expect(b.events).toEqual([]);
   });
+  it('refuses a token whose account id is not a uuid, as driver or as rider, before any write', () => {
+    const bad = "x'; drop table public.trips; --";
+    for (const index of [0, 2]) {
+      const odd = rows.map((r, i) => (i === index ? { ...r, token: TOKEN(bad) } : r));
+      const { deps, events } = harness({ '/tmp/t.json': JSON.stringify(odd) });
+      expect(() => {
+        plant(plantArgs, deps);
+      }).toThrow(/uuid/);
+      expect(events).not.toContain('write');
+    }
+  });
+
+  it('refuses a flag value that undo could not put back, before it plants anything', () => {
+    for (const odd of ['', 'null']) {
+      const { deps, events } = harness({ '/tmp/t.json': JSON.stringify(rows) }, odd);
+      expect(() => {
+        plant(plantArgs, deps);
+      }).toThrow(/flag/);
+      expect(events).toEqual(['psql']);
+    }
+  });
+
+  it('plant then undo: the same ids are deleted that were planted, and the old flag comes back', () => {
+    const first = harness({ '/tmp/t.json': JSON.stringify(rows) }, 'true');
+    plant(plantArgs, first.deps);
+    const file = first.written['/tmp/l.json'] ?? '';
+    const planted = JSON.parse(file) as {
+      flag: string;
+      sessions: { session: string; trip: string }[];
+    };
+    expect(planted.flag).toBe('true');
+    const second = harness({ '/tmp/l.json': file });
+    undo({ command: 'undo', tokens: '', live: '/tmp/l.json', sessions: 7 }, second.deps);
+    const sql = second.scripts[0] ?? '';
+    expect(sql.startsWith('begin;\n')).toBe(true);
+    expect(sql).toContain("set value = 'true'::jsonb");
+    for (const { session, trip } of planted.sessions) {
+      // the planted script has this trip as a trip row and this session as a live session row
+      expect(first.scripts[1]).toContain(`'${trip}'`);
+      expect(first.scripts[1]).toContain(`values ('${session}', '${trip}'`);
+      expect(sql).toContain(`delete from public.trips where id in (`);
+      expect(sql).toContain(`'${trip}'`);
+      expect(sql).toContain(`'live:${session}'`);
+    }
+  });
+
+  it('refuses an undo file that names a trip or a session that is not a uuid, before any call', () => {
+    for (const entry of [
+      { session: U(901), trip: "x'; --" },
+      { session: "x'; --", trip: U(900) },
+    ]) {
+      const { deps, events } = harness({
+        '/tmp/l.json': JSON.stringify({ flag: 'true', sessions: [entry] }),
+      });
+      expect(() => {
+        undo({ command: 'undo', tokens: '', live: '/tmp/l.json', sessions: 7 }, deps);
+      }).toThrow(/uuid/);
+      expect(events).toEqual([]);
+    }
+  });
+
+  it('tells the person to delete the sessions file once undone', () => {
+    const out: string[] = [];
+    const { deps } = harness({
+      '/tmp/l.json': JSON.stringify({
+        flag: 'true',
+        sessions: [{ session: U(901), trip: U(900), driver: 'd0', riders: [] }],
+      }),
+    });
+    deps.out = (text) => out.push(text);
+    undo({ command: 'undo', tokens: '', live: '/tmp/l.json', sessions: 7 }, deps);
+    expect(out.join('')).toMatch(/delete the sessions file/);
+  });
 });
 
 describe('the SQL', () => {
@@ -229,6 +302,43 @@ describe('the SQL', () => {
     expect(sql).toContain(U(901));
     expect(sql).toContain("'confirmed'");
     expect(FLAG_ON_SQL).toContain("key = 'features.live_location'");
+  });
+  it('plants exactly this text: the trip, the three seats, the started trip, the session, the flag on', () => {
+    const sql = plantSql(s, { trip: U(900), session: U(901), bookings: [U(902), U(903), U(904)] });
+    expect(FLAG_ON_SQL).toBe(
+      "update public.app_settings set value = 'true'::jsonb where key = 'features.live_location';\n",
+    );
+    expect(sql)
+      .toBe(`insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label,
+  departure_at, latest_arrival_at, window_end_at, seats_total)
+select '${U(900)}', d.day, '${U(1)}', c.id, 'to_campus', 'SRID=4326;POINT(35.6267 33.9817)', 'Kaslik',
+  (d.day + time '06:00') at time zone 'Asia/Beirut', (d.day + time '06:40') at time zone 'Asia/Beirut',
+  (d.day + time '07:10') at time zone 'Asia/Beirut', 3
+from public.campuses as c, (select (now() at time zone 'Asia/Beirut')::date + 12 as day) as d where c.code = 'CST';
+insert into public.bookings (id, trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at,
+  edit_seq_seen)
+select s.id::uuid, t.id, s.rider::uuid, t.driver_id, 'confirmed', 'Kaslik', t.departure_at, t.window_end_at, 1
+from (values ('${U(902)}', '${U(100)}'), ('${U(903)}', '${U(101)}'), ('${U(904)}', '${U(102)}')) as s (id, rider), public.trips as t where t.id = '${U(900)}';
+update public.trips set status = 'in_progress', started_at = now(), driver_started_at = now() where id = '${U(900)}';
+insert into public.live_sessions (id, trip_id, driver_id, consent_version, started_at, expires_at)
+values ('${U(901)}', '${U(900)}', '${U(1)}', 'live_location@v2', now(), now() + interval '3 hours');
+`);
+  });
+  it('lets no id into SQL unchecked: a trip, session, driver, rider or booking that is not a uuid is refused', () => {
+    const ok = { trip: U(900), session: U(901), bookings: [U(902), U(903), U(904)] } as const;
+    const bad = "x'; drop table public.trips; --";
+    expect(() => plantSql(s, { ...ok, trip: bad })).toThrow(/uuid/);
+    expect(() => plantSql(s, { ...ok, session: bad })).toThrow(/uuid/);
+    expect(() => plantSql(s, { ...ok, bookings: [bad, U(903), U(904)] })).toThrow(/uuid/);
+    expect(() => plantSql({ ...s, driver: { ...s.driver, id: bad } }, ok)).toThrow(/uuid/);
+    expect(() =>
+      plantSql(
+        { ...s, riders: [{ ...(s.riders[0] as object), id: bad } as never, ...s.riders.slice(1)] },
+        ok,
+      ),
+    ).toThrow(/uuid/);
+    expect(() => undoSql([{ trip: bad, session: U(901) }])).toThrow(/uuid/);
+    expect(() => undoSql([{ trip: U(900), session: bad }])).toThrow(/uuid/);
   });
   it('removes exactly what it planted: the whole text, nothing wider (review M3)', () => {
     expect(undoSql([{ trip: U(900), session: U(901) }])).toBe(
