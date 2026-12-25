@@ -1,7 +1,7 @@
 # The weekly run on `main` (design 09 §5.1, §5.4). B02b ships the skeleton with its `docs-pdf` job: the
 # docs checks with the TODO(docs) count, and the docs PDFs built in the pinned pandoc container, kept as
 # an artefact for 14 days. lychee and markdownlint join the job later; the other weekly jobs arrive with
-# their steps (android-compat, trivy, zap B50, waf-lane B50a; compose-smoke is compose-smoke.yml, B17). B06 added `ios-sim`, which
+# their steps (trivy, zap B50; compose-smoke is compose-smoke.yml, B17, and waf-lane is waf-lane.yml, B50a). B06 added `ios-sim`, which
 # calls ios-sim.yml for main with the ios-evidence suite (09 §5.4). Sunday 04:00 UTC.
 name: weekly
 
@@ -53,3 +53,28 @@ jobs:
       suite: ios-evidence
     secrets:
       CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+
+  # android-compat (design 09 §5.4; B21): the Android lane on Android 11 with a small screen at font scale 2.0, in
+  # landscape (the `a11y` flows) and in dark mode. No secret. On the schedule it waits for the variable
+  # ANDROID_COMPAT, set once runs by hand have passed, since a red scheduled run on main stops the line. Try them by
+  # dispatching android-e2e.yml with each variant's inputs: dispatching weekly.yml also spends iOS build minutes.
+  # In the landscape run `a11y/font-scale-2` runs at scale 2.0, as it always does, and `a11y/landscape` at 1.0.
+  android-compat:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.ANDROID_COMPAT == 'on' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { variant: small, suite: core, profile: small, font: '2.0' }
+          - { variant: landscape, suite: a11y, orientation: landscape }
+          - { variant: dark, suite: core, dark: true }
+    uses: ./.github/workflows/android-e2e.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+    with:
+      suite: ${{ matrix.suite }}
+      api-level: '30'
+      profile: ${{ matrix.profile || '' }}
+      font-scale: ${{ matrix.font || '1.0' }}
+      orientation: ${{ matrix.orientation || 'portrait' }}
+      dark-mode: ${{ matrix.dark == true }}

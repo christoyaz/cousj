@@ -2547,6 +2547,11 @@ private:
     - private.copy_series_route(uuid, uuid)
     - private.materialise_series(uuid, timestamp with time zone)
     - private.job_materialise_series(timestamp with time zone)
+    # B29 part 3, 03 §1.5, §6 (drafted by Claude from 03 §1.1 "Internal: other functions and pg_cron (owner)"):
+    # the two triggers that keep each occurrence's wall time and the nightly job that restores it.
+    - private.anchor_series_trip()
+    - private.reanchor_series_trip()
+    - private.job_dst_reanchor(timestamp with time zone)
     # B29 part P3a, 03 §4.2 step 7 (drafted by Claude from 03 §1.1 "Internal: other functions and pg_cron (owner)"):
     # the weekly repeat's input checks, which publish_trip's repeat path calls (P3b).
     - private.repeat_date(jsonb, text)

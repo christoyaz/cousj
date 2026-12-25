@@ -359,6 +359,15 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_materialise_series(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_materialise_series(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_materialise_series(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.anchor_series_trip()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.anchor_series_trip()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.anchor_series_trip()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.reanchor_series_trip()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.reanchor_series_trip()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.reanchor_series_trip()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_dst_reanchor(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_dst_reanchor(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_dst_reanchor(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.repeat_date(jsonb, text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.repeat_date(jsonb, text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.repeat_date(jsonb, text)', false);
