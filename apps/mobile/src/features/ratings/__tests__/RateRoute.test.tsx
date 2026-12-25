@@ -21,6 +21,12 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ bookingId: '9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c' }),
 }));
 
+let mockKeys = 0;
+jest.mock('expo-crypto', () => ({
+  ...jest.requireActual<object>('expo-crypto'),
+  randomUUID: () => `key-${String((mockKeys += 1))}`,
+}));
+
 const mockRpc = jest.fn<unknown, [string, unknown?]>();
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
@@ -44,7 +50,14 @@ const pending = (role: 'driver' | 'passenger') => ({
 function answer(role: 'driver' | 'passenger', offerReport = false) {
   mockRpc.mockImplementation((name: string) =>
     name === 'list_pending_ratings'
-      ? ok([pending(role)])
+      ? ok([
+          {
+            ...pending(role),
+            booking_id: '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f',
+            other: { user_id: DRIVER, first_name: 'Rita', last_name: 'Nassar', verified: true },
+          },
+          pending(role),
+        ])
       : ok({ revealed: false, offer_report: offerReport }),
   );
 }
@@ -126,6 +139,12 @@ describe('M48 Rate', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.getByTestId('rate.refusal')).toBeTruthy());
     expect(screen.getByRole('radio', { name: '5 stars' })).toBeChecked();
+    // A retry of the same stars and tags sends the same key (03 §4.5).
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    const keys = sent().map(([, args]) => (args as Record<string, unknown>)['p_client_request_id']);
+    expect(keys[0]).toEqual(expect.any(String));
+    expect(keys[1]).toBe(keys[0]);
   });
 
   it('takes "already rated" as done, and still offers the report after two stars', async () => {
