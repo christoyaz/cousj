@@ -524,6 +524,7 @@ actioned | dismissed ──reopen (admin, reason)──▶ in_review
 ```
 *(As built, B40 part 2, Thu 17 Dec 2026: a report that was escalated before it closed reopens as `escalated`, via `in_review`, so only an admin decides it again.)*
 *As built (B40 part 1, Thu 17 Dec 2026):* 02's enum as built (B39) is `open`, `in_review`, `escalated`, `actioned`, `dismissed`, so escalation is the state `escalated` and there is no `escalated_at`; `admin_list_reports` takes it as its `escalated` filter (`yes`, `no`, `any`) and lists it first. `admin_get_report` returns the evidence snapshot as filed and no live message.
+*(As built Thu 24 Dec 2026, B39: a report the system filed itself has no reporter and is marked in its evidence. Both reads say `automatic`, and the queue and the detail show "Automatic" as its reporter, not "Deleted member". With no reporter (automatic, or a deleted account), no `report.closed` is sent, and the Dismiss dialog does not promise one.)*
 
 **Queue (`/reports`):**
 - Filters: status (default `open` + `in_review`), escalated (yes / no / any), category (02 enum `report_category`: `harassment`, `inappropriate_message`, `unsafe_driving`, `asked_for_cash_or_fare`, `fake_identity`, `discrimination`, `spam`, `low_rating_followup` X4, `payment` X6, `charter`, `other`), source (where it was filed: profile, chat, trip, rating X4, Urgence screen X5; the data-model section names the column), assigned (me / unassigned / anyone).
