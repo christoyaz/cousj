@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(52);
+select plan(53);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -225,6 +225,11 @@ select is(pg_temp.apply($$select set_config('t.q', jsonb_set(pg_temp.base(), '{s
     to_jsonb((select t.departure_at + interval '1 minute' from public.trips as t
       where t.id = 'a2800000-0000-4000-8000-000000000001'))::jsonb)::text, true)$$) #>> '{answer,reason}', 'origin',
   'a quote whose origin is not the departure is not applied');
+
+select is(pg_temp.apply($$select set_config('t.q', jsonb_set(pg_temp.base(), '{stops,0,eta_at}',
+    to_jsonb((select t.departure_at + interval '200 milliseconds' from public.trips as t
+      where t.id = 'a2800000-0000-4000-8000-000000000001'))::jsonb)::text, true)$$) #>> '{answer,applied}', 'true',
+  'an origin within a second of the departure is applied (milliseconds are cut on the way)');
 
 -- Unknown quotes and trips (a quote applied once leaves the route version one higher, so it answers stale next time).
 select is(pg_temp.out(pg_temp.call('svc', format('select svc.apply_route_recompute(%L::uuid, %L::uuid)',

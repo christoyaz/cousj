@@ -278,13 +278,13 @@ begin
     return jsonb_build_object('applied', false, 'reason', 'expired');
   end if;
   -- An estimate does not replace an estimate: the route stays as it was until a real answer comes, and the open
-  -- insert and edit quotes of the driver are not voided for nothing (04 §2.6).
+  -- insert and edit quotes of the driver are not voided for nothing (04 §3.7).
   if (v_quote.estimated or v_quote.provider = 'fallback') and v_trip.route_status = 'estimated' then
     return jsonb_build_object('applied', false, 'reason', 'estimate_over_estimate');
   end if;
   -- The origin is the departure: a quote that starts anywhere else is not one for this trip (as check_edit_quote
-  -- asks of an edit), and its stops would break the trip's own time checks.
-  if (v_quote.stops -> 0 ->> 'eta_at')::timestamptz is distinct from v_trip.departure_at then
+  -- asks of an edit, to within a second as publish does), and its stops would break the trip's own time checks.
+  if abs(extract(epoch from (v_quote.stops -> 0 ->> 'eta_at')::timestamptz - v_trip.departure_at)) >= 1 then
     return jsonb_build_object('applied', false, 'reason', 'origin');
   end if;
   v_arrival := (v_quote.stops -> -1 ->> 'eta_at')::timestamptz;
