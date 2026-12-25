@@ -417,7 +417,7 @@ rows:
       - tools/pentest/priv/pt-priv-02.int.test.ts
       - supabase/tests/database/80-account-deletion-request.test.sql
       - supabase/tests/database/87-deletion-coverage.test.sql
-    note: "A deletion asked through the API and completed by its job, for a member who files a report, is reported, offers a trip with one seat request and asks for an export: every column of the app, sign-in, Storage and broadcast tables is searched for the planted values and their identifiers, and only the listed places keep any. Not tested here: cancel reasons, the pickup names of the member's own seats, invite notes, trips somebody rode, the trip edit history, the 12-month removals, the removal of the export file (its function is not run here) and the delete screen. Backups are not covered."
+    note: "A deletion asked through the API and completed by its job, for a member who files a report, is reported, offers a trip with one seat request and asks for an export: every column of the app, sign-in, Storage and broadcast tables is searched for the planted values and their identifiers, and only the listed places keep any. A keyed one-way code of the identity also stays while a report is open, which the search cannot see (pgTAP 86). Not tested here: cancel reasons, the pickup names of the member's own seats, invite notes, trips somebody rode, the trip edit history, the 12-month removals, the removal of the export file (its function is not run here) and the delete screen. Backups are not covered."
   - id: PT-PRIV-03
     area: Privacy
     status: proven
