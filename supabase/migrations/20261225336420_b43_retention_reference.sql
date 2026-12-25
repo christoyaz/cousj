@@ -35,8 +35,8 @@ revoke all on function private.job_retention_reference(timestamptz) from public,
 comment on function private.job_retention_reference(timestamptz) is
   'Nightly privacy-retention step (02 §10.1): holidays more than 2 years past, by Beirut date. Returns the rows deleted.';
 
--- From 20261225336210's text; only the new blocks are added.
--- replaces: private.job_privacy_retention 20261225336210
+-- From 20261225336410's text; only the new blocks are added.
+-- replaces: private.job_privacy_retention 20261225336410
 create or replace function private.job_privacy_retention(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
