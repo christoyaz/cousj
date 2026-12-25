@@ -109,7 +109,7 @@ as $$
 $$;
 revoke all on function private.recompute_candidates(timestamptz, integer) from public, anon, authenticated, service_role;
 comment on function private.recompute_candidates(timestamptz, integer) is
-  'B36, 04 §3.3.4: the ids of up to 20 future scheduled or boarding trips whose route needs a recompute at p_now, soonest first, leaving out one whose route as it stands was quoted in the 30 minutes before p_now.';
+  'B36, 04 §3.3.4: the ids of up to 20 future scheduled or boarding trips whose route needs a recompute at p_now, soonest first, leaving out one whose route as it stands was quoted in the 30 minutes before p_now (a straight-line fallback quote does not count).';
 
 create function svc.recompute_candidates(p_limit integer default 20) returns jsonb
 language sql stable security definer set search_path = ''
