@@ -16,6 +16,8 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { ConfirmSheet, ErrorState, Skeleton } from '../../../ui';
 import { signOutHere } from '../../restricted';
+// From its own file, not the ratings index.
+import { useRatingSummary } from '../../ratings/useRatingSummary';
 import { useMyProfile } from '../queries';
 import { ProfileScreen, type ProfileDestination } from './ProfileScreen';
 import { OfflineNotice } from '../../connection';
@@ -29,6 +31,7 @@ const SKELETON_ROWS = 6;
 /** Where each row goes (05 §3.2). */
 const PATHS: Record<ProfileDestination, string> = {
   editProfile: '/profile/edit',
+  ratings: '/profile/ratings',
   privacyCentre: '/privacy',
   blockedMembers: '/profile/blocked',
   myReports: '/profile/reports',
@@ -43,6 +46,8 @@ export function ProfileTab() {
   const { t } = useTranslation();
   const profile = useMyProfile();
   const { state } = profile;
+  const summary = useRatingSummary().query;
+  const ratings = summary.status === 'ready' && summary.summary.on;
   const [asking, setAsking] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   // One page per tap: a second tap before this tab is focused again opens nothing.
@@ -83,6 +88,7 @@ export function ProfileTab() {
           router.push(PATHS[destination]);
         }}
         onSignOut={() => setAsking(true)}
+        ratings={ratings}
       />
     );
   } else {

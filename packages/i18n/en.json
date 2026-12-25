@@ -2235,5 +2235,21 @@
   "ratings.tag.punctual": "Punctual",
   "ratings.tag.safeDriving": "Safe driving",
   "ratings.tag.friendly": "Friendly",
-  "ratings.tag.cleanCar": "Clean car"
+  "ratings.tag.cleanCar": "Clean car",
+  "ratings.mine.title": "Ratings & reliability",
+  "ratings.mine.average.a11y_one": "Average {{average}} out of 5, {{count}} rating",
+  "ratings.mine.average.a11y_other": "Average {{average}} out of 5, {{count}} ratings",
+  "ratings.mine.count_one": "{{count}} rating",
+  "ratings.mine.count_other": "{{count}} ratings",
+  "ratings.mine.pending": "Your average appears after {{min}} ratings ({{count}} so far).",
+  "ratings.mine.wentWell": "What went well",
+  "ratings.mine.reliability": "Reliability",
+  "ratings.mine.lateCancellations": "Late cancellations",
+  "ratings.mine.noShows": "No-shows",
+  "ratings.mine.lateArrivals": "Late arrivals",
+  "ratings.mine.item.a11y": "{{label}}, {{value}}",
+  "ratings.mine.off": "Ratings are not available.",
+  "ratings.mine.error": "Couldn't load your ratings.",
+  "profile.section.rides": "Your rides",
+  "profile.row.ratings": "Ratings & reliability"
 }
