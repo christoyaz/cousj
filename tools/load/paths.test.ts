@@ -156,3 +156,20 @@ describe('links that lead into the repository by a second route (round 2)', () =
     expect(readdirSync(dir)).toEqual(['isdir']);
   });
 });
+
+describe('writePrivate through a link and `..`', () => {
+  it('writes where the checked path says, not where the kernel would walk through a link first', () => {
+    const base = scratch();
+    mkdirSync(join(base, 'a'));
+    mkdirSync(join(base, 'b', 'sub'), { recursive: true });
+    symlinkSync(join(base, 'b', 'sub'), join(base, 'a', 'link'));
+    try {
+      // A template string: `join` would fold the `..` away before the call.
+      writePrivate(`${base}/a/link/../leak.json`, '{}');
+      expect(readdirSync(join(base, 'a'))).toContain('leak.json');
+      expect(readdirSync(join(base, 'b'))).not.toContain('leak.json');
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
