@@ -1082,6 +1082,31 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
     ]);
   });
 
+  it('refuses 19 members, and 20 entries that are not 20 different members (one token twice)', async () => {
+    const make = (tokens: string[]): string =>
+      JSON.stringify(tokens.map((token, i) => ({ user: `m${String(i)}`, token })));
+    const distinct = Array.from({ length: 20 }, (_, i) => jwt(`sub-${String(i)}`));
+    tokenFile = make(distinct.slice(0, 19));
+    await expect(load('signed-in', env)).rejects.toThrow(/20 different members/);
+    tokenFile = make([...distinct.slice(0, 19), distinct[0] ?? '']);
+    await expect(load('signed-in', env)).rejects.toThrow(/20 different members/);
+    tokenFile = make(Array.from({ length: 20 }, () => distinct[0] ?? ''));
+    await expect(load('signed-in', env)).rejects.toThrow(/20 different members/);
+    tokenFile = make(distinct);
+    await expect(load('signed-in', env)).resolves.toBeDefined();
+  });
+
+  it('asks the search function to treat only 200 and 429 as expected, and writes no check for a 429', async () => {
+    tokenFile = twenty;
+    const mod = await load('signed-in', env);
+    const run = mod['default'] as (data: unknown) => void;
+    k6.state.answers.push(answer([], 429));
+    run({ ids: { CFDSS: 'c1' } });
+    expect(k6.state.expected).toEqual([[200, 429]]);
+    expect(k6.state.checks).toEqual([]);
+    expect(recorded('rate_limited')).toEqual([1]);
+  });
+
   it('is as long as STAGING_MINUTES says, 1 to 5 whole minutes and never longer', async () => {
     tokenFile = twenty;
     const lengthOf = async (minutes: string): Promise<unknown> => {
