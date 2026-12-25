@@ -1,9 +1,10 @@
 // B101 part 2: the token minter signs in fictitious member personas of the local stack, and for Christo's one small
-// staging run (23 Dec 2026) of our staging API only (ADR 0025).
+// staging run (23 Dec 2026) of our staging API only (ADR 0032).
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { repoRoot } from '../checks/lib/repo.ts';
 import {
+  HOP_TIMEOUT_MS,
   LOCAL_API,
   STAFF_CODES,
   STAGING_API,
@@ -67,7 +68,7 @@ describe('tokenFileText', () => {
 });
 
 describe('viaLoopback', () => {
-  it('sends the local issuer host to 127.0.0.1 and keeps the Host header', () => {
+  it('sends the local issuer host to 127.0.0.1 and names the host it stood for', () => {
     expect(viaLoopback('http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev/x?a=1')).toEqual({
       url: 'http://127.0.0.1:8080/realms/usj-dev/x?a=1',
       host: 'idp.127.0.0.1.sslip.io:8080',
@@ -190,7 +191,7 @@ describe('the minter has no other way out than hop (second review)', () => {
     const source = readFileSync(`${repoRoot}tools/load/tokens.ts`, 'utf8');
     expect(source.match(/\bfetch\(/g)).toHaveLength(1);
     expect(source).toMatch(
-      /return fetch\(target\.url, \{ \.\.\.init, headers, redirect: 'manual' \}\)/,
+      /return fetch\(target\.url,[^;]*redirect: 'manual'[^;]*signal: AbortSignal\.timeout\(HOP_TIMEOUT_MS\)/s,
     );
   });
 });
@@ -295,5 +296,58 @@ describe('mint (review M2, M3): the sign-in loop with its guards', () => {
       mint({ ...local, out: `${repoRoot}tokens.json` }, deps(at('12:00'))),
     ).rejects.toThrow(/outside the repository/);
     expect(calls).toEqual([]);
+  });
+});
+
+describe('review of the tokens part: limits and refusals', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('gives every request a time limit, so a stalled sign-in cannot slide into a quiet window', async () => {
+    const fetchStub = vi.fn(() => Promise.resolve(new Response(null, { status: 302 })));
+    vi.stubGlobal('fetch', fetchStub);
+    await hop(LOCAL_API, `${LOCAL_API}/auth/v1/authorize`);
+    const init = (fetchStub.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(HOP_TIMEOUT_MS).toBeGreaterThan(0);
+    expect(HOP_TIMEOUT_MS).toBeLessThanOrEqual(30_000);
+  });
+
+  it('refuses a URL that carries a login or a password, on both stacks', () => {
+    expect(
+      hopAllowed(STAGING_API, 'https://user:sekret@idp.cousj-staging.duckdns.org/x?code=abc'),
+    ).toBe(false);
+    expect(hopAllowed(STAGING_API, 'https://user@idp.cousj-staging.duckdns.org/x')).toBe(false);
+    expect(hopAllowed(LOCAL_API, 'http://user:sekret@127.0.0.1:54321/x')).toBe(false);
+  });
+
+  it('refuses a count the persona list cannot fill, and every count that is not a whole number in range', () => {
+    const base = ['--out', '/tmp/t.json'];
+    for (const count of ['36', '40', '1.5', 'abc', '-1', '0', 'NaN', '']) {
+      expect(() => parseTokenArgs([...base, '--count', count])).toThrow(/whole number/);
+    }
+    expect(personaNames(35)).toHaveLength(35);
+    expect(parseTokenArgs([...base, '--count', '35']).count).toBe(35);
+  });
+
+  it('stops when fewer personas than asked are available, never silently signing fewer in', async () => {
+    const written: string[] = [];
+    await expect(
+      mint(
+        { api: LOCAL_API, out: '/tmp/cousj-mint-test/tokens.json', count: 3, pauseMs: 0 },
+        {
+          key: 'k',
+          names: () => ['a.one', 'b.two'],
+          signIn: () => Promise.resolve('t'),
+          sleep: () => Promise.resolve(),
+          now: () => new Date('2026-12-24T12:00:00Z'),
+          write: (path) => {
+            written.push(path);
+          },
+        },
+      ),
+    ).rejects.toThrow(/only 2 of the 3/);
+    expect(written).toEqual([]);
   });
 });
