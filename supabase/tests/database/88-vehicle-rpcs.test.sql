@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(56);
+select plan(63);
 set local search_path = "$user", public, extensions;
 
 -- One call as a persona: the answer as jsonb, or {"error": "<sqlstate>:<message>", "detail": {...}}.
@@ -189,6 +189,34 @@ select is((select is_default::text || ' ' || colour from public.vehicles where p
 select is(pg_temp.run('U-ACC', pg_temp.save(jsonb_build_object('id',
     (select id from public.vehicles where plate = 'X2'), 'plate', 'X2', 'def', true))) ->> 'is_default', 'true',
   'an edit moves the default');
+
+-- A car a ride uses keeps its model and plate: V1 is on T1 (see the top). Colour and year may change.
+create function pg_temp.v1(p jsonb) returns text
+language sql volatile as $$
+  select coalesce(r ->> 'error' || coalesce(' ' || (r -> 'detail' ->> 'rule'), ''), 'saved')
+  from (select pg_temp.run('U-DRV', pg_temp.save('{"id": "a5700000-0000-4000-8000-000000000001", "plate": "X100001"}' || p)) as r) as x
+$$;
+select is(pg_temp.v1('{"plate": "X9"}'), 'PT409:vehicle_in_use identity', 'a coming ride: the plate stays');
+select is(pg_temp.v1(jsonb_build_object('model', pg_temp.model_id('t-zephyr'))), 'PT409:vehicle_in_use identity',
+  'and the model');
+select is(pg_temp.v1('{"colour": "red", "year": 2021, "plate": " x 100 001 "}'), 'saved', 'colour and year may change');
+alter table public.trips disable trigger trips_status;
+update public.trips set status = 'arrived', arrived_at = now() - interval '59 minutes'
+where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.v1('{"plate": "X9"}'), 'PT409:vehicle_in_use identity', 'arrived 59 minutes ago: riders still read it');
+update public.trips set arrived_at = now() - interval '61 minutes' where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.v1('{"plate": "X9"}'), 'saved', 'an hour after arrival the plate may change');
+insert into public.trip_series (driver_id, campus_id, direction, home_pin, home_label, weekdays, local_departure_time,
+  local_latest_arrival_time, seats_total, starts_on, vehicle_id)
+select t.driver_id, t.campus_id, t.direction, t.home_pin, t.home_label, array[1]::smallint[], '07:00', '08:00', 2,
+  current_date, 'a5700000-0000-4000-8000-000000000001'
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.v1('{"plate": "X8"}'), 'PT409:vehicle_in_use identity', 'a series not ended holds the plate too');
+
+-- The caller's saves queue on their own lock (03 §1.8 level 4), so two cannot both pass the cap.
+select ok(exists (select 1 from pg_catalog.pg_locks as l, (select private.lock_key('user', pg_temp.uid('U-DRV')) as k) as x
+  where l.locktype = 'advisory' and l.pid = pg_catalog.pg_backend_pid() and l.objsubid = 1
+    and ((l.classid::bigint << 32) | l.objid::bigint) = x.k), 'a save holds the member''s lock');
 
 -- 7. The daily limit of car saves (08 §14.2).
 update public.app_settings set value = '1' where key = 'limits.vehicle_saves_per_day';

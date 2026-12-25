@@ -2212,5 +2212,5 @@
   "errors.invalid_state.driver_not_started": "Your driver hasn't started this trip in the app, so you can't end your ride here unless they typed your pickup code. When they tap Arrived, your ride ends too.",
   "errors.limit_reached": "You can have up to {{max}}. Remove one to add another.",
   "errors.vehicle_in_use": "This car is used by a ride that isn't over yet. You can remove it after that ride.",
-  "errors.vehicle_in_use.identity": "This car is used by a ride that isn't over yet. You can change its plate or model after that ride."
+  "errors.vehicle_in_use.identity": "A ride that is coming or just ended uses this car, so its plate and model can't change yet."
 }
