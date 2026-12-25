@@ -23,8 +23,9 @@ import {
   ListRow,
   SwitchRow,
   ToggleChip,
+  useAnnounce,
 } from '../../../ui';
-import { carName, cleanPlate } from '../car';
+import { carName, cleanPlate, formatPlate } from '../car';
 import { CATEGORY_KEYS, COLOUR_KEYS } from '../keys';
 
 export interface CarValues {
@@ -100,9 +101,10 @@ export function CarFormScreen({
     onEdit?.();
   };
   const [colour, setColour] = useState<VehicleColour | null>(car?.colour ?? null);
-  const [plateText, setPlateText] = useState(car?.plate ?? '');
+  const [plateText, setPlateText] = useState(car?.plate == null ? '' : formatPlate(car.plate));
   const [isDefault, setDefault] = useState(car?.isDefault ?? false);
   const [asking, setAsking] = useState(false);
+  useAnnounce(error);
 
   const year = yearOf(yearText);
   const plate = cleanPlate(plateText);
@@ -147,7 +149,13 @@ export function CarFormScreen({
       {text}
     </AppText>
   );
-  const chips = { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space['2'] } as const;
+  // 8 dp around and 16 dp between rows: each 32 dp chip has its 48 dp of touch.
+  const chips = {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: theme.space['2'],
+    rowGap: theme.space['4'],
+  } as const;
 
   return (
     <View testID="car-form" style={{ flex: 1, backgroundColor: theme.colors.surface }}>
@@ -164,6 +172,7 @@ export function CarFormScreen({
             <AppButton
               variant="tertiary"
               label={t('vehicles.form.change')}
+              disabled={saving}
               onPress={() => {
                 setChoice({ kind: 'none' });
                 // The year may have changed since the list on screen was read.
@@ -182,12 +191,14 @@ export function CarFormScreen({
                 search(text, yearText);
               }}
               maxLength={60}
+              readOnly={saving}
             />
             {results.map((found) => {
               const name = [carName(found), found.variant].filter(Boolean).join(' ');
               return (
                 <ListRow
                   key={found.id}
+                  disabled={saving}
                   title={name}
                   supporting={t('vehicles.form.years', {
                     from: String(found.yearFrom),
@@ -220,6 +231,7 @@ export function CarFormScreen({
             <AppButton
               variant="tertiary"
               label={t('vehicles.form.notListed')}
+              disabled={saving}
               onPress={() => setChoice({ kind: 'category', category: null })}
             />
           </View>
@@ -238,6 +250,7 @@ export function CarFormScreen({
                   kind="radio"
                   label={t(CATEGORY_KEYS[item])}
                   checked={category === item}
+                  disabled={saving}
                   onChange={() => setChoice({ kind: 'category', category: item })}
                 />
               ))}
@@ -245,6 +258,7 @@ export function CarFormScreen({
             <AppButton
               variant="tertiary"
               label={t('vehicles.form.search')}
+              disabled={saving}
               onPress={() => {
                 setChoice({ kind: 'none' });
                 search(query, yearText);
@@ -257,6 +271,7 @@ export function CarFormScreen({
           value={yearText}
           keyboardType="number-pad"
           maxLength={4}
+          readOnly={saving}
           onChangeText={(text) => {
             setYearText(text);
             onEdit?.();
@@ -269,6 +284,7 @@ export function CarFormScreen({
           <View
             accessibilityRole="radiogroup"
             accessibilityLabel={t('vehicles.form.colour')}
+            testID="car-form.colours"
             style={chips}
           >
             {VEHICLE_COLOURS.map((item) => (
@@ -277,6 +293,7 @@ export function CarFormScreen({
                 kind="radio"
                 label={t(COLOUR_KEYS[item])}
                 checked={colour === item}
+                disabled={saving}
                 onChange={() => setColour(item)}
               />
             ))}
@@ -286,6 +303,7 @@ export function CarFormScreen({
           label={t('vehicles.form.plate')}
           value={plateText}
           maxLength={12}
+          readOnly={saving}
           onChangeText={setPlateText}
           helper={t('vehicles.form.plate.help')}
           error={plateText !== '' && plate === null ? t('vehicles.form.plate.help') : undefined}
@@ -295,7 +313,7 @@ export function CarFormScreen({
           label={t('vehicles.form.default')}
           checked={isDefault}
           onChange={setDefault}
-          disabled={car?.isDefault === true}
+          disabled={car?.isDefault === true || saving}
           supporting={car?.isDefault === true ? t('vehicles.form.default.locked') : undefined}
         />
         {error === null ? null : (
@@ -311,6 +329,7 @@ export function CarFormScreen({
           <AppButton
             variant="tertiary"
             label={t('vehicles.remove')}
+            disabled={saving}
             onPress={() => setAsking(true)}
           />
         )}
@@ -329,6 +348,7 @@ export function CarFormScreen({
         confirm={{
           label: t('vehicles.remove.confirm'),
           destructive: true,
+          disabled: saving,
           onPress: () => {
             setAsking(false);
             onDelete?.();
