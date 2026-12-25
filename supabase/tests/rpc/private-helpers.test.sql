@@ -644,6 +644,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.refuse_inactive_author()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.refuse_inactive_author()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.refuse_inactive_author()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.store_trip_quote(jsonb, text, text[])', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.store_trip_quote(jsonb, text, text[])', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.running_trips(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.running_trips(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.running_trips(uuid)', false);
