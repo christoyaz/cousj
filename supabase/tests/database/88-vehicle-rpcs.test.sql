@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(63);
+select plan(64);
 set local search_path = "$user", public, extensions;
 
 -- One call as a persona: the answer as jsonb, or {"error": "<sqlstate>:<message>", "detail": {...}}.
@@ -206,6 +206,9 @@ where id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.v1('{"plate": "X9"}'), 'PT409:vehicle_in_use identity', 'arrived 59 minutes ago: riders still read it');
 update public.trips set arrived_at = now() - interval '61 minutes' where id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.v1('{"plate": "X9"}'), 'saved', 'an hour after arrival the plate may change');
+update public.trips set status = 'completed', arrived_at = now() - interval '30 minutes', completed_at = now()
+where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.v1('{"plate": "X7"}'), 'PT409:vehicle_in_use identity', 'a completed ride, within the hour too');
 insert into public.trip_series (driver_id, campus_id, direction, home_pin, home_label, weekdays, local_departure_time,
   local_latest_arrival_time, seats_total, starts_on, vehicle_id)
 select t.driver_id, t.campus_id, t.direction, t.home_pin, t.home_label, array[1]::smallint[], '07:00', '08:00', 2,
