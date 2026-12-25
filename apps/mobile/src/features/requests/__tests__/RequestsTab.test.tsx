@@ -11,8 +11,9 @@ import {
   screen,
   waitFor,
 } from 'expo-router/testing-library';
-import { View } from 'react-native';
+import { AppState, View, type AppStateStatus } from 'react-native';
 import { resetConnection, setConnection } from '../../../lib/connection';
+import { signalNotification } from '../../../lib/notification-signal';
 import { TestRootLayout } from '../../../test/TestRootLayout';
 import { TabStack } from '../../shell';
 import { RequestsTab } from '../screens/RequestsTab';
@@ -493,5 +494,110 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
     }
     expect(success).toBe(0);
     jest.useRealTimers();
+  });
+
+  it('reads again when a new notification comes in while the tab is open (05 §8)', async () => {
+    await Promise.resolve(renderRequests());
+    expect(await screen.findByTestId('requests.empty')).toBeOnTheScreen();
+    mockRespond = boxes({ to_answer: [toAnswer] });
+    await act(async () => {
+      signalNotification();
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole('button', { name: /Maya Khoury/ })).toBeOnTheScreen();
+  });
+
+  it('reads again when the app comes back to the foreground (05 §8)', async () => {
+    const listeners: ((state: AppStateStatus) => void)[] = [];
+    // Not restored: the preset's own mock would come back answering nothing.
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+      listeners.push(listener);
+      return { remove: jest.fn() };
+    });
+    await Promise.resolve(renderRequests());
+    expect(await screen.findByTestId('requests.empty')).toBeOnTheScreen();
+    mockRespond = boxes({ to_answer: [toAnswer] });
+    await act(async () => {
+      for (const listener of listeners) listener('background');
+      for (const listener of listeners) listener('active');
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole('button', { name: /Maya Khoury/ })).toBeOnTheScreen();
+  });
+
+  it('keeps the rows shown when a later read fails (05 §4.1)', async () => {
+    mockRespond = boxes({ to_answer: [toAnswer] });
+    await Promise.resolve(renderRequests());
+    await screen.findByRole('button', { name: /Maya Khoury/ });
+    const callsBefore = mockCalls.length;
+    mockRespond = failed;
+    await act(async () => {
+      signalNotification();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mockCalls.length).toBeGreaterThan(callsBefore));
+    await act(() => Promise.resolve());
+    expect(screen.getByRole('button', { name: /Maya Khoury/ })).toBeOnTheScreen();
+    // The acting strip of 05 §4.1 sits above the data.
+    expect(screen.getByRole('button', { name: /Couldn't refresh/ })).toBeOnTheScreen();
+  });
+
+  it('drops a request at its expiry time without a reload (05 M13 Accept)', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-18T02:59:00Z') });
+    try {
+      mockRespond = boxes({ to_answer: [toAnswer] }); // expires 03:00Z
+      await Promise.resolve(renderRequests());
+      await screen.findByRole('button', { name: /Maya Khoury/ });
+      mockRespond = boxes({});
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(62_000);
+      });
+      expect(screen.queryByRole('button', { name: /Maya Khoury/ })).toBeNull();
+    } finally {
+      await cleanup();
+      jest.useRealTimers();
+    }
+  });
+
+  async function expiring(now: string, run: () => Promise<void>) {
+    jest.useFakeTimers({ now: new Date(now) });
+    try {
+      mockRespond = boxes({ to_answer: [toAnswer] }); // expires 2026-12-18T03:00:00Z
+      await Promise.resolve(renderRequests());
+      await screen.findByRole('button', { name: /Maya Khoury/ });
+      await run();
+    } finally {
+      await cleanup();
+      jest.useRealTimers();
+    }
+  }
+  const pass = (ms: number) =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(ms);
+    });
+  const card = () => screen.queryByRole('button', { name: /Maya Khoury/ });
+
+  it('still drops an expired request after a read that failed', async () => {
+    await expiring('2026-12-18T02:59:00Z', async () => {
+      mockRespond = failed;
+      await act(async () => {
+        signalNotification();
+        await Promise.resolve();
+      });
+      await pass(70_000);
+      mockRespond = boxes({});
+      await pass(60_000);
+      expect(card()).toBeNull();
+    });
+  });
+
+  it('asks again when the server still has a request the phone counts as expired', async () => {
+    // The phone is ahead: the server keeps the row at first.
+    await expiring('2026-12-18T02:59:59Z', async () => {
+      await pass(3_000);
+      mockRespond = boxes({});
+      await pass(60_000);
+      expect(card()).toBeNull();
+    });
   });
 });
