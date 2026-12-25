@@ -27,6 +27,7 @@ export const SWEEP_PREPARE_SQL = `do $sweep$
 declare
   v_campus uuid;
   v_shift interval;
+  v_trip uuid;
 begin
   for v_campus in select c.id from public.campuses as c where c.active and not exists (
       select 1 from public.trips as t, (${ME}) as me where t.campus_id = c.id and ${FINDABLE}) loop
@@ -44,7 +45,19 @@ begin
           t.window_end_at + v_shift, t.seats_total, t.route_line, t.route_distance_m, t.route_duration_s,
           t.base_distance_m, t.base_duration_s, t.route_version, t.route_status
         from public.trips as t where t.campus_id = v_campus and t.direction = 'to_campus' and t.status = 'scheduled'
-        order by t.departure_at desc limit 1;
+        order by t.departure_at desc limit 1
+        returning id into v_trip;
+        -- A trip to a campus has two stops at least, the driver's start then the campus (02 §6.3.4): without them
+        -- the app cannot read the search's answer.
+        insert into public.trip_stops (trip_id, seq, kind, owner_id, point, label, planned_eta_at)
+        select t.id, s.seq, s.kind::public.stop_kind, case when s.seq = 0 then t.driver_id end,
+          case when s.seq = 0 then t.home_pin else c.location end,
+          case when s.seq = 0 then t.home_label else c.short_name end,
+          case when s.seq = 0 then t.departure_at else t.planned_arrival_at end
+        from public.trips as t
+        join public.campuses as c on c.id = t.campus_id
+        cross join (values (0::smallint, 'origin'), (1::smallint, 'destination')) as s (seq, kind)
+        where t.id = v_trip;
         exit;
       exception when exclusion_violation then
         null; -- the driver is already out then: the next day

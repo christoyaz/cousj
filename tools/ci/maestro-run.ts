@@ -6,7 +6,8 @@
 // run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
-// --suite sweep is the campus sweep (campus-sweep.ts): find-01 once per active campus of the seeded database.
+// --suite sweep is the campus sweep (campus-sweep.ts): find-01 once per active campus of the seeded database (with
+// --reset: the step that keeps every campus findable at any hour runs after it).
 // Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map test] [--font-scale <x.y>] [--out <folder>]
 import { spawn, spawnSync } from 'node:child_process';
 import {

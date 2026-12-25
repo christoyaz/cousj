@@ -1,6 +1,7 @@
 // B47's campus sweep, its data (09 §4.5, §4.8): after the demo seed, every active campus has a trip a passenger can
 // find from the trip's own starting spot, with the values the sweep types. Runs on the local stack, in a transaction
 // that is rolled back.
+import { parseSearchTrips } from '@cousj/schemas';
 import { describe, expect, it } from 'vitest';
 import { parseSweepRows, SWEEP_PREPARE_SQL, SWEEP_SQL, type SweepRow } from '../ci/campus-sweep.ts';
 import { psql } from '../security/db.ts';
@@ -17,9 +18,9 @@ ${SWEEP_PREPARE_SQL}
 create temp table sweep as ${SWEEP_SQL.replace(/;\s*$/, '')};
 select rows from sweep as s(rows);
 select set_config('request.jwt.claims', '{"sub":"${RANA}","role":"authenticated"}', true);
-select coalesce(json_agg(json_build_object('campus', r ->> 'campus', 'found', public.search_trips('to_campus',
-    c.id, st_y(p.location::geometry), st_x(p.location::geometry), (r ->> 'day')::date, (r ->> 'time')::time)::text
-      like '%' || (r ->> 'trip') || '%')), '[]')
+select coalesce(jsonb_agg(jsonb_build_object('campus', r ->> 'campus', 'trip', r ->> 'trip', 'answer',
+    public.search_trips('to_campus', c.id, st_y(p.location::geometry), st_x(p.location::geometry),
+      (r ->> 'day')::date, (r ->> 'time')::time))), '[]')
   from sweep as s(rows)
   cross join jsonb_array_elements(s.rows) as r
   join public.campuses as c on c.code = r ->> 'campus'
@@ -31,7 +32,13 @@ rollback;
     .filter((line) => line.startsWith('['));
   return {
     rows: parseSweepRows(out[0] ?? '[]'),
-    found: JSON.parse(out.at(-1) ?? '[]') as { campus: string; found: boolean }[],
+    // Read as the app reads it: an answer it cannot parse shows no list at all.
+    found: (
+      JSON.parse(out.at(-1) ?? '[]') as { campus: string; trip: string; answer: unknown }[]
+    ).map(({ campus, trip, answer }) => ({
+      campus,
+      found: parseSearchTrips(answer)?.some((t) => t.tripId === trip) ?? false,
+    })),
   };
 }
 
