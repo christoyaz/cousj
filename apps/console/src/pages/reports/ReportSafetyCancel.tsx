@@ -100,6 +100,8 @@ export function ReportSafetyCancel({ d }: { d: ReportDetail }) {
           </fieldset>
           <Button
             variant="outline"
+            // A press while the report is read again would drop the result before it is shown.
+            disabled={cancel.isPending}
             onClick={() => {
               cancel.reset();
               setOpen(true);

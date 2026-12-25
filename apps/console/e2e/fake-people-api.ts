@@ -132,9 +132,9 @@ export async function fakePeopleApi(
         const member = find(args['p_user_id']);
         const action = String(args['p_action']);
         if (member === undefined) return refuse('not_found', 404);
-        // The console always sends the category the member is shown (S0-82); the server requires it from the next
-        // release (design 03), so this stand-in already refuses a suspension without one.
-        if (action.startsWith('suspend_') && typeof args['p_reason_code'] !== 'string') {
+        // The server refuses a suspension or a ban without the category the member is shown (S0-82), so this
+        // stand-in does too.
+        if (action !== 'warn' && typeof args['p_reason_code'] !== 'string') {
           return refuse('invalid_input', 400);
         }
         const until = action.startsWith('suspend_') ? SUSPENDED_UNTIL : null;
