@@ -413,6 +413,19 @@ describe('signIn: the five hops of the app’s own sign-in, with a stubbed netwo
     await expect(token).rejects.toThrow(/maya\.k: no login form/);
   });
 
+  it('stops when the login answers 200 even with a location header', async () => {
+    const odd = loginPage();
+    const { token } = run([
+      redirect('http://127.0.0.1:8080/realms/usj-dev/auth'),
+      loginPage(),
+      new Response(odd.body, {
+        status: 200,
+        headers: { location: 'http://127.0.0.1:54321/cb?code=x' },
+      }),
+    ]);
+    await expect(token).rejects.toThrow(/the login was not accepted/);
+  });
+
   it('stops at once when the login is not accepted, and tells the student rather than trying another password', async () => {
     // Keycloak answers a refused password with the login form again (200), not with a redirect.
     const { token, seen } = run([

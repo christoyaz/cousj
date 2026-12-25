@@ -35,6 +35,7 @@ describe('parseArgs', () => {
       connections: null,
       live: null,
       rate: null,
+      minutes: null,
     });
     expect(
       parseArgs([
@@ -55,6 +56,7 @@ describe('parseArgs', () => {
       connections: null,
       live: null,
       rate: null,
+      minutes: null,
     });
   });
 
@@ -115,6 +117,7 @@ describe('dockerArgs', () => {
       connections: null,
       live: null,
       rate: null,
+      minutes: null,
     },
     '/repo',
   );
@@ -210,6 +213,7 @@ describe('the signed-in scenario (B101 part 2)', () => {
         connections: null,
         live: null,
         rate: null,
+        minutes: null,
       },
       '/repo',
     );
@@ -229,6 +233,7 @@ describe('the signed-in scenario (B101 part 2)', () => {
       connections: null,
       live: null,
       rate: null,
+      minutes: null,
     };
     const args = dockerArgs(planned, '/repo', '1000:1000');
     expect(args.slice(args.indexOf('--user'), args.indexOf('--user') + 2)).toEqual([
@@ -249,6 +254,7 @@ describe('the signed-in scenario (B101 part 2)', () => {
         connections: null,
         live: null,
         rate: null,
+        minutes: null,
       },
       '/repo',
     );
@@ -397,6 +403,7 @@ describe('the certificate authority file of a network with its own', () => {
     connections: null,
     live: null,
     rate: null,
+    minutes: null,
   };
 
   it('is added to the container as a read-only file the TLS library trusts, verification staying on', () => {
@@ -1132,7 +1139,7 @@ describe('the signed-in reads on staging (Christo, 23 Dec 2026 and 25 Dec 2026)'
         now: () => noon,
         exec: (_file: string, args: string[]) => {
           events.push(args[2] as string);
-          if (args[2] === failOn) throw new Error(`${failOn} failed`);
+          if (args[2] === failOn) throw new Error(`${String(failOn)} failed`);
         },
         remove: (path: string) => {
           events.push(`remove ${path}`);

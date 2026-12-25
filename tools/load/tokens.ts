@@ -198,6 +198,13 @@ export async function signIn(api: string, key: string, username: string): Promis
     headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: jar },
     body: new URLSearchParams({ username, password: PERSONA_PASSWORD, credentialId: '' }),
   });
+  if (login.status !== 302 || !login.headers.has('location')) {
+    // Keycloak shows the login form again when it does not accept the password. Nothing here tries another one,
+    // retries, or asks for one: the student types it (Christo, 25 Dec 2026).
+    throw new Error(
+      `${username}: the login was not accepted: stop and tell the student; these members do not have the public demo password of the repository, and no session asks for another one`,
+    );
+  }
   const back = await hop(api, login.headers.get('location') ?? '');
   const code = new URL(back.headers.get('location') ?? '').searchParams.get('code');
   if (code === null) throw new Error(`${username}: no code in the redirect`);
