@@ -32,6 +32,11 @@ jest.mock('expo-router', () => ({
 }));
 let mockQuery: HomeQuery = { status: 'loading' };
 let mockBell = 0;
+// The rides still to rate (X4): none while features.ratings is off.
+let mockRides: { bookingId: string }[] = [];
+jest.mock('../../ratings/usePendingRatings', () => ({
+  usePendingRatings: () => ({ query: { status: 'ready', rides: mockRides }, refetch: jest.fn() }),
+}));
 const READ_AT = new Date('2026-12-15T16:00:00Z');
 // The own profile, which says whether the first run's About you is still owed (about-you-required.test.ts).
 let mockProfile: unknown = { kind: 'loading' };
@@ -197,6 +202,7 @@ const render = async () => {
 describe('HomeScreen (M11)', () => {
   beforeEach(() => {
     mockPush.mockReset();
+    mockRides = [];
     mockQuery = { status: 'loading' };
     mockBell = 0;
     mockPoints = { status: 'loading' };
@@ -517,6 +523,18 @@ describe('HomeScreen (M11)', () => {
     await render();
     await fireEvent.press(screen.getByRole('button', { name: /2 requests to answer/ }));
     expect(mockPush.mock.calls).toEqual([['/requests']]);
+  });
+
+  it('a ride to rate: the line says so and opens its rating (X4)', async () => {
+    mockRides = [{ bookingId: 'b1' }, { bookingId: 'b2' }];
+    mockQuery = {
+      status: 'ready',
+      readAt: READ_AT,
+      home: { ...driving, next: null, attention: none },
+    };
+    await render();
+    await fireEvent.press(screen.getByRole('button', { name: /2 rides to rate/ }));
+    expect(mockPush.mock.calls).toEqual([['/rate/b1']]);
   });
 
   it('several kinds: one line joined by " · ", then a list sheet whose rows open their pages', async () => {
