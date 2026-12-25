@@ -4,6 +4,8 @@ The campus sweep on the emulator: `android-e2e` with the suite `sweep` runs find
 
 ## CHANGELOG
 
+### Added
+
 - B47: `android-e2e` with the suite `sweep` runs find-01 once for every active campus on the seeded local stack. Each run types its own campus's trip: day, arrival time, driver and starting common spot. A campus with no such trip fails the run.
 
 ## AI-USAGE
