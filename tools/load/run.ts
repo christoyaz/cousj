@@ -1,7 +1,7 @@
 // The load test's runner (B101; design 09 §4.13, 08 §25.2): `node tools/load/run.ts --target <origin>
 // [--profile smoke|peak] [--staging] [--full]`. It checks the target first (target-guard.ts), then runs k6 in its
 // pinned container with the morning-peak script of load/k6/ (needs Docker). k6 is an AGPL tool that runs here and is
-// never shipped (ADR 0025). The members' public key (the same one the app carries) travels in the environment as
+// never shipped (ADR 0032). The members' public key (the same one the app carries) travels in the environment as
 // COUSJ_LOAD_APIKEY: the container is given its name only, so its value is on no command line. Fictitious data only:
 // this part calls the public config RPC; the signed-in morning peak is the next part.
 //   smoke  a few requests a second for 20 s: the default, small enough for the local stack.
@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { checkTarget } from './target-guard.ts';
 
-/** k6 2.4.0 by the digest of its multi-architecture index (ADR 0025). */
+/** k6 2.4.0 by the digest of its multi-architecture index (ADR 0032). */
 export const K6_IMAGE =
   'grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276';
 
@@ -109,6 +109,16 @@ export function plan(
       'the peak profile is the design load (100 requests a second at its burst): it needs --full',
     );
   }
+  const host = env['DOCKER_HOST'];
+  if (host !== undefined && host !== '' && !host.startsWith('unix://')) {
+    throw new Error(
+      'docker must be this machine: DOCKER_HOST is not a local socket (127.0.0.1 would be another machine)',
+    );
+  }
+  const context = env['DOCKER_CONTEXT'];
+  if (context !== undefined && context !== '' && context !== 'default') {
+    throw new Error('docker must be this machine: DOCKER_CONTEXT is not the default one');
+  }
   const key = env['COUSJ_LOAD_APIKEY'];
   if (key === undefined || key === '') {
     throw new Error(
@@ -143,14 +153,45 @@ export function dockerArgs(planned: Plan, root: string): string[] {
   ];
 }
 
+/** Time limits (CLAUDE.md: every long command has one): the image pull, and the run (the longest profile is the 10-minute peak; staging is 5 and a half). */
+export const PULL_TIMEOUT_MS = 5 * 60 * 1000;
+export const RUN_TIMEOUT_MS = 12 * 60 * 1000;
+
+export function pullArgs(): string[] {
+  return ['pull', K6_IMAGE];
+}
+
+export function stopArgs(): string[] {
+  return ['stop', CONTAINER_NAME];
+}
+
 function main(): void {
+  let started = false;
   try {
-    const planned = plan(parseArgs(process.argv.slice(2)), process.env);
+    const now = new Date();
+    const planned = plan(parseArgs(process.argv.slice(2)), process.env, now);
+    // Pull first, under its own limit, then check the quiet hours again: a slow pull must not push a staging run into the backup window.
+    execFileSync('docker', pullArgs(), {
+      stdio: 'inherit',
+      env: process.env,
+      timeout: PULL_TIMEOUT_MS,
+    });
+    plan(parseArgs(process.argv.slice(2)), process.env, new Date());
+    started = true;
     execFileSync('docker', dockerArgs(planned, repoRoot.replace(/\/$/, '')), {
       stdio: 'inherit',
       env: process.env,
+      timeout: RUN_TIMEOUT_MS,
     });
   } catch (error) {
+    if (started) {
+      // A timeout kills only the docker client: stop the container itself.
+      try {
+        execFileSync('docker', stopArgs(), { stdio: 'ignore', timeout: 30_000 });
+      } catch {
+        // already gone
+      }
+    }
     process.stderr.write(`load: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
   }

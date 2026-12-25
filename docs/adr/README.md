@@ -38,12 +38,12 @@ An ADR is required for:
 | [0022](0022-key-script-node-image.md)             | The node image that makes the host's Supabase keys: `node:24.23.0-alpine3.23`, pinned by digest, run once with no network                         | accepted, Thu 17 Dec 2026 | B16a                   |
 | [0023](0023-console-build-on-host.md)             | The console is built on the staging host from the deployed commit, in the pinned node image, in two capped containers; nothing is uploaded        | accepted, Thu 17 Dec 2026 | B18c                   |
 | [0024](0024-routing-engine-image.md)              | OSRM serves routes from `v26.9.0-debian`, pinned by digest; its graph is built off the host; off until the graph is there                         | accepted, Wed 23 Dec 2026 | B15                    |
-| [0025](0025-k6-load-test.md)                      | k6 2.4.0 (container, pinned by digest) runs the load test; the runner refuses every target but the local stack and our staging host               | accepted, Wed 23 Dec 2026 | B101                   |
 | [0026](0026-test-waf.md)                          | The test WAF: our Caddy with Coraza and the OWASP CRS, local first                                                                                | accepted, Wed 23 Dec 2026 | B50a                   |
 | [0027](0027-export-share-dependencies.md)         | The data export's share sheet: expo-file-system and expo-sharing (native)                                                                         | accepted, Wed 23 Dec 2026 | B43                    |
 | [0029](0029-eas-cli-in-actions.md)                | `eas-cli` 28.2.0 in GitHub Actions, from a lockfile of its own, to start Android builds in Expo                                                   | accepted, Thu 24 Dec 2026 | B04                    |
 | [0030](0030-task-manager-patch.md)                | A pnpm patch for expo-task-manager 57.0.24: its Android job is not persisted, so the app needs no boot permission                                 | accepted, Thu 24 Dec 2026 | B38a                   |
 | [0031](0031-screens-mounting-patch.md)            | A pnpm patch for react-native-screens 4.26.2: upstream's fix for a cold-start crash on Android                                                    | accepted, Thu 24 Dec 2026 | B21                    |
+| [0032](0032-k6-load-test.md)                      | k6 2.4.0 (container, pinned by digest) runs the load test; the runner refuses every target but the local stack and our staging host               | accepted, Wed 23 Dec 2026 | B101                   |
 
 ## Named by the design, not written yet
 

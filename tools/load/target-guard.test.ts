@@ -99,6 +99,12 @@ describe('the pattern inside the k6 script', () => {
     expect(script).toContain(K6_ALLOWED_TARGET.source);
   });
 
+  it('is wired: the script throws when the target does not match, and never prints or logs the key', () => {
+    const script = readFileSync(`${repoRoot}load/k6/morning-peak.js`, 'utf8');
+    expect(script).toMatch(/if \(!ALLOWED_TARGET\.test\(BASE_URL\)\) \{\s*throw new Error\(/);
+    expect(script).not.toMatch(/console\./);
+  });
+
   it('accepts every origin the guard lets through: the script never refuses what the runner passed', () => {
     const targets = [
       'http://127.0.0.1:54321',

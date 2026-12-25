@@ -1,6 +1,6 @@
 /* global __ENV -- the k6 runtime provides it */
 // The morning peak (design 09 §4.13, 01 §15.1), part 1: the public config RPC under the design's request rate.
-// Run it with `node tools/load/run.ts` (ADR 0025), never by hand: the runner refuses every target but the local stack
+// Run it with `node tools/load/run.ts` (ADR 0032), never by hand: the runner refuses every target but the local stack
 // and our own staging host, and this script refuses them again by itself. Fictitious data only; no member signs in
 // here (the signed-in search, request, accept and chat steps are the next part).
 //   PROFILE=smoke  5 requests a second for 20 s.

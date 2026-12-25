@@ -3,8 +3,19 @@
 // never on a command line), and the profile and its size are fixed names, never free text.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { CONTAINER_NAME, K6_IMAGE, dockerArgs, parseArgs, plan, quietWindow } from './run.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
+import {
+  CONTAINER_NAME,
+  K6_IMAGE,
+  PULL_TIMEOUT_MS,
+  RUN_TIMEOUT_MS,
+  dockerArgs,
+  parseArgs,
+  plan,
+  pullArgs,
+  quietWindow,
+  stopArgs,
+} from './run.ts';
 
 describe('parseArgs', () => {
   it('reads the target, the profile and the flags', () => {
@@ -90,11 +101,57 @@ describe('dockerArgs', () => {
     expect(args.slice(-3)).toEqual(['run', '--no-usage-report', '/scripts/morning-peak.js']);
   });
 
+  it('is exactly this list, so no mount, privilege, env file or extra variable can slip in unseen', () => {
+    expect(args).toEqual([
+      'run',
+      '--rm',
+      '--name',
+      CONTAINER_NAME,
+      '--network',
+      'host',
+      '-v',
+      '/repo/load/k6:/scripts:ro',
+      '-e',
+      'COUSJ_LOAD_APIKEY',
+      '-e',
+      'BASE_URL=http://127.0.0.1:54321',
+      '-e',
+      'PROFILE=smoke',
+      K6_IMAGE,
+      'run',
+      '--no-usage-report',
+      '/scripts/morning-peak.js',
+    ]);
+  });
+
   it('passes the key by name and the target and profile as plain values', () => {
     expect(args).toContain('COUSJ_LOAD_APIKEY');
     expect(args.join(' ')).not.toMatch(/public-key|COUSJ_LOAD_APIKEY=/);
     expect(args).toContain('BASE_URL=http://127.0.0.1:54321');
     expect(args).toContain('PROFILE=smoke');
+  });
+});
+
+describe('the Docker daemon the run talks to', () => {
+  const options = parseArgs(['--target', 'http://127.0.0.1:54321', '--profile', 'smoke']);
+  const base = { COUSJ_LOAD_APIKEY: 'public-key-value' };
+
+  it('is the local one: a remote DOCKER_HOST would make 127.0.0.1 another machine', () => {
+    expect(() => plan(options, { ...base, DOCKER_HOST: 'ssh://ops@remote.example' })).toThrow(
+      /docker/i,
+    );
+    expect(() => plan(options, { ...base, DOCKER_HOST: 'tcp://10.0.0.5:2375' })).toThrow(/docker/i);
+  });
+
+  it('is the local one: a named Docker context other than the default is refused too', () => {
+    expect(() => plan(options, { ...base, DOCKER_CONTEXT: 'remote-box' })).toThrow(/docker/i);
+  });
+
+  it('accepts a local socket and the default context', () => {
+    expect(() =>
+      plan(options, { ...base, DOCKER_HOST: 'unix:///var/run/docker.sock' }),
+    ).not.toThrow();
+    expect(() => plan(options, { ...base, DOCKER_CONTEXT: 'default' })).not.toThrow();
   });
 });
 
@@ -204,5 +261,29 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
     );
     expect(script).toMatch(/timeout: PROFILE === 'staging' \? '5s'/);
     expect(script).toMatch(/gracefulStop: '5s'/);
+  });
+});
+
+describe('limits and the stop command', () => {
+  it('pulls the pinned image and stops the named container', () => {
+    expect(pullArgs()).toEqual(['pull', K6_IMAGE]);
+    expect(stopArgs()).toEqual(['stop', CONTAINER_NAME]);
+  });
+
+  it('gives the pull and the run a time limit longer than the longest profile', () => {
+    expect(PULL_TIMEOUT_MS).toBeGreaterThan(0);
+    expect(RUN_TIMEOUT_MS).toBeGreaterThan(10 * 60 * 1000);
+  });
+
+  it('the runbook tells the deploy gate to look at all five workflow statuses', () => {
+    const runbook = readFileSync(`${repoRoot}docs/runbooks/load-test.md`, 'utf8');
+    for (const status of ['in_progress', 'queued', 'pending', 'waiting', 'requested']) {
+      expect(runbook).toContain(status);
+    }
+  });
+
+  it('the runbook never puts the key on a command line', () => {
+    const runbook = readFileSync(`${repoRoot}docs/runbooks/load-test.md`, 'utf8');
+    expect(runbook).not.toMatch(/COUSJ_LOAD_APIKEY=/);
   });
 });

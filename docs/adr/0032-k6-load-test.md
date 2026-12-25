@@ -1,4 +1,4 @@
-# ADR 0025: k6 runs the load test, in its pinned container, against our own hosts only (B101)
+# ADR 0032: k6 runs the load test, in its pinned container, against our own hosts only (B101)
 
 - **Status:** accepted, Wed 23 Dec 2026 (Claude, technical; k6 is named by design 09 §4.13 and 09 §4.7)
 - **Step:** B101, `tools/load/`, `load/k6/`. **Design:** 09 §4.13, 08 §25.2, 01 §15.1
@@ -23,8 +23,9 @@
    session (23 Dec) were made before the flag existed; that session's network refuses unlisted hosts, so the report
    most likely never left, but this was not checked.
 3. **Small by default, the design load by choice.** The default profile (`smoke`) is 5 requests a second for 20
-   seconds. The design's morning peak (01 §15.1: about 10 a second, a burst of 100) needs `--full`; against staging
-   it also needs `--staging`, and Christo is told before any staging run.
+   seconds. The design's morning peak (01 §15.1: about 10 a second, a burst of 100) needs `--full` and runs on the local
+   stack only. Against staging the runner accepts only `--staging` with the `staging` profile (20 virtual users, 5
+   minutes, the size Christo allowed on 23 Dec 2026), and Christo is told before any staging run.
 4. **Fictitious data only, no secret.** This part calls the public config RPC with the stack's public key (the one
    the app carries), given to the container by name through `COUSJ_LOAD_APIKEY`, never on a command line. The
    signed-in morning peak (search, request, accept, chat) needs fictitious personas' tokens and is the next part.
