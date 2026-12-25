@@ -15,8 +15,14 @@ describe('lock-screen texts (T-CAMP-9)', () => {
     const catalogue = JSON.parse(read('packages/i18n/en.json')) as Record<string, string>;
     const texts = Object.entries(catalogue).filter(([key]) => key.startsWith('push.'));
     expect(texts.length, 'a title and a line for each kind').toBeGreaterThanOrEqual(22);
+    // Whole words; a name can hold brackets, so it is escaped and bounded by non-letters.
     const found = texts.filter(([, text]) =>
-      names.some((name) => new RegExp(`\\b${name}\\b`, 'i').test(text)),
+      names.some((name) =>
+        new RegExp(
+          `(?<!\\p{L})${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\p{L})`,
+          'iu',
+        ).test(text),
+      ),
     );
     expect(found).toEqual([]);
   });

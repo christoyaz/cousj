@@ -91,7 +91,7 @@ create temp table scans as
 select ok(jsonb_array_length(pg_temp.call('U-ACC', pg_temp.q('CST', 4, 33.92353, 35.59512)) -> 'ok') > 0,
   'with every campus seeded, the search finds trips');
 select ok(pg_stat_get_xact_numscans('public.trips_search_idx'::regclass) > (select n from scans),
-  'and reads them through trips_search_idx (campus_id, direction, departure_at)');
+  'and reads them through trips_search_idx (T-CAMP-1 proves what the campus filter keeps)');
 
 select * from finish();
 rollback;

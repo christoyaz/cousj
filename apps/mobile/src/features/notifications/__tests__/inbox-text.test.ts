@@ -92,9 +92,10 @@ describe('inboxText: a sentence for every catalogue event (B34)', () => {
   });
 
   // 03 §3.20 "In-app texts name the campus", T-CAMP-9, the campus by its code, as the S10-Inbox
-  // board draws it.
+  // board draws it. The ctx here carries no member name; 03 §3.20 lists the rows that, with one,
+  // still name no campus.
   it.each(events.filter((event) => TRIP_EVENT.test(event)))(
-    '%s names the campus and the direction (T-CAMP-9)',
+    '%s with no member name names the campus and the direction (T-CAMP-9)',
     (event) => {
       for (const [direction, words] of [
         ['to_campus', 'to CST'],
