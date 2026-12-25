@@ -4,10 +4,11 @@
 # By hand only (the suite `gallery`, no other tag): Actions, android-e2e, suite=gallery, api-level=34,
 # orientation=portrait, dark-mode=false, and per setting:
 #   about 411 dp, text 1.0: profile empty, font-scale 1.0    about 411 dp, text 2.0: profile empty, font-scale 2.0
+#   360 dp, text 1.0:       profile w360,  font-scale 1.0    360 dp, text 2.0:       profile w360,  font-scale 2.0
 #   320 dp, text 1.0:       profile small, font-scale 1.0    320 dp, text 2.0:       profile small, font-scale 2.0
-# The design asks for 360 dp too; the lane's inputs cannot make it (its default AVD, pixel_6, is about 411 dp).
+# The design (07 §11.6) asks for the 360 and 320 dp ones; the default AVD, pixel_6, is about 411 dp.
 # The shots carry the page and a number, not the setting: the run's artifact name carries it
-# (android-e2e-34-<full|small>-portrait-light-<font-scale>-1).
+# (android-e2e-34-<full|w360|small>-portrait-light-<font-scale>-1).
 # Not shot: what a button of the components page opens (sheets, snackbar).
 appId: app.cousj.dev
 tags:
