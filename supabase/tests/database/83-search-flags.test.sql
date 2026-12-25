@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(20);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -92,6 +92,18 @@ select is((select array_agg(c.column_name::text order by c.ordinal_position) fro
   where c.table_schema = 'private' and c.table_name = 'rate_limit_counters'),
   array['action', 'subject', 'window_start', 'hits'],
   'the counter table that feeds the flag holds only the action, the member, the day and the count: no search text, place or coordinate');
+-- The cap: 52 more members, all at 300 today, are flagged with the two above (54 in all). Only 50 rows come back, and the
+-- ties (all at 300) are broken by user id, so the 50 are the 50 lowest ids and the answer never depends on the plan.
+insert into private.rate_limit_counters (action, subject, window_start, hits)
+select 'search_trips@86400', md5('flag' || i)::uuid::text,
+  ((now() at time zone 'Asia/Beirut')::date)::timestamp at time zone 'Asia/Beirut', 300
+from generate_series(1, 52) as i;
+create temp table capped_list as select pg_temp.list('MOD') as dto;
+select is((select jsonb_array_length(dto -> 'rows') from capped_list), 50, 'at most 50 rows come back');
+select is((select dto -> 'total' from capped_list), '54'::jsonb, 'and total still says how many are flagged (54)');
+select is((select array_agg(r ->> 'user_id' order by o) from capped_list, jsonb_array_elements(dto -> 'rows') with ordinality as t (r, o)),
+  (select array_agg(s order by s) from (select md5('flag' || i)::uuid::text as s from generate_series(1, 52) as i order by 1 limit 50) as x),
+  'equal counts are ordered by user id: the 50 rows are the 50 lowest ids');
 select is((select count(*) from private.audit_log), :audit_before::bigint, 'reading the flags writes no audit row of its own');
 
 select * from finish();

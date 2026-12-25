@@ -1,5 +1,6 @@
 -- B50 (design 08 V-10, §14.2 and A09): the search monitoring flag. A member whose searches in one Beirut day pass
--- limits.search_flag_per_day (default 150, under the hard cap of 400) is listed for a moderator to look at.
+-- limits.search_flag_per_day (default 150; the two searches together can reach 600 a day, 400 + 200 at their own caps)
+-- is listed for a moderator to look at.
 -- Counts only. search_trips and search_passenger_requests already count their calls in the daily rate-limit counters
 -- (private.rate_limit_counters: the action, the member, the day and the hits, nothing about what was searched), so the
 -- flag reads those counters and adds no table, no column and no log: no search text, place or coordinate is stored.
