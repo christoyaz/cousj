@@ -1,8 +1,8 @@
-// The first navigation of a fresh page finishes loading in every browser (Fri 25 Dec 2026): Firefox lost the load of
-// /login now and then, because Caddy's Cross-Origin-Opener-Policy makes it swap process (the note of
-// apps/console/playwright.config.ts). A fresh context each time is the case that failed. Without the preference
-// 30 opens fail at least once with a chance of 99.7% on the tablet size and 71% on desktop, so both Firefox
-// projects together miss it about 1 time in 1000.
+// The first navigation of a fresh page finishes loading in every browser (Fri 25 Dec 2026): Playwright's Firefox lost
+// the load of /login now and then, linked in CI to Caddy's Cross-Origin-Opener-Policy header (the note of
+// apps/console/playwright.config.ts). A fresh context each time is the case that failed. In the CI runs without the
+// preference, 30 opens had at least one failure on both sizes in the run that counted (1 on tablet, 2 on desktop),
+// and 27 of 150 and 6 of 150 in the probe: a single run can still pass by luck, so a green run proves less than a red.
 import { expect, test } from './fixtures';
 
 const OPENS = 30;

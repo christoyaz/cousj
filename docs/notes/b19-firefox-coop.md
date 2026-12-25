@@ -10,9 +10,9 @@ The console's Firefox tests stop losing the load of the first page (B19; the red
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                                                                                                    |
-| --------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fri 25 Dec 2026 | B19  | Cloud thread (Claude Sonnet): found the cause of the Firefox page-load hang in CI with a temporary probe (branch step/b19-firefox-load), then the Firefox preference and a spec. |
+| Date            | Step | What was done                                                                                                                                                                           |
+| --------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fri 25 Dec 2026 | B19  | Cloud thread (Claude Sonnet): traced the Firefox page-load hang in CI to the COOP header with a temporary probe (branch step/b19-firefox-load), then the Firefox preference and a spec. |
 
 ## decisions-log
 

@@ -21,11 +21,11 @@ type Browser = keyof typeof BROWSERS;
  * `Cross-Origin-Opener-Policy: same-origin` (design 08). In Playwright's Firefox, `goto` on a fresh page then never
  * settles now and then although the page is complete and no request is open. A CI probe of 150 fresh opens of /login
  * per case: with the header the tablet size failed 27 times and desktop 6, without it 0 of 150; waiting for
- * `domcontentloaded` or `commit` failed the same way (2 to 4 of 150); with the preference below and the header served,
+ * `domcontentloaded`, or for `commit` and then `readyState` complete, failed the same way (2 to 4 of 150); with the preference below and the header served,
  * 0 of 150 on both sizes. The cause is inferred from those cases (the likely mechanism is Firefox's process swap on
  * the first navigation from about:blank to a COOP page), not traced inside the browser.
  * What it costs: Firefox's own COOP isolation (the browsing-context-group switch, `window.opener` severing, popup
- * isolation) is not exercised in the Firefox tests; Chromium and WebKit still run under it. Nothing tests that
+ * isolation) is not exercised in the Firefox tests; Chromium and WebKit keep their own COOP handling (their browsers are not changed). Nothing tests that
  * isolation today (no popup, no `window.opener`). The server still sends the header and `headers.spec.ts` still checks
  * it (through the request client, not the engine). Dropping the preference is the way back once a newer Playwright
  * or Firefox is shown to settle the navigation (e2e/firefox-load.spec.ts is the check).
