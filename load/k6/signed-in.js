@@ -53,9 +53,15 @@ if (members.length < 1) throw new Error('refused: the token file holds no member
 // The staging run is 20 virtual users and each is a different member: fewer tokens, or one token twice, would put two
 // on one member. (A SharedArray is read by index: the loop avoids array methods it may not have.)
 if (PROFILE === 'staging') {
+  // The run uses the first 20 entries (one per virtual user): those are the ones that must be 20 different members.
   const tokens = new Set();
-  for (let i = 0; i < members.length; i += 1) tokens.add(members[i].token);
-  if (tokens.size < STAGING_VUS) {
+  const users = new Set();
+  const used = Math.min(members.length, STAGING_VUS);
+  for (let i = 0; i < used; i += 1) {
+    tokens.add(members[i].token);
+    users.add(members[i].user);
+  }
+  if (used < STAGING_VUS || tokens.size < STAGING_VUS || users.size < STAGING_VUS) {
     throw new Error('refused: the staging run needs 20 different members in the token file');
   }
 }

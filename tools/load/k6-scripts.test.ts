@@ -1096,6 +1096,34 @@ describe('signed-in.js, the staging profile (Christo, 23 Dec 2026: 20 members, 5
     await expect(load('signed-in', env)).resolves.toBeDefined();
   });
 
+  it('judges the 20 members the run uses, not the whole file (critique B1), and the user as well as the token', async () => {
+    interface Row {
+      user: string;
+      token: string;
+    }
+    const make = (list: Row[]): string => JSON.stringify(list);
+    const rows: Row[] = Array.from({ length: 20 }, (_, i) => ({
+      user: `m${String(i)}`,
+      token: jwt(`sub-${String(i)}`),
+    }));
+    const spare: Row = { user: 'x', token: 'x' };
+    const row = (i: number): Row => rows[i] ?? spare;
+    // 21 entries, 20 different tokens in all, but the duplicate sits among the first 20: two users would share a member.
+    tokenFile = make([
+      ...rows.slice(0, 5),
+      { user: row(5).user, token: row(4).token },
+      ...rows.slice(6),
+      row(5),
+    ]);
+    await expect(load('signed-in', env)).rejects.toThrow(/20 different members/);
+    // A 21st entry that repeats one of the first 20 is never used: fine.
+    tokenFile = make([...rows, row(3)]);
+    await expect(load('signed-in', env)).resolves.toBeDefined();
+    // One member signed in twice (the same user, two tokens) is one member.
+    tokenFile = make([...rows.slice(0, 19), { user: 'm0', token: jwt('another') }]);
+    await expect(load('signed-in', env)).rejects.toThrow(/20 different members/);
+  });
+
   it('asks the search function to treat only 200 and 429 as expected, and writes no check for a 429', async () => {
     tokenFile = twenty;
     const mod = await load('signed-in', env);
