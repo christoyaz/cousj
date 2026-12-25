@@ -3,7 +3,7 @@
 import { deleteVehicle, upsertVehicle } from '@cousj/api-client';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { KeyboardAvoidingView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText, type AppError } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
@@ -71,7 +71,7 @@ export function CarFormRoute() {
     message = t(said.key, said.params);
   }
   let body;
-  if (id === null || car !== null) {
+  if ((id === null && state.status !== 'off') || car !== null) {
     body = (
       <CarFormScreen
         key={id ?? 'new'}
@@ -109,10 +109,7 @@ export function CarFormRoute() {
   return (
     // Around the header too, so the keyboard's height is measured from the top of the window: it never
     // covers the focused field or Save (05 §14, 07 ActionBar).
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ flex: 1 }}
-    >
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ListPageFrame
         title={id === null ? t('vehicles.form.add.title') : t('vehicles.form.edit.title')}
         onBack={goBack}
