@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { personaNames } from './tokens.ts';
 import {
   IDLE_SECONDS,
+  RunRefused,
   STEP_SIZES,
   parseSearchArgs,
   planSearchSteps,
@@ -95,6 +96,60 @@ describe('planSearchSteps: what it refuses', () => {
     }
     expect(message).toMatch(/not valid JSON/);
     expect(message).not.toContain('eyJ');
+  });
+
+  it('hands the plan its api, key, idle time and members, and takes the first 20 of a longer file', () => {
+    const longer = [...rows, { user: names[0] ?? '', token: jwt(77) }];
+    const p = plan([...args, '--idle', '45'], env, noon, longer);
+    expect(p.api).toBe(API);
+    expect(p.key).toBe('public-key');
+    expect(p.idleSeconds).toBe(45);
+    expect(p.members).toEqual(rows);
+    expect(() => plan(args, { ...env, COUSJ_LOAD_APIKEY: '' })).toThrow(/COUSJ_LOAD_APIKEY/);
+  });
+
+  it('refuses a null or non-object row, a user or token of another type, and a token with text around it, as its own refusal', () => {
+    const base = rows.slice(0, 19);
+    for (const bad of [
+      null,
+      7,
+      'x',
+      { user: 5, token: jwt(50) },
+      { user: names[19], token: 5 },
+      { user: names[19], token: `x ${jwt(50)}` },
+      { user: names[19], token: `${jwt(50)} x` },
+      { user: names[19], token: `${jwt(50)}\n` },
+    ]) {
+      expect(() => plan(args, env, noon, [...base, bad])).toThrow(RunRefused);
+    }
+    expect(() => plan(args, env, noon, { user: names[0], token: jwt(1) })).toThrow(RunRefused);
+  });
+
+  it('wraps the path refusal in its own error type, and never prints an argument it does not know', () => {
+    expect(() => plan(['--api', API, '--tokens', 'tools/load/x.json'])).toThrow(RunRefused);
+    let message = '';
+    for (const stray of ['eyJhbGciOi.PAYLOADSECRET.SIG', '--tokens=eyJ.SECRET.SIG']) {
+      try {
+        parseSearchArgs([...args, stray]);
+      } catch (error) {
+        message = error instanceof Error ? error.message : '';
+      }
+      expect(message).toMatch(/unknown argument/);
+      expect(message).not.toMatch(/SECRET/);
+    }
+    expect(() => parseSearchArgs([...args, '--force'])).toThrow(/unknown argument --force/);
+  });
+
+  it('refuses a secret key and a JWT whose role is not anon, where the public key is asked for', () => {
+    const jwtWith = (role: string): string =>
+      `x.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.y`;
+    for (const key of ['sb_secret_abcdef', jwtWith('service_role'), jwtWith('authenticated')]) {
+      expect(() => plan(args, { ...env, COUSJ_LOAD_APIKEY: key })).toThrow(/public key/);
+    }
+    expect(plan(args, { ...env, COUSJ_LOAD_APIKEY: jwtWith('anon') }).key).toContain('x.');
+    expect(plan(args, { ...env, COUSJ_LOAD_APIKEY: 'public-anon-key' }).key).toBe(
+      'public-anon-key',
+    );
   });
 
   it('takes an idle time of 30 to 300 seconds only', () => {
