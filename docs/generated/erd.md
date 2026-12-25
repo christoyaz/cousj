@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-46 tables in the schemas `public`, `private`, `svc` and `wallet`, 80 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+49 tables in the schemas `public`, `private`, `svc` and `wallet`, 87 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -26,6 +26,16 @@ erDiagram
     bytea subject_hash PK
     uuid action_id
     timestamptz banned_at
+    timestamptz until "nullable"
+    uuid[] report_ids
+    text kind
+    uuid[] decided_report_ids
+    uuid underlying_action_id "nullable"
+  }
+  private_home_points {
+    uuid user_id PK, FK
+    geography location
+    timestamptz updated_at
   }
   private_idempotency_keys {
     uuid user_id PK
@@ -125,6 +135,11 @@ erDiagram
     uuid subject_request_id "nullable"
     uuid subject_passenger_request_id "nullable"
   }
+  private_series_trip_times {
+    uuid trip_id PK, FK
+    timestamp local_departure
+    timestamp local_latest_arrival "nullable"
+  }
   private_session_sso {
     uuid session_id PK
     uuid user_id FK
@@ -208,6 +223,7 @@ erDiagram
     bool late_cancel "nullable"
     timestamptz pickup_code_at "nullable"
     int4 late_by_s "nullable"
+    uuid series_booking_id FK "nullable"
   }
   public_campuses {
     uuid id PK
@@ -391,6 +407,7 @@ erDiagram
     text user_message "nullable"
     uuid client_request_id "nullable"
     timestamptz created_at
+    text reason_code "nullable"
   }
   public_notifications {
     uuid id PK
@@ -554,6 +571,24 @@ erDiagram
     bool breaks_promise
     uuid passenger_request_id FK "nullable"
     uuid invite_quote_id "nullable"
+    int2 weekly_weekday "nullable"
+  }
+  public_series_bookings {
+    uuid id PK
+    uuid series_id FK
+    uuid passenger_id FK "nullable"
+    uuid driver_id FK "nullable"
+    int2 weekday
+    geography pickup_point "nullable"
+    text pickup_label
+    int4 pickup_offset_s
+    series_booking_status status
+    text ended_reason "nullable"
+    int2 consecutive_unfunded
+    uuid created_from_request_id FK "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz ended_at "nullable"
   }
   public_trip_changes {
     int8 id PK
@@ -669,10 +704,12 @@ erDiagram
     timestamptz granted_at
     text reason
   }
+  public_profiles ||--o| private_home_points : "home_points_user_id_fkey"
   public_profiles ||--o| private_identity_links : "identity_links_user_id_fkey"
   public_notifications ||--o{ private_notification_outbox : "notification_outbox_notification_id_fkey"
   public_bookings ||--o| private_pickup_codes : "pickup_codes_booking_id_fkey"
   public_trips |o--o{ private_route_quotes : "route_quotes_trip_id_fkey"
+  public_trips ||--o| private_series_trip_times : "series_trip_times_trip_id_fkey"
   public_profiles ||--o{ private_session_sso : "session_sso_user_id_fkey"
   public_profiles |o--o{ public_app_settings : "app_settings_updated_by_fkey"
   public_bookings |o--o{ public_arrival_events : "arrival_events_booking_id_fkey"
@@ -684,6 +721,7 @@ erDiagram
   public_profiles |o--o{ public_bookings : "bookings_passenger_id_fkey"
   public_trip_stops |o--o{ public_bookings : "bookings_pickup_stop_id_fkey"
   public_ride_requests |o--o| public_bookings : "bookings_ride_request_id_fkey"
+  public_series_bookings |o--o{ public_bookings : "bookings_series_booking_id_fkey"
   public_trips ||--o{ public_bookings : "bookings_trip_id_fkey"
   public_bookings ||--o| public_conversations : "conversations_booking_id_fkey"
   public_profiles |o--o{ public_conversations : "conversations_driver_id_fkey"
@@ -736,6 +774,10 @@ erDiagram
   public_profiles |o--o{ public_ride_requests : "ride_requests_passenger_id_fkey"
   public_passenger_requests |o--o{ public_ride_requests : "ride_requests_passenger_request_id_fkey"
   public_trips ||--o{ public_ride_requests : "ride_requests_trip_id_fkey"
+  public_ride_requests |o--o{ public_series_bookings : "series_bookings_created_from_request_id_fkey"
+  public_profiles |o--o{ public_series_bookings : "series_bookings_driver_id_fkey"
+  public_profiles |o--o{ public_series_bookings : "series_bookings_passenger_id_fkey"
+  public_trip_series ||--o{ public_series_bookings : "series_bookings_series_id_fkey"
   public_trips ||--o{ public_trip_changes : "trip_changes_trip_id_fkey"
   public_campuses ||--o{ public_trip_series : "trip_series_campus_id_fkey"
   public_profiles ||--o{ public_trip_series : "trip_series_driver_id_fkey"

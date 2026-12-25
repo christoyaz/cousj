@@ -9,7 +9,7 @@
 // a `transparentModal`, for the reason ReportRoute gives: ModalSheet draws in the root SheetHost's portal.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
@@ -18,6 +18,7 @@ import { AppSnackbar, ErrorState, ModalSheet, Skeleton } from '../../../ui';
 import { NotFoundRoute } from '../../boot';
 // Read from its own file, not the profile index (a cycle of barrels loads half-built modules).
 import { usePersonCard } from '../../profile/profile-reads-queries';
+import { CloseRow } from '../components/CloseRow';
 import { BlockSheet } from '../components/BlockSheet';
 import type { BlockEffect } from '../types';
 import { useBlockEffects } from '../useBlockEffects';
@@ -54,22 +55,26 @@ export function BlockRoute() {
   if (query.status !== 'ready') {
     const message = query.status === 'error' ? errorText(query.error, REF) : null;
     return (
-      <View style={{ flex: 1, justifyContent: 'center', backgroundColor: theme.colors.surface }}>
-        {message === null ? (
-          <View testID="block-loading" style={{ paddingHorizontal: theme.space['4'] }}>
-            <Skeleton screen={t('person.loading.screen')} rows={1} />
-          </View>
-        ) : (
-          <View style={{ paddingHorizontal: theme.space['4'] }}>
-            <ErrorState
-              text={t(message.key, message.params)}
-              onRetry={person.retry}
-              onHelp={() => router.push('/help')}
-              retrying={query.status === 'error' && query.retrying}
-              testID="block-error"
-            />
-          </View>
-        )}
+      <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+        <CloseRow onClose={goBack} />
+        {/* Scrolls, so a tall error at a large text size never lies over Close. */}
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+          {message === null ? (
+            <View testID="block-loading" style={{ paddingHorizontal: theme.space['4'] }}>
+              <Skeleton screen={t('person.loading.screen')} rows={1} />
+            </View>
+          ) : (
+            <View style={{ paddingHorizontal: theme.space['4'] }}>
+              <ErrorState
+                text={t(message.key, message.params)}
+                onRetry={person.retry}
+                onHelp={() => router.push('/help')}
+                retrying={query.status === 'error' && query.retrying}
+                testID="block-error"
+              />
+            </View>
+          )}
+        </ScrollView>
       </View>
     );
   }

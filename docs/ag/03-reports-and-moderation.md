@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 03); 06 §9.3; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/pages/reports/`, `pages/sanctions/`, `packages/i18n/en.json` (`console.reports.*`, `console.sanctions.*`), migrations `b40_*` and `b46_admin_overview`.
 
-**Draft status.** The queue, the report page and the sanctions are built. **Nobody has completed a console sign-in yet** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. The screenshots use stand-in demo data.
+**Draft status.** The queue, the report page and the sanctions are built. **Console sign-in has been run only on a local stack** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. The screenshots come from a local stack with the demo data.
 
 **If someone is in danger, the console is not the tool.** A new report puts a notice in the app inbox of each moderator and administrator who is no party to it (only administrators for a report about a staff member), with at most one push every ten minutes. Nobody watches around the clock. Use the emergency services and USJ's own procedure. That escalation path is not written yet (open question OQ-EB-21).
 
@@ -14,11 +14,11 @@ The **Overview** page lists under **Needs you** the reports that are overdue (no
 
 ![Console Overview with the Needs you list and the Campuses this week table](img/03-overview.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
 
-![Reports queue with its filters and two open reports](img/03-reports-queue.png)
+![Reports queue filtered to open reports that nobody has taken, with one report](img/03-reports-queue.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
 
 ## Handle a report
 
@@ -33,15 +33,15 @@ _Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a 
 | **Reopen**                     | actioned or dismissed; admin only | back in review, or escalated if it had been                         |
 | **Warn or suspend the member** | in review; escalated: admin only  | the report closes as Actioned and the reporter is told              |
 
-For a report with a conversation, **View full conversation** shows it (the newest 500 messages) after you give a reason; the read is recorded. While the report is in review (escalated: admin only), **Remove message** hides one member message, with a reason: both members stop seeing it, its author is told and staff can still read it. A staff member's message, or a report about a staff member, needs an admin. You cannot do either on a report you are a party to.
+For a report with a conversation, **View full conversation** shows it (the newest 500 messages) after you give a reason; the read is recorded. While the report is in review (escalated: admin only), **Remove message**, in that conversation and on the messages captured with the report, hides one member message, with a reason: both members stop seeing it, its author is told and staff can still read it. A staff member's message, or a report about a staff member, needs an admin. You cannot do either on a report you are a party to.
 
 ![A report in review with its evidence snapshot, history, audit trail and decision panels](img/03-report-detail.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server). The HTML-like message is a test string, shown as plain text._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
 
 ## Sanctions
 
-The page suggests a next step; you may choose any step, with your reason. Before you confirm, it shows **What this step does** (trips and bookings cancelled, passengers affected, repeating trips paused, reports closed). You may add a message to the member; they never see your reason.
+The page suggests a next step; you may choose any step, with your reason. Before you confirm, it shows **What this step does** (trips and bookings cancelled, passengers affected, repeating trips paused, reports closed). You may add a message to the member; they never see your reason. For a suspension or a ban you must also pick **Reason shown to the member** (unsafe driving, harassment, false information, repeated no-shows, or other); the member's restricted page shows that category.
 
 | Step                                 | Who                  | Effect                                                                                                                                                                            |
 | ------------------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -49,13 +49,15 @@ The page suggests a next step; you may choose any step, with your reason. Before
 | **Suspend for 7 days** / **30 days** | moderator            | cancels their trips and seats that leave before the end date; ends by itself                                                                                                      |
 | **Ban this member** (type `BAN`)     | admin, fresh sign-in | no end; every ride function refused (the member can still sign in, sees **Account closed** and can download their data), future trips and bookings cancelled, staff roles removed |
 
+A suspension or a ban also ends the member's sessions, so they have to sign in again.
+
 **Lift this suspension** (moderator) or **Lift this ban** (admin) ends it. Cancelled trips and removed staff roles are not restored.
 
 You can also act without a report: open the member (chapter 05), or open **Sanctions** in the menu (`/sanctions`).
 
 ![Dialog to confirm a warning, with a staff-only reason and an optional message to the member](img/03-warn-dialog.png)
 
-_Captured on Wed 23 Dec 2026 from the built page with stand-in demo data (not a real sign-in or server)._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
 
 ## When the server refuses you
 

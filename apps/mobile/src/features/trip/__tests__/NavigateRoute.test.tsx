@@ -8,7 +8,7 @@
 // Queried by role and name.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Linking, Platform } from 'react-native';
+import { BackHandler, Linking, Platform } from 'react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { NAV_APP_KEY } from '../nav-preference';
 import { NavigateRoute } from '../screens/NavigateRoute';
@@ -221,6 +221,24 @@ describe('NavigateRoute (M37)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(mockBack).toHaveBeenCalledTimes(1);
     expect(openURL).not.toHaveBeenCalled();
+  });
+
+  it('goes back once however many times the way out is taken (a second back would pop the trip day too)', async () => {
+    // Fault of the full Android run of 24 Dec 2026 (tripday/navigate): after Close the app was on Home, not on the
+    // trip day, as if two pages had gone. The sheet may report a dismiss after a close, the button may be tapped
+    // twice, the sheet's back handler may follow it: these ways out together pop one page.
+    const handlers: (() => unknown)[] = [];
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      handlers.push(handler as () => unknown);
+      return { remove: () => undefined };
+    });
+    await renderWithI18n(<NavigateRoute />);
+    await google();
+    const close = screen.getByRole('button', { name: 'Close' });
+    await fireEvent.press(close);
+    await fireEvent.press(close);
+    handlers.forEach((handler) => handler());
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
   it('says so when no stop is left, and opens nothing', async () => {

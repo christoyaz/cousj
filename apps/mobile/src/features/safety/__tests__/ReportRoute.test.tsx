@@ -2,7 +2,7 @@
 // reads the member's name through usePersonCard (`not_found`, the server's one answer for a member outside the
 // caller's ride context or a blocked one, is M68 and never says "blocked"), shows the two-step ReportSheet over a
 // plain page, files the report as `profile` (useReportMember), says it in a snackbar, and goes back when the
-// snackbar goes. A trip or a message to report is not built here: those subjects are M68 until their own part.
+// snackbar goes (to Home once it also blocked). A trip or a message to report is not built here: those subjects are M68 until their own part.
 // Fictitious personas only; the hooks are fakes, so no client is made.
 import type { PersonCard } from '@cousj/api-client';
 import { act, fireEvent, screen } from '@testing-library/react-native';
@@ -24,6 +24,7 @@ const mockRouter = {
   canGoBack: jest.fn(() => true),
   replace: jest.fn(),
   push: jest.fn(),
+  dismissTo: jest.fn(),
 };
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
@@ -195,5 +196,35 @@ describe('ReportRoute: what it will not report', () => {
     await renderWithI18n(<ReportRoute />);
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(mockRetry).toHaveBeenCalledTimes(1);
+  });
+
+  // Back would land on the card of the member just blocked (M68's case), so this leaves as M63 does.
+  it('goes Home, not back, once the report also blocked the member', async () => {
+    mockSubmit.mockResolvedValue('sent_blocked');
+    await fileReport();
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('goes back when the block failed: the card is still theirs to see', async () => {
+    mockSubmit.mockResolvedValue('sent_block_failed');
+    await fileReport();
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    expect(mockRouter.back).toHaveBeenCalled();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+  });
+});
+
+// 07 §9: the stack draws no header, so these pages carry their own way out, as M35 does.
+describe.each([
+  ['loading', { status: 'loading' }],
+  ['failed', { status: 'error', error: { code: 'unknown', params: {} }, retrying: false }],
+] as const)('ReportRoute while %s', (_name, query) => {
+  it('can be closed', async () => {
+    reads(query);
+    await renderWithI18n(<ReportRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(mockRouter.back).toHaveBeenCalled();
   });
 });

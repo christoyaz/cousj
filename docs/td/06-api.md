@@ -25,23 +25,24 @@ Note as built: design 09 §9.3 also names `pg_proc` and `COMMENT ON FUNCTION` as
 
 All set `verify_jwt = false` in `supabase/config.toml`, so each checks its caller itself.
 
-| Function           | Caller and check                                                                | What it does                                                                                                                                                                   |
-| ------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `trip-quote`       | member's token, checked by PostgREST in the `begin_*` call                      | route quotes: modes `publish`, `insert`, `invite`, `pin`, `edit` (`supabase/functions/trip-quote/handler.ts`)                                                                  |
-| `eta-live`         | member's token, checked by PostgREST; the driver of an active live session only | returns the drive time and stop kind of each leg, the hour's traffic factor and the pickup dwell; stores nothing; the driver's app calls it while sharing (`live-eta.test.ts`) |
-| `export-my-data`   | member's token                                                                  | POST builds the data export zip in the private `exports` bucket and returns a 15-minute link; GET signs it again                                                               |
-| `notify-dispatch`  | the database, signed `x-internal-auth` header                                   | claims due push rows, sends them, records the result                                                                                                                           |
-| `push-receipts`    | the database, signed header                                                     | reads Expo receipts, removes dead tokens                                                                                                                                       |
-| `export-sweep`     | the database, signed header                                                     | removes export files that no longer belong to a ready export                                                                                                                   |
-| `fuel-price-fetch` | the database, signed header                                                     | reads the public fuel price page (extra X3, off): not woken while `features.pricing` is off                                                                                    |
-| `ops-health`       | a probe with `x-ops-token`                                                      | 200 or 503 with health checks; no member data                                                                                                                                  |
+| Function           | Caller and check                                                                | What it does                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trip-quote`       | member's token, checked by PostgREST in the `begin_*` call                      | route quotes: modes `publish`, `insert`, `invite`, `pin`, `edit` (`supabase/functions/trip-quote/handler.ts`)                                                                                      |
+| `search-trips`     | member's token, checked by PostgREST; holds no service key                      | runs `search_trips`, asks `trip-quote` to refine the first ten rows and ranks them; answers `mode` `refined` or `estimates_only` (`supabase/functions/search-trips/handler.ts`, `handler.test.ts`) |
+| `eta-live`         | member's token, checked by PostgREST; the driver of an active live session only | returns the drive time and stop kind of each leg, the hour's traffic factor and the pickup dwell; stores nothing; the driver's app calls it while sharing (`live-eta.test.ts`)                     |
+| `export-my-data`   | member's token                                                                  | POST builds the data export zip in the private `exports` bucket and returns a 15-minute link; GET signs it again                                                                                   |
+| `notify-dispatch`  | the database, signed `x-internal-auth` header                                   | claims due push rows, sends them, records the result                                                                                                                                               |
+| `push-receipts`    | the database, signed header                                                     | reads Expo receipts, removes dead tokens                                                                                                                                                           |
+| `export-sweep`     | the database, signed header                                                     | removes export files that no longer belong to a ready export                                                                                                                                       |
+| `fuel-price-fetch` | the database, signed header                                                     | reads the public fuel price page (extra X3, off): not woken while `features.pricing` is off                                                                                                        |
+| `ops-health`       | a probe with `x-ops-token`                                                      | 200 or 503 with health checks; no member data                                                                                                                                                      |
 
-`x-internal-auth` is `v1:<unix time>:<HMAC-SHA256>` over the function name and the time (`private.call_function`, `supabase/functions/_shared/internal-auth.ts`), so the shared secret is never sent.
+`x-internal-auth` is `v1:<unix time>:<HMAC-SHA256>` over the function name and the time (`private.call_function`, `supabase/functions/_shared/internal-auth.ts`), so the shared secret is never sent (`internal-auth.test.ts`).
 
 Not built yet:
 
 - An api-client call for `trip-quote` mode `edit`: the function serves it (`trip-quote/handler.ts`, `handler.test.ts`), but no app code calls it (step B36).
-- `trip-quote` mode `refine` and a `search-trips` function (steps B15, B30): the app calls `search_trips` directly.
+- `trip-quote` mode `refine`: the calculation is on main (`trip-quote/refine.ts`, `refine.test.ts`), but the function does not serve the mode yet, so `search-trips` answers `estimates_only` (step B30). The app calls `search-trips` first and reads the `search_trips` RPC if the function cannot answer (`packages/api-client/src/search.ts`, `search.test.ts`).
 
 ## Errors
 
@@ -51,4 +52,4 @@ An RPC error carries an SQLSTATE `PTxxx` (PostgREST turns it into the HTTP statu
 
 - Writes that must not run twice take a client-made id. `private.idem_begin` and `idem_finish` store a SHA-256 of the arguments and the first answer; the same key with other arguments is `idempotency_key_reused`.
 - Rate limits are counted in SQL by `private.rl_hit` (table `private.rate_limit_counters`) and answer `rate_limited` with `retry_after_s`. Daily windows follow the Beirut day. Limits are `limits.*` rows of `app_settings`.
-- The reverse proxy adds per-address limits for auth, realtime and the API (`infra/caddy/Caddyfile.tmpl`).
+- The reverse proxy adds per-address limits for auth, realtime and the API (`infra/caddy/Caddyfile.tmpl`, `tools/checks/caddyfile.test.ts`).

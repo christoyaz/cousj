@@ -24,7 +24,7 @@ const MAYA_RIDE = 'd2300000-0000-4000-8000-000000000016';
 const CSH_TRIP = 'd2300000-0000-4000-8000-000000000006';
 
 /**
- * Whether today's trip, Karim's, leaves on a Monday in Beirut. It departs a few minutes after the reset (220 s), so
+ * Whether today's trip, Karim's, leaves on a Monday in Beirut. It departs a few minutes after the reset (480 s), so
  * for a reset in the last minutes of a Sunday or a Monday it is already on the next day: the weekday is that of the
  * trip's own departure, never of the reset instant.
  */
@@ -106,7 +106,7 @@ const seriesAccounts = (
  * requests, seats and trips go first: a database that already holds a demo seed (`pnpm demo:reset`) cannot lose a driver.
  */
 function seeded(query: string, now: Date = new Date(), before = ''): unknown {
-  // Dated per call: today's trip departs 220 s after the reset, so a reset instant fixed at load would be stale.
+  // Dated per call: today's trip departs 480 s after the reset, so a reset instant fixed at load would be stale.
   const out = psql(`begin;
 delete from public.ride_requests;
 delete from public.bookings;
@@ -193,7 +193,7 @@ function seriesProblems(now: Date): string[] {
 }
 
 describe('the demo seed on the local database', () => {
-  it('loads the 40 members and the 22 trips with their stops', () => {
+  it('loads the 40 members and the 35 trips with their stops', () => {
     expect(
       seeded(`select json_build_object(
         'users', (select count(*) from auth.users),
@@ -201,7 +201,7 @@ describe('the demo seed on the local database', () => {
         'profiles', (select count(*) from public.profiles where is_demo),
         'links', (select count(*) from private.identity_links),
         'roles', (select count(*) from public.user_roles),
-        -- the 22 one-off trips; the series' own occurrences (IE2) depend on the day of the reset and are counted below
+        -- the 35 one-off trips (22, and the 13 of B104's density); the series' own occurrences (IE2) depend on the day of the reset and are counted below
         'trips', (select count(*) from public.trips where series_id is null),
         'stops', (select count(*) from public.trip_stops as s join public.trips as t on t.id = s.trip_id
                   where t.series_id is null),
@@ -212,8 +212,8 @@ describe('the demo seed on the local database', () => {
       profiles: 40,
       links: 40,
       roles: 2,
-      trips: 22,
-      stops: 57,
+      trips: 35,
+      stops: 88,
       blocks: 2,
     });
   });
@@ -290,7 +290,7 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     );
   });
 
-  it('seeds the rides: 13 seats (7 upcoming, 6 completed), 12 pending requests, one chat per seat', () => {
+  it('seeds the rides: 18 seats (7 upcoming, 11 completed), 12 pending requests, one chat per seat', () => {
     expect(
       seeded(`select json_build_object(
         'confirmed', (select count(*) from public.bookings where status = 'confirmed'),
@@ -308,10 +308,10 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
         'unsourced', (select count(*) from public.bookings where status = 'completed' and arrival_source is null))`),
     ).toEqual({
       confirmed: 7,
-      completed: 6,
+      completed: 11,
       pending: 12,
-      accepted: 17, // the 13 seats, the 2 absent passengers of IE2 and the 2 late cancellations of IE3
-      chats: 17,
+      accepted: 22, // the 18 seats (B104's 5 past commutes among them), the 2 absent passengers of IE2 and the 2 late cancellations of IE3
+      chats: 22,
       quiet: 0,
       future: 0,
       seats_ok: true,
@@ -408,11 +408,11 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
                         and user_id in ('${KARIM}', '${MAYA}')),
         'pushes', (select count(*) from private.notification_outbox as o join public.notifications as n
                      on n.id = o.notification_id where n.dedupe_key like 'seed:%'))`),
-    ).toEqual({ accepted: 17, seats: 17, invited: 4, unread_seeded: 4, unread_demo: 0, pushes: 0 });
+    ).toEqual({ accepted: 22, seats: 22, invited: 4, unread_seeded: 4, unread_demo: 0, pushes: 0 });
   });
 
   it('DS-02 and DS-03: the demo profile, no upcoming Monday trip for Karim but today’s on a Monday, no completed drive for the find-01 driver', () => {
-    // Today's trip departs 220 s after the reset and is Karim's: on a Monday (Beirut) it is the one Monday trip he
+    // Today's trip departs 480 s after the reset and is Karim's: on a Monday (Beirut) it is the one Monday trip he
     // holds, and nothing else of his is on a Monday (T1 and T2 skip Mondays, his series run Tuesday to Friday).
     const now = new Date();
     const monday = todayLeavesOnMonday(now);
@@ -508,7 +508,7 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
       const date = new Date(day).toISOString().slice(0, 10);
       for (const hour of ['04:00', '19:00', '21:58']) {
         // 06:00, 21:00 and 23:58 in Beirut (UTC+2 in winter): before and after the 07:25 commutes, and in the last
-        // minutes of the day, when today's trip (220 s after the reset) already leaves on the next day.
+        // minutes of the day, when today's trip (480 s after the reset) already leaves on the next day.
         const now = new Date(Math.max(Date.parse(`${date}T${hour}:00Z`), Date.now()));
         for (const problem of seriesProblems(now))
           failures.push(`${now.toISOString()}: ${problem}`);
@@ -668,6 +668,9 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     // Lina, the seeded moderator, with a second factor and a sign-in made now (private.require_staff).
     const out = seeded(`insert into private.session_sso (session_id, user_id, sso_at)
 select '${session}', user_id, now() from public.user_roles where role = 'moderator';
+insert into auth.sessions (id, user_id) select '${session}', user_id from public.user_roles where role = 'moderator';
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+select gen_random_uuid(), user_id, 'overview check', 'totp', 'verified', now(), now() from public.user_roles where role = 'moderator';
 select set_config('request.jwt.claims', json_build_object('sub', user_id, 'role', 'authenticated', 'aal', 'aal2',
   'session_id', '${session}')::text, true) from public.user_roles where role = 'moderator';
 set local role authenticated;

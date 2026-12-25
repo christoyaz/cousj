@@ -2,13 +2,17 @@
 // functions): the `svc` schema, exposed, with USAGE for service_role only (02 DM-4), reached with the
 // server's secret key. Plain fetch, no client library. A failed call throws SvcError with the HTTP status
 // only: never the response body, which could echo a token.
+import { projectFetch } from './project-fetch.ts';
 
 export interface ClaimedToken {
   id: string;
   token: string;
 }
 
-/** One row of svc.outbox_claim (B13a): never the inbox ctx, only the generic key and the ids. */
+/**
+ * One row of svc.outbox_claim (B13a): never the inbox ctx, only the generic key and the ids. B34 adds the trip's
+ * departure instant and the recipient's side of it, for an event about a trip (null for any other).
+ */
 export interface ClaimedRow {
   id: number;
   attempt: number;
@@ -18,6 +22,8 @@ export interface ClaimedRow {
   priority: string;
   collapse_key: string | null;
   deep_link: string | null;
+  trip_at?: string | null;
+  role?: 'driver' | 'passenger' | null;
   tokens: ClaimedToken[];
 }
 
@@ -62,7 +68,7 @@ export interface SvcOptions {
 export function svcRpc(
   options: SvcOptions,
 ): <T>(name: string, args: Record<string, unknown>) => Promise<T> {
-  const fetcher = options.fetch ?? fetch;
+  const fetcher = projectFetch(options.url, options.fetch);
   const base = `${options.url.replace(/\/+$/, '')}/rest/v1/rpc`;
   const headers: Record<string, string> = {
     apikey: options.key,

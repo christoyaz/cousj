@@ -185,6 +185,7 @@ describe('RPC_ERROR_CODES', () => {
       'confirm_early_required',
       'conversation_not_attached',
       'driver_attestation_required',
+      'duplicate_holiday',
       'duplicate_request',
       'forbidden',
       'gate_too_far',
@@ -200,6 +201,7 @@ describe('RPC_ERROR_CODES', () => {
       'live_consent_required',
       'mfa_required',
       'not_found',
+      'past_date',
       'pin_out_of_area',
       'promise_impossible',
       'quote_expired',
@@ -219,7 +221,11 @@ describe('RPC_ERROR_CODES', () => {
   });
 
   it('lists the codes the Edge Functions raise, apart from the migrations', () => {
-    expect([...FUNCTION_ERROR_CODES]).toEqual(['pin_off_road', 'route_too_short']);
+    expect([...FUNCTION_ERROR_CODES]).toEqual([
+      'pin_off_road',
+      'route_too_short',
+      'upstream_timeout',
+    ]);
     const shared = FUNCTION_ERROR_CODES.filter((code) =>
       (RPC_ERROR_CODES as readonly string[]).includes(code),
     );
