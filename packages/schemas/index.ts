@@ -52,6 +52,7 @@ export * from './src/trip-arrival.ts';
 export * from './src/trip-incident.ts';
 export * from './src/trip-day-reads.ts';
 export * from './src/safety.ts';
+export * from './src/vehicles.ts';
 export * from './src/admin-audit.ts';
 export * from './src/admin-campuses.ts';
 export * from './src/admin-holidays.ts';

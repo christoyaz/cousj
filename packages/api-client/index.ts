@@ -561,6 +561,25 @@ export {
   type CreateReportInput,
   type SafetyClient,
 } from './src/safety.ts';
+// B57: the car calls (M46, M47).
+export type {
+  TripVehicle,
+  Vehicle,
+  VehicleCategory,
+  VehicleColour,
+  VehicleModelOption,
+} from '@cousj/schemas';
+export { VEHICLE_CATEGORIES, VEHICLE_COLOURS, VEHICLE_PLATE } from '@cousj/schemas';
+export {
+  deleteVehicle,
+  getTripVehicle,
+  listMyVehicles,
+  searchVehicleModels,
+  upsertVehicle,
+  type UpsertVehicleInput,
+  type TripVehicleClient,
+  type VehicleClient,
+} from './src/vehicles.ts';
 // B38: the trip day's two reads (the driver's stops left, M40's wrap-up).
 export type {
   NavigationStop,
