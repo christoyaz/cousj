@@ -21,7 +21,11 @@ export { ResultsRoute } from './screens/ResultsRoute';
 export {
   currentSearch,
   forgetFind,
+  forgetProspect,
+  heldProspect,
+  holdProspect,
   prospectTrip,
+  releaseProspect,
   rememberResults,
   startSearch,
   type FindSearch,

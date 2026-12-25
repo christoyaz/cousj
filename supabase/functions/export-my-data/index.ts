@@ -5,6 +5,7 @@
 // APP_ENV is local.
 import { firstSecretKey } from '../_shared/config.ts';
 import { exportHandler } from './export.ts';
+import { withRequestId } from '../_shared/request-id.ts';
 
 function key(direct: string, keys: string): string | undefined {
   const value = Deno.env.get(direct);
@@ -16,14 +17,17 @@ function nonEmpty(value: string | undefined): string | undefined {
 }
 
 Deno.serve(
-  exportHandler({
-    config: {
-      supabaseUrl: Deno.env.get('SUPABASE_URL'),
-      publicKey: key('SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_PUBLISHABLE_KEYS'),
-      serverKey: key('SUPABASE_SECRET_KEY', 'SUPABASE_SECRET_KEYS'),
-      publicApiUrl:
-        nonEmpty(Deno.env.get('COUSJ_PUBLIC_API_URL')) ?? Deno.env.get('SUPABASE_PUBLIC_URL'),
-      allowHttp: Deno.env.get('APP_ENV') === 'local',
-    },
-  }),
+  withRequestId(
+    'export-my-data',
+    exportHandler({
+      config: {
+        supabaseUrl: Deno.env.get('SUPABASE_URL'),
+        publicKey: key('SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_PUBLISHABLE_KEYS'),
+        serverKey: key('SUPABASE_SECRET_KEY', 'SUPABASE_SECRET_KEYS'),
+        publicApiUrl:
+          nonEmpty(Deno.env.get('COUSJ_PUBLIC_API_URL')) ?? Deno.env.get('SUPABASE_PUBLIC_URL'),
+        allowHttp: Deno.env.get('APP_ENV') === 'local',
+      },
+    }),
+  ),
 );

@@ -5,7 +5,7 @@
 -- The filter for one note: null lets it through. A refusal forgets the call's idempotency row (the caller's
 -- idem_begin made it, and nothing was done), so a resend is filtered again rather than found unfinished; the hit
 -- itself is counted once (private.filter_refusal's marker). Call it after every other lock. Owner only.
--- replaces: public.create_ride_request 20261221140000
+-- replaces: public.create_ride_request 20261225335950
 -- replaces: public.create_invite 20261221060000
 
 create function private.note_refusal(p_uid uuid, p_note text, p_request_id uuid) returns jsonb
@@ -25,7 +25,7 @@ end;
 $$;
 revoke all on function private.note_refusal(uuid, text, uuid) from public, anon, authenticated, service_role;
 
--- 03 §4.5: create_ride_request as 20261221140000 and create_invite as 20261221060000 wrote them, with the filter.
+-- 03 §4.5: create_ride_request as 20261225335950 and create_invite as 20261221060000 wrote them, with the filter.
 create or replace function public.create_ride_request(
   p_trip_id uuid,
   p_pickup_lat double precision,
@@ -72,7 +72,7 @@ begin
   end if;
 
   -- The inputs, before any lock: the pin's numbers, the label (≤ 80, required) and the note (≤ 200), normalised
-  -- (08 §15.2); the scope; what later steps bring (weekly with B29, a pin with B32, a price with X3: each refused as not_available until then).
+  -- (08 §15.2); the scope; what later steps bring (a pin with B32, a price with X3: each refused as not_available until then).
   if p_pickup_lat is null or p_pickup_lng is null or not (p_pickup_lat between -90 and 90)
     or not (p_pickup_lng between -180 and 180) then
     perform private.invalid_input('pin', 'lat_lng');
@@ -94,9 +94,6 @@ begin
   end if;
   if p_scope is null or p_scope not in ('occurrence', 'weekly') then
     perform private.invalid_input('scope', 'one_of');
-  end if;
-  if p_scope = 'weekly' then
-    perform private.invalid_input('scope', 'not_available');
   end if;
   if p_passenger_request_id is not null then
     perform private.invalid_input('passenger_request_id', 'not_available');
@@ -144,6 +141,25 @@ begin
   if v_trip.is_full then
     raise exception using errcode = 'PT409', message = 'trip_full',
       detail = json_build_object('trip_id', v_trip.id)::text, hint = 'errors.trip_full';
+  end if;
+
+  -- 5. B37 (03 §4.5 step 5, SB-1): weekly only on an occurrence of an active series (not detached), and not on a weekday the
+  -- caller already holds a standing seat of that series. The series row is read, not locked: the accept takes its lock (03 §1.8).
+  if p_scope = 'weekly' then
+    if v_trip.series_id is null or v_trip.detached
+      or not exists (select 1 from public.trip_series as s
+                     where s.id = v_trip.series_id and s.status = 'active'
+                       -- a driver moved the occurrence to a day the series does not run (it stays undetached): no weekly ask for it
+                       and extract(isodow from v_trip.departure_at at time zone 'Asia/Beirut')::smallint = any (s.weekdays)) then
+      perform private.invalid_input('scope', 'not_available');
+    end if;
+    if exists (select 1 from public.series_bookings as sb
+               where sb.series_id = v_trip.series_id and sb.passenger_id = v_uid
+                 and sb.weekday = extract(isodow from v_trip.departure_at at time zone 'Asia/Beirut')::smallint
+                 and sb.status in ('active', 'paused')) then
+      raise exception using errcode = 'PT409', message = 'booking_conflict',
+        detail = json_build_object('field', 'scope', 'series_id', v_trip.series_id)::text, hint = 'errors.booking_conflict';
+    end if;
   end if;
 
   -- 6. The pin: inside Lebanon's box and trip.pin_distance_km from the trip's campus (04 E11), as publish_trip
@@ -238,8 +254,9 @@ begin
   -- RQ-1: the pending request; the driver is told (03 §3.20: request.created, a push).
   begin
     insert into public.ride_requests (kind, trip_id, passenger_id, driver_id, scope, pickup_point, pickup_label, note,
-      status, expires_at)
-    values ('request', v_trip.id, v_uid, v_trip.driver_id, 'occurrence', v_pin, v_label, v_note, 'pending', v_expires)
+      status, expires_at, weekly_weekday)
+    values ('request', v_trip.id, v_uid, v_trip.driver_id, p_scope::public.request_scope, v_pin, v_label, v_note, 'pending', v_expires,
+      case when p_scope = 'weekly' then extract(isodow from v_trip.departure_at at time zone 'Asia/Beirut')::smallint end)
     returning id into v_id;
   exception
     when unique_violation then

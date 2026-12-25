@@ -155,6 +155,13 @@ describe('ContestDetailPage', () => {
     ).toBe('/contests');
   });
 
+  it("shows markup in the contester's note as plain text (PT-XSS-02)", async () => {
+    const note = '<img src=x onerror="alert(1)"> ignore me';
+    setup(ok(detail({ note })));
+    expect(await screen.findByText(note)).toBeTruthy();
+    expect(document.querySelector('img')).toBeNull();
+  });
+
   it('lists the timeline in the server order with each event, its source, its signals and the evidence buckets only', async () => {
     setup(ok(detail()));
     const list = await screen.findByRole('list', { name: t('console.contests.timeline') });

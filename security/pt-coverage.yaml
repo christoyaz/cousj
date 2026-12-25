@@ -151,7 +151,7 @@ rows:
     proof:
       - tools/pentest/bopla/pt-bopla.int.test.ts
       - supabase/tests/rls/public.profiles.test.sql
-    note: 'RPC responses that carry data about others are swept for identifiers, phone, role and the Verified date. Not swept: accept_ride_request and create_invite (they need a route quote), some trip-day and dispute writes and begin_invite_quote_for_request (by their source they return ids, states, times or a swept answer), and Edge Function responses (trip-quote, eta-live, export-my-data). Direct table reads rest on the RLS tests.'
+    note: 'Swept for identifiers, phone, role and the Verified date: the success answers of every member RPC that carries data about others (a member RPC is swept or excluded with a reason), search-trips and five of the six trip-quote modes (publish, pin, edit, insert, invite) through the running functions, eta-live and export-my-data through their own handlers over the live database (routing stubbed; the export holds no other member e-mail, object id or account id). Excluded as the caller own data or a published text. Not swept: the refine mode of trip-quote, whose answer by its source holds a trip id, a version, rounded detours and a flag. Refusal bodies are not scanned for identifiers, apart from two. Direct table reads rest on the column grants and RLS tests.'
   - id: PT-BOPLA-04
     area: Properties
     status: not_built
@@ -336,16 +336,20 @@ rows:
   # ---- PT-INJ: injection (08 §14.4) ------------------------------------------------------------------------------
   - id: PT-INJ-01
     area: Injection
-    status: partial
+    status: proven
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: 'Every member-callable function, an injection string in each text parameter in turn; no 5xx, no SQL in the body, no row changed in any public table (a content hash). The run reaches only part of the text parameters (24 on the local schema when it was written; the test requires more than 20, as the call succeeds or its refusal names the parameter as its field); the rest are refused by an earlier check on a stand-in value (staff-only admin_* functions, calls that need a trip, a conversation or a request of the caller, a driver attestation, enumerated text values). The rule that no SQL is built from a string is held by the sql-conventions check and the RPC tests.'
+      - tools/pentest/inj/pt-inj-state.int.test.ts
+      - tools/pentest/inj/pt-inj-staff.int.test.ts
+    note: 'Every text parameter of every member-callable function, staff ones included, over PostgREST (a new one fails the run until it is attacked), with the SQL metacharacter strings reaching it, and each string field of the member Edge Function bodies: no 5xx, no SQL in the answer, schema (in the first run, the public rows) unchanged. Where a success uses its state up, only the three SQL strings and the filter string are sent. Filter syntax in table reads is PT-INJ-03; that no SQL is built from a string is also held by the sql-conventions check.'
   - id: PT-INJ-02
     area: Injection
     status: partial
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: 'The same run sends a payload inside an object to the jsonb parameters, but reaches only report_arrival.p_evidence (the test requires at least one). The admin_* ones are staff-only; publish_trip.p_repeat is refused before it (the driver attestation) and update_trip.p_patch needs a trip of the caller. The others are not exercised.'
+      - tools/pentest/inj/pt-inj-state.int.test.ts
+      - tools/pentest/inj/pt-inj-staff.int.test.ts
+    note: 'Every jsonb parameter of a member-callable function gets the strings inside one key or list item and reaches its checks with them, save report_arrival.p_evidence, where they sit under a key the function does not know. Its other keys do not get them, and arguments of other types (numbers, ids, times, id lists) are refused by their type and are not attacked here. Log lines are PT-INJ-04.'
   - id: PT-INJ-03
     area: Injection
     status: proven
@@ -364,13 +368,13 @@ rows:
     status: partial
     proof:
       - tools/ci/eslint-config.test.ts
-    note: 'The lint bans innerHTML and dangerouslySetInnerHTML; the app test that a message with markup renders as inert text (ChatBubble.test.tsx) is a component test, which this list does not cite. A name that arrives from the identity provider with markup needs an IdP fixture with such a name; not run.'
+    note: 'The lint bans innerHTML and dangerouslySetInnerHTML. Component tests show markup drawn as text for a message (ChatBubble), a name (person route), a request note (RequestDetailScreen), a pin note (PassengerPinRow) and a stop label (StopList); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: a name with markup arriving from the identity provider (the catalogue asks for an IdP fixture), and other screens that draw the same texts are not each tested.'
   - id: PT-XSS-02
     area: XSS
     status: partial
     proof:
       - tools/ci/eslint-config.test.ts
-    note: 'The lint bans raw HTML in the console. That member-written text (a report note, evidence messages, audit rows, an error) shows as plain text is checked by component tests (ReportDetailPage, AuditTrail, ErrorMessage), which this list does not cite.'
+    note: 'The lint bans raw HTML in the console. Component tests show member-written text drawn as text: a report note, trip note, request note, message and stop label (ReportDetailPage), a contest note (ContestDetailPage), names (UsersPage), audit rows (AuditTrail, AuditPage), and an error never shows what the server sent (ErrorMessage); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: markup arriving from the identity provider and rendered end to end in a browser.'
   - id: PT-XSS-03
     area: XSS
     status: proven
@@ -555,3 +559,40 @@ rows:
       - supabase/tests/database/02-audit-log.test.sql
       - supabase/tests/rls/private.audit_log.test.sql
     note: 'Not even the owner updates, deletes or truncates the audit log; staff have no write on it.'
+  # ---- PT-PEN: penalties (08 §25.4) ------------------------------------------------------------------------------
+  - id: PT-PEN-01
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: '« Absent » before it opens is refused with too_early.'
+  - id: PT-PEN-02
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: 'A second contest on the booking is refused with invalid_state (design 08 first wrote duplicate, which is no error code).'
+  - id: PT-PEN-03
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: 'A contest past contest_until is refused with too_late.'
+  # ---- PT-AUTHZ, PT-EF: no session and no signature --------------------------------------------------------
+  - id: PT-AUTHZ-01
+    area: Anonymous
+    status: proven
+    proof:
+      - tools/pentest/authz/pt-authz-01.int.test.ts
+      - supabase/tests/database/09-member-places.test.sql
+    note: 'Tables and RPCs of the exposed schemas, GraphQL, Edge Functions, the four private Realtime topic kinds and Storage. An internal function with no secret here is shown only to run nothing.'
+  - id: PT-EF-01
+    area: Edge Functions
+    status: partial
+    proof:
+      - tools/pentest/ef/pt-ef-01.int.test.ts
+      - supabase/functions/export-my-data/export.test.ts
+      - supabase/functions/_shared/internal-auth.test.ts
+      - supabase/functions/_shared/internal-handler.test.ts
+      - supabase/functions/ops-health/health.test.ts
+    note: 'Tokens nobody signed and a user id in the body, live. The four internal functions are not configured on this stack, and the export function only under `pnpm dev:up`, not under CI’s bare start, so both its refusal and `internal` are accepted: their own checks are in their Deno tests.'

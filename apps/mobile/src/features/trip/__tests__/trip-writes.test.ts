@@ -12,6 +12,7 @@ import {
   useCancelTrip,
   useRemovePassenger,
   useUpdateTrip,
+  useWeeklySeat,
 } from '../trip-writes';
 
 type Answer = { data: unknown; error: unknown; status: number };
@@ -447,5 +448,35 @@ describe('useRemovePassenger', () => {
       outcome = await next.result.current.remove(input);
     });
     expect(outcome).toEqual({ ok: false, error: { code: 'unknown', params: {} } });
+  });
+});
+
+describe('useWeeklySeat (B37)', () => {
+  const weeklyTerms = { ...lateTerms, weekly: { series_booking_id: TRIP, weekday: 3 } };
+  const read = () => renderHook(() => useWeeklySeat(BOOKING, true));
+
+  it('reads the standing seat of the booking', async () => {
+    mockRespond = () => Promise.resolve(ok(weeklyTerms));
+    const { result } = await read();
+    expect(mockCalls[0]?.args).toEqual({ p_booking_id: BOOKING, p_scope: 'weekly' });
+    expect(result.current.query).toEqual({
+      status: 'ready',
+      seat: { seriesBookingId: TRIP, weekday: 3 },
+    });
+  });
+
+  it('takes a refused scope as a seat that does not renew', async () => {
+    mockRespond = () => Promise.resolve(refused('invalid_input', 400));
+    const { result } = await read();
+    expect(result.current.query).toEqual({ status: 'none' });
+  });
+
+  it('takes a fault as unknown, and reads again when asked', async () => {
+    mockRespond = () => Promise.reject(new TypeError('Network request failed'));
+    const { result } = await read();
+    expect(result.current.query.status).toBe('error');
+    mockRespond = () => Promise.resolve(ok(weeklyTerms));
+    await act(() => result.current.refetch());
+    expect(result.current.query.status).toBe('ready');
   });
 });

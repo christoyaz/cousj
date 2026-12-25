@@ -170,10 +170,15 @@ const quoteAnswer = (quoteId = QUOTE_ID, breaks = false) => {
 };
 
 const ok = (data: unknown) => Promise.resolve({ data, error: null, status: 200 });
-const raised = (code: string, status = 409) =>
+const raised = (code: string, status = 409, detail?: object) =>
   Promise.resolve({
     data: null,
-    error: { code: `PT${String(status)}`, message: code, details: null, hint: `errors.${code}` },
+    error: {
+      code: `PT${String(status)}`,
+      message: code,
+      details: detail === undefined ? null : JSON.stringify(detail),
+      hint: `errors.${code}`,
+    },
     status,
   });
 const reads =
@@ -215,6 +220,18 @@ function renderRequest() {
 }
 
 describe('RequestRoute (M29)', () => {
+  it('says a weekly request asks for every week, and a one-day request does not (B37)', async () => {
+    mockRespond = reads({ ...DETAIL, scope: 'weekly' }, () => ok({}));
+    await Promise.resolve(renderRequest());
+    await readyAccept();
+    expect(screen.getByText('Asks for every Friday, not only this one')).toBeOnTheScreen();
+    await screen.unmount();
+    mockRespond = reads(DETAIL, () => ok({}));
+    await Promise.resolve(renderRequest());
+    await readyAccept();
+    expect(screen.queryByText(/Asks for every/)).toBeNull();
+  });
+
   it('accepts with the shown quote, then opens the trip page and can never send a second Accept', async () => {
     mockRespond = reads(DETAIL, () => ok({ outcome: 'accepted', booking_id: BOOKING_ID }));
     const rendered = renderRequest();
@@ -399,6 +416,18 @@ describe('RequestRoute (M29)', () => {
     expect(await screen.findByTestId('request.closed')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
     expect(rendered.getPathname()).toBe(`/request/${REQUEST_ID}`);
+  });
+
+  it('keeps a weekly request open when its weekly trip is gone, says why, and lets the driver decline (B37)', async () => {
+    mockRespond = reads({ ...DETAIL, scope: 'weekly' }, () =>
+      raised('invalid_state', 409, { field: 'series', state: 'ended' }),
+    );
+    await Promise.resolve(renderRequest());
+    await readyAccept();
+    await fireEvent.press(screen.getByRole('button', { name: 'Accept' }));
+    expect(await screen.findByText(/no longer repeats weekly on this day/)).toBeOnTheScreen();
+    expect(screen.queryByTestId('request.closed')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeOnTheScreen();
   });
 
   it.each([

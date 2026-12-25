@@ -170,6 +170,9 @@ select is(pg_temp.kept(), '0 0 0 0 0', 'privacy-retention runs the step');
 select is((select r.error from private.job_runs as r where r.job = 'privacy-retention' order by r.id desc limit 1),
   null::text, 'with no error');
 rollback to savepoint nightly;
+-- The other steps still run: T1's closed requests are decided lately, so the request step leaves them.
+update public.ride_requests set decided_at = (select due from before_)
+where trip_id = pg_temp.t1() and status in ('declined', 'withdrawn', 'expired', 'cancelled');
 create function tests.refuse_delete() returns trigger language plpgsql as $$
 begin
   raise exception using errcode = 'P0001', message = 'planted';

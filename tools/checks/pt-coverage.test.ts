@@ -36,6 +36,9 @@ const FAMILIES = {
   MOB: 6,
   BIZ: 6,
   MOD: 4,
+  PEN: 3,
+  AUTHZ: 1,
+  EF: 1,
 };
 
 describe('security/pt-coverage.yaml', () => {
