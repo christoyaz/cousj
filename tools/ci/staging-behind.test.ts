@@ -177,8 +177,9 @@ describe('staging-behind', () => {
         if (waited < 60_000) return new Response('', { status: 502 });
         return answer(at['console']);
       }),
-      sleep: async (ms: number) => {
+      sleep: (ms: number) => {
         waited += ms;
+        return Promise.resolve();
       },
     };
     expect((await stagingBehind(ENV, d)).failed).toBe(false);
@@ -190,8 +191,9 @@ describe('staging-behind', () => {
       ...deps(() => {
         throw new TypeError('reset');
       }),
-      sleep: async (ms: number) => {
+      sleep: (ms: number) => {
         waited += ms;
+        return Promise.resolve();
       },
     };
     expect((await stagingBehind(ENV, d)).failed).toBe(true);
@@ -235,7 +237,9 @@ describe('nightly.yml: staging-behind', () => {
   ).jobs['staging-behind'];
 
   it('runs on main alone, once the variable is on, in staging-e2e, with one read', () => {
-    expect(job?.if).toBe("vars.STAGING_BEHIND_CHECK == 'on' && github.ref == 'refs/heads/main'");
+    expect(job?.if).toBe(
+      "vars.STAGING_BEHIND_CHECK == 'on' && vars.STAGING_DEPLOY == 'on' && github.ref == 'refs/heads/main'",
+    );
     expect(job?.environment).toBe('staging-e2e');
     expect(job?.permissions).toEqual({ contents: 'read' });
   });
