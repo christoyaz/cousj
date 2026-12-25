@@ -40,4 +40,4 @@ TODO(docs): the pentest report (B99).
 
 ## Known-issues register
 
-[known-issues.md](known-issues.md) holds open lower-severity issues and accepted risks. It holds its first rows (KI-01 to KI-05: one fixed, three open low findings and one accepted risk) and must not be read as the full list of open issues. The limits stated in chapters 13 to 15 and 17 should be entered there before sign-off.
+[known-issues.md](known-issues.md) holds open lower-severity issues and accepted risks. It holds its first rows (KI-01 to KI-05: two fixed, two open low findings and one accepted risk) and must not be read as the full list of open issues. The limits stated in chapters 13 to 15 and 17 should be entered there before sign-off.
