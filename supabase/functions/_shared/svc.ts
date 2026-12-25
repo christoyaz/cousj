@@ -2,6 +2,7 @@
 // functions): the `svc` schema, exposed, with USAGE for service_role only (02 DM-4), reached with the
 // server's secret key. Plain fetch, no client library. A failed call throws SvcError with the HTTP status
 // only: never the response body, which could echo a token.
+import { projectFetch } from './project-fetch.ts';
 
 export interface ClaimedToken {
   id: string;
@@ -67,7 +68,7 @@ export interface SvcOptions {
 export function svcRpc(
   options: SvcOptions,
 ): <T>(name: string, args: Record<string, unknown>) => Promise<T> {
-  const fetcher = options.fetch ?? fetch;
+  const fetcher = projectFetch(options.url, options.fetch);
   const base = `${options.url.replace(/\/+$/, '')}/rest/v1/rpc`;
   const headers: Record<string, string> = {
     apikey: options.key,
