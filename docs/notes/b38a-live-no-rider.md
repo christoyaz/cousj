@@ -2,7 +2,7 @@
 
 Live location review: a trip from a campus stops sharing once no passenger is left (design 08 L-5).
 
-Functions re-created by `20261225403000_b38a_live_no_rider.sql`, each from the newest text on `main`:
+Functions re-created by `20261225345000_b38a_live_no_rider.sql`, each from the newest text on `main`:
 
 | Function                    | Copied from      | Own change                                                             |
 | --------------------------- | ---------------- | ---------------------------------------------------------------------- |
