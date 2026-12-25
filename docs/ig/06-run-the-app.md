@@ -36,7 +36,7 @@ Wait for the home screen, then check that `adb devices` lists it as `device`. Th
 
 ## 6.3 Tell the app where the backend is
 
-Copy `apps/mobile/.env.example` to `apps/mobile/.env` and fill in the three required public values (chapter 03, section 3.4; the authors name is optional). For the emulator:
+Copy `apps/mobile/.env.example` to `apps/mobile/.env` and fill in the public values (chapter 03, section 3.4; the logout page address and the authors name are optional). For the emulator:
 
 | Name                                   | Value on the emulator                                                                                                                                       |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
