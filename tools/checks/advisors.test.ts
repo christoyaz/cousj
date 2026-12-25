@@ -162,7 +162,7 @@ describe('fetchPinned, an outage of the host (queue runs, 24 Dec 2026)', () => {
   const answers = (...list: (number | string | Error)[]) => {
     const seen = { calls: 0 };
     vi.stubGlobal('fetch', () => {
-      const next = list[Math.min(seen.calls, list.length - 1)]!;
+      const next = list[Math.min(seen.calls, list.length - 1)] ?? text;
       seen.calls += 1;
       if (next instanceof Error) return Promise.reject(next);
       return Promise.resolve(

@@ -376,7 +376,7 @@ export interface Retry {
   log: (line: string) => void;
 }
 
-const RETRY: Retry = {
+export const RETRY: Retry = {
   delaysMs: RETRY_DELAYS_MS,
   sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
   log: (line) => {
@@ -393,7 +393,7 @@ const passing = (status: number): boolean => status === 429 || status >= 500;
  * at once. The caller checks the SHA-256 of the bytes, exactly as before: a retry never changes what passes.
  * The log line names the tool, the status and the wait, never the body or a header.
  */
-async function download(url: string, name: string, retry: Retry): Promise<Uint8Array> {
+export async function download(url: string, name: string, retry: Retry): Promise<Uint8Array> {
   const tries = retry.delaysMs.length + 1;
   for (let attempt = 1; ; attempt += 1) {
     let response: Response | undefined;

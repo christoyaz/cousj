@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parse } from 'yaml';
+import { download, RETRY, type Retry } from '../ci/fetch-tool.ts';
 import { read, repoRoot } from './lib/repo.ts';
 
 export const SPLINTER_URL =
@@ -85,16 +86,20 @@ export function wrapSplinter(sql: string): string {
 /**
  * The text at `url`, refused unless its SHA-256 is `sha256`; kept in `cache` after the first download.
  * The cache is checked too, and a cached file that does not match is downloaded again (review round 1).
+ * An outage of the host is retried as a tool download is (download); a 404 or another file fails at once.
  */
-export async function fetchPinned(url: string, sha256: string, cache: string): Promise<string> {
+export async function fetchPinned(
+  url: string,
+  sha256: string,
+  cache: string,
+  retry: Retry = RETRY,
+): Promise<string> {
   if (existsSync(cache)) {
     const cached = readFileSync(cache);
     if (createHash('sha256').update(cached).digest('hex') === sha256)
       return cached.toString('utf8');
   }
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-  const body = Buffer.from(await response.arrayBuffer());
+  const body = Buffer.from(await download(url, 'splinter.sql', retry));
   const actual = createHash('sha256').update(body).digest('hex');
   if (actual !== sha256) throw new Error(`${url}: SHA-256 ${actual}, expected ${sha256}; refused`);
   mkdirSync(dirname(cache), { recursive: true });
