@@ -335,3 +335,14 @@ describe('CarFormScreen: what stays quiet', () => {
     expect(screen.queryByText('No model found.')).toBeNull();
   });
 });
+
+describe('CarFormScreen: colour swatches (review-log X1-4)', () => {
+  it('draws each colour’s token beside its name', async () => {
+    await renderWithI18n(<CarFormScreen {...props()} />);
+    const fill = (colour: string) =>
+      StyleSheet.flatten(screen.getByTestId(`swatch-${colour}`).props.style).backgroundColor;
+    expect(fill('red')).toBe(tokens.color.ext.vehicle.red);
+    expect(fill('other')).toBe(tokens.color.ext.vehicle.other);
+    expect(screen.getAllByTestId(/^swatch-/u)).toHaveLength(12);
+  });
+});
