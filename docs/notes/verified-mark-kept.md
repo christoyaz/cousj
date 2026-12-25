@@ -30,6 +30,9 @@ Red for the two newer jobs, with a trigger planted that clears the mark when a l
 Failed 2/13 subtests
 ```
 
+Test 7's red follows from test 5's: the marks cleared by the first trigger are not restored in between, so this run does
+not separately show that test 7 catches the moderation job.
+
 ## AI-USAGE
 
 | Date            | Step | What was done                                                                       |
