@@ -1,5 +1,6 @@
 -- replaces: private.materialise_series 20261224150000
 -- replaces: private.job_materialise_series 20261225303000
+-- replaces: public.admin_delete_holiday 20261225335700
 -- B37 part 8e (design 03 §3.6 renewal step, DL-8, SB-1, SB-3; 02 §6.4.4): the standing weekly seats renew in the transaction that
 -- materialises the occurrence.
 --  * private.renew_series_bookings(trip, now, catch_up): for each active standing seat of the trip's series on the trip's weekday,
@@ -11,7 +12,8 @@
 --    here: the route is left 'stale' for B15's recompute, as a stop removal does (B36). No wallet yet (X6): payment_mode stays
 --    'none', no price.
 --  * private.materialise_series (newest text 20261224150000) and private.job_materialise_series (newest text 20261225303000) are
---    re-created with the changes marked B37: the driver's and the standing passengers' user locks in one ascending pass, the
+--    re-created with the changes marked B37 (the job's passes of locks are now private.lock_series_renewal, which public.
+--    admin_delete_holiday, re-created from 20261225335700 with only that call added, takes too before it makes several series): the driver's and the standing passengers' user locks in one ascending pass, the
 --    renewal on each new occurrence, and a catch-up over the series' earlier occurrences (SB-1's "every other already-
 --    materialised occurrence", SB-3's resume).
 -- Not here: the notice of a skipped week (the app has no text for it yet), the price and the hold (X6), the unfunded renewals,
@@ -32,6 +34,7 @@ declare
   v_leg integer;
   v_series public.trip_series;
   v_date date;
+  v_claims text;
 begin
   select * into v_t from public.trips as t where t.id = p_trip;
   if not found or v_t.series_id is null or v_t.detached or v_t.status <> 'scheduled' or v_t.departure_at <= p_now then
@@ -100,9 +103,14 @@ begin
     update public.trips as t set seats_booked = t.seats_booked + 1, route_version = t.route_version + 1,
       route_status = case when t.route_status = 'ready' then 'stale'::public.route_status else t.route_status end
     where t.id = p_trip;
+    -- The caller's claims are cleared for the notice (as private.sanction_notify does): an admin's save of the calendar can
+    -- be the caller, and emit drops a notice to the caller or to a member who blocked the caller.
+    v_claims := current_setting('request.jwt.claims', true);
+    perform pg_catalog.set_config('request.jwt.claims', '', true);
     perform private.emit('booking.renewed', v_sb.passenger_id,
       jsonb_build_object('trip_id', p_trip, 'booking_id', v_booking, 'campus_id', v_t.campus_id, 'direction', v_t.direction),
       'booking.renewed:' || v_booking::text, p_now);
+    perform pg_catalog.set_config('request.jwt.claims', coalesce(v_claims, ''), true);
     v_n := v_n + 1;
   end loop;
   if v_n > 0 then
@@ -161,8 +169,8 @@ begin
   end if;
   -- publish_trip's lock: the overlap read and the insert see the driver's trips whole. With the standing passengers' locks the
   -- renewal needs, in one ascending pass, since accept_ride_request takes its two in ascending order and the driver's alone
-  -- first would deadlock with it. The passengers cannot change under the series row. (The hourly job takes the locks of every
-  -- series it runs in one pass first, below its own change: 20261223550000's job_materialise_series.)
+  -- first would deadlock with it. The passengers cannot change under the series row. (The hourly job and the calendar's
+  -- delete take the locks of every series they run in one pass first: private.lock_series_renewal.)
   for v_uid in
     select u.id from (select v_series.driver_id as id
       union select sb.passenger_id from public.series_bookings as sb
@@ -244,6 +252,37 @@ end;
 $$;
 
 
+-- The locks the renewal needs from a caller that materialises several series in one transaction (03 §1.8). The caller holds the
+-- series rows already (FOR NO KEY UPDATE, ascending); this takes the trips a standing seat may be booked onto (level 3, ascending,
+-- FOR UPDATE) and then every driver's and standing passenger's user lock of those series in one ascending pass (level 4), so that
+-- the user locks of the second series never come after a trip or a user lock the first one lets a member's call wait on.
+create function private.lock_series_renewal(p_series uuid[], p_now timestamptz) returns void
+language plpgsql volatile set search_path = ''
+as $$
+declare
+  v_lead constant interval := make_interval(mins => (private.setting('trip.publish_min_lead') #>> '{}')::integer);
+  v_uid uuid;
+begin
+  perform 1 from public.trips as t
+  where t.series_id = any (p_series)
+    and t.series_id in (select sb.series_id from public.series_bookings as sb where sb.status in ('active', 'paused'))
+    and t.status = 'scheduled' and not t.detached and t.departure_at > p_now + v_lead
+  order by t.id for update of t;
+  for v_uid in
+    select u.id from (
+      select s.driver_id as id from public.trip_series as s where s.id = any (p_series)
+      union select sb.passenger_id from public.series_bookings as sb
+        where sb.series_id = any (p_series) and sb.status in ('active', 'paused') and sb.passenger_id is not null) as u
+    order by u.id
+  loop
+    perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_uid));
+  end loop;
+end;
+$$;
+revoke all on function private.lock_series_renewal(uuid[], timestamptz) from public, anon, authenticated, service_role;
+comment on function private.lock_series_renewal(uuid[], timestamptz) is
+  '03 §1.8, B37: for a caller that runs materialise_series over several series in one transaction (the hourly job, the calendar delete): the trips a standing seat may be booked onto, ascending, then every driver and standing passenger of those series, ascending.';
+
 create or replace function private.job_materialise_series(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -254,8 +293,6 @@ declare
   v_series public.trip_series;
   v_due uuid;
   v_ids uuid[];
-  v_uid uuid;
-  v_lead interval;
 begin
   insert into private.job_runs (job, started_at) values ('materialise-series', pg_catalog.clock_timestamp())
   returning id into v_run;
@@ -273,27 +310,13 @@ begin
   -- seat may be booked onto (level 3, ascending), then every driver's and standing passenger's user lock of those series in one
   -- ascending pass (level 4), since accept_ride_request takes its two in ascending order and a driver's lock first would deadlock
   -- with it. The renewal in materialise_series needs those locks held by its caller.
-  v_lead := make_interval(mins => (private.setting('trip.publish_min_lead') #>> '{}')::integer);
   v_ids := array(
     select s.id from public.trip_series as s
     where s.status = 'active'
        or (s.status = 'paused' and s.paused_until is not null and s.paused_until <= (p_now at time zone s.tz)::date)
     order by s.driver_id, s.id
     for no key update skip locked);
-  perform 1 from public.trips as t
-  where t.series_id = any (v_ids)
-    and t.series_id in (select sb.series_id from public.series_bookings as sb where sb.status in ('active', 'paused'))
-    and t.status = 'scheduled' and not t.detached and t.departure_at > p_now + v_lead
-  order by t.id for update of t;
-  for v_uid in
-    select u.id from (
-      select s.driver_id as id from public.trip_series as s where s.id = any (v_ids)
-      union select sb.passenger_id from public.series_bookings as sb
-        where sb.series_id = any (v_ids) and sb.status in ('active', 'paused') and sb.passenger_id is not null) as u
-    order by u.id
-  loop
-    perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_uid));
-  end loop;
+  perform private.lock_series_renewal(v_ids, p_now);
 
   for v_series in
     select * from public.trip_series as s where s.id = any (v_ids) order by s.driver_id, s.id
@@ -318,3 +341,59 @@ $$;
 revoke all on function private.job_materialise_series(timestamptz) from public, anon, authenticated, service_role;
 comment on function private.job_materialise_series(timestamptz) is
   '03 §3.2, §6: the hourly job. SE-4 first: each due series is locked ascending and ended on its own (B37, so the standing seats follow); then the due series, the trips a standing seat may be booked onto and every user lock of those series are taken in one ordered pass (03 §1.8), and each active series, and each paused one whose paused_until has come, runs materialise_series in its own block.';
+
+-- Rule 8: the text of 20261225335700, with only the pass of locks before the loop (03 §1.8).
+create or replace function public.admin_delete_holiday(p_id uuid, p_reason text) returns void
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_actor constant uuid := private.require_staff('admin');
+  v_reason constant text := private.require_reason(p_reason);
+  v_old public.holidays;
+  v_series record;
+  v_ids uuid[];
+begin
+  select * into v_old from public.holidays as h where h.id = p_id for update;
+  if not found then
+    raise exception using errcode = 'PT404', message = 'not_found', hint = 'errors.not_found';
+  end if;
+  if v_old.local_date < (now() at time zone 'Asia/Beirut')::date then
+    raise exception using errcode = 'PT409', message = 'past_date', hint = 'errors.past_date';
+  end if;
+  delete from public.holidays as h where h.id = v_old.id;
+
+  -- 03 §4.12: the skips this row caused go, and the date is made now if it is inside the horizon. A series that
+  -- fails is left to the hourly job, which records why.
+  -- Every series of the scope is held before the first driver's lock (a sanction holds a series and then waits for
+  -- a passenger's lock).
+  perform 1 from public.trip_series as s where v_old.campus_id is null or s.campus_id = v_old.campus_id
+    order by s.id for no key update;
+  -- B37 (03 §1.8): the renewal inside each materialise_series books the standing passengers, so the trips and the user locks of
+  -- all these series are taken in one ascending pass before the first of them is made.
+  v_ids := array(
+    select s.id from public.trip_series as s
+    where (v_old.campus_id is null or s.campus_id = v_old.campus_id)
+      and not private.is_holiday(v_old.local_date, s.campus_id)
+    order by s.driver_id, s.id);
+  perform private.lock_series_renewal(v_ids, now());
+  for v_series in
+    select s.id from public.trip_series as s where s.id = any (v_ids) order by s.driver_id, s.id
+  loop
+    delete from public.trip_series_exceptions as x
+    where x.series_id = v_series.id and x.local_date = v_old.local_date and x.kind = 'holiday_skip';
+    begin
+      perform private.materialise_series(v_series.id, now());
+    exception when others then
+      raise warning 'materialise after a deleted holiday failed: series %, %', v_series.id, sqlstate;
+    end;
+  end loop;
+  perform private.audit(v_actor, 'calendar.delete', 'holiday', v_old.id::text, jsonb_build_object(
+    'local_date', v_old.local_date,
+    'campus', (select c.code from public.campuses as c where c.id = v_old.campus_id),
+    'name', private.campus_diff_value(to_jsonb(v_old.name)), 'kind', v_old.kind), v_reason);
+end;
+$$;
+revoke all on function public.admin_delete_holiday(uuid, text) from public, anon, service_role;
+grant execute on function public.admin_delete_holiday(uuid, text) to authenticated;
+comment on function public.admin_delete_holiday(uuid, text) is
+  'Deletes a calendar row (06 §9.8): admin with MFA and a reason; a past day stays (past_date); the series make the date again if it is inside the horizon.';

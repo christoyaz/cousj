@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(29);
+select plan(30);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.at(p_local text) returns timestamptz
@@ -121,6 +121,16 @@ select is(pg_temp.run('2027-06-24 05:00'), 0, 'the second run at the same instan
 select is(pg_temp.bk(), array['2027-06-28 U-ACC confirmed'], 'there is one booking');
 select is(pg_temp.notices('U-ACC', 'booking.renewed'), 1::bigint, 'and one notice');
 rollback to savepoint twice;
+
+-- 7b. A member who blocked the caller still gets the notice: an admin's save of the calendar can be the caller, and the notice
+-- path drops a notice to a member who blocked the caller.
+savepoint blocked_caller;
+insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-ACC'), pg_temp.uid('MOD'));
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.uid('MOD'), 'role', 'authenticated')::text, true);
+select pg_temp.run('2027-06-24 05:00');
+select set_config('request.jwt.claims', '', true);
+select is(pg_temp.notices('U-ACC', 'booking.renewed'), 1::bigint, 'the passenger is told although they blocked the member who made the call');
+rollback to savepoint blocked_caller;
 
 -- 8. The renewal is the job's own: no client role can call it.
 select is((select array_agg(r.rolname order by r.rolname) from pg_catalog.pg_roles as r

@@ -9,7 +9,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(6);
+select plan(7);
 set local search_path = "$user", public, extensions;
 
 create extension pgrowlocks with schema extensions;
@@ -63,6 +63,13 @@ select ok((select p.prosrc ~ 'order by s\.id for no key update' from pg_catalog.
     where p.oid = 'public.admin_upsert_holiday'::regproc), 'the save takes the series locks in series id order');
 select ok((select p.prosrc ~ 'order by s\.id for no key update' from pg_catalog.pg_proc as p
     where p.oid = 'public.admin_delete_holiday'::regproc), 'and so does the delete');
+
+-- B37 (8e): the renewal inside each materialise_series books standing passengers, so the delete takes the trips and the user locks
+-- of all its series in one pass (private.lock_series_renewal) before it makes the first of them.
+select ok((select position('lock_series_renewal' in p.prosrc) > 0
+      and position('lock_series_renewal' in p.prosrc) < position('private.materialise_series' in p.prosrc)
+    from pg_catalog.pg_proc as p where p.oid = 'public.admin_delete_holiday'::regproc),
+  'the delete takes the renewal''s locks of every series before it makes the first one');
 
 select * from finish();
 rollback;
