@@ -125,7 +125,8 @@ RESTIC_REPOSITORY AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It re
     database `deploy.sh` first starts Realtime alone when `realtime.messages`, `realtime.topic()` or
     `realtime.send(jsonb, text, text, boolean)` is missing, because only Realtime's own migrations create them, and
     waits up to five minutes for all three before it applies ours (`COUSJ_REALTIME_WAIT_SECONDS` is a test and maintenance knob: the deploy key's `sudo` cannot set it, only an administrator can). A database error while it asks stops the deploy with its own message. It
-    does the same for Storage when the bucket table a migration writes is not ready for it (`COUSJ_STORAGE_WAIT_SECONDS`).
+    does the same for Storage when the bucket table a migration writes is not ready for it (`COUSJ_STORAGE_WAIT_SECONDS`), and
+    for Auth when its session table is not there for the migrations to delete from (`COUSJ_AUTH_WAIT_SECONDS`).
     It writes the Realtime
     tenant row (private channels only, the limits) after the last start of Realtime, since Realtime seeds that row
     again every time it starts, and installs a trigger (`cousj_tenant_guard` on `_realtime.tenants`) that puts the
@@ -144,7 +145,13 @@ RESTIC_REPOSITORY AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It re
     `/opt/cousj/console-previous`, then replaced. A failed build refuses the deploy with nothing changed; a failed
     copy, or a failure after it, puts the saved contents back and rolls the release back. `ssh deploy@<host>
 console-rollback` swaps the live and previous console (again to go forward). The host's `config.js` is kept over
-    the build's stub. A crash between the two renames that end an install can lose the rollback copy (the live
+    the build's stub. The smoke test asks `console.<domain>` for its page before the new console goes live, so it
+    reads the files of the previous deploy: if it says the console does not answer 200 and the Caddy site did not
+    change, those files are the fault. `console-rollback`, then deploy again. The rollback's smoke test
+    reads the same files, so the log may end with `restore the dump`: when the only `FAIL` lines are the console's, do
+    not restore the database. If `console-rollback` answers `no earlier console to go back to` (the broken console is
+    the first one installed), an administrator empties the folder, keeping the folder itself
+    (`sudo find /opt/cousj/data/console -mindepth 1 -delete`), and the next deploy prints `SKIP`. A crash between the two renames that end an install can lose the rollback copy (the live
     console is fine); a failed install that could not restore the old console leaves it in
     `/opt/cousj/console-previous.new` for a hand copy, to be done before any further deploy or `console-rollback`.
     The host needs `registry-1.docker.io` (the node image, once) and `registry.npmjs.org` (the packages, by the
@@ -163,9 +170,13 @@ console-rollback` swaps the live and previous console (again to go forward). The
     request and only a tar that holds exactly the files `pnpm tiles:build` writes for that date (the glyph ranges of
     the three fonts, the four sprite files, `lebanon-<date>.pmtiles` as PMTiles version 3; never `sources/`), at most
     256 MiB, with the digest asked for. Anything else is refused before the served folder changes. Caddy serves
-    `/opt/cousj/data/tiles/`; this archive, the one the previous run installed and the newest other one stay. A new archive reaches members only when the setting
-    `map.tiles_url` names it (`pmtiles://https://tiles.<domain>/lebanon-<date>.pmtiles`, printed at the end of the
-    run); the setting is changed in the console, not here. `/opt/cousj/mapdata.log` lists every run. By hand (an
+    `/opt/cousj/data/tiles/`; this archive, the one the previous run installed and the newest other one stay. The app draws no map until all
+    three of these settings are filled in; they are changed in the console, not here, and the run prints them:
+    - `map.tiles_url`: `pmtiles://https://tiles.<domain>/lebanon-<date>.pmtiles` (again after each new archive)
+    - `map.glyphs_url`: `https://tiles.<domain>/fonts` (once)
+    - `map.sprite_url`: `https://tiles.<domain>/sprites/ofm_f384/ofm` (once)
+
+    `map.tiles_source` stays `self`. `/opt/cousj/mapdata.log` lists every run. By hand (an
     administrator on the host, with the tar from `tar -cf tiles.tar -C .tiles lebanon-<date>.pmtiles fonts sprites`):
     `sudo /opt/cousj/bin/deploy.sh "mapdata tiles <date> $(sha256sum tiles.tar | cut -d' ' -f1)" < tiles.tar`.
     The sub-command exists from the first deploy of a commit that has it (step 14).
@@ -199,6 +210,10 @@ the script (fictitious students of `packages/test-fixtures/personas.json`); the 
   FAIL line until step 11 is done: the environment file.
 - `sudo infra/scripts/preflight.sh` (from a checkout of the commit) prints `preflight: OK`, or the names of
   the variables to fix, never a value.
+- Before a commit that adds or changes sign-in rules lands, run them on the host, where nothing changes (put the
+  commit's full SHA for `<commit>`; the files go to a new temporary folder). It prints one PASS or FAIL line per rule
+  name, never a value (the sign-in rules only: the deploy's full preflight still runs); any FAIL would refuse or roll back the deploy:
+  `d=$(mktemp -d) && curl -fsSL https://codeload.github.com/christoyaz/cousj/tar.gz/<commit> | tar -xz -C "$d" --strip-components=1 && sudo bash "$d/infra/scripts/preflight.sh" signin-check`
 - After the first deploy (B16c): `sudo infra/scripts/host-audit.sh` prints `host-audit: OK`, and the deploy
   run's `smoke.sh` lines all read PASS.
 - After the first deploy of a commit with `infra/scripts/lib/host-install.sh`: `ls -l /opt/cousj/bin` shows a link
@@ -212,8 +227,21 @@ the script (fictitious students of `packages/test-fixtures/personas.json`); the 
   stack is up; after a database restart outside a deploy, or a manual `alter database ... set`, run
   `sudo docker compose --project-name cousj --env-file /opt/cousj/.env -f /opt/cousj/current/infra/compose/docker-compose.yml restart rest`.
 
+## Failed sign-ins
+
+Auth's own container log holds errors only, so a refused sign-in is not found there. Look in the database's log for
+the lines `cousj.auth.refused hook=... rule=...` (they carry a rule code, never a name) and in `auth.audit_log_entries`
+for the member's own events.
+
 ## Rollback
 
 Nothing here changes data. Running the script again puts every file it owns back as it should be (not `bin`, once deploys keep it). A wrong value: fix the file and deploy the same commit again. A lost or leaked key:
 remove its `authorized_keys` line, make a new pair (step 4) and replace the GitHub secret. The trial VM can be
 stopped and its data kept; do not delete it without the student's yes.
+
+## After a Postgres image upgrade
+
+A new image can carry new clock-change rules for Lebanon (design 03 §1.5). Straight after the upgrade, run
+`select private.job_dst_reanchor();` once, as the database owner: it moves weekly trips back to their Beirut time
+without waiting for the nightly run. Then read the newest `dst-reanchor` row of `private.job_runs`; a non-null `error`
+names the trips that need a look. If the call itself fails (a deadlock with a member's action), run it again.

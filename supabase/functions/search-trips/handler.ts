@@ -3,7 +3,7 @@
 // rows' visibility), then ONE trip-quote `refine` for the first `match.refine_top_n` (10) rows, again with the member's
 // token, then the ranking (rank.ts). This function holds no service key. Anything wrong with the refine (OSRM down,
 // over its budget, a 429, not deployed, a malformed answer) is `estimates_only`: the rows exactly as search_trips
-// gave them. The one log line holds the outcome only, never a pin, a token or a trip.
+// gave them. With routing off (no OSRM_URL) the refine is not called at all. The one log line holds the outcome only, never a pin, a token or a trip.
 import { projectFetch } from '../_shared/project-fetch.ts';
 import { rankRows, type RefineAnswer, type RefinedRow, type SearchRow } from './rank.ts';
 
@@ -11,6 +11,8 @@ export interface SearchTripsConfig {
   supabaseUrl: string | undefined;
   /** The publishable (anon) key PostgREST and the functions gateway ask of a member's call. */
   publicKey: string | undefined;
+  /** OSRM_URL, as trip-quote reads it: unset, routing is off and there is no refine to ask for. */
+  osrmUrl: string | undefined;
 }
 
 export interface SearchTripsOptions {
@@ -255,7 +257,7 @@ export function searchTripsHandler(
 ): (request: Request) => Promise<Response> {
   const fetcher = projectFetch(options.config.supabaseUrl, options.fetch);
   const log = options.log ?? ((line: string) => console.log(line));
-  const { supabaseUrl, publicKey } = options.config;
+  const { supabaseUrl, publicKey, osrmUrl } = options.config;
   const done = (response: Response, outcome: string): Response => {
     log(`search-trips: ${outcome} ${String(response.status)}`);
     return response;
@@ -328,7 +330,9 @@ export function searchTripsHandler(
       const rows = readRows((await found.json()) as unknown);
       // 2. One refine for the first ten, as the member; 3. the ranking.
       const asked = rows.slice(0, REFINE_TOP_N).map((r) => r.trip_id);
-      const answer = asked.length === 0 ? null : await refineCall(search, asked, auth);
+      // Routing off (no OSRM): the refine could only answer estimates_only, so it is not asked (04 §2.9).
+      const answer =
+        asked.length === 0 || !present(osrmUrl) ? null : await refineCall(search, asked, auth);
       const ranked = rankRows(rows, answer, asked);
       return done(json(200, ranked), ranked.mode === 'refined' ? 'ok' : 'ok_estimates_only');
     } catch (error) {

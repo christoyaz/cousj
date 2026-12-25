@@ -1,0 +1,30 @@
+# The iOS lane's trip page (DS-12; B06): the driver opens one of their own trips from My trips and sees its page. It
+# changes nothing, so it can run again on the same demo dataset; find-01 sends a request and cannot.
+# UNVERIFIED: never run on a device. It needs the seeded driver (karim.haddad, the default) with a trip.
+appId: app.cousj.dev
+tags:
+  - trips
+  - ios-signed-in
+  - scene:DS-12
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- openLink: 'cousj-dev://trips'
+# iOS asks before it opens a link; Android does not, so the step is skipped there.
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'
+- extendedWaitUntil:
+    visible:
+      id: 'trips\.row\..*'
+    timeout: 30000
+- tapOn:
+    id: 'trips\.row\..*'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 30000
+- takeScreenshot: ios-trip-page

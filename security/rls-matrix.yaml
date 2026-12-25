@@ -317,6 +317,14 @@ tables:
       any_row: 'true'
     select:
       any_row: []
+  private.series_trip_times: # 02 §6.3.3: system only; the trips triggers write it, dst-reanchor reads it
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
   # B31 part 1a (02 §6.4.3, §12.2 row "ride_requests (RQ1)"; 08 §6.3): drafted by Claude from 02 §12.2. IV1, the
   # invite of U-INV, joins with B32 (an invite needs its passenger pin, which comes with B32).
   public.ride_requests: # 02 §6.4.3: the passenger and the driver of the request, unless a block separates them (round 2)
@@ -490,7 +498,7 @@ tables:
     select:
       ma1: [U-SUS] # 02 §12.2 ◐ SUS; MOD and ADM read nothing directly (DM-9: admin_* RPCs)
       ma2: [U-BAN] # the same policy (target_user_id = the caller), applied to the banned persona's own row; 02 §12.2 lists MA1 only
-    columns: # 02 §6.7.3 Grants: (id, target_user_id, action, suspend_days, starts_at, ends_at, lifts_action_id, content_kind, user_message, created_at)
+    columns: # 02 §6.7.3 Grants: (id, target_user_id, action, suspend_days, starts_at, ends_at, lifts_action_id, content_kind, user_message, created_at, reason_code; reason_code added by S0-82's list, 23 Dec 2026)
       moderator_id: { select: [] } # the internal reason and the moderator are never shown to the member (06 R-3)
       content_ref: { select: [] }
       trip_id: { select: [] }

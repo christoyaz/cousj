@@ -3,12 +3,14 @@
 // statically, no migration and no seed creates or uses schema `tests` or installs a test extension (what a
 // staging or production database is built from); with --db, the local database, read right after
 // `supabase db reset` (a staging-style database) and again after a pgTAP run, has neither.
-// B16a part 5 adds 08 §5.3's Supabase Auth rules for the local and CI profile (supabase/config.toml, keycloak
-// only). The host's .env is checked by infra/scripts/preflight.sh, and Auth's live /auth/v1/settings by
-// smoke.sh after each deploy: the host runs no Node.
+// B16a part 5 adds 08 §5.3's Supabase Auth rules for the profiles the repository holds: local and CI
+// (supabase/config.toml, keycloak only) and staging and production (the compose auth service, upstream's file
+// with our override on top). The host's .env is checked by infra/scripts/preflight.sh, and Auth's live
+// /auth/v1/settings by smoke.sh after each deploy: the host runs no Node (08 §5.3, as built).
 // The launcher is security/config-check.ts, where the design names it.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { isAlias, isMap, isScalar, isSeq, parseDocument } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
 
 export interface SqlFile {
@@ -271,4 +273,264 @@ export function localAuthFindings(text: string): string[] {
     }
   }
   return findings;
+}
+
+/** Set when an environment uses a Compose tag, an alias or a merge key: the plain merge would guess. */
+const NOT_PLAIN = '<not a plain map>';
+
+/** Each gives Auth variables, or a settings file, that the environment map does not show. */
+const OTHER_SOURCES = [
+  'env_file',
+  'extends',
+  'command',
+  'entrypoint',
+  'volumes',
+  'configs',
+  'secrets',
+];
+
+/** Set when a service takes variables from somewhere the environment map does not show. */
+const OTHER_SOURCE = '<env_file or extends>';
+
+/** One service's environment, map or list form, as strings. */
+function serviceEnv(text: string, service: string): Record<string, string> {
+  const env = parseDocument(text, { logLevel: 'error' }).getIn(
+    ['services', service, 'environment'],
+    true,
+  );
+  const out: Record<string, string> = {};
+  const tagged = (node: unknown): boolean =>
+    isAlias(node) || ((isMap(node) || isSeq(node)) && node.tag !== undefined);
+  if (tagged(env)) out[NOT_PLAIN] = 'true';
+  const document = parseDocument(text, { logLevel: 'error' });
+  const node = document.getIn(['services', service], true);
+  // `<<` or an alias on the service would bring either one in where hasIn cannot see it.
+  const merged =
+    isAlias(node) ||
+    (isMap(node) && node.items.some((pair) => isScalar(pair.key) && pair.key.source === '<<'));
+  if (merged || OTHER_SOURCES.some((key) => document.hasIn(['services', service, key]))) {
+    out[OTHER_SOURCE] = 'true';
+  }
+  if (isMap(env)) {
+    for (const pair of env.items) {
+      if (tagged(pair.value) || (isScalar(pair.value) && pair.value.tag !== undefined)) {
+        out[NOT_PLAIN] = 'true';
+      }
+      if (isScalar(pair.key) && pair.key.value === '<<') out[NOT_PLAIN] = 'true';
+      if (!isScalar(pair.key)) continue;
+      const value: unknown = isScalar(pair.value) ? pair.value.value : '';
+      out[String(pair.key.value)] =
+        typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+          ? String(value)
+          : '';
+    }
+  } else if (isSeq(env)) {
+    for (const item of env.items) {
+      if (!isScalar(item)) continue;
+      const [name = '', ...rest] = String(item.value).split('=');
+      out[name] = rest.join('=');
+    }
+  }
+  return out;
+}
+
+/** The auth service's environment as Compose merges upstream's file and our override (key by key). */
+export function composeAuthEnv(upstream: string, override: string): Record<string, string> {
+  return { ...serviceEnv(upstream, 'auth'), ...serviceEnv(override, 'auth') };
+}
+
+/** Switches the override must pin to 'false', so no .env can turn a non-SSO way in on (08 §5.3). */
+const PINNED_OFF = [
+  'GOTRUE_EXTERNAL_EMAIL_ENABLED',
+  'GOTRUE_EXTERNAL_PHONE_ENABLED',
+  'GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED',
+  'GOTRUE_MAILER_AUTOCONFIRM',
+  'GOTRUE_SMS_AUTOCONFIRM',
+];
+/**
+ * The settings Auth has today, each either judged below or harmless to how a member signs in. GoTrue reads many
+ * more (other issuers of ID tokens, token rotation, admin roles): a new name fails here until it is reviewed.
+ * The rules below that name a setting not listed here keep their own message.
+ */
+const KNOWN_SETTINGS = new Set([
+  'API_EXTERNAL_URL',
+  'GOTRUE_API_HOST',
+  'GOTRUE_API_PORT',
+  'GOTRUE_DB_DATABASE_URL',
+  'GOTRUE_DB_DRIVER',
+  'GOTRUE_DB_MAX_IDLE_POOL_SIZE',
+  'GOTRUE_DB_MAX_POOL_SIZE',
+  'GOTRUE_DISABLE_SIGNUP',
+  'GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED',
+  'GOTRUE_EXTERNAL_AZURE_CLIENT_ID',
+  'GOTRUE_EXTERNAL_AZURE_ENABLED',
+  'GOTRUE_EXTERNAL_AZURE_REDIRECT_URI',
+  'GOTRUE_EXTERNAL_AZURE_SECRET',
+  'GOTRUE_EXTERNAL_AZURE_URL',
+  'GOTRUE_EXTERNAL_EMAIL_ENABLED',
+  'GOTRUE_EXTERNAL_KEYCLOAK_CLIENT_ID',
+  'GOTRUE_EXTERNAL_KEYCLOAK_ENABLED',
+  'GOTRUE_EXTERNAL_KEYCLOAK_REDIRECT_URI',
+  'GOTRUE_EXTERNAL_KEYCLOAK_SECRET',
+  'GOTRUE_EXTERNAL_KEYCLOAK_URL',
+  'GOTRUE_EXTERNAL_PHONE_ENABLED',
+  'GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED',
+  'GOTRUE_HOOK_BEFORE_USER_CREATED_URI',
+  'GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED',
+  'GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI',
+  'GOTRUE_JWT_ADMIN_ROLES',
+  'GOTRUE_JWT_AUD',
+  'GOTRUE_JWT_DEFAULT_GROUP_NAME',
+  'GOTRUE_JWT_EXP',
+  'GOTRUE_JWT_ISSUER',
+  'GOTRUE_JWT_KEYS',
+  'GOTRUE_JWT_SECRET',
+  // How much Auth logs: no sign-in rule depends on it.
+  'GOTRUE_LOG_LEVEL',
+  'GOTRUE_MAILER_AUTOCONFIRM',
+  'GOTRUE_MAILER_URLPATHS_CONFIRMATION',
+  'GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE',
+  'GOTRUE_MAILER_URLPATHS_INVITE',
+  'GOTRUE_MAILER_URLPATHS_RECOVERY',
+  'GOTRUE_SECURITY_SB_FORWARDED_FOR_ENABLED',
+  'GOTRUE_SESSIONS_TIMEBOX',
+  'GOTRUE_SITE_URL',
+  'GOTRUE_SMS_AUTOCONFIRM',
+  'GOTRUE_SMTP_ADMIN_EMAIL',
+  'GOTRUE_SMTP_HOST',
+  'GOTRUE_SMTP_PASS',
+  'GOTRUE_SMTP_PORT',
+  'GOTRUE_SMTP_SENDER_NAME',
+  'GOTRUE_SMTP_USER',
+  'GOTRUE_URI_ALLOW_LIST',
+]);
+/** Judged by their own rule below, so not reported twice. */
+const JUDGED =
+  /^GOTRUE_(EXTERNAL_\w+_ENABLED|SECURITY_MANUAL_LINKING_ENABLED|SAML_ENABLED|OAUTH_SERVER_ENABLED|PASSKEY_ENABLED|HOOK_(BEFORE_USER_CREATED|CUSTOM_ACCESS_TOKEN)_(ENABLED|URI))$/;
+/** The providers staging and production may turn on, from the .env that preflight.sh checks (08 §5.1). */
+const DEPLOYED_PROVIDERS = ['KEYCLOAK', 'AZURE'];
+
+/** The staging and production auth service (08 §5.1, §5.3); its .env values are preflight.sh's. */
+export function deployedAuthFindings(env: Record<string, string>): string[] {
+  const where = 'compose auth';
+  const findings: string[] = [];
+  if (NOT_PLAIN in env) {
+    findings.push(
+      `${where}: the environment must be a plain map (no !override, !reset, alias or merge key)`,
+    );
+  }
+  if (OTHER_SOURCE in env) {
+    findings.push(
+      `${where}: no ${OTHER_SOURCES.join(', ')} (they give Auth settings this check does not see)`,
+    );
+  }
+  for (const name of Object.keys(env)) {
+    if (name.startsWith('<') || KNOWN_SETTINGS.has(name) || JUDGED.test(name)) continue;
+    findings.push(
+      `${where}: ${name} is a setting this check does not know (review it, then list it)`,
+    );
+  }
+  if ('GOTRUE_JWT_ADMIN_ROLES' in env && env['GOTRUE_JWT_ADMIN_ROLES'] !== 'service_role') {
+    findings.push(
+      `${where}: GOTRUE_JWT_ADMIN_ROLES must be service_role (it opens Auth's admin API)`,
+    );
+  }
+  // A new member's token takes these: any other value could hand every member a role above their own.
+  for (const name of ['GOTRUE_JWT_DEFAULT_GROUP_NAME', 'GOTRUE_JWT_AUD']) {
+    if (name in env && env[name] !== 'authenticated') {
+      findings.push(`${where}: ${name} must be authenticated`);
+    }
+  }
+  // A literal here would override the .env: a site URL is a redirect permission, and a key in a public
+  // repository lets anyone sign tokens.
+  for (const [name, source] of [
+    ['GOTRUE_SITE_URL', 'SITE_URL'],
+    ['GOTRUE_JWT_KEYS', 'JWT_KEYS'],
+  ] as const) {
+    if (name in env && !new RegExp(`^\\$\\{${source}(:-|:\\?[^}]*)?\\}$`).test(env[name] ?? '')) {
+      findings.push(`${where}: ${name} must come from \${${source}} (the .env holds the value)`);
+    }
+  }
+  // The signing secret may come from any *_SECRET variable of the .env: env:check bans the legacy name in our
+  // code, so the rule does not spell it.
+  const secret = env['GOTRUE_JWT_SECRET'];
+  if (secret !== undefined && !/^\$\{[A-Z0-9_]+_SECRET(:\?[^}]*)?\}$/.test(secret)) {
+    findings.push(`${where}: GOTRUE_JWT_SECRET must come from a secret variable of the .env`);
+  }
+  for (const name of PINNED_OFF) {
+    if (env[name] !== 'false') {
+      findings.push(
+        `${where}: ${name} must be 'false' in the override (SSO only, whatever the .env says)`,
+      );
+    }
+  }
+  for (const name of Object.keys(env)) {
+    const provider = /^GOTRUE_EXTERNAL_(\w+)_ENABLED$/.exec(name)?.[1] ?? '';
+    if (provider === '' || DEPLOYED_PROVIDERS.includes(provider)) continue;
+    if (PINNED_OFF.includes(name) || env[name] === 'false') continue;
+    findings.push(
+      `${where}: ${name} must not be set (staging and production sign in with keycloak or azure only)`,
+    );
+  }
+  for (const [name, why] of [
+    ['GOTRUE_SECURITY_MANUAL_LINKING_ENABLED', 'one identity per member'],
+    ['GOTRUE_SAML_ENABLED', 'SSO through the OIDC provider only'],
+    ['GOTRUE_OAUTH_SERVER_ENABLED', 'Auth is no OAuth server for other apps'],
+    ['GOTRUE_PASSKEY_ENABLED', 'SSO only'],
+  ] as const) {
+    if (name in env && env[name] !== 'false') {
+      findings.push(`${where}: ${name} must be absent or 'false' (${why})`);
+    }
+  }
+  for (const [hook, uri] of Object.entries(HOOKS)) {
+    const name = `GOTRUE_HOOK_${hook.toUpperCase()}`;
+    if (env[`${name}_ENABLED`] !== 'true' || env[`${name}_URI`] !== uri) {
+      findings.push(`${where}: ${name} must be on with ${uri}`);
+    }
+  }
+  // GoTrue must read the very .env names preflight.sh checks, with no default but off or empty, so no value
+  // here can bypass it.
+  for (const [name, source] of [
+    ['GOTRUE_EXTERNAL_KEYCLOAK_ENABLED', 'KEYCLOAK_ENABLED'],
+    ['GOTRUE_EXTERNAL_AZURE_ENABLED', 'AZURE_ENABLED'],
+    ['GOTRUE_EXTERNAL_KEYCLOAK_URL', 'KEYCLOAK_ISSUER_URL'],
+    ['GOTRUE_EXTERNAL_AZURE_URL', 'AZURE_TENANT_URL'],
+    ['GOTRUE_URI_ALLOW_LIST', 'ADDITIONAL_REDIRECT_URLS'],
+    ['GOTRUE_JWT_EXP', 'JWT_EXPIRY'],
+  ] as const) {
+    if (!new RegExp(`^\\$\\{${source}(:-false|:-|:\\?[^}]*)?\\}$`).test(env[name] ?? '')) {
+      findings.push(`${where}: ${name} must come from \${${source}} (the .env holds the value)`);
+    }
+  }
+  if (!/^\$\{GOTRUE_SESSIONS_TIMEBOX(:\?[^}]*)?\}$/.test(env['GOTRUE_SESSIONS_TIMEBOX'] ?? '')) {
+    findings.push(`${where}: GOTRUE_SESSIONS_TIMEBOX must be set (the 30-day re-SSO)`);
+  }
+  return findings;
+}
+
+/** The auth values staging.plain.env commits; env-assemble.sh copies them into the host's .env. Each address is
+ * on the file's own domain, with staging's app scheme (08 §5.3: a staging build never gets a production code). */
+const PLAIN_AUTH: [string, (value: string, domain: string) => boolean, string][] = [
+  ['SITE_URL', (v, domain) => v === `https://www.${domain}`, 'https://www.<PUBLIC_BASE_DOMAIN>'],
+  [
+    'ADDITIONAL_REDIRECT_URLS',
+    (v, domain) => {
+      const allowed = ['cousj-staging://auth/callback', `https://console.${domain}/auth/callback`];
+      return v.split(',').every((entry) => allowed.includes(entry));
+    },
+    'cousj-staging://auth/callback and https://console.<PUBLIC_BASE_DOMAIN>/auth/callback only',
+  ],
+  ['JWT_EXPIRY', (v) => v === '3600', '3600'],
+  ['GOTRUE_SESSIONS_TIMEBOX', (v) => v === '720h', '720h'],
+];
+
+export function stagingPlainFindings(text: string): string[] {
+  const where = 'infra/compose/staging.plain.env';
+  const read = (name: string): string | undefined =>
+    new RegExp(`^${name}=(.*)$`, 'm').exec(text)?.[1]?.trim();
+  const domain = read('PUBLIC_BASE_DOMAIN') ?? '<none>';
+  return PLAIN_AUTH.flatMap(([name, ok, rule]) => {
+    const value = read(name);
+    return value !== undefined && ok(value, domain) ? [] : [`${where}: ${name} must be ${rule}`];
+  });
 }
