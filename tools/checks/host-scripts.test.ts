@@ -2532,6 +2532,10 @@ describe('host-audit.sh: the sudo settings of deploy (01 §5.4.3; B16a)', () => 
         '',
       ],
       ['Sorry, a line this audit does not know', header, stock, ''],
+      [header, `${stock}, exempt_group=deploy`, ''],
+      [header, `${stock}, !secure_path`, ''],
+      [header, `    env_reset, ${path}\\:`, ''],
+      [header, `    env_reset, ${path}\\:/opt/x`, ''],
     ]) {
       expect(audit(...above), above.join(' | ')).toContain(`FAIL ${line}`);
     }
