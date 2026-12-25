@@ -207,8 +207,9 @@ const booked: BookedTrip = {
   },
 };
 
-function searched(found: SearchTrip = row) {
+function searched(found: SearchTrip = row, weekly = false) {
   startSearch({
+    weekly,
     query: {
       direction: 'to_campus',
       campusId: CAMPUS,
@@ -293,6 +294,26 @@ describe('PassengerTrip (M26, a passenger)', () => {
     await fireEvent.press(screen.getByTestId('trip.action-primary'));
     // The seat is for this trip's day (Wednesday 16 December), not every day the driver makes.
     await fireEvent.press(screen.getByRole('switch', { name: 'Every Wednesday' }));
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    expect(mockRequest.mock.calls).toEqual([
+      [{ tripId: TRIP, pickup: PLACE, note: '', weekly: true }],
+    ]);
+  });
+
+  it('a search for every week opens M27 with the switch already on (B37)', async () => {
+    searched({ ...row, seriesWeekdays: [1, 3] }, true);
+    mockRequest.mockResolvedValue({ ok: true, requestId: REQUEST });
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    expect(screen.getByRole('switch', { name: 'Every Wednesday' })).toBeChecked();
     await fireEvent.press(screen.getByTestId('trip.request.submit'));
     expect(mockRequest.mock.calls).toEqual([
       [{ tripId: TRIP, pickup: PLACE, note: '', weekly: true }],

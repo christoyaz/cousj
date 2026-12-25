@@ -6,7 +6,7 @@
 
 ### Added
 
-- B37: a passenger can ask for a weekly seat on a repeating trip, and the driver sees that it is weekly.
+- B37: a passenger can ask for a weekly seat on a repeating trip.
 
 ## AI-USAGE
 
@@ -16,7 +16,6 @@
 
 ## decisions-log
 
-| Date            | Id          | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Recorded in full |
-| --------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Thu 24 Dec 2026 | B37-SWITCH  | The switch is offered where the server says which weekdays the driver makes the trip, is off by default, names this trip's own weekday and sends scope weekly. It lands after the database parts that renew a weekly seat and let the passenger stop it (B37 parts 3 and 4), the app's stop control and the asking part (8d). The driver's request page says a request is weekly; an accept refused because the weekly trip is gone keeps the request open, so the driver can decline it. | design 05 M27    |
-| Thu 24 Dec 2026 | B37-WEEKDAY | The student approved (08:15Z) that a weekly request stores the weekday (1 to 7).                                                                                                                                                                                                                                                                                                                                                                                                          | this row         |
+| Date            | Id         | Decision                                                                                                                                                                                                                                                                                                                            | Recorded in full |
+| --------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Thu 24 Dec 2026 | B37-SWITCH | The switch is offered where the server says which weekdays the driver makes the trip, names this trip's own weekday, sends scope weekly, and is off unless the search asked for every week. It landed after the renewal and the app's stop control, so no passenger gets a weekly seat that never repeats or that they cannot stop. | design 05 M27    |
