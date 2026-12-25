@@ -1,8 +1,9 @@
 // M46 and M47 wired (05 §3.2 `(app)/profile/vehicles`; review-log X1): the list is read, Save sends one
 // upsert_vehicle with a key and goes back, Remove sends delete_vehicle, and a refusal stays on the form. The
 // server calls are fakes. Fictitious values only.
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
+import { CarFormRoute } from '../screens/CarFormRoute';
 import { MyCarsRoute } from '../screens/MyCarsRoute';
 
 const mockRouter = {
@@ -71,5 +72,78 @@ describe('MyCarsRoute', () => {
     await renderWithI18n(<MyCarsRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Zephyrine Moulin 2020')).toBeOnTheScreen();
+  });
+});
+
+describe('CarFormRoute', () => {
+  async function fill() {
+    await fireEvent.press(screen.getByRole('button', { name: "My model isn't listed" }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Compact' }));
+    await act(() => fireEvent.changeText(screen.getByLabelText('Year'), '2019'));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Blue' }));
+    await act(() => fireEvent.changeText(screen.getByLabelText('Plate'), 'X5'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  }
+
+  it('saves a new car once, with a key, and goes back', async () => {
+    mockSave.mockReturnValue(ok(CAR));
+    await renderWithI18n(<CarFormRoute />);
+    await fill();
+    expect(mockSave).toHaveBeenCalledTimes(1);
+    expect(mockSave.mock.calls[0]?.[1]).toMatchObject({
+      id: null,
+      fallbackCategory: 'compact',
+      clientRequestId: '00000001-0000-4000-8000-000000000000',
+    });
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays on the form and says why when the server refuses', async () => {
+    mockSave.mockReturnValue(refused('limit_reached', { max: 3 }));
+    await renderWithI18n(<CarFormRoute />);
+    await fill();
+    expect(screen.getByText('You can have up to 3. Remove one to add another.')).toBeOnTheScreen();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('opens an existing car and removes it', async () => {
+    mockId = CAR.id;
+    mockDelete.mockReturnValue(ok({ id: CAR.id }));
+    await renderWithI18n(<CarFormRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove this car' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove' }));
+    expect(mockDelete.mock.calls[0]?.[1]).toBe(CAR.id);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CarFormRoute: a car that is gone, and a year the model refuses', () => {
+  it('says the car is no longer there instead of offering to read again for ever', async () => {
+    mockId = '5b000000-0000-4000-8000-0000000000ff';
+    await renderWithI18n(<CarFormRoute />);
+    expect(await screen.findByText("This car isn't here any more.")).toBeOnTheScreen();
+  });
+
+  it('names the year when the server refuses it', async () => {
+    mockId = CAR.id;
+    mockSave.mockReturnValue(
+      refused('invalid_input', { field: 'model_year', rule: 'out_of_range' }),
+    );
+    await renderWithI18n(<CarFormRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save' }));
+    expect(screen.getByText('This model was not sold in that year.')).toBeOnTheScreen();
+  });
+});
+
+describe('CarFormRoute: a refused year is not kept against a new one', () => {
+  it('drops the year refusal once the year is changed', async () => {
+    mockId = CAR.id;
+    mockSave.mockReturnValue(
+      refused('invalid_input', { field: 'model_year', rule: 'out_of_range' }),
+    );
+    await renderWithI18n(<CarFormRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save' }));
+    await fireEvent.changeText(screen.getByLabelText('Year'), '2021');
+    expect(screen.queryByText('This model was not sold in that year.')).toBeNull();
   });
 });
