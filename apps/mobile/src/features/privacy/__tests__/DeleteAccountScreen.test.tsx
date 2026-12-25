@@ -100,6 +100,32 @@ describe('DeleteAccountScreen (M61)', () => {
     expect(screen.getByRole('button', { name: 'Delete my account' })).toBeEnabled();
   });
 
+  // The student's yes of Thu 24 Dec 2026 (16:33 Beirut): these sentences are exact, so the test holds the whole of each.
+  it('shows the student-approved sentences word for word', async () => {
+    const p = props({
+      state: {
+        status: 'ready',
+        email: 'maya.k@usj.test',
+        blockers: [{ kind: 'trip_in_progress', id: TRIP, action: 'finish_trip' }],
+      },
+    });
+    await renderWithI18n(<DeleteAccountScreen {...p} />);
+    expect(
+      screen.getByText('A trip you are on is in progress. Your account is deleted after it ends.'),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'A trip you are on right now keeps going until it ends; if you drive it, you can finish it.',
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'If a report about you is still open, a suspension is still running or you are banned, we keep a one-way code, with no name and no e-mail, so a new account cannot start while it stands.',
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('You may be asked to sign in again to confirm.')).toBeOnTheScreen();
+  });
+
   it('says it is working and takes no second press while the request runs', async () => {
     const p = props({ typed: 'maya.k@usj.test', busy: true });
     await renderWithI18n(<DeleteAccountScreen {...p} />);

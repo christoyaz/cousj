@@ -447,6 +447,8 @@ verify_jwt = false
 # trip-quote takes the member's own token and hands it to PostgREST for public.begin_trip_quote before any route
 # or service call, so PostgREST is the one check, with the stack's own signing keys (01 §4 row 3, §6.2: ES256 on
 # the self-hosted stack); before that call the function only reads the request (03 §4.3; B15).
+# The recompute sweep (B36) is woken the same way as the functions above, by the signed header and no user: the
+# header is verified before any service call, and a request that carries one never reaches the member modes.
 [functions.trip-quote]
 verify_jwt = false
 

@@ -8,14 +8,16 @@
 // sheet goes back, once however many of the page's own ways out fire (close, dismiss, hand-over). Only coordinates leave the phone
 // (a stop's label never goes into a link) and nothing is logged.
 // CoUSJ keeps no turn-by-turn of its own. Google Maps is always asked for its app's limit of 9 waypoints (04
-// §4.4.1's browser warning needs a queries entry: not built). No stop left, or a trip that is not the caller's,
+// §4.4.1's browser warning needs a queries entry: not built). In the e2e build the link is only recorded
+// (lib/open-link.ts), for the flow day-02. No stop left, or a trip that is not the caller's,
 // says so with Back; a failed read shows an error with Try again.
 import { tokens } from '@cousj/design-tokens';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
+import { openLink } from '../../../lib/open-link';
 import { useAppTheme } from '../../../theme/theme';
 import { EmptyState, ErrorState, ModalSheet, Skeleton } from '../../../ui';
 import { geoIntentUrl, googleMapsUrl, wazeUrl, type NavStop } from '../navigate';
@@ -37,7 +39,7 @@ function linkFor(app: NavApp, stops: readonly NavStop[]): string {
 /** True once the phone took the link. */
 async function handOver(app: NavApp, stops: readonly NavStop[]): Promise<boolean> {
   try {
-    await Linking.openURL(linkFor(app, stops));
+    await openLink(linkFor(app, stops));
     return true;
   } catch {
     return false;
