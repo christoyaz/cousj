@@ -6,6 +6,7 @@ import {
   IDLE_SECONDS,
   RunRefused,
   STEP_SIZES,
+  cli,
   formatStep,
   parseSearchArgs,
   planSearchSteps,
@@ -425,6 +426,219 @@ describe('runSearchSteps', () => {
     expect(text).toContain('200:estimates_only');
     expect(text).not.toMatch(/aaa\d|public-key/);
     for (const name of names) expect(text).not.toContain(name);
+  });
+});
+
+const removed: string[] = [];
+let removeFails = false;
+let linked = false;
+const removeFile = (path: string): void => {
+  removed.push(path);
+  if (removeFails) throw new Error('busy');
+};
+
+describe('cli: what a person sees and the exit code (review M3)', () => {
+  afterEach(() => {
+    removed.length = 0;
+    removeFails = false;
+    linked = false;
+  });
+
+  const deps = (fetcher: Fetcher) => ({
+    fetcher,
+    now: fixed,
+    sleep: noSleep,
+    readFile: file(rows),
+    remove: removeFile,
+    isLink: () => linked,
+  });
+  const run = async (fetcher: Fetcher, a = args, e = env) => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await cli(a, e, {
+      ...deps(fetcher),
+      out: (t) => out.push(t),
+      err: (t) => err.push(t),
+    });
+    return { code, out: out.join('\n'), err: err.join('\n') };
+  };
+
+  it('exits 0 after a good run and prints no key, token or name', async () => {
+    const { fetcher } = fakeFetcher(okAnswer);
+    const r = await run(fetcher);
+    expect(r.code).toBe(0);
+    expect(r.out).not.toMatch(/public-key|aaa\d/);
+    for (const name of names) expect(r.out).not.toContain(name);
+  });
+
+  it('exits 1 with the reason when refused, and when a run stops on wrong answers', async () => {
+    const { fetcher } = fakeFetcher(okAnswer);
+    const refused = await run(fetcher, args, { ...env, COUSJ_STEPS_GO: 'no' });
+    expect(refused.code).toBe(1);
+    expect(refused.err).toMatch(/COUSJ_STEPS_GO/);
+    const bad = fakeFetcher((url) =>
+      url.includes('/campuses') ? okAnswer(url) : { status: 500, body: {} },
+    );
+    expect((await run(bad.fetcher)).code).toBe(1);
+  });
+
+  it('exits 1 when the run halts on a quiet window although no step was wrong (round 2)', async () => {
+    const times = ['23:40:00', '23:40:00', '23:40:00', '00:00:01'];
+    let i = 0;
+    const { fetcher } = fakeFetcher(okAnswer);
+    const out: string[] = [];
+    const code = await cli(args, env, {
+      fetcher,
+      sleep: noSleep,
+      readFile: file(rows),
+      remove: removeFile,
+      isLink: () => linked,
+      now: () => new Date(`2026-12-24T${times[Math.min(i++, 3)] ?? '00:00:01'}Z`),
+      out: (t) => out.push(t),
+      err: () => undefined,
+    });
+    expect(out.join('\n')).toMatch(/not started: no run against staging now/);
+    expect(code).toBe(1);
+  });
+
+  it('says why when the token file is inside the repository, not just that it failed (round 2)', async () => {
+    const { fetcher } = fakeFetcher(okAnswer);
+    const r = await run(fetcher, ['--api', API, '--tokens', 'tools/load/x.json']);
+    expect(r.code).toBe(1);
+    expect(r.err).toMatch(/search-steps: the token file must be outside the repository/);
+  });
+
+  it('prints only fixed text for an error it did not raise itself, never its message', async () => {
+    const { fetcher } = fakeFetcher(okAnswer);
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await cli(args, env, {
+      fetcher,
+      sleep: noSleep,
+      readFile: file(rows),
+      remove: removeFile,
+      isLink: () => linked,
+      now: () => {
+        throw new Error(`Bearer ${jwt(0)} public-key leaked`);
+      },
+      out: (t) => out.push(t),
+      err: (t) => err.push(t),
+    });
+    expect(code).toBe(1);
+    expect(err.join('\n')).not.toMatch(/aaa\d|public-key|leaked/);
+    expect(err.join('\n')).toMatch(/search-steps: failed \(Error\)/);
+  });
+
+  it('shows a failing request as a count, never its message', async () => {
+    const boom = fakeFetcher((url) => {
+      if (url.includes('/campuses')) return okAnswer(url);
+      throw new Error(`Bearer ${jwt(0)} public-key leaked`);
+    });
+    const r = await run(boom.fetcher);
+    expect(r.code).toBe(1);
+    expect(r.out + r.err).not.toMatch(/aaa\d|public-key|leaked/);
+    expect(r.out).toContain('0:Error');
+  });
+
+  describe('the token file is deleted when the run is over (Christo, 25 Dec 2026)', () => {
+    const TOKENS = '/tmp/outside/tokens.json';
+
+    it('deletes it after a good run, after a run that stopped on wrong answers, and after a thrown request', async () => {
+      await run(fakeFetcher(okAnswer).fetcher);
+      expect(removed).toEqual([TOKENS]);
+      removed.length = 0;
+      const bad = fakeFetcher((url) =>
+        url.includes('/campuses') ? okAnswer(url) : { status: 500, body: {} },
+      );
+      expect((await run(bad.fetcher)).code).toBe(1);
+      expect(removed).toEqual([TOKENS]);
+      removed.length = 0;
+      const unreadable = fakeFetcher(() => 'unreadable');
+      expect((await run(unreadable.fetcher)).code).toBe(1);
+      expect(removed).toEqual([TOKENS]);
+    });
+
+    it('deletes it when the run halts on a quiet window that began between steps', async () => {
+      const times = ['23:40:00', '23:40:00', '23:40:00', '00:00:01'];
+      let i = 0;
+      const out: string[] = [];
+      const code = await cli(args, env, {
+        fetcher: fakeFetcher(okAnswer).fetcher,
+        sleep: noSleep,
+        readFile: file(rows),
+        remove: removeFile,
+        isLink: () => linked,
+        now: () => new Date(`2026-12-24T${times[Math.min(i++, 3)] ?? '00:00:01'}Z`),
+        out: (t) => out.push(t),
+        err: () => undefined,
+      });
+      expect(code).toBe(1);
+      expect(removed).toEqual([TOKENS]);
+    });
+
+    it('leaves it when the run is refused before it begins: no go, a look-alike API, a window, a file in the repository', async () => {
+      const { fetcher } = fakeFetcher(okAnswer);
+      await run(fetcher, args, { ...env, COUSJ_STEPS_GO: 'no' });
+      await run(fetcher, ['--api', 'https://cousj-staging.duckdns.org', '--tokens', TOKENS]);
+      await run(fetcher, ['--api', API, '--tokens', 'tools/load/x.json']);
+      expect(removed).toEqual([]);
+    });
+
+    it('refuses a symbolic link as the token file before anything is sent (deleting the link would keep the tokens)', async () => {
+      linked = true;
+      const { fetcher, calls } = fakeFetcher(okAnswer);
+      const r = await run(fetcher);
+      expect(r.code).toBe(1);
+      expect(r.err).toMatch(/token file must not be a symbolic link/);
+      expect(calls).toEqual([]);
+      expect(removed).toEqual([]);
+    });
+
+    it('leaves no signal handler behind when it is over, and holds one for each stop signal while it runs', async () => {
+      const signals = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const;
+      const before = signals.map((signal) => process.listenerCount(signal));
+      const exitBefore = process.listenerCount('exit');
+      const during: number[][] = [];
+      const { fetcher } = fakeFetcher((url) => {
+        during.push(signals.map((signal) => process.listenerCount(signal)));
+        return okAnswer(url);
+      });
+      await run(fetcher);
+      expect(signals.map((signal) => process.listenerCount(signal))).toEqual(before);
+      expect(process.listenerCount('exit')).toBe(exitBefore);
+      expect(during.at(-1)).toEqual(before.map((count) => count + 1));
+    });
+
+    it('still deletes the file when printing the reason fails', async () => {
+      const code = await cli(args, env, {
+        fetcher: fakeFetcher(() => 'unreadable').fetcher,
+        sleep: noSleep,
+        readFile: file(rows),
+        remove: removeFile,
+        isLink: () => linked,
+        now: fixed,
+        out: () => {
+          throw new Error('closed');
+        },
+        err: () => {
+          throw new Error('closed');
+        },
+      });
+      expect(removed).toEqual([TOKENS]);
+      expect(code).toBe(1);
+    });
+
+    it('says so, with fixed text, and exits 1 when it cannot be deleted, even after a good run', async () => {
+      removeFails = true;
+      const r = await run(fakeFetcher(okAnswer).fetcher);
+      expect(r.code).toBe(1);
+      expect(r.err).toMatch(/delete the token file by hand/);
+      expect(r.err).not.toMatch(/busy|aaa\d/);
+    });
+  });
+
+  it('knows its own refusals by type', () => {
+    expect(new RunRefused('x')).toBeInstanceOf(Error);
   });
 });
 
