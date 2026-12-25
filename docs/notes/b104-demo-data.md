@@ -40,5 +40,5 @@ Wednesday, which would change DS-06's result and is the demo script's question.
 steps:
   B104:
     status: in-progress
-    notes: 'Core: density on every campus both ways, two weeks of past commutes. Missing: reset under 30 s (about 65 s on a cloud VM), extras data (ratings, wallet).'
+    notes: 'Base seed has pins, safety data and Verified histories. Core: density on every campus both ways, two weeks of past commutes. Missing: reset under 30 s (about 65 s on a cloud VM), extras data (ratings, wallet).'
 ```
