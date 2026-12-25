@@ -22,6 +22,7 @@ import {
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse, parseAllDocuments } from 'yaml';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { psql } from '../security/db.ts';
 import {
@@ -152,7 +153,7 @@ export const RESET_ARGS = [
 /** The local stack's database pointed at the test map (test-map.ts); a reset empties the URLs again. */
 export const MAP_SETTING_ARGS = [
   'exec',
-  'supabase_db_cousj',
+  DB_CONTAINER,
   'psql',
   '-U',
   'postgres',
