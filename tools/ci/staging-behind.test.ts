@@ -122,18 +122,22 @@ describe('staging-behind', () => {
     expect((await stagingBehind(ENV, d)).failed).toBe(false);
   });
 
-  it.each(['packages/schemas/a.ts', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json'])(
-    'counts %s, which a deploy builds from',
-    async (path) => {
-      git(['checkout', '-q', '-b', `t-${path.replaceAll('/', '-')}`, at['fresh'] ?? '']);
-      const next = commit(path, '2026-12-24T23:55:00Z');
-      const d = { ...deps(() => answer(at['fresh'])), now: () => new Date('2026-12-26T00:00:00Z') };
-      const result = await stagingBehind(ENV, d);
-      git(['checkout', '-q', 'main']);
-      expect(next).toMatch(/^[0-9a-f]{40}$/);
-      expect(result.lines.join('\n')).toContain(path);
-    },
-  );
+  it.each([
+    'supabase/migrations/b.sql',
+    'infra/compose/a.yml',
+    'packages/schemas/a.ts',
+    'pnpm-lock.yaml',
+    'pnpm-workspace.yaml',
+    'package.json',
+  ])('counts %s, which a deploy builds from', async (path) => {
+    git(['checkout', '-q', '-b', `t-${path.replaceAll('/', '-')}`, at['fresh'] ?? '']);
+    const next = commit(path, '2026-12-24T23:55:00Z');
+    const d = { ...deps(() => answer(at['fresh'])), now: () => new Date('2026-12-26T00:00:00Z') };
+    const result = await stagingBehind(ENV, d);
+    git(['checkout', '-q', 'main']);
+    expect(next).toMatch(/^[0-9a-f]{40}$/);
+    expect(result.lines.join('\n')).toContain(path);
+  });
 
   it('does not yet owe staging a commit 75 minutes old: the queue and the deploy can take that', async () => {
     const d = { ...deps(() => answer(at['docs'])), now: () => new Date('2026-12-22T01:15:00Z') };
