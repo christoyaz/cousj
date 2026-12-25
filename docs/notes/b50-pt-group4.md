@@ -4,7 +4,7 @@ B50: closes gaps the attack-test register recorded. PT-BOPLA-03 now sweeps the w
 trip-day and dispute writes and the member Edge Functions. PT-INJ-01 and -02 call each remaining text and jsonb
 parameter with the state it needs (`tools/pentest/inj/pt-inj-state.int.test.ts`). PT-XSS-01 and -02 gain component
 tests for member-written texts that had none. `security/pt-coverage.yaml` says what each row still lacks. The new
-injection run adds about three minutes to `pnpm int:test`. Two dated records are added under `evidence/`: the check
+injection run adds about three minutes to `pnpm int:test`. The register also gets its three penalty rows (PT-PEN-01 to 03), proven by the no-show database test. Two dated records are added under `evidence/`: the check
 that each stored field is needed, and a local run of the test WAF.
 
 ## CHANGELOG

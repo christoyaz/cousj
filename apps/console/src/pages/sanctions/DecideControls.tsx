@@ -13,6 +13,7 @@ import {
   SANCTION_ACTIONS,
   type SanctionAction,
   type SanctionApplied,
+  type SanctionReasonCode,
 } from '@cousj/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
@@ -36,7 +37,7 @@ import {
 } from './decide-shared';
 
 export type { DecideMember };
-import { statusLabel, stepLabel } from './labels';
+import { categoryChoice, statusLabel, stepLabel } from './labels';
 
 // What a staff member may sanction from here: ban, deleting and unknown states are refused by the server too.
 const SANCTIONABLE = ['active', 'suspended'];
@@ -110,6 +111,9 @@ export function DecideControls({
           action,
           reason: result.reason,
           userMessage: result.userMessage,
+          ...(result.category === undefined
+            ? {}
+            : { reasonCode: result.category as SanctionReasonCode }),
           reportIds,
           clientRequestId: result.clientRequestId,
         },
@@ -300,6 +304,7 @@ export function DecideControls({
           suspension ? t('console.sanctions.confirm.suspend') : t('console.sanctions.confirm.warn')
         }
         allowUserMessage
+        {...(suspension ? { category: categoryChoice(t) } : {})}
         pending={apply.isPending}
         consequence={
           <div className="grid gap-1">

@@ -340,14 +340,16 @@ rows:
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
       - tools/pentest/inj/pt-inj-state.int.test.ts
-    note: 'Every text parameter of every member-callable function, staff ones included, over PostgREST (a new one fails the run until it is attacked), with the SQL metacharacter strings reaching it, and each string field of the member Edge Function bodies: no 5xx, no SQL in the answer, schema unchanged. Where a success uses its state up, only the three SQL strings and the filter string are sent. Filter syntax in table reads is PT-INJ-03; that no SQL is built from a string is also held by the sql-conventions check.'
+      - tools/pentest/inj/pt-inj-staff.int.test.ts
+    note: 'Every text parameter of every member-callable function, staff ones included, over PostgREST (a new one fails the run until it is attacked), with the SQL metacharacter strings reaching it, and each string field of the member Edge Function bodies: no 5xx, no SQL in the answer, schema (in the first run, the public rows) unchanged. Where a success uses its state up, only the three SQL strings and the filter string are sent. Filter syntax in table reads is PT-INJ-03; that no SQL is built from a string is also held by the sql-conventions check.'
   - id: PT-INJ-02
     area: Injection
     status: partial
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
       - tools/pentest/inj/pt-inj-state.int.test.ts
-    note: 'Every jsonb parameter of a member-callable function gets the strings inside one key or list item and reaches its checks with them. Its other keys do not get them, and arguments of other types (numbers, ids, times, id lists) are refused by their type and are not attacked here. Log lines are PT-INJ-04.'
+      - tools/pentest/inj/pt-inj-staff.int.test.ts
+    note: 'Every jsonb parameter of a member-callable function gets the strings inside one key or list item and reaches its checks with them, save report_arrival.p_evidence, where they sit under a key the function does not know. Its other keys do not get them, and arguments of other types (numbers, ids, times, id lists) are refused by their type and are not attacked here. Log lines are PT-INJ-04.'
   - id: PT-INJ-03
     area: Injection
     status: proven
@@ -557,6 +559,25 @@ rows:
       - supabase/tests/database/02-audit-log.test.sql
       - supabase/tests/rls/private.audit_log.test.sql
     note: 'Not even the owner updates, deletes or truncates the audit log; staff have no write on it.'
+  # ---- PT-PEN: penalties (08 §25.4) ------------------------------------------------------------------------------
+  - id: PT-PEN-01
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: '« Absent » before it opens is refused with too_early.'
+  - id: PT-PEN-02
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: 'A second contest on the booking is refused with invalid_state (design 08 first wrote duplicate, which is no error code).'
+  - id: PT-PEN-03
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: 'A contest past contest_until is refused with too_late.'
   # ---- PT-AUTHZ, PT-EF: no session and no signature --------------------------------------------------------
   - id: PT-AUTHZ-01
     area: Anonymous

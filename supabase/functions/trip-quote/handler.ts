@@ -1,6 +1,7 @@
 // trip-quote's HTTP shell (B15 parts 3d and 5b, pin mode, B32 part 4; 03 §4.3): POST with the member's token. Modes
 // `publish`, `insert`, `invite` (invite.ts: a pin's quote, narrowed), `edit` (edit.ts: a trip's new departure) and
-// `pin` (the pin picker's check, pin.ts: svc.pin_context, nothing stored); `recompute` comes with its step. Order:
+// `pin` (the pin picker's check, pin.ts: svc.pin_context, nothing stored) and `refine` (refine.ts: the search's
+// refined detour, svc.refine_context and one OSRM matrix, nothing stored); `recompute` comes with its step. Order:
 // the body's shape; the member's own call with the member's token, public.begin_trip_quote,
 // public.begin_insert_quote, public.begin_invite_quote or public.begin_edit_quote (PostgREST checks the token; the
 // caller, the campus, the request, the pin or the trip, the pin's area and the limit are checked in SQL);
@@ -8,13 +9,18 @@
 // computation, svc.store_route_quote (svc.store_edit_quote for an edit) with the server's key; the answer. An error
 // is 03 §1.3's body {code, message, details, hint}, so the app reads it as an RPC's. The one log line holds the
 // outcome only, never a coordinate, a token or a body (04 §3.1 PV-2, CLAUDE.md).
-import { osrmClient, type Osrm } from '../_shared/osrm.ts';
+import { osrmClient, type Osrm, type OsrmMatrix } from '../_shared/osrm.ts';
 import { round5 } from '../_shared/geo.ts';
 import { publishQuote, QuoteError, type Direction, type QuoteContext } from './quote.ts';
 import { insertQuote, readInsertContext } from './insert.ts';
 import { editQuote, readEditContext } from './edit.ts';
 import { inviteQuote, readInviteContext } from './invite.ts';
+import { readRefineContext, refine, toMemberView, type RefineResult } from './refine.ts';
+import { parseRefine, type ParsedRefine } from './refine-parse.ts';
 import { parsePin, pinCheck, type ParsedPin, type PinContext, type PinRouter } from './pin.ts';
+
+/** 04 §2.3: the refine mode's OSRM budget; past it the search keeps its own estimates. */
+export const REFINE_BUDGET_MS = 4_000;
 
 export interface TripQuoteConfig {
   supabaseUrl: string | undefined;
@@ -30,6 +36,10 @@ export interface TripQuoteOptions {
   osrm?: Osrm;
   /** The pin check's OSRM calls; by default the config's client (`publish`'s too, unless `osrm` is given). */
   pinRouter?: PinRouter;
+  /** The refine mode's one `/table` call; by default the config's client. */
+  matrix?: OsrmMatrix;
+  /** The refine mode's OSRM budget (04 §2.3: 4 s); a test shortens it. */
+  refineBudgetMs?: number;
   now?: () => number;
   log?: (line: string) => void;
 }
@@ -105,12 +115,13 @@ function departureIn(value: unknown, now: number): Date {
 function parse(
   raw: unknown,
   now: number,
-): Parsed | ParsedInsert | ParsedInvite | ParsedEdit | ParsedPin {
+): Parsed | ParsedInsert | ParsedInvite | ParsedEdit | ParsedPin | ParsedRefine {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
     throw invalid('body', 'object');
   const body = raw as Record<string, unknown>;
   // The mode picks the keys: pin.ts checks only a body whose mode is exactly `pin`.
   if (body.mode === 'pin') return parsePin(body);
+  if (body.mode === 'refine') return parseRefine(body);
   const keys =
     body.mode === 'insert'
       ? INSERT_KEYS
@@ -248,6 +259,7 @@ export function tripQuoteHandler(
   const client = osrmClient({ url: osrmUrl, ...(options.fetch ? { fetch: options.fetch } : {}) });
   const osrm = options.osrm ?? client;
   const pinRouter = options.pinRouter ?? client;
+  const matrix = options.matrix ?? client;
 
   async function svc<T>(name: string, args: Record<string, unknown>): Promise<T> {
     const response = await fetcher(`${supabaseUrl!.replace(/\/+$/, '')}/rest/v1/rpc/${name}`, {
@@ -482,6 +494,71 @@ export function tripQuoteHandler(
     );
   }
 
+  /**
+   * Mode `refine` (B30 part 1b-ii; 04 §2.3): the search's refined detour for up to ten trips the member's own
+   * search_trips just showed. The member's own call is begin_trip_quote in its `pin` mode, whose checks are the
+   * ones a search pin needs (an active member, the campus, the direction, E11's pin area, the shared limit); then
+   * svc.refine_context with the service key and the caller it named, which leaves out every trip search_trips would
+   * not show that member, and sends only public points (a rider's stop as its 08 V-9 area centre, the trip's two ends
+   * exact); then ONE OSRM `/table` over the pin and those points. Nothing is stored. OSRM down or over its 4 s budget
+   * (counted from the start of the OSRM call, after the two reads) is an answer, not a fault: `estimates_only` with
+   * no result, and the search keeps its own order. The answer holds the bucketed detour per trip and never a
+   * stop's point, label or id, nor an exact number; no stored promise is used (a promise is the ETA at the exact stop). Residual, in the note: the flag and the ranking are less exact than with true stops, and bucket edges can be searched with many pins.
+   */
+  async function refineMode(input: ParsedRefine, auth: string): Promise<Response> {
+    const lat = round5(input.lat);
+    const lng = round5(input.lng);
+    const begun = await fetcher(
+      `${supabaseUrl!.replace(/\/+$/, '')}/rest/v1/rpc/begin_trip_quote`,
+      {
+        method: 'POST',
+        headers: { apikey: publicKey!, authorization: auth, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          p_mode: 'pin',
+          p_campus_id: input.campusId,
+          p_direction: input.direction,
+          p_pin_lat: lat,
+          p_pin_lng: lng,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!begun.ok) return done(await passThrough(begun), 'refused');
+    const requestedBy = ((await begun.json()) as { requested_by?: unknown }).requested_by;
+    if (typeof requestedBy !== 'string' || !UUID.test(requestedBy)) throw new Fault('begin');
+    const ctx = readRefineContext(
+      await svc<unknown>('refine_context', {
+        p_caller: requestedBy,
+        p_campus_id: input.campusId,
+        p_direction: input.direction,
+        p_pin_lat: lat,
+        p_pin_lng: lng,
+        p_trip_ids: input.tripIds,
+      }),
+    );
+    // The read answers only ids it was asked about, once each.
+    if (ctx.trips.some((t) => !input.tripIds.includes(t.trip_id))) throw new Fault('refine ids');
+    // and only trips of the asked direction (the read filters on it; a mismatch is a fault, not an answer)
+    if (ctx.trips.some((t) => t.direction !== input.direction)) throw new Fault('refine direction');
+    // 04 §2.3: over its budget the search keeps its own estimates, as if OSRM were down.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const over = new Promise<RefineResult>((resolve) => {
+      timer = setTimeout(
+        () => resolve({ mode: 'estimates_only', results: [] }),
+        options.refineBudgetMs ?? REFINE_BUDGET_MS,
+      );
+    });
+    const answer = await Promise.race([refine(ctx, [lng, lat], matrix), over]).finally(() =>
+      clearTimeout(timer),
+    );
+    // What a member reads is bucketed (08 V-9): the exact numbers would place another rider's stop.
+    const results = toMemberView(answer.results, ctx.settings.detour_bucket_s);
+    return done(
+      json(200, { mode: answer.mode, results }),
+      answer.mode === 'refined' ? 'ok' : 'ok_estimates_only',
+    );
+  }
+
   return async (request) => {
     if (request.method !== 'POST') {
       return done(
@@ -508,6 +585,7 @@ export function tripQuoteHandler(
       if (parsed.mode === 'insert') return await insert(parsed.requestId, auth);
       if (parsed.mode === 'invite') return await invite(parsed, auth);
       if (parsed.mode === 'edit') return await edit(parsed, auth);
+      if (parsed.mode === 'refine') return await refineMode(parsed, auth);
       const input = parsed;
       const lat = round5(input.lat);
       const lng = round5(input.lng);

@@ -8,12 +8,20 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parse } from 'yaml';
+import { download, RETRY, type Retry } from '../ci/fetch-tool.ts';
 import { read, repoRoot } from './lib/repo.ts';
 
 export const SPLINTER_URL =
   'https://raw.githubusercontent.com/supabase/splinter/fccca4b1c4d8b48b8ccd69bd6b30e84adcb92975/splinter.sql';
 export const SPLINTER_SHA256 = 'd8d558baad3e03832e521c527907fa50a9a172fabd899dd0f5c2504a5a0e9349';
 const CONTAINER = 'supabase_db_cousj';
+
+/** The student's limits for this download (25 Dec 2026): a network error or a 5xx only, three tries at most. */
+export const SPLINTER_RETRY: Retry = {
+  ...RETRY,
+  delaysMs: [5_000, 15_000],
+  again: (status) => status >= 500,
+};
 
 export interface Lint {
   name: string;
@@ -85,16 +93,20 @@ export function wrapSplinter(sql: string): string {
 /**
  * The text at `url`, refused unless its SHA-256 is `sha256`; kept in `cache` after the first download.
  * The cache is checked too, and a cached file that does not match is downloaded again (review round 1).
+ * An outage of the host is retried (SPLINTER_RETRY); any other failed status or another file fails at once.
  */
-export async function fetchPinned(url: string, sha256: string, cache: string): Promise<string> {
+export async function fetchPinned(
+  url: string,
+  sha256: string,
+  cache: string,
+  retry: Retry = SPLINTER_RETRY,
+): Promise<string> {
   if (existsSync(cache)) {
     const cached = readFileSync(cache);
     if (createHash('sha256').update(cached).digest('hex') === sha256)
       return cached.toString('utf8');
   }
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-  const body = Buffer.from(await response.arrayBuffer());
+  const body = Buffer.from(await download(url, 'splinter.sql', retry));
   const actual = createHash('sha256').update(body).digest('hex');
   if (actual !== sha256) throw new Error(`${url}: SHA-256 ${actual}, expected ${sha256}; refused`);
   mkdirSync(dirname(cache), { recursive: true });
