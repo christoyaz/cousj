@@ -86,8 +86,9 @@ function setup(
   roles: string[],
   assigned: unknown = null,
   act: (call: Call) => Answer | null = () => null,
+  extra: Record<string, unknown> = {},
 ) {
-  let current = report(status, assigned);
+  let current = { ...report(status, assigned), ...extra };
   const { client, calls } = fakeClient((call) => {
     if (call.name === 'admin_whoami') return ok(whoami(roles));
     if (call.name === 'admin_get_report') return ok(current);
@@ -244,6 +245,7 @@ describe('the Decide panel', () => {
     const { actions, calls } = setup('in_review', ['moderator'], ME);
     await choose('Dismiss');
     const dialog = await confirmWith('Dismiss');
+    expect(within(dialog).getByText(/The reporter is told it was reviewed/)).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(dialog.isConnected).toBe(false);
     expect(actions()).toEqual([
@@ -252,6 +254,15 @@ describe('the Decide panel', () => {
     expect(await screen.findByText('The report was updated.')).toBeTruthy();
     expect(calls.filter((c) => c.name === 'admin_get_report')).toHaveLength(2);
     expect(await screen.findByText('Dismissed')).toBeTruthy();
+  });
+
+  it('promises no message to a reporter when the report has none', async () => {
+    setup('in_review', ['moderator'], ME, () => null, { reporter: null, automatic: true });
+    await choose('Dismiss');
+    fireEvent.click(await button('Dismiss'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('The report closes as dismissed.')).toBeTruthy();
+    expect(within(dialog).queryByText(/reporter is told/)).toBeNull();
   });
 
   it('escalates through the same dialog', async () => {

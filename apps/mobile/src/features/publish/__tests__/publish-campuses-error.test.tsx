@@ -23,6 +23,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: jest.fn() }),
   useLocalSearchParams: () => ({}),
   useFocusEffect: () => undefined,
+  useIsFocused: () => true,
 }));
 
 describe('M16 when the campus list cannot be read', () => {
