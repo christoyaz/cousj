@@ -115,6 +115,25 @@ describe('decideBoot (05 §6.1)', () => {
     }
   });
 
+  it('asks for an update or says maintenance before the deletion-scheduled page, online (B43)', () => {
+    const account = {
+      status: 'active' as const,
+      onboarded: true,
+      deletionDueAt: '2027-01-03T09:00:00+00:00',
+    };
+    expect(decideBoot({ ...base, config: { ...config, maintenance: true }, account })).toEqual({
+      kind: 'updateRequired',
+      reason: 'maintenance',
+    });
+    expect(
+      decideBoot({
+        ...base,
+        build: { version: '0.0.1', platform: base.build.platform },
+        account,
+      }),
+    ).toEqual({ kind: 'updateRequired', reason: 'version' });
+  });
+
   it('keeps the deletion-scheduled page offline, from the cached date (B43)', () => {
     const dueAt = '2027-01-03T09:00:00+00:00';
     expect(

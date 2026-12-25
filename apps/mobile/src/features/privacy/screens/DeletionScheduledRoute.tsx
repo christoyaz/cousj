@@ -1,8 +1,11 @@
 // `deletion-scheduled` (05 §3.2 as built; B43): the boot gate's page for a member whose deletion is scheduled. The
 // date is the boot state's, which is the server's; the trip button comes from get_deletion_blockers (a trip still
-// being driven); a list that cannot be read leaves the page with no trip button. Sign out is the phone's own.
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+// running); a list that cannot be read says so and offers Try again, and it is read again whenever the page is
+// focused again and whenever the app returns to the foreground (a trip can start or end meanwhile). Sign out is
+// the phone's own.
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { useBoot } from '../../boot';
 import { signOutHere } from '../../restricted';
 import { useDeletionBlockers } from '../queries';
@@ -11,7 +14,19 @@ import { DeletionScheduledScreen } from './DeletionScheduledScreen';
 export function DeletionScheduledRoute() {
   const router = useRouter();
   const { state } = useBoot();
-  const { query } = useDeletionBlockers();
+  const { query, reload } = useDeletionBlockers();
+  // The first focus is the first read's; each later one, and each return to the foreground, reads again.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) reload();
+      focused.current = true;
+      const subscription = AppState.addEventListener('change', (next) => {
+        if (next === 'active') reload();
+      });
+      return () => subscription.remove();
+    }, [reload]),
+  );
   const [busy, setBusy] = useState(false);
   if (state?.kind !== 'deletionScheduled') return null;
   const trip =
@@ -22,6 +37,8 @@ export function DeletionScheduledRoute() {
     <DeletionScheduledScreen
       dueAt={state.dueAt}
       tripId={trip?.id ?? null}
+      tripCheckFailed={query.status === 'error'}
+      onRetry={reload}
       busy={busy}
       onOpenTrip={() => {
         if (trip !== null) {

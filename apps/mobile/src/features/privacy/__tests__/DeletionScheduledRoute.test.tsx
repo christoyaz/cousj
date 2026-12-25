@@ -1,7 +1,9 @@
 // The route of the deletion-scheduled page (`deletion-scheduled`, 05 §3.2 as built; B43): the due date comes from the
 // boot state (the server's date), the trip button from get_deletion_blockers (trip_in_progress), Sign out is the
 // phone's own. Fictitious data.
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import type { AppStateStatus } from 'react-native';
+import { AppState } from 'react-native';
 import type { BootState } from '../../boot/boot-machine';
 import { renderWithI18n } from '../../../test/render';
 import { DeletionScheduledRoute } from '../screens/DeletionScheduledRoute';
@@ -39,9 +41,17 @@ const mockPush = jest.fn<undefined, [unknown]>();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => ({ replace: mockReplace, push: mockPush, back: jest.fn() }),
+  // The page is focused while it is mounted; the first focus is the first read's.
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { useEffect } = require('react') as typeof import('react');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    useEffect(effect, []);
+  },
 }));
 
 beforeEach(() => {
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
   mockBlockers = [];
   mockState.value = {
     kind: 'deletionScheduled',
@@ -79,11 +89,36 @@ describe('DeletionScheduledRoute', () => {
     expect(screen.queryByRole('button', { name: 'Open my trip' })).toBeNull();
   });
 
-  it('shows the page when the blockers cannot be read', async () => {
+  it('says so and offers Try again when the blockers cannot be read, then shows the trip', async () => {
     mockBlockers = 'error';
     await renderWithI18n(<DeletionScheduledRoute />);
     expect(await screen.findByText(/Your account is deleted by Sun 3 Jan/u)).toBeOnTheScreen();
+    expect(
+      await screen.findByText('We could not check whether a trip of yours is still running.'),
+    ).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Open my trip' })).toBeNull();
+    mockBlockers = [{ kind: 'trip_in_progress', id: TRIP, action: 'finish_trip' }];
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'Open my trip' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('reads the blockers again when the app returns to the foreground', async () => {
+    let listener: (next: AppStateStatus) => void = () => undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      listener = handler;
+      return { remove: jest.fn() };
+    });
+    mockBlockers = [];
+    await renderWithI18n(<DeletionScheduledRoute />);
+    expect(await screen.findByText(/Your account is deleted by Sun 3 Jan/u)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Open my trip' })).toBeNull();
+    mockBlockers = [{ kind: 'trip_in_progress', id: TRIP, action: 'finish_trip' }];
+    await act(async () => {
+      listener('active');
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole('button', { name: 'Open my trip' })).toBeOnTheScreen();
   });
 
   it('signs out on this phone, then goes to the index', async () => {

@@ -141,6 +141,27 @@ describe('the account_state_cache (05 §7.6)', () => {
       expect(map.size).toBe(0);
     });
 
+    it('is written before the status, so a failed second write never leaves a stale page offline', async () => {
+      const { map, store } = memoryStore();
+      await writeAccountStateCache({ ...state, deletionDueAt: due }, now, store);
+      // The member was scheduled; the next answer says not: the date goes first, then the status is rewritten.
+      const order: string[] = [];
+      const spy: typeof store = {
+        getItem: (key) => store.getItem(key),
+        setItem: (key, value) => {
+          order.push(`set:${key}`);
+          return store.setItem(key, value);
+        },
+        removeItem: (key) => {
+          order.push(`remove:${key}`);
+          return store.removeItem(key);
+        },
+      };
+      await writeAccountStateCache(state, now, spy);
+      expect(order).toEqual([`remove:${DUE_KEY}`, `set:${ACCOUNT_STATE_CACHE_KEY}`]);
+      expect(map.has(DUE_KEY)).toBe(false);
+    });
+
     it('ignores a stored value that is not a date', async () => {
       const { map, store } = memoryStore();
       await writeAccountStateCache(state, now, store);

@@ -56,7 +56,8 @@ export function isBelow(version: string, min: string): boolean {
 }
 
 function forAccount(account: AccountSnapshot, offline: boolean): BootState {
-  // First of all, whatever else the account is: a member who left asks for nothing else (B43).
+  // Before every other account state: a member who left asks for nothing else (B43). Online, an update that is
+  // needed and maintenance still come first (decideBoot).
   if (account.deletionDueAt != null) {
     return { kind: 'deletionScheduled', dueAt: account.deletionDueAt, offline };
   }

@@ -33,9 +33,11 @@ export async function writeAccountStateCache(
     checked_at: now.toISOString(),
   };
   try {
-    await store.setItem(ACCOUNT_STATE_CACHE_KEY, JSON.stringify(entry));
+    // The date first: if the second write fails, the old status stays with the new date, never a new status with a
+    // stale date, so an offline start fails toward the page (the server refuses new actions all the same).
     if (state.deletionDueAt === undefined) await store.removeItem(ACCOUNT_DELETION_DUE_KEY);
     else await store.setItem(ACCOUNT_DELETION_DUE_KEY, state.deletionDueAt);
+    await store.setItem(ACCOUNT_STATE_CACHE_KEY, JSON.stringify(entry));
   } catch {
     // Best effort: the next boot online writes it again.
   }
