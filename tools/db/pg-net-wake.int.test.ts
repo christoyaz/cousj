@@ -91,22 +91,8 @@ select 'members ' || count(*) from (values ('anon'), ('authenticated')) as r(rol
 
 const PUSHES = `select dedupe_key || ' ' || status from private.notification_outbox where dedupe_key like 'pg-net-wake:%' order by not_before;`;
 
-/** A member whose suspension ran out while the host was broken: lifting it is a job's work, and it notifies. */
-const STUCK_WORK = `
-set local session_replication_role = replica;
-insert into auth.users (id, instance_id, aud, role)
-  values ('5a000000-0000-4000-8000-0000000000fe', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
-insert into public.profiles (id, first_name, last_name) values ('5a000000-0000-4000-8000-0000000000fe', 'Test', 'Member');
-insert into public.profile_private (user_id, account_status, suspended_until)
-  values ('5a000000-0000-4000-8000-0000000000fe', 'suspended', now() - interval '2 days');
-insert into public.push_tokens (user_id, token, platform, app_version)
-  values ('5a000000-0000-4000-8000-0000000000fe', 'ExponentPushToken[pgnetwake000000000000]', 'android', '0.0.0');
-set local session_replication_role = origin;`;
-
-/** The jobs whose work had failed, and what the stuck work sent. */
-const CAUGHT_UP = `select 'ran ' || string_agg(distinct job, ',' order by job) from private.job_runs
-  where started_at >= now() and job in ('auto-close', 'complete-deletions', 'materialise-series', 'moderation-expiry', 'trip-tick');
-select 'stuck ' || event_type || ' ' || status from private.notification_outbox where recipient_id = '5a000000-0000-4000-8000-0000000000fe';`;
+/** Job runs written by what the test ran. */
+const JOB_RUNS = `select 'job runs ' || count(*) from private.job_runs where started_at >= now();`;
 
 describe("deploy.sh's pg_net lockdown (08 §23 P1.7)", () => {
   it('lets the database call its functions, and nobody else', () => {
@@ -122,26 +108,15 @@ describe("deploy.sh's pg_net lockdown (08 §23 P1.7)", () => {
     expect(out).toContain('queued true');
   });
 
-  it('on a host that lost the right: gives it back, catches the jobs up and drops every push then due', () => {
+  it('on a host that lost the right: gives it back and does nothing else', () => {
     const lost = `${UNTOUCHED}\nrevoke execute on all functions in schema net from public;`;
-    const out = run([lost, QUEUE, STUCK_WORK, lockdown(), CALL, PUSHES, CAUGHT_UP].join('\n'));
+    const out = run([lost, QUEUE, lockdown(), PUSHES, JOB_RUNS, CALL].join('\n'));
     expect(out).toContain('queued true');
-    expect(out).toContain('pg-net-wake:120 cancelled');
-    expect(out).toContain('pg-net-wake:90 cancelled');
-    expect(out).toContain('pg-net-wake:5 cancelled');
+    expect(out).toContain('pg-net-wake:120 pending');
+    expect(out).toContain('pg-net-wake:90 failed');
+    expect(out).toContain('pg-net-wake:5 pending');
     expect(out).toContain('pg-net-wake:180 sent');
     expect(out).toContain('pg-net-wake:-60 pending');
-    expect(out).toContain('stuck moderation.lifted cancelled');
-    expect(out).toContain(
-      'ran auto-close,complete-deletions,materialise-series,moderation-expiry,trip-tick',
-    );
-  });
-
-  it('leaves every queued push alone when the database could call all along', () => {
-    const out = run([UNTOUCHED, QUEUE, lockdown(), PUSHES].join('\n'));
-    expect(out).toContain('pg-net-wake:120 pending');
-    expect(out).toContain('pg-net-wake:5 pending');
-    const again = run([UNTOUCHED, lockdown(), QUEUE, lockdown(), PUSHES].join('\n'));
-    expect(again).toContain('pg-net-wake:120 pending');
+    expect(out).toContain('job runs 0');
   });
 });
