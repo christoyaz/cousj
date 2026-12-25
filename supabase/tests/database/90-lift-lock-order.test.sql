@@ -73,7 +73,7 @@ select is((select count(*) from baseline as m where m.modes && array['For No Key
   'before the lift nothing holds the series row beyond the fixtures'' key share');
 savepoint apply;
 -- A new suspension of the same member (the lift comes next; this runs first so that no earlier statement holds their series row).
-select is(pg_temp.run_as('MOD', format('select public.admin_apply_sanction(%L::uuid, %L, %L, null, ''{}''::uuid[], null)',
+select is(pg_temp.run_as('MOD', format('select public.admin_apply_sanction(%L::uuid, %L, %L, null, ''{}''::uuid[], null, ''other'')',
   pg_temp.uid('U-DRV'), 'suspend_7d', 'Repeated rude messages, a second time.')) ->> 'action', 'suspend_7d', 'a second suspension is applied');
 select ok(exists (select 1 from series_modes as m where m.modes && array['For No Key Update', 'No Key Update']),
   'and held the series row FOR NO KEY UPDATE before it locked the profile row');

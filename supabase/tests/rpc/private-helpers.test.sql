@@ -602,6 +602,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.refuse_scheduled_deletion()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.refuse_scheduled_deletion()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.refuse_scheduled_deletion()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.keep_series_date()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.keep_series_date()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.keep_series_date()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.refuse_inactive_author()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.refuse_inactive_author()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.refuse_inactive_author()', false);
