@@ -141,6 +141,8 @@ export function CousjMap({
   );
   const { t } = useTranslation();
   const camera = useRef<CameraRef>(null);
+  // Reduced motion: the camera jumps (07 §10; the theme's scale is 0 then).
+  const cameraMs = theme.animation.scale === 0 ? 0 : CAMERA_MS;
   // The zoom the map rests at, for the zoom buttons
   const restingZoom = useRef(zoom);
   const [access, setAccess] = useState<MapLocationAccess | null>(null);
@@ -189,11 +191,11 @@ export function CousjMap({
   useImperativeHandle(
     ref,
     () => ({
-      easeTo: ({ lat, lng }) => camera.current?.easeTo({ center: [lng, lat], duration: CAMERA_MS }),
+      easeTo: ({ lat, lng }) => camera.current?.easeTo({ center: [lng, lat], duration: cameraMs }),
       zoomBy: (delta) => {
         const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, restingZoom.current + delta));
         restingZoom.current = next;
-        camera.current?.zoomTo(next, { duration: CAMERA_MS });
+        camera.current?.zoomTo(next, { duration: cameraMs });
       },
       locate: async () => {
         const before = hidings.current;
@@ -203,14 +205,14 @@ export function CousjMap({
           setAccess('granted');
           camera.current?.easeTo({
             center: [outcome.point.lng, outcome.point.lat],
-            duration: CAMERA_MS,
+            duration: cameraMs,
           });
           if (outcome.fresh) grantedRef.current?.();
         }
         return outcome;
       },
     }),
-    [locationPorts, showExplainer],
+    [locationPorts, showExplainer, cameraMs],
   );
 
   useEffect(() => {
