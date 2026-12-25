@@ -385,7 +385,12 @@ export async function cli(
       try {
         deps.remove(planned.tokens);
       } catch {
-        // the process is ending: nothing more can be said here
+        // The process is ending, but stderr may still work: say so (a closed stdout alone is the usual cause).
+        try {
+          deps.err(DELETE_FAILED);
+        } catch {
+          // nothing more can be said
+        }
       }
     };
     for (const signal of STOP_SIGNALS) process.on(signal, held);
