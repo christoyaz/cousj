@@ -10,6 +10,6 @@ Extra X1, piece 5 of B57: My cars and its Profile row (`features.vehicles` stays
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                     |
-| --------------- | ---- | ----------------------------------------------------------------- |
-| Fri 25 Dec 2026 | B57  | Cloud thread (Claude Sonnet): My cars screen, Profile row, tests. |
+| Date            | Step | What was done                                                                                                                                                                 |
+| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fri 25 Dec 2026 | B57  | Cloud thread (Claude Sonnet): My cars screen, Profile row, tests. Not yet built, so B57 stays open: the colour swatch tokens (X1-4) and the Car row on Edit profile (S0-129). |
