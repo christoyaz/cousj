@@ -96,6 +96,14 @@ export function CalendarPage() {
     sort: campus.sort,
   }));
 
+  // A write with no clear answer may still be stored: the dates are read again. A refusal for the sign-in wrote nothing,
+  // and a read refused the same way would take the page from under the dialog.
+  const readAgain = (error: unknown) => {
+    if (!isSignInRefusal(codeOf(error))) {
+      void queryClient.invalidateQueries({ queryKey: ['holidays'] });
+    }
+  };
+
   const preview = useMutation({
     mutationFn: async (input: Editing) => {
       const answer = await adminPreviewHoliday(
@@ -113,15 +121,10 @@ export function CalendarPage() {
         cancelBooked: input.row === null && input.draft.kind === 'closure',
       });
     },
+    onError: (error) => {
+      if (codeOf(error) === 'not_found') readAgain(error);
+    },
   });
-
-  // A write with no clear answer may still be stored: the dates are read again. A refusal for the sign-in wrote nothing,
-  // and a read refused the same way would take the page from under the dialog.
-  const readAgain = (error: unknown) => {
-    if (!isSignInRefusal(codeOf(error))) {
-      void queryClient.invalidateQueries({ queryKey: ['holidays'] });
-    }
-  };
 
   const save = useMutation({
     mutationFn: async ({ target, result }: { target: Review; result: ReasonResult }) => {
@@ -193,8 +196,16 @@ export function CalendarPage() {
   };
   const readFailure = (error: unknown) =>
     error === null ? null : <ErrorMessage code={codeOf(error)} reference={reference} />;
-  const refusal = (error: unknown) =>
-    error === null ? null : <DialogRefusal code={codeOf(error)} reference={reference} />;
+  // On a calendar call, not_found is a date deleted elsewhere: the shared sentence speaks of a trip.
+  const refusal = (error: unknown) => {
+    if (error === null) return null;
+    const code = codeOf(error);
+    return code === 'not_found' ? (
+      <p role="alert">{t('console.calendar.gone')}</p>
+    ) : (
+      <DialogRefusal code={code} reference={reference} />
+    );
+  };
 
   // An existing row with nothing changed is saved only to cancel the booked trips of its day.
   const unchanged =
