@@ -44,7 +44,7 @@ Alternative flows:
 
 After acceptance the page shows the booked passenger's view (FS-09, FS-12). `get_trip` answers only the driver, a booked passenger or a member with a pending request; before a request the app shows the search result's data. (`database/20-trip-read.test.sql`, `database/20-trip-read-passenger.test.sql`)
 
-Not built: weekly requests (`scope` `weekly` is refused, FS-13) and prices. Any device run of this flow is not claimed here. (`database/24-request-rpcs.test.sql` for the refusals)
+On a repeating trip the sheet also offers a weekly request ([FS-13](FS-13-weekly-bookings.md)). Not built: prices. Any device run of this flow is not claimed here. (`database/24-request-rpcs.test.sql` for the refusals)
 
 <!-- /hand:flows -->
 

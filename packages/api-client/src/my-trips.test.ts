@@ -9,6 +9,7 @@ import {
   cancelTrip,
   endTripSeries,
   getTripSeries,
+  updateTripSeries,
   getCancelTerms,
   getLastTripChange,
   getWeeklySeat,
@@ -490,5 +491,43 @@ describe('getTripSeries', () => {
       id: `eq.${TRIP}`,
       limit: '1',
     });
+  });
+});
+
+describe('updateTripSeries', () => {
+  const SERIES_ID = '8a2b4c6d-1e3f-4a5b-9c7d-0e1f2a3b4c5d';
+  const input = {
+    seriesId: SERIES_ID,
+    expectedEditSeq: 7,
+    patch: { departureTime: '07:40', latestArrivalTime: '08:20', seatsTotal: 2, notes: null },
+    clientRequestId: '11111111-2222-4333-8444-555555555555',
+  };
+  const done = { series_id: SERIES_ID, edit_seq: 8, made_trip_ids: [] };
+
+  it("sends only the fields given, under the server's names", async () => {
+    const { client, sent } = rpcClient(ok(done));
+    const result = await updateTripSeries(client, input, signal());
+    expect(result.data).toEqual({ seriesId: SERIES_ID, editSeq: 8 });
+    expect(sent[0]).toMatchObject({
+      name: 'update_trip_series',
+      args: {
+        p_series_id: SERIES_ID,
+        p_expected_edit_seq: 7,
+        p_patch: {
+          departure_time: '07:40',
+          latest_arrival_time: '08:20',
+          seats_total: 2,
+          notes: null,
+        },
+        p_client_request_id: input.clientRequestId,
+      },
+    });
+  });
+
+  it('leaves out what did not change and refuses an answer about another series', async () => {
+    const { client, sent } = rpcClient(ok({ ...done, series_id: TRIP }));
+    const result = await updateTripSeries(client, { ...input, patch: { seatsTotal: 1 } }, signal());
+    expect(result.error).not.toBeNull();
+    expect((sent[0] as { args: { p_patch: unknown } }).args.p_patch).toEqual({ seats_total: 1 });
   });
 });
