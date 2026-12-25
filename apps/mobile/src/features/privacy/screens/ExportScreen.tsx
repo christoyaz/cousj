@@ -35,6 +35,8 @@ export interface ExportScreenProps {
   onRetry: () => void;
   /** "Get help" on the error state opens M67 (05 §4.1; B26). */
   onHelp: () => void;
+  /** What the last request for the file answered, already translated, kept on the page until the next request (a snackbar is gone in seconds). */
+  requestError?: string | null;
 }
 
 export function ExportScreen({
@@ -47,6 +49,7 @@ export function ExportScreen({
   onBack,
   onRetry,
   onHelp,
+  requestError = null,
 }: ExportScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -78,6 +81,9 @@ export function ExportScreen({
               ? t('privacy.export.expired')
               : null,
   );
+
+  // A failed request is said when it appears (iOS here; Android's live region is on the line itself), as the snackbar was.
+  useAnnounce(requestError, { interrupt: true });
 
   let body: ReactElement;
   if (state.status === 'ready') {
@@ -148,6 +154,17 @@ export function ExportScreen({
             </View>
           )}
         </View>
+        {requestError === null ? null : (
+          <AppText
+            role="body"
+            accessibilityRole="alert"
+            accessibilityLiveRegion="assertive"
+            testID="privacy-export-failure"
+            style={{ color: theme.colors.error }}
+          >
+            {requestError}
+          </AppText>
+        )}
         {preparing ? null : ready ? (
           <AppButton
             label={t('privacy.export.save')}

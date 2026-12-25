@@ -9,6 +9,7 @@
 // optional tool, so a failed, malformed or empty read is silent.
 import {
   getMyRecentCampuses,
+  getSearchTimeWindow,
   getMyRecentPins,
   searchTrips,
   type SearchTripsResult,
@@ -130,6 +131,28 @@ export function useSearchTrips(search: SearchTripsQuery): {
     setAttempt((count) => count + 1);
   }, []);
   return { query: state?.read === read ? state.query : { status: 'loading' }, retry };
+}
+
+/**
+ * The minutes each side of the asked time that the server searches (04 §2.5), for M23's words; read once, and
+ * again when `attempt` changes (Try again). Null until it is read, so the caller keeps the design's default; a
+ * later failed read keeps what was read.
+ */
+export function useSearchWindowMin(attempt = 0): number | null {
+  const [minutes, setMinutes] = useState<number | null>(null);
+  useEffect(
+    () =>
+      startRead(
+        (signal) =>
+          getSearchTimeWindow(getSupabase(), signal).then(
+            (result) => (result.error === null ? result.data : null),
+            () => null,
+          ),
+        (read: number | null) => setMinutes((last) => read ?? last),
+      ),
+    [attempt],
+  );
+  return minutes;
 }
 
 /** Up to three campuses the member chose, newest first (05 M22), and a way to read them again. */

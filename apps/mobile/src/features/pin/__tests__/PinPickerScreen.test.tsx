@@ -6,7 +6,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ref } from 'react';
-import { type ImageStyle, StyleSheet } from 'react-native';
+import { type ImageStyle, Platform, StyleSheet } from 'react-native';
 import { PIN_TIP_OFFSET } from '../../../map/route-layers';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { PinPickerScreen, type PinPickerScreenProps } from '../screens/PinPickerScreen';
@@ -95,6 +95,15 @@ describe('the pin and the tip', () => {
       expect(screen.getByText(PICKUP_HINT)).toBeOnTheScreen();
     },
   );
+
+  it('warns, for the home point too, that others see the point of a trip that uses it', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose: 'home' })} />);
+    expect(
+      screen.getByText(
+        'Only you see your home point. It fills in your pickup or start point: choose a nearby corner or landmark rather than your front door, because others see the point of a trip or request that uses it.',
+      ),
+    ).toBeOnTheScreen();
+  });
 
   it("draws the passenger's pin as the map's teal teardrop, its tip on the centre", async () => {
     await renderWithI18n(<PinPickerScreen {...props({ purpose: 'pickup' })} />);
@@ -291,6 +300,17 @@ describe('Use my location', () => {
   it('asks to turn on location services when they are off', async () => {
     await renderWithI18n(<PinPickerScreen {...props({ locationNotice: 'servicesOff' })} />);
     expect(screen.getByText('Turn on location services')).toBeOnTheScreen();
+  });
+
+  it('on iOS, offers Open settings when services are off (05 §10.1)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const onOpenSettings = jest.fn();
+    await renderWithI18n(
+      <PinPickerScreen {...props({ locationNotice: 'servicesOff', onOpenSettings })} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Open settings' }));
+    expect(onOpenSettings).toHaveBeenCalled();
+    jest.restoreAllMocks();
   });
 });
 

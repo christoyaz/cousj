@@ -11,7 +11,7 @@ import {
   screen,
 } from '@testing-library/react-native';
 import { createElement, useImperativeHandle, type ReactNode, type Ref } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
+import { AccessibilityInfo, Platform, View } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { HomeScreen } from '../screens/HomeScreen';
 import { showHowItWorksOnce, useHowItWorksIntro } from '../how-it-works-intro';
@@ -34,7 +34,12 @@ function MockBottomSheetModal({
   useImperativeHandle(ref, () => ({ present: jest.fn(), dismiss: () => onDismiss?.() }));
   return createElement(View, null, children);
 }
-jest.mock('../../campuses', () => ({ useCampusPoints: () => ({ status: 'loading' }) }));
+let mockPoints: { status: 'loading' } | { status: 'error' } = { status: 'loading' };
+jest.mock('../../campuses', () => ({ useCampusPoints: () => mockPoints }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual<object>('expo-router'),
+  useIsFocused: () => true,
+}));
 jest.mock('@gorhom/bottom-sheet', () => ({
   ...jest.requireActual<Record<string, unknown>>('@gorhom/bottom-sheet/mock'),
   BottomSheetModal: MockBottomSheetModal,
@@ -101,5 +106,28 @@ describe('Home: How CoUSJ works once, after the first run (05 M11, S0-88)', () =
     await view.unmount();
     await renderWithI18n(<HomeScreen />);
     expect(screen.queryByRole('button', { name: GOT_IT })).toBeNull();
+  });
+});
+
+describe('Home on iOS: "Map unavailable" behind "How CoUSJ works"', () => {
+  afterEach(() => {
+    mockPoints = { status: 'loading' };
+    jest.restoreAllMocks();
+  });
+
+  it('is said once the sheet is closed, not while it covers Home', async () => {
+    const said: string[] = [];
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation((words) => void said.push(words));
+    mockPoints = { status: 'error' };
+    showHowItWorksOnce();
+    await renderWithI18n(<HomeScreen />);
+    expect(said).not.toContain('Map unavailable');
+    await act(async () => {
+      await fireEvent.press(screen.getByRole('button', { name: GOT_IT }));
+    });
+    expect(said).toContain('Map unavailable');
   });
 });

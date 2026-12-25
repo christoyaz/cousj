@@ -322,6 +322,18 @@ describe('the sheet while it checks and when it is refused', () => {
 });
 
 describe('Confirm', () => {
+  it('checks a home point as a pickup, the server knowing no home purpose (02 S0-124b)', async () => {
+    await open({ purpose: 'home', direction: 'to_campus', campus: CAMPUS.id });
+    await wait(400);
+    await settle();
+    expect(nth(mockCalls, 0)).toMatchObject({
+      body: { purpose: 'pickup', direction: 'to_campus' },
+    });
+    expect(
+      screen.getByText(/^Only you see your home point\..*rather than your front door/),
+    ).toBeOnTheScreen();
+  });
+
   it('hands the snapped point, its place and the drive back for the purpose, then goes back', async () => {
     await open({ purpose: 'pickup', direction: 'to_campus', campus: CAMPUS.id });
     await wait(400);

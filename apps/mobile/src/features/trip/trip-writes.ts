@@ -3,8 +3,8 @@
 // the terms are the server's, never computed here (05 M31 Accept). useUpdateTrip sends update_trip (M30's Save
 // changes) with the edit_seq the driver saw (05 S-STALE: another edit since is version_conflict), the seats and the
 // note, and (DS-09) a new departure or promise with the quote useEditQuote got for it and the driver's yes to a
-// late arrival; useCancelTrip sends cancel_trip with the reason and the acknowledgement
-// of the terms shown. Each under 05 §4.4's 10 s, one idempotency key per thing asked (request-mutations' useWrite,
+// late arrival; useCancelTrip sends cancel_trip, and useRemovePassenger remove_passenger, with the reason and the
+// acknowledgement of the terms shown. Each under 05 §4.4's 10 s, one idempotency key per thing asked (request-mutations' useWrite,
 // 03 §4.5). The note and the reason text are personal data: sent, never logged.
 import {
   cancelBooking,
@@ -13,6 +13,7 @@ import {
   getCancelTerms,
   getTripSeries,
   quoteEdit,
+  removePassenger,
   updateTrip,
   type CancelTerms,
   type DriverCancelReason,
@@ -226,6 +227,51 @@ export function useCancelTrip(): {
     [run],
   );
   return { submitting, cancel };
+}
+
+export type RemovePassengerResult = { ok: true; late: boolean } | { ok: false; error: AppError };
+
+/** M31's Remove passenger for the driver: the reason (null when none is asked), its text, and the late acknowledgement. */
+export function useRemovePassenger(): {
+  submitting: boolean;
+  remove: (input: {
+    bookingId: string;
+    reasonCode: DriverCancelReason | null;
+    reasonText: string;
+    ackLate: boolean;
+  }) => Promise<RemovePassengerResult | null>;
+} {
+  const { submitting, run } = useWrite();
+  const remove = useCallback(
+    (input: {
+      bookingId: string;
+      reasonCode: DriverCancelReason | null;
+      reasonText: string;
+      ackLate: boolean;
+    }) => {
+      const sent = { ...input, reasonText: input.reasonText.trim() };
+      return run(
+        JSON.stringify([sent.bookingId, sent.reasonCode, sent.reasonText, sent.ackLate]),
+        async (clientRequestId, signal): Promise<RemovePassengerResult> => {
+          try {
+            const result = await removePassenger(
+              getSupabase(),
+              { ...sent, clientRequestId },
+              signal,
+            );
+            return result.error === null
+              ? { ok: true, late: result.data.late }
+              : { ok: false, error: appError(result.error) };
+          } catch {
+            return { ok: false, error: UNKNOWN };
+          }
+        },
+        (answer) => answer.ok,
+      );
+    },
+    [run],
+  );
+  return { submitting, remove };
 }
 
 export type CancelBookingResult = { ok: true; late: boolean } | { ok: false; error: AppError };

@@ -1,7 +1,7 @@
 // M40's view model (05 M40, S0-116, B38c): the title from the server's arrival instant and the line for each seat.
 import type { TripWrapUp, WrapUpBooking } from '@cousj/api-client';
 import type { TripContest } from '@cousj/schemas';
-import { wrapUpView } from '../trip-wrap-up';
+import { driverSeatMarked, passengerSeatMarked, wrapUpView } from '../trip-wrap-up';
 
 const NOW = new Date('2026-12-18T08:25:00+02:00');
 const seat = (over: Partial<WrapUpBooking> = {}): WrapUpBooking => ({
@@ -59,6 +59,63 @@ describe('wrapUpView title', () => {
       now: NOW,
     });
     expect(from.title).toEqual({ key: 'wrapup.title.from.noTime', params: {} });
+  });
+});
+
+describe('wrapUpView title of an interrupted trip (TR-7)', () => {
+  it('claims no arrival at the campus', () => {
+    const view = wrapUpView(wrapUp([seat()], { tripStatus: 'cancelled', arrivedAt: null }), {
+      viewer: 'driver',
+      campus: 'CST',
+      direction: 'to_campus',
+      now: NOW,
+    });
+    expect(view.title).toEqual({ key: 'wrapup.title.from.noTime', params: {} });
+  });
+});
+
+describe('wrapUpView of an interrupted trip on which a seat completed and another is marked (TR-7, B38)', () => {
+  const view = (viewer: 'driver' | 'passenger', bookings: WrapUpBooking[]) =>
+    wrapUpView(wrapUp(bookings, { tripStatus: 'cancelled', arrivedAt: null }), {
+      viewer,
+      campus: 'CST',
+      direction: 'to_campus',
+      now: NOW,
+    });
+  const marked = seat({
+    bookingId: 'b2',
+    status: 'no_show',
+    arrival: null,
+    noShow: {
+      by: 'passenger',
+      at: '2026-12-18T07:30:00+02:00',
+      contestUntil: '2026-12-19T07:30:00+02:00',
+      status: 'pending',
+    },
+  });
+
+  it("keeps the driver's completed seat in the list and says nothing is empty", () => {
+    const v = view('driver', [seat()]);
+    expect(v.seats.map((s) => [s.bookingId, s.line.key])).toEqual([
+      [seat().bookingId, 'wrapup.seat.dropped'],
+    ]);
+  });
+
+  it('keeps both rows and the finished title when a completed seat and a marked seat are answered together', () => {
+    const v = view('driver', [seat(), marked]);
+    expect(v.seats).toHaveLength(2);
+    expect(v.title).toEqual({ key: 'wrapup.title.from.noTime', params: {} });
+  });
+
+  it('still reads « still under way » for the same two seats while the trip runs', () => {
+    const v = wrapUpView(wrapUp([seat(), marked], { tripStatus: 'in_progress', arrivedAt: null }), {
+      viewer: 'driver',
+      campus: 'CST',
+      direction: 'to_campus',
+      now: NOW,
+    });
+    expect(v.seats).toHaveLength(1);
+    expect(v.title).toEqual({ key: 'wrapup.title.underWay', params: {} });
   });
 });
 
@@ -579,5 +636,41 @@ describe('wrapUpView while the trip is still under way (05 M39, M40)', () => {
     expect(underWay([ahead, aboard, reported], 'driver').seats.map((s) => s.bookingId)).toEqual([
       'a0000000-0000-4000-8000-000000000003',
     ]);
+  });
+});
+
+describe('an interrupted trip (cancelled)', () => {
+  const interrupted = (viewer: 'driver' | 'passenger') =>
+    wrapUpView(
+      wrapUp(
+        [
+          seat({
+            status: 'no_show',
+            arrival: null,
+            noShow: {
+              by: 'passenger',
+              at: '2026-12-18T07:30:00+02:00',
+              contestUntil: '2026-12-19T07:30:00+02:00',
+              status: 'pending',
+            },
+          }),
+        ],
+        { tripStatus: 'cancelled', arrivedAt: null },
+      ),
+      { viewer, campus: 'CST', direction: 'to_campus', now: NOW },
+    );
+
+  it('titles a marked passenger\'s sheet as the mid-trip one, never "Arrived"', () => {
+    expect(interrupted('passenger').title).toEqual({ key: 'wrapup.title.absent', params: {} });
+  });
+
+  it('knows a mark only where the page can be sure of it', () => {
+    expect(passengerSeatMarked('in_progress', 'disputed')).toBe(true);
+    expect(passengerSeatMarked('cancelled', 'disputed')).toBe(false);
+    expect(passengerSeatMarked('cancelled', 'no_show')).toBe(true);
+    expect(passengerSeatMarked('cancelled', 'cancelled_by_driver')).toBe(false);
+    expect(driverSeatMarked('in_progress', 'disputed')).toBe(true);
+    expect(driverSeatMarked('cancelled', 'disputed')).toBe(false);
+    expect(driverSeatMarked('cancelled', 'driver_no_show')).toBe(true);
   });
 });

@@ -12,6 +12,7 @@ import {
   parseCancelTerms,
   parseMyTrips,
   parseSeriesEnded,
+  parsePassengerRemoved,
   parseTripCancelled,
   parseTripSeries,
   parseTripChange,
@@ -39,6 +40,7 @@ export interface MyTripsClient {
   rpc(name: 'list_my_trips', args: Functions['list_my_trips']['Args']): Call;
   rpc(name: 'get_cancel_terms', args: Functions['get_cancel_terms']['Args']): Call;
   rpc(name: 'cancel_booking', args: Functions['cancel_booking']['Args']): Call;
+  rpc(name: 'remove_passenger', args: Functions['remove_passenger']['Args']): Call;
   rpc(name: 'cancel_trip', args: Functions['cancel_trip']['Args']): Call;
   rpc(name: 'end_trip_series', args: Functions['end_trip_series']['Args']): Call;
   rpc(name: 'update_trip', args: Functions['update_trip']['Args']): Call;
@@ -107,6 +109,38 @@ export async function cancelBooking(
   const bookingId = input.bookingId.toLowerCase();
   return settle(answer, signal, (data) => {
     const done = parseBookingCancelled(data);
+    return done?.bookingId.toLowerCase() === bookingId ? done : null;
+  });
+}
+
+export interface RemovePassengerInput {
+  bookingId: string;
+  /** Required on a late removal (the terms' reasonRequired); null otherwise. */
+  reasonCode: DriverCancelReason | null;
+  /** The optional text, already trimmed (at most 140 characters, the server checks); empty sends none. */
+  reasonText: string;
+  ackLate: boolean;
+  clientRequestId: string;
+}
+
+/** The driver removes one confirmed passenger from a trip not yet over (03 §4.2; this one occurrence). */
+export async function removePassenger(
+  client: MyTripsClient,
+  input: RemovePassengerInput,
+  signal: AbortSignal,
+): Promise<RpcResult<BookingCancelled>> {
+  const args: Functions['remove_passenger']['Args'] = {
+    p_booking_id: input.bookingId,
+    p_scope: 'occurrence',
+    ...(input.reasonCode === null ? {} : { p_reason_code: input.reasonCode }),
+    ...(input.reasonText === '' ? {} : { p_reason_text: input.reasonText }),
+    p_ack_late: input.ackLate,
+    p_client_request_id: input.clientRequestId,
+  };
+  const answer = await client.rpc('remove_passenger', args).abortSignal(signal);
+  const bookingId = input.bookingId.toLowerCase();
+  return settle(answer, signal, (data) => {
+    const done = parsePassengerRemoved(data);
     return done?.bookingId.toLowerCase() === bookingId ? done : null;
   });
 }

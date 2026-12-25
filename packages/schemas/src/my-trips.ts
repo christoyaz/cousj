@@ -271,6 +271,18 @@ export function parseBookingCancelled(answer: unknown): BookingCancelled | null 
   return parsed.success ? { bookingId: parsed.data.booking_id, late: parsed.data.late } : null;
 }
 
+const passengerRemoved = z.object({
+  booking_id: z.uuid(),
+  status: z.literal('cancelled_by_driver'),
+  late: z.boolean(),
+});
+
+/** remove_passenger's answer (03 §4.2): the booking the driver removed, and whether it counted as late. */
+export function parsePassengerRemoved(answer: unknown): BookingCancelled | null {
+  const parsed = passengerRemoved.safeParse(answer);
+  return parsed.success ? { bookingId: parsed.data.booking_id, late: parsed.data.late } : null;
+}
+
 const tripCancelled = z.object({
   cancelled_trip_ids: z.array(z.uuid()).min(1),
   late: z.boolean(),

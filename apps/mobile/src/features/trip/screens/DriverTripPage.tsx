@@ -10,12 +10,21 @@ import type { DriverTrip } from '@cousj/api-client';
 import { useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { errorText, type ErrorText } from '../../../lib/errors';
 import { formatDate, formatWeekdays } from '../../../lib/time';
 import { driverTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
-import { useCancelTerms, useCancelTrip, useEndSeries, useTripSeries } from '../trip-writes';
+import { useTopOffset } from '../../../ui/RibbonFrame';
+import {
+  useBookingCancelTerms,
+  useCancelTerms,
+  useCancelTrip,
+  useEndSeries,
+  useRemovePassenger,
+  useTripSeries,
+} from '../trip-writes';
 import { DriverCancelSheet, type CancelScope } from './DriverCancelSheet';
 import { DriverTripSheet } from './DriverTripSheet';
 import { opensTripDay } from '../../home/trip-day-entry';
@@ -38,6 +47,13 @@ export interface DriverTripPageProps {
 export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: DriverTripPageProps) {
   const router = useRouter();
   const theme = useAppTheme();
+  const { top } = useSafeAreaInsets();
+  const ribbon = useTopOffset();
+  const { height: windowHeight } = useSafeAreaFrame();
+  // The page starts under the environment ribbon; the sheet may not grow under the status bar and the round Back (a touch
+  // target high) that floats over the page's top corner.
+  const maxHeight =
+    windowHeight - ribbon - top - theme.space['2'] - theme.size.touchMin - theme.space['2'];
   const { t } = useTranslation();
   const [cancelling, setCancelling] = useState(false);
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
@@ -70,6 +86,12 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
             setScope(next);
           },
         };
+  const [removing, setRemoving] = useState<{ bookingId: string; name: string } | null>(null);
+  const [removeRefusal, setRemoveRefusal] = useState<ErrorText | null>(null);
+  // The seat stays after the sheet closes, so the sheet keeps its wording while it slides out.
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const removeTerms = useBookingCancelTerms(removing?.bookingId ?? '', removeOpen);
+  const removePassenger = useRemovePassenger();
 
   const onConfirm = (reason: {
     reasonCode: Parameters<typeof cancelTrip.cancel>[0]['reasonCode'];
@@ -102,10 +124,39 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
     });
   };
 
+  const onRemoveConfirm = (reason: {
+    reasonCode: Parameters<typeof removePassenger.remove>[0]['reasonCode'];
+    reasonText: string;
+  }) => {
+    if (removing === null || removeTerms.query.status !== 'ready') return;
+    setRemoveRefusal(null);
+    void removePassenger
+      .remove({
+        bookingId: removing.bookingId,
+        ...reason,
+        ackLate: removeTerms.query.terms.countsAsLate,
+      })
+      .then((result) => {
+        if (result === null) return;
+        if (result.ok) {
+          setRemoveOpen(false);
+          onChanged();
+          return;
+        }
+        setRemoveRefusal(errorText(result.error, REF));
+        if (result.error.code === TERMS_CHANGED) removeTerms.refetch();
+        if (result.error.code === 'invalid_state') onClosed();
+      });
+  };
+
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
-      <View onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}>
+      <View
+        testID="trip.driver.page.sheet"
+        style={{ flexShrink: 1, maxHeight }}
+        onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}
+      >
         <DriverTripSheet
           trip={trip}
           now={now}
@@ -128,6 +179,14 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
             setSeriesLate(false);
             setCancelling(true);
           }}
+          onOpenRider={(userId) =>
+            router.push({ pathname: '/person/[userId]', params: { userId } })
+          }
+          onRemovePassenger={(seat) => {
+            setRemoveRefusal(null);
+            setRemoving(seat);
+            setRemoveOpen(true);
+          }}
         />
       </View>
       <DriverCancelSheet
@@ -140,6 +199,16 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
         onConfirm={onConfirm}
         onKeep={() => setCancelling(false)}
         onRetry={terms.refetch}
+      />
+      <DriverCancelSheet
+        visible={removeOpen}
+        passenger={removing?.name}
+        terms={removeTerms.query}
+        submitting={removePassenger.submitting}
+        error={removeRefusal === null ? undefined : t(removeRefusal.key, removeRefusal.params)}
+        onConfirm={onRemoveConfirm}
+        onKeep={() => setRemoveOpen(false)}
+        onRetry={removeTerms.refetch}
       />
     </View>
   );

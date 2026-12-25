@@ -1,0 +1,347 @@
+[
+  {
+    "name": "integer inside",
+    "schema": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "value": 5,
+    "ok": true
+  },
+  {
+    "name": "integer at minimum",
+    "schema": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "value": 1,
+    "ok": true
+  },
+  {
+    "name": "integer at maximum",
+    "schema": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "value": 10,
+    "ok": true
+  },
+  {
+    "name": "integer below minimum",
+    "schema": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "value": 0,
+    "ok": false
+  },
+  {
+    "name": "integer above maximum",
+    "schema": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "value": 11,
+    "ok": false
+  },
+  {
+    "name": "integer with a fraction",
+    "schema": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "value": 2.5,
+    "ok": false
+  },
+  {
+    "name": "integer as text",
+    "schema": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "value": "5",
+    "ok": false
+  },
+  {
+    "name": "integer as null",
+    "schema": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "value": null,
+    "ok": false
+  },
+  {
+    "name": "number fraction",
+    "schema": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "value": 0.5,
+    "ok": true
+  },
+  {
+    "name": "number above maximum",
+    "schema": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "value": 1.01,
+    "ok": false
+  },
+  {
+    "name": "number as boolean",
+    "schema": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "value": true,
+    "ok": false
+  },
+  {
+    "name": "boolean",
+    "schema": {
+      "type": "boolean"
+    },
+    "value": false,
+    "ok": true
+  },
+  {
+    "name": "boolean as text",
+    "schema": {
+      "type": "boolean"
+    },
+    "value": "false",
+    "ok": false
+  },
+  {
+    "name": "string",
+    "schema": {
+      "type": "string"
+    },
+    "value": "",
+    "ok": true
+  },
+  {
+    "name": "string as number",
+    "schema": {
+      "type": "string"
+    },
+    "value": 1,
+    "ok": false
+  },
+  {
+    "name": "choice listed",
+    "schema": {
+      "type": "string",
+      "enum": ["keycloak", "azure"]
+    },
+    "value": "azure",
+    "ok": true
+  },
+  {
+    "name": "choice not listed",
+    "schema": {
+      "type": "string",
+      "enum": ["keycloak", "azure"]
+    },
+    "value": "google",
+    "ok": false
+  },
+  {
+    "name": "list of integers",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "value": [7, 30],
+    "ok": true
+  },
+  {
+    "name": "empty list",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "value": [],
+    "ok": true
+  },
+  {
+    "name": "list item below minimum",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "value": [7, 0],
+    "ok": false
+  },
+  {
+    "name": "list item of another type",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "value": ["7"],
+    "ok": false
+  },
+  {
+    "name": "list as a number",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "value": 7,
+    "ok": false
+  },
+  {
+    "name": "list of strings",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "value": ["a"],
+    "ok": true
+  },
+  {
+    "name": "object",
+    "schema": {
+      "type": "object"
+    },
+    "value": {
+      "a": 1
+    },
+    "ok": true
+  },
+  {
+    "name": "object as a list",
+    "schema": {
+      "type": "object"
+    },
+    "value": [],
+    "ok": false
+  },
+  {
+    "name": "object as null",
+    "schema": {
+      "type": "object"
+    },
+    "value": null,
+    "ok": false
+  },
+  {
+    "name": "object choice with its keys in another order",
+    "schema": {
+      "enum": [
+        {
+          "a": 1,
+          "b": 2
+        }
+      ]
+    },
+    "value": {
+      "b": 2,
+      "a": 1
+    },
+    "ok": true
+  },
+  {
+    "name": "object choice that differs",
+    "schema": {
+      "enum": [
+        {
+          "a": 1,
+          "b": 2
+        }
+      ]
+    },
+    "value": {
+      "a": 1,
+      "b": 3
+    },
+    "ok": false
+  },
+  {
+    "name": "bound on a value that is no number",
+    "schema": {
+      "minimum": 1
+    },
+    "value": "5",
+    "ok": false
+  },
+  {
+    "name": "bound with no type, below the minimum",
+    "schema": { "minimum": 1 },
+    "value": 0,
+    "ok": false
+  },
+  {
+    "name": "bound with no type, above the maximum",
+    "schema": { "maximum": 1 },
+    "value": 2,
+    "ok": false
+  },
+  {
+    "name": "list item below a bound with no type",
+    "schema": { "type": "array", "items": { "minimum": 1 } },
+    "value": [0],
+    "ok": false
+  },
+  {
+    "name": "maximum alone on a value that is no number",
+    "schema": { "maximum": 1 },
+    "value": "0",
+    "ok": false
+  },
+  {
+    "name": "number below minimum",
+    "schema": { "type": "number", "minimum": 0, "maximum": 1 },
+    "value": -0.1,
+    "ok": false
+  },
+  {
+    "name": "list item above maximum",
+    "schema": { "type": "array", "items": { "type": "integer", "maximum": 5 } },
+    "value": [6],
+    "ok": false
+  },
+  {
+    "name": "list item not a listed choice",
+    "schema": { "type": "array", "items": { "type": "string", "enum": ["a"] } },
+    "value": ["b"],
+    "ok": false
+  },
+  {
+    "name": "number not a listed choice",
+    "schema": { "type": "number", "enum": [1, 2] },
+    "value": 3,
+    "ok": false
+  }
+]

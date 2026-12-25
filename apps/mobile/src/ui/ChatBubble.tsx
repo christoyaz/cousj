@@ -6,7 +6,7 @@
 // the primary ink once the other member read it (B35 part 3d), the error mark when it failed, with Retry under
 // it as a button of its own. A quick reply (QuickReplyBubble) adds its icon. The
 // bubble is one focusable element read "Karim Haddad, 07:21: I'm at the pickup" (07 §9.2), then the state.
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
 import { AppButton } from './AppButton';
@@ -23,6 +23,8 @@ const STATE = {
   failed: { icon: 'status.error', color: 'error' },
 } as const;
 
+const REPORT_ACTION = 'report';
+
 export interface ChatBubbleProps {
   /** The message, or the quick reply's words, already translated. */
   text: string;
@@ -36,6 +38,8 @@ export interface ChatBubbleProps {
   state?: MessageState;
   /** Mine and failed: sends it again. */
   onRetry?: () => void;
+  /** Theirs: opens the report of this message, by a long press or the accessibility action (05 M42). */
+  onReport?: () => void;
   testID?: string;
 }
 
@@ -47,6 +51,7 @@ export function ChatBubble({
   quickReply = false,
   state,
   onRetry,
+  onReport,
   testID = 'chat-bubble',
 }: ChatBubbleProps) {
   const theme = useAppTheme();
@@ -60,37 +65,53 @@ export function ChatBubble({
     failed: t('chat.message.failed'),
   };
   const label = t('chat.message.a11y', { name: author, time, message: text });
+  const spoken = shown === undefined ? label : `${label}, ${names[shown]}`;
+  const body = {
+    maxWidth: '80%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space['2'],
+    paddingVertical: theme.space['2'],
+    paddingHorizontal: theme.space['3'],
+    borderRadius: theme.radius.lg,
+    ...(mine ? { borderBottomEndRadius: theme.radius.xs } : {}),
+    backgroundColor: mine ? theme.colors.primaryContainer : theme.colors.chatBubbleTheirs,
+  } as const;
+  const content = (
+    <>
+      {quickReply ? (
+        <View testID={`${testID}-quick-reply`}>
+          <AppIcon name="quickReply" size="sm" color={mine ? 'onPrimaryContainer' : 'onSurface'} />
+        </View>
+      ) : null}
+      <AppText role="body" style={{ color: ink, flexShrink: 1 }}>
+        {text}
+      </AppText>
+    </>
+  );
   return (
     <View testID={testID} style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
-      <View
-        accessible
-        accessibilityRole="text"
-        accessibilityLabel={shown === undefined ? label : `${label}, ${names[shown]}`}
-        style={{
-          maxWidth: '80%',
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: theme.space['2'],
-          paddingVertical: theme.space['2'],
-          paddingHorizontal: theme.space['3'],
-          borderRadius: theme.radius.lg,
-          ...(mine ? { borderBottomEndRadius: theme.radius.xs } : {}),
-          backgroundColor: mine ? theme.colors.primaryContainer : theme.colors.chatBubbleTheirs,
-        }}
-      >
-        {quickReply ? (
-          <View testID={`${testID}-quick-reply`}>
-            <AppIcon
-              name="quickReply"
-              size="sm"
-              color={mine ? 'onPrimaryContainer' : 'onSurface'}
-            />
-          </View>
-        ) : null}
-        <AppText role="body" style={{ color: ink, flexShrink: 1 }}>
-          {text}
-        </AppText>
-      </View>
+      {onReport === undefined ? (
+        <View accessible accessibilityRole="text" accessibilityLabel={spoken} style={body}>
+          {content}
+        </View>
+      ) : (
+        // Not focusable: on Android a focusable Pressable is a tap target that does nothing.
+        <Pressable
+          accessible
+          focusable={false}
+          onLongPress={onReport}
+          accessibilityActions={[{ name: REPORT_ACTION, label: t('chat.message.report') }]}
+          onAccessibilityAction={(event) => {
+            if (event.nativeEvent.actionName === REPORT_ACTION) onReport();
+          }}
+          accessibilityRole="text"
+          accessibilityLabel={spoken}
+          style={[body, { minWidth: theme.size.touchMin, minHeight: theme.size.touchMin }]}
+        >
+          {content}
+        </Pressable>
+      )}
       <View
         {...hiddenFromAccessibility}
         style={{

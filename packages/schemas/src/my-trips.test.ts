@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseBookingCancelled,
+  parsePassengerRemoved,
   parseCancelTerms,
   parseMyTrips,
   parseSeriesEnded,
@@ -167,6 +168,25 @@ describe('the cancel and edit answers', () => {
     };
     expect(parseBookingCancelled(answer)).toEqual({ bookingId: BOOKING, late: true });
     expect(parseBookingCancelled({ ...answer, status: 'confirmed' })).toBeNull();
+  });
+
+  it('reads remove_passenger, and only a removal by the driver', () => {
+    const answer = { booking_id: BOOKING, status: 'cancelled_by_driver', late: false };
+    expect(parsePassengerRemoved(answer)).toEqual({ bookingId: BOOKING, late: false });
+    expect(parsePassengerRemoved({ ...answer, status: 'cancelled_by_passenger' })).toBeNull();
+    expect(parsePassengerRemoved({ ...answer, late: 'no' })).toBeNull();
+    expect(parsePassengerRemoved({ ...answer, booking_id: 'not-a-uuid' })).toBeNull();
+    expect(parsePassengerRemoved({ ...answer, booking_id: null })).toBeNull();
+    expect(parsePassengerRemoved({ ...answer, late: null })).toBeNull();
+    expect(
+      parsePassengerRemoved({ booking_id: BOOKING, status: 'cancelled_by_driver' }),
+    ).toBeNull();
+    expect(parsePassengerRemoved(null)).toBeNull();
+    // Keys the client does not read are dropped, not passed on.
+    expect(parsePassengerRemoved({ ...answer, fee_minor: 500 })).toEqual({
+      bookingId: BOOKING,
+      late: false,
+    });
   });
 
   it('reads cancel_trip', () => {
