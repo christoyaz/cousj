@@ -167,7 +167,7 @@ Picture: cropped person card with the mark, and the console's report page: to pr
 <!--
 5:00, 50 s. Notes: Be exact: a driver must accept sharing to offer rides. By design, Android keeps sharing during
 the trip behind a visible notification when the app is not in front, and iOS stops then (neither tried on a phone). Account deletion is not finished: the server schedules and
-completes it, but the app has no screen for it and the web page is not served. Some other retention rules are not built. The database deletion job has tests; it has not
+completes it, but the app has no screen for it and the web page is not served. The audit log has no purge yet. The database deletion job has tests; it has not
 been observed on a host.
 Proof: supabase/tests/database/48-live-sessions.test.sql (no coordinate column), tools/checks/native-guard.ts,
 supabase/tests/database/19-publish-trip.test.sql (consent required), 56-live-read-blocks.test.sql (who receives), supabase/tests/database/52-export-account.test.sql (export contents),

@@ -112,7 +112,7 @@ Not proven: no legal review.
 Chats are deleted after 30 days unless an open report or contest holds them. Old trip history is stripped after 12 months.
 
 Proof: `supabase/tests/database/81-retention-chat.test.sql`, `82-retention-history.test.sql`; `docs/sd/06-personal-data-protection.md` (the 30 days).
-Not proven: some other retention rules are not built; the jobs have not been watched over real time.
+Not proven: the audit log has no purge yet; the jobs have not been watched over real time.
 
 ### 16. Is any real data used?
 
