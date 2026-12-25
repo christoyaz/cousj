@@ -2492,6 +2492,8 @@ private:
     # B37 part 1b, 03 §3.18: the trigger function that deletes a deleted passenger's standing seats before the profile goes.
     - private.delete_member_seats()
     - private.clear_member_route_quotes()
+    # B43, PT-PRIV-02: the trigger function that clears a deleted member's own words and typed place names from the trips and seats that stay.
+    - private.clear_member_free_text()
     - private.refix_conversations(uuid)
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
