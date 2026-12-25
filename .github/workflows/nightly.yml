@@ -50,33 +50,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: zizmor --no-progress .github
 
-  # PT-LOG-01 (design 08 §19.2, 09 §5.3): the host searches its own last 24 hours of logs and answers with counts
-  # only; no log line leaves it. The key can run nothing but `log-scan.sh` (a forced command,
-  # docs/runbooks/log-scan.md). Off until the student has added the key, the environment and the variable. Nothing
-  # of the repository is checked out or run.
-  log-grep:
-    if: vars.STAGING_LOG_SCAN == 'on' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: staging-e2e
-    permissions: {}
-    steps:
-      - name: Search staging's logs
-        env:
-          STAGING_LOG_SCAN_SSH_KEY: ${{ secrets.STAGING_LOG_SCAN_SSH_KEY }}
-          STAGING_HOST: ${{ secrets.STAGING_HOST }}
-          STAGING_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
-        run: |
-          [[ -n "$STAGING_LOG_SCAN_SSH_KEY" && -n "$STAGING_HOST" && -n "$STAGING_KNOWN_HOSTS" ]] ||
-            { echo 'the staging-e2e environment lacks STAGING_LOG_SCAN_SSH_KEY, STAGING_HOST or STAGING_KNOWN_HOSTS'; exit 1; }
-          dir="$(mktemp -d)"
-          trap 'rm -rf "$dir"' EXIT
-          umask 077
-          printf '%s\n' "$STAGING_LOG_SCAN_SSH_KEY" > "$dir/key"
-          printf '%s\n' "$STAGING_KNOWN_HOSTS" > "$dir/known_hosts"
-          ssh -i "$dir/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$dir/known_hosts" -o BatchMode=yes "deploy@$STAGING_HOST" log-scan
-
   # The second half of the design's `changed` (09 §5.3): staging must run what main holds under supabase/,
   # apps/console/ and infra/. Nothing waits on it: no nightly job tests against staging yet. Off until the student has
   # added OPS_HEALTH_TOKEN to staging-e2e and set the variable (docs/runbooks/staging-behind.md).
@@ -104,6 +77,33 @@ jobs:
           STAGING_PUBLIC_DOMAIN: ${{ vars.STAGING_PUBLIC_DOMAIN }}
           OPS_HEALTH_TOKEN: ${{ secrets.OPS_HEALTH_TOKEN }}
         run: node tools/ci/staging-behind.ts
+
+  # PT-LOG-01 (design 08 §19.2, 09 §5.3): the host searches its own last 24 hours of logs and answers with counts
+  # only; no log line leaves it. The key can run nothing but `log-scan.sh` (a forced command,
+  # docs/runbooks/log-scan.md). Off until the student has added the key, the environment and the variable. Nothing
+  # of the repository is checked out or run.
+  log-grep:
+    if: vars.STAGING_LOG_SCAN == 'on' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging-e2e
+    permissions: {}
+    steps:
+      - name: Search staging's logs
+        env:
+          STAGING_LOG_SCAN_SSH_KEY: ${{ secrets.STAGING_LOG_SCAN_SSH_KEY }}
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          [[ -n "$STAGING_LOG_SCAN_SSH_KEY" && -n "$STAGING_HOST" && -n "$STAGING_KNOWN_HOSTS" ]] ||
+            { echo 'the staging-e2e environment lacks STAGING_LOG_SCAN_SSH_KEY, STAGING_HOST or STAGING_KNOWN_HOSTS'; exit 1; }
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          umask 077
+          printf '%s\n' "$STAGING_LOG_SCAN_SSH_KEY" > "$dir/key"
+          printf '%s\n' "$STAGING_KNOWN_HOSTS" > "$dir/known_hosts"
+          ssh -i "$dir/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$dir/known_hosts" -o BatchMode=yes "deploy@$STAGING_HOST" log-scan
 
   # The lighter option (Wed 9 Dec 2026, design 09 §5.3): on the schedule, pr-suite runs only when main moved since
   # its last green run (tools/ci/nightly-gate.ts); a failed or cancelled last run runs it again, a manual dispatch

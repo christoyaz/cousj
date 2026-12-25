@@ -51,7 +51,9 @@ beforeAll(() => {
   at['side'] = commit('infra/x', '2026-12-23T00:00:00Z');
   git(['checkout', '-q', 'main']);
 });
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
 
 const answer = (version: unknown, status = 200): Response =>
   new Response(JSON.stringify({ ok: true, env: 'staging', version, checks: {} }), { status });
@@ -76,7 +78,7 @@ describe('staging-behind', () => {
   it('asks ops-health of the staging API host, with the token, following no redirect', async () => {
     const d = deps(() => answer(at['console']));
     await stagingBehind(ENV, d);
-    const [url, init] = d.calls[0]!;
+    const [url, init] = d.calls[0] ?? ['', {}];
     expect(url).toBe('https://api.staging.example.test/functions/v1/ops-health');
     expect(init.headers).toEqual({ 'x-ops-token': TOKEN });
     expect(init.redirect).toBe('manual');
