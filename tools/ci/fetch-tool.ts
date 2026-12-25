@@ -374,6 +374,8 @@ export interface Retry {
   delaysMs: readonly number[];
   sleep: (ms: number) => Promise<void>;
   log: (line: string) => void;
+  /** Which failed statuses are tried again; `passing` (5xx and 429) by default. */
+  again?: (status: number) => boolean;
 }
 
 export const RETRY: Retry = {
@@ -405,7 +407,7 @@ export async function download(url: string, name: string, retry: Retry): Promise
     } catch (error) {
       cause = `connection failed: ${(error as Error).message}`;
     }
-    if (response !== undefined && !response.ok && !passing(response.status)) {
+    if (response !== undefined && !response.ok && !(retry.again ?? passing)(response.status)) {
       throw new Error(`${name}: download failed, ${cause}`);
     }
     if (attempt === tries) {

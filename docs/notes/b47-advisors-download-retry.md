@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- B47: `db:advisors` tries the pinned download of `splinter.sql` again after a 5xx, a 429 or a lost connection,
+- B47: `db:advisors` tries the pinned download of `splinter.sql` again after a 5xx or a lost connection, three tries at most,
   and still fails if the file cannot be fetched or differs.
 
 ## AI-USAGE

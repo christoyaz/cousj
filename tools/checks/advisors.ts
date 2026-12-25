@@ -16,6 +16,13 @@ export const SPLINTER_URL =
 export const SPLINTER_SHA256 = 'd8d558baad3e03832e521c527907fa50a9a172fabd899dd0f5c2504a5a0e9349';
 const CONTAINER = 'supabase_db_cousj';
 
+/** The student's limits for this download (25 Dec 2026): a network error or a 5xx only, three tries at most. */
+export const SPLINTER_RETRY: Retry = {
+  ...RETRY,
+  delaysMs: [5_000, 15_000],
+  again: (status) => status >= 500,
+};
+
 export interface Lint {
   name: string;
   level: string;
@@ -86,13 +93,13 @@ export function wrapSplinter(sql: string): string {
 /**
  * The text at `url`, refused unless its SHA-256 is `sha256`; kept in `cache` after the first download.
  * The cache is checked too, and a cached file that does not match is downloaded again (review round 1).
- * An outage of the host is retried as a tool download is (download); a 404 or another file fails at once.
+ * An outage of the host is retried (SPLINTER_RETRY); any other failed status or another file fails at once.
  */
 export async function fetchPinned(
   url: string,
   sha256: string,
   cache: string,
-  retry: Retry = RETRY,
+  retry: Retry = SPLINTER_RETRY,
 ): Promise<string> {
   if (existsSync(cache)) {
     const cached = readFileSync(cache);
