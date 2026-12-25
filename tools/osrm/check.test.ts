@@ -18,6 +18,7 @@ import {
   routeDistances,
   routeFile,
   serveArgs,
+  shownLog,
 } from './check.ts';
 
 const BASE = 'http://127.0.0.1:5055';
@@ -265,6 +266,26 @@ describe('the routing log holds no coordinate', () => {
     expect(asked.length).toBeGreaterThanOrEqual(2);
     expect(asked.every((url) => /3[34]\.\d{4}/.test(url))).toBe(true);
     expect(readAfter).toBe(asked.length);
+  });
+
+  it('still reads the log when the server has died, and says it did not answer', async () => {
+    const dead = () => Promise.reject(new TypeError('fetch failed'));
+    const { problems } = await logLeaks(BASE, dead, () => '');
+    expect(problems).toEqual(['log: the server did not answer']);
+  });
+
+  it('shows a failed server log without the lines that name a place', () => {
+    const shown = shownLog('killed\n200 /route/v1/driving/35.6,33.9;35.5,33.8\nLAT=33.9\n');
+    expect(shown).toContain('killed');
+    expect(shown).not.toContain('33.');
+    expect(shown).toContain('2 line(s) withheld');
+  });
+
+  // The job log is public: the container's own output reaches it only through shownLog.
+  it('prints the container log no other way', () => {
+    const source = readFileSync(join(repoRoot, 'tools/osrm/check.ts'), 'utf8');
+    expect(source).not.toContain("docker(['logs'");
+    expect(source.match(/console\.log\(shownLog\(containerLog\(\)\)\)/g)).toHaveLength(2);
   });
 
   it('passes a log of warnings that name no place', async () => {
