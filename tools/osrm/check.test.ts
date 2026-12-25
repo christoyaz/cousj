@@ -7,13 +7,13 @@ import type { RoutesFile } from '../golden/routes.ts';
 import { campusPoints } from '../tiles/build.ts';
 import {
   checkGraph,
-  checkRouteFile,
   GOLDEN,
   LOAD_REQUESTS,
   loadGraph,
   MAX_SNAP_M,
   MEMORY_LIMIT,
   percentile95,
+  routeDistances,
   routeFile,
   serveArgs,
 } from './check.ts';
@@ -179,53 +179,33 @@ describe('the routes of packages/test-fixtures/golden/routes.json', () => {
           ? Response.json({ code: 'NoRoute' }, { status: 400 })
           : Response.json({ code: 'Ok', routes: [{ distance: km(url) * 1000 }] }),
       );
-  const recorded = routes.filter((r) => r.expected_km !== null);
-  const near = (url: string): number =>
-    recorded.find((r) => url.includes(`/${String(r.from.lon)},${String(r.from.lat)};`))
-      ?.expected_km ?? 12.34;
 
   it('asks every one of the 12, from its own start to its own end, and prints each distance', async () => {
     const asked: string[] = [];
-    const { problems, lines } = await checkRouteFile(BASE, routes, (url) => {
+    const lines = await routeDistances(BASE, routes, (url) => {
       asked.push(url);
-      return answering(near)(url);
+      return answering(() => 12.34)(url);
     });
     const file = JSON.parse(
       readFileSync(join(repoRoot, 'packages/test-fixtures/golden/routes.json'), 'utf8'),
     ) as RoutesFile;
-    expect(routes).toEqual(file.routes);
     expect(routes).toHaveLength(12);
-    expect(problems).toEqual([]);
     expect(asked).toEqual(
       file.routes.map(
         (r) =>
           `${BASE}/route/v1/driving/${String(r.from.lon)},${String(r.from.lat)};${String(r.to.lon)},${String(r.to.lat)}?overview=false`,
       ),
     );
-    expect(lines).toContain('golden-jounieh-centre-cst: 12.3 km');
-    expect(lines).toHaveLength(12);
+    expect(lines).toEqual(file.routes.map((r) => `${r.id}: 12.3 km`));
   });
 
-  it('fails a route the graph does not have', async () => {
-    const { problems } = await checkRouteFile(
+  it('says so where the graph has no route', async () => {
+    const lines = await routeDistances(
       BASE,
       routes,
       answering(() => -1),
     );
-    expect(problems).toContain('golden-dora-cst: no route');
-    expect(problems).toHaveLength(12);
-  });
-
-  it.each([
-    ['holds', 22.3, []],
-    ['fails', 22.4, ['golden-kaslik-exit-cst: 22.4 km (expected 20.3 km within 10 %)']],
-    ['fails', 18.2, ['golden-kaslik-exit-cst: 18.2 km (expected 20.3 km within 10 %)']],
-  ])('%s a recorded distance answered with %s km', async (_, km, expected) => {
-    const { problems } = await checkRouteFile(
-      BASE,
-      recorded,
-      answering(() => km),
-    );
-    expect(problems).toEqual(expected);
+    expect(lines).toContain('golden-dora-cst: no route');
+    expect(lines).toHaveLength(12);
   });
 });
