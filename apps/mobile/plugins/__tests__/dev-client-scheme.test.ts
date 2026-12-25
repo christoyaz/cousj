@@ -10,7 +10,9 @@ function configFor(profile: string): ExpoConfig {
   try {
     let config: ExpoConfig | undefined;
     jest.isolateModules(() => {
-      config = jest.requireActual<typeof import('../../app.config')>('../../app.config').default;
+      const { default: build } =
+        jest.requireActual<typeof import('../../app.config')>('../../app.config');
+      config = build({ config: {} } as never);
     });
     return config as ExpoConfig;
   } finally {
