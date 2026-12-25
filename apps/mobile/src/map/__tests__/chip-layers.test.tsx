@@ -31,9 +31,25 @@ describe('the chip layers', () => {
   const time = timeChipLayer(tokens.color.map, 1);
 
   it("moves a chip out past a request pin's wider badge", () => {
-    expect(time.layout['text-radial-offset']).toEqual(['case', ['has', 'badge'], 2.1, 1.4]);
+    expect(time.layout['text-radial-offset']).toEqual(['case', ['has', 'badge'], 2.3, 1.9]);
     const [feature] = chipFeatures([{ at: AT, text: 'by 07:55', badge: true }]).features;
     expect(feature?.properties).toEqual({ text: 'by 07:55', badge: true });
+  });
+
+  it('keeps the pill clear of what it names: a stop marker, a badge, the campus block', () => {
+    // The visible pill starts 9 dp before the text (15 dp of fit padding, 6 dp of it the image's shadow margin).
+    const [, , badge, stop] = time.layout['text-radial-offset'] as unknown as [
+      string,
+      unknown,
+      number,
+      number,
+    ];
+    expect(stop * 12 - 9).toBeGreaterThan(12); // my own stop's marker, 24 dp across (tools/markers)
+    expect(badge * 12 - 9).toBeGreaterThan(16); // the selected request badge, 32 dp across
+    const campus = campusChipLayer(tokens.color.map, 1).layout;
+    // Beside the pin, the padded chip (15 dp, 2 dp of collision padding) starts outside the 30 dp wide block.
+    expect((campus['text-radial-offset'] as number) * 12 - 15 - 2).toBeGreaterThanOrEqual(15);
+    expect(campus['text-variable-anchor']).toEqual(['top', 'left', 'right']);
   });
 
   it('writes navy bold text on the stretched chip image, on whichever side has room', () => {

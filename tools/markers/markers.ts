@@ -1,11 +1,11 @@
-// The route map's marker images (design 07 §5.3 "Marker set", §6.4 "Marker images"; B14b part E): the four PNGs
+// The route map's marker images (design 07 §5.3 "Marker set", §6.4 "Marker images"; B14b part E): the PNGs
 // RouteMap registers as style images, at @1x, @2x and @3x, drawn from SVG with resvg (the renderer tools/brand
 // uses) so no browser is needed. `mk-stop-1` to `-4` (and `-you-`) are the numbered stop circles. `mk-start` is the driver's navy circle, `mk-pickup` my teal teardrop and
 // `mk-campus` the campus's navy one; `mk-campus-block` is the invisible 30 x 40 dp box that drops the base labels
 // under a campus pin. The shapes, sizes and shadows are the ones map-lab draws (design/tools/map-lab/page.html:
 // a 6 dp margin round each marker for the soft two-layer shadow, a white 2.5 dp ring or stroke, a white MDI
 // glyph). The stop digits are Material Design glyphs (`numeric-1` to `-4`), so no font is
-// needed (07 §6.4, amended 23 Dec 2026); the cluster pins and the chips are not drawn yet. Every colour is a token (07 §3.2.4); the shadow is
+// needed (07 §6.4, amended 23 Dec 2026); the cluster pins are not drawn yet. Every colour is a token (07 §3.2.4); the shadow is
 // the navy of `elevation` at map-lab's two opacities. The glyph paths are Material Design Icons (`car`,
 // `account`, `school`; Apache-2.0, Pictogrammers Free License; @mdi/js 7.4.47), the set the app already ships.
 // The committed PNGs are only ever this output: `pnpm test` re-renders them and compares (checkMarkers).

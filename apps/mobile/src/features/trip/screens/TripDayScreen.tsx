@@ -159,12 +159,24 @@ function TripDayView({
       const at = pointOf(trip, s.seq);
       return at === undefined ? [] : [{ at, n: index + 1 }];
     });
-  // The time chips (07 §5.3): each passenger stop's time, and "CST by 07:55" at the campus on the way there.
+  // The time chips (07 §5.3): each passenger stop's time, at a pickup with who boards there ("Maya K. · 07:44",
+  // S0-34), and "CST by 07:55" at the campus on the way there. A drop-off's riders are not told apart by the read.
+  const chipText = (s: { kind: string; seq: number }, time: string) => {
+    const names = trip.seats
+      .filter((seat) => s.kind === 'pickup' && seat.pickupSeq === s.seq)
+      .filter((seat) => seat.status === 'confirmed' || seat.status === 'boarded')
+      .flatMap((seat) =>
+        seat.rider === null
+          ? []
+          : [`${seat.rider.firstName} ${Array.from(seat.rider.lastName)[0] ?? ''}.`],
+      );
+    return names.length === 0 ? time : t('map.chip.rider', { name: names.join(', '), time });
+  };
   const chips = [
     ...trip.stops.flatMap((s) => {
       const at = pointOf(trip, s.seq);
       return (s.kind === 'pickup' || s.kind === 'dropoff') && at !== undefined && s.etaAt !== null
-        ? [{ at, text: formatTime(new Date(s.etaAt)) }]
+        ? [{ at, text: chipText(s, formatTime(new Date(s.etaAt))) }]
         : [];
     }),
     ...(campusAt !== undefined && trip.direction === 'to_campus' && trip.latestArrivalAt !== null

@@ -2,7 +2,7 @@
 // by RouteMap through MapLibre's `Images`. The PNGs are generated from SVG by tools/markers/markers.ts at @1x,
 // @2x and @3x; Metro resolves the file for the phone's density and MapLibre gets its scale, so a marker is
 // drawn at its size in dp. The numbered stops are pre-made too (a trip has at most four), with Material Design
-// digits. The cluster pins and the chips are not here yet (a later part).
+// digits, and the chip behind the map's words. The cluster pins are not here yet (a later part).
 import type { ImagesProps } from '@maplibre/maplibre-react-native';
 import campus from '../../assets/map/markers/mk-campus.png';
 import campusBlock from '../../assets/map/markers/mk-campus-block.png';
