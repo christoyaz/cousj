@@ -507,6 +507,19 @@ insert into public.fx_rates (rate_lbp_per_usd, effective_on, source_url, status,
 select 90000, x.day::date, 'https://prices.example.test/rate', x.status::public.price_status, 'Fixture row.'
 from (values ('2025-01-01', 'superseded'), ('2025-02-01', 'approved'), ('2025-03-01', 'pending'),
   ('2025-04-01', 'rejected')) as x (day, status);
+
+-- B75 part 1 (02 §6.9.1): RA1, U-ACC's rating of U-DRV on B1, not revealed; RA2, U-DRV's of U-CXL on bx, revealed. Planted
+-- for the matrix's ratings rows (the writer is submit_rating).
+insert into public.ratings (id, booking_id, trip_id, rater_id, ratee_id, ratee_role, stars, window_closes_at, revealed_at)
+select v.id::uuid, b.id, b.trip_id, x.user_id, y.user_id, v.role::public.trip_role, 5, now() + interval '7 days', v.revealed
+from (values ('a3b00000-0000-4000-8000-000000000001', 'a3300000-0000-4000-8000-000000000001', 'U-ACC', 'U-DRV', 'driver',
+    null::timestamptz),
+  ('a3b00000-0000-4000-8000-000000000002', 'a3300000-0000-4000-8000-000000000002', 'U-DRV', 'U-CXL', 'passenger', now()))
+  as v (id, booking, rater, ratee, role, revealed)
+join public.bookings as b on b.id = v.booking::uuid
+join tests.personas as x on x.code = v.rater
+join tests.personas as y on y.code = v.ratee;
+
 -- B43 part 5b (03 §3.18): a member who asked to delete their account 11 days ago and has nothing left, so svc.delete_account's
 -- matrix call can succeed. Not a persona: no session, no role, no row in tests.personas, so no generated test calls as them.
 insert into auth.users (id, email, raw_app_meta_data)

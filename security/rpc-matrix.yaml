@@ -1690,6 +1690,44 @@ rpcs:
     rules:
       not_open: invalid_state
       a_system_dispute: forbidden # nobody opened it
+  submit_rating: # B75 part 1, 03 §4.8: the booking's driver or passenger, behind features.ratings (off in the fixtures)
+    call: "public.submit_rating('a3300000-0000-4000-8000-000000000001', 5::smallint, '{}'::text[],
+      'c7500000-0000-4000-8000-0000000000aa')"
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: invalid_input # not_available while the flag is off
+    rules: # supabase/tests/database/84-ratings.test.sql
+      stars_outside_1_to_5_or_tags_outside_the_rated_roles_list: invalid_input
+      not_the_bookings_driver_or_passenger_or_a_block_between_them: not_found
+      booking_never_completed: invalid_state
+      past_completed_at_plus_ratings_window: too_late
+      a_second_rating_of_the_same_booking: duplicate_request
+      same_key_other_arguments: idempotency_key_reused
+  list_pending_ratings: # B75 part 1, 05 M48: the caller's own rides still open to rate
+    call: 'public.list_pending_ratings()'
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: not_found
+  get_my_rating_summary: # B76 part 1, 05 M49: the caller's own summary
+    call: 'public.get_my_rating_summary()'
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: not_found
   # B38 part 2c (03 §3.1 TR-6..TR-8, §3.5 BK-6, §3.9, §4.7; drafted by Claude from 03 §4.7's callers): the arrival
   # taps and the interrupt. T1 departs tomorrow and is scheduled, so its driver gets the time guard (report_arrival)
   # or the state guard (interrupt_trip), and B1's passenger the time guard (confirm_arrival). The rules rows are proven
@@ -2628,6 +2666,12 @@ private:
     - private.job_purge_counters(timestamp with time zone)
     - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
+    # B75, 02 §6.9.1: the aggregate over revealed ratings, run inside submit_rating.
+    - private.refresh_rating(uuid)
+    - private.rating_block(uuid) # B76, the console's Ratings block inside admin_get_user
+    - private.reliability_counts(uuid, timestamp with time zone) # B76, counts for get_my_rating_summary
+    # B75 part 2, 03 §6: asks both sides of a completed seat to rate (cron ratings-prompt).
+    - private.job_ratings_prompt(timestamp with time zone)
     # B24, 03 §4.1, 02 §5.2 (drafted by Claude from 02 §5.1's internal-helper family): the current text
     # versions and the onboarding stamp the first-run RPCs share.
     - private.legal_version(legal_document_kind)

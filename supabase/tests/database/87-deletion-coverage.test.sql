@@ -47,6 +47,8 @@ select is((select coalesce(array_agg(x order by x), '{}') from (
   'profile_private.user_id cascade',
   'profiles.id cascade',
   'push_tokens.user_id cascade',
+  'ratings.ratee_id set null',
+  'ratings.rater_id set null',
   'reliability_events.resolved_by set null',
   'reliability_events.user_id cascade',
   'reports.assigned_to set null',

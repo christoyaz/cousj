@@ -275,6 +275,18 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_route_retry(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_route_retry(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_route_retry(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.refresh_rating(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.refresh_rating(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.refresh_rating(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.rating_block(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.rating_block(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.rating_block(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.reliability_counts(uuid, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.reliability_counts(uuid, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.reliability_counts(uuid, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_ratings_prompt(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_ratings_prompt(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_ratings_prompt(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.legal_version(legal_document_kind)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.legal_version(legal_document_kind)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.legal_version(legal_document_kind)', false);

@@ -79,14 +79,19 @@ const shift = (
     occurrence_date = (${to} at time zone 'Asia/Beirut')::date
   where campus_id = ${CSH} and direction = 'to_campus' and status = 'scheduled';`;
 
+// A trip may only arrive inside the app's local time window (05:00 to 22:59 Beirut, 03 DL-6), and the sweep searches
+// by arrival time (the sweep's copy of a trip keeps its time of day). Late in the evening no such time is left today,
+// so both moved cases take the next morning's first.
+const SOON = `(select case
+    when (soon.at)::time between time '05:00' and time '22:50' then now() + interval '10 minutes'
+    else ((soon.at + interval '2 hours')::date + time '05:10') at time zone 'Asia/Beirut'
+  end from (select (now() + interval '45 minutes') at time zone 'Asia/Beirut' as at) as soon)`;
+
 describe('the campus sweep on the seeded stack', () => {
   it.each([
     ['as seeded', ''],
-    ['with CSH’s only trip leaving later today', shift("(now() + interval '10 minutes')")],
-    [
-      'with CSH’s only trip past the publish horizon',
-      shift("(now() + interval '7 days 1 minute')"),
-    ],
+    ['with CSH’s only trip leaving soon', shift(SOON)],
+    ['with CSH’s only trip past the publish horizon', shift(`(${SOON} + interval '7 days')`)],
   ])('finds each campus’s trip with a search from its common spot, %s', (_name, broken) => {
     const { rows, found } = sweep(broken);
     expect(rows.filter((r) => r.trip === null || r.place === null)).toEqual([]);
