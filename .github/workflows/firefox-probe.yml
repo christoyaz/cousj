@@ -39,20 +39,24 @@ jobs:
             --env API_ORIGIN=http://127.0.0.1:54321 --env CSP_UPGRADE= \
             "$image" caddy run --config /etc/caddy/console-local.Caddyfile --adapter caddyfile
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:8088/login && break; sleep 1; done
+          # The same site on :8089 without the Cross-Origin-Opener-Policy line (a copy in /tmp, nothing of the repository changes).
+          cp -r infra/caddy /tmp/caddy-nocoop
+          sed -i '/Cross-Origin-Opener-Policy/d' /tmp/caddy-nocoop/sites/console.caddy
+          sed -i 's/^:8088 {/:8089 {/' /tmp/caddy-nocoop/console-local.Caddyfile
+          docker run --rm --detach --name cousj-probe-caddy-nocoop --network host \
+            --volume "$PWD/apps/console/dist:/srv/console:ro" --volume /tmp/caddy-nocoop:/etc/caddy:ro \
+            --env API_ORIGIN=http://127.0.0.1:54321 --env CSP_UPGRADE= \
+            "$image" caddy run --config /etc/caddy/console-local.Caddyfile --adapter caddyfile
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:8089/login && break; sleep 1; done
+          curl -sI http://localhost:8088/login | grep -i opener || echo 'no COOP on 8088 (unexpected)'
+          curl -sI http://localhost:8089/login | grep -i opener && echo 'COOP still on 8089 (unexpected)' || echo '8089 has no COOP'
 
       - name: The probe, fresh contexts opening /login (Firefox, both sizes)
         env:
           CONSOLE_E2E_BROWSERS: firefox
-          PROBE_ITERATIONS: '120'
+          PROBE_ITERATIONS: '150'
         working-directory: apps/console
         run: pnpm exec playwright test e2e/firefox-probe.spec.ts --reporter=list
-
-      - name: The failing test itself, repeated (Firefox, both sizes)
-        if: ${{ !cancelled() }}
-        env:
-          CONSOLE_E2E_BROWSERS: firefox
-        working-directory: apps/console
-        run: pnpm exec playwright test e2e/shell.spec.ts --repeat-each=25 --reporter=list
 
       - name: Caddy's log
         if: ${{ always() }}

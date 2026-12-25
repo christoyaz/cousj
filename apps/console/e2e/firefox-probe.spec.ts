@@ -1,15 +1,34 @@
 // PROBE ONLY (25 Dec 2026, the Firefox page-load fault of the nightly 51717915222): opens /login in a fresh
-// context many times and, when "load" does not come in 12 s, writes down which requests were still open, what
-// document.readyState said and which lifecycle events came. Never merged.
+// context many times and, when goto does not answer in 12 s, writes down which requests were still open, what
+// document.readyState said and which lifecycle events came. The variants differ by the COOP header of the
+// served page (a Caddy copy without it on :8089) and by what goto waits for. Never merged.
 import { test, expect, type Page, type Request } from '@playwright/test';
-import { serveRpc, bootAnswer } from './rpc-stub';
 
 const ITERATIONS = Number(process.env['PROBE_ITERATIONS'] ?? '150');
-const staff = {
-  user_id: '5e6f7a8b-9c0d-4e1f-a2b3-4c5d6e7f8a9b',
-  display_name: 'Lina Fares',
-  roles: ['moderator'],
-};
+
+interface Variant {
+  name: string;
+  base: string;
+  waitUntil: 'load' | 'domcontentloaded' | 'commit';
+  /** After goto, also wait for document.readyState === 'complete' (the page's own state, not the event). */
+  thenReady: boolean;
+}
+const VARIANTS: Variant[] = [
+  { name: 'coop-load', base: 'http://localhost:8088', waitUntil: 'load', thenReady: false },
+  { name: 'nocoop-load', base: 'http://localhost:8089', waitUntil: 'load', thenReady: false },
+  {
+    name: 'coop-dcl',
+    base: 'http://localhost:8088',
+    waitUntil: 'domcontentloaded',
+    thenReady: false,
+  },
+  {
+    name: 'coop-commit-ready',
+    base: 'http://localhost:8088',
+    waitUntil: 'commit',
+    thenReady: true,
+  },
+];
 
 interface Failure {
   variant: string;
@@ -19,7 +38,7 @@ interface Failure {
   events: string[];
 }
 
-async function probe(page: Page, variant: string, index: number): Promise<Failure | undefined> {
+async function probe(page: Page, variant: Variant, index: number): Promise<Failure | undefined> {
   const pending = new Map<Request, string>();
   const events: string[] = [];
   const started = Date.now();
@@ -34,56 +53,38 @@ async function probe(page: Page, variant: string, index: number): Promise<Failur
   });
   page.on('domcontentloaded', () => events.push(`domcontentloaded @${at()}`));
   page.on('load', () => events.push(`load @${at()}`));
-  page.on('console', (m) => {
-    if (m.type() === 'error' || m.type() === 'warning')
-      events.push(`console ${m.type()}: ${m.text().slice(0, 160)}`);
-  });
+  page.on('framenavigated', (f) => events.push(`framenavigated ${f.url()} @${at()}`));
   try {
-    await page.goto('/login', { timeout: 12_000 });
+    await page.goto(`${variant.base}/login`, { timeout: 12_000, waitUntil: variant.waitUntil });
+    if (variant.thenReady) {
+      await page.waitForFunction(() => document.readyState === 'complete', null, {
+        timeout: 12_000,
+      });
+    }
     return undefined;
   } catch {
     let readyState: string;
     try {
       readyState = await Promise.race([
         page.evaluate(() => document.readyState),
-        new Promise<string>((resolve) =>
-          setTimeout(() => resolve('unknown (evaluate timed out)'), 3000),
-        ),
+        new Promise<string>((resolve) => setTimeout(() => resolve('unknown (timed out)'), 3000)),
       ]);
     } catch (error) {
       readyState = `evaluate threw ${String(error).slice(0, 120)}`;
     }
-    return { variant, index, pending: [...pending.values()], readyState, events };
+    return { variant: variant.name, index, pending: [...pending.values()], readyState, events };
   }
 }
 
-/** What fixtures.ts does to every page of the specs: a binding and an init script. */
-async function withFixture(page: Page): Promise<void> {
-  await page.exposeFunction('__cousjCspViolation', () => undefined);
-  await page.addInitScript(() => {
-    document.addEventListener('securitypolicyviolation', (event) => {
-      const report = (window as unknown as Record<string, (value: unknown) => void>)[
-        '__cousjCspViolation'
-      ];
-      report?.({ directive: event.effectiveDirective });
-    });
-  });
-}
-
-for (const variant of ['plain', 'fixture', 'fixture+stubbed']) {
-  test(`probe: ${variant} /login ${String(ITERATIONS)} times`, async ({ browser }, testInfo) => {
+for (const variant of VARIANTS) {
+  test(`probe: ${variant.name} /login ${String(ITERATIONS)} times`, async ({
+    browser,
+  }, testInfo) => {
     test.setTimeout(20 * 60_000);
     const failures: Failure[] = [];
     for (let index = 0; index < ITERATIONS; index += 1) {
-      const context = await browser.newContext({
-        ...testInfo.project.use,
-        baseURL: 'http://localhost:8088',
-      });
+      const context = await browser.newContext({ ...testInfo.project.use });
       const page = await context.newPage();
-      if (variant !== 'plain') await withFixture(page);
-      if (variant === 'fixture+stubbed') {
-        await serveRpc(page, (name) => bootAnswer(name, staff) ?? { status: 404, body: {} });
-      }
       const failure = await probe(page, variant, index);
       if (failure !== undefined) {
         failures.push(failure);
@@ -92,7 +93,7 @@ for (const variant of ['plain', 'fixture', 'fixture+stubbed']) {
       await context.close();
     }
     process.stdout.write(
-      `PROBE ${testInfo.project.name} ${variant}: ${String(failures.length)} of ${String(ITERATIONS)} did not load\n`,
+      `PROBE ${testInfo.project.name} ${variant.name}: ${String(failures.length)} of ${String(ITERATIONS)} did not load\n`,
     );
     expect(failures).toEqual([]);
   });
