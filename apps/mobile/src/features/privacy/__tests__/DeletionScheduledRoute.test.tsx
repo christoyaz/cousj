@@ -36,13 +36,15 @@ jest.mock('../../boot', () => ({
 const mockSignOut = jest.fn<Promise<void>, []>();
 jest.mock('../../restricted', () => ({ signOutHere: () => mockSignOut() }));
 
+const mockFocus: { current: (() => void | (() => void)) | null } = { current: null };
 const mockReplace = jest.fn<undefined, [unknown]>();
 const mockPush = jest.fn<undefined, [unknown]>();
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => ({ replace: mockReplace, push: mockPush, back: jest.fn() }),
-  // The page is focused while it is mounted; the first focus is the first read's.
+  // The page is focused while it is mounted; the first focus is the first read's. A test focuses it again by hand.
   useFocusEffect: (effect: () => void | (() => void)) => {
+    mockFocus.current = effect;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { useEffect } = require('react') as typeof import('react');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,7 +84,7 @@ describe('DeletionScheduledRoute', () => {
     });
   });
 
-  it('does not offer a dispute as a trip, and shows the page when the list cannot be read', async () => {
+  it('does not offer a dispute as a trip', async () => {
     mockBlockers = [{ kind: 'open_dispute', id: TRIP, action: 'wait_for_staff' }];
     await renderWithI18n(<DeletionScheduledRoute />);
     expect(await screen.findByText(/Your account is deleted by Sun 3 Jan/u)).toBeOnTheScreen();
@@ -119,6 +121,39 @@ describe('DeletionScheduledRoute', () => {
       await Promise.resolve();
     });
     expect(await screen.findByRole('button', { name: 'Open my trip' })).toBeOnTheScreen();
+  });
+
+  it('reads the blockers again when the page is focused again', async () => {
+    mockBlockers = [];
+    await renderWithI18n(<DeletionScheduledRoute />);
+    expect(await screen.findByText(/Your account is deleted by Sun 3 Jan/u)).toBeOnTheScreen();
+    mockBlockers = [{ kind: 'trip_in_progress', id: TRIP, action: 'finish_trip' }];
+    await act(async () => {
+      mockFocus.current?.();
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole('button', { name: 'Open my trip' })).toBeOnTheScreen();
+  });
+
+  it('keeps the trip it knew while a later read is out or fails', async () => {
+    let listener: (next: AppStateStatus) => void = () => undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      listener = handler;
+      return { remove: jest.fn() };
+    });
+    mockBlockers = [{ kind: 'trip_in_progress', id: TRIP, action: 'finish_trip' }];
+    await renderWithI18n(<DeletionScheduledRoute />);
+    expect(await screen.findByRole('button', { name: 'Open my trip' })).toBeOnTheScreen();
+    mockBlockers = 'error';
+    await act(async () => {
+      listener('active');
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mockBlockers).toBe('error'));
+    expect(screen.getByRole('button', { name: 'Open my trip' })).toBeOnTheScreen();
+    expect(
+      screen.queryByText('We could not check whether a trip of yours is still running.'),
+    ).toBeNull();
   });
 
   it('signs out on this phone, then goes to the index', async () => {

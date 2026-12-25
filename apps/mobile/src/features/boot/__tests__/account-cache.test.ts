@@ -141,7 +141,7 @@ describe('the account_state_cache (05 §7.6)', () => {
       expect(map.size).toBe(0);
     });
 
-    it('is written before the status, so a failed second write never leaves a stale page offline', async () => {
+    it('is written before the status', async () => {
       const { map, store } = memoryStore();
       await writeAccountStateCache({ ...state, deletionDueAt: due }, now, store);
       // The member was scheduled; the next answer says not: the date goes first, then the status is rewritten.

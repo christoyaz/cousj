@@ -14,7 +14,7 @@ import { DeletionScheduledScreen } from './DeletionScheduledScreen';
 export function DeletionScheduledRoute() {
   const router = useRouter();
   const { state } = useBoot();
-  const { query, reload } = useDeletionBlockers();
+  const { query, reload } = useDeletionBlockers(true);
   // The first focus is the first read's; each later one, and each return to the foreground, reads again.
   const focused = useRef(false);
   useFocusEffect(
@@ -33,16 +33,17 @@ export function DeletionScheduledRoute() {
     query.status === 'ready'
       ? (query.blockers.find((blocker) => blocker.kind === 'trip_in_progress') ?? null)
       : null;
+  const tripId = trip?.id ?? null;
   return (
     <DeletionScheduledScreen
       dueAt={state.dueAt}
-      tripId={trip?.id ?? null}
+      tripId={tripId}
       tripCheckFailed={query.status === 'error'}
       onRetry={reload}
       busy={busy}
       onOpenTrip={() => {
-        if (trip !== null) {
-          router.push({ pathname: '/trip/[tripId]/day', params: { tripId: trip.id } });
+        if (tripId !== null) {
+          router.push({ pathname: '/trip/[tripId]/day', params: { tripId } });
         }
       }}
       onSignOut={() => {
