@@ -7,6 +7,7 @@
 // beside it when Home has them (`focus`, 04 §4.5 rules 1 and 2), else every campus (rule 3).
 import {
   GeoJSONSource,
+  type GeoJSONSourceRef,
   Images,
   Layer,
   type LayerProps,
@@ -35,8 +36,8 @@ import { ROUTE_LAYER_IDS, routeBounds, routeLayerStyles } from './route-layers';
 
 const CAMPUS_LAYERS = ROUTE_LAYER_IDS.filter((id) => id.startsWith('cousj-campus-'));
 
-/** Past the last clustered zoom (14), so a tap on a cluster shows each pin. */
-const UNCLUSTERED_ZOOM = 15;
+/** The campus block draws over every pin, a cluster's included (07 §6.4). */
+const BLOCK_LAYER = 'cousj-campus-block';
 const ALONE = ['!', ['has', 'point_count']] as const;
 
 export interface CampusesMapProps {
@@ -104,6 +105,7 @@ export function CampusesMap({
     );
   }, [campuses, theme.map, fontScale, t]);
   const camera = useRef<CousjMapHandle>(null);
+  const source = useRef<GeoJSONSourceRef>(null);
   useImperativeHandle(
     ref,
     () => ({
@@ -144,6 +146,7 @@ export function CampusesMap({
     >
       <Images images={MARKER_IMAGES} />
       <GeoJSONSource
+        ref={source}
         id="cousj-campus"
         data={data}
         // The source's types want their own expression tuples; cluster-layers.test.ts checks the words.
@@ -154,7 +157,11 @@ export function CampusesMap({
           if (typeof id === 'string') onSelect(id);
           else if (feature?.properties?.point_count && feature.geometry.type === 'Point') {
             const [lng, lat] = feature.geometry.coordinates as [number, number];
-            camera.current?.easeTo({ lat, lng }, UNCLUSTERED_ZOOM);
+            source.current
+              ?.getClusterExpansionZoom(feature.properties.cluster_id as number)
+              .then((zoom) => camera.current?.easeTo({ lat, lng }, zoom))
+              // The cluster changed under the tap: the camera stays, and the next tap asks again.
+              .catch(() => undefined);
           }
         }}
       >
@@ -162,7 +169,8 @@ export function CampusesMap({
           {...({ ...labelStyle, filter: ALONE } as unknown as LayerProps)}
           id={CAMPUS_LABEL_LAYER_ID}
         />
-        {CAMPUS_LAYERS.map((id) => (
+        <Layer {...(clusters.chip as unknown as LayerProps)} id={CLUSTER_LAYER_IDS.chip} />
+        {CAMPUS_LAYERS.filter((id) => id !== BLOCK_LAYER).map((id) => (
           // The style is plain data checked by route-layers.test.ts; MapLibre's types want its own expression tuples.
           <Layer
             key={id}
@@ -171,7 +179,10 @@ export function CampusesMap({
           />
         ))}
         <Layer {...(clusters.pin as unknown as LayerProps)} id={CLUSTER_LAYER_IDS.pin} />
-        <Layer {...(clusters.chip as unknown as LayerProps)} id={CLUSTER_LAYER_IDS.chip} />
+        <Layer
+          {...({ ...styles[BLOCK_LAYER], filter: ALONE } as unknown as LayerProps)}
+          id={BLOCK_LAYER}
+        />
       </GeoJSONSource>
     </CousjMap>
   );

@@ -395,6 +395,12 @@ describe('RouteMap', () => {
     const drawn = layers();
     expect(drawn.indexOf('cousj-other-route')).toBeLessThan(drawn.indexOf('cousj-route'));
     expect(drawn).toEqual(expect.arrayContaining(['cousj-other-starts', 'cousj-other-chips']));
+    // The circles are alternatives: my pins and the selected start stay on top (07 §5.3); the chips go above them.
+    expect(drawn.indexOf('cousj-other-starts')).toBeLessThan(drawn.indexOf('cousj-my-pickup-pin'));
+    expect(drawn.indexOf('cousj-other-starts')).toBeLessThan(drawn.indexOf('cousj-departure-pin'));
+    expect(drawn.indexOf('cousj-other-chips')).toBeGreaterThan(
+      drawn.indexOf('cousj-my-pickup-pin'),
+    );
     expect(data('cousj-other-starts').features).toHaveLength(1);
   });
 

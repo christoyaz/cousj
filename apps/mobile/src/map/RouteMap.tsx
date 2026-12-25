@@ -300,6 +300,11 @@ export function RouteMap({
         )}
         {layersOf('cousj-campus', styles)}
       </GeoJSONSource>
+      {others === undefined ? null : (
+        <GeoJSONSource id="cousj-other-starts" data={otherPoints}>
+          <Layer {...otherStyles.starts} id={OTHER_LAYER_IDS.starts} />
+        </GeoJSONSource>
+      )}
       <GeoJSONSource id="cousj-markers" data={markerData}>
         {layersOf('cousj-markers', styles)}
       </GeoJSONSource>
@@ -309,8 +314,7 @@ export function RouteMap({
         </GeoJSONSource>
       )}
       {others === undefined ? null : (
-        <GeoJSONSource id="cousj-other-starts" data={otherPoints}>
-          <Layer {...otherStyles.starts} id={OTHER_LAYER_IDS.starts} />
+        <GeoJSONSource id="cousj-other-chips" data={otherPoints}>
           <Layer {...(otherStyles.chips as unknown as LayerProps)} id={OTHER_LAYER_IDS.chips} />
         </GeoJSONSource>
       )}
