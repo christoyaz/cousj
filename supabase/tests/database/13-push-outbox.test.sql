@@ -447,8 +447,8 @@ select is(pg_temp.run_as('svc', $$select svc.push_receipts_due()$$), '[]', 'a ti
 -- ---------------------------------------------------------------------------------------------------------
 -- The wake (01 §10.1, row 16 of 01 §4 amended): pg_net to the Edge Function, only when Vault holds the
 -- address and the secret, with a signed timestamp instead of the secret itself.
-select is(pg_temp.error_of($$select private.call_function('trip-quote')$$), pg_temp.invalid('name', 'catalogue'),
-  'only notify-dispatch and push-receipts are woken');
+select is(pg_temp.error_of($$select private.call_function('trip-quotes')$$), pg_temp.invalid('name', 'catalogue'),
+  'only the names of the catalogue are woken (notify-dispatch, push-receipts, export-sweep, trip-quote)');
 select ok(private.call_function('notify-dispatch') is null, 'without Vault entries nothing is queued');
 select is(pg_temp.queued('notify-dispatch'), 0::bigint, 'and the queue is empty');
 select vault.create_secret('ftp://functions.test', 'internal_functions_url', 'B13a pgTAP only; rolled back');

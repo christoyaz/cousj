@@ -21,6 +21,7 @@ Deno.serve(
         publicKey: key('SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_PUBLISHABLE_KEYS'),
         serverKey: key('SUPABASE_SECRET_KEY', 'SUPABASE_SECRET_KEYS'),
         osrmUrl: Deno.env.get('OSRM_URL'),
+        internalSecret: Deno.env.get('INTERNAL_FUNCTIONS_SECRET'),
       },
     }),
   ),
