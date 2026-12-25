@@ -49,6 +49,10 @@ const hasToken = (user) => {
 };
 for (const s of planted) {
   if (!UUID.test(s.session)) throw new Error('refused: a session id is not a uuid');
+  // A session with no rider would send positions nobody receives, and its empty rider_complete would pass.
+  if (!Array.isArray(s.riders) || s.riders.length < 1) {
+    throw new Error('refused: a session needs at least one rider');
+  }
   for (const user of [s.driver, ...s.riders]) {
     if (!hasToken(user)) throw new Error('refused: a member of the sessions has no token');
   }
@@ -64,6 +68,12 @@ const DURATION_S = PROFILE === 'peak' ? 120 : 20;
 const SETTLE_MS = 4000; // everyone joins before the first position goes out
 const SEND_EVERY_MS = Math.max(1, Math.round((1000 * planted.length) / POS_RATE));
 const EXPECTED_PER_RIDER = Math.floor((0.9 * (DURATION_S * 1000 - SETTLE_MS)) / SEND_EVERY_MS);
+// A rate so low (or sessions so many) that a rider is owed no position would make rider_complete pass with nothing sent.
+if (EXPECTED_PER_RIDER < 1) {
+  throw new Error(
+    'refused: POS_RATE is too low for this many sessions (no position would be owed)',
+  );
+}
 
 const sent = new Counter('pos_sent');
 const received = new Counter('pos_received');
@@ -211,7 +221,13 @@ export default function () {
     last = body.payload.seq;
   });
 
-  socket.addEventListener('error', () => joinFailed.add(1));
+  socket.addEventListener('error', (event) => {
+    joinFailed.add(1);
+    // The first two lines of a socket say why (an error text holds no key and no token).
+    if (unusual < 2)
+      console.error(`socket error: ${String(event.error || event.message || 'unknown')}`);
+    unusual += 1;
+  });
   socket.addEventListener('close', () => {
     if (closing) return;
     // closed by the server before the end of the run: no more positions or heartbeats from this socket
