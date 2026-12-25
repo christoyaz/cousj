@@ -13,8 +13,8 @@
 # after 12:00 Beirut and is swapped back). A second run needs `pnpm demo:reset` again: a pending request hides its trip
 # from the search. UNVERIFIED: never run on a device. Android only for the time (set-time.yaml). Not asserted, and so
 # not covered: row 1's detour not above row 2's, the "Pickup" range and "Arrives by" times, prospect stops without
-# names, and DS-03's "Drives this trip every Monday" line (the card passes weeklyDays null on main). The seed has no
-# `places` rows, so DS-11's common spot cannot be shown.
+# names, and DS-03's "Drives this trip every Monday" line (the card passes weeklyDays null on main). DS-11's common spot is picked only
+# in the sweep.
 appId: app.cousj.dev
 tags:
   - find
@@ -42,9 +42,19 @@ tags:
           id: 'app-bottom-sheet-handle'
       - tapOn:
           id: 'app-bottom-sheet-handle'
+      - extendedWaitUntil:
+          visible:
+            id: 'app-bottom-sheet-handle'
+            text: 'Show less'
+          timeout: 10000
+      # The list is long (about fifty spots), and a row under the pinned bar still counts as visible: centred.
       - scrollUntilVisible:
           element: '${PIN_PLACE}'
+          centerElement: true
+          timeout: 120000
       - tapOn: '${PIN_PLACE}'
+      - assertVisible:
+          id: 'pin.action'
 - runFlow:
     when:
       true: ${typeof PIN_PLACE === 'undefined' || !PIN_PLACE}

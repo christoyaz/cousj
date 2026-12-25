@@ -880,6 +880,8 @@ Golden cases are data, generated into pgTAP against the real SQL functions (the 
 | **R3 Weekly** | `compose-smoke` (the production compose with `APP_ENV=ci` on the runner, with the restore drill, 01 §5.3); the compatibility lane (small screen, font scale 2.0, landscape, system dark mode); the pseudo-locale screenshot run; the iOS simulator lane on `ios-evidence`; the OSRM routing smoke; Trivy on the compose images (08 §18.1); ZAP baseline and API scan on staging, from B50 (moved here from R2 on Wed 7 Oct 2026, ADD-SEC-RECON: one cadence, weekly, as `weekly.yml` already runs it); the `waf-lane`, from B50a (01 §7.4) | Sunday, and before every gate and release tag | every check green; screenshots reviewed |
 | **R4 Gate** | R1–R3, the T-full matrix (§4.9), MobSF on the release-candidate APK, testssl, the attack script (`security/demo-attacks.sh`), the TalkBack pass on core screens, zero quarantined flows, the **campus sweep** (`find-01` once per active campus against staging, §4.5; campus update of 2 Oct 2026) | every phase gate and mini-gate | the gate record in `docs/gates/` shows every line green, or accepted with a reason |
 
+*Notes as built, Fri 25 Dec 2026 (B47): `android-e2e` with the suite `sweep` runs the campus sweep on an emulator against the seeded local stack. It does not make R4's sweep line green: that one is against staging.*
+
 **Rule:** a step's regression is green when R1 is green on its final commit **and** the latest R2 on `main` is green (or the PR ran the E2E smoke), and, for a native-affecting step, the latest R3 is green. A red R2 on `main` stops new steps until it is fixed or reverted.
 
 ### 4.9 Compatibility matrix

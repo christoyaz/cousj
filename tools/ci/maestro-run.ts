@@ -23,7 +23,14 @@ import { join, resolve } from 'node:path';
 import { parse, parseAllDocuments } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { psql } from '../security/db.ts';
-import { parseSweepRows, splitSweepFile, SWEEP_SQL, sweepEnv, sweepFlows } from './campus-sweep.ts';
+import {
+  parseSweepRows,
+  splitSweepFile,
+  SWEEP_PREPARE_SQL,
+  SWEEP_SQL,
+  sweepEnv,
+  sweepFlows,
+} from './campus-sweep.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
 import { CRASHED } from './maestro-crash.ts';
 import { TEST_MAP_URL } from './test-map.ts';
@@ -423,7 +430,7 @@ async function main(): Promise<void> {
       console.error(`maestro-run: the demo reset before ${name} failed`);
       return false;
     }
-    const sql = flowSql(path);
+    const sql = campus === undefined ? flowSql(path) : SWEEP_PREPARE_SQL;
     if (options.reset && sql !== undefined) {
       try {
         psql(sql);
@@ -453,6 +460,8 @@ async function main(): Promise<void> {
     let values: Record<string, string>;
     try {
       const row = campus === undefined ? undefined : sweepRows().find((r) => r.campus === campus);
+      if (campus !== undefined && row === undefined)
+        throw new Error(`${campus} is no active campus now`);
       values = row === undefined ? flowEnv(path, new Date()) : sweepEnv(row, new Date());
     } catch (error) {
       console.error(`maestro-run: ${name}: ${String(error)}`);

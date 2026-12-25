@@ -6,13 +6,58 @@
 export const SWEEP_FLOW = 'find/search-request.yaml';
 const PASSENGER = 'rana.nassar';
 
+/** Whether trip `t` is one the sweep can search for: later than today, on a day chip, inside the publish horizon. */
+const FINDABLE = `t.direction = 'to_campus' and t.status = 'scheduled' and not t.is_full
+    and (t.departure_at at time zone 'Asia/Beirut')::date
+      between (now() at time zone 'Asia/Beirut')::date + 1 and (now() at time zone 'Asia/Beirut')::date + 7
+    and t.latest_arrival_at <= private.publish_horizon_end(now())
+    and t.driver_id <> me.id
+    and not exists (select 1 from public.bookings as b where b.trip_id = t.id and b.passenger_id = me.id)
+    and not exists (select 1 from public.ride_requests as r where r.trip_id = t.id and r.passenger_id = me.id)
+    and not exists (select 1 from public.blocks as k
+      where (k.blocker_id, k.blocked_id) in ((me.id, t.driver_id), (t.driver_id, me.id)))`;
+const ME = `select id from public.profiles where is_demo and first_name = 'Rana' and last_name = 'Nassar'`;
+
 /**
- * One line of JSON: each active campus with the first trip to it, on a later day within the search's eight day chips,
- * that the passenger can ask for a seat on, and the common spot it starts from (nulls when there is none).
+ * Run after the reset, before SWEEP_SQL. The seed dates its trips from the clock, so at some hours a campus's only trip
+ * leaves today or lies past the horizon (CSH's Wednesday one): such a campus gets a copy of its newest trip two or
+ * more days out, at the same time of day. Local test data only.
  */
-export const SWEEP_SQL = `with me as (
-  select id from public.profiles where is_demo and first_name = 'Rana' and last_name = 'Nassar'),
-today as (select (now() at time zone 'Asia/Beirut')::date as day)
+export const SWEEP_PREPARE_SQL = `do $sweep$
+declare
+  v_campus uuid;
+  v_shift interval;
+begin
+  for v_campus in select c.id from public.campuses as c where c.active and not exists (
+      select 1 from public.trips as t, (${ME}) as me where t.campus_id = c.id and ${FINDABLE}) loop
+    for v_days in 2..6 loop
+      begin
+        select make_interval(days => ((now() at time zone 'Asia/Beirut')::date + v_days
+          - (t.departure_at at time zone 'Asia/Beirut')::date)) into v_shift
+        from public.trips as t where t.campus_id = v_campus and t.direction = 'to_campus' and t.status = 'scheduled'
+        order by t.departure_at desc limit 1;
+        insert into public.trips (occurrence_date, driver_id, campus_id, direction, home_pin, home_label,
+          departure_at, latest_arrival_at, planned_arrival_at, window_end_at, seats_total, route_line,
+          route_distance_m, route_duration_s, base_distance_m, base_duration_s, route_version, route_status)
+        select t.occurrence_date + extract(day from v_shift)::int, t.driver_id, t.campus_id, t.direction, t.home_pin,
+          t.home_label, t.departure_at + v_shift, t.latest_arrival_at + v_shift, t.planned_arrival_at + v_shift,
+          t.window_end_at + v_shift, t.seats_total, t.route_line, t.route_distance_m, t.route_duration_s,
+          t.base_distance_m, t.base_duration_s, t.route_version, t.route_status
+        from public.trips as t where t.campus_id = v_campus and t.direction = 'to_campus' and t.status = 'scheduled'
+        order by t.departure_at desc limit 1;
+        exit;
+      exception when exclusion_violation then
+        null; -- the driver is already out then: the next day
+      end;
+    end loop;
+  end loop;
+end
+$sweep$;`;
+
+/**
+ * One line of JSON: each active campus with the first findable trip to it that the passenger can ask for a seat on, and the common spot it starts from (nulls when there is none).
+ */
+export const SWEEP_SQL = `with me as (${ME})
 select coalesce(jsonb_agg(jsonb_build_object('campus', c.code, 'trip', t.id, 'driver', t.driver,
     'day', t.day, 'time', t.time, 'place', s.name, 'verified', coalesce(t.verified, false)) order by c.code), '[]'::jsonb)
 from public.campuses as c
@@ -23,14 +68,8 @@ left join lateral (
     private.is_verified(t.driver_id) as verified
   from public.trips as t
   join public.profiles as p on p.id = t.driver_id
-  cross join me cross join today
-  where t.campus_id = c.id and t.direction = 'to_campus' and t.status = 'scheduled' and not t.is_full
-    and (t.departure_at at time zone 'Asia/Beirut')::date between today.day + 1 and today.day + 7
-    and t.driver_id <> me.id
-    and not exists (select 1 from public.bookings as b where b.trip_id = t.id and b.passenger_id = me.id)
-    and not exists (select 1 from public.ride_requests as r where r.trip_id = t.id and r.passenger_id = me.id)
-    and not exists (select 1 from public.blocks as k
-      where (k.blocker_id, k.blocked_id) in ((me.id, t.driver_id), (t.driver_id, me.id)))
+  cross join me
+  where t.campus_id = c.id and ${FINDABLE}
   order by t.departure_at, t.id limit 1) as t on true
 left join lateral (
   select p.name from public.places as p

@@ -2,35 +2,62 @@
 // find from the trip's own starting spot, with the values the sweep types. Runs on the local stack, in a transaction
 // that is rolled back.
 import { describe, expect, it } from 'vitest';
-import { parseSweepRows, SWEEP_SQL } from '../ci/campus-sweep.ts';
+import { parseSweepRows, SWEEP_PREPARE_SQL, SWEEP_SQL, type SweepRow } from '../ci/campus-sweep.ts';
 import { psql } from '../security/db.ts';
 import { demoSql } from './seed.ts';
 
 const RANA = '5b000000-0000-4000-8000-000000000004';
 
-describe('the campus sweep on the seeded stack', () => {
-  it('finds each campus’s trip with a search from its common spot', () => {
-    const out = psql(`begin;
+/** The seed, then `broken`, the sweep's own step, and what a search finds for each campus. All rolled back. */
+function sweep(broken: string): { rows: SweepRow[]; found: { campus: string; found: boolean }[] } {
+  const out = psql(`begin;
 ${demoSql(new Date())}
+${broken}
+${SWEEP_PREPARE_SQL}
 create temp table sweep as ${SWEEP_SQL.replace(/;\s*$/, '')};
 select rows from sweep as s(rows);
 select set_config('request.jwt.claims', '{"sub":"${RANA}","role":"authenticated"}', true);
 select coalesce(json_agg(json_build_object('campus', r ->> 'campus', 'found', public.search_trips('to_campus',
     c.id, st_y(p.location::geometry), st_x(p.location::geometry), (r ->> 'day')::date, (r ->> 'time')::time)::text
       like '%' || (r ->> 'trip') || '%')), '[]')
-  from sweep as s(rows), jsonb_array_elements(s.rows) as r
+  from sweep as s(rows)
+  cross join jsonb_array_elements(s.rows) as r
   join public.campuses as c on c.code = r ->> 'campus'
   join public.places as p on p.name = r ->> 'place';
 rollback;
 `)
-      .trim()
-      .split('\n')
-      .filter((line) => line.startsWith('['));
-    const rows = parseSweepRows(out[0] ?? '[]');
-    const found = JSON.parse(out.at(-1) ?? '[]') as { campus: string; found: boolean }[];
+    .trim()
+    .split('\n')
+    .filter((line) => line.startsWith('['));
+  return {
+    rows: parseSweepRows(out[0] ?? '[]'),
+    found: JSON.parse(out.at(-1) ?? '[]') as { campus: string; found: boolean }[],
+  };
+}
+
+const CSH = "(select id from public.campuses where code = 'CSH')";
+// The states the clock puts the seed in: CSH's one trip is its Wednesday one, which early on a Wednesday leaves the
+// same day, and just after its departure is a week out, past the publish horizon until its arrival time.
+const shift = (
+  to: string,
+): string => `update public.trips set departure_at = ${to}, latest_arrival_at = ${to}
+    + interval '35 minutes', window_end_at = ${to} + interval '65 minutes',
+    occurrence_date = (${to} at time zone 'Asia/Beirut')::date
+  where campus_id = ${CSH} and status = 'scheduled';`;
+
+describe('the campus sweep on the seeded stack', () => {
+  it.each([
+    ['as seeded', ''],
+    ['with CSH’s only trip leaving later today', shift("(now() + interval '10 minutes')")],
+    [
+      'with CSH’s only trip past the publish horizon',
+      shift("(now() + interval '7 days 1 minute')"),
+    ],
+  ])('finds each campus’s trip with a search from its common spot, %s', (_name, broken) => {
+    const { rows, found } = sweep(broken);
+    expect(rows.filter((r) => r.trip === null || r.place === null)).toEqual([]);
     expect(found.filter((f) => !f.found)).toEqual([]);
     expect(found.map((f) => f.campus).sort()).toEqual(rows.map((r) => r.campus).sort());
-    expect(rows.filter((r) => r.trip === null || r.place === null)).toEqual([]);
     expect(rows.length).toBeGreaterThan(1);
   });
 });
