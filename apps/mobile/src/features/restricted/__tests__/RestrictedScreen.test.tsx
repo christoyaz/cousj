@@ -87,6 +87,15 @@ describe('RestrictedScreen: M09 (S0-82)', () => {
     expect(screen.queryByText(/Reason/u)).toBeNull();
   });
 
+  it.each([
+    ['false_information', 'false information'],
+    ['repeated_no_shows', 'repeated no-shows'],
+    ['other', 'broke the community rules'],
+  ])('says the category %s in words', async (code, said) => {
+    await renderWithI18n(<RestrictedScreen {...closed(code)} />);
+    expect(screen.getByTestId('restricted.detail')).toHaveTextContent(`Reason: ${said}`);
+  });
+
   it('closed, with a reason: the reason only, no date', async () => {
     await renderWithI18n(<RestrictedScreen {...closed('harassment')} />);
     expect(words()).toEqual([CLOSED, 'Reason: harassment', TRIPS, ...ROWS, SIGN_OUT]);

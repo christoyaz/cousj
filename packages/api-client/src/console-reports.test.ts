@@ -7,6 +7,7 @@ import {
   adminGetReportConversation,
   adminListReports,
   adminRemoveMessage,
+  adminSecurityCancel,
   adminReopenReport,
   createClient,
   reportFilterArgs,
@@ -14,6 +15,7 @@ import {
   type GetReportClient,
   type ListReportsClient,
   type ReportConversationClient,
+  type SecurityCancelClient,
   type ReportActionClient,
 } from '../index.ts';
 
@@ -333,5 +335,54 @@ describe('the report conversation calls', () => {
       new AbortController().signal,
     );
     expect(answer.error?.code).toBe('unknown');
+  });
+});
+
+describe('adminSecurityCancel', () => {
+  const DONE = { action_id: ID, trips_cancelled: 1, bookings_cancelled: 2, requests_cancelled: 0 };
+  const request = {
+    tripId: ID,
+    scope: 'occurrence' as const,
+    reason: REASON,
+    userMessage: null,
+    reportIds: [ID],
+    clientRequestId: ID,
+  };
+
+  it('sends the trip, the scope, the reason and the named reports; no message when none was written', async () => {
+    const { client, calls } = rpcClient(ok(DONE));
+    const signal = new AbortController().signal;
+    const answer = await adminSecurityCancel(
+      client as unknown as SecurityCancelClient,
+      request,
+      signal,
+    );
+    expect(calls).toEqual([
+      {
+        name: 'admin_security_cancel',
+        args: {
+          p_trip_id: ID,
+          p_scope: 'occurrence',
+          p_reason: REASON,
+          p_report_ids: [ID],
+          p_client_request_id: ID,
+        },
+        signal,
+      },
+    ]);
+    expect(answer.data).toMatchObject({ tripsCancelled: 1, bookingsCancelled: 2 });
+  });
+
+  it('sends the message to the members when there is one', async () => {
+    const { client, calls } = rpcClient(ok(DONE));
+    await adminSecurityCancel(
+      client as unknown as SecurityCancelClient,
+      { ...request, scope: 'series_future', userMessage: 'Fictitious note.' },
+      new AbortController().signal,
+    );
+    expect(calls[0]?.args).toMatchObject({
+      p_scope: 'series_future',
+      p_user_message: 'Fictitious note.',
+    });
   });
 });
