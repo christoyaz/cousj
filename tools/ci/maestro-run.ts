@@ -32,6 +32,15 @@ const FIRST = ['trips/edit-notifies-free-cancel.yaml', 'trips/late-passenger-can
 /** Chrome keeps Keycloak's session, and Keycloak refuses a second persona in the same browser. */
 export const CLEAR_BROWSER = ['shell', 'pm', 'clear', 'com.android.chrome'];
 
+/** The seeded holidays, from the migration that seeds them (every date written in it). */
+function holidays(): Set<string> {
+  const sql = readFileSync(
+    join(repoRoot, 'supabase/migrations/20261222160000_b23_reference_rows.sql'),
+    'utf8',
+  );
+  return new Set(sql.match(/(?<=')20\d\d-\d\d-\d\d(?=')/g) ?? []);
+}
+
 /** The flows that need another persona than the driver, or a value only the run knows (their headers). */
 export function flowEnv(file: string, now: Date): Record<string, string> {
   if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
@@ -40,21 +49,41 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   if (['requests/declined.yaml', 'requests/withdrawn.yaml', 'requests/expired.yaml'].includes(file))
     return { CLEAR_CHROME: 'yes' };
   const campuses = file === 'find/campus-separation.yaml';
-  if (file !== 'find/search-request.yaml' && !campuses) return {};
+  const weekly = file === 'find/weekly-request.yaml';
+  if (file !== 'find/search-request.yaml' && !campuses && !weekly) return {};
   // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
   // today in Beirut that is not a Monday (02 §14.2). Maya holds a seat on it, so Rana searches: no seat, and a recent
   // pin on Karim's way, which is where the pin picker opens. The campus flow also searches the day of his T2 (to
-  // CSM), the next such day.
+  // CSM), the next such day. The weekly flow takes a day of his seeded weekly trip (Tuesday to Friday,
+  // demo-series.json S1) after T2's: on T1 and T2 the one-off trips leave the series no trip, and on a seeded holiday
+  // it makes none.
   const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
   const first = notMondayAfter(new Date(`${today}T12:00:00Z`));
   const env = {
     PERSONA_USERNAME: 'rana.nassar',
     SEARCH_DAY: first.tomorrow ? 'Tomorrow' : dayChip(first.date),
   };
+  if (weekly) {
+    const day = weeklyDay(notMondayAfter(first.date).date);
+    return { ...env, SEARCH_DAY: dayChip(day) };
+  }
   // It signs in once for each search, on the same browser.
   return campuses
     ? { ...env, SECOND_DAY: dayChip(notMondayAfter(first.date).date), CLEAR_CHROME: 'yes' }
     : env;
+}
+
+/** The first Tuesday to Friday after `day` that is no seeded holiday. */
+function weeklyDay(day: Date): Date {
+  const date = new Date(day);
+  const closed = holidays();
+  do date.setUTCDate(date.getUTCDate() + 1);
+  while (
+    date.getUTCDay() < 2 ||
+    date.getUTCDay() > 5 ||
+    closed.has(date.toISOString().slice(0, 10))
+  );
+  return date;
 }
 
 /** The next day that is not a Monday, and whether it is the very next one. */

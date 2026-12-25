@@ -199,7 +199,7 @@ export function PassengerDayScreen({
           {...(departure === undefined ? {} : { departure })}
           {...(myPoint === undefined ? {} : { myStop: myPoint })}
           {...(carAt === undefined ? {} : { car: carAt })}
-          campus={{ at: campusAt, code: trip.campus.code }}
+          campus={{ at: campusAt, code: trip.campus.code, shortName: trip.campus.shortName }}
           attributionBottom={sheetHeight}
           testID="tripday.map"
         />
@@ -222,6 +222,7 @@ export function PassengerDayScreen({
         />
       </View>
       <AppBottomSheet
+        name={t('sheet.name.tripDay.a11y')}
         testID="tripday.sheet"
         onIndexChange={(_index, height) => setSheetHeight(height)}
         peek={

@@ -52,7 +52,7 @@ The driver ends a running trip from the trip day with Interrupt trip (`interrupt
 | Passenger cancel is late inside 2 h of departure, unless the trip was edited or a grace period applies | `cancel.passenger_late_before` = 2 h, `cancel.grace_after_accept_min` = 0 (`database/36-cancel.test.sql`) |
 | A late cancel must be confirmed, and is recorded as a reliability event | (`database/36-cancel.test.sql`) |
 | Edited departure at least 15 min ahead | `trip.min_lead` = 15 min (`database/39-trip-edit-quotes.test.sql`) |
-| Edits per driver per day | `limits.trip_edits_per_day` = 20 (`database/38-trip-edits.test.sql`) |
+| Edits per trip per day | `limits.trip_edits_per_day` = 10 (`database/38-trip-edits.test.sql`) |
 | Edits refused if another device saved first | `p_expected_edit_seq` (`database/38-trip-edits.test.sql`) |
 
 Window, horizon, promise and pin rules of FS-04 also apply to edits. A late cancel moves no money (no wallet). The list covers at most 31 days, goes back 30 days, and keeps a cancelled future entry for 24 hours. `cancel.passenger_late_fee_pct` (50) is for the wallet extra and has no effect. (`database/39-trip-edit-quotes.test.sql`, `database/37-my-trips.test.sql`; `cancel.passenger_late_fee_pct` having no effect: no test)

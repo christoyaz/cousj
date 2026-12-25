@@ -2,6 +2,7 @@
 // request is sent ("Get told when <driver> answers") and over M21 at the first publish ("Get told when someone asks for
 // a seat"), with "Turn on notifications" (the phone's own prompt follows) and "Not now" (never the prompt). When it is
 // due, and what each button does, is useNotificationsPrompt's.
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmSheet } from '../../ui';
 import { useNotificationsPrompt, type NotificationsPromptOptions } from './useNotificationsPrompt';
@@ -9,12 +10,18 @@ import { useNotificationsPrompt, type NotificationsPromptOptions } from './useNo
 export type NotificationsPromptHostProps = Omit<NotificationsPromptOptions, 'show'> & {
   /** The moment to ask has come. */
   show: boolean;
+  /** Told as the sheet opens and closes, so the page can be hidden from the screen reader behind it. */
+  onVisibleChange?: (open: boolean) => void;
 } & ({ context: 'request'; name: string } | { context: 'publish'; name?: undefined });
 
 export function NotificationsPromptHost(props: NotificationsPromptHostProps) {
   const { t } = useTranslation();
   const prompt = useNotificationsPrompt(props);
   const request = props.context === 'request';
+  const { onVisibleChange } = props;
+  useEffect(() => {
+    onVisibleChange?.(prompt.visible);
+  }, [prompt.visible, onVisibleChange]);
   return (
     <ConfirmSheet
       visible={prompt.visible}

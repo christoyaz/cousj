@@ -7,6 +7,14 @@ import { driverDay } from '../trip-day-driver';
 import { TripDayScreen } from '../screens/TripDayScreen';
 import type { TripDayActions } from '../useTripDayActions';
 
+const mockMapChips = jest.fn<undefined, [string[]]>();
+jest.mock('../../../map', () => ({
+  RouteMap: ({ chips }: { chips: { text: string }[] }) => {
+    mockMapChips(chips.map((chip) => chip.text));
+    return null;
+  },
+}));
+
 // The screen asks for the contest window with the day (useContestWindow's own tests cover the read).
 jest.mock('../useContestWindow', () => ({ useContestWindow: () => 1440 }));
 
@@ -104,5 +112,26 @@ describe('a trip from the campus: the passengers board at the campus', () => {
     );
     expect(screen.getByTestId('tripday.code.field')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Absent' })).toBeOnTheScreen();
+  });
+
+  it('names the rider on the drop-off chip: the seat’s stop from a campus (07 §5.3)', async () => {
+    const trip = {
+      ...fromCampus,
+      route: '_p~iF~ps|U_ulLnnqC',
+      stops: fromCampus.stops.map((s) => ({
+        ...s,
+        point: { lat: 33.9 + s.seq / 100, lng: 35.56 },
+      })),
+    };
+    await renderWithI18n(
+      <TripDayScreen
+        trip={trip}
+        now={at('17:36')}
+        actions={actions}
+        onBack={() => undefined}
+        onNavigate={() => undefined}
+      />,
+    );
+    expect(mockMapChips.mock.lastCall?.[0]).toEqual([expect.stringMatching(/^Jad T\. · /)]);
   });
 });

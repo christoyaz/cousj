@@ -16,6 +16,13 @@ describe('MemberMenuSheet', () => {
     expectTouchTarget(screen.getByRole('button', { name: 'Close' }));
   });
 
+  it('is headed by the member’s full name, the sheet’s title', async () => {
+    await renderWithI18n(
+      <MemberMenuSheet personName={NAME} onReport={jest.fn()} onClose={jest.fn()} />,
+    );
+    expect(screen.getByRole('header', { name: NAME })).toHaveProp('testID', 'sheet-title');
+  });
+
   it('calls onReport and onClose from their buttons', async () => {
     const onReport = jest.fn();
     const onClose = jest.fn();
