@@ -9,7 +9,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(7);
+select plan(8);
 set local search_path = "$user", public, extensions;
 
 create extension pgrowlocks with schema extensions;
@@ -21,7 +21,7 @@ as $$
 begin
   if p_kind = 'user' then
     insert into pg_temp.series_modes
-    select 'save', r.modes from extensions.pgrowlocks('public.trip_series') as r;
+    select coalesce(current_setting('test.phase', true), 'save'), r.modes from extensions.pgrowlocks('public.trip_series') as r;
   end if;
   return ('x' || left(md5(p_kind || ':' || p_id::text), 16))::bit(64)::bigint;
 end;
@@ -42,8 +42,10 @@ set local session_replication_role = origin;
 
 select tests.authenticate_as('ADM', false, false);
 -- T1 is tomorrow and has a passenger: cancelling it takes the passenger's lock.
+select set_config('test.phase', 'save', true);
 select public.admin_upsert_holiday(jsonb_build_object('local_date', (now() at time zone 'Asia/Beirut')::date + 1,
   'campus_id', null, 'name', 'Matrix holiday', 'kind', 'public'), true, 'A reason of ten characters', false);
+select set_config('test.phase', 'delete_locks', true);
 select public.admin_delete_holiday((select h.id from public.holidays as h where h.name = 'Matrix holiday'),
   'A reason of ten characters');
 reset role;
@@ -66,6 +68,9 @@ select ok((select p.prosrc ~ 'order by s\.id for no key update' from pg_catalog.
 
 -- B37 (8e): the renewal inside each materialise_series books standing passengers, so the delete takes the trips and the user locks
 -- of all its series in one pass (private.lock_series_renewal) before it makes the first of them.
+select ok(exists (select 1 from series_modes as m where m.call = 'delete_locks')
+    and not exists (select 1 from series_modes as m where m.call = 'delete_locks' and not (m.modes && array['For No Key Update', 'No Key Update'])),
+  'every user lock the delete takes for the renewal comes with the series rows held FOR NO KEY UPDATE');
 select ok((select position('lock_series_renewal' in p.prosrc) > 0
       and position('lock_series_renewal' in p.prosrc) < position('private.materialise_series' in p.prosrc)
     from pg_catalog.pg_proc as p where p.oid = 'public.admin_delete_holiday'::regproc),
