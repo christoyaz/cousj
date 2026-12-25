@@ -3,11 +3,15 @@
 // name, so the type requires it. `outlined` is the white button with a 1 dp outlineVariant edge, as the
 // route card's swap button is drawn (07 §5.2, S0-68). `filled` is navy with a white glyph, the chat's send
 // button (S0-120); disabled, its fill is surfaceDisabled (Paper keeps a custom fill when disabled). The
-// emergency button is the back button's shape and comes with trip day (X5).
+// emergency button is the back button's shape and comes with trip day (X5). A 2 dp primary ring shows while it
+// has keyboard or switch focus, as on AppButton.
 import { icons, type AppIconName } from '@cousj/design-tokens/icons';
+import { useState } from 'react';
+import { View } from 'react-native';
 import { IconButton } from 'react-native-paper';
 import { useAppTheme } from '../theme/theme';
 import type { IconColour } from './AppIcon';
+import { hiddenFromAccessibility } from './state';
 
 export interface AppIconButtonProps {
   icon: AppIconName;
@@ -33,6 +37,8 @@ export function AppIconButton({
 }: AppIconButtonProps) {
   const theme = useAppTheme();
   const size = theme.size.touchMin;
+  const ring = theme.size.focusRing;
+  const [focused, setFocused] = useState(false);
   const fill = filled
     ? disabled
       ? theme.colors.surfaceDisabled
@@ -41,31 +47,52 @@ export function AppIconButton({
       ? theme.colors.surface
       : undefined;
   return (
-    <IconButton
-      icon={icons[icon].mdi ?? ''}
-      size={theme.size.iconMd}
-      iconColor={
-        disabled
-          ? theme.colors.onSurfaceDisabled
-          : filled
-            ? theme.colors.onPrimary
-            : theme.colors[color]
-      }
-      containerColor={fill}
-      accessibilityLabel={accessibilityLabel}
-      onPress={onPress}
-      disabled={disabled}
-      testID={testID}
-      // The pressable itself is 48 × 48, on both platforms (Paper sizes only its Surface).
-      contentStyle={{ width: size, height: size }}
-      style={{
-        width: size,
-        height: size,
-        margin: 0,
-        borderRadius: theme.radius.full,
-        borderWidth: outlined ? 1 : 0,
-        borderColor: theme.colors.outlineVariant,
-      }}
-    />
+    <View style={{ width: size, height: size }}>
+      <IconButton
+        icon={icons[icon].mdi ?? ''}
+        size={theme.size.iconMd}
+        iconColor={
+          disabled
+            ? theme.colors.onSurfaceDisabled
+            : filled
+              ? theme.colors.onPrimary
+              : theme.colors[color]
+        }
+        containerColor={fill}
+        accessibilityLabel={accessibilityLabel}
+        onPress={onPress}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        disabled={disabled}
+        testID={testID}
+        // The pressable itself is 48 × 48, on both platforms (Paper sizes only its Surface).
+        contentStyle={{ width: size, height: size }}
+        style={{
+          width: size,
+          height: size,
+          margin: 0,
+          borderRadius: theme.radius.full,
+          borderWidth: outlined ? 1 : 0,
+          borderColor: theme.colors.outlineVariant,
+        }}
+      />
+      {focused ? (
+        <View
+          testID={`${testID}-focus`}
+          pointerEvents="none"
+          {...hiddenFromAccessibility}
+          style={{
+            position: 'absolute',
+            top: -2 * ring,
+            bottom: -2 * ring,
+            start: -2 * ring,
+            end: -2 * ring,
+            borderWidth: ring,
+            borderColor: theme.colors.primary,
+            borderRadius: theme.radius.full,
+          }}
+        />
+      ) : null}
+    </View>
   );
 }
