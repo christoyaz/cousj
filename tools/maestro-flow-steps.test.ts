@@ -197,7 +197,7 @@ describe('privacy/pages-and-area.yaml', () => {
       // eslint-disable-next-line @typescript-eslint/no-implied-eval
       const run = new Function('output', 'Date', scripts[index] ?? '') as (
         out: Record<string, unknown>,
-        date: typeof Date,
+        date: unknown,
       ) => void;
       run(output, Clock);
     });
