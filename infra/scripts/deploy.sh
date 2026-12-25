@@ -993,8 +993,6 @@ declare
   worker text := coalesce(nullif(current_setting('pg_net.username', true), ''), 'postgres');
   -- The database calls its own functions as postgres (private.call_function: push, receipts, export). The revoke
   -- from public takes that right from it too, so it gets back by name what net.http_post runs, and no other role does.
-  was_closed boolean := not has_function_privilege('postgres',
-    'net.http_post(text,jsonb,jsonb,jsonb,integer)', 'execute');
   f regprocedure;
 begin
   execute format('grant select, insert, update, delete on net.http_request_queue, net._http_response to %I',
@@ -1008,17 +1006,6 @@ begin
       and p.proname in ('http_post', '_urlencode_string', '_encode_url_with_params_array', 'wake') loop
     execute format('grant execute on function %s to postgres', f);
   end loop;
-  -- On a host where no push could be sent until now: jobs that failed on it catch up first, then every push due by
-  -- now is cancelled, so no one gets a burst of old news. The messages stay in each member's inbox.
-  if was_closed then
-    perform private.job_trip_tick(now());
-    perform private.job_moderation_expiry(now());
-    perform private.job_auto_close(now());
-    perform private.job_materialise_series(now());
-    perform private.job_complete_deletions(now());
-    update private.notification_outbox set status = 'cancelled', last_error = 'wake_was_closed'
-      where status in ('pending', 'failed') and not_before <= now();
-  end if;
 end $$;
 SQL
 

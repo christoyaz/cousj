@@ -2,6 +2,13 @@
 
 The deploy closed the database's own way of calling its functions, so no push could be sent (B13a).
 
+A host that lacked the right and holds both queued pushes and registered phones sends them all once the right is back. To drop the ones already due instead, run this before the deploy that grants it (the messages stay in each member's inbox):
+
+```sql
+update private.notification_outbox set status = 'cancelled', last_error = 'wake_was_closed'
+  where status in ('pending', 'failed') and not_before <= now();
+```
+
 ## CHANGELOG
 
 ### Fixed
@@ -10,12 +17,12 @@ The deploy closed the database's own way of calling its functions, so no push co
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                                                                                                                                                  |
-| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Fri 25 Dec 2026 | B13a | Cloud thread (Claude Sonnet): found that `deploy.sh`'s `pg_net` lockdown removed `postgres`'s only right to call out; fix, a test that runs the script's own SQL, proof on full deploys in a throwaway VM and a restored dump. |
+| Date            | Step | What was done                                                                                                                                                                                                                                                      |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Fri 25 Dec 2026 | B13a | Cloud thread (Claude Sonnet): found that `deploy.sh`'s `pg_net` lockdown removed `postgres`'s only right to call out; fix, a test that runs the script's own SQL, proof on full deploys in a throwaway VM and a restored dump; narrowed to the grant after review. |
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                                                                                                                                                                                                                                                                                             | Recorded in full          |
-| --------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Fri 25 Dec 2026 | B13a | Decided by Claude: `postgres`, which owns `private.call_function`, gets back by name what `net.http_post` runs; no other role does. On a host that lacked the right, the deploy first runs the jobs that had failed, then cancels every push due by then (`wake_was_closed`), so none arrives in a late burst; the inbox rows stay. The smoke check that guards this lands only after a green deploy of this change. | `infra/scripts/deploy.sh` |
+| Date            | Id   | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Recorded in full          |
+| --------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Fri 25 Dec 2026 | B13a | Decided by Claude, after a review of the first version: `postgres`, which owns `private.call_function`, gets back by name what `net.http_post` runs; no other role does. The deploy does nothing else: it runs no job and cancels no push, since that work shared the grant's transaction, could deadlock with a member's request and would undo the grant if it failed. On a host that lacked the right and holds queued pushes and registered phones, they are sent within a minute of the grant, however old, and the failed jobs catch up on their next runs: such a host has its due rows cancelled by hand before the deploy (below). The smoke check that guards this lands only after a green deploy of this change. | `infra/scripts/deploy.sh` |
