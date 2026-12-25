@@ -1082,6 +1082,15 @@ describe('TripRoute (M26 wired)', () => {
         );
       });
 
+      it('keeps wrapped scope chips 48 dp apart', async () => {
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+        });
+        await open();
+        expect(screen.getByTestId('trip.cancel.scopes')).toHaveStyle({ rowGap: 16 });
+      });
+
       it('starts on this day again each time the sheet opens', async () => {
         mockRespond = byName({
           get_trip: () => ok(nextPage),
@@ -1116,6 +1125,35 @@ describe('TripRoute (M26 wired)', () => {
         await fireEvent.press(await screen.findByRole('button', { name: 'Cancel trip' }));
         await screen.findByRole('button', { name: /^Cancel trip: / });
         expect(screen.queryByRole('radio', { name: /from now on/ })).toBeNull();
+      });
+
+      it('offers no scope when the trip left while the page stayed open', async () => {
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+        });
+        await renderWithI18n(<TripRoute />);
+        const cancel = await screen.findByRole('button', { name: 'Cancel trip' });
+        jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+        jest.setSystemTime(new Date('2099-01-05T05:30:05+00:00'));
+        await fireEvent.press(cancel);
+        await screen.findByRole('button', { name: /^Cancel trip: / });
+        expect(screen.queryByRole('radio', { name: /from now on/ })).toBeNull();
+        jest.useRealTimers();
+      });
+
+      it('does not stop the series when the trip left while the sheet stayed open', async () => {
+        mockRespond = byName({
+          get_trip: () => ok(nextPage),
+          get_cancel_terms: () => ok(freeTerms),
+        });
+        await fireEvent.press(await open());
+        await fireEvent.press(screen.getByRole('radio', { name: 'Every Monday from now on' }));
+        jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+        jest.setSystemTime(new Date('2099-01-05T05:30:05+00:00'));
+        await fireEvent.press(screen.getByRole('button', { name: /^Cancel trip: / }));
+        expect(mockCalls.filter((c) => c.name === 'end_trip_series')).toHaveLength(0);
+        jest.useRealTimers();
       });
 
       it('offers no scope once the weekly trip has ended', async () => {

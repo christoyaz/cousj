@@ -145,7 +145,9 @@ export function DriverCancelSheet({
               style={{
                 flexDirection: 'row',
                 flexWrap: 'wrap',
-                gap: theme.space['2'],
+                columnGap: theme.space['2'],
+                // Each 32 dp chip has 8 dp of slop above and below: wrapped rows leave room for both.
+                rowGap: theme.size.touchMin - theme.space['7'],
                 paddingVertical: (theme.size.touchMin - theme.space['7']) / 2,
               }}
             >

@@ -73,9 +73,16 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
   const [seriesLate, setSeriesLate] = useState(false);
   const weekdays = formatWeekdays(series?.weekdays ?? null);
   const departsAt = new Date(trip.departureAt);
-  // end_trip_series cancels the trips still to leave, so the choice is offered only while this one is.
+  // end_trip_series cancels the trips still to leave, so the choice is offered only while this one is: against the
+  // time the sheet opened too, since `now` is from the page's last render.
+  const [openedAt, setOpenedAt] = useState(now);
+  const hasLeft = (at: Date) => departsAt <= at;
   const weekly =
-    series === null || series.status === 'ended' || weekdays === null || departsAt <= now
+    series === null ||
+    series.status === 'ended' ||
+    weekdays === null ||
+    hasLeft(now) ||
+    hasLeft(openedAt)
       ? undefined
       : {
           date: formatDate(departsAt),
@@ -100,6 +107,13 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
     if (terms.query.status !== 'ready') return;
     setRefusal(null);
     const wholeSeries = weekly?.scope === 'series' && series !== null;
+    // It left while the sheet was open: stopping the series would leave this trip running, unsaid.
+    const sentAt = new Date();
+    if (wholeSeries && hasLeft(sentAt)) {
+      setOpenedAt(sentAt);
+      setRefusal(errorText({ code: 'invalid_state', params: {} }, REF));
+      return;
+    }
     const ackLate = terms.query.terms.countsAsLate || (wholeSeries && seriesLate);
     const sent = wholeSeries
       ? endSeries.end({ seriesId: series.id, ...reason, ackLate })
@@ -177,6 +191,7 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
             setRefusal(null);
             setScope('occurrence');
             setSeriesLate(false);
+            setOpenedAt(new Date());
             setCancelling(true);
           }}
           onOpenRider={(userId) =>
