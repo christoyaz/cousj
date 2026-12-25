@@ -10,6 +10,8 @@ import {
   PULL_TIMEOUT_MS,
   RUN_TIMEOUT_MS,
   dockerArgs,
+  execute,
+  isTimeout,
   parseArgs,
   plan,
   pullArgs,
@@ -275,15 +277,89 @@ describe('limits and the stop command', () => {
     expect(RUN_TIMEOUT_MS).toBeGreaterThan(10 * 60 * 1000);
   });
 
-  it('the runbook tells the deploy gate to look at all five workflow statuses', () => {
+  it('the runbook gate loop itself names all five workflow statuses', () => {
     const runbook = readFileSync(`${repoRoot}docs/runbooks/load-test.md`, 'utf8');
-    for (const status of ['in_progress', 'queued', 'pending', 'waiting', 'requested']) {
-      expect(runbook).toContain(status);
-    }
+    expect(runbook).toContain('for s in in_progress queued pending waiting requested; do');
   });
 
   it('the runbook never puts the key on a command line', () => {
     const runbook = readFileSync(`${repoRoot}docs/runbooks/load-test.md`, 'utf8');
     expect(runbook).not.toMatch(/COUSJ_LOAD_APIKEY=/);
+  });
+});
+
+describe('execute: the order of the Docker calls, their limits and the stop', () => {
+  const argv = ['--target', 'http://127.0.0.1:54321'];
+  const env = { COUSJ_LOAD_APIKEY: 'public-key-value' };
+  type Call = { args: string[]; timeout?: number; killSignal?: string };
+
+  function harness(
+    failOn?: { verb: string; error: unknown },
+    clocks: Date[] = [new Date('2026-12-25T12:00:00Z')],
+  ) {
+    const calls: Call[] = [];
+    let tick = 0;
+    const deps = {
+      root: '/repo',
+      now: () => clocks[Math.min(tick++, clocks.length - 1)] as Date,
+      exec: (_file: string, args: string[], options: { timeout?: number; killSignal?: string }) => {
+        const verb = args[2] as string;
+        calls.push({ args, ...options });
+        if (failOn !== undefined && verb === failOn.verb) throw failOn.error;
+      },
+    };
+    return { calls, deps };
+  }
+
+  it('pulls, then runs, each call pinned to the default Docker context and under a time limit', () => {
+    const { calls, deps } = harness();
+    execute(argv, env, deps);
+    expect(calls.map((c) => c.args.slice(0, 3))).toEqual([
+      ['--context', 'default', 'pull'],
+      ['--context', 'default', 'run'],
+    ]);
+    expect(calls[0]?.timeout).toBe(PULL_TIMEOUT_MS);
+    expect(calls[1]?.timeout).toBe(RUN_TIMEOUT_MS);
+    expect(calls.every((c) => c.killSignal === 'SIGKILL')).toBe(true);
+  });
+
+  it('checks the quiet hours again after the pull: a slow pull cannot push a staging run into the backup', () => {
+    const stagingArgv = [
+      '--target',
+      'https://api.cousj-staging.duckdns.org',
+      '--staging',
+      '--profile',
+      'staging',
+    ];
+    const { calls, deps } = harness(undefined, [
+      new Date('2026-12-25T23:58:00Z'),
+      new Date('2026-12-26T00:03:00Z'),
+    ]);
+    expect(() => execute(stagingArgv, env, deps)).toThrow(/backup window/);
+    expect(calls.map((c) => c.args[2])).toEqual(['pull']);
+  });
+
+  it('stops the container only when the run timed out', () => {
+    const timeout = Object.assign(new Error('spawnSync docker ETIMEDOUT'), { code: 'ETIMEDOUT' });
+    const timed = harness({ verb: 'run', error: timeout });
+    expect(() => execute(argv, env, timed.deps)).toThrow(/ETIMEDOUT/);
+    expect(timed.calls.map((c) => c.args.slice(2))).toEqual([
+      ['pull', K6_IMAGE],
+      expect.arrayContaining(['run']),
+      ['stop', CONTAINER_NAME],
+    ]);
+  });
+
+  it('never stops a run that is already going when its own start fails (a name conflict, exit 125)', () => {
+    const conflict = Object.assign(new Error('Command failed: docker run'), { status: 125 });
+    const failed = harness({ verb: 'run', error: conflict });
+    expect(() => execute(argv, env, failed.deps)).toThrow(/Command failed/);
+    expect(failed.calls.map((c) => c.args[2])).toEqual(['pull', 'run']);
+  });
+
+  it('tells a timeout from other failures', () => {
+    expect(isTimeout(Object.assign(new Error('x'), { code: 'ETIMEDOUT' }))).toBe(true);
+    expect(isTimeout(Object.assign(new Error('x'), { status: 125 }))).toBe(false);
+    expect(isTimeout('ETIMEDOUT')).toBe(false);
   });
 });
