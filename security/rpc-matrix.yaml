@@ -2411,6 +2411,22 @@ rpcs:
       trip_missing: not_found
       quote_missing_not_a_recompute_quote_or_another_trips: not_found
       # trip_not_open, a moved route, an expired quote, other stops, a pickup earlier or too late: {applied: false, reason}, not errors (T-ST-6)
+  svc.recompute_context: # B36 part 5b; 03 §4.3: trip-quote's recompute read with the service key (81-route-recompute-sweep proves the rules)
+    call: svc.recompute_context('a2800000-0000-4000-8000-000000000001')
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501' # every member: no usage on schema svc (03 §1.1)
+    rules:
+      trip_missing: not_found
+      trip_not_scheduled_or_boarding: invalid_state
+  svc.recompute_candidates: # B36 part 5b; 04 §3.3.4: the trips whose route needs a recompute, for trip-quote's sweep
+    call: svc.recompute_candidates(20)
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501' # every member: no usage on schema svc (03 §1.1)
+    rules: {}
   svc.insert_quote_context: # B15 part 5a; 03 §4.3: trip-quote's insert read with the service key
     call: svc.insert_quote_context('a3100000-0000-4000-8000-000000000001')
     allow: [svc]
@@ -2798,6 +2814,8 @@ private:
     - private.keep_series_date() # B29: trigger, refuses moving a weekly series occurrence to another date
     - private.refuse_inactive_author() # B47: trigger, refuses the signed-in author's own new trip, series, request or pin once suspended or banned
     - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
+    - private.trip_quote_context(uuid, timestamp with time zone, text[]) # B36: the trip, its live stops and the context around a departure, for trips in the given states; no API role runs it
+    - private.recompute_candidates(timestamp with time zone, integer) # B36: the trips whose route needs a recompute at p_now (the sweep and the retry job); no API role runs it
     - private.running_trips(uuid) # B43: the trips a scheduled deletion keeps (in progress, or boarding with someone on board)
     - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each
     - private.deletion_cancel_trip(uuid, timestamp with time zone) # TR-5 for a deletion: the trip, its seats and requests
