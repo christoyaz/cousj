@@ -1,8 +1,8 @@
 # b23-reset-key
 
 The host half of the nightly demo reset (design 09 §5.7): `demo-reset.sh allow-key` lets a second SSH key run
-`demo-reset.sh reset` and nothing else. `bootstrap-host.sh` keeps that line on a re-run and `host-audit.sh` accepts
-exactly that second sudo rule. Not built here: the workflow that uses the key, and the `logs` argument.
+`demo-reset.sh reset` and nothing else. `bootstrap-host.sh` keeps that line on a re-run, and `host-audit.sh` accepts
+its sudo rule beside `deploy.sh` and the log search's. Not built here: the workflow that uses the key.
 
 ## CHANGELOG
 
