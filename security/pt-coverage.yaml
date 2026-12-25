@@ -151,7 +151,7 @@ rows:
     proof:
       - tools/pentest/bopla/pt-bopla.int.test.ts
       - supabase/tests/rls/public.profiles.test.sql
-    note: 'Swept for identifiers, phone, role and the Verified date: the success answers of every member RPC that carries data about others (a member RPC is swept or excluded with a reason), search-trips and the five trip-quote modes through the running functions, eta-live and export-my-data through their own handlers over the live database (routing stubbed; the export holds no other member e-mail, object id or account id). Excluded as the caller own data or a published text. Refusal bodies are not scanned for identifiers. Direct table reads rest on the column grants and RLS tests.'
+    note: 'Swept for identifiers, phone, role and the Verified date: the success answers of every member RPC that carries data about others (a member RPC is swept or excluded with a reason), search-trips and five of the six trip-quote modes (publish, pin, edit, insert, invite) through the running functions, eta-live and export-my-data through their own handlers over the live database (routing stubbed; the export holds no other member e-mail, object id or account id). Excluded as the caller own data or a published text. Not swept: the refine mode of trip-quote, whose answer by its source holds a trip id, a version, rounded detours and a flag. Refusal bodies are not scanned for identifiers, apart from two. Direct table reads rest on the column grants and RLS tests.'
   - id: PT-BOPLA-04
     area: Properties
     status: not_built
@@ -374,7 +374,7 @@ rows:
     status: partial
     proof:
       - tools/ci/eslint-config.test.ts
-    note: 'The lint bans raw HTML in the console. Component tests show member-written text drawn as text: a report note, trip note, request note, message and stop label (ReportDetailPage), a contest note (ContestDetailPage), names (UsersPage), audit rows (AuditTrail, AuditPage) and errors (ErrorMessage); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: markup arriving from the identity provider and rendered end to end in a browser.'
+    note: 'The lint bans raw HTML in the console. Component tests show member-written text drawn as text: a report note, trip note, request note, message and stop label (ReportDetailPage), a contest note (ContestDetailPage), names (UsersPage), audit rows (AuditTrail, AuditPage), and an error never shows what the server sent (ErrorMessage); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: markup arriving from the identity provider and rendered end to end in a browser.'
   - id: PT-XSS-03
     area: XSS
     status: proven
