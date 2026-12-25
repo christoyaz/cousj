@@ -1,13 +1,14 @@
 // The tab bar's counts (05 §3.3, S0-62; B25): Requests = requests and invites to answer, Chats = conversations
 // with unread messages. They come from reads the two tabs already make (list_ride_requests' To answer box and
 // list_conversations), so there is no new server call: the shell reads both once the member is in and again each
-// time the app returns to the foreground, and the tabs publish theirs through lib/tab-count-store whenever they
+// time the app returns to the foreground or a notification comes in, and the tabs publish theirs through lib/tab-count-store whenever they
 // read, so a badge falls the moment its tab is answered. A read that fails keeps the count shown (none, if
 // there was none: nothing is guessed). Trips has no count read yet (05 §3.3's "occurrences that need a
 // decision" has no RPC), so it stays 0 until one exists. The member going out forgets every count.
 import { listConversations, listRideRequests } from '@cousj/api-client';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
+import { useNotificationTick } from '../../lib/notification-signal';
 import { getSupabase } from '../../lib/supabase';
 import {
   beginTabRead,
@@ -39,6 +40,8 @@ async function readCounts(signal: AbortSignal, live: () => boolean): Promise<voi
 }
 
 export function useTabCounts({ active }: { active: boolean }): TabCounts {
+  // A new notification may change either count (05 §8).
+  const tick = useNotificationTick();
   useEffect(() => {
     if (!active) {
       resetTabCounts();
@@ -69,6 +72,6 @@ export function useTabCounts({ active }: { active: boolean }): TabCounts {
       clearTimeout(timer);
       subscription.remove();
     };
-  }, [active]);
+  }, [active, tick]);
   return useStoredTabCounts();
 }

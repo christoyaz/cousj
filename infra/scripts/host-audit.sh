@@ -58,6 +58,38 @@ if [[ -z "$unrotated" ]]; then pass 'docker: every container logs to json-file, 
 burners="$(ps -eo comm= | grep -iE '^(stress|stress-ng|lookbusy|xmrig|cpuminer|minerd|neverIdle)' || true)"
 if [[ -z "$burners" ]]; then pass 'no load-generator process'; else fail "load generator running: $burners"; fi
 
+# What sudo sets for deploy's commands: the lines of Ubuntu 24.04's own /etc/sudoers and no other. secure_path must
+# be there, with system folders only. A line or a setting this does not know fails: read it, then decide.
+sudo_settings_of_deploy_are_stock() {
+  local listing line entry entries='' seen_path=''
+  local dir='(/usr/local/s?bin|/usr/s?bin|/s?bin|/snap/bin)'
+  local safe_path="^secure_path=$dir(\\\\:$dir)*\$"
+  listing="$(LC_ALL=C sudo -l -U deploy 2>/dev/null)" || return 1
+  [[ "$listing" == *'may run the following'* ]] || return 1
+  while IFS= read -r line; do
+    case "$line" in
+      *'may run the following'*) break ;;
+      '' | 'Matching Defaults entries for deploy on '*:) ;;
+      '    '*) entries+="${line#    }, " ;;
+      *) return 1 ;;
+    esac
+  done <<<"$listing"
+  while [[ -n "$entries" ]]; do
+    entry="${entries%%, *}"
+    entries="${entries#*, }"
+    case "$entry" in
+      env_reset | mail_badpass | use_pty) ;;
+      secure_path=*)
+        [[ "$entry" =~ $safe_path ]] || return 1
+        seen_path=1
+        ;;
+      *) return 1 ;;
+    esac
+  done
+  [[ -n "$seen_path" ]]
+}
+check 'sudo settings for deploy are the stock ones' sudo_settings_of_deploy_are_stock
+
 # The environment file: root only (01 §5.4.2).
 env_file="${COUSJ_ENV_FILE:-/opt/cousj/.env}"
 check 'the environment file is root:root 0600' bash -c "[[ \$(stat -c '%U:%G %a' '$env_file') == 'root:root 600' ]]"
