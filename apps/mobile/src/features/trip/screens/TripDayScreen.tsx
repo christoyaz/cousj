@@ -259,6 +259,7 @@ function TripDayView({
         />
       </View>
       <AppBottomSheet
+        name={t('sheet.name.tripDay.a11y')}
         testID="tripday.sheet"
         onIndexChange={(_index, height) => setSheetHeight(height)}
         peek={

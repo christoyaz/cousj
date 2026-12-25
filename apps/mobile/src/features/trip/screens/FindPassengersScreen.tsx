@@ -176,6 +176,7 @@ export function FindPassengersScreen({
         />
       </View>
       <AppBottomSheet
+        name={t('sheet.name.passengers.a11y')}
         testID="find-passengers.sheet"
         onIndexChange={(index: SheetIndex, height) => {
           setSheetHeight(height);
