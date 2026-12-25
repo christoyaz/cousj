@@ -74,7 +74,7 @@ describe('the run', () => {
       'pnpm demo:reset --target local',
       'pnpm mobile:dev',
       'adb install',
-      'node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --map test --out out',
+      'node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --map test --font-scale "$FONT_SCALE" --out out',
     ].map((part) => scripts.indexOf(part));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -92,7 +92,9 @@ describe('the run', () => {
     expect(job?.strategy).toEqual({ 'fail-fast': false, matrix: { part: [1, 2] } });
     expect(job?.env?.['PART']).toBe('${{ matrix.part }}');
     const upload = steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
-    expect(upload?.with?.['name']).toBe('android-e2e-${{ matrix.part }}');
+    expect(upload?.with?.['name']).toBe(
+      "android-e2e-${{ inputs.api-level }}-${{ inputs.profile || 'full' }}-${{ inputs.orientation }}-${{ inputs.dark-mode && 'dark' || 'light' }}-${{ inputs.font-scale }}-${{ matrix.part }}",
+    );
   });
 
   it("hides the dev client's floating button in this build only", () => {
@@ -110,6 +112,17 @@ describe('the run', () => {
     const upload = steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
     expect(upload?.if).toBe('always()');
     expect(upload?.with?.['path']).toContain('out/');
+  });
+
+  it('keeps the green scene videos on their own, as long as GitHub lets it (90 days)', () => {
+    const uploads = steps.filter((s) => s.uses?.startsWith('actions/upload-artifact@'));
+    const scenes = uploads.find((s) => s.with?.['path'] === 'out/scenes/');
+    expect(scenes?.if).toBe('always()');
+    expect(scenes?.with?.['name']).toBe(
+      "android-scenes-${{ inputs.api-level }}-${{ inputs.profile || 'full' }}-${{ inputs.orientation }}-${{ inputs.dark-mode && 'dark' || 'light' }}-${{ inputs.font-scale }}-${{ matrix.part }}",
+    );
+    expect(scenes?.with?.['retention-days']).toBe(90);
+    expect(scenes?.with?.['if-no-files-found']).toBe('ignore');
   });
 });
 

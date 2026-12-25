@@ -2,7 +2,7 @@
 # second run, opens the finished trip's day and sees the same wrap-up. One flow, two sides, chosen by ARR_SIDE (given
 # with `maestro test -e ARR_SIDE=passenger`; `pnpm e2e:android` passes none, so it runs the driver's side).
 # Driver side (default; the sign-in sub-flow's default persona karim.haddad): Home, "Open trip day", Start trip if
-# it is still offered, Arrived, then the wrap-up sheet and Done. State it needs: `pnpm demo:reset`, then this run. The
+# it is still offered, Arrived, then the wrap-up sheet and Done. State it needs: `pnpm demo:reset --target local --today-in 220`, then this run. The
 # seed's TODAY trip (Karim driving, Maya riding) leaves 220 s after the reset; Start trip stays offered after that, until
 # the driver taps it (the trip-tick moves the trip to in_progress at departure; the bar then keeps Navigate beside
 # Start trip and Arrived under it); Arrived opens at departure, and the server calls it early, until about 12 minutes after departure, so the flow
@@ -19,6 +19,7 @@ tags:
   - scene:DS-07
   # Its own tag, to run this flow alone (android-e2e, suite arr-01).
   - arr-01
+  - scene:DS-12
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
@@ -110,6 +111,13 @@ tags:
       true: ${typeof ARR_SIDE !== 'undefined' && ARR_SIDE == 'passenger'}
     commands:
       - openLink: "cousj-dev://trip/${typeof TRIP_ID !== 'undefined' && TRIP_ID || 'd2300000-0000-4000-8000-000000000003'}/day"
+      # iOS asks before it opens a link; Android does not, so the step is skipped there.
+      - runFlow:
+          when:
+            platform: iOS
+            visible: 'Open'
+          commands:
+            - tapOn: 'Open'
 # The wrap-up opens over the trip day for either side once the trip has arrived.
 - extendedWaitUntil:
     visible:

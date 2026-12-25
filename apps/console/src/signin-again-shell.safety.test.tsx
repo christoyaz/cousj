@@ -37,6 +37,25 @@ const staff = [
 ];
 const wait = (ms: number) => act(() => new Promise((done) => setTimeout(done, ms)));
 
+function show(client: ReturnType<typeof fakeClient>['client'], at: string) {
+  const auth = fakeAuth({ startedAt: new Date().toISOString() });
+  const router = createMemoryRouter(createRoutes('local'), { initialEntries: [at] });
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <I18nextProvider i18n={consoleI18n}>
+        <ConsoleClientProvider client={client}>
+          <AuthContext.Provider value={auth}>
+            <PublicConfigGate load={() => Promise.resolve(CONFIG)}>
+              <RouterProvider router={router} />
+            </PublicConfigGate>
+          </AuthContext.Provider>
+        </ConsoleClientProvider>
+      </I18nextProvider>
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
 afterEach(cleanup);
 
 describe('a code owed, in the whole console', () => {
@@ -49,21 +68,7 @@ describe('a code owed, in the whole console', () => {
         return name === 'admin_list_staff' ? ok(staff) : ok(null);
       }),
     );
-    const auth = fakeAuth({ startedAt: new Date().toISOString() });
-    const router = createMemoryRouter(createRoutes('local'), { initialEntries: ['/staff'] });
-    render(
-      <QueryClientProvider client={createQueryClient()}>
-        <I18nextProvider i18n={consoleI18n}>
-          <ConsoleClientProvider client={client}>
-            <AuthContext.Provider value={auth}>
-              <PublicConfigGate load={() => Promise.resolve(CONFIG)}>
-                <RouterProvider router={router} />
-              </PublicConfigGate>
-            </AuthContext.Provider>
-          </ConsoleClientProvider>
-        </I18nextProvider>
-      </QueryClientProvider>,
-    );
+    const router = show(client, '/staff');
     const values = { role: t('console.staff.role.moderator'), name: 'Rita Nader' };
     fireEvent.click(
       await screen.findByRole(
@@ -88,6 +93,43 @@ describe('a code owed, in the whole console', () => {
     expect(router.state.location.pathname).toBe('/staff');
     expect(
       screen.getByRole<HTMLTextAreaElement>('textbox', { name: t('console.reason.label') }).value,
+    ).toBe(REASON);
+  }, 30_000);
+
+  it('keeps a legal text being published, on the settings page', async () => {
+    let owes = false;
+    const { client } = fakeClient(
+      asStaff(['admin'], ({ name }) => {
+        if (name === 'admin_publish_legal_document') owes = true;
+        if (owes) return refused('mfa_required', 403);
+        return ok(name.startsWith('admin_list_') ? [] : null);
+      }),
+    );
+    const router = show(client, '/settings');
+    fireEvent.change(
+      await screen.findByRole(
+        'combobox',
+        { name: t('console.reference.column.text') },
+        { timeout: 10_000 },
+      ),
+      { target: { value: 'licences' } },
+    );
+    const type = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
+    type(t('console.reference.column.version'), 'licences@v2');
+    type(t('console.reference.column.title'), 'Licences');
+    type(t('console.reference.body'), 'A fictitious text.');
+    fireEvent.click(screen.getByRole('button', { name: t('console.reference.publishOpen') }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.change(dialog.getByRole('textbox', { name: t('console.reason.label') }), {
+      target: { value: REASON },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: t('console.reference.publish') }));
+    await dialog.findByRole('textbox', { name: t('console.stepup.code') });
+    await wait(2500);
+    expect(router.state.location.pathname).toBe('/settings');
+    expect(
+      dialog.getByRole<HTMLTextAreaElement>('textbox', { name: t('console.reason.label') }).value,
     ).toBe(REASON);
   }, 30_000);
 });

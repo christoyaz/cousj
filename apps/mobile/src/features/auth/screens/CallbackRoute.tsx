@@ -10,10 +10,13 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { getSupabase } from '../../../lib/supabase';
 import { BOOT_TIMEOUT_MS, bootHref, useBoot } from '../../boot';
-import { completeCallback } from '../sign-in';
+import { completeCallback, isStepUpRunning } from '../sign-in';
 import { signInBuild } from '../sign-in-build';
 import { WELCOME_REFUSED } from './welcome-answer';
 import { SigningInScreen } from './SigningInScreen';
+
+/** How long a refused callback waits for the stored session before it counts as none (B43). */
+const SESSION_READ_MS = 3000;
 
 /** The callback URL as the phone handed it over, from the route's parameters, every value of every name. */
 export function callbackUrl(
@@ -47,11 +50,36 @@ export function CallbackRoute() {
       return;
     }
     const url = callbackUrl(build.redirectTo, params);
-    void completeCallback(getSupabase().auth, url).then((result) => {
-      if (result.kind === 'signedIn') setSignedIn(true);
-      else if (result.error.code === 'not_eligible') {
+    // A step-up (M61) is waiting for this link: the member is signed in already, so whatever the answer, the route
+    // goes back to the page that asked, which reads the result of its own sign-in (B43).
+    const stepUp = isStepUpRunning();
+    // A refused or broken callback goes back to M02, unless the member is signed in: a step-up whose sign-in settled
+    // before this effect ran (a refusal needs no network) has the page that asked for it underneath.
+    const leaveAfterRefusal = async (code: string) => {
+      // A session that cannot be read counts as none: the member leaves for the welcome page, never stays on the splash.
+      // A read that never answers (an expired session waiting on a refresh with no network) counts as none after a short wait.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const session = await Promise.race([
+        getSupabase()
+          .auth.getSession()
+          .then(({ data }) => data.session)
+          .catch(() => null),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), SESSION_READ_MS);
+        }),
+      ]);
+      clearTimeout(timer);
+      if (session !== null && router.canGoBack()) router.back();
+      else if (code === 'not_eligible') {
         router.dismissTo({ pathname: '/welcome', params: { answer: WELCOME_REFUSED } });
       } else router.dismissTo('/welcome');
+    };
+    void completeCallback(getSupabase().auth, url).then((result) => {
+      if (stepUp) {
+        if (router.canGoBack()) router.back();
+        else router.replace('/privacy/delete');
+      } else if (result.kind === 'signedIn') setSignedIn(true);
+      else void leaveAfterRefusal(result.error.code);
     });
   }, [params, router]);
 

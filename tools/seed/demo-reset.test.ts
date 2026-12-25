@@ -1,7 +1,7 @@
 // B23 part a3: `pnpm demo:reset --target local`. Local only: staging's reset runs on its host
 // (infra/scripts/demo-reset.sh, the student's to run); any other target is refused before anything runs.
 import { describe, expect, it } from 'vitest';
-import { LEGAL_TEXTS_SQL, parseAgo, parseTarget, resetSteps } from './demo-reset.ts';
+import { LEGAL_TEXTS_SQL, parseAgo, parseTarget, parseTodayIn, resetSteps } from './demo-reset.ts';
 
 describe('demo:reset targets (02 §14.2: refuses production)', () => {
   it('accepts local only', () => {
@@ -76,5 +76,17 @@ describe('demo:reset --ago', () => {
   it('does not loosen the target: no other target takes it', () => {
     expect(() => parseTarget(['--target', 'staging', '--ago', '53'])).toThrow(/staging/);
     expect(() => parseTarget(['--ago', '53'])).toThrow(/--target local/);
+  });
+});
+
+describe("--today-in: when today's trip leaves (the phone flows need it soon)", () => {
+  it('is left to the seed without it, and read as whole seconds', () => {
+    expect(parseTodayIn(['--target', 'local'])).toBeUndefined();
+    expect(parseTodayIn(['--target', 'local', '--today-in', '220'])).toBe(220);
+    expect(parseTarget(['--today-in', '220', '--target', 'local'])).toBe('local');
+  });
+
+  it.each([['x'], [''], ['-1'], ['86400']])('refuses %s', (value) => {
+    expect(() => parseTodayIn(['--today-in', value])).toThrow(/--today-in/);
   });
 });

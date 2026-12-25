@@ -8,9 +8,9 @@
 // and goes to the index, where the boot gate sends a signed-out member to sign-in. The push token's removal
 // (05 M15 "Accept") comes with the notifications step. The member's e-mail is read with the profile but never
 // shown here.
-import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { AppState, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
@@ -45,6 +45,20 @@ export function ProfileTab() {
   const { state } = profile;
   const [asking, setAsking] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  // One page per tap: a second tap before this tab is focused again opens nothing.
+  const leaving = useRef(false);
+  const { refresh } = profile;
+  // Read again when stale, on return to the tab or to the app: Verified is earned while the app is open.
+  useFocusEffect(
+    useCallback(() => {
+      leaving.current = false;
+      refresh?.();
+      const returned = AppState.addEventListener('change', (next) => {
+        if (next === 'active') refresh?.();
+      });
+      return () => returned.remove();
+    }, [refresh]),
+  );
 
   const onSignOut = () => {
     setSigningOut(true);
@@ -63,7 +77,11 @@ export function ProfileTab() {
         fullName={`${mine.firstName} ${mine.lastName}`}
         verified={mine.verified}
         faculty={mine.faculty === null ? null : mine.faculty.name}
-        onOpen={(destination) => router.push(PATHS[destination])}
+        onOpen={(destination) => {
+          if (leaving.current) return;
+          leaving.current = true;
+          router.push(PATHS[destination]);
+        }}
         onSignOut={() => setAsking(true)}
       />
     );
