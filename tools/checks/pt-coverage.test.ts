@@ -93,3 +93,15 @@ describe('the attack folder', () => {
     expect(stray).toEqual([]);
   });
 });
+
+describe('the proofs that live outside the attack folder', () => {
+  // pnpm security:all runs them from its own lists, and refuses to run the attack steps when one is missing there.
+  it('are each in a list of tools/security/all.ts', () => {
+    const runner = read('tools/security/all.ts');
+    const unlisted = register.rows
+      .flatMap((row) => row.proof ?? [])
+      .filter((path) => path.endsWith('.int.test.ts') && !path.startsWith('tools/pentest/'))
+      .filter((path) => !runner.includes(`'${path}'`));
+    expect(unlisted).toEqual([]);
+  });
+});

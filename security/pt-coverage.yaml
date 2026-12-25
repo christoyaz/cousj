@@ -288,7 +288,8 @@ rows:
     status: partial
     proof:
       - supabase/tests/database/48-live-sessions.test.sql
-    note: "No table can hold a coordinate (T-LIVE-SCHEMA). The grep of every log sink for the route's coordinates after a full trip needs a live session with positions; it runs with the Maestro golden path (B21)."
+      - tools/pentest/log/pt-log-01.int.test.ts
+    note: 'No table can hold a coordinate (T-LIVE-SCHEMA), and a position sent to eta-live and on the live channel is in no local container log. Not done: the same search after a full route on a phone (the Maestro golden path, B21) and on the staging sinks.'
   - id: PT-LIVE-06
     area: Live location
     status: partial
@@ -439,8 +440,11 @@ rows:
   # ---- PT-LOG: logs (08 §19) -------------------------------------------------------------------------------------
   - id: PT-LOG-01
     area: Logs
-    status: not_built
-    note: 'Not built yet.'
+    status: partial
+    proof:
+      - tools/pentest/log/pt-log-01.int.test.ts
+      - tools/pentest/log/auth-log-level.int.test.ts
+    note: "After a live trip no container log of the local stack and no audit row holds a member's name, e-mail, message, label, token or coordinate. Not searched: the route server, the edge and WAF logs, the other tables, a database dump and a phone golden path."
   # ---- PT-DL: deep links (08 §5) ---------------------------------------------------------------------------------
   - id: PT-DL-01
     area: Deep links
@@ -454,7 +458,7 @@ rows:
     status: partial
     proof:
       - tools/pentest/err/pt-err.int.test.ts
-    note: "Malformed payloads give 4xx with no SQL or stack. PostgREST's own hints can name a function or column; that is not asserted away (a gap). The request id is not built in any layer (PostgREST, Edge Functions and Caddy send none), so 'with a request id' is a gap."
+    note: "Malformed payloads give 4xx with no SQL or stack, and a refusal of search-trips or trip-quote carries a request id. PostgREST's own hints can name a function or column; that is not asserted away (a gap), and PostgREST sends no request id."
   # ---- PT-MOB: the mobile build ----------------------------------------------------------------------------
   - id: PT-MOB-01
     area: Mobile

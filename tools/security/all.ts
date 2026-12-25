@@ -131,7 +131,10 @@ const ATTACK_TESTS = 'tools/pentest';
 const ATTACK_REGISTER = 'security/pt-coverage.yaml';
 
 /** The register's proofs that live with the suites they extend: each is run by an attack step. */
-const REALTIME_PROOFS = ['tools/realtime/user-topic.int.test.ts'];
+const REALTIME_PROOFS = [
+  'tools/realtime/user-topic.int.test.ts',
+  'tools/races/b33-races.int.test.ts',
+];
 const SIGN_IN_PROOFS = ['tools/keycloak/gotrue.int.test.ts', 'tools/keycloak/hooks.int.test.ts'];
 /** A proof as a Vitest filter, relative to tools/. */
 const filterOf = (path: string): string => path.replace(/^tools\/|\.int\.test\.ts$/g, '');
