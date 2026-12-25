@@ -24,3 +24,12 @@ part 5b, which must land first: until trip-quote knows the signed wake it answer
 | Date            | Id  | Decision                                                                                                                                                       | Recorded in full |
 | --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | Wed 23 Dec 2026 | B36 | Decided by Claude (technical): the retry job sends no wake while no trip needs a recompute; the 20-per-run work is trip-quote's, not the job's, as 03 §6 says. | 03 §6            |
+
+## steps-status
+
+```yaml
+steps:
+  B15:
+    status: in-progress
+    notes: 'The route-retry job is built (B36 part 5c). No edge-fetch-safe Semgrep rule, no routing log proof (PT-LOG-01). Graph built 24 Dec but not sent to staging.'
+```

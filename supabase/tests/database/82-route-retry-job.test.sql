@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(19);
+select plan(21);
 set local search_path = "$user", public, extensions;
 
 -- 1. The schedule and the catalogue.
@@ -46,6 +46,13 @@ delete from vault.secrets where name in ('internal_functions_url', 'internal_fun
 delete from private.job_runs where job = 'route-retry';
 select is(private.job_route_retry(now()), 0, 'with no address or secret in Vault the wake queues nothing');
 select is((select r.error from private.job_runs as r where r.job = 'route-retry'), 'wake: not_configured', 'and the run says so');
+
+-- 4b. A fault in the wake itself is recorded by its sqlstate (never its message), and the run still closes.
+create or replace function private.recompute_candidates(p_now timestamptz, p_limit integer default 20) returns jsonb
+language plpgsql as $f$ begin raise exception 'fictitious fault with a message that must not be recorded' using errcode = 'PT500'; end $f$;
+delete from private.job_runs where job = 'route-retry';
+select is(private.job_route_retry(now()), 0, 'a fault while reading the work wakes nothing and does not raise');
+select is((select r.error from private.job_runs as r where r.job = 'route-retry'), 'wake: PT500', 'and the run holds the sqlstate only');
 
 -- 5. Nobody else may run it.
 select is((select count(*) from information_schema.routine_privileges as p
