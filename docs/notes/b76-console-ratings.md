@@ -4,13 +4,13 @@
 
 ### Added
 
-- B76: the console member page shows a member's rating average, count and tags, only while `features.ratings` is on.
+- B76: the server sends a member's rating average, count and tags on the console's member read, only while `features.ratings` is on.
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                  |
-| --------------- | ---- | -------------------------------------------------------------- |
-| Thu 24 Dec 2026 | B76  | Claude Sonnet: the Ratings block, its server key, tests first. |
+| Date            | Step | What was done                                                    |
+| --------------- | ---- | ---------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B76  | Claude Sonnet: the server key of the Ratings block, tests first. |
 
 ## decisions-log
 
