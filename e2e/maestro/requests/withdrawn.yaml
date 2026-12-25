@@ -1,0 +1,59 @@
+# proof-withdraw (M13; row F-09): a passenger withdraws a request. Léa Azar signs in and withdraws her seeded
+# request on T1 from Requests: it leaves Sent. Then the driver (karim.haddad) signs in: it is gone from To answer
+# and Jad Tannous's stays; the inbox says one was withdrawn.
+# State it needs: `pnpm demo:reset --target local` and the local stack. Two personas: the runner gives
+# CLEAR_CHROME=yes (an emulator only; it deletes all of Chrome's data).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 24 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - proof
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'lea.azar'
+- tapOn: 'Requests.*'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible: 'Your request · .*, to CST.*'
+    timeout: 30000
+- assertVisible: 'Withdraw'
+- takeScreenshot: proof-withdraw-before
+- tapOn: 'Withdraw'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible: "You haven't sent any requests\\.|No requests\\..*"
+    timeout: 30000
+- assertNotVisible: 'Your request · .*'
+- takeScreenshot: proof-withdraw-withdrawn
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'karim.haddad'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible:
+      id: 'home.bell'
+    timeout: 30000
+- tapOn:
+    id: 'home.bell'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.list'
+    timeout: 30000
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible: '.*Request withdrawn.*'
+    timeout: 30000
+- takeScreenshot: proof-withdraw-inbox
+- back
+- tapOn: 'Requests.*'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible: 'Jad Tannous, Asks for a seat.*'
+    timeout: 30000
+- assertNotVisible: 'Léa Azar.*Asks for a seat.*'
+- takeScreenshot: proof-withdraw-driver

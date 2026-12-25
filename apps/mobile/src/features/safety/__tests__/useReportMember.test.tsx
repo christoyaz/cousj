@@ -252,4 +252,36 @@ describe('useReportMember', () => {
     await act(() => result.current.reset());
     expect(result.current.status).toBe('idle');
   });
+
+  it('files a report of one message, named by its id, from the chat (05 M42)', async () => {
+    const { result } = await setup();
+    await act(async () => {
+      await result.current.submit(KARIM, submission(), '12');
+    });
+    expect(mockReport.mock.calls[0]?.[1]).toMatchObject({
+      targetKind: 'message',
+      targetId: '12',
+      source: 'chat',
+      includeConversation: true,
+    });
+  });
+
+  it('gives a report of another message its own key, and blocks the member, not the message', async () => {
+    mockReport.mockResolvedValue(refusal('unknown'));
+    const { result } = await setup();
+    await act(async () => {
+      await result.current.submit(KARIM, submission(), '12');
+    });
+    await act(async () => {
+      await result.current.submit(KARIM, submission(), '13');
+    });
+    expect(mockReport.mock.calls[1]?.[1]).not.toMatchObject({
+      clientRequestId: mockReport.mock.calls[0]?.[1].clientRequestId,
+    });
+    mockReport.mockResolvedValue(filed);
+    await act(async () => {
+      await result.current.submit(KARIM, submission({ alsoBlock: true }), '13');
+    });
+    expect(mockBlock.mock.calls[0]?.[1]).toMatchObject({ userId: KARIM });
+  });
 });

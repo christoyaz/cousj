@@ -4,7 +4,7 @@
 // with no result the EmptyState line naming the window and the campus; a failed search the ErrorState; and
 // Post my request in the bar in every state. Fed by props; the people, campus and times are fictitious.
 import BottomSheet from '@gorhom/bottom-sheet';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, AccessibilityInfo, Platform } from 'react-native';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
 import { renderWithI18n } from '../../../test/render';
@@ -336,5 +336,54 @@ describe('SearchResultsScreen, the three heights (05 §4.9, S0-66, S0-94; M23)',
     expect(
       (StyleSheet.flatten(strip.props.style as object) as { height: number }).height,
     ).toBeGreaterThan(0);
+  });
+});
+
+describe('estimated detours (04 §2.9)', () => {
+  const LINE = 'Detour estimated';
+
+  it('says so above the rows when the server could not refine', async () => {
+    await show({ state: { status: 'ready', results: [FIRST, SECOND], estimated: true } });
+    expect(screen.getByText(LINE)).toBeOnTheScreen();
+  });
+
+  it('says nothing of a refined list, nor with no result', async () => {
+    await show({ state: { status: 'ready', results: [FIRST] } });
+    expect(screen.queryByText(LINE)).not.toBeOnTheScreen();
+    await screen.unmount();
+    await show({ state: { status: 'ready', results: [], estimated: true } });
+    expect(screen.queryByText(LINE)).not.toBeOnTheScreen();
+  });
+});
+
+describe('SearchResultsScreen, said on iPhone (07 §9.2)', () => {
+  const said = () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    return jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation(() => undefined);
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it('says how many drivers were found', async () => {
+    const announce = said();
+    await show();
+    expect(announce).toHaveBeenCalledWith('2 drivers going to CXA North Hill', { queue: true });
+  });
+
+  it('says that none was found', async () => {
+    const announce = said();
+    await show({ state: { status: 'ready', results: [] } });
+    expect(announce).toHaveBeenLastCalledWith(expect.stringMatching(/^No driver matches/u), {
+      queue: true,
+    });
+  });
+
+  it('is a live line on Android too, for the heading and for none found', async () => {
+    await show();
+    expect(screen.getByRole('header').props.accessibilityLiveRegion).toBe('polite');
+    await screen.unmount();
+    await show({ state: { status: 'ready', results: [] } });
+    expect(screen.getByText(/^No driver matches/u).props.accessibilityLiveRegion).toBe('polite');
   });
 });

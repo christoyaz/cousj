@@ -7,6 +7,7 @@ import { AccessibilityInfo, Keyboard, Platform, Text } from 'react-native';
 import { expectTouchTarget } from '../test/touch-target';
 import { renderWithI18n } from '../test/render';
 import { AppBottomSheet, SheetFlatList, sheetSnapPoints } from './AppBottomSheet';
+import { TopOffset } from './RibbonFrame';
 
 interface SheetProps {
   index: number;
@@ -133,6 +134,32 @@ describe('AppBottomSheet', () => {
     expect(snap).toHaveBeenLastCalledWith(0);
     expect(onIndexChange).toHaveBeenLastCalledWith(0, expect.any(Number));
     expect(handle()).toHaveAccessibleName('Show more');
+  });
+
+  it('leaves the ribbon out of the window it snaps to (05 §4.7)', async () => {
+    await renderSheet();
+    const full = lastSheet(draw).snapPoints[2] ?? 0;
+    draw.mockClear();
+    await renderWithI18n(
+      <TopOffset.Provider value={72}>
+        <AppBottomSheet peek={<Text>{PEEK}</Text>} bar={<Text>{BAR}</Text>} />
+      </TopOffset.Provider>,
+    );
+    expect(lastSheet(draw).snapPoints[2]).toBe(full - 72);
+  });
+
+  // 05 §4.9: the half's top is at mid-screen. The ribbon takes its head off the page, not off the screen, so a
+  // half measured in the page sits lower and shows less of the sheet above the bar.
+  it('keeps the half’s top at mid-screen under the ribbon', async () => {
+    await renderSheet();
+    const half = lastSheet(draw).snapPoints[1] ?? 0;
+    draw.mockClear();
+    await renderWithI18n(
+      <TopOffset.Provider value={72}>
+        <AppBottomSheet peek={<Text>{PEEK}</Text>} bar={<Text>{BAR}</Text>} />
+      </TopOffset.Provider>,
+    );
+    expect(lastSheet(draw).snapPoints[1]).toBe(half);
   });
 
   it('reports the height a drag settles on, so the screen can hide its map buttons at full', async () => {

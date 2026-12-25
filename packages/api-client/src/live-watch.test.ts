@@ -102,7 +102,11 @@ describe('watchLiveCar', () => {
     expect(open).toHaveBeenCalledWith(`live:${S1}`, {
       config: { private: true },
     });
-    expect(handlers.onSession).toHaveBeenCalledWith({ status: 'active', sessionId: S1 });
+    expect(handlers.onSession).toHaveBeenCalledWith({
+      status: 'active',
+      sessionId: S1,
+      expiresAt: EXPIRES,
+    });
     expect(handlers.onJoin).toHaveBeenCalledWith('joined');
     channels[0]?.emit('pos', POS);
     expect(handlers.onPos).toHaveBeenCalledWith(POS);

@@ -339,13 +339,15 @@ rows:
     status: partial
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: 'Every member-callable function, an injection string in each text parameter in turn; no 5xx, no SQL in the body, no row changed in any public table (a content hash). The run reaches only part of the text parameters (24 on the local schema when it was written; the test requires more than 20, as the call succeeds or its refusal names the parameter as its field); the rest are refused by an earlier check on a stand-in value (staff-only admin_* functions, calls that need a trip, a conversation or a request of the caller, a driver attestation, enumerated text values). The rule that no SQL is built from a string is held by the sql-conventions check and the RPC tests.'
+      - tools/pentest/inj/pt-inj-state.int.test.ts
+    note: 'Every member-callable function, an injection string in each text parameter in turn, and each string field of the member Edge Function bodies: no 5xx, no SQL in the body. pt-inj reaches the parameters a member with no trip can; pt-inj-state calls the member ones that need a trip, a seat, a chat or a driver declaration. Not yet attacked with a state: the staff-only admin_* functions. That no SQL is built from a string is also held by the sql-conventions check.'
   - id: PT-INJ-02
     area: Injection
     status: partial
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
-    note: 'The same run sends a payload inside an object to the jsonb parameters, but reaches only report_arrival.p_evidence (the test requires at least one). The admin_* ones are staff-only; publish_trip.p_repeat is refused before it (the driver attestation) and update_trip.p_patch needs a trip of the caller. The others are not exercised.'
+      - tools/pentest/inj/pt-inj-state.int.test.ts
+    note: 'The same two runs send the strings inside one key of the jsonb parameters of member functions. Their other keys do not get them, the staff-only admin_* ones are not reached, and arguments of other types are refused by their type and are not attacked here.'
   - id: PT-INJ-03
     area: Injection
     status: proven
@@ -354,8 +356,10 @@ rows:
     note: 'PostgREST filter, order, limit and select syntax in table reads, and no private table through select=*.'
   - id: PT-INJ-04
     area: Injection
-    status: not_built
-    note: 'Not built yet.'
+    status: proven
+    proof:
+      - tools/pentest/inj/pt-inj-04.int.test.ts
+    note: 'Text with LF, CR and CRLF breaks starts no line in any log of the local stack (the hosts’ proxy is not in it), under the database log level the hosts set.'
   # ---- PT-XSS: markup in names, notes, messages and reports (08 §14.4) -------------------------------------------
   - id: PT-XSS-01
     area: XSS
@@ -449,3 +453,125 @@ rows:
     proof:
       - tools/pentest/err/pt-err.int.test.ts
     note: "Malformed payloads give 4xx with no SQL or stack. PostgREST's own hints can name a function or column; that is not asserted away (a gap). The request id is not built in any layer (PostgREST, Edge Functions and Caddy send none), so 'with a request id' is a gap."
+  # ---- PT-MOB: the mobile build ----------------------------------------------------------------------------
+  - id: PT-MOB-01
+    area: Mobile
+    status: not_local
+    note: MobSF static analysis needs a built APK; run on the release candidate.
+  - id: PT-MOB-02
+    area: Mobile
+    status: partial
+    proof:
+      - tools/pentest/mob/pt-mob.int.test.ts
+    note: 'A staging Android bundle exported here holds no secret key, token, private key or service account. It carries only this machine’s public variables: what an EAS build inlines, the APK and the iOS bundle are not seen.'
+  - id: PT-MOB-03
+    area: Mobile
+    status: partial
+    proof:
+      - tools/checks/cleartext-guard.test.ts
+      - tools/checks/native-guard.test.ts
+    note: 'cleartext-guard and native-guard refuse cleartext for staging and production in CI. Traffic of an installed app is not observed.'
+  - id: PT-MOB-04
+    area: Mobile
+    status: partial
+    proof:
+      - tools/pentest/mob/pt-mob.int.test.ts
+    note: 'The app’s own manifest exports the launcher activity only. Library components enter at Gradle’s manifest merge and are checked by MobSF on an APK.'
+  - id: PT-MOB-05
+    area: Mobile
+    status: not_local
+    note: adb logcat needs a device or emulator running the build.
+  - id: PT-MOB-06
+    area: Mobile
+    status: partial
+    proof:
+      - tools/pentest/mob/pt-mob.int.test.ts
+    note: 'Android backup is off in the generated manifest. An installed build is not inspected.'
+  # ---- PT-BIZ, PT-MOD: abuse of the ride rules and of staff powers ------------------------------------------
+  - id: PT-BIZ-01
+    area: Business logic
+    status: proven
+    proof:
+      - tools/races/b33-races.int.test.ts
+    note: 'Twenty accepts at once on the last seat: one booking, nineteen seat_unavailable.'
+  - id: PT-BIZ-02
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/24-request-rpcs.test.sql
+    note: 'A driver cannot ask for a seat on their own trip.'
+  - id: PT-BIZ-03
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/24-request-rpcs.test.sql
+    note: 'A past departure, and 14 and 15 minutes before it, are too_late.'
+  - id: PT-BIZ-04
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/36-send-message.test.sql
+    note: 'The per-minute and per-day caps of the send RPC, with the per-minute setting lowered; messages are sent one after another.'
+  - id: PT-BIZ-05
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/58-invites-limits.test.sql
+    note: 'A new invite inside the 7-day cool-down after a decline is refused.'
+  - id: PT-BIZ-06
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/58-invites.test.sql
+    note: 'A pin of another campus, direction, day or corridor is no_match.'
+  - id: PT-MOD-01
+    area: Moderation
+    status: proven
+    proof:
+      - supabase/tests/rls/public.messages.test.sql
+      - supabase/tests/database/49-live-topic.test.sql
+      - supabase/tests/database/48-live-sessions.test.sql
+    note: 'Staff read no message table and join no live topic. A thread attached to a report is read through its own audited RPC, as design 08 allows.'
+  - id: PT-MOD-02
+    area: Moderation
+    status: proven
+    proof:
+      - supabase/tests/database/60-sanction-ban.test.sql
+      - supabase/tests/database/86-deletion-open-report.test.sql
+    note: 'A moderator cannot ban.'
+  - id: PT-MOD-03
+    area: Moderation
+    status: partial
+    proof:
+      - supabase/tests/database/52-admin-report-reads.test.sql
+      - supabase/tests/database/81-report-conversation.test.sql
+      - supabase/tests/database/51-user-reads.test.sql
+      - supabase/tests/database/51-console-disputes.test.sql
+      - supabase/tests/database/80-list-audit.test.sql
+      - supabase/tests/database/81-audit-catalogue.test.sql
+    note: 'Opening a report, its conversation, a contest or a member, searching members and listing the audit log each write an audit row, each shown in its own test. The report and contest queues (the parties by name, no note, evidence or message text) and the trail of one report are unaudited by design (06 §10). The catalogue sweep (81-audit-catalogue) catches a new admin RPC that does not audit, unless it is declared stable or is exempted there.'
+  - id: PT-MOD-04
+    area: Moderation
+    status: proven
+    proof:
+      - supabase/tests/database/02-audit-log.test.sql
+      - supabase/tests/rls/private.audit_log.test.sql
+    note: 'Not even the owner updates, deletes or truncates the audit log; staff have no write on it.'
+  # ---- PT-AUTHZ, PT-EF: no session and no signature --------------------------------------------------------
+  - id: PT-AUTHZ-01
+    area: Anonymous
+    status: proven
+    proof:
+      - tools/pentest/authz/pt-authz-01.int.test.ts
+      - supabase/tests/database/09-member-places.test.sql
+    note: 'Tables and RPCs of the exposed schemas, GraphQL, Edge Functions, the four private Realtime topic kinds and Storage. An internal function with no secret here is shown only to run nothing.'
+  - id: PT-EF-01
+    area: Edge Functions
+    status: partial
+    proof:
+      - tools/pentest/ef/pt-ef-01.int.test.ts
+      - supabase/functions/export-my-data/export.test.ts
+      - supabase/functions/_shared/internal-auth.test.ts
+      - supabase/functions/_shared/internal-handler.test.ts
+      - supabase/functions/ops-health/health.test.ts
+    note: 'Tokens nobody signed and a user id in the body, live. The four internal functions are not configured on this stack, and the export function only under `pnpm dev:up`, not under CI’s bare start, so both its refusal and `internal` are accepted: their own checks are in their Deno tests.'

@@ -6,11 +6,12 @@
 // run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
-// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--out <folder>]
+// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map test] [--font-scale <x.y>] [--out <folder>]
 import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
   existsSync,
+  cpSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -20,10 +21,14 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse, parseAllDocuments } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
+import { psql } from '../security/db.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
 import { CRASHED } from './maestro-crash.ts';
+import { TEST_MAP_URL } from './test-map.ts';
 
 const MAX_QUARANTINED = 2;
+/** The flows the run of 24 Dec never reached: each part starts with one of them. */
+const FIRST = ['trips/edit-notifies-free-cancel.yaml', 'trips/late-passenger-cancel.yaml'];
 /** Chrome keeps Keycloak's session, and Keycloak refuses a second persona in the same browser. */
 export const CLEAR_BROWSER = ['shell', 'pm', 'clear', 'com.android.chrome'];
 
@@ -32,25 +37,106 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
   // Its second persona signs in on the same browser (its header).
   if (file === 'arrival/contest-no-show.yaml') return { CLEAR_CHROME: 'yes' };
-  if (file !== 'find/search-request.yaml') return {};
+  if (['requests/declined.yaml', 'requests/withdrawn.yaml', 'requests/expired.yaml'].includes(file))
+    return { CLEAR_CHROME: 'yes' };
+  const campuses = file === 'find/campus-separation.yaml';
+  if (file !== 'find/search-request.yaml' && !campuses) return {};
   // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
   // today in Beirut that is not a Monday (02 §14.2). Maya holds a seat on it, so Rana searches: no seat, and a recent
-  // pin on Karim's way, which is where the pin picker opens.
+  // pin on Karim's way, which is where the pin picker opens. The campus flow also searches the day of his T2 (to
+  // CSM), the next such day.
   const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
-  const then = new Date(`${today}T12:00:00Z`);
-  then.setUTCDate(then.getUTCDate() + 1);
-  const skipped = then.getUTCDay() === 1;
-  if (skipped) then.setUTCDate(then.getUTCDate() + 1);
-  // The app names tomorrow "Tomorrow", and writes a later day as lib/time's formatDate does, with the device's own
-  // punctuation, so the comma is optional (Maestro reads a regex).
-  const day = new Intl.DateTimeFormat('en-GB', {
+  const first = notMondayAfter(new Date(`${today}T12:00:00Z`));
+  const env = {
+    PERSONA_USERNAME: 'rana.nassar',
+    SEARCH_DAY: first.tomorrow ? 'Tomorrow' : dayChip(first.date),
+  };
+  // It signs in once for each search, on the same browser.
+  return campuses
+    ? { ...env, SECOND_DAY: dayChip(notMondayAfter(first.date).date), CLEAR_CHROME: 'yes' }
+    : env;
+}
+
+/** The next day that is not a Monday, and whether it is the very next one. */
+function notMondayAfter(day: Date): { date: Date; tomorrow: boolean } {
+  const date = new Date(day);
+  date.setUTCDate(date.getUTCDate() + 1);
+  const skipped = date.getUTCDay() === 1;
+  if (skipped) date.setUTCDate(date.getUTCDate() + 1);
+  return { date, tomorrow: !skipped };
+}
+
+/**
+ * A later day's chip, as lib/time's formatDate writes it, with the device's own punctuation, so the comma is optional
+ * (Maestro reads a regex). The app names the first day after today "Tomorrow" instead.
+ */
+function dayChip(date: Date): string {
+  return new Intl.DateTimeFormat('en-GB', {
     timeZone: 'UTC',
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-  }).format(then);
-  const written = day.replace(/^(\w+),? /, '$1,? ');
-  return { PERSONA_USERNAME: 'rana.nassar', SEARCH_DAY: skipped ? written : 'Tomorrow' };
+  })
+    .format(date)
+    .replace(/^(\w+),? /, '$1,? ');
+}
+
+/**
+ * SQL run on the local database after the reset and before the flow (its header says why); only with --reset.
+ * No flow can wait out a request's life (03 RQ-5), so the trip tick's expiry job runs with a later p_now.
+ */
+export function flowSql(file: string): string | undefined {
+  return file === 'requests/expired.yaml'
+    ? "select private.job_expire_requests(now() + interval '3 days');\n"
+    : undefined;
+}
+
+/** How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each. */
+export function flowTimeoutMs(file: string): number {
+  return file === 'find/campus-separation.yaml' ? 900_000 : 600_000;
+}
+
+/**
+ * The reset before each flow. The flows start today's trip and arrive within minutes of the reset, so it leaves 220 s
+ * after it here; the demo's own reset leaves it later (tools/seed, demo.json).
+ */
+export const RESET_ARGS = [
+  'tools/dev/lan-env.ts',
+  process.execPath,
+  'tools/seed/demo-reset.ts',
+  '--target',
+  'local',
+  '--today-in',
+  '220',
+];
+
+/** The local stack's database pointed at the test map (test-map.ts); a reset empties the URLs again. */
+export const MAP_SETTING_ARGS = [
+  'exec',
+  'supabase_db_cousj',
+  'psql',
+  '-U',
+  'postgres',
+  '-d',
+  'postgres',
+  '-v',
+  'ON_ERROR_STOP=1',
+  '-c',
+  Object.entries({
+    'map.tiles_source': 'self',
+    'map.tiles_url': `pmtiles://${TEST_MAP_URL}/test.pmtiles`,
+    'map.glyphs_url': `${TEST_MAP_URL}/fonts`,
+    'map.sprite_url': `${TEST_MAP_URL}/sprite`,
+  })
+    .map(
+      ([key, value]) => `update public.app_settings set value = '"${value}"' where key = '${key}'`,
+    )
+    .join('; '),
+];
+
+/** A flow tagged nomap runs as it is, so "Map unavailable" stays covered. */
+export function wantsMap(flow: Flow, map: Options['map']): boolean {
+  return map !== undefined && !flow.tags.includes('nomap');
 }
 
 /** The shell loop run on the device: adb's recorder stops itself after three minutes, so it is started again. */
@@ -74,6 +160,17 @@ export interface Options {
   out: string;
   reset: boolean;
   minutes: number;
+  part?: Part;
+  /** The map to set after each reset: a run with no tile server draws no map otherwise. */
+  map?: 'test';
+  /** The device's font scale, put back after the one flow that needs 2.0. */
+  fontScale: string;
+}
+
+/** One of the runs that share a suite side by side: every flow is in exactly one. */
+export interface Part {
+  number: number;
+  of: number;
 }
 
 export interface Quarantined {
@@ -105,6 +202,7 @@ export function parseArgs(argv: string[]): Options {
     out: 'out',
     reset: false,
     minutes: 60,
+    fontScale: '1.0',
   };
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i];
@@ -123,6 +221,12 @@ export function parseArgs(argv: string[]): Options {
     else if (name === '--out' && value !== '') options.out = value;
     else if (name === '--minutes' && /^[1-9][0-9]{0,2}$/.test(value))
       options.minutes = Number(value);
+    else if (name === '--map' && value === 'test') options.map = value;
+    else if (name === '--part' && /^[1-9]\/[1-9]$/.test(value)) {
+      const [number, of] = value.split('/').map(Number) as [number, number];
+      if (number > of) fail(`no such part: ${value}`);
+      options.part = { number, of };
+    } else if (name === '--font-scale' && /^[12]\.[0-9]$/.test(value)) options.fontScale = value;
     else fail(`unknown argument or value: ${String(name)} ${value}`);
   }
   if (options.suite === '') fail('name the suite: --suite <tag>');
@@ -173,19 +277,38 @@ export function parseQuarantine(text: string, flows: readonly Flow[]): Quarantin
   });
 }
 
+/** A part's flows: FIRST at the front, then dealt out in turn. */
+export function partFlows(flows: readonly Flow[], part: Part): Flow[] {
+  const rank = (f: Flow): number => FIRST.indexOf(f.file) + 1 || FIRST.length + 1;
+  return [...flows]
+    .sort((a, b) => rank(a) - rank(b))
+    .filter((_, i) => i % part.of === part.number - 1);
+}
+
+/** Where a passing flow's video is kept for the demo, one folder per scene it is tagged with (B111). */
+export function sceneVideos(flow: Flow, attempt: string): string[] {
+  return flow.tags.flatMap((tag) => {
+    const scene = /^scene:(DS-[A-Za-z0-9-]+)$/.exec(tag)?.[1];
+    return scene === undefined ? [] : [`scenes/${scene}/${attempt}`];
+  });
+}
+
 export function runSuite(input: {
   flows: readonly Flow[];
   suite: string;
   retry: 0 | 1;
   quarantine: readonly Quarantined[];
+  part?: Part;
   /** One run of a flow; true when it passed, 'crashed' when the app died under it, which is never run again. */
   attempt: (file: string, number: number) => boolean | 'crashed';
   timeIsUp?: () => boolean;
   /** Called after each flow with what is known so far, so a cancelled job still leaves a report. */
   report?: (outcome: Outcome) => void;
 }): Outcome {
-  const selected = input.flows.filter((f) => f.tags.includes(input.suite));
-  if (selected.length === 0) fail(`no flow is tagged ${input.suite}`);
+  const tagged = input.flows.filter((f) => f.tags.includes(input.suite));
+  const selected = input.part === undefined ? tagged : partFlows(tagged, input.part);
+  // A part may hold nothing (a one-flow suite in two parts); a tag no flow carries is a mistake.
+  if (tagged.length === 0) fail(`no flow is tagged ${input.suite}`);
   const outcome: Outcome = {
     exitCode: 0,
     passed: [],
@@ -259,13 +382,26 @@ async function main(): Promise<void> {
     // Through lan-env, as dev:up starts the stack: the reset restarts services that read the issuer.
     if (
       options.reset &&
-      spawnSync(
-        process.execPath,
-        ['tools/dev/lan-env.ts', process.execPath, 'tools/seed/demo-reset.ts', '--target', 'local'],
-        { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 },
-      ).status !== 0
+      spawnSync(process.execPath, RESET_ARGS, { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 })
+        .status !== 0
     ) {
       console.error(`maestro-run: the demo reset before ${name} failed`);
+      return false;
+    }
+    const sql = flowSql(file);
+    if (options.reset && sql !== undefined) {
+      try {
+        psql(sql);
+      } catch {
+        console.error(`maestro-run: the SQL step before ${name} failed`);
+        return false;
+      }
+    }
+    if (
+      wantsMap(flows.find((f) => f.file === file) ?? { file, tags: [] }, options.map) &&
+      spawnSync('docker', MAP_SETTING_ARGS, { stdio: 'inherit', timeout: 60_000 }).status !== 0
+    ) {
+      console.error(`maestro-run: the map setting before ${name} failed`);
       return false;
     }
     if (!adb(CLEAR_BROWSER)) {
@@ -306,18 +442,29 @@ async function main(): Promise<void> {
         cwd: join(out, 'screenshots'),
         env: maestroEnv(process.env),
         stdio: 'inherit',
-        timeout: 600_000,
+        timeout: flowTimeoutMs(file),
       },
     );
-    if (large) fontScale('1.0');
+    if (large) fontScale(options.fontScale);
     if (options.record) {
       // The stop mark ends the loop; SIGINT lets the running part close its file, then it is pulled.
       adb([
         'shell',
         `touch ${remote}/stop; pkill -INT screenrecord; while pgrep screenrecord >/dev/null; do sleep 1; done`,
       ]);
-      if (!adb(['pull', remote, join(out, 'video', name)]))
-        console.error(`maestro-run: no video of ${name}`);
+      const video = join(out, 'video', name);
+      if (!adb(['pull', remote, video])) console.error(`maestro-run: no video of ${name}`);
+      else if (result.status === 0 && readdirSync(video).some((f) => f.endsWith('.mp4')))
+        for (const kept of sceneVideos(
+          flows.find((f) => f.file === file) ?? { file, tags: [] },
+          name,
+        ))
+          try {
+            cpSync(video, join(out, kept), { recursive: true });
+          } catch (error) {
+            // A clip is a spare: a full disk must not stop the flows still to run.
+            console.error(`maestro-run: the scene video of ${name} was not kept: ${String(error)}`);
+          }
     }
     if (result.status !== CRASHED) return result.status === 0;
     crashes.push(`CRASHED the app in ${file} (crash/${name}.txt)`);
@@ -333,18 +480,16 @@ async function main(): Promise<void> {
       ...outcome.flaky.map((f) => `FLAKY ${f} (passed on the second run)`),
       ...outcome.quarantined.map((f) => `QUARANTINED ${f} (failed)`),
     ].join('\n');
-  console.log(
-    `maestro-run: ${flows
-      .filter((f) => f.tags.includes(options.suite))
-      .map((f) => f.file)
-      .join(', ')}`,
-  );
+  const tagged = flows.filter((f) => f.tags.includes(options.suite));
+  const mine = options.part === undefined ? tagged : partFlows(tagged, options.part);
+  console.log(`maestro-run: ${mine.map((f) => f.file).join(', ')}`);
   const deadline = Date.now() + options.minutes * 60_000;
   const outcome = runSuite({
     flows,
     suite: options.suite,
     retry: options.retry,
     quarantine,
+    ...(options.part === undefined ? {} : { part: options.part }),
     attempt,
     timeIsUp: () => Date.now() >= deadline,
     report: (so) => {
