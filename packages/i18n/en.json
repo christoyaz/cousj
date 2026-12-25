@@ -1008,6 +1008,7 @@
   "envRibbon.name.staging": "STAGING",
   "envRibbon.name.staging.a11y": "Staging",
   "envRibbon.text": "{{name}} · fictitious data",
+  "e2e.urlLog": "Opened link: {{url}}",
   "errors.account_inactive": "Your account can't do this right now.",
   "errors.already_has_role": "This member already has this role.",
   "errors.auth.cancelled": "Sign-in was cancelled. You can try again.",
