@@ -812,6 +812,16 @@ rpcs:
     others: '42501'
     rules:
       account_deleting: account_inactive
+  # The behaviour: supabase/tests/database/84-privacy-summary.test.sql.
+  get_privacy_summary: # 05 M58: the retention times, open and closed as list_my_consents is
+    call: 'public.get_privacy_summary()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
+    rules:
+      account_deleting: account_inactive
   # B43 part 1 (03 §4.10; 05 M60; 08 §20.10; 02 §6.1.10): drafted by Claude from those rows: the export is the
   # member's own right of access, so every member state may ask, as for the other privacy-centre reads (03 §1.2),
   # and only export-my-data builds it, with the service key. The rules rows are proven by the hand-written
