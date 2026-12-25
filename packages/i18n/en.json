@@ -1357,6 +1357,8 @@
   "privacy.delete.still.dispute": "A disagreement you are part of is still open. Staff decide it. Your account is still deleted by day 10, and the disagreement stays for staff without your name. Only a seat that is itself under a disagreement waits for the decision.",
   "privacy.delete.confirmLabel": "Type your USJ e-mail to confirm",
   "privacy.delete.confirmHelper": "You may be asked to sign in again to confirm.",
+  "privacy.delete.seatAppeared": "One of your rides just changed, so nothing was deleted. Press Delete my account again.",
+  "privacy.delete.stepUpFailed": "We could not confirm it is you. Try again.",
   "privacy.delete.action": "Delete my account",
   "privacy.delete.differentAccountTitle": "A different account",
   "privacy.delete.differentAccount": "That was a different account, so nothing was changed. Sign out, then sign in with the account you want to delete.",

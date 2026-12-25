@@ -50,6 +50,7 @@ describe('demo:reset legal texts', () => {
       "set app.env = 'local';",
       'select private.publish_demo_legal_texts();',
       'select private.publish_demo_privacy_v2();',
+      'select private.publish_demo_privacy_v3();',
     ]);
   });
 });

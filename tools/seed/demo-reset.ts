@@ -108,6 +108,7 @@ export function resetSteps(root: string, node: string): ResetStep[] {
 export const LEGAL_TEXTS_SQL = `set app.env = 'local';
 select private.publish_demo_legal_texts();
 select private.publish_demo_privacy_v2();
+select private.publish_demo_privacy_v3();
 `;
 
 /* v8 ignore next -- @preserve */
