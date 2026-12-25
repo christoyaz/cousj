@@ -7,21 +7,21 @@
 
 ## Functions
 
-| Brief item                        | Slide  | Proof                                                                                         | Open                                                                              |
-| --------------------------------- | ------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Institutional sign-in             | 2, 9   | `tools/keycloak/gotrue.int.test.ts`, `supabase/tests/hooks/`                                  | Keycloak stands in; USJ sign-in never tried                                       |
-| Publish, change, cancel a trip    | 2, 5   | `db/19-publish-trip`, `db/38-trip-edits`, `db/36-cancel`                                      | No app screen to move a published pin                                             |
-| Search and view trips             | 2, 6   | `db/21-search-trips`, `db/20-trip-read`, `app/find/__tests__/`                                | No phone run                                                                      |
-| Handle requests to join           | 2, 5   | `db/28-accept`, `db/29-decline`, `app/requests/__tests__/`                                    | No phone run                                                                      |
-| Driver and passenger messages     | 2, 5   | `db/36-send-message`, `app/chat/__tests__/`                                                   | No phone run                                                                      |
-| Notifications                     | 2, 5   | `db/16-inbox`, `supabase/functions/notify-dispatch/dispatch.test.ts`                          | Push to a real phone                                                              |
-| Suggested: profiles, verification | 7      | `db/32-profile`, `db/40-arrival` (Verified mark)                                              | Photo and vehicle information not built                                           |
-| Suggested: ratings                | 7, 13  | none                                                                                          | Not built                                                                         |
-| Suggested: report and moderation  | 7      | `db/39-reports`, `db/40-block`, `db/55-sanctions`, `apps/console/src/pages/`                  | Chat term list is empty                                                           |
-| Suggested: personal data          | 8      | `db/81-retention-chat`, `db/52-export-account`, `app/privacy/__tests__/ExportScreen.test.tsx` | No deletion screen or web page; some retention rules; legal texts are demo drafts |
-| Suggested: CO2 and shared km      | 13, 14 | none                                                                                          | Not built                                                                         |
-| Suggested: recurring trips        | 4      | `db/55-publish-repeat`, `db/48-materialise-series`                                            | A passenger cannot book every week                                                |
-| Suggested: multi-campus           | 4, 10  | `tools/checks/campus-seed.test.ts`, `db/78-admin-upsert-campus`                               | Trips between two campuses are out of scope                                       |
+| Brief item                        | Slide  | Proof                                                                                         | Open                                                                            |
+| --------------------------------- | ------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Institutional sign-in             | 2, 9   | `tools/keycloak/gotrue.int.test.ts`, `supabase/tests/hooks/`                                  | Keycloak stands in; USJ sign-in never tried                                     |
+| Publish, change, cancel a trip    | 2, 5   | `db/19-publish-trip`, `db/38-trip-edits`, `db/36-cancel`                                      | No app screen to move a published pin                                           |
+| Search and view trips             | 2, 6   | `db/21-search-trips`, `db/20-trip-read`, `app/find/__tests__/`                                | No phone run                                                                    |
+| Handle requests to join           | 2, 5   | `db/28-accept`, `db/29-decline`, `app/requests/__tests__/`                                    | No phone run                                                                    |
+| Driver and passenger messages     | 2, 5   | `db/36-send-message`, `app/chat/__tests__/`                                                   | No phone run                                                                    |
+| Notifications                     | 2, 5   | `db/16-inbox`, `supabase/functions/notify-dispatch/dispatch.test.ts`                          | Push to a real phone                                                            |
+| Suggested: profiles, verification | 7      | `db/32-profile`, `db/40-arrival` (Verified mark)                                              | Photo and vehicle information not built                                         |
+| Suggested: ratings                | 7, 13  | none                                                                                          | Not built                                                                       |
+| Suggested: report and moderation  | 7      | `db/39-reports`, `db/40-block`, `db/55-sanctions`, `apps/console/src/pages/`                  | Chat term list is empty                                                         |
+| Suggested: personal data          | 8      | `db/81-retention-chat`, `db/52-export-account`, `app/privacy/__tests__/ExportScreen.test.tsx` | No deletion screen or web page; no audit log purge; legal texts are demo drafts |
+| Suggested: CO2 and shared km      | 13, 14 | none                                                                                          | Not built                                                                       |
+| Suggested: recurring trips        | 4      | `db/55-publish-repeat`, `db/48-materialise-series`                                            | Weekly seats not yet tried on a phone                                           |
+| Suggested: multi-campus           | 4, 10  | `tools/checks/campus-seed.test.ts`, `db/78-admin-upsert-campus`                               | Trips between two campuses are out of scope                                     |
 
 ## Constraints and level
 

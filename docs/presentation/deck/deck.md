@@ -84,7 +84,7 @@ Picture: a simple drawing, several cars on one road up to a campus, labelled "il
 1:40, 50 s. Notes: The map and "Where to?" are familiar; the rule underneath is not a taxi's. Drivers publish, passengers
 join. A passenger can post a pickup pin and a driver may invite them; the driver still sets the trip. This cost-sharing
 framing matters under Law 243/2012 (our reading, to be confirmed by USJ's legal service).
-Booking the same seat every week is not built (B37: the database can end a standing seat, nothing creates one); what repeats today is the driver's trip. The 9 rows count Zahle's
+A passenger can also ask for that seat every week (B37; tested, not yet tried on a phone). The 9 rows count Zahle's
 Hazerta and Taanayel sites separately; whether Taanayel stays its own destination is open (docs/design/campuses.md Q4).
 Proof: campuses: supabase/migrations/20261222160000_b23_reference_rows.sql, tools/checks/campus-seed.test.ts.
 Repeats and holidays: supabase/tests/database/55-publish-repeat.test.sql, 48-materialise-series.test.sql (skipped days),

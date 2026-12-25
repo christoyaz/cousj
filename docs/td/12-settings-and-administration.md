@@ -58,7 +58,7 @@ Other administration pages built today: overview, reports, contests, members and
 
 On both settings pages, typed values survive another admin's save of another setting, a save is not asked for twice and each field shows its bounds (`SettingsFaults.test.tsx`).
 
-Admins create, edit, open and close campuses at `/campuses` (`CampusDetailPage.test.tsx`). A campus's second tab manages its gates and pickup points (`GatesPanel.test.tsx`). Admin calls list and add or change faculties, and list and publish legal document versions, with no console page yet (`80-admin-reference-data.test.sql`); publishing a new charter or privacy notice makes every member, admins included, accept again. Not built yet in the console: a campus's map preview, places (the database functions exist, step C07), and a jobs page. The audit log page is at `/audit` (B20), and the calendar of holidays and closures at `/calendar` (B44).
+Admins create, edit, open and close campuses at `/campuses` (`CampusDetailPage.test.tsx`). A campus's second tab manages its gates and pickup points (`GatesPanel.test.tsx`). Admin calls list and add or change faculties, and list and publish legal document versions, with no console page yet (`80-admin-reference-data.test.sql`); publishing a new charter or privacy notice makes every member, admins included, accept again. Not built yet in the console: places (the database functions exist, step C07), and a jobs page. The audit log page is at `/audit` (B20), and the calendar of holidays and closures at `/calendar` (B44).
 
 ## Settings that are not in the registry
 

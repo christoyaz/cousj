@@ -35,23 +35,23 @@ TODO(docs): the generated per-requirement rows with pass, N/A or planned and evi
 
 ## MASVS 2.1 (MAS-L1 plus MAS-P)
 
-| Control       | State           | Evidence or gap                                                                                                                         |
-| ------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| STORAGE-1     | Built           | `apps/mobile/src/lib/large-secure-store.ts`; not inspected on a device                                                                  |
-| STORAGE-2     | Partial         | generic push texts, Android backup off (`app.config.ts`); no log check                                                                  |
-| CRYPTO-1, 2   | Partial         | platform cryptography; no MobSF run                                                                                                     |
-| AUTH-1        | Built           | system browser with PKCE, server-side authorisation                                                                                     |
-| AUTH-2        | N/A             | no local biometric gate                                                                                                                 |
-| AUTH-3        | Partial         | step-up for staff high-risk actions; deletion has it in the database (no screen), withdrawal is not built                               |
-| NETWORK-1     | Built in config | `tools/checks/cleartext-guard.ts`; no TLS scan                                                                                          |
-| NETWORK-2     | Excluded        | certificate pinning is out of MAS-L1 (08 §16.4)                                                                                         |
-| PLATFORM-1, 2 | Partial         | deep links validated in code, no WebView for sign-in or legal texts; no fuzzing or MobSF run                                            |
-| PLATFORM-3    | Partial         | no phone numbers; generic notifications                                                                                                 |
-| CODE-1        | Partial         | minimum OS versions set in `app.config.ts`; no test checks them                                                                         |
-| CODE-2        | Partial         | `app.min_version` gate (`features/boot`); ships as 0.0.0, so it blocks no version until an admin sets it                                |
-| CODE-3, 4     | Built           | dependency scanning in CI; schema validation of server answers                                                                          |
-| PRIVACY-1, 2  | Built in part   | foreground-only location guards, no trackers                                                                                            |
-| PRIVACY-3, 4  | Partial         | consents, export, chat and 12-month retention, and deletion in the database built; the deletion screen and the other retention jobs not |
-| RESILIENCE    | Excluded        | outside MAS-L1 (08 §16.4)                                                                                                               |
+| Control       | State           | Evidence or gap                                                                                                                    |
+| ------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| STORAGE-1     | Built           | `apps/mobile/src/lib/large-secure-store.ts`; not inspected on a device                                                             |
+| STORAGE-2     | Partial         | generic push texts, Android backup off (`app.config.ts`); no log check                                                             |
+| CRYPTO-1, 2   | Partial         | platform cryptography; no MobSF run                                                                                                |
+| AUTH-1        | Built           | system browser with PKCE, server-side authorisation                                                                                |
+| AUTH-2        | N/A             | no local biometric gate                                                                                                            |
+| AUTH-3        | Partial         | step-up for staff high-risk actions; deletion has it in the database (no screen), withdrawal is not built                          |
+| NETWORK-1     | Built in config | `tools/checks/cleartext-guard.ts`; no TLS scan                                                                                     |
+| NETWORK-2     | Excluded        | certificate pinning is out of MAS-L1 (08 §16.4)                                                                                    |
+| PLATFORM-1, 2 | Partial         | deep links validated in code, no WebView for sign-in or legal texts; no fuzzing or MobSF run                                       |
+| PLATFORM-3    | Partial         | no phone numbers; generic notifications                                                                                            |
+| CODE-1        | Partial         | minimum OS versions set in `app.config.ts`; no test checks them                                                                    |
+| CODE-2        | Partial         | `app.min_version` gate (`features/boot`); ships as 0.0.0, so it blocks no version until an admin sets it                           |
+| CODE-3, 4     | Built           | dependency scanning in CI; schema validation of server answers                                                                     |
+| PRIVACY-1, 2  | Built in part   | foreground-only location guards, no trackers                                                                                       |
+| PRIVACY-3, 4  | Partial         | consents, export, chat and 12-month retention, and deletion in the database built; the deletion screen and the audit log purge not |
+| RESILIENCE    | Excluded        | outside MAS-L1 (08 §16.4)                                                                                                          |
 
 iOS behaviour is not claimed: iOS evidence comes only from simulator runs.
