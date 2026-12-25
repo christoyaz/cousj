@@ -1,18 +1,45 @@
 // B47's campus sweep, its data (09 §4.5, §4.8): after the demo seed, every active campus has a trip a passenger can
 // find from the trip's own starting spot, with the values the sweep types. Runs on the local stack, in a transaction
 // that is rolled back.
+import { execFileSync } from 'node:child_process';
 import { parseSearchTrips } from '@cousj/schemas';
 import { describe, expect, it } from 'vitest';
 import { parseSweepRows, SWEEP_PREPARE_SQL, SWEEP_SQL, type SweepRow } from '../ci/campus-sweep.ts';
-import { psql } from '../security/db.ts';
+import { read } from '../checks/lib/repo.ts';
+import { DB_CONTAINER } from '../security/db.ts';
 import { demoSql } from './seed.ts';
 
 const RANA = '5b000000-0000-4000-8000-000000000004';
 
+/** psql as supabase_admin, which demo-wipe.sql needs. */
+const admin = (script: string): string =>
+  execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      DB_CONTAINER,
+      'psql',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-qAt',
+      '-v',
+      'ON_ERROR_STOP=1',
+    ],
+    { input: script, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+
 /** The seed, then `broken`, the sweep's own step, and what a search finds for each campus. All rolled back. */
 function sweep(broken: string): { rows: SweepRow[]; found: { campus: string; found: boolean }[] } {
-  const out = psql(`begin;
+  // Other suites leave accounts behind, and the seed refuses a database that has one: the staging wipe goes first, as
+  // the reset runs it (demo-wipe.int.test.ts), inside the transaction. The sweep's own SQL runs as the runner's role.
+  const out = admin(`begin;
+set local app.env = 'staging';
+${read('tools/seed/demo-wipe.sql')}
 ${demoSql(new Date())}
+set local role postgres;
 ${broken}
 ${SWEEP_PREPARE_SQL}
 create temp table sweep as ${SWEEP_SQL.replace(/;\s*$/, '')};
