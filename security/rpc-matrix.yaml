@@ -1302,7 +1302,7 @@ rpcs:
       read_only: invalid_state # past read_only_at, or closed by moderation or a lifted block (detail.reason read_only)
       body_and_code: invalid_input # exactly one of a body and a quick reply; 1 to chat.max_chars after trimming
       code_of_other_side: invalid_input # 03 §3.15's set for the sender's side
-      too_many: rate_limited # chat.max_per_minute per conversation per sender; 300 a day per sender (08 §9.3)
+      too_many: rate_limited # chat.max_per_minute per conversation per sender; limits.messages_per_day per sender (08 §14.2)
   list_conversations: # B35 part 2b, 05 M14: the caller's own threads (37-chat-reads proves the rules)
     call: 'public.list_conversations()'
     allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-SUS, U-PAST, U-CXL, MOD, ADM] # U-SUS reads (03 §4.8)
@@ -1581,6 +1581,7 @@ rpcs:
       U-BAN: account_inactive
     others: not_found # a passenger included: the trip is never revealed to a non-driver
     rules:
+      over_limits_live_starts_per_trip: rate_limited # 08 §14.2: a new start past limits.live_starts_per_trip
       not_the_trips_driver: not_found
       feature_off: invalid_input # not_available
       no_current_live_location_consent: live_consent_required # on a published trip not yet started too (T-START-2)
@@ -1652,6 +1653,7 @@ rpcs:
       U-DRV: forbidden # the driver's side contests driver_no_show, not passenger_no_show
     others: not_found # a co-passenger, U-SUS and U-BAN included: no part in B1 (assert_not_deleted lets them call)
     rules:
+      over_limits_contests_per_week: rate_limited # 08 §14.2: the contest past limits.contests_per_week
       unknown_subject_or_a_reason_outside_the_subjects_list: invalid_input # 05 M41's lists
       payment_before_x6: invalid_input
       a_late_arrival_reason_outside_accident_or_emergency_road_closure_police_check_other: invalid_input
@@ -2254,7 +2256,7 @@ rpcs:
     rules:
       not_a_json_object: invalid_input
       an_unknown_key: invalid_input # a traffic value or a price is never stored (04 PV-3; X3 adds its own)
-      a_mode_other_than_publish_insert_or_invite: invalid_input # edit has svc.store_edit_quote (B36); recompute comes with its step
+      a_mode_other_than_publish_insert_or_invite: invalid_input # edit has svc.store_edit_quote and recompute svc.store_recompute_quote (B36)
       an_invite_quote_naming_a_request_or_no_open_pin_of_the_trip: invalid_input # B32 part 4; 70-invite-quote
       a_missing_or_mistyped_field: invalid_input
       a_negative_distance_or_duration: invalid_input
@@ -2342,6 +2344,51 @@ rpcs:
       stops_not_the_trips_live_ones_in_order_each_at_its_own_point: invalid_input
       route_line_not_a_geojson_linestring_of_2_to_10000_points: invalid_input
       trip_not_scheduled: invalid_state
+  svc.store_recompute_quote: # B36 part 5a; 03 §4.3: a recompute quote stored with the service key (80-route-recompute proves the rules)
+    call: >-
+      svc.store_recompute_quote((select jsonb_build_object('mode', 'recompute', 'trip_id', x.c ->> 'trip_id',
+      'route_version', x.c -> 'route_version', 'requested_by', :U-DRV, 'inputs_hash', repeat('0', 64),
+      'stops', (select jsonb_agg(jsonb_build_object('seq', (s ->> 'seq')::integer, 'kind', s -> 'kind',
+      'stop_id', s -> 'id', 'point', s -> 'point', 'label', s -> 'label', 'eta_at', s -> 'planned_eta_at')
+      || case when (s ->> 'seq')::integer > 0 then '{"leg_distance_m": 10000, "leg_duration_s": 600}'::jsonb else '{}'::jsonb end
+      order by (s ->> 'seq')::integer) from jsonb_array_elements(x.c -> 'stops') as s),
+      'route_line', '{"type": "LineString", "coordinates": [[35.6267, 33.9817], [35.5, 33.88]]}'::jsonb,
+      'distance_m', 20300, 'duration_s', 1320, 'detour_m', 0, 'detour_s', 0, 'provider', 'osrm',
+      'campus_eta_at', x.c -> 'stops' -> -1 -> 'planned_eta_at')
+      from (select svc.edit_quote_context('a2800000-0000-4000-8000-000000000001', '2030-01-07T05:30:00Z') as c) as x))
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501' # every member: no usage on schema svc (03 §1.1)
+    rules:
+      not_a_json_object: invalid_input
+      an_unknown_key_or_a_mode_other_than_recompute: invalid_input
+      a_missing_or_mistyped_field: invalid_input
+      a_stale_route_version_or_a_requester_who_is_not_the_trips_driver: invalid_input
+      stops_not_the_trips_live_ones_in_order_each_at_its_own_point: invalid_input
+      route_line_not_a_geojson_linestring_of_2_to_10000_points: invalid_input
+      trip_not_scheduled_or_boarding: invalid_state
+  svc.apply_route_recompute: # B36 part 5a; 03 §3.7, DL-2: applies a recompute quote (80-route-recompute proves the rules)
+    call: >-
+      svc.apply_route_recompute('a2800000-0000-4000-8000-000000000001', (svc.store_recompute_quote((select
+      jsonb_build_object('mode', 'recompute', 'trip_id', x.c ->> 'trip_id',
+      'route_version', x.c -> 'route_version', 'requested_by', :U-DRV, 'inputs_hash', repeat('0', 64),
+      'stops', (select jsonb_agg(jsonb_build_object('seq', (s ->> 'seq')::integer, 'kind', s -> 'kind',
+      'stop_id', s -> 'id', 'point', s -> 'point', 'label', s -> 'label', 'eta_at', s -> 'planned_eta_at')
+      || case when (s ->> 'seq')::integer > 0 then '{"leg_distance_m": 10000, "leg_duration_s": 600}'::jsonb else '{}'::jsonb end
+      order by (s ->> 'seq')::integer) from jsonb_array_elements(x.c -> 'stops') as s),
+      'route_line', '{"type": "LineString", "coordinates": [[35.6267, 33.9817], [35.5, 33.88]]}'::jsonb,
+      'distance_m', 20300, 'duration_s', 1320, 'detour_m', 0, 'detour_s', 0, 'provider', 'osrm',
+      'campus_eta_at', x.c -> 'stops' -> -1 -> 'planned_eta_at')
+      from (select svc.edit_quote_context('a2800000-0000-4000-8000-000000000001', '2030-01-07T05:30:00Z') as c) as x)) ->> 'quote_id')::uuid)
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501' # every member: no usage on schema svc (03 §1.1)
+    rules:
+      trip_missing: not_found
+      quote_missing_not_a_recompute_quote_or_another_trips: not_found
+      # trip_not_open, a moved route, an expired quote, other stops, a pickup earlier or too late: {applied: false, reason}, not errors (T-ST-6)
   svc.insert_quote_context: # B15 part 5a; 03 §4.3: trip-quote's insert read with the service key
     call: svc.insert_quote_context('a3100000-0000-4000-8000-000000000001')
     allow: [svc]
@@ -2720,6 +2767,7 @@ private:
     - private.refuse_scheduled_deletion() # B43: trigger, refuses a new trip, seat, request or pin for a scheduled member
     - private.keep_series_date() # B29: trigger, refuses moving a weekly series occurrence to another date
     - private.refuse_inactive_author() # B47: trigger, refuses the signed-in author's own new trip, series, request or pin once suspended or banned
+    - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
     - private.running_trips(uuid) # B43: the trips a scheduled deletion keeps (in progress, or boarding with someone on board)
     - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each
     - private.deletion_cancel_trip(uuid, timestamp with time zone) # TR-5 for a deletion: the trip, its seats and requests

@@ -21,7 +21,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText, type ErrorText } from '../../../lib/errors';
-import { formatDate, formatWeekdays } from '../../../lib/time';
+import { formatDate, formatWeekday, formatWeekdays } from '../../../lib/time';
 import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
@@ -103,6 +103,8 @@ interface Shown {
   driverId: string | null;
   /** "Monday" or "Mon · Wed · Fri": the weekdays the driver makes this trip, for the person card (B29); null for a one-off. */
   weeklyDays: string | null;
+  /** This trip's weekday, "Monday", when it repeats weekly (M27's "Every Monday"). */
+  weeklyOn?: string;
   /** The request sheet's stop, for a prospect only. */
   stop: RequestStop | null;
   /** The pending request's id, for a requester only. */
@@ -123,6 +125,15 @@ function movedDeparture(query: ChangeQuery): { old: Date; new: Date } | null {
   return departure === null || departure.old === null
     ? null
     : { old: departure.old, new: departure.new };
+}
+
+/**
+ * The weekly seat is for the trip's own day, not every day the driver makes. A trip moved to a day the weekly
+ * trip does not run offers none, since no accept could give it.
+ */
+function weeklyOnOf(days: readonly number[] | null, departureAt: string): string | undefined {
+  const day = formatWeekday(new Date(departureAt), 'long');
+  return days?.some((d) => formatWeekdays([d]) === day) === true ? day : undefined;
 }
 
 function fromPage(
@@ -231,6 +242,7 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
       driver,
       driverId: null,
       weeklyDays: formatWeekdays(row.seriesWeekdays),
+      weeklyOn: weeklyOnOf(row.seriesWeekdays, row.departureAt),
       stop: { direction: 'from_campus', label: place.label },
       requestId: null,
       bookingId: null,
@@ -251,6 +263,7 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
     driver,
     driverId: null,
     weeklyDays: formatWeekdays(row.seriesWeekdays),
+    weeklyOn: weeklyOnOf(row.seriesWeekdays, row.departureAt),
     stop: {
       direction: 'to_campus',
       label: place.label,
@@ -569,10 +582,11 @@ export function PassengerTrip({
     setCancelling(true);
   };
 
-  const onSubmit = ({ note }: { note: string }) => {
+  const onSubmit = ({ note, weekly }: { note: string; weekly?: true }) => {
     if (shown.pickup === null) return;
     setRequestError(null);
-    void requestSeat.request({ tripId, pickup: shown.pickup, note }).then((result) => {
+    const ask = { tripId, pickup: shown.pickup, note, ...(weekly ? { weekly } : {}) };
+    void requestSeat.request(ask).then((result) => {
       if (result === null) return;
       if (result.ok) {
         setAsking(false);
@@ -697,6 +711,8 @@ export function PassengerTrip({
             campus={shown.trip.campus}
             stop={shown.stop}
             now={now}
+            weeklyOn={shown.weeklyOn}
+            weeklyPreset={prospect?.weekly === true}
             onSubmit={onSubmit}
             onClose={() => setAsking(false)}
             submitting={requestSeat.submitting}

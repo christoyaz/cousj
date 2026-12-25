@@ -42,6 +42,14 @@ describe('AttentionLine’s list sheet', () => {
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
   });
 
+  it('is headed "Needs your attention", the sheet’s title', async () => {
+    await open();
+    expect(screen.getByRole('header', { name: 'Needs your attention' })).toHaveProp(
+      'testID',
+      'sheet-title',
+    );
+  });
+
   it('has a Close button that closes it and opens nothing', async () => {
     const onOpen = await open();
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));

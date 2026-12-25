@@ -209,6 +209,7 @@ export function SearchResultsScreen({
     <AppBottomSheet
       // A new sheet when the answer arrives: it opens at its height, which is read once.
       key={results.length > 1 ? 'half' : 'peek'}
+      name={t('sheet.name.results.a11y')}
       testID="results.sheet"
       initialIndex={results.length > 1 ? 1 : 0}
       scrolls={false}

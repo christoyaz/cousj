@@ -4,14 +4,18 @@
 // on the way, or `unknown` on a malformed answer. An answer about another booking or trip than the one sent is a
 // fault, never taken for this call's. The cancel terms are the server's: a cancel sends only the driver's choice
 // (the reason) and the member's acknowledgement of the terms shown, never a fee (05 M31 Accept; X6 is the server's).
-// Each write is idempotent by the caller's key. The scope is `occurrence` (B29 and B37 bring the weekly ones). A
+// Each write is idempotent by the caller's key. The cancels here send the scope `occurrence`; stopping a weekly trip is
+// endTripSeries (B29), and the weekly seat comes with B37. A
 // pin is personal data: never log the input.
 import {
   parseBookingCancelled,
   parseCancelTerms,
   parseMyTrips,
+  parseSeriesEnded,
   parsePassengerRemoved,
+  parseSeriesUpdated,
   parseTripCancelled,
+  parseTripSeries,
   parseWeeklySeat,
   parseTripChange,
   parseTripChangeAcknowledged,
@@ -21,11 +25,13 @@ import {
   type DriverCancelReason,
   type MyTrip,
   type TripCancelled,
+  type TripSeries,
   type TripChange,
   type TripChangeAcknowledged,
   type TripUpdated,
   type WeeklySeat,
 } from '@cousj/schemas';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from './database.types.ts';
 import { settle, type Pending, type RpcResult } from './first-run-reads.ts';
 
@@ -39,6 +45,8 @@ export interface MyTripsClient {
   rpc(name: 'cancel_booking', args: Functions['cancel_booking']['Args']): Call;
   rpc(name: 'remove_passenger', args: Functions['remove_passenger']['Args']): Call;
   rpc(name: 'cancel_trip', args: Functions['cancel_trip']['Args']): Call;
+  rpc(name: 'end_trip_series', args: Functions['end_trip_series']['Args']): Call;
+  rpc(name: 'update_trip_series', args: Functions['update_trip_series']['Args']): Call;
   rpc(name: 'update_trip', args: Functions['update_trip']['Args']): Call;
   rpc(name: 'get_last_trip_change', args: Functions['get_last_trip_change']['Args']): Call;
   rpc(name: 'acknowledge_trip_change', args: Functions['acknowledge_trip_change']['Args']): Call;
@@ -185,6 +193,90 @@ export async function cancelTrip(
   return settle(answer, signal, (data) => {
     const done = parseTripCancelled(data);
     return done !== null && done.tripIds.length === 1 && done.tripIds[0] === tripId ? done : null;
+  });
+}
+
+/**
+ * The weekly series of one of the caller's own trips, or null for a one-off. A table read (trips_select shows the
+ * driver their trip, trip_series_select their series), so it takes the real client as getOwnLiveSession does.
+ */
+export async function getTripSeries(
+  client: SupabaseClient<Database>,
+  tripId: string,
+  signal: AbortSignal,
+): Promise<RpcResult<{ series: TripSeries | null }>> {
+  const answer = await client
+    .from('trips')
+    .select(
+      'series:trip_series(id,weekdays,status,edit_seq,local_departure_time,local_latest_arrival_time,seats_total,notes)',
+    )
+    .eq('id', tripId)
+    .limit(1)
+    .abortSignal(signal);
+  return settle(answer, signal, parseTripSeries);
+}
+
+/**
+ * The driver stops a weekly trip: the series ends and its trips that have not left are cancelled (03 §3.2 SE-4).
+ * The reason and `ackLate` are as cancelTrip's.
+ */
+export async function endTripSeries(
+  client: MyTripsClient,
+  input: Omit<CancelTripInput, 'tripId'> & { seriesId: string },
+  signal: AbortSignal,
+): Promise<RpcResult<TripCancelled>> {
+  const args: Functions['end_trip_series']['Args'] = {
+    p_series_id: input.seriesId,
+    p_cancel_materialised: true,
+    ...(input.reasonCode === null ? {} : { p_reason_code: input.reasonCode }),
+    ...(input.reasonText === '' ? {} : { p_reason_text: input.reasonText }),
+    p_ack_late: input.ackLate,
+    p_client_request_id: input.clientRequestId,
+  };
+  const answer = await client.rpc('end_trip_series', args).abortSignal(signal);
+  const seriesId = input.seriesId.toLowerCase();
+  return settle(answer, signal, (data) => {
+    const done = parseSeriesEnded(data);
+    return done !== null && done.seriesId.toLowerCase() === seriesId ? done : null;
+  });
+}
+
+/** What a weekly trip makes from now on: Beirut "HH:MM" clock times, the seats, the note (null clears it). */
+export interface SeriesPatch {
+  departureTime?: string;
+  latestArrivalTime?: string;
+  seatsTotal?: number;
+  notes?: string | null;
+}
+
+/** "Every Monday" on Edit trip (03 §4.2): the days already made keep what they have. */
+export async function updateTripSeries(
+  client: MyTripsClient,
+  input: {
+    seriesId: string;
+    expectedEditSeq: number;
+    patch: SeriesPatch;
+    clientRequestId: string;
+  },
+  signal: AbortSignal,
+): Promise<RpcResult<{ seriesId: string; editSeq: number }>> {
+  const { departureTime, latestArrivalTime, seatsTotal, notes } = input.patch;
+  const args: Functions['update_trip_series']['Args'] = {
+    p_series_id: input.seriesId,
+    p_expected_edit_seq: input.expectedEditSeq,
+    p_patch: {
+      ...(departureTime === undefined ? {} : { departure_time: departureTime }),
+      ...(latestArrivalTime === undefined ? {} : { latest_arrival_time: latestArrivalTime }),
+      ...(seatsTotal === undefined ? {} : { seats_total: seatsTotal }),
+      ...(notes === undefined ? {} : { notes }),
+    },
+    p_client_request_id: input.clientRequestId,
+  };
+  const answer = await client.rpc('update_trip_series', args).abortSignal(signal);
+  const seriesId = input.seriesId.toLowerCase();
+  return settle(answer, signal, (data) => {
+    const done = parseSeriesUpdated(data);
+    return done !== null && done.seriesId.toLowerCase() === seriesId ? done : null;
   });
 }
 
