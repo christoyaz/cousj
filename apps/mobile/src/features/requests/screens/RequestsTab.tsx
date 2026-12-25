@@ -5,11 +5,12 @@
 // first (S0-99); the screen behind is hidden from the reader then.
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { quoteInsert } from '@cousj/api-client';
 import { useConnection } from '../../../lib/connection';
 import { getSupabase } from '../../../lib/supabase';
+import { errorText, type AppError } from '../../../lib/errors';
 import { AppSnackbar, ConfirmSheet } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { OfflineReason } from '../../connection';
@@ -22,6 +23,7 @@ import { RequestsScreen } from './RequestsScreen';
 const quoter = (id: string, signal: AbortSignal) => quoteInsert(getSupabase(), id, signal);
 
 const NONE: readonly never[] = [];
+const REF = 'M13';
 
 export function RequestsTab() {
   const { t } = useTranslation();
@@ -48,6 +50,8 @@ export function RequestsTab() {
       refetch();
     });
   };
+  const [refusal, setRefusal] = useState<AppError | null>(null);
+  const failure = refusal === null ? null : errorText(refusal, REF);
   const toAnswer = useRowEffects(state.status === 'ready' ? state.toAnswer : NONE, quoter);
   return (
     <>
@@ -61,9 +65,12 @@ export function RequestsTab() {
             // A press while a withdraw runs sends nothing, so the busy mark stays on the card that is running.
             if (submitting) return;
             setWithdrawing(id);
+            setRefusal(null);
             // Whatever the answer (taken back, already expired or gone), the boxes are read again for the truth.
             void withdraw(id).then((answer) => {
-              if (answer !== null) refetch();
+              if (answer === null) return;
+              if (!answer.ok) setRefusal(answer.error);
+              refetch();
             });
           }}
           onRemoveRideRequest={(id) => {
@@ -96,6 +103,12 @@ export function RequestsTab() {
         message={said === 'failed' ? t('requests.remove.failed') : t('requests.remove.done')}
         onDismiss={() => setNotice(null)}
         testID="requests.remove.notice"
+      />
+      <AppSnackbar
+        visible={failure !== null}
+        message={failure === null ? '' : t(failure.key, failure.params)}
+        onDismiss={() => setRefusal(null)}
+        testID="requests.refusal"
       />
     </>
   );
