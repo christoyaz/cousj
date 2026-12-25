@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(30);
+select plan(34);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.c(p_n integer) returns uuid
@@ -97,6 +97,41 @@ select is(private.job_retention_chat(now() + interval '90 days') || ' ' || pg_te
 update public.app_settings set value = '10' where key = 'chat.purge_after_trip';
 select is(private.job_retention_chat(now() + interval '90 days'), 1, 'and the days are the setting''s');
 rollback to savepoint two_reports;
+
+-- The path a moderator takes (03 §3.17): closing a report leaves legal_hold set, so the thread lasts 30 days from the
+-- close even when that is after its purge date, and then goes. A contest opened and ended on a held thread changes none
+-- of it.
+savepoint moderated;
+select pg_temp.end_contest();
+update public.conversations set legal_hold = true where id = pg_temp.c(1);
+update public.reports set status = 'in_review' where id = 'a3900000-0000-4000-8000-000000000001';
+select tests.authenticate_as('MOD');
+select public.admin_dismiss_report('a3900000-0000-4000-8000-000000000001', 'No rule was broken here.');
+reset role;
+select is((select c.legal_hold::text || ' ' || r.status from public.conversations as c
+  join public.reports as r on r.conversation_id = c.id where c.id = pg_temp.c(1)), 'true dismissed',
+  'a dismissed report leaves the flag set');
+select private.release_dispute_hold((select c.booking_id from public.conversations as c where c.id = pg_temp.c(1)));
+update public.reports set closed_at = pg_temp.due(1) - interval '1 day' where id = 'a3900000-0000-4000-8000-000000000001';
+select private.job_retention_chat(pg_temp.due(1) + interval '29 days' - interval '1 second');
+select ok(exists (select 1 from public.conversations where id = pg_temp.c(1)),
+  'kept past its purge date until 30 days after the close');
+select private.job_retention_chat(pg_temp.due(1) + interval '29 days');
+select ok(not exists (select 1 from public.conversations where id = pg_temp.c(1)), 'and gone on that day, flag set or not');
+rollback to savepoint moderated;
+
+savepoint one_of_two;
+select pg_temp.end_contest();
+update public.conversations set legal_hold = true where id = pg_temp.c(1);
+insert into public.reports (reporter_id, target_kind, target_user_id, conversation_id, category, source, evidence,
+  status, closed_at)
+select r.reporter_id, r.target_kind, r.target_user_id, r.conversation_id, r.category, r.source, r.evidence,
+  'dismissed', now()
+from public.reports as r where r.id = 'a3900000-0000-4000-8000-000000000001';
+select private.job_retention_chat(now() + interval '400 days');
+select ok(exists (select 1 from public.conversations where id = pg_temp.c(1)),
+  'closing one of two reports keeps the thread');
+rollback to savepoint one_of_two;
 
 -- 4. The nightly job runs the step, and names it when it fails.
 savepoint nightly;

@@ -190,6 +190,26 @@ describe('ResultsRoute (M23 wired)', () => {
     expect((mockMap.mock.lastCall?.[0].data.parts as unknown[]).length).toBe(1);
   });
 
+  it('gives each other row a grey chip with its pickup estimate, never the start time', async () => {
+    startSearch(SEARCH);
+    const ends = [
+      { type: 'end', seq: 0, kind: 'origin', label: 'Home', point: { lat: 33.98, lng: 35.62 } },
+      { type: 'end', seq: 9, kind: 'destination', label: 'CXA', point: { lat: 33.87, lng: 35.56 } },
+    ] as const;
+    const third = trip(
+      '9c3f2e5a-7d4b-4e3c-9a0f-3b4c5d6e7f80',
+      ['Lea', 'Saad'],
+      '2026-12-16T05:24:00+00:00',
+    );
+    mockQuery = {
+      status: 'ready',
+      trips: [FIRST, SECOND, third].map((t) => ({ ...t, stops: ends })),
+    };
+    await renderWithI18n(<ResultsRoute />);
+    const others = mockMap.mock.lastCall?.[0].data.others as { text?: string }[];
+    expect(others.map((o) => o.text)).toEqual([undefined, 'Pickup 07:24']);
+  });
+
   it('tells the map the height the sheet rests at, so the markers stay in the open part', async () => {
     startSearch(SEARCH);
     const ends = [

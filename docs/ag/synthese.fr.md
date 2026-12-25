@@ -28,7 +28,7 @@ Le menu a un lien pour chaque page construite : vue d'ensemble, signalements, co
 
 ## Ce qui est NON CONSTRUIT
 
-Les pages des lieux autres que les portes de campus, et du calendrier (les fonctions serveur des lieux existent, pas celles du calendrier) ; l'export du journal d'audit ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte ; les procédures écrites de réinitialisation du second facteur et des demandes de suppression.
+Les pages des lieux autres que les portes de campus (les fonctions serveur des lieux existent) ; l'export du journal d'audit ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte ; les procédures écrites de réinitialisation du second facteur et des demandes de suppression.
 
 ## Administration du système
 

@@ -9,6 +9,7 @@
 // computation, svc.store_route_quote (svc.store_edit_quote for an edit) with the server's key; the answer. An error
 // is 03 §1.3's body {code, message, details, hint}, so the app reads it as an RPC's. The one log line holds the
 // outcome only, never a coordinate, a token or a body (04 §3.1 PV-2, CLAUDE.md).
+import { projectFetch } from '../_shared/project-fetch.ts';
 import { osrmClient, type Osrm, type OsrmMatrix } from '../_shared/osrm.ts';
 import { round5 } from '../_shared/geo.ts';
 import { publishQuote, QuoteError, type Direction, type QuoteContext } from './quote.ts';
@@ -266,7 +267,7 @@ class SvcRefusal extends Fault {
 export function tripQuoteHandler(
   options: TripQuoteOptions,
 ): (request: Request) => Promise<Response> {
-  const fetcher = options.fetch ?? fetch;
+  const fetcher = projectFetch(options.config.supabaseUrl, options.fetch);
   const now = options.now ?? Date.now;
   const log = options.log ?? ((line: string) => console.log(line));
   const { supabaseUrl, publicKey, serverKey, osrmUrl } = options.config;
