@@ -2215,5 +2215,14 @@
   "help.a.requestDeclined": "A driver can decline any request and doesn't give a reason. Ask for a seat on another trip: several requests can be open at once.",
   "help.q.stopOffering": "How do I stop offering rides?",
   "help.a.stopOffering": "From the Trips tab, open each upcoming trip and cancel it on its page. For a repeating trip, choose to cancel every week from now on. Your riders, and anyone who asked for a seat, are told. You can offer rides again whenever you like.",
-  "errors.invalid_state.driver_not_started": "Your driver hasn't started this trip in the app, so you can't end your ride here unless they typed your pickup code. When they tap Arrived, your ride ends too."
+  "errors.invalid_state.driver_not_started": "Your driver hasn't started this trip in the app, so you can't end your ride here unless they typed your pickup code. When they tap Arrived, your ride ends too.",
+  "console.users.block.ratings": "Ratings",
+  "console.users.ratings.average": "Average",
+  "console.users.ratings.outOf": "{{average}} out of 5",
+  "console.users.ratings.noAverage": "Not enough ratings yet",
+  "console.users.ratings.count": "Ratings received",
+  "console.users.ratings.punctual": "Punctual",
+  "console.users.ratings.safeDriving": "Safe driving",
+  "console.users.ratings.friendly": "Friendly",
+  "console.users.ratings.cleanCar": "Clean car"
 }
