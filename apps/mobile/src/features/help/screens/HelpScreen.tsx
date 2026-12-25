@@ -16,6 +16,7 @@ import { withAlpha } from '../../../ui/colour';
 import { RIPPLE } from '../../../ui/state';
 import { ActionBar, AppButton, AppIcon, AppIconButton, AppText } from '../../../ui';
 import { FAQ } from '../faq';
+import { useContestWindowText } from '../../trip/useContestWindowText';
 
 export type HelpContact = { status: 'loading' } | { status: 'ready'; available: boolean };
 
@@ -26,9 +27,13 @@ export interface HelpScreenProps {
   onReport: () => void;
   /** Given when the address could not be read: Try again reads it again. */
   onRetry?: () => void;
+  /** The contest window in minutes (the server's setting); null while it is not known, as before sign-in. */
+  contestMinutes?: number | null;
 }
 
-export function HelpScreen({ contact, onBack, onContact, onReport, onRetry }: HelpScreenProps) {
+export function HelpScreen(props: HelpScreenProps) {
+  const { contact, onBack, onContact, onReport, onRetry, contestMinutes = null } = props;
+  const window = useContestWindowText(contestMinutes);
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
@@ -133,7 +138,9 @@ export function HelpScreen({ contact, onBack, onContact, onReport, onRetry }: He
                     paddingBottom: theme.space['3'],
                   }}
                 >
-                  {t(answer)}
+                  {id === 'driverNoShow' && window !== null
+                    ? t('help.a.driverNoShow.window', { window })
+                    : t(answer)}
                 </AppText>
               ) : null}
             </View>

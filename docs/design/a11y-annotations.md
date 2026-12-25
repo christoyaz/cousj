@@ -193,6 +193,8 @@ Each screen: headings (in order), focus order, the controls that need more than 
 
 ### M29 · Request / invite detail (S8-Accept)
 - Headings: "Maya Khoury asks for a seat" / "Karim Haddad invites you" (sheet header) [P].
+  *As built Thu 24 Dec 2026 (B102):* where the name opens the person card (M35) it is read as a `button`, not a
+  header.
   *Proposed Sat 28 Nov 2026 (B33, as built):* a verified persona's header reads the Verified form, one
   sentence per variant (§0; 07 §9.2): "Maya Khoury, Verified, asks for a seat" (as the M13 card,
   :106) and "Karim Haddad, Verified, invites you"; the plain sentences stay for a member without the mark.

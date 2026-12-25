@@ -5,6 +5,7 @@
 // line, no reliability text, no money (the help pages carry them). With no name from the server it says "this
 // passenger". Fed by props: the trip day sends the mark, and shows the server's refusal in its peek.
 import { useTranslation } from 'react-i18next';
+import { useContestWindowText } from '../useContestWindowText';
 import { ConfirmSheet } from '../../../ui';
 
 export interface AbsentSheetProps {
@@ -19,15 +20,6 @@ export interface AbsentSheetProps {
   onCancel: () => void;
 }
 
-/** The window as a short length: whole hours as "24 h", anything else in minutes ("3 min"). */
-function useWindowText(minutes: number | null): string | null {
-  const { t } = useTranslation();
-  if (minutes === null) return null;
-  return minutes % 60 === 0
-    ? t('tripday.absent.window.hours', { count: minutes / 60 })
-    : t('tripday.absent.window.minutes', { count: minutes });
-}
-
 export function AbsentSheet({
   visible,
   name,
@@ -36,7 +28,7 @@ export function AbsentSheet({
   onCancel,
 }: AbsentSheetProps) {
   const { t } = useTranslation();
-  const window = useWindowText(contestMinutes);
+  const window = useContestWindowText(contestMinutes);
   const body =
     window === null
       ? name === null
