@@ -198,6 +198,13 @@ describe('the audit log page', () => {
     ).toHaveProperty('pathname', `/reports/${REPORT}`);
   });
 
+  it('names a calendar entry in words, not by its code', async () => {
+    setup(() => answer([row(1, { action: 'calendar.cancel_day', entity: 'holiday' })]));
+    expect(await screen.findByText('Trips of a day cancelled')).toBeTruthy();
+    expect(within(table()).getByText('Calendar date')).toBeTruthy();
+    expect(screen.queryByText('calendar.cancel_day')).toBeNull();
+  });
+
   it('links a campus entry to that campus', async () => {
     setup(() => answer([row(1, { action: 'campus.update', entity: 'campus' })]));
     await waitFor(() => expect(within(table()).getAllByRole('row')).toHaveLength(2));
