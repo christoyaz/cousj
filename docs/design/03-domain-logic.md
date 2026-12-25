@@ -572,7 +572,7 @@ Each stop has `seq`, `kind`, `booking_id`, `point`, `label`, `planned_eta_at`, `
 
 | Field | `scheduled` | `boarding` | Later | Needs an edit quote |
 |---|---|---|---|---|
-| `departure_at` | ✅ (lead ≥ 15 min, horizon, local window) | ❌ | ❌ | ✅ |
+| `departure_at` | ✅ (lead ≥ 15 min, horizon, local window; a series occurrence: same date) | ❌ | ❌ | ✅ |
 | `latest_arrival_at` (to campus) | ✅ (≥ departure + free-flow duration, ≤ departure + 3 h) | ❌ (protects the late rule) | ❌ | ✅ |
 | The driver's pin (origin or destination) | ✅ | ❌ | ❌ | ✅ |
 | `seats_total` | ✅ (≥ active bookings, 1–4) | increase only | ❌ | — |
@@ -590,6 +590,8 @@ Every accepted edit:
 5. a quote with `breaks_promise` needs `p_ack_late_risk`;
 6. price changes: `price_locked_minor = min(price_locked_minor, new price)` on every active booking (a hold is never raised; X6 returns the difference at settlement);
 7. reminders follow automatically, because the reminder scan reads the current times (§3.20).
+
+*As built Thu 24 Dec 2026 (B29):* an occurrence of a weekly series keeps its date. A new time on the same date is allowed; moving it to another date is refused (`invalid_input`, `field: departure_at`, rule `series_date`), since the materialisation job and the series calls find a date's trip by `occurrence_date`. A one-off trip can still change date.
 
 ### 3.9 Arrival and release
 
