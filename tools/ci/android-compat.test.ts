@@ -14,7 +14,7 @@ interface Job {
   permissions?: Record<string, string>;
   strategy?: { 'fail-fast'?: boolean; matrix: { include: Record<string, unknown>[] } };
   with?: Record<string, string>;
-  steps?: { uses?: string; run?: string; with?: Record<string, string> }[];
+  steps?: { name?: string; uses?: string; run?: string; with?: Record<string, string> }[];
 }
 const read = (file: string): string =>
   readFileSync(join(repoRoot, '.github/workflows', file), 'utf8');
