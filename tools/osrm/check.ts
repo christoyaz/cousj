@@ -103,7 +103,7 @@ export function serveArgs(out: string): string[] {
     '--max-viaroute-size',
     '10',
     '--verbosity',
-    'WARNING',
+    'ERROR',
     '/data/current/lebanon.osrm',
   ];
 }
