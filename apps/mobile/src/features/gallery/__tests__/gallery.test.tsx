@@ -91,6 +91,16 @@ describe('what the gallery shows', () => {
     ]);
   });
 
+  // e2e/maestro/gallery.yaml finds each page's chip and the end of its scroll by these.
+  it('names each page chip and marks the end of each page', async () => {
+    const user = userEvent.setup();
+    await renderWithI18n(<GalleryScreen />);
+    for (const page of ['colours', 'type', 'components']) {
+      await user.press(screen.getByTestId(`gallery-page-${page}`));
+      expect(screen.getByTestId('gallery-end')).toBeOnTheScreen();
+    }
+  });
+
   it('switches between the colours, type and component pages', async () => {
     const user = userEvent.setup();
     await renderWithI18n(<GalleryScreen />);
