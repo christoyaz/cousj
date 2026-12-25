@@ -1252,6 +1252,7 @@
   "pin.point.departure.a11y": "Departure point",
   "pin.point.destination.a11y": "Destination",
   "pin.point.dropoff.a11y": "Drop-off point",
+  "pin.point.home.a11y": "Home point",
   "pin.point.near.a11y": "{{point}}, near {{place}}",
   "pin.point.pickup.a11y": "Pickup point",
   "privacy.row.deleteAccount": "Delete my account",
