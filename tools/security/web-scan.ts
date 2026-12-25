@@ -210,8 +210,9 @@ export async function signIn(
 }
 
 /**
- * Whether the target is there before it is scanned: over https the certificate must verify, so an address that has
- * passed to someone else is not probed; with a marker, it must also serve our own page. No redirect is followed.
+ * Whether the target is there before it is scanned. Over https the certificate must verify, so an IP address that has
+ * passed to someone else is not probed; that does not cover the DNS name itself passing to another holder, who can get
+ * a certificate for it. With a marker, the target must also serve our own page. No redirect is followed.
  */
 export async function answers(get: typeof fetch, url: string, marker?: string): Promise<boolean> {
   try {
