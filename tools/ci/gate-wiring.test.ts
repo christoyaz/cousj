@@ -2303,6 +2303,8 @@ describe('the nightly runs the pull request suite on main (branches need not be 
       'nightly.yml: uses: ./.github/workflows/pr-checks.yml # zizmor: ignore[self-repository]',
       'nightly.yml: uses: ./.github/workflows/android-e2e.yml # zizmor: ignore[self-repository]',
       'weekly.yml: uses: ./.github/workflows/ios-sim.yml # zizmor: ignore[self-repository]',
+      // B21 adds the weekly run's call of android-e2e.yml: the same line, the same reason.
+      'weekly.yml: uses: ./.github/workflows/android-e2e.yml # zizmor: ignore[self-repository]',
     ]);
   });
 

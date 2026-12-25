@@ -29,14 +29,21 @@ tags:
     visible:
       id: 'find.campus'
     timeout: 30000
-# Every active campus of the seed is a row, none hard-coded in the app.
-- assertVisible:
-    id: 'find.campus.CST'
-- assertVisible:
-    id: 'find.campus.CSM'
-- assertVisible:
-    id: 'find.campus.CSH'
+# Every active campus of the seed is a row, none hard-coded in the app. A short screen scrolls to each.
+- scrollUntilVisible:
+    element:
+      id: 'find.campus.CSM'
+- scrollUntilVisible:
+    element:
+      id: 'find.campus.CST'
+- scrollUntilVisible:
+    element:
+      id: 'find.campus.CSH'
 - takeScreenshot: home-01-campuses
+- scrollUntilVisible:
+    element:
+      id: 'find.campus.CST'
+    direction: UP
 - tapOn:
     id: 'find.campus.CST'
 - extendedWaitUntil:
