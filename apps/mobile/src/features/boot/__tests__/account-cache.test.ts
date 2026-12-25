@@ -112,4 +112,61 @@ describe('the account_state_cache (05 §7.6)', () => {
     await expect(writeAccountStateCache(state, now, failing)).resolves.toBeUndefined();
     await expect(clearAccountStateCache(failing)).resolves.toBeUndefined();
   });
+
+  describe('the date of a scheduled deletion (B43; 03 §3.18)', () => {
+    const DUE_KEY = 'account_deletion_due';
+    const due = '2027-01-03T09:00:00+00:00';
+
+    it("is kept apart from 05 §7.6's four fields, and read back offline", async () => {
+      const { map, store } = memoryStore();
+      await writeAccountStateCache({ ...state, deletionDueAt: due }, now, store);
+      expect(map.get(DUE_KEY)).toBe(due);
+      expect(JSON.parse(map.get(ACCOUNT_STATE_CACHE_KEY) ?? '{}')).not.toHaveProperty(
+        'deletion_due_at',
+      );
+      expect(await readAccountStateCache(store)).toEqual({
+        status: 'suspended',
+        onboarded: true,
+        deletionDueAt: due,
+      });
+    });
+
+    it('is removed by the next answer that has none, and by sign-out', async () => {
+      const { map, store } = memoryStore();
+      await writeAccountStateCache({ ...state, deletionDueAt: due }, now, store);
+      await writeAccountStateCache(state, now, store);
+      expect(map.has(DUE_KEY)).toBe(false);
+      await writeAccountStateCache({ ...state, deletionDueAt: due }, now, store);
+      await clearAccountStateCache(store);
+      expect(map.size).toBe(0);
+    });
+
+    it('is written before the status', async () => {
+      const { map, store } = memoryStore();
+      await writeAccountStateCache({ ...state, deletionDueAt: due }, now, store);
+      // The member was scheduled; the next answer says not: the date goes first, then the status is rewritten.
+      const order: string[] = [];
+      const spy: typeof store = {
+        getItem: (key) => store.getItem(key),
+        setItem: (key, value) => {
+          order.push(`set:${key}`);
+          return store.setItem(key, value);
+        },
+        removeItem: (key) => {
+          order.push(`remove:${key}`);
+          return store.removeItem(key);
+        },
+      };
+      await writeAccountStateCache(state, now, spy);
+      expect(order).toEqual([`remove:${DUE_KEY}`, `set:${ACCOUNT_STATE_CACHE_KEY}`]);
+      expect(map.has(DUE_KEY)).toBe(false);
+    });
+
+    it('ignores a stored value that is not a date', async () => {
+      const { map, store } = memoryStore();
+      await writeAccountStateCache(state, now, store);
+      map.set(DUE_KEY, 'tomorrow');
+      expect(await readAccountStateCache(store)).toEqual({ status: 'suspended', onboarded: true });
+    });
+  });
 });

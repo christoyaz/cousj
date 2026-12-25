@@ -357,7 +357,7 @@ The read RPCs proposed by 05 (for example `get_home`, `list_my_trips`, `get_trip
 Retired names: `route-compute`, `eta-compute`, `match-trips`, `match-passengers`, `live-eta` (§11).
 
 ### 5.7 Scheduled jobs (03 §6; UTC schedules, at most 4 start in any minute)
-`trip-tick` (every minute: advance trips, expire requests, reminders, contest windows, complete trips, stop expired live sessions), `release-due` (X6), `outbox-sweep`, `route-retry` (every 10 min), `auto-close`, `moderation-expiry`, `topup-expiry` (X6), `renewal-funds` (X6), `push-receipts`, `materialise-series`, `ratings-close` (X4), `release-blocked-retry` (X6), `privacy-retention` (nightly; sub-steps named in 08 §20.7), `wallet-invariants` (X6), `dst-reanchor`, `core-invariants`, `fuel-price-fetch` (X3). Each calls a `private.job_*(p_now)` function and writes `job_runs`.
+`trip-tick` (every minute: advance trips, expire requests, reminders, contest windows, complete trips, stop expired live sessions), `release-due` (X6), `outbox-sweep`, `route-retry` (every 10 min), `auto-close`, `moderation-expiry`, `topup-expiry` (X6), `renewal-funds` (X6), `push-receipts`, `materialise-series`, `ratings-prompt` (X4), `release-blocked-retry` (X6), `privacy-retention` (nightly; sub-steps named in 08 §20.7), `wallet-invariants` (X6), `dst-reanchor`, `core-invariants`, `fuel-price-fetch` (X3). Each calls a `private.job_*(p_now)` function and writes `job_runs`.
 
 ### 5.8 Realtime topics (all private; 02 §7.2 owns the policies)
 | Topic | Events and payload | Step |

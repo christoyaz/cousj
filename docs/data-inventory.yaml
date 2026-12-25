@@ -4787,6 +4787,149 @@ entries:
     retention_job: 'private.job_retention_trip_events (B43)'
     on_account_deletion: 'kept; actor_id has no FK and points to nobody once the profile is gone (02 §6 deletion)'
     tag: Core
+  - table: public.ratings
+    column: id
+    purpose: 'the ratings key'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: while the accounts exist
+    retention_job: none (the links are unlinked by svc.delete_account)
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: booking_id
+    purpose: 'the completed seat that is rated'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: trip_id
+    purpose: 'the trip of that seat'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: rater_id
+    purpose: 'who rated; unlinked when that account is deleted'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
+    on_account_deletion: anonymise
+    tag: P1
+  - table: public.ratings
+    column: ratee_id
+    purpose: 'who was rated; unlinked when that account is deleted'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: while the accounts exist
+    retention_job: none (the links are unlinked by svc.delete_account)
+    on_account_deletion: anonymise
+    tag: P1
+  - table: public.ratings
+    column: ratee_role
+    purpose: 'whether the rated member drove or rode'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: while the accounts exist
+    retention_job: none (the links are unlinked by svc.delete_account)
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: stars
+    purpose: 'one to five stars'
+    sensitivity: S
+    source: member
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: while the accounts exist
+    retention_job: none (the links are unlinked by svc.delete_account)
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: tags
+    purpose: 'the positive tags picked'
+    sensitivity: S
+    source: member
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: while the accounts exist
+    retention_job: none (the links are unlinked by svc.delete_account)
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: window_closes_at
+    purpose: 'until when the other side may still rate'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: revealed_at
+    purpose: 'when both sides had rated'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
+    on_account_deletion: retain
+    tag: P1
+  - table: public.ratings
+    column: created_at
+    purpose: 'when the rating was given'
+    sensitivity: S
+    source: system
+    visible_to: [the rater, the ratee once revealed]
+    legal_basis: membership
+    retention: 12 months after the ride
+    retention_job: private.job_pseudonymise_history
+    on_account_deletion: retain
+    tag: P1
+  - table: public.profile_private
+    column: rating_avg
+    purpose: 'the average over revealed ratings'
+    sensitivity: S
+    source: system
+    visible_to: [staff through console reads, the export]
+    legal_basis: membership
+    retention: account lifetime
+    retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
+    on_account_deletion: delete
+    tag: P1
+  - table: public.profile_private
+    column: rating_count
+    purpose: 'how many revealed ratings count'
+    sensitivity: S
+    source: system
+    visible_to: [staff through console reads, the export]
+    legal_basis: membership
+    retention: account lifetime
+    retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
+    on_account_deletion: delete
+    tag: P1
   - table: public.disputes
     column: id
     purpose: "the dispute's key"

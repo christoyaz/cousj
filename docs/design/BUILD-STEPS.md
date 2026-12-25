@@ -827,7 +827,7 @@ Every extra: **design pass**, a re-check of the extra's F2 boards against the bu
 
 #### B75 · Ratings
 - **Depends on** B74 · **Refs** 03 §3.14, §4.8; 02 §6.9 (X4-DB); 08 §13.5 · security-critical
-- **Scope:** table `ratings`; `profile_private.rating_avg`, `rating_count`; `submit_rating`, `list_pending_ratings`; job `ratings-close`; stars + tags (`punctual`, `safe_driving`, `friendly`, `clean_car`); reveal when both rated within 7 days; average after 3; a private report at 1–2 stars (`report_source` `rating`); `rating.requested`, `rating.revealed`; screen **M48**; `features.ratings`.
+- **Scope:** table `ratings`; `profile_private.rating_avg`, `rating_count`; `submit_rating`, `list_pending_ratings`; job `ratings-prompt`; stars + tags (`punctual`, `safe_driving`, `friendly`, `clean_car`); reveal when both rated within 7 days; average after 3; a private report at 1–2 stars (`report_source` `rating`); `rating.requested`, `rating.revealed`; screen **M48**; `features.ratings`.
 - **Done when:** RU-RATE and T-RATE-* pass; 03's T-VER-6 rating part passes (a 1-star rating leaves the Verified mark unchanged; pgTAP: `profiles.verified_at` as it was; index S0-38); `e4-01` passes.
 
 #### B76 · Reliability counts on ride cards

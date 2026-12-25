@@ -1307,6 +1307,8 @@ export type Database = {
           deletion_requested_at: string | null;
           locale: string;
           onboarded_at: string | null;
+          rating_avg: number | null;
+          rating_count: number;
           status_changed_at: string;
           suspended_until: string | null;
           updated_at: string;
@@ -1321,6 +1323,8 @@ export type Database = {
           deletion_requested_at?: string | null;
           locale?: string;
           onboarded_at?: string | null;
+          rating_avg?: number | null;
+          rating_count?: number;
           status_changed_at?: string;
           suspended_until?: string | null;
           updated_at?: string;
@@ -1334,6 +1338,8 @@ export type Database = {
           deletion_requested_at?: string | null;
           locale?: string;
           onboarded_at?: string | null;
+          rating_avg?: number | null;
+          rating_count?: number;
           status_changed_at?: string;
           suspended_until?: string | null;
           updated_at?: string;
@@ -1442,6 +1448,78 @@ export type Database = {
             columns: ['user_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      ratings: {
+        Row: {
+          booking_id: string | null;
+          created_at: string;
+          id: string;
+          ratee_id: string | null;
+          ratee_role: Database['public']['Enums']['trip_role'];
+          rater_id: string | null;
+          revealed_at: string | null;
+          stars: number;
+          tags: Database['public']['Enums']['rating_tag'][];
+          trip_id: string | null;
+          window_closes_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          booking_id?: string | null;
+          created_at?: string;
+          id?: string;
+          ratee_id?: string | null;
+          ratee_role: Database['public']['Enums']['trip_role'];
+          rater_id?: string | null;
+          revealed_at?: string | null;
+          stars: number;
+          tags?: Database['public']['Enums']['rating_tag'][];
+          trip_id?: string | null;
+          window_closes_at: string;
+        };
+        Update: {
+          booking_id?: string | null;
+          created_at?: string;
+          id?: string;
+          ratee_id?: string | null;
+          ratee_role?: Database['public']['Enums']['trip_role'];
+          rater_id?: string | null;
+          revealed_at?: string | null;
+          stars?: number;
+          tags?: Database['public']['Enums']['rating_tag'][];
+          trip_id?: string | null;
+          window_closes_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ratings_booking_id_fkey';
+            columns: ['booking_id'];
+            isOneToOne: false;
+            referencedRelation: 'bookings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ratings_ratee_id_fkey';
+            columns: ['ratee_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ratings_rater_id_fkey';
+            columns: ['rater_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ratings_trip_id_fkey';
+            columns: ['trip_id'];
+            isOneToOne: false;
+            referencedRelation: 'trips';
             referencedColumns: ['id'];
           },
         ];
@@ -2651,6 +2729,7 @@ export type Database = {
         Args: { p_after?: string; p_before?: string; p_limit?: number };
         Returns: Json;
       };
+      list_pending_ratings: { Args: Record<PropertyKey, never>; Returns: Json };
       list_places: { Args: { p_campus_id: string }; Returns: Json };
       list_ride_requests: { Args: { p_box: string }; Returns: Json };
       mark_absent: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
@@ -2797,6 +2876,15 @@ export type Database = {
         Args: { p_booking_id: string; p_client_event_id: string; p_code: string };
         Returns: Json;
       };
+      submit_rating: {
+        Args: {
+          p_booking_id: string;
+          p_client_request_id: string;
+          p_stars: number;
+          p_tags: string[];
+        };
+        Returns: Json;
+      };
       unblock_user: { Args: { p_user_id: string }; Returns: Json };
       unregister_push_token: { Args: { p_token: string }; Returns: Json };
       update_my_preferences: {
@@ -2916,6 +3004,7 @@ export type Database = {
       price_source: 'ipt' | 'ministry' | 'news' | 'admin';
       price_status: 'pending' | 'approved' | 'rejected' | 'superseded';
       push_provider: 'expo' | 'fcm' | 'apns';
+      rating_tag: 'punctual' | 'safe_driving' | 'friendly' | 'clean_car';
       reliability_kind: 'late_cancel' | 'no_show' | 'late_arrival';
       reliability_status: 'pending' | 'confirmed' | 'disputed' | 'voided';
       report_category:
@@ -3157,6 +3246,7 @@ export const Constants = {
       price_source: ['ipt', 'ministry', 'news', 'admin'],
       price_status: ['pending', 'approved', 'rejected', 'superseded'],
       push_provider: ['expo', 'fcm', 'apns'],
+      rating_tag: ['punctual', 'safe_driving', 'friendly', 'clean_car'],
       reliability_kind: ['late_cancel', 'no_show', 'late_arrival'],
       reliability_status: ['pending', 'confirmed', 'disputed', 'voided'],
       report_category: [
