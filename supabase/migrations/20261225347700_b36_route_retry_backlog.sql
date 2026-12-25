@@ -4,7 +4,9 @@
 -- clears a stale route, even with OSRM down (the straight-line estimate replaces it, 04 §3.7). So the run says what it
 -- woke for in `rows`: 1 = a wake for estimated routes or an old dataset only (these wait for OSRM, so they can stay
 -- candidates for as long as OSRM is missing, as on a host with no routing engine), 2 = a wake with a stale route among
--- the candidates. When this run is a 2 and each of the earlier runs of the last hour (at least five) was a 2, the run
+-- the candidates that has been stale for over an hour and has no recompute quote stored in the last hour (such a quote
+-- shows the function answered, so a trip whose estimate keeps being dropped by the apply is not a refusing function).
+-- A stop removed just now is a 1, so six different trips in six runs raise nothing. When this run is a 2 and each of the earlier runs of the last hour (at least five) was a 2, the run
 -- records `backlog` (the wake is still sent), which ops-health counts as a failed run.
 -- replaces: private.job_route_retry 20261225347200
 create or replace function private.job_route_retry(p_now timestamptz) returns integer
@@ -28,7 +30,14 @@ begin
         v_error := 'wake: not_configured';
       else
         select exists (select 1 from public.trips as t
-          where t.id in (select c::uuid from jsonb_array_elements_text(v_candidates) as c) and t.route_status = 'stale')
+          where t.id in (select c::uuid from jsonb_array_elements_text(v_candidates) as c) and t.route_status = 'stale'
+            -- Stuck for over an hour, not a stop removed just now (six different trips in six runs raise nothing).
+            and t.updated_at <= p_now - interval '1 hour'
+            -- A recompute quote stored for this route in the last hour proves the function answered; the apply that
+            -- drops it (an estimate over a promise or an overlap) is the trip's own matter, not a refusing function.
+            and not exists (select 1 from private.route_quotes as q
+              where q.trip_id = t.id and q.mode = 'recompute' and q.route_version = t.route_version
+                and q.created_at > p_now - interval '1 hour'))
         into v_stale;
         if v_stale then
           -- The finished runs of the 65 minutes before p_now (one every ten, so six when the job ran every time).
@@ -54,4 +63,4 @@ end;
 $$;
 revoke all on function private.job_route_retry(timestamptz) from public, anon, authenticated, service_role;
 comment on function private.job_route_retry(timestamptz) is
-  'B36 part 5c, 04 §3.3.4: returns 0 (nothing to wake for), 1 (a wake queued for estimated or old-dataset routes) or 2 (a wake queued with a stale route among them); wakes trip-quote''s recompute sweep when a future trip''s route is stale, estimated or on an old OSRM dataset; a wake that cannot be queued is `wake: not_configured` in job_runs, and a wake for a stale route in every run of the last hour is `backlog`.';
+  'B36 part 5c, 04 §3.3.4: returns 0 (nothing to wake for), 1 (a wake queued for estimated or old-dataset routes) or 2 (a wake queued with a stale route among them); wakes trip-quote''s recompute sweep when a future trip''s route is stale, estimated or on an old OSRM dataset; a wake that cannot be queued is `wake: not_configured` in job_runs, and a wake for a stale route that stays for over an hour, with no recompute quote stored in it, in every run of the last hour is `backlog`.';

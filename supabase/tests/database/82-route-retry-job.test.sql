@@ -6,8 +6,10 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(32);
+select plan(40);
 set local search_path = "$user", public, extensions;
+-- trips_touch stamps updated_at on every update; the cases below set it by hand (rolled back with the rest).
+alter table public.trips disable trigger trips_touch;
 
 -- 1. The schedule and the catalogue.
 select is((select j.schedule from cron.job as j where j.jobname = 'route-retry'), '8-59/10 * * * *',
@@ -31,7 +33,7 @@ select is((select r.error from private.job_runs as r where r.job = 'route-retry'
 select isnt((select r.finished_at from private.job_runs as r where r.job = 'route-retry'), null, 'the run is closed');
 
 -- 3. A stale route: the wake is queued.
-update public.trips set route_status = 'stale' where id = 'a2800000-0000-4000-8000-000000000001';
+update public.trips set route_status = 'stale', updated_at = now() - interval '2 hours' where id = 'a2800000-0000-4000-8000-000000000001';
 delete from private.job_runs where job = 'route-retry';
 select is(private.job_route_retry(now()), 2, 'a stale route wakes trip-quote (pg_net sends it after a commit; this rolls back), and the run says it woke for a stale route (2)');
 select is((select r.error from private.job_runs as r where r.job = 'route-retry'), null, 'with no error');
@@ -92,6 +94,56 @@ select pg_temp.prior_runs(5, 10, 2);
 update public.trips set route_status = 'ready' where id = 'a2800000-0000-4000-8000-000000000001';
 select is(private.job_route_retry(now()), 0, 'with the route ready again after five wakes nothing is sent');
 update public.trips set route_status = 'stale' where id = 'a2800000-0000-4000-8000-000000000001';
+
+-- 3c. The window is 65 minutes: five earlier runs 12 minutes apart (all inside it) make a backlog, five 15 minutes apart
+-- (the oldest at 75) do not.
+delete from private.job_runs where job = 'route-retry';
+select pg_temp.prior_runs(5, 12, 2);
+select private.job_route_retry(now());
+select is(pg_temp.last_error(), 'backlog', 'five earlier wakes 12 minutes apart, all within the hour, are a backlog');
+delete from private.job_runs where job = 'route-retry';
+select pg_temp.prior_runs(5, 15, 2);
+select private.job_route_retry(now());
+select is(pg_temp.last_error(), null, 'five earlier wakes 15 minutes apart reach back 75 minutes: only four are in the window');
+
+-- 3d. A route stale for under an hour is a stop removed just now: a wake for it says 1 and is never a backlog (six
+-- different trips in six runs raise nothing); at exactly an hour it counts.
+delete from private.job_runs where job = 'route-retry';
+select pg_temp.prior_runs(5, 10, 2);
+update public.trips set updated_at = now() - interval '59 minutes' where id = 'a2800000-0000-4000-8000-000000000001';
+select is(private.job_route_retry(now()), 1, 'a route stale for 59 minutes wakes trip-quote and the run says 1');
+select is(pg_temp.last_error(), null, 'and is never a backlog');
+delete from private.job_runs where job = 'route-retry';
+select pg_temp.prior_runs(5, 10, 2);
+update public.trips set updated_at = now() - interval '1 hour' where id = 'a2800000-0000-4000-8000-000000000001';
+select is(private.job_route_retry(now()), 2, 'a route stale for exactly an hour counts');
+update public.trips set updated_at = now() - interval '2 hours' where id = 'a2800000-0000-4000-8000-000000000001';
+
+-- 3e. A recompute quote stored for this route in the last hour shows the function answered (the apply may drop it, an
+-- estimate over a promise or an overlap): not a refusing function, so not a backlog. An old quote, one of another mode or
+-- one of an older route version proves nothing.
+create function pg_temp.quote(p_mode text, p_version_delta integer, p_age interval) returns void language sql as $f$
+  insert into private.route_quotes (trip_id, route_version, mode, requested_by, inputs_hash, stops, route_line,
+    distance_m, duration_s, detour_m, detour_s, provider, estimated, created_at, expires_at)
+  select t.id, t.route_version + p_version_delta, p_mode, t.driver_id, repeat('a', 64), '[]'::jsonb,
+    'SRID=4326;LINESTRING(35.5 33.9, 35.6 33.95)'::extensions.geography, 1000, 100, 0, 0, 'fallback', true,
+    now() - p_age, now() + interval '1 hour'
+  from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'
+$f$;
+delete from private.job_runs where job = 'route-retry';
+select pg_temp.prior_runs(5, 10, 2);
+select pg_temp.quote('recompute', 0, interval '30 minutes');
+select is(private.job_route_retry(now()), 1, 'a stale route with a recompute quote of the last hour wakes the function and the run says 1');
+select is(pg_temp.last_error(), null, 'and is not a backlog: the function answered');
+delete from private.route_quotes where trip_id = 'a2800000-0000-4000-8000-000000000001';
+select pg_temp.quote('recompute', 0, interval '61 minutes');
+select pg_temp.quote('edit', 0, interval '1 minute');
+select pg_temp.quote('recompute', -1, interval '1 minute');
+delete from private.job_runs where job = 'route-retry';
+select pg_temp.prior_runs(5, 10, 2);
+select private.job_route_retry(now());
+select is(pg_temp.last_error(), 'backlog', 'a recompute quote older than an hour, an edit quote and a quote of an older route version prove nothing');
+delete from private.route_quotes where trip_id = 'a2800000-0000-4000-8000-000000000001';
 
 -- 4. A wake that cannot be queued is an error, never a quiet success.
 delete from vault.secrets where name in ('internal_functions_url', 'internal_functions_secret');
