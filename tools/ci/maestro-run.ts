@@ -6,6 +6,7 @@
 // run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
+// --suite sweep is the campus sweep (campus-sweep.ts): find-01 once per active campus of the seeded database.
 // Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map test] [--font-scale <x.y>] [--out <folder>]
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -22,6 +23,7 @@ import { join, resolve } from 'node:path';
 import { parse, parseAllDocuments } from 'yaml';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { psql } from '../security/db.ts';
+import { parseSweepRows, splitSweepFile, SWEEP_SQL, sweepEnv, sweepFlows } from './campus-sweep.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
 import { CRASHED } from './maestro-crash.ts';
 import { TEST_MAP_URL } from './test-map.ts';
@@ -376,8 +378,11 @@ export function runSuite(input: {
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   const folder = join(repoRoot, 'e2e/maestro');
-  const flows = readFlows(folder);
-  const quarantine = parseQuarantine(readFileSync(join(folder, 'quarantine.yaml'), 'utf8'), flows);
+  const files = readFlows(folder);
+  const quarantine = parseQuarantine(readFileSync(join(folder, 'quarantine.yaml'), 'utf8'), files);
+  const sweepRows = (): ReturnType<typeof parseSweepRows> => parseSweepRows(psql(SWEEP_SQL).trim());
+  // The sweep's flows are one find-01 for each campus, not the tagged files.
+  const flows = options.suite === 'sweep' ? sweepFlows(sweepRows()) : files;
   async function maestroBinary(): Promise<string> {
     const given = process.env['MAESTRO_BIN'];
     if (given !== undefined && given !== '') return given;
@@ -407,7 +412,8 @@ async function main(): Promise<void> {
 
   const crashes: string[] = [];
   const attempt = (file: string, number: number): boolean | 'crashed' => {
-    const name = `${file.replace(/\.yaml$/, '').replaceAll('/', '-')}-${String(number)}`;
+    const { path, campus } = splitSweepFile(file);
+    const name = `${file.replace(/\.yaml/, '').replaceAll(/[/#]/g, '-')}-${String(number)}`;
     // Through lan-env, as dev:up starts the stack: the reset restarts services that read the issuer.
     if (
       options.reset &&
@@ -417,7 +423,7 @@ async function main(): Promise<void> {
       console.error(`maestro-run: the demo reset before ${name} failed`);
       return false;
     }
-    const sql = flowSql(file);
+    const sql = flowSql(path);
     if (options.reset && sql !== undefined) {
       try {
         psql(sql);
@@ -443,10 +449,16 @@ async function main(): Promise<void> {
     const remote = `/sdcard/rec/${name}`;
     if (options.record)
       spawn('adb', ['shell', recordScript(remote)], { stdio: 'ignore', detached: true }).unref();
-    const given = Object.entries(flowEnv(file, new Date())).flatMap(([k, v]) => [
-      '-e',
-      `${k}=${v}`,
-    ]);
+    // Read after the reset, which dates the trips.
+    let values: Record<string, string>;
+    try {
+      const row = campus === undefined ? undefined : sweepRows().find((r) => r.campus === campus);
+      values = row === undefined ? flowEnv(path, new Date()) : sweepEnv(row, new Date());
+    } catch (error) {
+      console.error(`maestro-run: ${name}: ${String(error)}`);
+      return false;
+    }
+    const given = Object.entries(values).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
     const crashFile = join(out, 'crash', `${name}.txt`);
     const result = spawnSync(
       process.execPath,
@@ -464,14 +476,14 @@ async function main(): Promise<void> {
         join(out, 'debug', name),
         // Without this Maestro writes under a hidden .maestro folder, which the artifact upload drops.
         '--flatten-debug-output',
-        join(folder, file),
+        join(folder, path),
       ],
       // takeScreenshot writes into the debug folder, or relative to this one when there is none.
       {
         cwd: join(out, 'screenshots'),
         env: maestroEnv(process.env),
         stdio: 'inherit',
-        timeout: flowTimeoutMs(file),
+        timeout: flowTimeoutMs(path),
       },
     );
     if (large) fontScale(options.fontScale);

@@ -1,0 +1,108 @@
+// The campus sweep on the emulator (09 §4.5, §4.8; B47; `--suite sweep` of maestro-run.ts): find-01 once per active
+// campus of the `campuses` table, against the seeded local stack. No campus is named here: the campuses, and for each
+// the trip to find, are read from the database, and the flow is told that trip's day, arrival time, driver and
+// starting common spot. A campus with no such trip fails the sweep. Linux, local stack only.
+
+export const SWEEP_FLOW = 'find/search-request.yaml';
+const PASSENGER = 'rana.nassar';
+
+/**
+ * One line of JSON: each active campus with the first trip to it, on a later day within the search's eight day chips,
+ * that the passenger can ask for a seat on, and the common spot it starts from (nulls when there is none).
+ */
+export const SWEEP_SQL = `with me as (
+  select id from public.profiles where is_demo and first_name = 'Rana' and last_name = 'Nassar'),
+today as (select (now() at time zone 'Asia/Beirut')::date as day)
+select coalesce(jsonb_agg(jsonb_build_object('campus', c.code, 'trip', t.id, 'driver', t.driver,
+    'day', t.day, 'time', t.time, 'place', s.name, 'verified', coalesce(t.verified, false)) order by c.code), '[]'::jsonb)
+from public.campuses as c
+left join lateral (
+  select t.id, t.home_pin, p.first_name || ' ' || p.last_name as driver,
+    (t.departure_at at time zone 'Asia/Beirut')::date as day,
+    to_char(t.latest_arrival_at at time zone 'Asia/Beirut', 'HH24:MI') as time,
+    private.is_verified(t.driver_id) as verified
+  from public.trips as t
+  join public.profiles as p on p.id = t.driver_id
+  cross join me cross join today
+  where t.campus_id = c.id and t.direction = 'to_campus' and t.status = 'scheduled' and not t.is_full
+    and (t.departure_at at time zone 'Asia/Beirut')::date between today.day + 1 and today.day + 7
+    and t.driver_id <> me.id
+    and not exists (select 1 from public.bookings as b where b.trip_id = t.id and b.passenger_id = me.id)
+    and not exists (select 1 from public.ride_requests as r where r.trip_id = t.id and r.passenger_id = me.id)
+    and not exists (select 1 from public.blocks as k
+      where (k.blocker_id, k.blocked_id) in ((me.id, t.driver_id), (t.driver_id, me.id)))
+  order by t.departure_at, t.id limit 1) as t on true
+left join lateral (
+  select p.name from public.places as p
+  where p.active and p.kind <> 'campus_gate' and extensions.st_dwithin(p.location, t.home_pin, 100)
+  order by extensions.st_distance(p.location, t.home_pin), p.id limit 1) as s on true
+where c.active;`;
+
+export interface SweepRow {
+  campus: string;
+  trip: string | null;
+  driver: string | null;
+  /** yyyy-mm-dd, Beirut. */
+  day: string | null;
+  /** HH:MM, Beirut: the trip's latest arrival. */
+  time: string | null;
+  /** The name of the common spot the trip starts from, as the pin picker lists it. */
+  place: string | null;
+  verified: boolean;
+}
+
+const fail = (message: string): never => {
+  throw new Error(`campus sweep: ${message}`);
+};
+
+export function parseSweepRows(json: string): SweepRow[] {
+  const rows = JSON.parse(json) as SweepRow[];
+  if (rows.length === 0) fail('there is no active campus (is the stack seeded?)');
+  // The server's own shape of a code (admin_upsert_campus).
+  if (!rows.every((r) => /^[A-Z]{2,6}(-[A-Z]{2,4})?$/.test(r.campus))) fail('a campus code');
+  return rows;
+}
+
+export function sweepFlows(rows: readonly SweepRow[]): { file: string; tags: string[] }[] {
+  return rows.map((r) => ({ file: `${SWEEP_FLOW}#${r.campus}`, tags: ['sweep'] }));
+}
+
+export function splitSweepFile(file: string): { path: string; campus?: string } {
+  const [path = file, campus] = file.split('#');
+  return campus === undefined ? { path } : { path, campus };
+}
+
+/** A later day's chip, as lib/time writes it; the app names the first day after today "Tomorrow". */
+function dayChip(day: string, now: Date): string {
+  const tomorrow = new Date(
+    `${now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' })}T12:00Z`,
+  );
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  if (tomorrow.toISOString().startsWith(day)) return 'Tomorrow';
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  })
+    .format(new Date(`${day}T12:00Z`))
+    .replace(/^(\w+),? /, '$1,? ');
+}
+
+export function sweepEnv(row: SweepRow, now: Date): Record<string, string> {
+  const { campus, trip, driver, day, time, place } = row;
+  if (trip === null || driver === null || day === null || time === null)
+    return fail(`${campus} has no trip to find`);
+  if (place === null) return fail(`${campus}'s trip starts at no common spot`);
+  const [hour = '', minute = ''] = time.split(':');
+  return {
+    PERSONA_USERNAME: PASSENGER,
+    CAMPUS_CODE: campus,
+    SEARCH_DAY: dayChip(day, now),
+    SEARCH_HOUR: hour,
+    SEARCH_MINUTE: minute,
+    DRIVER_NAME: driver,
+    PIN_PLACE: place.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    DRIVER_VERIFIED: row.verified ? 'yes' : 'no',
+  };
+}
