@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(22);
+select plan(23);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -99,10 +99,11 @@ language sql as $$
   from public.trips as t where t.id = s.trip_id and s.trip_id = 'a2800000-0000-4000-8000-000000000001';
 $$;
 -- A departure_at change of T1 written as update_trip writes it: from and to are offsets from the departure it has.
-create function pg_temp.changed(p_from interval, p_to interval, p_seq integer, p_ago interval) returns void
+create function pg_temp.changed(p_from interval, p_to interval, p_seq integer, p_ago interval,
+  p_actor public.actor_kind default 'member') returns void
 language sql as $$
   insert into public.trip_changes (trip_id, edit_seq, changed_by, actor, fields, created_at)
-  select t.id, p_seq, t.driver_id, 'member',
+  select t.id, p_seq, t.driver_id, p_actor,
     jsonb_build_object('departure_at', jsonb_build_array(t.departure_at + p_from, t.departure_at + p_to)),
     case when p_from = interval '-3 days' then t.departure_at + p_from - interval '1 hour' else now() - p_ago end
   from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
@@ -206,16 +207,19 @@ select is(pg_temp.run(pg_temp.trip_terms(), $s$select pg_temp.soon(interval '14 
     update public.bookings set created_at = now() - interval '1 day';$s$, 'reason'), 'window',
   'a move put back to the time the seat was taken for counts for nothing');
 -- A move made before the window stays honest after the old window has opened; one made inside it does not.
-create function pg_temp.old_move(p_from interval) returns text
+create function pg_temp.old_move(p_from interval, p_actor text default 'member') returns text
 language sql immutable as $$
   select format($s$select pg_temp.soon(interval '96 hours');
     update public.bookings set created_at = now() - interval '10 days';
-    select pg_temp.changed(%L::interval, interval '0', 2, interval '3 hours');$s$, p_from)
+    select pg_temp.changed(%L::interval, interval '0', 2, interval '3 hours', %L::public.actor_kind);$s$, p_from, p_actor)
 $$;
 select is(pg_temp.run(pg_temp.trip_terms(), pg_temp.old_move('-85 hours'), 'reason'), 'window',
   'moved while the old departure was more than 12 hours off');
 select is(pg_temp.run(pg_temp.trip_terms(), pg_temp.old_move('-89 hours'), 'reason'), 'late',
   'moved while it was less than 12 hours off');
+-- A move the system made (a clock change, actor system) is not the driver's: it counts for nothing.
+select is(pg_temp.run(pg_temp.trip_terms(), pg_temp.old_move('-89 hours', 'system'), 'reason'), 'window',
+  'a move made by the system is not counted against the driver');
 -- A second seat, taken after the move: only the seat held at the move warns.
 select is(pg_temp.run($q$select public.get_cancel_terms(p_booking_id => 'a3300000-0000-4000-8000-0000000000f1')$q$,
     pg_temp.moved('3 hours') || $s$

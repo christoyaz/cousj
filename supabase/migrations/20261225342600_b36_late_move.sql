@@ -2,7 +2,7 @@
 -- departure was moved later while the trip was already inside that window, with a seat held, the departure it had
 -- still counts: a later cancel or removal is late, and get_cancel_terms says so before. Read from trip_changes and
 -- bookings.created_at; nothing new is stored. A move made outside the window, and a seat taken after the move,
--- change nothing. cancel_trip_core (B29's, which the pause and end calls use too), remove_passenger and get_cancel_terms are re-created
+-- change nothing, and so does a move the system made (a clock change), which is not the driver's. cancel_trip_core (B29's, which the pause and end calls use too), remove_passenger and get_cancel_terms are re-created
 -- with only that reference.
 -- replaces: private.cancel_trip_core 20261222670000
 -- replaces: public.get_cancel_terms 20261224214000
@@ -22,7 +22,7 @@ as $$
     union all
     select (c.fields -> 'departure_at' ->> 0)::timestamptz
     from public.trip_changes as c
-    where c.trip_id = t.id and c.fields ? 'departure_at'
+    where c.trip_id = t.id and c.actor = 'member' and c.fields ? 'departure_at'
       and (c.fields -> 'departure_at' ->> 1)::timestamptz > (c.fields -> 'departure_at' ->> 0)::timestamptz
       and private.driver_cancel_is_late((c.fields -> 'departure_at' ->> 0)::timestamptz, p_hours, c.created_at)
       -- A seat held now that was already held at the move (p_booking_id: that seat only), moved later than the
