@@ -2,7 +2,7 @@
 // there, and a row with no full proof says why. The catalogue's families must all have their rows.
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { exists, read } from './lib/repo.ts';
+import { exists, read, walk } from './lib/repo.ts';
 
 interface Row {
   id: string;
@@ -81,5 +81,15 @@ describe('security/pt-coverage.yaml', () => {
       .map((row) => row.id)
       .filter((id) => id.startsWith(`PT-${family}-`));
     expect(listed).toEqual(expected);
+  });
+});
+
+describe('the attack folder', () => {
+  // `pnpm int:test pentest` would pick such a file up by its path, and pnpm security:all then refuses to run.
+  it('holds no test that is not a live *.int.test.ts', () => {
+    const stray = walk('tools/pentest').filter(
+      (path) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(path) && !path.endsWith('.int.test.ts'),
+    );
+    expect(stray).toEqual([]);
   });
 });
