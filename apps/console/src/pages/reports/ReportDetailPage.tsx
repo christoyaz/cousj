@@ -4,7 +4,7 @@
 // and the Decide panel in the right-hand column (S0-136); both live in ReportActions.tsx. The attached conversation and
 // its message removal follow the evidence (ReportConversation.tsx). The Audit trail block (B20)
 // closes the left column. Warn and Suspend sit below
-// the Decide panel (ReportSanction.tsx). Everything a member
+// the Decide panel (ReportSanction.tsx), with "Cancel trip for safety" under them (ReportSafetyCancel.tsx). Everything a member
 // wrote (the note, a trip note, a message, a request note) is drawn as plain text, never as markup (06 §2), and no
 // coordinate is ever shown (R-8: the snapshot holds stop labels only). The router's guard and the server's
 // `require_staff` decide who may open it.
@@ -21,9 +21,11 @@ import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { StatusBadge } from '../../components/StatusBadge';
 import { UserChip } from '../../components/UserChip';
-import { REPORT_STATUS_TONE, words } from './labels';
+import { REPORT_STATUS_TONE } from './labels';
 import { DecidePanel, TakeRelease } from './ReportActions';
+import { EvidenceMessages } from './EvidenceMessages';
 import { ReportConversationPanel } from './ReportConversation';
+import { ReportSafetyCancel } from './ReportSafetyCancel';
 import { ReportSanction } from './ReportSanction';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -116,6 +118,14 @@ export function ReportDetailPage() {
 
 function Detail({ d, now }: { d: ReportDetail; now: Date }) {
   const { t } = useTranslation();
+  // Messages removed on this page: the evidence and the conversation hold the same ones.
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const onRemoved = (messageId: string) => setRemoved((ids) => new Set(ids).add(messageId));
+  const [doneIn, setDoneIn] = useState<'evidence' | 'conversation' | null>(null);
+  const doneProps = (list: 'evidence' | 'conversation') => ({
+    isDone: doneIn === list,
+    setDone: (done: boolean) => setDoneIn(done ? list : null),
+  });
   return (
     <>
       <h1 tabIndex={-1} className="text-2xl font-semibold">
@@ -171,8 +181,21 @@ function Detail({ d, now }: { d: ReportDetail; now: Date }) {
                 </>
               )}
             </Section>
-            <Evidence d={d} now={now} />
-            {d.hasConversation ? <ReportConversationPanel d={d} /> : null}
+            <Evidence
+              d={d}
+              now={now}
+              removed={removed}
+              onRemoved={onRemoved}
+              {...doneProps('evidence')}
+            />
+            {d.hasConversation ? (
+              <ReportConversationPanel
+                d={d}
+                removed={removed}
+                onRemoved={onRemoved}
+                {...doneProps('conversation')}
+              />
+            ) : null}
             <History d={d} now={now} />
             {d.related.length === 0 ? null : (
               <Section title={t('console.reports.detail.related')}>
@@ -197,6 +220,7 @@ function Detail({ d, now }: { d: ReportDetail; now: Date }) {
           <div className="grid gap-4 @3xl:sticky @3xl:top-4">
             <DecidePanel d={d} />
             <ReportSanction d={d} />
+            <ReportSafetyCancel d={d} />
           </div>
         </div>
       </div>
@@ -204,7 +228,21 @@ function Detail({ d, now }: { d: ReportDetail; now: Date }) {
   );
 }
 
-function Evidence({ d, now }: { d: ReportDetail; now: Date }) {
+function Evidence({
+  d,
+  now,
+  removed,
+  onRemoved,
+  isDone,
+  setDone,
+}: {
+  d: ReportDetail;
+  now: Date;
+  removed: ReadonlySet<string>;
+  onRemoved: (messageId: string) => void;
+  isDone: boolean;
+  setDone: (done: boolean) => void;
+}) {
   const { t } = useTranslation();
   const e = d.evidence;
   if (e === null) {
@@ -238,22 +276,14 @@ function Evidence({ d, now }: { d: ReportDetail; now: Date }) {
         </div>
       )}
       {e.messages.length === 0 ? null : (
-        <ul aria-label={t('console.reports.detail.messages')} className="grid gap-2">
-          {e.messages.map((m) => (
-            <li
-              key={m.id}
-              className={`grid max-w-prose gap-1 rounded-md border border-border p-2 ${
-                m.sender === 'target' ? 'justify-self-start' : 'justify-self-end'
-              }`}
-            >
-              <span className="text-sm text-muted-foreground">
-                {t(`console.reports.sender.${m.sender}`)} <DateTime at={m.sentAt} />
-              </span>
-              {/* The snapshot keeps no quick-reply code, only the body, which for a quick reply is its code. */}
-              <span className="whitespace-pre-wrap">{words(t, m.body, m.body)}</span>
-            </li>
-          ))}
-        </ul>
+        <EvidenceMessages
+          d={d}
+          messages={e.messages}
+          removed={removed}
+          onRemoved={onRemoved}
+          isDone={isDone}
+          setDone={setDone}
+        />
       )}
       {e.requestNote === null ? null : (
         <>

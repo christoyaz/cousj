@@ -72,6 +72,37 @@ describe('publish/series-and-return.yaml', () => {
   });
 });
 
+// Flows that stand as proof for a row of the control matrix: a step that may be skipped proves nothing.
+describe('the proof flows', () => {
+  const proofs = readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.yaml'))
+    .filter((name) => /^ {2}- proof$/m.test(read(name)));
+
+  it('are the four of F-08, F-09 and O-13', () => {
+    expect(proofs.map((name) => name.replaceAll('\\', '/')).sort()).toEqual([
+      'find/campus-separation.yaml',
+      'requests/declined.yaml',
+      'requests/expired.yaml',
+      'requests/withdrawn.yaml',
+    ]);
+  });
+
+  it.each(proofs)('%s has no optional step and hides no keyboard', (name) => {
+    expect(read(name)).not.toMatch(/optional:|hideKeyboard/);
+  });
+
+  // The list keeps its old rows until the new answer arrives: absence counts only once the list is back.
+  it('reads that the declined row is gone only after the list is back', () => {
+    const after = read('requests/declined.yaml').split("id: 'action-bar-start'\n- ")[1] ?? '';
+    const back = after.search(/visible: 'Léa Azar, Verified, Asks for a seat\.\*'/);
+    const gone = after.indexOf("notVisible: 'Jad Tannous, Asks for a seat.*'");
+    expect(back).toBeGreaterThanOrEqual(0);
+    expect(gone).toBeGreaterThan(back);
+    // Still the list, not an error page, once the row is gone.
+    expect(after.slice(gone)).toMatch(/assertVisible: 'Léa Azar, Verified, Asks for a seat\.\*'/);
+  });
+});
+
 describe('demo scene DS-10', () => {
   // "Karim can contest it (Why were you late?)": the late mark's own contest, not the no-show's.
   it('has the driver contest the late-arrival mark and see it under review', () => {
@@ -91,4 +122,17 @@ describe('demo scene DS-10', () => {
       expect(read(name)).toMatch(/^ {2}- scene:DS-10$/m);
     },
   );
+});
+
+// Run 51573520441: at half height the "Open trip day" row puts "Cancel my seat" under the Message bar. Maestro
+// still calls a covered row visible, so its tap opened the chat.
+describe('trips/late-passenger-cancel.yaml', () => {
+  it('raises the sheet to full, and reads that it got there, before it taps Cancel my seat', () => {
+    const text = read('trips/late-passenger-cancel.yaml');
+    const before = text.slice(0, text.search(/- tapOn:\n\s+id: 'trip\.cancelSeat'/));
+    expect(before.match(/- tapOn:\n\s+id: 'trip\.sheet-handle'/g)).toHaveLength(2);
+    expect(before).toMatch(
+      /- extendedWaitUntil:\n\s+visible:\n\s+id: 'trip\.sheet-handle'\n\s+text: 'Show less'/,
+    );
+  });
 });

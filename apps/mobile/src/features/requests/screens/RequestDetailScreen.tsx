@@ -25,7 +25,8 @@ import {
   Avatar,
   ConfirmSheet,
 } from '../../../ui';
-import { formatDate, formatTime } from '../../../lib/time';
+import { useAnnounce } from '../../../ui/useAnnounce';
+import { formatDate, formatTime, formatWeekday } from '../../../lib/time';
 import { withAlpha } from '../../../ui/colour';
 import { RIPPLE } from '../../../ui/state';
 import { MemberName } from '../components/parts';
@@ -146,6 +147,11 @@ export function RequestDetailScreen({
   const lines: { icon: AppIconName; text: string; label?: string; late?: boolean }[] = [];
   if (detail.kind === 'request') {
     lines.push({ icon: 'pickup', text: detail.stopLabel });
+    // Accepting a weekly request makes a standing seat, so the driver is told before answering.
+    if (detail.weekly) {
+      const weekday = formatWeekday(new Date(trip.departureAt), 'long');
+      lines.push({ icon: 'repeat', text: t('request.detail.weekly', { weekday }) });
+    }
     if (!('pending' in detail) && toCampus) {
       const values = {
         minutes: detail.extraMinutes,
@@ -190,6 +196,18 @@ export function RequestDetailScreen({
       label: t('trip.leavesCampus.a11y', { campus: trip.campus, time }),
     });
   }
+
+  // TalkBack reads the live regions below; iOS has none, so what appears is announced (05 §14 4.1.3).
+  const words = (error: AppError | undefined, ref: string) => {
+    if (error === undefined) return null;
+    const { key, params } = errorText(error, ref);
+    return t(key, params);
+  };
+  useAnnounce(stale ? t('request.detail.stale') : null);
+  useAnnounce(words(pending?.status === 'error' ? pending.error : undefined, QUOTE_REF), {
+    interrupt: true,
+  });
+  useAnnounce(words(acceptError, ACCEPT_REF), { interrupt: true });
 
   const accept = () => {
     if (lateMinutes === undefined) onAccept(false);

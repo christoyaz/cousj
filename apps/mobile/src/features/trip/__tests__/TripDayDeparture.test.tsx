@@ -12,6 +12,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-000000000000' }));
 jest.mock('../../../map', () => ({ RouteMap: () => null }));
+// The screen asks for the contest window with the day (useContestWindow's own tests cover the read).
+jest.mock('../useContestWindow', () => ({ useContestWindow: () => 1440 }));
 jest.mock('../../live/live-start', () => ({
   beginLiveSharing: () => Promise.resolve(null),
   endLiveSharing: () => Promise.resolve(),

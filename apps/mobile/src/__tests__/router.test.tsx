@@ -65,7 +65,7 @@ jest.mock('../lib/supabase', () => ({
   getSupabase: () => withNoChatsOrTrips(mockBoot().client),
 }));
 // M14 reads `list_conversations` (B35 3b), M12 `list_my_trips` (B36 4b) and M13 `list_ride_requests` (B33): the
-// member of these tests has no chat, no trip and no request, so each answers [].
+// member of these tests has no chat, no trip and no request or request pin, so each answers [].
 // M29 reads `get_ride_request`: this member has no request, so the server's one answer is not_found.
 const NOT_FOUND = {
   data: null,
@@ -77,7 +77,10 @@ const withNoChatsOrTrips = <C extends object>(client: C): C => {
   return {
     ...client,
     rpc: (name: string) =>
-      name === 'list_conversations' || name === 'list_my_trips' || name === 'list_ride_requests'
+      name === 'list_conversations' ||
+      name === 'list_my_trips' ||
+      name === 'list_ride_requests' ||
+      name === 'list_my_passenger_requests'
         ? { abortSignal: () => Promise.resolve({ data: [], error: null, status: 200 }) }
         : name === 'get_ride_request'
           ? { abortSignal: () => Promise.resolve(NOT_FOUND) }

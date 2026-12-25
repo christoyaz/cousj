@@ -148,7 +148,9 @@ export function NavigateRoute() {
     );
   }
   // A saved app is being opened (the page stays blank); the chooser only when none is saved or it failed.
-  const asking = saved === null || failed;
+  // The sheet stays up while an app is being opened (busy): hiding it then and showing it again on a refusal let the
+  // library's late report of the first close go back and swallow the sentence.
+  const asking = saved === null || failed || opening;
   return (
     <View style={page}>
       <ModalSheet visible={asking} busy={opening} onDismiss={back} testID="tripday.navigate.sheet">

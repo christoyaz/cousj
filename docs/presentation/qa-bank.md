@@ -1,6 +1,6 @@
 # Jury questions and answers
 
-> Sources: `docs/concept/00-brief-verbatim.md`, `docs/concept/00-brief-addendum-2026-10-07.md`, 09 §9.2 (at least 20 prepared answers). Written at: B112. Drafted Thu 24 Dec 2026 against `main` at `ad04ed28`.
+> Sources: `docs/concept/00-brief-verbatim.md`, `docs/concept/00-brief-addendum-2026-10-07.md`, 09 §9.2 (at least 20 prepared answers). Written at: B112. Drafted Thu 24 Dec 2026, updated the same day against `main` at `1ab1902d9`.
 
 How to read a **Proof** line: it names a test file or a dated record that asserts the answer. A test proves the code in this repository on a developer or CI machine. It does not prove behaviour on a phone, on iOS, on the staging host or with USJ's sign-in. Documents named without a date were read on 24 Dec 2026. Re-check every answer before the presentation: the project is still moving.
 
@@ -102,9 +102,9 @@ Not proven: nothing stops a member from typing a number. The chat is not end-to-
 
 ### 14. Does it respect Lebanon's Law 81?
 
-It is designed against it, with gaps we state: data export works; a deletion request exists on the server only, with no app screen, and nothing erases the account yet; the privacy notice and the declaration are not final.
+It is designed against it, with gaps we state: data export works; account deletion is built on the server (between the seventh and the tenth day after the request, with stated holds), with no app screen and no served web page yet; the privacy notice and the declaration are not final.
 
-Proof: `docs/sd/06-personal-data-protection.md` (the article table, 2026); `supabase/tests/database/52-export-account.test.sql`, `80-account-deletion-request.test.sql`.
+Proof: `docs/sd/06-personal-data-protection.md` (the article table, 2026); `supabase/tests/database/52-export-account.test.sql`, `80-account-deletion-request.test.sql`, `85-deletion-job.test.sql`.
 Not proven: no legal review.
 
 ### 15. How long do you keep messages and trips?
@@ -127,7 +127,7 @@ Proof: `docs/concept/00-brief-verbatim.md` (23 Sep 2026, fictitious data require
 Members can report and block. Moderators can warn and suspend, only an administrator can ban, and staff can remove a reported message.
 
 Proof: `supabase/tests/database/39-reports.test.sql`, `40-block.test.sql`, `55-sanctions.test.sql`, `56-sanctions-suspend.test.sql`, `60-sanction-ban.test.sql`, `81-report-conversation.test.sql`.
-Not proven: moderation by real staff; reporting a single trip or message from the app is not built.
+Not proven: moderation by real staff; reporting a single trip from the app is not built (a member or one chat message can be reported).
 
 ### 18. How do you know a driver is allowed to drive?
 
@@ -144,7 +144,7 @@ Not proven: on a real phone with a weak network. Searching and booking need a co
 
 ### 20. Do notifications work?
 
-Against a fake push server, retried sends arrive exactly once; if the push service's reply is lost, a notification can arrive twice. Lock-screen texts are fixed sentences with no names or places.
+Against a fake push server, retried sends arrive exactly once; if the push service's reply is lost, a notification can arrive twice. Lock-screen texts are fixed sentences with no names or places; a trip line adds only the day and time.
 
 Proof: `tools/push/dispatch.int.test.ts`; `supabase/functions/_shared/push-lock-screen.test.ts`.
 Not proven: delivery to a real phone; no iOS push.
@@ -173,9 +173,9 @@ Proof: `LICENSE`; `tools/checks/licences.test.ts`; `docs/concept/00-brief-addend
 
 ### 24. Does it work on Android and iOS?
 
-One codebase targets both. An Android development build has started on a phone. iOS has never been run.
+One codebase targets both. An Android development build has started on a phone, and single automated flow suites have passed on an Android emulator; the full set has not. iOS has never been run.
 
-Proof: `evidence/index.md` (B04d, 10 Nov 2026: launch only); `docs/notes/b06-ios-first-run.md` (23 Dec 2026: no iOS run made).
+Proof: `evidence/index.md` (B04d, 10 Nov 2026: launch only); `docs/AI-USAGE.md` (B06, 23 Dec 2026: no iOS run made); `android-e2e.yml` runs 51526886920 and 51526829793 (24 Dec 2026, emulator, step branches).
 Not proven: the full flows on any phone; anything on iOS.
 
 ### 25. Are several campuses and repeating trips supported?
@@ -201,13 +201,15 @@ Proof: `docs/AI-USAGE.md` (dated session log).
 
 ### 28. What is not built?
 
-Among others: USJ sign-in, account deletion (only a server request exists), weekly seat booking, ratings, profile photo and car details, fair pricing and CO2 figures, wallet, emergency screen, and anything proven on iOS. No money moves in this version.
+Among others: USJ sign-in, account deletion in the app (built on the server only), weekly seat booking, ratings, profile photo and car details, fair pricing and CO2 figures, wallet, emergency screen, and anything proven on iOS. No money moves in this version.
 
-Proof: `docs/td/17-limitations-and-roadmap.md`, `docs/td/11-extras.md` (drafts, 2026); `security/pt-coverage.yaml`.
+The app's 6 MB size target is also missed; it stays a warning.
+
+Proof: `docs/td/17-limitations-and-roadmap.md`, `docs/td/11-extras.md` (drafts, 2026); `security/pt-coverage.yaml`; `docs/td/10-mobile-app-and-console.md` (the student, 24 Dec 2026); `tools/checks/bundle-budget.test.ts`.
 
 ### 29. Is it in production?
 
 No. There is a staging deployment only.
 
-Proof: `deploy-staging.yml` run 51525839212 (24 Dec 2026, success); `docs/td/03-environments-and-configuration.md`.
+Proof: `deploy-staging.yml` run 51599773792 (24 Dec 2026, main at `13c856a85`, success); `docs/td/03-environments-and-configuration.md`.
 Not proven: a production deployment, a restore on the real host, USJ's security validation, which the brief reserves before production.

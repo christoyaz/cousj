@@ -87,7 +87,7 @@ describe('useHome', () => {
     }
   });
 
-  it('keeps the loaded Home when a re-read on return to the foreground fails, but a failed read on focus keeps nothing', async () => {
+  it('keeps the loaded Home when a re-read fails, on return to the foreground or on focus (05 M11 S0-88)', async () => {
     let onChange: ((state: string) => void) | undefined;
     jest.spyOn(AppState, 'addEventListener').mockImplementation(((
       _type: string,
@@ -121,7 +121,10 @@ describe('useHome', () => {
     await act(() => {
       mockFocusEffect?.();
     });
-    await waitFor(() => expect(result.current).toEqual({ status: 'error' }));
+    // The failed read on focus no longer drops the loaded next ride and the attention line: only a first read that
+    // fails is `error` (the test below; Home then draws the card at rest).
+    await waitFor(() => expect(mockGetHome).toHaveBeenCalledTimes(4));
+    expect(result.current).toMatchObject({ status: 'ready', home });
   });
 
   it('a read that a newer one replaced never sets state, even when it fails late', async () => {
