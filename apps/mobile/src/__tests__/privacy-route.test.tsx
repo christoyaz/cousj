@@ -99,7 +99,7 @@ describe('the privacy routes (05 §3.2, M58)', () => {
     ).toBeOnTheScreen();
     expect(
       await screen.findByLabelText(
-        'Trips and bookings, Kept without your name after 12 months. Some other records can still name you.',
+        'Trips and bookings, Kept without your name after 12 months, unless a report or disagreement is linked to the trip. Some other records can still name you.',
       ),
     ).toBeOnTheScreen();
     expect(rendered.getPathname()).toBe('/privacy/what-we-keep');

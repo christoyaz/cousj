@@ -26,7 +26,7 @@ describe('WhatWeKeepScreen (M58, the list)', () => {
       'Your profile',
       'While your account exists',
       'Trips and bookings',
-      'Kept without your name after 12 months. Some other records can still name you.',
+      'Kept without your name after 12 months, unless a report or disagreement is linked to the trip. Some other records can still name you.',
       'Chats',
       'Read-only 7 days after the trip, deleted after 30 days unless a report or disagreement holds them',
       'Live position',
@@ -55,7 +55,7 @@ describe('WhatWeKeepScreen (M58, the list)', () => {
     );
     expect(
       screen.getByText(
-        'Kept without your name after 1 month. Some other records can still name you.',
+        'Kept without your name after 1 month, unless a report or disagreement is linked to the trip. Some other records can still name you.',
       ),
     ).toBeOnTheScreen();
     expect(
