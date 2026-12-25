@@ -71,7 +71,7 @@ const HEALTHY: [string, BoundedResult][] = [
   ['gitleaks git', scanned(99)],
   ['actionlint -version', ok('1.7.12\n')],
   ['zizmor --version', ok('zizmor 1.30.1\n')],
-  ['int:test pentest', ok(' Test Files  2 passed (2)\n      Tests  7 passed (7)\n')],
+  ['int:test pentest', ok(' Test Files  3 passed (3)\n      Tests  7 passed (7)\n')],
   ['idp:test', ok(' Test Files  2 passed (2)\n      Tests  5 passed (5)\n')],
 ];
 
@@ -80,6 +80,7 @@ const ATTACKS = ['tools/pentest/auth/pt-auth.int.test.ts', 'tools/pentest/lib/si
 /** The proofs the register may name outside tools/pentest, which the attack steps run too. */
 const OUTSIDE = [
   'tools/realtime/user-topic.int.test.ts',
+  'tools/races/b33-races.int.test.ts',
   'tools/keycloak/gotrue.int.test.ts',
   'tools/keycloak/hooks.int.test.ts',
 ];
@@ -383,14 +384,18 @@ describe('a run', () => {
   });
 
   it('runs the attack tests of tools/pentest and prints their register', async () => {
-    expect(line(byName('pentest'))).toBe('pnpm int:test pentest realtime/user-topic');
+    expect(line(byName('pentest'))).toBe(
+      'pnpm int:test pentest realtime/user-topic races/b33-races',
+    );
     const w = world();
     expect(await go(w)).toBe(0);
     expect(w.written.get('2026-12-23/20-pentest.txt')).toContain(REGISTER);
   });
 
   it('runs the proofs outside tools/pentest too, and counts them', async () => {
-    expect(line(byName('pentest'))).toBe('pnpm int:test pentest realtime/user-topic');
+    expect(line(byName('pentest'))).toBe(
+      'pnpm int:test pentest realtime/user-topic races/b33-races',
+    );
     expect(line(byName('pentest-sign-in'))).toBe('pnpm idp:test keycloak/gotrue keycloak/hooks');
     // The folder's file alone: the Realtime proof did not run.
     const short = ' Test Files  1 passed (1)\n      Tests  7 passed (7)\n';
@@ -580,5 +585,13 @@ describe('the helpers', () => {
     expect(local).not.toBe('zizmor');
     expect(toolPath('zizmor', 'linux', {}, () => false)).toBe('zizmor');
     expect(toolPath('zizmor', 'win32', {}, () => true)).toMatch(/zizmor\.exe$/);
+  });
+});
+
+describe('what the run says it does not cover', () => {
+  it('does not call a script of this repository unwritten', () => {
+    const runner = read('tools/security/all.ts');
+    expect(exists('security/demo-attacks.sh')).toBe(true);
+    expect(runner).not.toContain('demo-attacks.sh: not written');
   });
 });

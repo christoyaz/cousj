@@ -2,7 +2,7 @@
 // them all. A tap on a pin gives that campus's id (M22 opens with it chosen). It draws no other member's point,
 // route or position (05 M11 P1, P5), and, like every map, it is hidden from screen readers.
 import { fireEvent, waitFor, screen } from '@testing-library/react-native';
-import { createRef } from 'react';
+import { createRef, type Ref } from 'react';
 import { renderWithI18n } from '../../test/render';
 import type { MapLocationPorts } from '../map-location';
 import type { MapUrls } from '../map-style';
@@ -27,17 +27,13 @@ jest.mock('@maplibre/maplibre-react-native', () => {
     );
   return {
     Map: (props: Record<string, unknown>) => <View testID="maplibre-map" {...props} />,
-    Camera: ({ ref, ...props }: { ref?: import('react').Ref<unknown> }) => {
+    Camera: ({ ref, ...props }: { ref?: Ref<unknown> }) => {
       useImperativeHandle(ref, () => ({ easeTo: mockEaseTo, zoomTo: jest.fn() }));
       return <View testID="maplibre-camera" {...props} />;
     },
     UserLocation: () => <View testID="maplibre-user-location" />,
     Images: (props: Record<string, unknown>) => <View testID="maplibre-images" {...props} />,
-    GeoJSONSource: ({
-      ref,
-      id,
-      ...props
-    }: Record<string, unknown> & { ref?: import('react').Ref<unknown> }) => {
+    GeoJSONSource: ({ ref, id, ...props }: Record<string, unknown> & { ref?: Ref<unknown> }) => {
       useImperativeHandle(ref, () => ({ getClusterExpansionZoom: mockExpansionZoom }));
       return <View testID={`source:${String(id)}`} {...props} />;
     },

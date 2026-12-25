@@ -234,7 +234,7 @@ export interface SecurityCancelRequest {
   /** This trip, or it and every coming trip of its series (which ends). */
   scope: 'occurrence' | 'series_future';
   reason: string;
-  /** Shown to the passengers and the driver; null for the standard text alone. */
+  /** Shown to the driver, the passengers and the requesters; null for the standard text alone. */
   userMessage: string | null;
   /** Reports this cancel answers; each stays open. */
   reportIds: readonly string[];
