@@ -1,5 +1,5 @@
 // The attack-test register (security/pt-coverage.yaml; design 08 §25.4): a row cannot claim a test that is not
-// there, and a row with no full proof says why. The catalogue's first-half families must all have their rows.
+// there, and a row with no full proof says why. The catalogue's families must all have their rows.
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { exists, read } from './lib/repo.ts';
@@ -16,7 +16,30 @@ const register = parse(read('security/pt-coverage.yaml')) as { version: number; 
 const STATUSES = ['proven', 'partial', 'not_local', 'not_built'];
 const HAS_PROOF = ['proven', 'partial'];
 /** Family and how many ids the catalogue gives it (08 §25.4). */
-const FAMILIES = { AUTH: 4, SESS: 5, BOLA: 8, BOPLA: 5, BFLA: 3, RT: 3, VIS: 7 };
+const FAMILIES = {
+  AUTH: 4,
+  SESS: 5,
+  BOLA: 8,
+  BOPLA: 5,
+  BFLA: 3,
+  RT: 3,
+  VIS: 7,
+  LIVE: 6,
+  RATE: 6,
+  INJ: 4,
+  XSS: 3,
+  ARR: 3,
+  PRIV: 5,
+  LOG: 1,
+  DL: 1,
+  ERR: 1,
+  MOB: 6,
+  BIZ: 6,
+  MOD: 4,
+  PEN: 3,
+  AUTHZ: 1,
+  EF: 1,
+};
 
 describe('security/pt-coverage.yaml', () => {
   it('has each id once, with a known status and an area', () => {

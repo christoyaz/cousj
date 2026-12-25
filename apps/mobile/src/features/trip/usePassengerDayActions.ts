@@ -17,7 +17,7 @@ import { getSupabase } from '../../lib/supabase';
 import { useChats } from '../chat';
 import { appError, useWrite } from './request-mutations';
 import { forgetRefusal, queueTap, withdrawTap, type QueuedTap } from './tap-queue';
-import { noticeOf, useArrivalTaps, type DayNotice } from './useTripDayActions';
+import { noticeOf, staleTap, useArrivalTaps, type DayNotice } from './useTripDayActions';
 
 export interface PassengerDayActions {
   busy: boolean;
@@ -66,16 +66,19 @@ export function usePassengerDayActions(
         return;
       }
       if (answer === null) return;
-      if (answer.error !== null) setNotice(noticeOf(appError(answer.error)));
-      else if (changes) onChanged();
+      if (answer.error !== null) {
+        const error = appError(answer.error);
+        setNotice(noticeOf(error));
+        if (staleTap(error)) onChanged();
+      } else if (changes) onChanged();
     },
     [run, onChanged, prepare],
   );
 
   /** Driver didn't come and I've arrived: they wait for the network when there is none (05 §9.1). */
-  const keepSending = (asked: string, call: QueuedTap['send']) => {
+  const keepSending = (asked: string, call: QueuedTap['send'], quiet = false) => {
     prepare();
-    queueTap({ key: `${tripId}:${asked}`, tripId, send: call });
+    queueTap({ key: `${tripId}:${asked}`, tripId, send: call, ...(quiet ? { quiet } : {}) });
   };
 
   return {
@@ -94,19 +97,24 @@ export function usePassengerDayActions(
         reportDriverNoShow(getSupabase(), { bookingId, clientEventId }, signal),
       ),
     arrived: () => {
+      // the driver came after all: a report that still waits for the network is not sent (03 BK-6, BK-8); one that
+      // was sent is not taken back here
+      withdrawTap(`${tripId}:driver_no_show:${bookingId}`);
       // the time of the tap, also for one sent later
       const clientTs = new Date().toISOString();
+      // a refusal for a trip the driver never started reads it again, as any stale tap does (useArrivalTaps)
       keepSending(`arrived:${bookingId}`, (clientEventId, signal) =>
         confirmArrival(getSupabase(), { bookingId, clientEventId, clientTs }, signal),
       );
     },
     quickReply: (code) => {
       if (conversationId === null) return;
-      void send(
+      // it waits for the network like the arrival taps (05 M36 States, §9.1), and reads no trip when it is sent
+      keepSending(
         `quick:${code}`,
         (clientMsgId, signal) =>
           sendMessage(getSupabase(), conversationId, { quickReply: code }, clientMsgId, signal),
-        false,
+        true,
       );
     },
   };

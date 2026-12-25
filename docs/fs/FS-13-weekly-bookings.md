@@ -29,7 +29,7 @@ TODO(docs): preconditions of a weekly booking, B37
 
 <!-- hand:flows -->
 
-Not built yet (step B37). A passenger books each date of a repeating trip on its own (FS-07). `create_ride_request` with scope `weekly` answers `invalid_input` (`not_available`), and the cancel RPCs refuse the scope `weekly` the same way. The trip page shows the weekdays of a series (FS-05).
+Not built yet (step B37). A passenger books each date of a repeating trip on its own (FS-07). `create_ride_request` with scope `weekly` answers `invalid_input` (`not_available`), and the cancel RPCs refuse the scope `weekly` the same way. The trip page shows the weekdays of a series (FS-05). (`database/24-request-rpcs.test.sql`, `database/36-cancel.test.sql`, `database/38-trip-edits.test.sql` for the refusals)
 
 TODO(docs): request, renewal, pause and end flows, B37
 
@@ -39,7 +39,7 @@ TODO(docs): request, renewal, pause and end flows, B37
 
 <!-- hand:rules -->
 
-The settings below exist in the migrations but no code uses them for a weekly seat.
+The settings below exist in the migrations but no code uses them for a weekly seat. (no test)
 
 | `app_settings` key | Default | Planned use |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-Today only `invalid_input` with rule `not_available` for scope `weekly`.
+Today only `invalid_input` with rule `not_available` for scope `weekly`. (`database/24-request-rpcs.test.sql`)
 
 TODO(docs): codes and limits of the weekly flow, B37
 

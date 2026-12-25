@@ -18,6 +18,9 @@ export interface Call {
 /** One ordinary note that looks like code to a rule set; every free-text argument is tried with it. */
 export const NOTE = "I'll wait 5 min; select the blue car -- it's mine, and/or call out my name.";
 
+/** A link and a comparison, as a member may type them in any note. */
+export const LINK_NOTE = 'Is 1=1 with you? Meet at https://maps.example.test/?q=33.89,35.50';
+
 const UUID = '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f';
 const app = {
   apikey: 'sb_publishable_fictitious',
@@ -33,6 +36,16 @@ function rpc(name: string, args: Record<string, unknown>): Call {
     path: `/rest/v1/rpc/${name}`,
     headers: { ...signedIn, 'content-type': 'application/json', 'content-profile': 'public' },
     body: JSON.stringify(args),
+  };
+}
+
+function read(name: string, query: string): Call {
+  return {
+    name,
+    host: 'api',
+    method: 'GET',
+    path: `/rest/v1/${query}`,
+    headers: { ...signedIn, 'accept-profile': 'public' },
   };
 }
 
@@ -108,6 +121,11 @@ export const CALLS: readonly Call[] = [
     p_note: NOTE,
   }),
   rpc('cancel_trip', { p_trip_id: UUID, p_reason_code: 'other', p_reason_text: NOTE }),
+  rpc('publish_trip', { p_campus_id: UUID, p_notes: LINK_NOTE }),
+  rpc('create_report', { p_target_id: UUID, p_note: LINK_NOTE }),
+  rpc('create_ride_request', { p_trip_id: UUID, p_note: LINK_NOTE }),
+  rpc('cancel_trip', { p_trip_id: UUID, p_reason_code: 'other', p_reason_text: LINK_NOTE }),
+  rpc('send_message', { p_conversation_id: UUID, p_body: LINK_NOTE, p_client_msg_id: UUID }),
   rpc('create_report', {
     p_category: 'harassment',
     p_source: 'chat',
@@ -121,6 +139,13 @@ export const CALLS: readonly Call[] = [
     p_platform: 'android',
     p_app_version: '1.0.0 (42)',
   }),
+  // CRS 932240 reads the shape `ExponentPushToken[x` itself as a command.
+  rpc('register_push_token', {
+    p_token: 'ExponentPushToken[b13a-int-1a2b3c4d]',
+    p_platform: 'android',
+    p_app_version: '1.0.0 (42)',
+  }),
+  rpc('unregister_push_token', { p_token: 'ExponentPushToken[b13a-int-1a2b3c4d]' }),
   {
     name: 'trip quote',
     host: 'api',
@@ -135,13 +160,27 @@ export const CALLS: readonly Call[] = [
     method: 'GET',
     path: `/storage/v1/object/sign/exports/${UUID}.json?token=${EXPORT_TOKEN}`,
   },
-  {
-    name: 'console list with PostgREST filters',
-    host: 'api',
-    method: 'GET',
-    path: '/rest/v1/audit_view?select=id,at,action&action=in.(user.view,report.view)&at=gte.2027-01-01&order=at.desc&limit=50',
-    headers: { ...signedIn, origin: 'https://console.waf.test', 'accept-profile': 'public' },
-  },
+  // The table reads the app makes, as PostgREST writes their filters into the query string (packages/api-client).
+  read(
+    'the driver’s live session',
+    `live_sessions?select=id,driver_id,expires_at,ended_at,end_reason&id=eq.${UUID}&driver_id=eq.${UUID}&limit=1`,
+  ),
+  read(
+    'the live session a rider watches',
+    `live_sessions?select=id,trip_id,expires_at,ended_at&trip_id=eq.${UUID}&ended_at=is.null&limit=2`,
+  ),
+  read(
+    'campuses',
+    `campuses?select=id,code,name,short_name,aliases,address,sort&active=eq.true&order=sort.asc`,
+  ),
+  read(
+    'campus points',
+    `campuses?select=id,code,short_name,location&active=eq.true&order=sort.asc`,
+  ),
+  read(
+    'contests of a trip',
+    `disputes?select=id,trip_id,booking_id,subject,opened_role,status&trip_id=eq.${UUID}&status=in.(open,withdrawn)`,
+  ),
   rpc('admin_search_users', { p_mode: 'name', p_query: "O'Brien-Haddad" }),
   { name: 'console page', host: 'console', method: 'GET', path: '/reports?status=open' },
   {

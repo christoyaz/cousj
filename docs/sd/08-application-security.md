@@ -19,12 +19,12 @@ Three layers: zod schemas in `packages/schemas` (the app and console also parse 
 
 ## Injection
 
-- The database functions use static SQL; no migration runs a dynamic `EXECUTE` today. CI refuses an `EXECUTE` built by concatenation and requires `format()` with `%I` or `%L` (`tools/checks/sql-conventions.ts`).
+- The database functions use static SQL. The only dynamic `EXECUTE` in the migrations re-creates the audit action catalogue while a migration runs, through `format()` with `%L` (`20261222610000_b20_list_audit.sql`, `20261222630000_b40_report_conversation.sql`). CI refuses an `EXECUTE` built by concatenation and requires `format()` with `%I` or `%L` (`tools/checks/sql-conventions.ts`).
 - The API layer (PostgREST) parameterises queries. The one substring search on member data (staff user search) escapes the `LIKE` wildcards.
 - Semgrep runs on every pull request with its TypeScript, React, secrets and OWASP packs and one project rule file (two rules, both against a direct table write from the console). The other project rules of 08 §15.3 are not written.
-- **SQL-injection test results: none yet.** The dynamic tests (PT-INJ-01..04, ZAP API scan) are not built or run (B50, B99).
+- **Injection attack tests** run on the local stack and in CI (`tools/pentest/inj/pt-inj.int.test.ts`): PT-INJ-01 and 02 are partial (only some text and JSON parameters are reached), 03 is covered, 04 is not built. Malformed requests: `tools/pentest/err/pt-err.int.test.ts` (partial). No ZAP scan and no run against a deployed host (B50, B99).
 
-TODO(docs): the SQL-injection test results (B99).
+TODO(docs): the SQL-injection results of the self-test (B99).
 
 ## Output encoding
 
@@ -51,12 +51,12 @@ TODO(docs): the SQL-injection test results (B99).
 
 ## Authentication of the Edge Functions
 
-The gateway's token check is off for the functions (ADR 0017), so each checks its caller: member functions pass the member's token to PostgREST, which verifies it, before acting; scheduled functions require an HMAC-signed header (`_shared/internal-auth.ts`); `ops-health` requires a token.
+The gateway's token check is off for the functions (ADR 0017), so each checks its caller: member functions pass the member's token to PostgREST, which verifies it, before acting; `search-trips` holds no service key and searches with the member’s own token (`supabase/functions/search-trips/`, tests beside it); scheduled functions require an HMAC-signed header (`_shared/internal-auth.ts`); `ops-health` requires a token.
 
 ## Rate limits
 
 Database counters (`private.rl_hit`) return `rate_limited` with the time to wait. Limits are settings (08 §14.2). A call that is refused or fails rolls its count back, so these limits count successful calls; the per-address edge limits ([chapter 7](07-communications-storage-and-secrets.md)) count every request.
 
-Limited today: publishing and editing trips, trip quotes, searching trips and passenger requests, creating ride requests, invites and passenger requests, messages (short window and daily), reports, blocks, consents, data export, push-token registration, staff user search.
+Limited today: publishing and editing trips, trip quotes, searching trips and passenger requests, creating ride requests, invites and passenger requests, contests, live starts per trip, messages (short window and daily), reports, blocks, consents, data export, push-token registration, staff user search.
 
-PT-RATE tests against a deployed host are not run (B99). The sign-in service's own limits are not set by the project's staging configuration and have not been verified.
+Attack tests cover part of the limits on the local stack (`tools/pentest/rate/pt-rate.int.test.ts`; `security/pt-coverage.yaml` says which cases are partial). PT-RATE tests against a deployed host are not run (B99). The sign-in service's own limits are not set by the project's staging configuration and have not been verified.

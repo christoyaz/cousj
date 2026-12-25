@@ -1,6 +1,6 @@
 // The chat's ⋯ menu (05 M42 Actions: "header menu: Report member"; S0-127): a sheet's content over the chat with
 // one row, "Report <full name>", and a visible Close (no drag-only way out, G8). Block joins it with M63's route.
-// Like ReportSheet it is the content only: the modal, the scrim and the focus come from the ModalSheet around it.
+// Like ReportSheet it is the content only: the modal and the scrim come from the ModalSheet around it.
 import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';

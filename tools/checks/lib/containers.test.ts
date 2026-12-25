@@ -30,8 +30,10 @@ describe('the local stack container names', () => {
         (path) =>
           !['tools/checks/lib/containers.ts', 'tools/checks/lib/containers.test.ts'].includes(path),
       )
-      // This one checks the workflow's own text, which names the container.
-      .filter((path) => path !== 'tools/ci/gate-wiring.test.ts')
+      // These two check the workflow's own text, which names the container.
+      .filter(
+        (path) => !['tools/ci/gate-wiring.test.ts', 'tools/ci/waf-lane.test.ts'].includes(path),
+      )
       .filter((path) =>
         /supabase_(db|auth)_(cousj|\$\{)/.test(readFileSync(join(repoRoot, path), 'utf8')),
       );

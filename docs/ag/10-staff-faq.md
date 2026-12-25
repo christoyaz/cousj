@@ -4,9 +4,9 @@
 
 **Draft status.** Answers follow chapters 01 to 09.
 
-**How do I sign in?** You cannot yet: the sign-in page exists, but the second-factor page does not (chapter 02).
+**How do I sign in?** With "Sign in with your USJ account", then a code from an authenticator app (chapter 02). So far this has been run only on a local stack, with a demo staff account.
 
-**Where are Reports and Contests?** In the menu, with a count of what waits. The Overview also links to them.
+**What is in the menu?** **Overview**, **Reports**, **Contests**, **Members**, **Sanctions**, **Campuses**, **Rules** and, for admins only, **Staff and roles**, **Audit log** and **App settings**.
 
 **Can I read a member's chats?** No. You see only the messages captured in a report.
 
@@ -18,7 +18,7 @@
 
 **I dismissed a report wrongly.** An admin can **Reopen** it.
 
-**Can I add a holiday or close a campus?** Not from the console yet (chapter 06).
+**Can I add a holiday or close a campus?** An admin can close a campus on its console page; holidays cannot be added from the console (chapter 06).
 
 **A member wants their account deleted.** Not built yet (chapter 09 (f)).
 

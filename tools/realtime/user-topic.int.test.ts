@@ -1011,10 +1011,12 @@ describe('the conversation: topic, live (B35; 02 §7.2; 08 §6.8 :650, PT-RT-01 
 function plantLiveSession(
   driverId: string,
   passengerId: string,
-): { sessionId: string; tripId: string; undo: () => void } {
+): { sessionId: string; tripId: string; expiresAtMs: number; undo: () => void } {
   const tripId = randomUUID();
   const bookingId = randomUUID();
   const sessionId = randomUUID();
+  // two hours from now, to the whole second, so a test can name the exact instant the row holds
+  const expiresAtMs = Math.floor((Date.now() + 2 * 60 * 60 * 1000) / 1000) * 1000;
   plantTrip(tripId, driverId);
   // Both are marked onboarded for the test (the topic asks for an active member) and put back after.
   const onboarded = execFileSync('docker', [...PSQL, '-v', 'ON_ERROR_STOP=1'], {
@@ -1030,7 +1032,7 @@ function plantLiveSession(
     update public.trips set status = 'in_progress', started_at = now(), driver_started_at = now() where id = '${tripId}';
     update public.app_settings set value = 'true'::jsonb where key = 'features.live_location';
     insert into public.live_sessions (id, trip_id, driver_id, consent_version, started_at, expires_at)
-    values ('${sessionId}', '${tripId}', '${driverId}', 'live_location@v2', now(), now() + interval '2 hours');\n`,
+    values ('${sessionId}', '${tripId}', '${driverId}', 'live_location@v2', now(), '${new Date(expiresAtMs).toISOString()}');\n`,
     encoding: 'utf8',
     stdio: ['pipe', 'pipe', 'pipe'],
   }).trim();
@@ -1041,6 +1043,7 @@ function plantLiveSession(
   return {
     sessionId,
     tripId,
+    expiresAtMs,
     undo: () => {
       execFileSync('docker', [...PSQL, '-v', 'ON_ERROR_STOP=1'], {
         input: `delete from realtime.messages where topic = 'live:${sessionId}';
@@ -1169,7 +1172,7 @@ describe("the live: topic, the passenger's own watcher (B38a part 2; 04 §5.5; 0
   };
 
   it('the booked passenger sees the session and receives the driver position the server forwards', async () => {
-    const { sessionId, tripId, undo } = plantLiveSession(karimId, mayaId);
+    const { sessionId, tripId, expiresAtMs, undo } = plantLiveSession(karimId, mayaId);
     onTestFinished(undo);
     const driver = await join(karim, `live:${sessionId}`);
     const seen: { pos: unknown[]; session: unknown[]; join: string[] } = {
@@ -1189,7 +1192,14 @@ describe("the live: topic, the passenger's own watcher (B38a part 2; 04 §5.5; 0
       watch.close();
     });
     await until(() => seen.join.includes('joined'), 'the watcher to join the session topic');
-    expect(seen.session[0]).toEqual({ status: 'active', sessionId });
+    // `expiresAt` is the row's own time limit, which a booked passenger may read (08 §8.2): the phone infers "Sharing
+    // ended (time limit)" from it (05 M36, 08 L-5). The same instant the row holds, as the server prints it.
+    expect(seen.session[0]).toEqual({
+      status: 'active',
+      sessionId,
+      expiresAt: expect.any(String) as string,
+    });
+    expect(Date.parse((seen.session[0] as { expiresAt: string }).expiresAt)).toBe(expiresAtMs);
     await driver.channel.send({ type: 'broadcast', event: 'pos', payload: sent });
     await until(() => seen.pos.length === 1, "the driver's position at the watcher");
     // the app's own parsed copy: the driver's fields, and no key of the server's

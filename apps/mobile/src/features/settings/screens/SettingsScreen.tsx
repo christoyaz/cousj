@@ -22,6 +22,7 @@ import {
   ToggleChip,
 } from '../../../ui';
 import type { NavApp } from '../../trip';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 /** What the phone says about a permission; null while it is being read. */
 export type PhoneState = 'on' | 'off' | 'undetermined' | 'unknown';
@@ -177,13 +178,19 @@ export function SettingsScreen({
             gap: theme.space['3'],
           }}
         >
-          <AppText role="screenTitle" accessibilityRole="header">
-            {t('settings.navApp.title')}
-          </AppText>
+          <SheetTitle title={t('settings.navApp.title')} />
           <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
             {t('settings.navApp.note')}
           </AppText>
-          <View style={{ gap: theme.space['2'], alignItems: 'flex-start' }}>
+          {/* 8 dp above and below and 16 dp between: each 32 dp chip has its 48 dp of touch. */}
+          <View
+            testID="settings-navApp-group"
+            style={{
+              paddingVertical: theme.space['2'],
+              gap: theme.space['4'],
+              alignItems: 'flex-start',
+            }}
+          >
             {choices.map((choice) => (
               <ToggleChip
                 key={choice.app ?? 'ask'}

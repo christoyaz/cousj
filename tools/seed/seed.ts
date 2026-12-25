@@ -59,6 +59,8 @@ interface DemoData {
   roles: Record<string, ('admin' | 'moderator')[]>;
   drivers: string[];
   homeCampus: Record<string, string>;
+  /** The faculty code (the B23 faculty migration) of each onboarded member; a PSG member may have none (02 §14.3). */
+  faculty: Record<string, string>;
   blocks: [string, string][];
   campuses: Record<string, Point>;
   points: Record<string, Point>;
@@ -78,6 +80,7 @@ export interface PlanMember {
   state: State;
   driver: boolean;
   homeCampus: string | null;
+  faculty: string | null;
   roles: ('admin' | 'moderator')[];
   verifiedAt: string | null;
 }
@@ -111,6 +114,10 @@ export interface DemoPlan {
 }
 
 const data = JSON.parse(read('supabase/seed/demo.json')) as DemoData;
+/** The reference places beyond the demo layer's points (02 §14.4): public places with their own points (ODbL). */
+const reference = JSON.parse(read('supabase/seed/demo-places.json')) as {
+  places: (PlaceSpec & { lon: number; lat: number })[];
+};
 const personaFile = JSON.parse(read('packages/test-fixtures/personas.json')) as {
   tenant: string;
   personas: Persona[];
@@ -218,10 +225,14 @@ export interface DemoPlace extends PlaceSpec {
  * motorway exits), each at the point the trips already use. Never a home, never a campus gate.
  */
 export function demoPlaces(): DemoPlace[] {
-  return data.places.map((place) => {
+  const specs: (PlaceSpec & { point: Point })[] = [
+    ...data.places.map((place) => ({ ...place, point: pointOf(place.name, data.points) })),
+    ...reference.places.map(({ lon, lat, ...place }) => ({ ...place, point: [lon, lat] as Point })),
+  ];
+  return specs.map((place) => {
     const hex = createHash('md5').update(`cousj-demo-place:${place.name}`).digest('hex');
     const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-    return { ...place, id, point: pointOf(place.name, data.points) };
+    return { ...place, id };
   });
 }
 
@@ -333,12 +344,25 @@ function planTrip(spec: TripSpec, now: Date, today: string): PlanTrip {
 export const ISSUER_SHAPE =
   /^https?:\/\/[a-z0-9]+(?:[.-][a-z0-9]+)*(?::\d{1,5})?\/realms\/[A-Za-z0-9_-]+$/;
 
+export interface DemoOptions {
+  /** Seconds from the reset to today's departure, in place of demo.json's (the phone flows need it soon). */
+  todayInS?: number;
+}
+
 /** The whole demo layer for a reset at `now`; `issuer` is the realm the identities belong to (default: local). */
-export function demoPlan(now: Date, issuer: string = ISSUER): DemoPlan {
+export function demoPlan(now: Date, issuer: string = ISSUER, options: DemoOptions = {}): DemoPlan {
   if (!ISSUER_SHAPE.test(issuer))
     throw new Error('seed: the issuer must look like https://host/realms/name');
   const today = beirutDate(now);
-  const trips = data.trips.map((spec) => planTrip(spec, now, today));
+  const trips = data.trips.map((spec) =>
+    planTrip(
+      spec.day === 'today' && options.todayInS !== undefined
+        ? { ...spec, offsetS: options.todayInS }
+        : spec,
+      now,
+      today,
+    ),
+  );
   // 02 §14.3, S0-38: the mark at the first completed drive with a completed booking, or the first completed
   // booking, oldest first, as private.mark_verified will stamp it (B38).
   const verified = new Map<string, string>();
@@ -365,6 +389,7 @@ export function demoPlan(now: Date, issuer: string = ISSUER): DemoPlan {
         state,
         driver: data.drivers.includes(p.username),
         homeCampus: state === 'not_onboarded' ? null : (data.homeCampus[p.username] ?? null),
+        faculty: state === 'not_onboarded' ? null : (data.faculty[p.username] ?? null),
         roles: (p.code === undefined ? undefined : data.roles[p.code]) ?? [],
         verifiedAt: verified.get(p.username) ?? null,
       };
@@ -385,8 +410,8 @@ export const rows = (list: string[][]): string =>
   list.map((r) => `  (${r.join(', ')})`).join(',\n');
 
 /** The demo layer as SQL, without its transaction (the integration test runs it inside its own). */
-export function demoSql(now: Date, issuer: string = ISSUER): string {
-  const plan = demoPlan(now, issuer);
+export function demoSql(now: Date, issuer: string = ISSUER, options: DemoOptions = {}): string {
+  const plan = demoPlan(now, issuer, options);
   const at = (ms: number): string => ts(new Date(now.getTime() + ms).toISOString());
   const byName = new Map(plan.members.map((m) => [m.username, m]));
   const id = (username: string): string => lit(byName.get(username)?.sub ?? '');
@@ -441,11 +466,12 @@ ${rows(
   ]),
 )};
 `);
-  out.push(`insert into public.profiles (id, first_name, last_name, badge, is_demo, home_campus_id, verified_at)
-select v.id::uuid, v.first_name, v.last_name, v.badge::public.member_badge, true, c.id, v.verified_at::timestamptz
+  out.push(`insert into public.profiles (id, first_name, last_name, badge, is_demo, home_campus_id, verified_at, faculty_code)
+select v.id::uuid, v.first_name, v.last_name, v.badge::public.member_badge, true, c.id, v.verified_at::timestamptz,
+  v.faculty
 from (values
-${rows(plan.members.map((m) => [lit(m.sub), lit(m.first), lit(m.last), lit(m.group), lit(m.homeCampus), lit(m.verifiedAt)]))}
-) as v (id, first_name, last_name, badge, campus, verified_at)
+${rows(plan.members.map((m) => [lit(m.sub), lit(m.first), lit(m.last), lit(m.group), lit(m.homeCampus), lit(m.verifiedAt), lit(m.faculty)]))}
+) as v (id, first_name, last_name, badge, campus, verified_at, faculty)
 left join public.campuses as c on c.code = v.campus;
 `);
   out.push(`insert into public.profile_private (user_id, account_status, suspended_until, badge_source, onboarded_at)
@@ -510,7 +536,7 @@ ${rows(
       lit(m.sub),
       `'privacy_notice'::public.consent_purpose`,
       `'grant'::public.consent_action`,
-      lit('privacy@v1'),
+      lit('privacy@v2'),
       at(-30 * DAY_MS),
     ],
   ]),
@@ -581,8 +607,8 @@ where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[])
 }
 
 /** The script demo:reset loads: the demo layer in one transaction, so a failure leaves nothing half-seeded. */
-export function demoScript(now: Date, issuer: string = ISSUER): string {
-  return `begin;\n${demoSql(now, issuer)}\ncommit;\n`;
+export function demoScript(now: Date, issuer: string = ISSUER, options: DemoOptions = {}): string {
+  return `begin;\n${demoSql(now, issuer, options)}\ncommit;\n`;
 }
 
 /** Every e-mail address in `text` that is not on a reserved .test domain (02 §14.2). */

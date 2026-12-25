@@ -5,6 +5,16 @@
   "description": "The CoUSJ app: Expo SDK 57, Expo Router, development builds only (design 05).",
   "license": "Apache-2.0",
   "main": "expo-router/entry",
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          "expo-task-manager",
+          "unimodules-app-loader"
+        ]
+      }
+    }
+  },
   "scripts": {
     "start": "expo start --dev-client --localhost",
     "test": "jest --ci --coverage"
@@ -14,6 +24,7 @@
     "@cousj/design-tokens": "workspace:*",
     "@cousj/i18n": "workspace:*",
     "@cousj/schemas": "workspace:*",
+    "@expo-google-fonts/inter": "0.4.2",
     "@expo/vector-icons": "^15.1.1",
     "@gorhom/bottom-sheet": "~5.2.14",
     "@maplibre/maplibre-react-native": "11.4.0",
@@ -26,11 +37,14 @@
     "expo-crypto": "~57.0.4",
     "expo-dev-client": "~57.0.21",
     "expo-device": "~57.0.2",
+    "expo-file-system": "~57.0.7",
+    "expo-font": "~57.0.4",
     "expo-linking": "~57.0.13",
     "expo-location": "~57.0.24",
     "expo-notifications": "~57.0.25",
     "expo-router": "~57.0.30",
     "expo-secure-store": "~57.0.4",
+    "expo-sharing": "57.0.22",
     "expo-splash-screen": "~57.0.11",
     "expo-status-bar": "~57.0.0",
     "expo-system-ui": "~57.0.4",
@@ -62,5 +76,10 @@
     "jest-junit": "^17.0.0",
     "test-renderer": "~1.2.0",
     "typescript": "~6.0.3"
+  },
+  "reanimated": {
+    "staticFeatureFlags": {
+      "FORCE_REACT_RENDER_FOR_SETTLED_ANIMATIONS": false
+    }
   }
 }

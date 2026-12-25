@@ -2,3 +2,4 @@
 // of a point the caller already holds (the picker opens there).
 export { PinPickerRoute } from './screens/PinPickerRoute';
 export { setPinStart } from './pin-start';
+export { useHomePlace, useMyHomePoint } from './home-point';

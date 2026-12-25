@@ -374,6 +374,19 @@ describe('CharterRoute: M06 reads its texts (05 M06, §6.1)', () => {
     expect(sent()).toEqual([{ name: 'confirm_age_18', args: { p_is_adult: true } }]);
   });
 
+  it('no text awaits but 18+ is missing: the box still holds the terms the member is asked to accept', async () => {
+    mockRespond = served([], false);
+    await renderWithI18n(<CharterRoute />);
+    await page();
+    expect(screen.getByText('Fixture charter v1')).toBeOnTheScreen();
+    expect(screen.getByText('Fixture privacy notice v1')).toBeOnTheScreen();
+    expect(sent()).toEqual([
+      { name: 'get_my_account_state', args: undefined },
+      { name: 'get_legal_document', args: { p_kind: 'charter' } },
+      { name: 'get_legal_document', args: { p_kind: 'privacy_notice' } },
+    ]);
+  });
+
   it('stays when texts await though 18+ is already confirmed', async () => {
     mockRespond = served(BOTH, true);
     await renderWithI18n(<CharterRoute />);
@@ -713,5 +726,82 @@ describe('CharterRoute: M06 Continue and Sign out (05 M06, §6.1 Sign-out)', () 
     expect(mockUnregisterPush.mock.invocationCallOrder[0]).toBeLessThan(
       mockSignOut.mock.invocationCallOrder[0] ?? 0,
     );
+  });
+
+  it('the terms are drawn, never shown as raw Markdown (S0-78)', async () => {
+    const answers = served();
+    mockRespond = (call) =>
+      call.name === 'get_legal_document'
+        ? Promise.resolve(
+            ok(
+              legal(
+                (call.args as { p_kind: string }).p_kind,
+                (call.args as { p_kind: string }).p_kind === 'charter' ? CHARTER_V1 : PRIVACY_V1,
+                `Fixture ${(call.args as { p_kind: string }).p_kind}`,
+                'Fixture opening line.\n\n## Fixture heading\n\n- Fixture point one.\n- Fixture point two.\n\n**Fixture bold:** the rest.',
+              ),
+            ),
+          )
+        : answers(call);
+    await renderWithI18n(<CharterRoute />);
+    await page();
+    expect(visibleTexts().filter((text) => /^## |^- |\*\*/mu.test(text))).toEqual([]);
+    expect(screen.getAllByRole('header', { name: 'Fixture heading' })).toHaveLength(2);
+    expect(screen.getAllByText('Fixture point two.')).toHaveLength(2);
+  });
+
+  it('Continue stays busy while the boot runs again, after the texts were accepted', async () => {
+    mockRerun.mockImplementation(() => new Promise(() => undefined));
+    await renderWithI18n(<CharterRoute />);
+    await page();
+    await tickBoth();
+    await fireEvent.press(button(CONTINUE));
+    await waitFor(() => expect(mockRerun).toHaveBeenCalledTimes(1));
+    const before = mockCalls.length;
+    const busy = (button(CONTINUE).props.accessibilityState as { busy?: boolean }).busy;
+    await fireEvent.press(button(CONTINUE));
+    // Idle, a second press sends the acceptances again.
+    expect({ busy, sentAgain: mockCalls.length - before }).toEqual({ busy: true, sentAgain: 0 });
+  });
+
+  it('a member whose texts cannot be read can still sign out (S0-78: Sign out is on the page)', async () => {
+    const answers = served();
+    mockRespond = (call) =>
+      call.name === 'get_my_account_state' ? Promise.resolve(noAnswer) : answers(call);
+    await renderWithI18n(<CharterRoute />);
+    expect(await screen.findByText(NO_CONNECTION)).toBeOnTheScreen();
+    await fireEvent.press(button(SIGN_OUT));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
+  it('Sign out answers the first press and ignores a second while it runs', async () => {
+    mockUnregisterPush.mockClear();
+    mockUnregisterPush.mockImplementationOnce(() => new Promise(() => undefined));
+    await renderWithI18n(<CharterRoute />);
+    await page();
+    await fireEvent.press(button(SIGN_OUT));
+    await waitFor(() => expect(mockUnregisterPush).toHaveBeenCalledTimes(1));
+    const state = button(SIGN_OUT).props.accessibilityState as { busy?: boolean };
+    await fireEvent.press(button(SIGN_OUT));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect({ busy: state.busy, runs: mockUnregisterPush.mock.calls.length }).toEqual({
+      busy: true,
+      runs: 1,
+    });
+    // Nothing is accepted for a member who is leaving.
+    expect(box(ACCEPT)).toBeDisabled();
+  });
+
+  it('Continue works again when the boot run does not let the member on', async () => {
+    mockRerun.mockImplementation(() => Promise.resolve({ kind: 'unreachable' }));
+    await renderWithI18n(<CharterRoute />);
+    await page();
+    await tickBoth();
+    await fireEvent.press(button(CONTINUE));
+    await waitFor(() => expect(mockRerun).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(button(CONTINUE)).toBeEnabled());
   });
 });

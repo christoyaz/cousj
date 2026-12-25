@@ -1,0 +1,64 @@
+# auth-02 (05 §19.2, M02; S0-74, S0-76; 08 §5.5): an account the sign-in hooks refuse (the fixture guest.acct1) signs
+# in at Keycloak and lands back on M02 with "This account can't use CoUSJ."; after the app is stopped and opened again
+# it is still on M02, so no session was kept. The password comes from PERSONA_PASSWORD or MAESTRO_PERSONA_PASSWORD, as
+# in common/sign-in.yaml, which is not used here: it expects to reach Home.
+# It needs a clean Chrome (no persona signed in; the Android lane clears it before each flow), and it leaves a session
+# behind: Keycloak signed guest.acct1 in before the app refused it, and the app, signed out, offers no Sign out. Run by
+# hand, clear Chrome's data (on an emulator) before another persona signs in.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - auth
+  - core
+---
+- assertTrue:
+    condition: ${!!(typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || typeof MAESTRO_PERSONA_PASSWORD !== 'undefined' && MAESTRO_PERSONA_PASSWORD)}
+    label: 'A persona password was given (PERSONA_PASSWORD or MAESTRO_PERSONA_PASSWORD)'
+- runFlow: ../common/start-dev-client.yaml
+- tapOn:
+    id: 'welcome.signIn'
+- runFlow:
+    when:
+      visible: 'Use without an account'
+    commands:
+      - tapOn: 'Use without an account'
+- runFlow:
+    when:
+      visible: 'No thanks'
+    commands:
+      - tapOn: 'No thanks'
+- extendedWaitUntil:
+    visible: 'Username or email'
+    timeout: 60000
+- tapOn: 'Username or email'
+- inputText: 'guest.acct1'
+- tapOn: 'Password'
+- inputText: "${typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || MAESTRO_PERSONA_PASSWORD}"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: 'welcome.message'
+    timeout: 90000
+- assertVisible: 'This account can.t use CoUSJ\.'
+- assertVisible:
+    id: 'welcome.signIn'
+- takeScreenshot: auth-02-refused
+# Opened again, data kept: still signed out.
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: 'DEVELOPMENT SERVERS|Sign in with your USJ account'
+    timeout: 60000
+- runFlow:
+    when:
+      visible: 'DEVELOPMENT SERVERS'
+    commands:
+      - openLink: 'cousj-dev://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
+- extendedWaitUntil:
+    visible:
+      id: 'welcome.signIn'
+    timeout: 120000
+- assertNotVisible:
+    id: 'home|charter'
+- takeScreenshot: auth-02-relaunched

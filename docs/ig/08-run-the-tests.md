@@ -1,6 +1,6 @@
 # 08 · Run the tests
 
-> Sources: design 09 §4.1 (layers and tools), §4.11 (flake policy); the root `package.json` scripts `test`, `lint`, `typecheck`, `tokens:test`, `verify:fast`, `verify`, `db:test`, `functions:test`, `int:test`, `idp:test`, `e2e:android`, `e2e:console`; `tools/vitest*.config.ts`; `tools/ci/functions-test.ts`; `tools/e2e-android.ts`; `tools/e2e-console.ts`; `apps/console/playwright.config.ts`; `e2e/maestro/launch.yaml`; `.githooks/pre-push`; `.github/workflows/pr-checks.yml` (jobs `unit`, `db`), on `main`, Fri 18 Dec 2026. Written at: B52 (draft), B107 (complete). Updated Wed 23 Dec 2026 against `main`.
+> Sources: design 09 §4.1 (layers and tools), §4.11 (flake policy); the root `package.json` scripts `test`, `lint`, `typecheck`, `tokens:test`, `verify:fast`, `verify`, `db:test`, `functions:test`, `int:test`, `idp:test`, `e2e:android`, `e2e:console`; `tools/vitest*.config.ts`; `tools/ci/functions-test.ts`; `tools/e2e-android.ts`; `tools/e2e-console.ts`; `apps/console/playwright.config.ts`; `e2e/maestro/launch.yaml`; `.githooks/pre-push`; `.github/workflows/pr-checks.yml` (jobs `unit`, `db`, `integration`), on `main`, Fri 18 Dec 2026, updated Thu 24 Dec 2026. Written at: B52 (draft), B107 (complete). Updated Wed 23 Dec 2026 against `main`.
 
 **Draft status.** Written from the scripts, their configuration and the CI workflow; the commands of sections 8.2 to 8.4 and 8.7 were then run on a Linux cloud machine on Wed 23 Dec 2026 ([the Linux transcript](transcript-linux-cloud-2026-12-23.md)). `pnpm verify` (8.6) did not finish there, and the app end to end (8.5) was not run. A statement that still depends on a run says UNVERIFIED.
 
@@ -65,7 +65,7 @@ pnpm idp:test
 - **`pnpm functions:test`** needs Deno at the version `tools/ci/versions.json` pins: it refuses another version. `pnpm setup:tools` installs it (chapter 01).
 - **`pnpm int:test`** and **`pnpm idp:test`** both sign personas in through Keycloak, so the sidecar must be up. Each sets the sign-in allow-lists first (and `int:test` the Realtime tenant too) in its own set-up step, so a `pnpm db:reset` before them does no harm, and `int:test` runs one file at a time on purpose (its configuration sets `fileParallelism: false`), so the realm does not see a burst a phone would not send; the `idp:test` configuration says the same in a comment but does not set it, so its four files may run in parallel. They do need Keycloak running.
 
-CI runs the same commands in its `db` job: pgTAP, Deno, the integration suite and the sign-in tests, plus the console end-to-end run, on a fresh stack.
+CI runs the same commands in two jobs side by side, each on a fresh stack: `db` runs pgTAP, Deno, the sign-in tests and the console end-to-end run, and `integration` runs the integration suite and then the canary.
 
 ## 8.4 The console end to end
 

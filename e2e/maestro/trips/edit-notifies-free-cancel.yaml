@@ -38,6 +38,10 @@ tags:
           visible:
             id: 'trip.edit'
           timeout: 30000
+      # The note and the line about the passengers are at the foot of a page longer than the screen.
+      - scrollUntilVisible:
+          element: '.*passenger.* will be told and can cancel for free.*'
+          direction: DOWN
       - assertVisible: '.*passenger.* will be told and can cancel for free.*'
       - tapOn:
           id: 'trip.edit.note'

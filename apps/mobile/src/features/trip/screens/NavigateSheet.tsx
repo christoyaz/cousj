@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppIcon, AppText, ListRow, StatusStrip } from '../../../ui';
 import type { NavApp } from '../nav-preference';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 export interface NavigateSheetProps {
   /** The stops left, the trip's end included. */
@@ -54,9 +55,7 @@ export function NavigateSheet({
         gap: theme.space['4'],
       }}
     >
-      <AppText role="screenTitle" accessibilityRole="header">
-        {t('tripday.navigate.title')}
-      </AppText>
+      <SheetTitle title={t('tripday.navigate.title')} />
       {failed ? <StatusStrip kind="error" text={t('tripday.navigate.failed')} /> : null}
       <View>
         <ListRow

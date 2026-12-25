@@ -95,6 +95,8 @@ export interface CousjMapProps {
   /** The credit's distance from the bottom, so a screen keeps it 8 dp above its sheet (07 §5.3). */
   attributionBottom?: number;
   children?: ReactNode;
+  /** Drawn over the map and under the location explainer (the pin picker's "Map unavailable"). */
+  cover?: ReactNode;
   /** The platform's location ports; tests give fakes. */
   locationPorts?: MapLocationPorts;
   testID?: string;
@@ -125,6 +127,7 @@ export function CousjMap({
   onLocationGranted,
   attributionBottom,
   children,
+  cover,
   locationPorts = platformLocationPorts,
   testID = 'cousj-map',
 }: CousjMapProps) {
@@ -260,6 +263,7 @@ export function CousjMap({
           {children}
         </Map>
       )}
+      {cover}
       <View style={{ position: 'absolute', end: edge, bottom: attributionBottom ?? edge }}>
         <AttributionControl />
       </View>

@@ -205,3 +205,16 @@ describe('BlockRoute: what it will not show', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 });
+
+// 07 §9: the stack draws no header, so these pages carry their own way out, as M35 does.
+describe.each([
+  ['loading', { status: 'loading' }],
+  ['failed', { status: 'error', error: { code: 'unknown', params: {} }, retrying: false }],
+] as const)('BlockRoute while %s', (_name, query) => {
+  it('can be closed', async () => {
+    mockUsePersonCard.mockReturnValue({ query, retry: jest.fn() });
+    await renderWithI18n(<BlockRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+});

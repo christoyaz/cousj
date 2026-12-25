@@ -6,7 +6,7 @@ The local stack's container names are written in one place (B22, a leftover of t
 
 ### Changed
 
-- B22: `supabase_db_cousj` and `supabase_auth_cousj` were typed out in ten files under `tools/` (one of them built the name from the project id). They are now exported once
+- B22: `supabase_db_cousj` and `supabase_auth_cousj` were typed out in files under `tools/` (one of them built the name from the project id). They are now exported once
   from `tools/checks/lib/containers.ts` and imported by the others (`tools/security/db.ts` and `tools/keycloak/auth-gucs.ts`
   keep re-exporting them, so their own importers are unchanged). A test fails on any new copy under `tools/` and checks the
   names against the `project_id` of `supabase/config.toml`. No behaviour change.

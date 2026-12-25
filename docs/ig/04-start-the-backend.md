@@ -50,7 +50,9 @@ The doctor now adds one line when the database answers, **local sign-in allow-li
 - **`pnpm db:test`** runs the database tests (pgTAP) against the running stack.
 - **`pnpm idp:test`** signs every fictitious persona in through Keycloak and GoTrue and checks the claims, the real end-to-end proof that the single-issuer setup works. It sets the allow-lists first (`tools/keycloak/auth-gucs.ts`). Run it when sign-in misbehaves rather than every time.
 
-Run `pnpm db:test` **first, on a database that holds no data**: right after the first `pnpm dev:up`, or after `pnpm db:reset` and `pnpm dev:up`. After `pnpm idp:test`, `pnpm int:test` or `pnpm demo:reset` it fails although nothing is wrong with your install (chapter 08, section 8.3). Both passed in that order in the run of Wed 23 Dec 2026; CI runs both in its `db` job.
+Run `pnpm db:test` **first, on a database that holds no data**: right after the first `pnpm dev:up`, or after `pnpm db:reset` and `pnpm dev:up`. After `pnpm idp:test`, `pnpm int:test` or `pnpm demo:reset` it fails although nothing is wrong with your install (chapter 08, section 8.3). Both passed in that order in the run of Wed 23 Dec 2026; CI runs `pnpm idp:test` after pgTAP in its `db` job, and `pnpm int:test` on a stack of its own in its `integration` job.
+
+If `pnpm db:test` says that a function does not exist, the database volume is older than the migrations (a stack that is stopped keeps its data). Run `pnpm db:reset`, then `pnpm dev:up`, then `pnpm db:test` again.
 
 ## 4.5 Reset, stop, start again
 
