@@ -112,7 +112,7 @@ Not proven: no legal review.
 Chats are deleted after 30 days unless an open report or contest holds them. Old trip history is stripped after 12 months.
 
 Proof: `supabase/tests/database/81-retention-chat.test.sql`, `82-retention-history.test.sql`; `docs/sd/06-personal-data-protection.md` (the 30 days).
-Not proven: some other retention rules are not built; the jobs have not been watched over real time.
+Not proven: the audit log has no purge yet; the jobs have not been watched over real time.
 
 ### 16. Is any real data used?
 
@@ -180,7 +180,7 @@ Not proven: the full flows on any phone; anything on iOS.
 
 ### 25. Are several campuses and repeating trips supported?
 
-Yes for campuses: they are a table, opened or closed by configuration. A driver can publish a repeating trip. A passenger cannot yet book it every week, and there are no campus-to-campus trips.
+Yes for campuses: they are a table, opened or closed by configuration. A driver can publish a repeating trip. A passenger can ask for a seat every week (not yet tried on a phone), and there are no campus-to-campus trips.
 
 Proof: `supabase/tests/database/19-publish-trip.test.sql` (closed and unknown campuses refused), `78-admin-upsert-campus.test.sql`, `55-publish-repeat.test.sql`.
 
@@ -201,7 +201,7 @@ Proof: `docs/AI-USAGE.md` (dated session log).
 
 ### 28. What is not built?
 
-Among others: USJ sign-in, account deletion in the app (built on the server only), weekly seat booking, ratings, profile photo and car details, fair pricing and CO2 figures, wallet, emergency screen, and anything proven on iOS. No money moves in this version.
+Among others: USJ sign-in, account deletion in the app (built on the server only), ratings, profile photo and car details, fair pricing and CO2 figures, wallet, emergency screen, and anything proven on iOS. No money moves in this version.
 
 The app's 6 MB size target is also missed; it stays a warning.
 
