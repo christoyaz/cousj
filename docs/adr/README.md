@@ -44,7 +44,7 @@ An ADR is required for:
 | [0030](0030-task-manager-patch.md)                | A pnpm patch for expo-task-manager 57.0.24: its Android job is not persisted, so the app needs no boot permission                                 | accepted, Thu 24 Dec 2026 | B38a                   |
 | [0031](0031-screens-mounting-patch.md)            | A pnpm patch for react-native-screens 4.26.2: upstream's fix for a cold-start crash on Android                                                    | accepted, Thu 24 Dec 2026 | B21                    |
 | [0032](0032-k6-load-test.md)                      | k6 2.4.0 (container, pinned by digest) runs the load test; the runner refuses every target but the local stack and our staging host               | accepted, Wed 23 Dec 2026 | B101                   |
-| [0033](0033-ios-sign-in-alert.md)                 | Trap F3: the iOS `e2e` build signs in through an ephemeral browser session, so no alert shows                                                     | accepted, Fri 25 Dec 2026 | B21                    |
+| [0033](0033-ios-sign-in-alert.md)                 | Trap F3: the signed-in iOS flows tap "Continue" on the system's sign-in alert                                                                     | accepted, Fri 25 Dec 2026 | B21                    |
 
 ## Named by the design, not written yet
 
