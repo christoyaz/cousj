@@ -122,6 +122,24 @@ describe('staging-behind', () => {
     expect((await stagingBehind(ENV, d)).failed).toBe(false);
   });
 
+  it.each(['packages/schemas/a.ts', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json'])(
+    'counts %s, which a deploy builds from',
+    async (path) => {
+      git(['checkout', '-q', '-b', `t-${path.replaceAll('/', '-')}`, at['fresh'] ?? '']);
+      const next = commit(path, '2026-12-24T23:55:00Z');
+      const d = { ...deps(() => answer(at['fresh'])), now: () => new Date('2026-12-26T00:00:00Z') };
+      const result = await stagingBehind(ENV, d);
+      git(['checkout', '-q', 'main']);
+      expect(next).toMatch(/^[0-9a-f]{40}$/);
+      expect(result.lines.join('\n')).toContain(path);
+    },
+  );
+
+  it('does not yet owe staging a commit 75 minutes old: the queue and the deploy can take that', async () => {
+    const d = { ...deps(() => answer(at['docs'])), now: () => new Date('2026-12-22T01:15:00Z') };
+    expect((await stagingBehind(ENV, d)).failed).toBe(false);
+  });
+
   it('reads the version of an unhealthy (503) answer too', async () => {
     expect(
       (
@@ -152,15 +170,39 @@ describe('staging-behind', () => {
     expect(result.lines.join('\n')).not.toContain(TOKEN);
   });
 
-  it('asks a second time after a dropped connection', async () => {
-    let n = 0;
-    const d = deps(() => {
-      n += 1;
-      if (n === 1) throw new TypeError('reset');
-      return answer(at['console']);
-    });
+  it('waits out the restarts of a running deploy: unreadable for a minute, then answers', async () => {
+    let waited = 0;
+    const d = {
+      ...deps(() => {
+        if (waited < 60_000) return new Response('', { status: 502 });
+        return answer(at['console']);
+      }),
+      sleep: async (ms: number) => {
+        waited += ms;
+      },
+    };
     expect((await stagingBehind(ENV, d)).failed).toBe(false);
-    expect(d.calls).toHaveLength(2);
+  });
+
+  it('gives up after some minutes, within the job timeout', async () => {
+    let waited = 0;
+    const d = {
+      ...deps(() => {
+        throw new TypeError('reset');
+      }),
+      sleep: async (ms: number) => {
+        waited += ms;
+      },
+    };
+    expect((await stagingBehind(ENV, d)).failed).toBe(true);
+    expect(waited).toBeGreaterThanOrEqual(180_000);
+    expect(waited + d.calls.length * 10_000).toBeLessThan(9 * 60_000);
+  });
+
+  it('does not ask again when the token is refused', async () => {
+    const d = deps(() => answer(at['console'], 401));
+    expect((await stagingBehind(ENV, d)).failed).toBe(true);
+    expect(d.calls).toHaveLength(1);
   });
 
   it.each([
