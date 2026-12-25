@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-46 tables in the schemas `public`, `private`, `svc` and `wallet`, 86 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+49 tables in the schemas `public`, `private`, `svc` and `wallet`, 89 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -297,6 +297,17 @@ erDiagram
     timestamptz opened_at
     timestamptz updated_at
   }
+  public_electricity_prices {
+    int8 id PK
+    electricity_tier tier
+    date period_month
+    int8 price_lbp_per_kwh
+    text source_url
+    price_status status
+    uuid decided_by FK "nullable"
+    text reason
+    timestamptz created_at
+  }
   public_faculties {
     text code PK
     text name
@@ -304,6 +315,35 @@ erDiagram
     bool active
     int2 sort
     uuid campus_id FK "nullable"
+  }
+  public_fuel_prices {
+    int8 id PK
+    fuel_grade grade UK
+    int8 price_lbp_per_20l
+    int8 price_lbp_per_l
+    date effective_on UK
+    text decision_no "nullable"
+    price_source source UK
+    text source_url
+    text raw_sha256
+    jsonb cross_checks
+    text[] notes
+    price_status status
+    uuid decided_by FK "nullable"
+    timestamptz decided_at "nullable"
+    text reason "nullable"
+    timestamptz fetched_at
+    timestamptz created_at
+  }
+  public_fx_rates {
+    int8 id PK
+    numeric rate_lbp_per_usd
+    date effective_on
+    text source_url
+    price_status status
+    uuid decided_by FK "nullable"
+    text reason "nullable"
+    timestamptz created_at
   }
   public_holidays {
     uuid id PK
@@ -684,7 +724,10 @@ erDiagram
   public_reliability_events |o--o{ public_disputes : "disputes_reliability_event_id_fkey"
   public_profiles |o--o{ public_disputes : "disputes_resolved_by_fkey"
   public_trips ||--o{ public_disputes : "disputes_trip_id_fkey"
+  public_profiles |o--o{ public_electricity_prices : "electricity_prices_decided_by_fkey"
   public_campuses |o--o{ public_faculties : "faculties_campus_id_fkey"
+  public_profiles |o--o{ public_fuel_prices : "fuel_prices_decided_by_fkey"
+  public_profiles |o--o{ public_fx_rates : "fx_rates_decided_by_fkey"
   public_campuses |o--o{ public_holidays : "holidays_campus_id_fkey"
   public_profiles |o--o{ public_holidays : "holidays_created_by_fkey"
   public_profiles |o--o{ public_legal_documents : "legal_documents_created_by_fkey"

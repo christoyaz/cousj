@@ -4,6 +4,8 @@
 -- passenger's pickup beside them, never the passenger to the driver, and not a seat a block hides from the driver.
 -- Fictitious people only; everything rolls back.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(47);

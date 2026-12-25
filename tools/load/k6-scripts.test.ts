@@ -134,14 +134,19 @@ const TOKENS = JSON.stringify([
   { user: 'm2', token: jwt('22222222-2222-4222-8222-222222222222') },
   { user: 'm3', token: jwt('33333333-3333-4333-8333-333333333333') },
 ]);
+const SESSION = '44444444-4444-4444-8444-444444444444';
+const LIVE = JSON.stringify({
+  sessions: [{ session: SESSION, driver: 'm1', riders: ['m2', 'm3'] }],
+});
 const LOCAL = 'http://127.0.0.1:54321';
 let tokenFile = TOKENS;
+let liveFile = LIVE;
 
 async function load(script: string, env: Record<string, string>): Promise<Record<string, unknown>> {
   vi.resetModules();
   vi.stubGlobal('__ENV', { COUSJ_LOAD_APIKEY: 'public', SEARCH_DATE: '2026-12-25', ...env });
   vi.stubGlobal('__VU', 1);
-  vi.stubGlobal('open', () => tokenFile);
+  vi.stubGlobal('open', (path: string) => (path.endsWith('live.json') ? liveFile : tokenFile));
   return (await import(`../../load/k6/${script}.js`)) as Record<string, unknown>;
 }
 const recorded = (name: string): unknown[] => k6.state.metrics.get(name) ?? [];
@@ -160,13 +165,14 @@ beforeEach(() => {
   k6.state.exec.vu.iterationInScenario = 0;
   k6.state.exec.scenario.startTime = Date.now();
   tokenFile = TOKENS;
+  liveFile = LIVE;
 });
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-describe.each(['signed-in', 'realtime'])('%s.js refuses by itself', (script) => {
+describe.each(['signed-in', 'realtime', 'live'])('%s.js refuses by itself', (script) => {
   it.each([
     'https://example.com',
     'https://api.cousj-staging.duckdns.org',
@@ -453,6 +459,335 @@ describe('realtime.js', () => {
     if (socket === undefined) throw new Error('no socket');
     fire(socket, 'open');
     expect((JSON.parse(socket.sent[0] ?? '{}') as { topic: string }).topic).toBe(TOPIC);
+  });
+});
+
+describe('live.js', () => {
+  const start = async (
+    id: number,
+    env: Record<string, string> = {},
+  ): Promise<(typeof k6.state.sockets)[number]> => {
+    const mod = await load('live', {
+      BASE_URL: LOCAL,
+      PROFILE: 'smoke',
+      POS_RATE: '10',
+      ...env,
+    });
+    k6.state.exec.vu.idInTest = id;
+    (mod['default'] as () => void)();
+    const socket = k6.state.sockets[0];
+    if (socket === undefined) throw new Error('no socket');
+    return socket;
+  };
+  const fire = (
+    socket: (typeof k6.state.sockets)[number],
+    name: string,
+    event: Record<string, unknown> = {},
+  ): void => {
+    if (name === 'open') socket.opened = true;
+    if (name === 'close') socket.opened = false;
+    for (const fn of socket.listeners[name] ?? []) fn(event);
+  };
+  const TOPIC = `realtime:live:${SESSION}`;
+  const pos = (seq: number, at = Date.now()): { data: string } => ({
+    data: JSON.stringify({
+      topic: TOPIC,
+      event: 'broadcast',
+      payload: { event: 'pos', payload: { seq, ts: at } },
+    }),
+  });
+  const reply = (status: string, ref = '1'): { data: string } => ({
+    data: JSON.stringify({ topic: TOPIC, event: 'phx_reply', ref, payload: { status } }),
+  });
+  const frame = (event: string): { data: string } => ({
+    data: JSON.stringify({ topic: TOPIC, event, payload: { reason: 'limit' } }),
+  });
+
+  it('fails the run on a refused join, a lost channel, a missed position, a slow delivery or a rider short of positions', async () => {
+    const mod = await load('live', { BASE_URL: LOCAL, PROFILE: 'smoke', POS_RATE: '10' });
+    expect((mod['options'] as { thresholds: unknown }).thresholds).toEqual({
+      join_failed: ['count==0'],
+      joined_ok: ['count==3'],
+      rider_complete: ['rate==1'],
+      pos_missed: ['count==0'],
+      delivery_ms: ['p(95)<1000'],
+      realtime_refusals: ['count==0'],
+      // the join time starts at the open: a handshake that stalls and then completes must fail the run too
+      ws_connecting: ['max<10000'],
+    });
+  });
+
+  it('one virtual user for each member of each session: the driver first, then its riders', async () => {
+    const mod = await load('live', { BASE_URL: LOCAL, PROFILE: 'smoke', POS_RATE: '10' });
+    expect(
+      (mod['options'] as { scenarios: { live: { vus: number; iterations: number } } }).scenarios
+        .live,
+    ).toMatchObject({ vus: 3, iterations: 1 });
+  });
+
+  it('has the driver send positions on the session topic at the asked rate, and the riders send none', async () => {
+    const driver = await start(1);
+    fire(driver, 'open');
+    await vi.advanceTimersByTimeAsync(5_000);
+    const sends = driver.sent
+      .map((text) => JSON.parse(text) as { topic: string; event: string })
+      .filter((m) => m.event === 'broadcast');
+    expect(sends.every((m) => m.topic === TOPIC)).toBe(true);
+    // one session at 10 positions a second: one every 100 ms after the 4 s settle
+    expect(recorded('pos_sent')).toHaveLength(10);
+    k6.state.sockets.length = 0;
+    const rider = await start(2);
+    fire(rider, 'open');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(
+      rider.sent.every((text) => (JSON.parse(text) as { event: string }).event !== 'broadcast'),
+    ).toBe(true);
+  });
+
+  it('takes the rate from the sessions: two sessions at 10 a second send each every 200 ms', async () => {
+    liveFile = JSON.stringify({
+      sessions: [
+        { session: SESSION, driver: 'm1', riders: ['m2', 'm3'] },
+        { session: '55555555-5555-4555-8555-555555555555', driver: 'm2', riders: ['m1'] },
+      ],
+    });
+    const driver = await start(1);
+    fire(driver, 'open');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(recorded('pos_sent')).toHaveLength(5);
+  });
+
+  it('fails a rider that received nothing, even with no gap to count', async () => {
+    const rider = await start(2);
+    fire(rider, 'open');
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(recorded('rider_complete')).toEqual([false]);
+    expect(recorded('pos_missed')).toEqual([]);
+  });
+
+  it('passes a rider that received its share, counts a gap in the numbering and times each delivery', async () => {
+    const rider = await start(2);
+    fire(rider, 'open');
+    fire(rider, 'message', reply('ok'));
+    expect(recorded('joined_ok')).toEqual([1]);
+    fire(rider, 'message', pos(1, Date.now() - 40));
+    expect(recorded('delivery_ms')).toEqual([40]);
+    for (let seq = 2; seq <= 150; seq += 1) fire(rider, 'message', pos(seq === 50 ? 51 : seq));
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(recorded('rider_complete')).toEqual([true]);
+    expect(recorded('pos_missed')).toEqual([1]);
+    expect(recorded('pos_received')).toHaveLength(150);
+  });
+
+  it('counts a rider complete from 90 % of the positions of the run: 144 of 160 at smoke, not 143', async () => {
+    for (const [got, expected] of [
+      [143, false],
+      [144, true],
+    ] as const) {
+      k6.state.metrics.clear();
+      k6.state.sockets.length = 0;
+      vi.clearAllTimers();
+      const rider = await start(2);
+      fire(rider, 'open');
+      for (let seq = 1; seq <= got; seq += 1) fire(rider, 'message', pos(seq));
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(recorded('rider_complete')).toEqual([expected]);
+    }
+  });
+
+  it('a driver counts no position as received, and a rider that ended cleanly counts no failed close', async () => {
+    const driver = await start(1);
+    fire(driver, 'open');
+    fire(driver, 'message', pos(1));
+    expect(recorded('pos_received')).toEqual([]);
+    const rider = await start(2);
+    fire(rider, 'open');
+    await vi.advanceTimersByTimeAsync(25_000);
+    fire(rider, 'close');
+    expect(recorded('join_failed')).toEqual([]);
+  });
+
+  it('a driver whose socket the server closed sends no more positions and no heartbeat', async () => {
+    const driver = await start(1);
+    fire(driver, 'open');
+    await vi.advanceTimersByTimeAsync(5_000);
+    fire(driver, 'close');
+    const before = driver.sent.length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(driver.sent).toHaveLength(before);
+  });
+
+  it('counts a socket the server closes early as a failed join, and a refused join', async () => {
+    const rider = await start(2);
+    fire(rider, 'open');
+    fire(rider, 'close');
+    expect(recorded('join_failed')).toEqual([1]);
+    fire(rider, 'message', reply('error'));
+    expect(recorded('join_failed')).toEqual([1, 1]);
+  });
+
+  it('sends no heartbeat before the socket is open, and one every 25 s after it opens (the Realtime review M1)', async () => {
+    const socket = await start(2, { PROFILE: 'peak' });
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(socket.sent).toEqual([]);
+    fire(socket, 'open');
+    await vi.advanceTimersByTimeAsync(24_000);
+    expect(socket.sent.filter((text) => text.includes('"heartbeat"'))).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(socket.sent.filter((text) => text.includes('"heartbeat"'))).toHaveLength(1);
+  });
+
+  it('counts a word of Realtime about the topic, such as a closed channel or a limit, and shows the first two without any token', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const rider = await start(2);
+    fire(rider, 'open');
+    fire(rider, 'message', reply('ok'));
+    for (const event of ['phx_close', 'phx_error', 'system']) fire(rider, 'message', frame(event));
+    expect(recorded('realtime_refusals')).toEqual([1, 1, 1]);
+    expect(errors).toHaveBeenCalledTimes(2);
+    for (const call of errors.mock.calls) {
+      expect(String(call[0])).toContain('limit');
+      expect(String(call[0])).not.toContain('public');
+      for (const member of JSON.parse(TOKENS) as { token: string }[]) {
+        expect(String(call[0])).not.toContain(member.token);
+      }
+    }
+    errors.mockRestore();
+  });
+
+  it('does not count a join answer, a presence state or a position as a refusal', async () => {
+    const rider = await start(2);
+    fire(rider, 'open');
+    fire(rider, 'message', reply('ok'));
+    fire(rider, 'message', pos(1));
+    fire(rider, 'message', frame('presence_state'));
+    expect(recorded('realtime_refusals')).toEqual([]);
+  });
+
+  it('counts a position of another topic or another kind as nothing', async () => {
+    const rider = await start(2);
+    fire(rider, 'open');
+    fire(rider, 'message', {
+      data: JSON.stringify({
+        topic: 'realtime:live:other',
+        event: 'broadcast',
+        payload: { event: 'pos', payload: { seq: 1, ts: Date.now() } },
+      }),
+    });
+    fire(rider, 'message', {
+      data: JSON.stringify({
+        topic: TOPIC,
+        event: 'broadcast',
+        payload: { event: 'other', payload: { seq: 1, ts: Date.now() } },
+      }),
+    });
+    expect(recorded('pos_received')).toEqual([]);
+  });
+
+  it('joins with the member token and the session topic, privately, as its own member', async () => {
+    const rider = await start(3);
+    expect(rider.url).toContain('apikey=public&');
+    fire(rider, 'open');
+    const join = JSON.parse(rider.sent[0] ?? '{}') as {
+      topic: string;
+      event: string;
+      payload: { access_token: string; config: { private: boolean } };
+    };
+    expect(join.topic).toBe(TOPIC);
+    expect(join.event).toBe('phx_join');
+    expect(join.payload.config.private).toBe(true);
+    expect(join.payload.access_token).toBe((JSON.parse(TOKENS) as { token: string }[])[2]?.token);
+  });
+
+  it('refuses a sessions file that names a member without a token, one without sessions, one with a topic that is not a uuid', async () => {
+    liveFile = JSON.stringify({
+      sessions: [{ session: SESSION, driver: 'm1', riders: ['nobody'] }],
+    });
+    await expect(load('live', { BASE_URL: LOCAL })).rejects.toThrow(/refused/);
+    liveFile = JSON.stringify({ sessions: [] });
+    await expect(load('live', { BASE_URL: LOCAL })).rejects.toThrow(/refused/);
+    liveFile = JSON.stringify({ sessions: [{ session: 'x/y', driver: 'm1', riders: ['m2'] }] });
+    await expect(load('live', { BASE_URL: LOCAL })).rejects.toThrow(/refused/);
+    tokenFile = JSON.stringify([{ user: 'm1' }, { user: 'm2' }, { user: 'm3' }]);
+    liveFile = LIVE;
+    await expect(load('live', { BASE_URL: LOCAL })).rejects.toThrow(/refused/);
+  });
+
+  it('refuses a session with no riders, and a rate so low that a rider would be owed no position (review L1, L2)', async () => {
+    liveFile = JSON.stringify({ sessions: [{ session: SESSION, driver: 'm1', riders: [] }] });
+    await expect(load('live', { BASE_URL: LOCAL })).rejects.toThrow(/refused/);
+    liveFile = JSON.stringify({ sessions: [{ session: SESSION, driver: 'm1', riders: 'm2' }] });
+    await expect(load('live', { BASE_URL: LOCAL })).rejects.toThrow(/refused/);
+    const many = Array.from({ length: 16 }, (_, i) => ({
+      session: `66666666-6666-4666-8666-${String(i).padStart(12, '0')}`,
+      driver: 'm1',
+      riders: ['m2'],
+    }));
+    liveFile = JSON.stringify({ sessions: many });
+    await expect(load('live', { BASE_URL: LOCAL, POS_RATE: '1' })).rejects.toThrow(/POS_RATE/);
+    await expect(load('live', { BASE_URL: LOCAL, POS_RATE: '10' })).resolves.toBeTruthy();
+  });
+
+  it('numbers the driver positions 1, 2, 3 and stamps each with the time it was sent (review L3)', async () => {
+    const driver = await start(1);
+    fire(driver, 'open');
+    await vi.advanceTimersByTimeAsync(4_350);
+    const sent = driver.sent
+      .map(
+        (text) =>
+          JSON.parse(text) as { event: string; payload: { payload: { seq: number; ts: number } } },
+      )
+      .filter((m) => m.event === 'broadcast')
+      .map((m) => m.payload.payload);
+    expect(sent.map((p) => p.seq)).toEqual([1, 2, 3]);
+    expect(sent.map((p) => p.ts - Date.now())).toEqual([-250, -150, -50]);
+  });
+
+  it('shows the text of a socket error, once or twice and never a token, and counts it as a failed join', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const rider = await start(2);
+    for (let i = 0; i < 4; i += 1) fire(rider, 'error', { error: 'connection refused' });
+    expect(recorded('join_failed')).toEqual([1, 1, 1, 1]);
+    expect(errors).toHaveBeenCalledTimes(2);
+    expect(String(errors.mock.calls[0]?.[0])).toContain('connection refused');
+    errors.mockRestore();
+  });
+
+  it('is 20 s long at smoke and 120 s at peak, and closes every socket at the end', async () => {
+    const shape = async (profile: string) => {
+      const mod = await load('live', { BASE_URL: LOCAL, PROFILE: profile });
+      return (mod['options'] as { scenarios: { live: { maxDuration: string } } }).scenarios.live
+        .maxDuration;
+    };
+    expect(await shape('smoke')).toBe('80s');
+    expect(await shape('peak')).toBe('180s');
+    const rider = await start(2);
+    fire(rider, 'open');
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(rider.closed).toBe(false);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(rider.closed).toBe(true);
+  });
+
+  it.each(['0', '1001', '1.5', 'x'])('refuses a rate of %j positions a second', async (rate) => {
+    await expect(load('live', { BASE_URL: LOCAL, POS_RATE: rate })).rejects.toThrow(/POS_RATE/);
+  });
+
+  it('takes 1 and 1,000 positions a second, and 10 and 40 by default for smoke and peak', async () => {
+    for (const rate of ['1', '1000']) {
+      await expect(load('live', { BASE_URL: LOCAL, POS_RATE: rate })).resolves.toBeTruthy();
+    }
+    const seen = async (profile: string): Promise<number> => {
+      const driver = await start(1, { PROFILE: profile, POS_RATE: '' });
+      fire(driver, 'open');
+      await vi.advanceTimersByTimeAsync(5_000);
+      return recorded('pos_sent').length;
+    };
+    expect(await seen('smoke')).toBe(10);
+    vi.clearAllTimers();
+    k6.state.metrics.clear();
+    k6.state.sockets.length = 0;
+    expect(await seen('peak')).toBe(40);
   });
 });
 

@@ -6,6 +6,8 @@
 -- final and nothing open; an interrupt cancels a running trip. Recorded, no money. T1 is moved in time as the owner.
 -- Fictitious people only; everything rolls back.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(176);
