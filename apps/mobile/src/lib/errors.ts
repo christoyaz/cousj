@@ -38,6 +38,7 @@ const KEYS = {
   confirm_early_required: tk('errors.confirm_early_required'),
   conversation_not_attached: tk('errors.conversation_not_attached'),
   driver_attestation_required: tk('errors.driver_attestation_required'),
+  duplicate_holiday: tk('errors.duplicate_holiday'),
   duplicate_request: tk('errors.duplicate_request'),
   forbidden: tk('errors.forbidden'),
   gate_too_far: tk('errors.gate_too_far'),
@@ -54,6 +55,7 @@ const KEYS = {
   mfa_required: tk('errors.mfa_required'),
   not_found: tk('errors.not_found'),
   pin_off_road: tk('errors.pin_off_road'),
+  past_date: tk('errors.past_date'),
   pin_out_of_area: tk('errors.pin_out_of_area'),
   promise_impossible: tk('errors.promise_impossible'),
   quote_expired: tk('errors.quote_expired'),
@@ -94,6 +96,8 @@ const HORIZON_MIN_LEAD = tk('errors.horizon_exceeded.min_lead');
 const HORIZON_PAST = tk('errors.horizon_exceeded.past');
 const PROMISE_DRIVE = tk('errors.promise_impossible.drive');
 const COMMUNITY_RULES = tk('errors.invalid_input.community_rules');
+// B37: accept_ride_request on a weekly request whose series no longer serves that weekday.
+const WEEKLY_ENDED = tk('errors.invalid_state.weekly_gone');
 const PENDING_REQUESTS = tk('errors.rate_limited.pending_requests');
 const CHAT_READ_ONLY = tk('errors.invalid_state.read_only');
 const DRIVER_NOT_STARTED = tk('errors.invalid_state.driver_not_started');
@@ -105,6 +109,7 @@ export type ErrorKey =
   | typeof HORIZON_PAST
   | typeof PROMISE_DRIVE
   | typeof COMMUNITY_RULES
+  | typeof WEEKLY_ENDED
   | typeof PENDING_REQUESTS
   | typeof CHAT_READ_ONLY
   | typeof DRIVER_NOT_STARTED
@@ -135,6 +140,7 @@ export const ERROR_PARAMS: Record<ErrorKey, readonly string[]> = {
   [KEYS.edge_blocked]: ['supportId'],
   [EDGE_BLOCKED_NO_ID]: NONE,
   [COMMUNITY_RULES]: NONE,
+  [WEEKLY_ENDED]: NONE,
   [PENDING_REQUESTS]: NONE,
   [CHAT_READ_ONLY]: NONE,
   [DRIVER_NOT_STARTED]: NONE,
@@ -196,6 +202,9 @@ export function errorText(error: AppError, ref: string): ErrorText {
   }
   if (error.code === 'invalid_input' && params['rule'] === 'community_rules') {
     return { key: COMMUNITY_RULES, params: {} };
+  }
+  if (error.code === 'invalid_state' && params['field'] === 'series') {
+    return { key: WEEKLY_ENDED, params: {} };
   }
   if (error.code === 'rate_limited' && params['limit'] === 'request.max_pending_per_passenger') {
     return { key: PENDING_REQUESTS, params: {} };

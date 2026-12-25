@@ -1,6 +1,10 @@
 {
   "libraries": [
     {
+      "name": "@expo-google-fonts/inter",
+      "licence": "MIT AND OFL-1.1"
+    },
+    {
       "name": "@expo/vector-icons",
       "licence": "MIT"
     },
@@ -50,6 +54,10 @@
     },
     {
       "name": "expo-file-system",
+      "licence": "MIT"
+    },
+    {
+      "name": "expo-font",
       "licence": "MIT"
     },
     {

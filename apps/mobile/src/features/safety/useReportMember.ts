@@ -10,6 +10,7 @@
 import { blockUser, createReport } from '@cousj/api-client';
 import { useCallback, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
+import { forgetFind } from '../find/session';
 import { getSupabase } from '../../lib/supabase';
 // The write hook and the error shape of the request writes. Read from their own file, not the trip feature's index:
 // the index reaches the chat, which reaches this feature, and a cycle of barrels loads half-built modules.
@@ -108,6 +109,8 @@ export function useReportMember(source: ReportFrom = 'chat'): {
         },
         (answer) => answer.ok,
       );
+      // A blocked driver's cached search row must not open again (05 P8).
+      if (blocked?.ok === true) forgetFind();
       setStatus('idle');
       // Null: the screen went while the block ran; nothing is shown, and the block may have landed.
       if (blocked === null) return null;

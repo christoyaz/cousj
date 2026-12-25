@@ -1,0 +1,70 @@
+# proof-decline (M13, M29; row F-08): a driver declines a request. The driver (karim.haddad) declines
+# Jad Tannous's seeded request on T1: it leaves the list and Léa Azar's stays. Then Jad signs in: Requests holds
+# nothing sent, and the inbox says the request was declined.
+# State it needs: `pnpm demo:reset --target local` and the local stack. Two personas: the runner gives
+# CLEAR_CHROME=yes (an emulator only; it deletes all of Chrome's data).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 24 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - proof
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- tapOn: 'Requests.*'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible: 'Jad Tannous, Asks for a seat.*'
+    timeout: 30000
+- assertVisible: 'Léa Azar, Verified, Asks for a seat.*'
+- tapOn: 'Jad Tannous, Asks for a seat.*'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible: 'Jad Tannous asks for a seat'
+    timeout: 30000
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible:
+      id: 'action-bar-start'
+    timeout: 30000
+- tapOn:
+    id: 'action-bar-start'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible: 'Léa Azar, Verified, Asks for a seat.*'
+    timeout: 30000
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    notVisible: 'Jad Tannous, Asks for a seat.*'
+    timeout: 30000
+- assertVisible: 'Léa Azar, Verified, Asks for a seat.*'
+- takeScreenshot: proof-decline-driver
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'jad.tannous'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible:
+      id: 'home.bell'
+    timeout: 30000
+- tapOn:
+    id: 'home.bell'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.list'
+    timeout: 30000
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible: '.*Request declined.*'
+    timeout: 30000
+- takeScreenshot: proof-decline-inbox
+- back
+- tapOn: 'Requests.*'
+- evalScript: ${output.t = 0}
+- extendedWaitUntil:
+    visible: "You haven't sent any requests\\.|No requests\\..*"
+    timeout: 30000
+- assertNotVisible: 'Your request · .*'
+- takeScreenshot: proof-decline-passenger

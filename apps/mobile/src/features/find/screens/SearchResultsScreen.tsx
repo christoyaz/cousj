@@ -28,6 +28,7 @@ import {
   TripCard,
   type TripDirection,
 } from '../../../ui';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import { AppBottomSheet, SheetFlatList } from '../../../ui/AppBottomSheet';
 import { OfflineNotice } from '../../connection';
 
@@ -105,6 +106,20 @@ export function SearchResultsScreen({
     campus: campus.shortName,
   };
 
+  const count = state.status === 'ready' ? state.results.length : null;
+  // Said on iPhone when the answer arrives (07 §9.2); Android reads the live heading and the live empty line.
+  useAnnounce(
+    count === null
+      ? null
+      : count === 0
+        ? toCampus
+          ? t('find.results.empty.to.a11y', between)
+          : t('find.results.empty.from.a11y', between)
+        : toCampus
+          ? t('find.results.title.to', { count, campus: campus.shortName })
+          : t('find.results.title.from', { count, campus: campus.shortName }),
+  );
+
   let body: ReactNode;
   if (state.status === 'loading') {
     body = (
@@ -136,6 +151,7 @@ export function SearchResultsScreen({
             ? t('find.results.empty.to.a11y', between)
             : t('find.results.empty.from.a11y', between)
         }
+        announce
         testID="results.empty"
       />
     );
@@ -159,6 +175,7 @@ export function SearchResultsScreen({
     <AppText
       role="sectionTitle"
       accessibilityRole="header"
+      accessibilityLiveRegion="polite"
       style={{ color: theme.colors.onSurface }}
     >
       {toCampus

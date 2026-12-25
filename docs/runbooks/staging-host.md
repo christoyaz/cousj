@@ -221,8 +221,21 @@ the script (fictitious students of `packages/test-fixtures/personas.json`); the 
   stack is up; after a database restart outside a deploy, or a manual `alter database ... set`, run
   `sudo docker compose --project-name cousj --env-file /opt/cousj/.env -f /opt/cousj/current/infra/compose/docker-compose.yml restart rest`.
 
+## Failed sign-ins
+
+Auth's own container log holds errors only, so a refused sign-in is not found there. Look in the database's log for
+the lines `cousj.auth.refused hook=... rule=...` (they carry a rule code, never a name) and in `auth.audit_log_entries`
+for the member's own events.
+
 ## Rollback
 
 Nothing here changes data. Running the script again puts every file it owns back as it should be (not `bin`, once deploys keep it). A wrong value: fix the file and deploy the same commit again. A lost or leaked key:
 remove its `authorized_keys` line, make a new pair (step 4) and replace the GitHub secret. The trial VM can be
 stopped and its data kept; do not delete it without the student's yes.
+
+## After a Postgres image upgrade
+
+A new image can carry new clock-change rules for Lebanon (design 03 §1.5). Straight after the upgrade, run
+`select private.job_dst_reanchor();` once, as the database owner: it moves weekly trips back to their Beirut time
+without waiting for the nightly run. Then read the newest `dst-reanchor` row of `private.job_runs`; a non-null `error`
+names the trips that need a look. If the call itself fails (a deadlock with a member's action), run it again.

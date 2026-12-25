@@ -17,7 +17,7 @@
 --     distance, duration, planned arrival, each pending stop's time and legs, route_status (ready, or estimated for a
 --     straight-line quote), the dataset version and route_version + 1; promised_at, edit_seq and the passengers'
 --     free-cancel dates stay as they were. It answers {applied, route_version} or {applied: false, reason}.
--- Its version (ledger: 20261225324000, given 24 Dec) sorts after main's newest at that time.
+-- Its version (ledger: 20261225344100, given 25 Dec by the landing watch) sorts after main's newest at that time.
 -- replaces: svc.store_edit_quote 20261222130000
 
 create function private.store_trip_quote(p_quote jsonb, p_mode text, p_states text[]) returns jsonb
