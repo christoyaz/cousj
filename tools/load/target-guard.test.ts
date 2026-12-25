@@ -196,3 +196,21 @@ describe('the Realtime k6 script', () => {
     expect(script()).toMatch(/join_failed:\s*\['count==0'\]/);
   });
 });
+
+describe('the live-location k6 script', () => {
+  const script = (): string => readFileSync(`${repoRoot}load/k6/live.js`, 'utf8');
+
+  it('refuses every target but the local stack by itself: no staging host in its pattern', () => {
+    expect(script()).toContain('^http:\\/\\/(?:127\\.0\\.0\\.1|localhost|\\[::1\\]):\\d{1,5}$');
+    expect(script()).not.toContain('duckdns');
+  });
+
+  it('reads the mounted files only, joins private topics and fails the run on a lost position or a refused join', () => {
+    expect(script()).toContain('/tokens/tokens.json');
+    expect(script()).toContain('/tokens/live.json');
+    expect(script()).toMatch(/private:\s*true/);
+    expect(script()).toMatch(/pos_missed:\s*\['count==0'\]/);
+    expect(script()).toMatch(/join_failed:\s*\['count==0'\]/);
+    expect(script()).toMatch(/delivery_ms:\s*\['p\(95\)<1000'\]/);
+  });
+});

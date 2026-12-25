@@ -508,6 +508,24 @@ select 'e4300000-0000-4000-8000-000000000004', p.user_id, 'requested', now() - i
   now() - interval '1 second'
 from tests.personas as p where p.code = 'U-DRV';
 
+-- B69 part 1 (02 §6.11.3 to §6.11.5): one row of each status in the three price tables, with made-up prices, a made-up
+-- hash and dates of 2025, away from the seeded rows. Members read the approved and superseded ones.
+insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, source_url, raw_sha256, status,
+  decided_at, reason)
+select 'ron95', x.price, x.day::date, 'ipt', 'https://prices.example.test/fuel', repeat('a', 64),
+  x.status::public.price_status, case when x.status <> 'pending' then now() end, 'Fixture row.'
+from (values (1000000, '2025-01-07', 'superseded'), (1100000, '2025-01-14', 'approved'),
+  (1200000, '2025-01-21', 'pending'), (1300000, '2025-01-28', 'rejected')) as x (price, day, status);
+insert into public.electricity_prices (tier, period_month, price_lbp_per_kwh, source_url, status, reason)
+select 'urban_below_700m', x.day::date, 40000, 'https://prices.example.test/power', x.status::public.price_status,
+  'Fixture row.'
+from (values ('2025-01-01', 'superseded'), ('2025-02-01', 'approved'), ('2025-03-01', 'pending'),
+  ('2025-04-01', 'rejected')) as x (day, status);
+insert into public.fx_rates (rate_lbp_per_usd, effective_on, source_url, status, reason)
+select 90000, x.day::date, 'https://prices.example.test/rate', x.status::public.price_status, 'Fixture row.'
+from (values ('2025-01-01', 'superseded'), ('2025-02-01', 'approved'), ('2025-03-01', 'pending'),
+  ('2025-04-01', 'rejected')) as x (day, status);
+
 -- B75 part 1 (02 §6.9.1): RA1, U-ACC's rating of U-DRV on B1, not revealed; RA2, U-DRV's of U-CXL on bx, revealed. Planted
 -- for the matrix's ratings rows (the writer is submit_rating).
 insert into public.ratings (id, booking_id, trip_id, rater_id, ratee_id, ratee_role, stars, window_closes_at, revealed_at)
