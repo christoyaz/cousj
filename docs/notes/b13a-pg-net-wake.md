@@ -6,7 +6,7 @@ The deploy closed the database's own way of calling its functions, so no push co
 
 ### Fixed
 
-- B13a: after a deploy the database can call its functions again, so pushes are sent and an action that notifies a registered phone no longer fails.
+- B13a: the deploy leaves the database able to call its functions, so pushes are sent and an action that notifies a registered phone no longer fails. On a host already set up, this takes effect from the second deploy: the first only installs the new script.
 
 ## AI-USAGE
 
@@ -16,6 +16,6 @@ The deploy closed the database's own way of calling its functions, so no push co
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                                                                                                                                                                                                                                                                                       | Recorded in full          |
-| --------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Fri 25 Dec 2026 | B13a | Decided by Claude: `postgres`, which owns `private.call_function`, gets back by name what `net.http_post` runs; `anon`, `authenticated`, `service_role` and PUBLIC stay closed. On a host that lacked the right, the deploy cancels pushes that have been due for over an hour (`wake_was_closed`), so none arrives in a late burst; the inbox rows stay. Jobs that failed meanwhile catch up and notify then. | `infra/scripts/deploy.sh` |
+| Date            | Id   | Decision                                                                                                                                                                                                                                                                                                                                                                                                             | Recorded in full          |
+| --------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Fri 25 Dec 2026 | B13a | Decided by Claude: `postgres`, which owns `private.call_function`, gets back by name what `net.http_post` runs; no other role does. On a host that lacked the right, the deploy first runs the jobs that had failed, then cancels every push due by then (`wake_was_closed`), so none arrives in a late burst; the inbox rows stay. The smoke check that guards this lands only after a green deploy of this change. | `infra/scripts/deploy.sh` |
