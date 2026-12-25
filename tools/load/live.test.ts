@@ -318,13 +318,13 @@ describe('the database call (review M1: no server text, no shell)', () => {
     expect(options['timeout']).toBe(120_000);
   });
   it('fails with the exit status alone: no server detail, no command line', () => {
-    expect(() => runPsql('select 1;', failing(3) as never)).toThrow(
+    expect(() => runPsql('select 1;', failing(3))).toThrow(
       /^the database call failed \(exit status 3\)$/,
     );
     expect(() =>
-      runPsql('select 1;', (() => {
+      runPsql('select 1;', () => {
         throw new Error('spawn docker ENOENT');
-      }) as never),
+      }),
     ).toThrow(/^the database call failed \(exit status unknown\)$/);
   });
 });
@@ -431,7 +431,10 @@ describe('what the tool reads and prints (reviews M1, M2, L1, L2)', () => {
 
 describe('the real dependencies (review L3)', () => {
   it('are the real Docker environment, files, ids and standard output, and the persona list', () => {
-    const real = realDeps();
+    const run = vi.fn(() => 'from docker\n');
+    const real = realDeps(run as never);
+    expect(real.psql('select 1;')).toBe('from docker');
+    expect(run).toHaveBeenCalledTimes(1);
     expect(real.env).toBe(process.env);
     expect(real.exists).toBe(existsSync);
     expect(real.writePrivate).toBe(writePrivate);
