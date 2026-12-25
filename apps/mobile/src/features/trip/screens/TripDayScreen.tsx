@@ -281,7 +281,7 @@ function TripDayView({
             ) : (
               <StatusStrip kind="error" text={t(notice.key, notice.params)} />
             )}
-            {day.bar === 'navigate' && actions.canResume && withinShareLimit ? (
+            {day.bar === 'navigate' && day.shareable && actions.canResume && withinShareLimit ? (
               // The app was closed in a started trip, or sharing stopped: only the driver's tap shares again (04 §5.1)
               <StatusStrip
                 kind="warning"

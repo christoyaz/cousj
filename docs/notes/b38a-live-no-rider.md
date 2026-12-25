@@ -4,10 +4,10 @@ Live location review: a trip from a campus stops sharing once no passenger is le
 
 Functions re-created by `20261225345000_b38a_live_no_rider.sql`, each from the newest text on `main`:
 
-| Function                    | Copied from      | Own change                                                             |
-| --------------------------- | ---------------- | ---------------------------------------------------------------------- |
-| `private.notify_live_ended` | `20261220230000` | From a campus, `live.restart` is sent only while a live seat is left   |
-| `public.start_live_session` | `20261219090000` | From a campus with no live seat: `invalid_state`, rule `no_rider_left` |
+| Function                    | Copied from      | Own change                                                                |
+| --------------------------- | ---------------- | ------------------------------------------------------------------------- |
+| `private.notify_live_ended` | `20261220230000` | From a campus, `live.restart` is sent only while a live seat is left      |
+| `public.start_live_session` | `20261219090000` | From a campus with no live seat: `invalid_state`, rule `nothing_to_share` |
 
 ## CHANGELOG
 
@@ -23,6 +23,7 @@ Functions re-created by `20261225345000_b38a_live_no_rider.sql`, each from the n
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                                                                                                                            | Record                    |
-| --------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Thu 24 Dec 2026 | B38a | Decided by Claude (privacy; 08 L-5): from a campus, sharing ends once no seat is live: no restart, and `start_live_session` refuses (`no_rider_left`). To a campus it goes on to the campus, where the arrival detector runs and nobody can listen. | 03 §3.16; 83-live-no-seat |
+| Date            | Id   | Decision                                                                                                                                                                                                                                                                                                                                                                                                 | Record                         |
+| --------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Thu 24 Dec 2026 | B38a | Decided by Claude (privacy; 08 L-5): from a campus, sharing ends once no seat is live: no restart, and `start_live_session` refuses (`nothing_to_share`). To a campus it goes on to the campus, where the arrival detector runs and nobody can listen.                                                                                                                                                   | 03 §3.16; 83-live-no-seat      |
+| Fri 25 Dec 2026 | B38a | Decided by Claude (review of the above): the refusal's rule is the neutral `nothing_to_share`, so a driver reading the API cannot infer a block; from a campus with no live seat the trip day no longer offers to share again (to a campus unchanged); 08 L-5, L-6 and 04 §5.2 now say what 03 §3.16 says. A blocked passenger's seat still reads as live to the driver's app, so the offer stays there. | 03 §3.16; 08 L-5, L-6; 04 §5.2 |

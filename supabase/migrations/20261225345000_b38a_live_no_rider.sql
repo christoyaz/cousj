@@ -70,7 +70,7 @@ begin
         and not private.is_blocked_between(v_uid, b.passenger_id)) then
     raise exception using errcode = 'PT409', message = 'invalid_state',
       detail = json_build_object('field', 'seats', 'state', 'none_live', 'allowed', array['live'],
-        'rule', 'no_rider_left')::text, hint = 'errors.invalid_state';
+        'rule', 'nothing_to_share')::text, hint = 'errors.invalid_state';
   end if;
 
   select * into v_old from public.live_sessions as s where s.trip_id = v_trip.id and s.ended_at is null;
