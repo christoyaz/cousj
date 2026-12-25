@@ -72,6 +72,13 @@ describe('parseRatingSummary', () => {
     });
   });
 
+  it('reads a summary with no average yet', () => {
+    expect(parseRatingSummary({ ...answer, average: null, count: 2 })).toMatchObject({
+      average: null,
+      count: 2,
+    });
+  });
+
   it('a null answer says the extra is off, a malformed one is a fault', () => {
     expect(parseRatingSummary(null)).toEqual({ on: false });
     expect(parseRatingSummary({ ...answer, count: -1 })).toBeNull();

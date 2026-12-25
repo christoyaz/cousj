@@ -1,4 +1,5 @@
-// X4 ratings (03 §4.8; 05 M48), as 20261224010000_b75_ratings.sql answers: the caller's completed rides still open to
+// X4 ratings (03 §4.8; 05 M48), as 20261225347300_b75_ratings.sql and, for the summary,
+// 20261225347800_b76_rating_summary.sql answer: the caller's completed rides still open to
 // rate, and what a rating answers. A malformed answer is null and keeps nothing the server sent.
 import { z } from 'zod';
 import { TRIP_DIRECTIONS, type TripDirection } from './search.ts';

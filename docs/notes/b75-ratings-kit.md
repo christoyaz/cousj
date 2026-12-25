@@ -1,6 +1,6 @@
 # b75-ratings-kit
 
-The shared pieces of the rating screens: parsers, the three calls, a star picker and a tag toggle (B75, X4).
+The shared pieces of the rating screens: parsers, the three calls (the summary's is B76's), a star picker and a tag toggle (B75, X4).
 
 ## CHANGELOG
 
