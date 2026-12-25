@@ -133,12 +133,13 @@ language sql stable as $$
   select array_agg(plate order by plate) from public.vehicles
   where owner_id = pg_temp.uid('U-ACC') and is_default and archived_at is null
 $$;
-select ok(pg_temp.drop_car('X3'), 'a car that is not the default is deleted');
-select is(pg_temp.default_plates(), array['X424242'], 'the default stays');
-select is(pg_temp.run('U-ACC', pg_temp.save('{"plate": "X4"}')) ->> 'plate', 'X4', 'another car');
+-- X2, younger than X424242, is the default first: a rule that moved it to the oldest would show.
 select is(pg_temp.run('U-ACC', pg_temp.save(jsonb_build_object('id',
   (select id from public.vehicles where plate = 'X2' and owner_id = pg_temp.uid('U-ACC')), 'plate', 'X2', 'def', true)))
   ->> 'is_default', 'true', 'X2 the default');
+select ok(pg_temp.drop_car('X3'), 'a car that is not the default is deleted');
+select is(pg_temp.default_plates(), array['X2'], 'the default stays');
+select is(pg_temp.run('U-ACC', pg_temp.save('{"plate": "X4"}')) ->> 'plate', 'X4', 'another car');
 select ok(pg_temp.drop_car('X2'), 'the default car is deleted');
 select is(pg_temp.default_plates(), array['X424242'], 'the oldest car left becomes the default, not an archived one');
 
