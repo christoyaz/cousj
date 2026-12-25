@@ -17,7 +17,7 @@ CoUSJ looks like a taxi app but works as a carpool: you join a trip a driver alr
 
 Your pickup (or drop-off) is a pin you place yourself on the map. Tap the map to move the pin; the plus and minus buttons zoom, so you never need to drag. The sheet below says where you are in one sentence ("near Kaslik, 22 minutes to the campus"). **Use my location** places the pin near you once; the app keeps only the pin you confirm, never your location history. If location is off you can still tap the map or pick a common spot; on Android, **Use my location** also offers to turn location services on. Choose a nearby corner or a landmark, not your front door: your driver and the people in the car see the exact point, but people searching see only an approximate area. Tap **Confirm this point**. If you saved a **Home** point (chapter 01), a search for a ride to a campus starts from it.
 
-> **Built on `main`:** the campus step, the pin page, the day and time fields, the search. **Not built yet:** an "Every week" switch on the search page (weekly bookings, B37) and Saved rides (an extra, off).
+> **Built on `main`:** the campus step, the pin page, the day and time fields, the **Every week** switch, the search. **Not built yet:** Saved rides (an extra, off).
 >
 > **Route estimates.** The road-routing server is in the project but not switched on yet. Until it is, driving times, detours and arrival estimates are straight-line approximations, and the line on the map does not follow the roads. Treat them as rough.
 
@@ -39,7 +39,10 @@ A **✓ Verified** mark next to a name means that member has completed a ride (a
 
 1. On the trip page tap **Request a seat**.
 2. The sheet shows your pickup range (for example "7:40 – 7:44, adds 3 min for the driver"), your drop-off, and an optional **Note to the driver** (200 characters).
-3. Tap **Request a seat** again to send it.
+3. On a repeating trip, switch on **Every Monday** (the trip's weekday) if you want the seat every week. It is already on if you searched with **Every week**.
+4. Tap **Request a seat** again to send it.
+
+When the driver accepts a weekly request, this date is booked and so is each new date after it, with a "Seat renewed" notice. A week is left out without a notice if the trip is full or you already have something at that time.
 
 You may have up to five requests open at once. When one is accepted, your other requests for the same day and direction are withdrawn for you ("Withdrawn automatically: another request was accepted"). A request closes by itself after 12 hours, or 15 minutes before the trip leaves, whichever is first, and you cannot request a trip that leaves in less than 15 minutes.
 
@@ -63,6 +66,7 @@ Push notifications and the inbox (the bell on Home) tell you when a request is a
 
 - **Before you are accepted:** **Withdraw** in the Requests tab, or **Withdraw request** on the trip page.
 - **After you are accepted:** on the trip page tap **Cancel my seat**, read the sheet and confirm (or **Keep my seat**). Less than 2 hours before departure it counts as a late cancellation and the sheet says so before you confirm; after a change by the driver that you have not yet kept, it is free. The driver is told. No money is involved while the wallet is off.
+- **A weekly seat:** **Cancel my seat** asks **Only Mon 12 Oct** (that date) or **Stop my weekly seat** (that date, and no new weeks; weeks already booked stay).
 
 > **Built on `main`:** withdrawing, cancelling a seat, and keeping or cancelling after a driver's change.
 

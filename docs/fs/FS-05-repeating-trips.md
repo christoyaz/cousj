@@ -46,7 +46,9 @@ Alternative flows:
 
 The driver can pause, resume and end a series on the server (`pause_trip_series`, with an optional date from which it runs again, `resume_trip_series`, `end_trip_series`); pause and end can also cancel the trips already created. (`database/80-series-manage.test.sql`, `database/48-materialise-series.test.sql` for the date)
 
-Not built: no screen calls these, and there is no RPC to edit a series. In the app a driver can only cancel single dates, or withdraw the live-location consent, which stops new dates. An account deletion request ends all the driver's series. Editing with scope `series_future` answers `invalid_input` (`not_available`). Standing weekly seats are not built (FS-13). (`database/80-account-deletion-request.test.sql`, `database/38-trip-edits.test.sql` for deletion and `series_future`; the missing screen: no test)
+In the app a driver stops a repeating trip from the trip's cancel sheet ("Every Monday from now on", `end_trip_series`; `trip/__tests__/DriverCancelSheet.test.tsx`), cancels single dates, or withdraws the live-location consent, which stops new dates.
+
+Not built: no screen pauses or resumes a series, and there is no RPC to edit one. An account deletion request ends all the driver's series. Editing with scope `series_future` answers `invalid_input` (`not_available`). Standing weekly seats on a series are in [FS-13](FS-13-weekly-bookings.md). (`database/80-account-deletion-request.test.sql`, `database/38-trip-edits.test.sql` for deletion and `series_future`; the missing screen: no test)
 
 <!-- /hand:flows -->
 

@@ -38,7 +38,7 @@ Cancel a trip (M31): the preview says whether it is late (`get_cancel_terms`); `
 
 Cancel a seat: the passenger calls `cancel_booking`; the driver is told and the seat is freed. (`database/36-cancel.test.sql`, `trip/__tests__/PassengerCancelSheet.test.tsx`)
 
-The driver ends a running trip from the trip day with Interrupt trip (`interrupt_trip`; [FS-14](FS-14-trip-day.md), `InterruptTrip.test.tsx`). A driver removes one confirmed passenger from a trip that has not started: M26's red "Remove {name}" row opens the M31 sheet in its passenger wording (`get_cancel_terms` by booking, then `remove_passenger`; the passenger is told). Weekly and whole-series scopes are refused. (`database/36-cancel.test.sql`, `database/38-trip-edits.test.sql` for the refused scopes; `trip/__tests__/DriverTripSheet.test.tsx`, `trip/__tests__/DriverTripPageSheets.test.tsx`, `trip/__tests__/trip-writes.test.ts`)
+The driver ends a running trip from the trip day with Interrupt trip (`interrupt_trip`; [FS-14](FS-14-trip-day.md), `InterruptTrip.test.tsx`). A driver removes one confirmed passenger from a trip that has not started: M26's red "Remove {name}" row opens the M31 sheet in its passenger wording (`get_cancel_terms` by booking, then `remove_passenger`; the passenger is told). The app removes them from that date only; a weekly seat and stopping it are in [FS-13](FS-13-weekly-bookings.md). The `series_future` scope is refused. (`database/36-cancel.test.sql`, `database/38-trip-edits.test.sql` for the refused scopes; `trip/__tests__/DriverTripSheet.test.tsx`, `trip/__tests__/DriverTripPageSheets.test.tsx`, `trip/__tests__/trip-writes.test.ts`)
 
 <!-- /hand:flows -->
 
