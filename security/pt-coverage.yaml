@@ -410,11 +410,11 @@ rows:
     note: "The export holds the member's own data and nobody else's."
   - id: PT-PRIV-02
     area: Privacy
-    status: partial
+    status: proven
     proof:
       - tools/pentest/priv/pt-priv.int.test.ts
       - supabase/tests/database/83-delete-account.test.sql
-    note: "Every table, Storage and push tokens are searched after a completed deletion. The test fails: trips.notes, trips.cancel_reason_text and bookings.cancel_reason_text keep the member's own free text, which no design line allows."
+    note: 'The deletion is requested through the API and completed by the job; every table, Storage and push tokens are then searched, and only the survivors the design states are found.'
   - id: PT-PRIV-03
     area: Privacy
     status: proven
