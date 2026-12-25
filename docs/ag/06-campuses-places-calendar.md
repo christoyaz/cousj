@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 06); 06 §9.7–§9.8; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Thu 24 Dec 2026: `apps/console/src/router.tsx`, migrations `c07_*`, `b23_holidays`, `b23_reference_rows`.
 
-**Draft status. The console lists and edits campuses and their gates, and has no calendar page yet.** You can also see the **Campuses this week** table on the Overview.
+**Draft status. The console lists and edits campuses and their gates, and has a Calendar page for holidays and closures ([RB-CALENDAR](../runbooks/calendar.md)).** You can also see the **Campuses this week** table on the Overview.
 
 ## The campus list
 
@@ -19,6 +19,5 @@ The page at `/campuses` (**Campuses** in the menu) lists every campus, closed on
 ## Not built yet
 
 - The pages for places other than campus gates.
-- Adding, changing or deleting a holiday or closure: there is no function and no page. A change today needs a database migration.
 
 Opening or closing a campus is meant to be configuration only, with no code: a campus entry, its gates and its holidays.

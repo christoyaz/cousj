@@ -125,7 +125,7 @@ Production has its own holders for these (STI's vault, USJ's Expo and Firebase a
 ## Changing a value
 
 - **A plain value** (a URL, a limit, a profile): change `infra/compose/staging.plain.env` in a pull request, edit the host's file by hand to match, run `preflight.sh`, and deploy the same commit again so the change takes effect. The host's file is not rewritten by a deployment.
-- **A secret:** follow chapter 11 (its runbook RB-03 is still planned at this draft's date, and chapter 11 says what can be done today, secret by secret): where the new value is created, where it is put, how to check it, how to revoke the old one. Never run `env-assemble.sh --force` on a running host to change one secret: it would change them all, and a database that already exists keeps the old password.
+- **A secret:** follow chapter 11 (chapter 11 says what can be done today, secret by secret, and [RB-03](../runbooks/rotation.md) gives the order of work; it has never been run): where the new value is created, where it is put, how to check it, how to revoke the old one. Never run `env-assemble.sh --force` on a running host to change one secret: it would change them all, and a database that already exists keeps the old password.
 - **A wrong or leaked value:** fix the file and deploy again; for a leaked deploy key, remove its line from `authorized_keys`, make a new pair and replace the GitHub secret (chapter 02).
 
 ## What never happens

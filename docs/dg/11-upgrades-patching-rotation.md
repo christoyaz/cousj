@@ -2,7 +2,7 @@
 
 > Sources: design 01 §5.4.3, §5.4.4, §5.5, §13, §8.4.1; design 08 §17, §18; design 09 §2.2, §6.4 and the DG plan of §9.2 (the runbooks RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP and RB-CERT); ADR 0005; `infra/compose/images.lock` and `docker-compose.cousj.yml`; `infra/supabase-docker/` (`VERSION`, `upgrades.json`, `utils/`); `infra/scripts/deploy.sh`, `bootstrap-host.sh`, `host-audit.sh`, `supabase-docker-diff.sh`, `gen-secrets.sh`; `tools/checks/compose-guard.ts` and `stack-parity.ts`; `apps/mobile/app.config.ts`; the runbooks `backups.md`, `push-credentials.md`, `uptime-probe.md` and `staging-host.md`; chapters 02 to 06c, 08 to 10, 13 and 15. Written at: B52 (core draft), B100 (the runbooks), B108 (final). Updated Wed 23 Dec 2026 against `main`.
 
-**Draft status.** The five runbooks this chapter stands for (RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP, RB-CERT) are **not written yet** (B100): `docs/runbooks/README.md` lists them as planned. This chapter therefore says what the repository's scripts and files do today, what a person does by hand, and where the design asks for a tool that does not exist. A line marked **NOT BUILT** names something the design wants and the repository lacks. A line marked **UNVERIFIED** has no real run behind it: nothing here has been walked on a production-like host, and the only host the project has is staging. Nothing below says an operation is safe because it was tried; it says what the files do.
+**Draft status.** The five runbooks this chapter stands for (RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP, RB-CERT) are written and **have never been run** (B100, `docs/runbooks/README.md`). This chapter says what the repository's scripts and files do today, what a person does by hand, and where the design asks for a tool that does not exist. A line marked **NOT BUILT** names something the design wants and the repository lacks. A line marked **UNVERIFIED** has no real run behind it: nothing here has been walked on a production-like host, and the only host the project has is staging. Nothing below says an operation is safe because it was tried; it says what the files do.
 
 ## What this chapter covers
 
@@ -89,7 +89,7 @@ Yearly, before the academic year (chapter 15). The framework is Expo SDK 57 with
 
 ## Key rotation (RB-03)
 
-Design 08 §17.1 lists every secret with its rotation period and owner; design 08 §17.2 asks for a runbook that says, for each, where the new value is made, where it goes, how to check it and how to cancel the old one. That runbook is **not written**. What follows is what the files allow today, one secret at a time.
+Design 08 §17.1 lists every secret with its rotation period and owner; design 08 §17.2 asks for a runbook that says, for each, where the new value is made, where it goes, how to check it and how to cancel the old one. That is [RB-03](../runbooks/rotation.md), never run. What follows is what the files allow today, one secret at a time.
 
 ### The rules
 
@@ -133,17 +133,17 @@ Chapter 13 names the order. In short: treat the value as public, rotate **everyt
 
 ## What this chapter cannot yet promise
 
-| What the design asks for                                                       | State                                                                           |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| The five runbooks (RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP, RB-CERT) | **NOT BUILT** (B100); each is to be walked once on staging                      |
-| The weekly Trivy scan of the images                                            | **NOT BUILT**                                                                   |
-| A tool that finds new image digests                                            | **NOT BUILT**                                                                   |
-| A rotation procedure for the Supabase key set and the database passwords       | **NOT BUILT**; upstream's scripts exist and are not run by the project          |
-| Re-hashing the active bans on a `BAN_HASH_KEY` rotation                        | **NOT BUILT**                                                                   |
-| A PostgreSQL major-upgrade script                                              | **NOT BUILT**                                                                   |
-| `rpc-compat`; a usable route to change `app.min_version`                       | `rpc-compat` **NOT BUILT**; the page is built, no console sign-in run on a host |
-| Caddy's `tls` line for STI's certificates                                      | Built (`EDGE_TLS_MODE=files`, chapter 04); UNVERIFIED on a real host            |
-| Any of this on a production-like host                                          | UNVERIFIED                                                                      |
+| What the design asks for                                                                 | State                                                                           |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| A walk of the five runbooks (RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP, RB-CERT) | **Never run**; each is to be walked once on staging                             |
+| The weekly Trivy scan of the images                                                      | **NOT BUILT**                                                                   |
+| A tool that finds new image digests                                                      | **NOT BUILT**                                                                   |
+| A rotation procedure for the Supabase key set and the database passwords                 | **NOT BUILT**; upstream's scripts exist and are not run by the project          |
+| Re-hashing the active bans on a `BAN_HASH_KEY` rotation                                  | **NOT BUILT**                                                                   |
+| A PostgreSQL major-upgrade script                                                        | **NOT BUILT**                                                                   |
+| `rpc-compat`; a usable route to change `app.min_version`                                 | `rpc-compat` **NOT BUILT**; the page is built, no console sign-in run on a host |
+| Caddy's `tls` line for STI's certificates                                                | Built (`EDGE_TLS_MODE=files`, chapter 04); UNVERIFIED on a real host            |
+| Any of this on a production-like host                                                    | UNVERIFIED                                                                      |
 
 ## Verification
 
