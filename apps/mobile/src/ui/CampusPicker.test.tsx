@@ -3,12 +3,13 @@
 // campus matches" line. The rows are fictitious, so nothing here can come from a hard-coded campus.
 import { tokens } from '@cousj/design-tokens';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { Keyboard, Platform, StyleSheet, type ViewStyle } from 'react-native';
+import { Keyboard, Platform, StyleSheet, type ViewStyle, AccessibilityInfo } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import safeArea from 'react-native-safe-area-context/jest/mock';
 import { useState } from 'react';
 import { renderWithI18n, visibleTexts } from '../test/render';
 import { expectTouchTarget, touchTarget } from '../test/touch-target';
+import { textStyle } from './AppText';
 import { CampusPicker, type CampusOption } from './CampusPicker';
 
 const campus = (
@@ -55,6 +56,15 @@ describe('CampusPicker: the list (07 §5.2, 05 M22)', () => {
     await renderWithI18n(<Picker />);
     expect(screen.getByRole('header', { name: 'All campuses' })).toBeOnTheScreen();
     expect(radios()).toEqual([NAMES.CXA, NAMES.CXB, NAMES.CXC, NAMES.CXD]);
+  });
+
+  it('writes the short name in the titleMedium role (§5.2)', async () => {
+    await renderWithI18n(<Picker />);
+    const { fontSize, fontWeight } = textStyle('cardTitle', 'ios');
+    expect(screen.getByText('CXA North Hill', { includeHiddenElements: true })).toHaveStyle({
+      fontSize,
+      fontWeight,
+    });
   });
 
   it('shows the short name over the address line on each row', async () => {
@@ -365,4 +375,26 @@ describe('CampusPicker with the keyboard up (edge-to-edge: the window does not r
       Platform.OS = before;
     },
   );
+});
+
+describe('CampusPicker, said on iPhone (07 §9.2)', () => {
+  const said = () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    return jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation(() => undefined);
+  };
+  beforeEach(() => jest.clearAllMocks());
+  afterEach(() => jest.restoreAllMocks());
+
+  it('says that no campus matches once, when the typing pauses', async () => {
+    const announce = said();
+    jest.useFakeTimers();
+    await renderWithI18n(<Picker />);
+    for (const query of ['x', 'xy', 'xyz']) await fireEvent.changeText(search(), query);
+    expect(announce).not.toHaveBeenCalled();
+    await act(() => jest.advanceTimersByTime(1000));
+    expect(announce.mock.calls).toEqual([["No campus matches 'xyz'.", { queue: true }]]);
+    jest.useRealTimers();
+  });
 });

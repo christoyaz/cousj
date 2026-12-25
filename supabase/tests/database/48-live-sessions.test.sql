@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(91);
+select plan(98);
 set local search_path = "$user", public, extensions;
 
 -- Runs one statement as a persona and keeps its effects. Returns the jsonb it gives, or '<SQLSTATE>:<message>' with
@@ -294,6 +294,38 @@ select is(pg_temp.call_as('U-DRV', format($$select public.stop_live_session(%L, 
   'last_dropoff', 'a repeat is a no-op');
 select is((select s.ended_at from public.live_sessions as s where s.id = (select id from cur)), now() - interval '1 minute',
   'and does not move the end');
+
+
+-- limits.live_starts_per_trip (08 §14.2; B47): at most 5 sessions of one trip; an open one is still returned.
+select pg_temp.reset($$ delete from public.live_sessions $$);
+insert into public.consents (user_id, purpose, action, text_version)
+values (pg_temp.uid('U-DRV'), 'live_location', 'grant', 'live_location@v2');
+select pg_temp.reset($$ update public.trips set direction = 'to_campus', latest_arrival_at = now() + interval '40 minutes'
+  where id = 'a2800000-0000-4000-8000-000000000001' $$);
+select pg_temp.t1_running(interval '40 minutes');
+insert into public.live_sessions (trip_id, driver_id, consent_version, started_at, expires_at, ended_at, end_reason)
+select 'a2800000-0000-4000-8000-000000000001', pg_temp.uid('U-DRV'), 'live_location@v2', now() - interval '1 hour',
+  now() + interval '1 hour', now() - interval '30 minutes', 'driver_stop'
+from generate_series(1, 4);
+create temp table fifth as select pg_temp.call_as('U-DRV',
+  $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$) as r;
+select matches((select r from fifth), '"session_id"', 'the fifth start of a trip is allowed');
+select matches(pg_temp.call_as('U-DRV', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$),
+  '"session_id"', 'at the cap, the open session is still returned (not a new start)');
+select pg_temp.reset($$ update public.live_sessions set ended_at = now(), end_reason = 'driver_stop' where ended_at is null $$);
+select is(pg_temp.call_as('U-DRV', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$),
+  'PT429:rate_limited', 'the sixth start of the trip: rate_limited');
+select is(pg_temp.detail_as('U-DRV', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$),
+  '{"limit": "limits.live_starts_per_trip", "max": 5}'::jsonb, 'naming the setting and its value');
+select is(pg_temp.sessions(), 5::bigint, 'and no sixth session is written');
+-- A session the server ended is not the driver's start: after a roster change (08 L-6) or the kill switch the app must
+-- start again, and a passenger blocking and unblocking could otherwise use up the trip's five.
+select pg_temp.reset($$ update public.live_sessions set end_reason = 'roster_changed' $$);
+select matches(pg_temp.call_as('U-DRV', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$),
+  '"session_id"', 'after five sessions ended by roster changes the driver still starts again');
+select pg_temp.reset($$ update public.live_sessions set ended_at = now(), end_reason = 'switched_off' $$);
+select matches(pg_temp.call_as('U-DRV', $$select public.start_live_session('a2800000-0000-4000-8000-000000000001')$$),
+  '"session_id"', 'and after the kill switch ended them');
 
 select * from finish();
 rollback;

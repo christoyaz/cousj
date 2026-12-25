@@ -42,7 +42,7 @@ describe('lockImages (images.lock lines)', () => {
         '',
         `busybox:1.38.0@${digest}`,
         `supabase/gotrue:v2.199.0@${digest}`,
-        `quay.io/keycloak/keycloak:26.8.2@${digest}`,
+        `quay.io/keycloak/keycloak:26.8.3@${digest}`,
         `ghcr.io/imgproxy/imgproxy:v4.0.25@${digest}`,
       ].join('\n'),
     );

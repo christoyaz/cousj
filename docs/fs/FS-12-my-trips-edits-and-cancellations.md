@@ -32,13 +32,13 @@ Tests cited below: `database/`, `hooks/` and `rpc/` are under `supabase/tests/`,
 
 My trips (`list_my_trips`, `get_home`): driving and riding entries, with pending requests and a "changed" marker. The Home card shows the next one. (`database/37-my-trips.test.sql`, `database/38-home.test.sql`, `trips/__tests__/trip-items.test.ts`)
 
-Edit a trip (M30, `EditTripRoute`): the app edits seats, note, departure time and, to a campus, the promised arrival while the trip is `scheduled`; a new time is quoted first, and a campus arrival after the promise asks "Save anyway?". The database also accepts a new pin while `scheduled`, with a new route quote, but the app does not send it (B36), and seats (upwards only) and note while `boarding`, where the app's page does not open. Booked passengers may then cancel free until departure; they see the change and choose "Keep my seat" (`acknowledge_trip_change`) or cancel. (`database/38-trip-edits.test.sql`, `database/39-trip-edit-quotes.test.sql`, `trip/__tests__/EditTripRoute.test.tsx`, `trip/__tests__/TripChangeSheet.test.tsx`)
+Edit a trip (M30, `EditTripRoute`; on a repeating trip it first asks this date or every week, [FS-05](FS-05-repeating-trips.md)): the app edits seats, note, departure time and, to a campus, the promised arrival while the trip is `scheduled`; a new time is quoted first, and a campus arrival after the promise asks "Save anyway?". The database also accepts a new pin while `scheduled`, with a new route quote, but the app does not send it (B36), and seats (upwards only) and note while `boarding`, where the app's page does not open. Booked passengers may then cancel free until departure; they see the change and choose "Keep my seat" (`acknowledge_trip_change`) or cancel. (`database/38-trip-edits.test.sql`, `database/39-trip-edit-quotes.test.sql`, `trip/__tests__/EditTripRoute.test.tsx`, `trip/__tests__/TripChangeSheet.test.tsx`)
 
 Cancel a trip (M31): the preview says whether it is late (`get_cancel_terms`); `cancel_trip` cancels the seats and pending requests and tells those people. (`database/36-cancel.test.sql`, `trip/__tests__/DriverCancelSheet.test.tsx`)
 
 Cancel a seat: the passenger calls `cancel_booking`; the driver is told and the seat is freed. (`database/36-cancel.test.sql`, `trip/__tests__/PassengerCancelSheet.test.tsx`)
 
-The driver ends a running trip from the trip day with Interrupt trip (`interrupt_trip`; [FS-14](FS-14-trip-day.md), `InterruptTrip.test.tsx`). Not in the app: the RPC `remove_passenger` (driver removes a passenger) exists, but no screen uses it. Weekly and whole-series scopes are refused. (`database/36-cancel.test.sql`, `database/38-trip-edits.test.sql` for the refused scopes; no screen: no test)
+The driver ends a running trip from the trip day with Interrupt trip (`interrupt_trip`; [FS-14](FS-14-trip-day.md), `InterruptTrip.test.tsx`). A driver removes one confirmed passenger from a trip that has not started: M26's red "Remove {name}" row opens the M31 sheet in its passenger wording (`get_cancel_terms` by booking, then `remove_passenger`; the passenger is told). The app removes them from that date only; a weekly seat and stopping it are in [FS-13](FS-13-weekly-bookings.md). The `series_future` scope is refused. (`database/36-cancel.test.sql`, `database/38-trip-edits.test.sql` for the refused scopes; `trip/__tests__/DriverTripSheet.test.tsx`, `trip/__tests__/DriverTripPageSheets.test.tsx`, `trip/__tests__/trip-writes.test.ts`)
 
 <!-- /hand:flows -->
 
@@ -52,7 +52,7 @@ The driver ends a running trip from the trip day with Interrupt trip (`interrupt
 | Passenger cancel is late inside 2 h of departure, unless the trip was edited or a grace period applies | `cancel.passenger_late_before` = 2 h, `cancel.grace_after_accept_min` = 0 (`database/36-cancel.test.sql`) |
 | A late cancel must be confirmed, and is recorded as a reliability event | (`database/36-cancel.test.sql`) |
 | Edited departure at least 15 min ahead | `trip.min_lead` = 15 min (`database/39-trip-edit-quotes.test.sql`) |
-| Edits per driver per day | `limits.trip_edits_per_day` = 20 (`database/38-trip-edits.test.sql`) |
+| Edits per trip per day | `limits.trip_edits_per_day` = 10 (`database/38-trip-edits.test.sql`) |
 | Edits refused if another device saved first | `p_expected_edit_seq` (`database/38-trip-edits.test.sql`) |
 
 Window, horizon, promise and pin rules of FS-04 also apply to edits. A late cancel moves no money (no wallet). The list covers at most 31 days, goes back 30 days, and keeps a cancelled future entry for 24 hours. `cancel.passenger_late_fee_pct` (50) is for the wallet extra and has no effect. (`database/39-trip-edit-quotes.test.sql`, `database/37-my-trips.test.sql`; `cancel.passenger_late_fee_pct` having no effect: no test)

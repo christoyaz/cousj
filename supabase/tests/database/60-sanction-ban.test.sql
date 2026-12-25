@@ -39,8 +39,9 @@ create function pg_temp.preview(p_code text, p_user text, p_action text) returns
     pg_temp.uid(p_user), p_action)) $$;
 create function pg_temp.apply(p_code text, p_user text, p_action text, p_reason text default 'Repeated rude messages.',
   p_message text default null, p_reports text default '{}', p_key text default null) returns jsonb language sql as $$
-  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L, %L, %L::uuid[], %L::uuid)',
-    pg_temp.uid(p_user), p_action, p_reason, p_message, p_reports, p_key)) $$;
+  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L, %L, %L::uuid[], %L::uuid, %L)',
+    pg_temp.uid(p_user), p_action, p_reason, p_message, p_reports, p_key,
+    case when p_action <> 'warn' then 'other' end)) $$;
 create function pg_temp.lift(p_code text, p_action text, p_reason text default 'The appeal was upheld.')
 returns jsonb language sql as $$
   select pg_temp.run_as(p_code, format('select public.admin_lift_sanction(%L::uuid, %L)', p_action, p_reason)) $$;
@@ -99,7 +100,7 @@ select pg_temp.rep(1, 'in_review', 'U-REQ', 'U-DRV');
 -- 1. Who may ban, and what fails closed
 -- ================================================================================================================
 select is(pg_temp.apply('MOD', 'U-DRV', 'ban') ->> 'message', 'forbidden', 'a moderator cannot ban');
-select is(pg_temp.run_as('ADM', format('select public.admin_apply_sanction(%L::uuid, ''ban'', ''Repeated unsafe driving.'')',
+select is(pg_temp.run_as('ADM', format('select public.admin_apply_sanction(%L::uuid, ''ban'', ''Repeated unsafe driving.'', p_reason_code => ''other'')',
     pg_temp.uid('U-DRV')), true) ->> 'message', 'reauth_required', 'an admin with a stale sign-in cannot ban');
 select is(pg_temp.apply('ADM', 'ADM', 'ban') ->> 'message', 'self_action_forbidden', 'an admin cannot ban themselves');
 select is(pg_temp.apply('ADM', 'U-DRV', 'ban') ->> 'message', 'ban_hash_key_missing', 'without the key in Vault a ban is refused');

@@ -21,7 +21,7 @@ HOST_KEEP_BIN=5
 
 # The allowlists. Adding a name is a reviewed change of this file; it takes effect from the deploy after
 # the one that installs it (the installed copy decides what the next release may install).
-HOST_SCRIPTS=(deploy.sh dns-update.sh backup.sh restore.sh restore-drill.sh demo-reset.sh)
+HOST_SCRIPTS=(deploy.sh dns-update.sh backup.sh restore.sh restore-drill.sh demo-reset.sh log-scan.sh)
 # lib/ files a host script sources (backup.sh sources lib/backup.sh): copied into the host's bin.
 HOST_LIBS=(common.sh host-install.sh backup.sh)
 # lib/ files that only scripts run from a checkout use (env-assemble.sh and gen-secrets.sh source gen-values.sh):

@@ -13,7 +13,7 @@ import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import pickupMarker from '../../../../assets/map/markers/mk-pickup.png';
 import type { PinPurpose } from '../../../lib/pin-result';
@@ -36,9 +36,9 @@ import { ListRow } from '../../../ui/ListRow';
 import { MapControls } from '../../../ui/MapControls';
 import { PermissionState } from '../../../ui/PermissionState';
 import { useScreenReader } from '../../../lib/useScreenReader';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import { MapUnavailable } from '../../../ui/MapUnavailable';
 import { StatusStrip } from '../../../ui/StatusStrip';
-import { hiddenFromAccessibility } from '../../../ui/state';
 
 /** mk-pickup's size in dp: the 30 × 40 teardrop and its shadow margin (tools/markers). */
 const PICKUP_WIDTH = 42;
@@ -133,40 +133,70 @@ export interface PinPickerScreenProps {
 
 const isDriverPoint = (purpose: PinPurpose) => purpose === 'departure' || purpose === 'destination';
 
-function PinPlacer({ driver }: { driver: boolean }) {
+/** One step of a move action, in metres: about one building, so a corner can be reached (05 §14 2.1.1). */
+const MOVE_M = 25;
+const METRES_PER_DEGREE = 111_320;
+const MOVES = [
+  { name: 'north', label: tk('pin.move.north'), north: 1, east: 0 },
+  { name: 'south', label: tk('pin.move.south'), north: -1, east: 0 },
+  { name: 'east', label: tk('pin.move.east'), north: 0, east: 1 },
+  { name: 'west', label: tk('pin.move.west'), north: 0, east: -1 },
+] as const;
+
+/** The pin over the map's centre: one focus stop, moved by its four actions as well as by dragging the map. */
+function PinPlacer({
+  driver,
+  label,
+  onMove,
+}: {
+  driver: boolean;
+  label: string;
+  onMove: (north: number, east: number) => void;
+}) {
   const theme = useAppTheme();
+  const { t } = useTranslation();
   return (
     <View
       pointerEvents="none"
-      {...hiddenFromAccessibility}
       style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}
     >
-      {driver ? (
-        <View
-          testID="pin-placer-driver"
-          style={{
-            width: DEPARTURE_SIZE,
-            height: DEPARTURE_SIZE,
-            borderRadius: theme.radius.full,
-            backgroundColor: theme.colors.primary,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <AppIcon name="pin.driver" size="strip" color="onPrimary" />
-        </View>
-      ) : (
-        // The map's own "my pickup" marker at its size in dp, lifted so that its tip is on the point.
-        <Image
-          testID="pin-placer-mine"
-          source={pickupMarker}
-          style={{
-            width: PICKUP_WIDTH,
-            height: PICKUP_HEIGHT,
-            transform: [{ translateY: -(PICKUP_HEIGHT / 2 - PIN_TIP_OFFSET) }],
-          }}
-        />
-      )}
+      <View
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityActions={MOVES.map((move) => ({ name: move.name, label: t(move.label) }))}
+        onAccessibilityAction={(event) => {
+          const move = MOVES.find((one) => one.name === event.nativeEvent.actionName);
+          if (move !== undefined) onMove(move.north, move.east);
+        }}
+      >
+        {driver ? (
+          <View
+            testID="pin-placer-driver"
+            style={{
+              width: DEPARTURE_SIZE,
+              height: DEPARTURE_SIZE,
+              borderRadius: theme.radius.full,
+              backgroundColor: theme.colors.primary,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <AppIcon name="pin.driver" size="strip" color="onPrimary" />
+          </View>
+        ) : (
+          // The map's own "my pickup" marker at its size in dp, lifted so that its tip is on the point.
+          <Image
+            testID="pin-placer-mine"
+            source={pickupMarker}
+            style={{
+              width: PICKUP_WIDTH,
+              height: PICKUP_HEIGHT,
+              transform: [{ translateY: -(PICKUP_HEIGHT / 2 - PIN_TIP_OFFSET) }],
+            }}
+          />
+        )}
+      </View>
     </View>
   );
 }
@@ -250,6 +280,20 @@ export function PinPickerScreen({
   }
   const [sheetHeight, setSheetHeight] = useState(FIRST_SHEET);
   const driver = isDriverPoint(purpose);
+  // Where the pin is now: the move actions step from here, and repeat before the camera has come to rest.
+  const at = useRef(center);
+  const goTo = (point: LatLng) => {
+    at.current = point;
+    map.current?.easeTo(point);
+  };
+  const move = (north: number, east: number) => {
+    const { lat, lng } = at.current;
+    const step = MOVE_M / METRES_PER_DEGREE;
+    goTo({
+      lat: lat + north * step,
+      lng: lng + (east * step) / Math.cos((lat * Math.PI) / 180),
+    });
+  };
 
   // Use my location: centre on the point the route found, each time it gives a new one. With no map no camera moves
   // and nothing comes to rest, so the point is set directly; a map already moved away from it keeps its own place.
@@ -257,7 +301,7 @@ export function PinPickerScreen({
   const restedSince = useRef(false);
   useEffect(() => {
     restedSince.current = false;
-    if (focus !== undefined) map.current?.easeTo({ lat: focus.lat, lng: focus.lng });
+    if (focus !== undefined) goTo({ lat: focus.lat, lng: focus.lng });
   }, [focusSeq]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (mapFailed && focus !== undefined && !restedSince.current) {
@@ -290,6 +334,14 @@ export function PinPickerScreen({
             campus: campusName,
           });
 
+  useAnnounce(selected ?? null);
+  useAnnounce(mapFailed ? t('map.unavailable') : null);
+  const pinName = t(`pin.point.${purpose}.a11y`);
+  const pinLabel =
+    check.status === 'ready'
+      ? t('pin.point.near.a11y', { point: pinName, place: check.label })
+      : pinName;
+
   const edge = theme.space['4'];
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
@@ -302,15 +354,16 @@ export function PinPickerScreen({
         hidePosition={hidePosition}
         onLocationGranted={onLocationGranted}
         attributionBottom={sheetHeight + ABOVE_SHEET}
-        onPress={(point) => map.current?.easeTo(point)}
-        onMoveEnd={(at) => {
+        onPress={goTo}
+        onMoveEnd={(point) => {
           restedSince.current = true;
-          onCenterChange?.(at);
+          at.current = point;
+          onCenterChange?.(point);
         }}
         onLoadState={(state) => setMapFailed(state === 'failed')}
         cover={mapFailed ? <MapUnavailable bottomInset={sheetHeight} /> : null}
       />
-      {mapFailed ? null : <PinPlacer driver={driver} />}
+      {mapFailed ? null : <PinPlacer driver={driver} label={pinLabel} onMove={move} />}
       <View
         style={{
           position: 'absolute',
@@ -344,6 +397,7 @@ export function PinPickerScreen({
       </View>
       <AppBottomSheet
         key={sheetOpensAt}
+        name={t('sheet.name.point.a11y')}
         initialIndex={sheetOpensAt}
         onIndexChange={(index, height) => {
           setSheetIndex(index);
@@ -366,6 +420,7 @@ export function PinPickerScreen({
             <View
               accessible={selected !== undefined}
               accessibilityLabel={selected}
+              accessibilityLiveRegion="polite"
               testID="pin-peek"
             >
               {/* While the first check runs, an empty line keeps the peek's height. */}
@@ -405,7 +460,16 @@ export function PinPickerScreen({
           ) : locationNotice === 'approximate' ? (
             <StatusStrip kind="info" text={t('pin.location.approximate')} />
           ) : locationNotice === 'servicesOff' ? (
-            <StatusStrip kind="warning" text={t('pin.location.servicesOff')} />
+            <>
+              <StatusStrip kind="warning" text={t('pin.location.servicesOff')} />
+              {Platform.OS === 'ios' && onOpenSettings ? (
+                <AppButton
+                  label={t('common.openSettings')}
+                  variant="text"
+                  onPress={onOpenSettings}
+                />
+              ) : null}
+            </>
           ) : null}
           {/* First of the tools (05 M17), so the first-time tip and the lists never push it off screen. */}
           <AppButton

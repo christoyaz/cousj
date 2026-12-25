@@ -1,0 +1,71 @@
+# find-03 (05 §19.2; demo scene DS-06): Maya searches the second campus, CSH, on a Wednesday: drivers going to CSH and
+# no CST trip among them. The pin picker opens at her recent pickup (Kaslik exit, where the seed's CSH trip starts),
+# so the point is confirmed as it stands, with no tap on the map. The day is the seed's: the first Wednesday whose
+# 07:30 is still to come (tools/seed/seed.ts). The day's chip is "Tomorrow" or "Wed 30 Dec"; a run on a Wednesday
+# before 07:30 Beirut finds no such chip and is not covered. The phone's clock is taken as Beirut winter time.
+# State it needs: `pnpm demo:reset --target local`.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 24 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - find
+  - core
+  - scene:DS-06
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'maya.khoury'
+- evalScript: "${var t = new Date(Date.now() + 2 * 3600 * 1000); var ahead = (3 - t.getUTCDay() + 7) % 7 || 7; var day = new Date(t.getTime() + ahead * 86400 * 1000); output.day = ahead == 1 ? 'Tomorrow' : 'Wed,? ' + day.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][day.getUTCMonth()]}"
+- runFlow:
+    file: ../common/open-pin-picker.yaml
+    env:
+      CAMPUS_CODE: 'CSH'
+      TO_CAMPUS: 'yes'
+# The picker draws a central start until the recent pins load: confirm only once it stands at Kaslik.
+- extendedWaitUntil:
+    visible:
+      id: 'pin-peek'
+      text: '.*Kaslik.*'
+    timeout: 60000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: 'find.time'
+    timeout: 30000
+- repeat:
+    times: 4
+    while:
+      notVisible: '${output.day}'
+    commands:
+      - swipe:
+          from:
+            id: 'find.day'
+          direction: LEFT
+- tapOn: '${output.day}'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'find.time'
+      HOUR: '08'
+      MINUTE: '05'
+      IOS_ACCEPT_SHOWN: 'yes'
+- tapOn:
+    id: 'find.action'
+- extendedWaitUntil:
+    visible:
+      id: 'results.list'
+    timeout: 60000
+- assertVisible: '.*going to .*CSH Humanities.*'
+- assertVisible:
+    id: 'results.row.0'
+- assertNotVisible: '.*CST Mar Roukoz.*'
+- takeScreenshot: find-03-csh
