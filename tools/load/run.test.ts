@@ -2,13 +2,17 @@
 // the script is mounted read-only, the target is checked first, the public key travels by name only (its value is
 // never on a command line), and the profile and its size are fixed names, never free text.
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
 import {
   CONTAINER_NAME,
   K6_IMAGE,
   PULL_TIMEOUT_MS,
   RUN_TIMEOUT_MS,
+  beirutTomorrow,
+  caFileFrom,
   dockerArgs,
   execute,
   isTimeout,
@@ -26,6 +30,8 @@ describe('parseArgs', () => {
       profile: 'smoke',
       staging: false,
       full: false,
+      scenario: 'public',
+      tokens: null,
     });
     expect(
       parseArgs([
@@ -41,6 +47,8 @@ describe('parseArgs', () => {
       profile: 'peak',
       staging: true,
       full: true,
+      scenario: 'public',
+      tokens: null,
     });
   });
 
@@ -91,7 +99,16 @@ describe('plan', () => {
 });
 
 describe('dockerArgs', () => {
-  const args = dockerArgs({ origin: 'http://127.0.0.1:54321', profile: 'smoke' }, '/repo');
+  const args = dockerArgs(
+    {
+      origin: 'http://127.0.0.1:54321',
+      profile: 'smoke',
+      scenario: 'public',
+      tokens: null,
+      searchDate: null,
+    },
+    '/repo',
+  );
 
   it('runs the pinned image, with the script mounted read-only and no shell', () => {
     expect(K6_IMAGE).toMatch(/^grafana\/k6:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
@@ -134,26 +151,111 @@ describe('dockerArgs', () => {
   });
 });
 
-describe('the Docker daemon the run talks to', () => {
-  const options = parseArgs(['--target', 'http://127.0.0.1:54321', '--profile', 'smoke']);
-  const base = { COUSJ_LOAD_APIKEY: 'public-key-value' };
+describe('the signed-in scenario (B101 part 2)', () => {
+  const env = { COUSJ_LOAD_APIKEY: 'public-key' };
+  const local = ['--target', 'http://127.0.0.1:54321', '--scenario', 'signed-in'];
 
-  it('is the local one: a remote DOCKER_HOST would make 127.0.0.1 another machine', () => {
-    expect(() => plan(options, { ...base, DOCKER_HOST: 'ssh://ops@remote.example' })).toThrow(
-      /docker/i,
+  it('reads the scenario and the token file, and knows two scenarios only', () => {
+    expect(parseArgs([...local, '--tokens', '/tmp/t.json'])).toMatchObject({
+      scenario: 'signed-in',
+      tokens: '/tmp/t.json',
+    });
+    expect(() => parseArgs(['--target', 'http://127.0.0.1:54321', '--scenario', 'x'])).toThrow(
+      /scenario/,
     );
-    expect(() => plan(options, { ...base, DOCKER_HOST: 'tcp://10.0.0.5:2375' })).toThrow(/docker/i);
   });
 
-  it('is the local one: a named Docker context other than the default is refused too', () => {
-    expect(() => plan(options, { ...base, DOCKER_CONTEXT: 'remote-box' })).toThrow(/docker/i);
-  });
-
-  it('accepts a local socket and the default context', () => {
+  it('needs a token file, outside the repository, and refuses every target but the local stack', () => {
+    expect(() => plan(parseArgs(local), env)).toThrow(/--tokens/);
+    expect(() => plan(parseArgs([...local, '--tokens', `${repoRoot}t.json`]), env)).toThrow(
+      /outside the repository/,
+    );
     expect(() =>
-      plan(options, { ...base, DOCKER_HOST: 'unix:///var/run/docker.sock' }),
-    ).not.toThrow();
-    expect(() => plan(options, { ...base, DOCKER_CONTEXT: 'default' })).not.toThrow();
+      plan(
+        parseArgs([
+          '--target',
+          'https://api.cousj-staging.duckdns.org',
+          '--staging',
+          '--scenario',
+          'signed-in',
+          '--tokens',
+          '/tmp/t.json',
+        ]),
+        env,
+      ),
+    ).toThrow(/only the staging profile/);
+    expect(plan(parseArgs([...local, '--tokens', '/tmp/t.json']), env)).toMatchObject({
+      scenario: 'signed-in',
+      tokens: '/tmp/t.json',
+    });
+  });
+
+  it('mounts the token file read-only and runs the signed-in script', () => {
+    const args = dockerArgs(
+      {
+        origin: 'http://127.0.0.1:54321',
+        profile: 'smoke',
+        scenario: 'signed-in',
+        tokens: '/tmp/t.json',
+        searchDate: '2026-12-25',
+      },
+      '/repo',
+    );
+    expect(args).toContain('/tmp/t.json:/tokens/tokens.json:ro');
+    expect(args).toContain('SEARCH_DATE=2026-12-25');
+    expect(args.slice(-3)).toEqual(['run', '--no-usage-report', '/scripts/signed-in.js']);
+    expect(args.join(' ')).not.toMatch(/public-key/);
+  });
+
+  it('runs k6 as the caller when it reads the 0600 token file', () => {
+    const planned = {
+      origin: 'http://127.0.0.1:54321',
+      profile: 'smoke' as const,
+      scenario: 'signed-in' as const,
+      tokens: '/tmp/t.json',
+      searchDate: '2026-12-25',
+    };
+    const args = dockerArgs(planned, '/repo', '1000:1000');
+    expect(args.slice(args.indexOf('--user'), args.indexOf('--user') + 2)).toEqual([
+      '--user',
+      '1000:1000',
+    ]);
+    expect(dockerArgs({ ...planned, tokens: null }, '/repo', '1000:1000')).not.toContain('--user');
+  });
+
+  it('does not mount a token file for the public scenario', () => {
+    const args = dockerArgs(
+      {
+        origin: 'http://127.0.0.1:54321',
+        profile: 'smoke',
+        scenario: 'public',
+        tokens: null,
+        searchDate: null,
+      },
+      '/repo',
+    );
+    expect(args.join(' ')).not.toContain('/tokens');
+  });
+});
+
+describe('beirutTomorrow', () => {
+  it('is the next Beirut calendar day, the day after at 22:00 UTC, when Beirut is already past midnight', () => {
+    expect(beirutTomorrow(new Date('2026-12-23T12:00:00Z'))).toBe('2026-12-24');
+    expect(beirutTomorrow(new Date('2026-12-23T22:30:00Z'))).toBe('2026-12-25');
+  });
+  it('plans a signed-in run with that day', () => {
+    const planned = plan(
+      parseArgs([
+        '--target',
+        'http://127.0.0.1:54321',
+        '--scenario',
+        'signed-in',
+        '--tokens',
+        '/tmp/t.json',
+      ]),
+      { COUSJ_LOAD_APIKEY: 'k' },
+    );
+    expect(planned.searchDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });
 
@@ -236,7 +338,8 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
   });
 
   it('names the container so one command stops it', () => {
-    const args = dockerArgs({ origin: 'http://127.0.0.1:54321', profile: 'staging' }, '/repo');
+    const planned = plan(parseArgs([...staging, '--profile', 'staging']), env, noon);
+    const args = dockerArgs(planned, '/repo');
     expect(CONTAINER_NAME).toBe('cousj-load-k6');
     expect(args.slice(args.indexOf('--name'), args.indexOf('--name') + 2)).toEqual([
       '--name',
@@ -263,6 +366,57 @@ describe('the staging profile (Christo, 23 Dec 2026: 20 virtual users, 5 minutes
     );
     expect(script).toMatch(/timeout: PROFILE === 'staging' \? '5s'/);
     expect(script).toMatch(/gracefulStop: '5s'/);
+  });
+});
+
+describe('the certificate authority file of a network with its own', () => {
+  const planned = {
+    origin: 'http://127.0.0.1:54321',
+    profile: 'smoke' as const,
+    scenario: 'signed-in' as const,
+    tokens: '/tmp/t.json',
+    searchDate: '2026-12-26',
+  };
+
+  it('is added to the container as a read-only file the TLS library trusts, verification staying on', () => {
+    const args = dockerArgs(planned, '/repo', '1:1', '/root/.ccr/ca-bundle.crt');
+    expect(args).toContain('/root/.ccr/ca-bundle.crt:/ca/ca.pem:ro');
+    expect(args).toContain('SSL_CERT_FILE=/ca/ca.pem');
+    expect(args.join(' ')).not.toMatch(/insecure|skip.?verify/i);
+    expect(dockerArgs(planned, '/repo', '1:1')).not.toContain('SSL_CERT_FILE=/ca/ca.pem');
+  });
+
+  it('comes from COUSJ_LOAD_CA_FILE, an absolute plain path, or nothing', () => {
+    expect(caFileFrom({})).toBeNull();
+    expect(caFileFrom({ COUSJ_LOAD_CA_FILE: '' })).toBeNull();
+    expect(caFileFrom({ COUSJ_LOAD_CA_FILE: '/root/.ccr/ca-bundle.crt' })).toBe(
+      '/root/.ccr/ca-bundle.crt',
+    );
+    expect(() => caFileFrom({ COUSJ_LOAD_CA_FILE: 'ca.pem' })).toThrow(/absolute/);
+    expect(() => caFileFrom({ COUSJ_LOAD_CA_FILE: '/a:/b' })).toThrow(/absolute/);
+  });
+});
+
+describe('the Docker daemon the run talks to', () => {
+  const options = parseArgs(['--target', 'http://127.0.0.1:54321', '--profile', 'smoke']);
+  const base = { COUSJ_LOAD_APIKEY: 'public-key-value' };
+
+  it('is the local one: a remote DOCKER_HOST would make 127.0.0.1 another machine', () => {
+    expect(() => plan(options, { ...base, DOCKER_HOST: 'ssh://ops@remote.example' })).toThrow(
+      /docker/i,
+    );
+    expect(() => plan(options, { ...base, DOCKER_HOST: 'tcp://10.0.0.5:2375' })).toThrow(/docker/i);
+  });
+
+  it('is the local one: a named Docker context other than the default is refused too', () => {
+    expect(() => plan(options, { ...base, DOCKER_CONTEXT: 'remote-box' })).toThrow(/docker/i);
+  });
+
+  it('accepts a local socket and the default context', () => {
+    expect(() =>
+      plan(options, { ...base, DOCKER_HOST: 'unix:///var/run/docker.sock' }),
+    ).not.toThrow();
+    expect(() => plan(options, { ...base, DOCKER_CONTEXT: 'default' })).not.toThrow();
   });
 });
 
@@ -301,6 +455,8 @@ describe('execute: the order of the Docker calls, their limits and the stop', ()
     let tick = 0;
     const deps = {
       root: '/repo',
+      user: null,
+      isFile: () => true,
       now: () => clocks[Math.min(tick++, clocks.length - 1)] as Date,
       exec: (_file: string, args: string[], options: { timeout?: number; killSignal?: string }) => {
         const verb = args[2] as string;
@@ -375,5 +531,196 @@ describe('the k6 script keeps the stop rule of the staging run', () => {
     const script = readFileSync(`${repoRoot}load/k6/morning-peak.js`, 'utf8');
     expect(script).toMatch(/ABORT = \{ abortOnFail: true/);
     expect(script).toMatch(/http_req_failed:\s*FAILED/);
+  });
+});
+
+describe('review of the signed-in options: files, characters, wiring', () => {
+  const env = { COUSJ_LOAD_APIKEY: 'public-key', COUSJ_LOAD_CA_FILE: '/etc/ca/proxy.pem' };
+  const signedIn = [
+    '--target',
+    'http://127.0.0.1:54321',
+    '--scenario',
+    'signed-in',
+    '--tokens',
+    '/tmp/cousj-tokens.json',
+  ];
+  const at = new Date('2026-12-25T12:00:00Z');
+
+  it('refuses a token file whose path holds a colon, a comma-free mount trick or a control character', () => {
+    for (const bad of ['/tmp/a:rw', '/tmp/x:/etc:rw', '/tmp/a\nb', '/tmp/a\u0000b']) {
+      expect(() =>
+        plan(parseArgs([...signedIn.slice(0, -1), bad]), { COUSJ_LOAD_APIKEY: 'k' }, at),
+      ).toThrow(/token file/);
+    }
+  });
+
+  it('refuses --tokens with the public scenario', () => {
+    expect(() =>
+      plan(
+        parseArgs(['--target', 'http://127.0.0.1:54321', '--tokens', '/tmp/t.json']),
+        { COUSJ_LOAD_APIKEY: 'k' },
+        at,
+      ),
+    ).toThrow(/--tokens belongs to the signed-in scenario/);
+  });
+
+  it('execute refuses a token file that is not a regular file, before any Docker call', () => {
+    const calls: string[] = [];
+    const deps = {
+      root: '/repo',
+      user: '1000:1000',
+      isFile: () => false,
+      now: () => at,
+      exec: (_file: string, args: string[]) => {
+        calls.push(args.join(' '));
+      },
+    };
+    expect(() => {
+      execute(signedIn, env, deps);
+    }).toThrow(/not a file/);
+    expect(calls).toEqual([]);
+  });
+
+  it('execute hands the caller and the CA file to Docker for a signed-in run, whole list', () => {
+    const calls: string[][] = [];
+    const deps = {
+      root: '/repo',
+      user: '1000:1000',
+      isFile: (path: string) => path === '/tmp/cousj-tokens.json' || path === '/etc/ca/proxy.pem',
+      now: () => at,
+      exec: (_file: string, args: string[]) => {
+        calls.push(args);
+      },
+    };
+    execute(signedIn, env, deps);
+    expect(calls[1]).toEqual([
+      '--context',
+      'default',
+      'run',
+      '--rm',
+      '--user',
+      '1000:1000',
+      '--name',
+      CONTAINER_NAME,
+      '--network',
+      'host',
+      '-v',
+      '/repo/load/k6:/scripts:ro',
+      '-v',
+      '/tmp/cousj-tokens.json:/tokens/tokens.json:ro',
+      '-v',
+      '/etc/ca/proxy.pem:/ca/ca.pem:ro',
+      '-e',
+      'SSL_CERT_FILE=/ca/ca.pem',
+      '-e',
+      'COUSJ_LOAD_APIKEY',
+      '-e',
+      'BASE_URL=http://127.0.0.1:54321',
+      '-e',
+      'PROFILE=smoke',
+      '-e',
+      'SEARCH_DATE=2026-12-26',
+      K6_IMAGE,
+      'run',
+      '--no-usage-report',
+      '/scripts/signed-in.js',
+    ]);
+  });
+});
+
+describe('the signed-in scenario stays on the local stack in this part', () => {
+  const at = new Date('2026-12-25T12:00:00Z');
+  const env = { COUSJ_LOAD_APIKEY: 'k' };
+
+  it('refuses it on staging, with the staging profile or without (the staging reads come with their evidence)', () => {
+    for (const extra of [['--profile', 'staging'], []]) {
+      expect(() =>
+        plan(
+          parseArgs([
+            '--target',
+            'https://api.cousj-staging.duckdns.org',
+            '--staging',
+            ...extra,
+            '--scenario',
+            'signed-in',
+            '--tokens',
+            '/tmp/t.json',
+          ]),
+          env,
+          at,
+        ),
+      ).toThrow(/local stack|staging profile/);
+    }
+  });
+
+  it('has no --minutes yet: it is an unknown argument', () => {
+    expect(() => parseArgs(['--target', 'http://127.0.0.1:54321', '--minutes', '2'])).toThrow(
+      /unknown argument --minutes/,
+    );
+  });
+
+  it('refuses a relative path that resolves to a colon (a working directory named `w:rw`)', () => {
+    const before = process.cwd();
+    const base = mkdtempSync(join(tmpdir(), 'cousj-run-'));
+    const odd = join(base, 'w:rw');
+    mkdirSync(odd);
+    try {
+      process.chdir(odd);
+      expect(() =>
+        plan(
+          parseArgs([
+            '--target',
+            'http://127.0.0.1:54321',
+            '--scenario',
+            'signed-in',
+            '--tokens',
+            't.json',
+          ]),
+          env,
+          at,
+        ),
+      ).toThrow(/token file/);
+    } finally {
+      process.chdir(before);
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('the CA file is checked like the token file, before Docker starts', () => {
+  const at = new Date('2026-12-25T12:00:00Z');
+  const base = ['--target', 'http://127.0.0.1:54321'];
+  const make = (isFile: (path: string) => boolean, calls: string[]) => ({
+    root: '/repo',
+    user: null,
+    isFile,
+    now: () => at,
+    exec: (_file: string, args: string[]) => {
+      calls.push(args.join(' '));
+    },
+  });
+
+  it('refuses a relative CA path before the image is pulled', () => {
+    const calls: string[] = [];
+    expect(() => {
+      execute(
+        base,
+        { COUSJ_LOAD_APIKEY: 'k', COUSJ_LOAD_CA_FILE: 'rel.pem' },
+        make(() => true, calls),
+      );
+    }).toThrow(/COUSJ_LOAD_CA_FILE/);
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses a CA path that is not a regular file, before any Docker call', () => {
+    const calls: string[] = [];
+    expect(() => {
+      execute(
+        base,
+        { COUSJ_LOAD_APIKEY: 'k', COUSJ_LOAD_CA_FILE: '/tmp/nope.pem' },
+        make(() => false, calls),
+      );
+    }).toThrow(/CA file is not a file/);
+    expect(calls).toEqual([]);
   });
 });
