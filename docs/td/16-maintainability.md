@@ -34,9 +34,9 @@ A campus is a row of `public.campuses`. The app reads the list from the server, 
 | Add             | `admin_upsert_campus` creates a **closed** campus: code, names, address, point inside Lebanon, optional outline ([`20261222200000_c07_admin_upsert_campus.sql`](../../supabase/migrations/20261222200000_c07_admin_upsert_campus.sql)) |
 | Open or close   | the same function with `active`. Closing is refused for the last open campus and for a campus in use                                                                                                                                   |
 | Gate places     | `admin_upsert_place` with kind `campus_gate`, within 1,000 m of the campus point; `admin_set_place_active` closes one ([`20261222250000_c07_admin_places.sql`](../../supabase/migrations/20261222250000_c07_admin_places.sql))         |
-| Campus holidays | rows of `public.holidays` with the campus id. **No admin function yet** (step B44): use a new migration                                                                                                                                |
+| Campus holidays | rows of `public.holidays` with the campus id. An admin changes them at `/calendar`                                                                                                                                                     |
 
-Each function needs an admin with multi-factor sign-in and a reason, and writes an audit row. The console creates, edits, opens and closes campuses (`/campuses`); it has **no gates tab and no places page yet**, so a gate is added through the API. The nine campuses and the 2026-27 calendar are loaded by [`20261222160000_b23_reference_rows.sql`](../../supabase/migrations/20261222160000_b23_reference_rows.sql), which never overwrites an existing row. No gate place is loaded, since none is confirmed.
+Each function needs an admin with multi-factor sign-in and a reason, and writes an audit row. The console creates, edits, opens and closes campuses (`/campuses`); a campus's second tab manages its gates and pickup points (`GatesPanel.test.tsx`), and there is **no places page yet**. The nine campuses and the 2026-27 calendar are loaded by [`20261222160000_b23_reference_rows.sql`](../../supabase/migrations/20261222160000_b23_reference_rows.sql), which never overwrites an existing row. The faculty list arrives by [`20261223080000_b23_faculty_rows.sql`](../../supabase/migrations/20261223080000_b23_faculty_rows.sql) (`87-faculties-reference.test.sql`). No gate place is loaded, since none is confirmed.
 
 A campus outside the map data's area would also need new tiles and a new routing graph.
 
@@ -74,7 +74,7 @@ A generated notification catalogue (design 09 §9.3) is not built yet.
 2. Write the pgTAP test and see it fail.
 3. Add `supabase/migrations/<YYYYMMDDHHMMSS>_<step>_<slug>.sql`. Migrations are forward-only, expand then contract, and never edited after merge.
 4. Add each new column to `docs/data-inventory.yaml`.
-5. Run `pnpm db:reset`, `pnpm db:test`, `pnpm db:types`, `node tools/docs/erd.ts`.
+5. Run `pnpm db:reset`, `pnpm db:test`, `pnpm db:types`, `node tools/docs/erd.ts`, `pnpm docs:gen` (the generated RPC catalogue and data inventory).
 6. `pnpm db:ready` renames the file after the newest version on main and lists what to regenerate.
 
 A function is `SECURITY DEFINER` with `set search_path = ''`, schema-qualified names, a caller check, and explicit grants.

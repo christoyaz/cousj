@@ -30,7 +30,7 @@
 
 Tests cited below: `database/`, `hooks/` and `rpc/` are under `supabase/tests/`, `functions/` under `supabase/`; other `*/__tests__/` paths are under `apps/mobile/src/features/`.
 
-- Own profile (M15): name and e-mail come from the sign-in and cannot be edited. The member edits the optional faculty and home campus (`update_my_profile`). (`database/32-profile.test.sql`, `profile/__tests__/EditProfileScreen.test.tsx`)
+- Own profile (M15): name and e-mail come from the sign-in and cannot be edited. The member edits the faculty and home campus (`update_my_profile`). The app requires a faculty (there is no "None"); the server still accepts none. (`database/32-profile.test.sql`, `profile/__tests__/EditProfileScreen.test.tsx`, `profile/__tests__/EditProfileFaculty.test.tsx`)
 - Person card (M35): opened by tapping a name (`get_person_card`). It shows full name, the Verified mark if earned, and the faculty if the member entered one. (`database/32-profile.test.sql`, `profile/__tests__/PersonCardRoute.test.tsx`)
 - No ride context, a block, or a suspended, banned or deleting subject: `not_found`. (`database/32-profile.test.sql`, `database/28-suspended-context.test.sql`, `database/68-in-ride-context-bookings.test.sql`)
 

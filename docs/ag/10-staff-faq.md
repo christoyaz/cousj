@@ -4,7 +4,7 @@
 
 **Draft status.** Answers follow chapters 01 to 09.
 
-**How do I sign in?** With "Sign in with your USJ account", then a code from an authenticator app. Nobody has completed a sign-in yet (chapter 02).
+**How do I sign in?** With "Sign in with your USJ account", then a code from an authenticator app (chapter 02). So far this has been run only on a local stack, with a demo staff account.
 
 **What is in the menu?** **Overview**, **Reports**, **Contests**, **Members**, **Sanctions**, **Campuses**, **Rules** and, for admins only, **Staff and roles**, **Audit log** and **App settings**.
 
@@ -18,7 +18,7 @@
 
 **I dismissed a report wrongly.** An admin can **Reopen** it.
 
-**Can I add a holiday or close a campus?** An admin can close a campus on its console page; holidays cannot be added from the console (chapter 06).
+**Can I add a holiday or close a campus?** An admin can close a campus on its console page, and can add, edit or delete holidays on the Calendar page (chapter 06).
 
 **A member wants their account deleted.** Not built yet (chapter 09 (f)).
 

@@ -2,8 +2,8 @@
 // first, each with what happened, who did it, when (Beirut time) and the reason. The system, and an account with no
 // profile any more, have their own words; a member is drawn as plain text (never a link here, the trail is a read of
 // the log). A reason is member-independent staff text drawn as plain text, never as markup (06 §2). An action this
-// build has no sentence for shows its code. The read is keyed under the entity's own key (['report', id, 'audit']), so
-// whatever the page re-reads for the report (Take, Dismiss, Warn) re-reads the trail too. A failed read shows the
+// build has no sentence for shows its code. A report's trail is keyed under the report (['report', id, 'audit']); a contest's and a
+// member's have their own key (['audit', entity, id]), re-read after a decision without waiting for it. A failed read shows the
 // console's sentence in this block only: the page around it stays.
 import { adminEntityAudit, type AuditEntry } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
@@ -16,7 +16,7 @@ import { ErrorMessage } from './ErrorMessage';
 import { UserChip } from './UserChip';
 
 export interface AuditTrailProps {
-  entity: 'report';
+  entity: 'report' | 'dispute' | 'user';
   id: string;
   now?: Date;
 }
@@ -27,16 +27,21 @@ export function AuditTrail({ entity, id, now }: AuditTrailProps) {
   const headingId = useId();
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
   const query = useQuery({
-    queryKey: [entity, id, 'audit'],
+    // A report's trail stays under the report's own key, so whatever re-reads the report re-reads it too.
+    queryKey: entity === 'report' ? ['report', id, 'audit'] : ['audit', entity, id],
     queryFn: async ({ signal }) => unwrap(await adminEntityAudit(client, entity, id, signal)),
   });
 
+  // A failed re-read is said; the entries read before stay under it, unless the caller was refused.
+  const failed = query.isError ? (
+    <ErrorMessage
+      code={query.error instanceof ReadFailure ? query.error.code : 'unknown'}
+      reference={reference}
+    />
+  ) : null;
   let body;
-  if (query.data === undefined && query.isError) {
-    const code = query.error instanceof ReadFailure ? query.error.code : 'unknown';
-    body = <ErrorMessage code={code} reference={reference} />;
-  } else if (query.data === undefined) {
-    body = <p role="status">{t('console.audit.loading')}</p>;
+  if (query.data === undefined) {
+    body = failed ?? <p role="status">{t('console.audit.loading')}</p>;
   } else if (query.data.length === 0) {
     body = <p className="text-muted-foreground">{t(`console.audit.empty.${entity}`)}</p>;
   } else {
@@ -53,6 +58,7 @@ export function AuditTrail({ entity, id, now }: AuditTrailProps) {
       <h2 id={headingId} className="text-lg font-semibold">
         {t('console.audit.title')}
       </h2>
+      {query.data !== undefined ? failed : null}
       {body}
     </section>
   );

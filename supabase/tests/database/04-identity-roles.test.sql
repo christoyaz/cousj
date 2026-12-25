@@ -90,6 +90,12 @@ insert into private.session_sso (session_id, user_id, sso_at) values
   ('5e090000-0000-4000-8000-000000000001', 'b0900000-0000-4000-8000-000000000001', now()),
   ('5e090000-0000-4000-8000-000000000011', 'b0900000-0000-4000-8000-000000000001', now() - interval '11 minutes'),
   ('5e090000-0000-4000-8000-000000000002', 'b0900000-0000-4000-8000-000000000002', now());
+-- Those sessions stand in GoTrue's table and both staff have a verified authenticator: the guard reads both.
+insert into auth.sessions (id, user_id)
+select s.session_id, s.user_id from private.session_sso as s where s.session_id::text like '5e090000-%';
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+select gen_random_uuid(), ('b0900000-0000-4000-8000-00000000000' || n)::uuid, 'CoUSJ console', 'totp', 'verified', now(), now()
+from unnest(array[1, 2]) as n;
 -- This file owns its faculty list: the reference rows (B23's migration) go first, in this transaction.
 delete from public.faculties;
 insert into public.faculties (code, name, kind, sort) values ('FTEST', 'Faculty of Testing', 'faculty', 1);
@@ -329,6 +335,9 @@ reset role;
 insert into private.session_sso (session_id, user_id, sso_at) values
   ('5e090000-0000-4000-8000-000000000008', 'b0900000-0000-4000-8000-000000000008', now()),
   ('5e090000-0000-4000-8000-000000000006', 'b0900000-0000-4000-8000-000000000006', now());
+insert into auth.sessions (id, user_id) values
+  ('5e090000-0000-4000-8000-000000000008', 'b0900000-0000-4000-8000-000000000008'),
+  ('5e090000-0000-4000-8000-000000000006', 'b0900000-0000-4000-8000-000000000006');
 select pg_temp.as_member('b0900000-0000-4000-8000-000000000008', '5e090000-0000-4000-8000-000000000008');
 select throws_ok($$select public.admin_grant_role('b0900000-0000-4000-8000-000000000009', 'moderator', 'a suspended admin tries to grant')$$, 'PT403', 'forbidden', 'U-SUS: a suspended admin cannot grant a role');
 select throws_ok($$select public.admin_revoke_role('b0900000-0000-4000-8000-000000000001', 'admin', 'a suspended admin tries to revoke')$$, 'PT403', 'forbidden', 'U-SUS: a suspended admin cannot revoke a role');

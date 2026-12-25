@@ -53,8 +53,8 @@ export type LatLng = { lat: number; lng: number };
 
 /** What a screen may do with the camera (the pin picker, B27). */
 export interface CousjMapHandle {
-  /** Centres the camera on a point, keeping the zoom. */
-  easeTo: (center: LatLng) => void;
+  /** Centres the camera on a point, keeping the zoom unless one is given. */
+  easeTo: (center: LatLng, zoom?: number) => void;
   /** Steps the zoom from where the map rests (+1 in, -1 out), inside 5 to 20. */
   zoomBy: (delta: number) => void;
   /**
@@ -95,6 +95,8 @@ export interface CousjMapProps {
   /** The credit's distance from the bottom, so a screen keeps it 8 dp above its sheet (07 §5.3). */
   attributionBottom?: number;
   children?: ReactNode;
+  /** Drawn over the map and under the location explainer (the pin picker's "Map unavailable"). */
+  cover?: ReactNode;
   /** The platform's location ports; tests give fakes. */
   locationPorts?: MapLocationPorts;
   testID?: string;
@@ -125,6 +127,7 @@ export function CousjMap({
   onLocationGranted,
   attributionBottom,
   children,
+  cover,
   locationPorts = platformLocationPorts,
   testID = 'cousj-map',
 }: CousjMapProps) {
@@ -138,6 +141,8 @@ export function CousjMap({
   );
   const { t } = useTranslation();
   const camera = useRef<CameraRef>(null);
+  // Reduced motion: the camera jumps (07 §10; the theme's scale is 0 then).
+  const cameraMs = theme.animation.scale === 0 ? 0 : CAMERA_MS;
   // The zoom the map rests at, for the zoom buttons
   const restingZoom = useRef(zoom);
   const [access, setAccess] = useState<MapLocationAccess | null>(null);
@@ -186,11 +191,18 @@ export function CousjMap({
   useImperativeHandle(
     ref,
     () => ({
-      easeTo: ({ lat, lng }) => camera.current?.easeTo({ center: [lng, lat], duration: CAMERA_MS }),
+      easeTo: ({ lat, lng }, zoom) => {
+        if (zoom !== undefined) restingZoom.current = zoom;
+        camera.current?.easeTo({
+          center: [lng, lat],
+          ...(zoom === undefined ? {} : { zoom }),
+          duration: cameraMs,
+        });
+      },
       zoomBy: (delta) => {
         const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, restingZoom.current + delta));
         restingZoom.current = next;
-        camera.current?.zoomTo(next, { duration: CAMERA_MS });
+        camera.current?.zoomTo(next, { duration: cameraMs });
       },
       locate: async () => {
         const before = hidings.current;
@@ -200,14 +212,14 @@ export function CousjMap({
           setAccess('granted');
           camera.current?.easeTo({
             center: [outcome.point.lng, outcome.point.lat],
-            duration: CAMERA_MS,
+            duration: cameraMs,
           });
           if (outcome.fresh) grantedRef.current?.();
         }
         return outcome;
       },
     }),
-    [locationPorts, showExplainer],
+    [locationPorts, showExplainer, cameraMs],
   );
 
   useEffect(() => {
@@ -260,6 +272,7 @@ export function CousjMap({
           {children}
         </Map>
       )}
+      {cover}
       <View style={{ position: 'absolute', end: edge, bottom: attributionBottom ?? edge }}>
         <AttributionControl />
       </View>

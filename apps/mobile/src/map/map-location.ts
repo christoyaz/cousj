@@ -22,6 +22,8 @@ export type MapLocationPorts = {
   check: () => Promise<boolean>;
   /** One fix, in the foreground; null when there is none in time (location services off, no signal). */
   position: () => Promise<PositionFix | null>;
+  /** With location services off, offers to turn them on (05 §10.1); true when a new read is worth it. */
+  enableServices?: () => Promise<boolean>;
 };
 
 // Two maps that open together share one answer, so the member sees one prompt.
@@ -93,7 +95,8 @@ export async function locateMe(
       if (!(await requestOnce(ports))) return { kind: 'off' };
       fresh = true;
     }
-    const fix = await ports.position();
+    let fix = await ports.position();
+    if (fix === null && (await ports.enableServices?.())) fix = await ports.position();
     if (fix === null) return { kind: 'servicesOff' };
     return {
       kind: 'found',

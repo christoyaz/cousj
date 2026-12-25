@@ -4,9 +4,9 @@
 
 ## À qui s'adresse ce guide
 
-Aux modérateurs et aux administrateurs de CoUSJ, et au STI. Il décrit seulement ce que le code fait aujourd'hui. Ce qui manque est marqué « NON CONSTRUIT ». Les chapitres 03, 04, 05 et 09 contiennent des captures d'écran faites avec des données de démonstration simulées, et non avec une connexion ni un serveur réels.
+Aux modérateurs et aux administrateurs de CoUSJ, et au STI. Il décrit seulement ce que le code fait aujourd'hui. Ce qui manque est marqué « NON CONSTRUIT ». Les chapitres 03, 04, 05 et 09 contiennent des captures d'écran faites sur une pile locale avec les données de démonstration, jamais sur un serveur.
 
-**Point essentiel : personne ne s'est encore connecté à la console.** Les pages de connexion, de retour, de second facteur (MFA) et « accès refusé » existent ; la barre supérieure affiche le nom et la déconnexion, et la session se ferme après 15 minutes d’inactivité ou 8 heures. Les écrans décrits n'ont jamais été utilisés avec un vrai compte du personnel.
+**Point essentiel : la connexion à la console n'a jamais été essayée sur un serveur.** La page de connexion, la page de retour, la page « accès refusé » et la page de second facteur (MFA) existent, ainsi que la déconnexion. La connexion avec un compte du personnel de démonstration est testée en local seulement. La session se ferme après 15 minutes d’inactivité ou 8 heures.
 
 **En cas de danger pour une personne**, la console n'est pas l'outil : elle n'envoie aucune alerte. Appelez les secours et suivez la procédure de l'USJ, dont le circuit reste à définir.
 
@@ -16,18 +16,19 @@ Deux rôles : **modérateur** et **administrateur** (qui peut tout ce que peut u
 
 ## Ce qui existe dans la console
 
-- **Vue d'ensemble** : ce qui attend une action et les campus de la semaine. Une page séparée, `/campuses`, liste les campus ; un administrateur peut en créer, modifier, ouvrir ou fermer un.
-- **Signalements** : file, preuves figées au moment du signalement, prise en charge, classement, escalade, réouverture, avertissement, suspension et bannissement. Après un motif, lecture de toute la conversation signalée et retrait d’un message.
+- **Vue d'ensemble** : ce qui attend une action et les campus de la semaine. Une page séparée, `/campuses`, liste les campus ; un administrateur peut en créer, modifier, ouvrir ou fermer un, et gérer ses portes.
+- **Signalements** : file, preuves figées au moment du signalement, prise en charge, classement, escalade, réouverture, avertissement, suspension et bannissement (avec une catégorie de motif montrée au membre pour les deux derniers). Après un motif, lecture de toute la conversation signalée et retrait d’un message (aussi parmi les messages joints au signalement).
 - **Contestations** : file et décision. Une décision est définitive.
 - **Membres** : recherche par nom ou par e-mail complet, fiche, sanctions. L'e-mail n'est visible que des administrateurs.
+- **Journal d'audit** (`/audit`) : les actions inscrites, pour les administrateurs.
 - **Personnel et rôles** : attribution et retrait ; le dernier administrateur actif ne peut pas être retiré.
-- **Règles** et **Réglages** : modification avec motif. Toutes les options supplémentaires sont désactivées et en lecture seule.
+- **Règles** et **Réglages** : modification avec motif ; un administrateur y gère aussi la liste des facultés et publie les nouvelles versions des textes juridiques. Toutes les options supplémentaires sont désactivées et en lecture seule.
 
 Le menu a un lien pour chaque page construite : vue d'ensemble, signalements, contestations, membres, sanctions, campus, règles, et, pour les administrateurs seulement, personnel, journal d'audit et réglages de l'application.
 
 ## Ce qui est NON CONSTRUIT
 
-Les pages des lieux et du calendrier (les fonctions serveur des lieux existent, pas celles du calendrier) ; l'export du journal d'audit ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte ; les procédures écrites de réinitialisation du second facteur et des demandes de suppression.
+Les pages des lieux autres que les portes de campus (les fonctions serveur des lieux existent) ; l'export du journal d'audit ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte. Les procédures de réinitialisation du second facteur et des demandes de suppression sont écrites, mais jamais exécutées sur le serveur de test.
 
 ## Administration du système
 

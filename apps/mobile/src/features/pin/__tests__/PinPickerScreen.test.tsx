@@ -1,9 +1,15 @@
 // M17 Pin picker (05 M17, §4.9; 07 PinPlacer; S0-92, S0-93, S0-100; B27): the map moves under a fixed centre
 // pin; a tap recentres it; the sheet shows the place and the drive time, the privacy tip and "Use my location";
 // "Confirm this point" stays in the bar below the sheet. The screen draws what its route gives it.
+import { AccessibilityInfo } from 'react-native';
 import BottomSheet from '@gorhom/bottom-sheet';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Ref } from 'react';
+import { type ImageStyle, Platform, StyleSheet } from 'react-native';
+import type { PinPurpose } from '../../../lib/pin-result';
+import { PIN_TIP_OFFSET } from '../../../map/route-layers';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { PinPickerScreen, type PinPickerScreenProps } from '../screens/PinPickerScreen';
 
@@ -92,12 +98,61 @@ describe('the pin and the tip', () => {
     },
   );
 
+  it('warns, for the home point too, that others see the point of a trip that uses it', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose: 'home' })} />);
+    expect(
+      screen.getByText(
+        'Only you see your home point. It fills in your pickup or start point: choose a nearby corner or landmark rather than your front door, because others see the point of a trip or request that uses it.',
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it("draws the passenger's pin as the map's teal teardrop, its tip on the centre", async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose: 'pickup' })} />);
+    const pin = screen.getByTestId('pin-placer-mine', HIDDEN);
+    // The marker file the map draws for "my pickup" (30 × 40 dp and a 6 dp shadow margin), at its own size.
+    const file = readFileSync(join(__dirname, '../../../../assets/map/markers/mk-pickup.png'));
+    const [width, height] = [file.readUInt32BE(16), file.readUInt32BE(20)];
+    expect([width, height]).toEqual([42, 52]);
+    expect((pin.props.source as { testUri: string }).testUri).toMatch(/mk-pickup\.png$/);
+    // Centred on the screen, then lifted so that the tip, PIN_TIP_OFFSET above the file's bottom, is on it.
+    expect(StyleSheet.flatten(pin.props.style as ImageStyle)).toEqual({
+      width,
+      height,
+      transform: [{ translateY: -(height / 2 - PIN_TIP_OFFSET) }],
+    });
+  });
+
   it('after the first opens, the tip is an "About this point" row that opens it again', async () => {
     const onOpenTip = jest.fn();
     await renderWithI18n(<PinPickerScreen {...props({ tip: 'row', onOpenTip })} />);
     expect(screen.queryByText(DEPARTURE_HINT)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: /About this point/ }));
     expect(onOpenTip).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the pin's name for a screen reader", () => {
+  // A new purpose does not compile until it is named here.
+  const NAMES: Record<PinPurpose, string> = {
+    departure: 'Departure point',
+    destination: 'Destination',
+    pickup: 'Pickup point',
+    dropoff: 'Drop-off point',
+    home: 'Home point',
+  };
+  const ready = { status: 'ready', label: 'Kaslik', driveS: 600, snapM: 0 } as const;
+  const cases = (Object.keys(NAMES) as PinPurpose[]).flatMap((purpose) =>
+    (['to_campus', 'from_campus'] as const).map((direction) => [purpose, direction] as const),
+  );
+
+  it.each(cases)('names the %s pin, %s, and shows no key', async (purpose, direction) => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose, direction, check: ready })} />);
+    expect(
+      screen.getByRole('button', { name: `${NAMES[purpose]}, near Kaslik` }),
+    ).toBeOnTheScreen();
+    // A key the catalogue lacks is shown as itself, in a text or in an accessible name.
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(/"pin\.[a-z_]+\.[\w.]+"/);
   });
 });
 
@@ -231,6 +286,14 @@ describe('Use my location', () => {
     expect(onUseMyLocation).toHaveBeenCalledTimes(1);
   });
 
+  it('stands above the first-time tip, so the tip never pushes it off screen', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose: 'pickup', tip: 'open' })} />);
+    const order = visibleTexts().filter(
+      (text) => text === 'Use my location' || text === PICKUP_HINT,
+    );
+    expect(order).toEqual(['Use my location', PICKUP_HINT]);
+  });
+
   it('cannot be pressed again while the position is read', async () => {
     await renderWithI18n(<PinPickerScreen {...props({ locating: true })} />);
     expect(screen.getByRole('button', { name: 'Use my location' })).toBeDisabled();
@@ -264,6 +327,17 @@ describe('Use my location', () => {
     await renderWithI18n(<PinPickerScreen {...props({ locationNotice: 'servicesOff' })} />);
     expect(screen.getByText('Turn on location services')).toBeOnTheScreen();
   });
+
+  it('on iOS, offers Open settings when services are off (05 §10.1)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const onOpenSettings = jest.fn();
+    await renderWithI18n(
+      <PinPickerScreen {...props({ locationNotice: 'servicesOff', onOpenSettings })} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Open settings' }));
+    expect(onOpenSettings).toHaveBeenCalled();
+    jest.restoreAllMocks();
+  });
 });
 
 describe('Common spots and Recent (05 M17: the tools at half height)', () => {
@@ -273,7 +347,7 @@ describe('Common spots and Recent (05 M17: the tools at half height)', () => {
   ];
   const recent = [{ key: 'r1', title: 'Near Jounieh', point: { lat: 33.99, lng: 35.62 } }];
 
-  it('lists the Common spots, then Recent, then Use my location, each section under its header', async () => {
+  it('lists Use my location first, then the Common spots and Recent, each under its header', async () => {
     await renderWithI18n(
       <PinPickerScreen {...props({ commonSpots: spots, recent, tip: 'row' })} />,
     );
@@ -290,12 +364,12 @@ describe('Common spots and Recent (05 M17: the tools at half height)', () => {
       ].includes(text),
     );
     expect(order).toEqual([
+      'Use my location',
       'Common spots',
       'Zouk Mikael exit',
       'Kaslik roundabout',
       'Recent',
       'Near Jounieh',
-      'Use my location',
     ]);
   });
 
@@ -321,4 +395,12 @@ describe('Common spots and Recent (05 M17: the tools at half height)', () => {
     expect(screen.queryByRole('header', { name: 'Common spots' })).toBeNull();
     expect(screen.queryByRole('header', { name: 'Recent' })).toBeNull();
   });
+});
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await renderWithI18n(<PinPickerScreen {...props()} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Your point, (half|full) height$/));
 });

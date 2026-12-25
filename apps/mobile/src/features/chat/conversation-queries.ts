@@ -16,11 +16,11 @@
 //   "never blocks silently"), while those behind it still go;
 // - reads older pages (`before` the oldest id held, 30 at a time) when asked, and says whether more lie
 //   beyond them (`older`); an older page never moves the cursor of the live reads (B35 part 3d);
-// - while focused, moves the read marker up to the newest id each time a message of theirs is newer than the
+// - while focused and the app is in front, moves the read marker up to the newest id each time a message of theirs is newer than the
 //   last mark (mark_conversation_read never moves it back).
-// Everything still running when the screen goes is aborted and its answer dropped; the topic is left. The
-// queue lives with the screen: a send still waiting when it goes is not sent (X7 brings the durable queue,
-// 05 §9.3), so nothing is ever sent that its bubble did not show as pending.
+// Everything still running when the screen goes is aborted and its answer dropped; the topic is left. What is
+// still unsent goes to waiting-sends.ts, in memory, which sends it while the chat is closed and gives it back
+// when it opens (05 §9.1; X7 brings the durable queue, §9.3). Nothing is sent that its bubble did not show.
 import {
   listMessages,
   markConversationRead,
@@ -33,11 +33,15 @@ import {
 import type { Conversation, Message, MessagePage } from '@cousj/schemas';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAppActive } from '../../lib/app-active';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
+import { keepWaiting, takeWaiting, waitingEpoch, watchAccount } from './waiting-sends';
 
 export const CONVERSATION_READ_TIMEOUT_MS = 10_000;
 export const RECONNECTING_AFTER_MS = 5_000;
+/** How long a read of newer messages that got no answer waits before it is made again. */
+export const REREAD_AFTER_MS = 10_000;
 /** How long a send without network waits before it goes again, when nothing brought the network back first. */
 export const QUEUED_RETRY_MS = 10_000;
 const FIRST_PAGE = 30;
@@ -92,6 +96,10 @@ interface Session {
   /** A message.created came before the first read was in. */
   missed: boolean;
   lost: boolean;
+  /** The topic has been joined once: the first join reads what was stored before it (nothing replays it). */
+  joinedOnce: boolean;
+  /** A read of newer messages got no answer: it is read again after a pause, until one answers. */
+  rereadTimer: ReturnType<typeof setTimeout> | null;
   fetching: boolean;
   again: boolean;
   /**
@@ -155,6 +163,8 @@ function withSend(thread: Thread, clientMsgId: string, change: Partial<PendingSe
 
 /** Not a refusal: no network or no answer in time, which the failed bubble and its Retry already say. */
 const NO_ANSWER = new Set<string>(['network', 'timeout']);
+/** A read behind the screen is made again also when a filter or an unreadable answer stood in the way. */
+const READ_AGAIN = new Set<string>([...NO_ANSWER, 'edge_blocked', 'unknown']);
 
 export function useConversation(
   conversationId: string,
@@ -258,10 +268,22 @@ export function useConversation(
             const result = await timed(session, (signal) =>
               listMessages(getSupabase(), session.id, query, signal),
             );
-            if (result.error !== null) break;
+            if (result.error !== null) {
+              // The event that asked for this read is not replayed: a read that got no answer is made again, so the
+              // message is not left unseen until the next one arrives (one timer, no polling while reads answer).
+              if (READ_AGAIN.has(result.error.code) && session.rereadTimer === null) {
+                session.rereadTimer = setTimeout(() => {
+                  session.rereadTimer = null;
+                  if (session.alive) void readNewer(session);
+                }, REREAD_AFTER_MS);
+              }
+              break;
+            }
             session.cursor =
               Math.max(session.cursor ?? 0, ...result.data.messages.map((m) => m.id)) || undefined;
             update(session, (thread) => merged(thread, result.data));
+            if (session.rereadTimer !== null) clearTimeout(session.rereadTimer);
+            session.rereadTimer = null;
             // A read that came back: the network is there, so the waiting sends go.
             if (anyWaiting(session)) void pump(session);
             more = after !== undefined && result.data.hasMore;
@@ -282,6 +304,8 @@ export function useConversation(
       thread: null,
       missed: false,
       lost: false,
+      joinedOnce: false,
+      rereadTimer: null,
       fetching: false,
       again: false,
       cursor: undefined,
@@ -291,6 +315,8 @@ export function useConversation(
       controllers: new Set(),
     };
     sessionRef.current = session;
+    watchAccount();
+    const epoch = waitingEpoch();
     const topic = subscribeConversation(getSupabase(), conversationId, {
       onMessageCreated: () => {
         if (session.thread === null) session.missed = true;
@@ -305,7 +331,13 @@ export function useConversation(
         }
         setJoinedTo(conversationId);
         setSlowFor(null);
-        if (session.lost && session.thread !== null) void readNewer(session);
+        // A message stored before the topic first joined is never announced to it: the first join reads once, as a
+        // rejoin does.
+        const first = !session.joinedOnce;
+        session.joinedOnce = true;
+        if (session.thread === null) {
+          if (first) session.missed = true;
+        } else if (session.lost || first) void readNewer(session);
         if (anyWaiting(session)) void pump(session);
       },
     });
@@ -322,19 +354,29 @@ export function useConversation(
         return;
       }
       session.cursor = result.data.messages[0]?.id;
+      // What was left unsent here, less what a send whose answer was lost did store. In a chat closed since,
+      // it shows as not sent.
+      const open = result.data.conversation.state === 'open';
+      const stored = new Set(result.data.messages.map((m) => m.clientMsgId));
+      const left = takeWaiting(conversationId)
+        .filter((p) => !stored.has(p.clientMsgId))
+        .map((p) => (open && !p.failed ? { ...p, waiting: true } : { ...p, failed: true }));
       session.thread = {
         conversation: result.data.conversation,
         messages: [...result.data.messages].reverse(),
-        pending: [],
+        pending: left,
         refusal: null,
         older: result.data.hasMore ? 'more' : 'none',
       };
       update(session, (thread) => thread);
+      if (anyWaiting(session)) void pump(session);
       if (session.missed) void readNewer(session);
     });
     return () => {
       session.alive = false;
+      keepWaiting(session.id, session.thread?.pending ?? [], epoch);
       if (session.retryTimer !== null) clearTimeout(session.retryTimer);
+      if (session.rereadTimer !== null) clearTimeout(session.rereadTimer);
       topic?.unsubscribe();
       for (const controller of session.controllers) controller.abort();
     };
@@ -348,12 +390,26 @@ export function useConversation(
     return () => clearTimeout(timer);
   }, [joined, valid, conversationId]);
 
-  // The read marker, while focused, when a message of theirs is newer than the last mark.
+  // Back in front: read what came while away (05 §8).
+  const appActive = useAppActive();
+  const wasActive = useRef(appActive);
+  useEffect(() => {
+    const returned = appActive && !wasActive.current;
+    wasActive.current = appActive;
+    const session = sessionRef.current;
+    if (!returned || session === null) return;
+    // Before the first read is in, the return reads once more after it, as an event would.
+    if (session.thread === null) session.missed = true;
+    else void readNewer(session);
+  }, [appActive, readNewer]);
+
+  // The read marker, while focused and the app is in front, when a message of theirs is newer than the last mark.
+  const seen = focused && appActive;
   const query = held?.id === conversationId ? held.query : null;
   const messages = query?.status === 'ready' ? query.messages : null;
   useEffect(() => {
     const session = sessionRef.current;
-    if (!focused || messages === null || session === null || !session.alive) return;
+    if (!seen || messages === null || session === null || !session.alive) return;
     const theirs = messages.findLast((message) => !message.mine)?.id ?? 0;
     const newest = newestId(messages) ?? 0;
     if (theirs <= session.marked) return;
@@ -365,7 +421,7 @@ export function useConversation(
       // A mark that failed is tried again on the next render that sees the thread focused.
       if (result.error !== null && session.marked === newest) session.marked = before;
     });
-  }, [focused, messages]);
+  }, [seen, messages]);
 
   const send = useCallback(
     (content: MessageContent) => {

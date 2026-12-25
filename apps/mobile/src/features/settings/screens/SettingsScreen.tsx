@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import {
+  AppButton,
   AppIconButton,
   AppText,
   IconTile,
@@ -22,6 +23,7 @@ import {
   ToggleChip,
 } from '../../../ui';
 import type { NavApp } from '../../trip';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 /** What the phone says about a permission; null while it is being read. */
 export type PhoneState = 'on' | 'off' | 'undetermined' | 'unknown';
@@ -82,93 +84,100 @@ export function SettingsScreen({
 
   return (
     <View testID="settings" style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+      {/* Behind the open sheet the page is not read (a11y P9). */}
       <View
-        style={{
-          paddingTop: top,
-          paddingHorizontal: theme.space['1'],
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: theme.space['1'],
-        }}
+        style={{ flex: 1 }}
+        importantForAccessibility={choosing ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={choosing}
       >
-        <AppIconButton
-          icon="back"
-          accessibilityLabel={t('common.back')}
-          onPress={onBack}
-          color="onSurface"
-          testID="settings-back"
-        />
-        <AppText role="screenTitle" accessibilityRole="header" style={{ flex: 1 }}>
-          {t('settings.title')}
-        </AppText>
-      </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: theme.space['6'] }}>
-        <View style={{ paddingTop: theme.space['2'] }}>
-          <SectionHeader title={t('settings.group.phone')} />
-          <ListRow
-            title={t('settings.notifications.title')}
-            supporting={stateLine(notifications)}
-            leading={tile('inbox')}
-            accessibilityHint={t('settings.openSettings.hint')}
-            onPress={onOpenPhoneSettings}
-            testID="settings-row-notifications"
+        <View
+          style={{
+            paddingTop: top,
+            paddingHorizontal: theme.space['1'],
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: theme.space['1'],
+          }}
+        >
+          <AppIconButton
+            icon="back"
+            accessibilityLabel={t('common.back')}
+            onPress={onBack}
+            color="onSurface"
+            testID="settings-back"
           />
-          <ListRow
-            title={t('settings.location.title')}
-            supporting={stateLine(location)}
-            leading={tile('locate')}
-            accessibilityHint={t('settings.openSettings.hint')}
-            onPress={onOpenPhoneSettings}
-            testID="settings-row-location"
-          />
-          <ListRow
-            title={t('settings.navApp.title')}
-            supporting={navApp === null ? t('settings.navApp.ask') : t(APP_KEY[navApp])}
-            leading={tile('navigate')}
-            onPress={() => setChoosing(true)}
-            testID="settings-row-navApp"
-          />
-          {/* Read-only: not a button, so no press feedback or chevron promises a choice. */}
-          <View
-            accessible
-            accessibilityLabel={[
-              t('settings.language.title'),
-              t('settings.language.value'),
-              t('settings.language.later'),
-            ].join(', ')}
-            style={{
-              minHeight: theme.size.touchMin,
-              justifyContent: 'center',
-              paddingHorizontal: theme.space['4'],
-              paddingVertical: theme.space['2'],
-            }}
-            testID="settings-language"
-          >
-            <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-              {t('settings.language.title')}
-            </AppText>
-            <AppText role="body">{t('settings.language.value')}</AppText>
-            <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-              {t('settings.language.later')}
-            </AppText>
+          <AppText role="screenTitle" accessibilityRole="header" style={{ flex: 1 }}>
+            {t('settings.title')}
+          </AppText>
+        </View>
+        <ScrollView contentContainerStyle={{ paddingBottom: theme.space['6'] }}>
+          <View style={{ paddingTop: theme.space['2'] }}>
+            <SectionHeader title={t('settings.group.phone')} />
+            <ListRow
+              title={t('settings.notifications.title')}
+              supporting={stateLine(notifications)}
+              leading={tile('inbox')}
+              accessibilityHint={t('settings.openSettings.hint')}
+              onPress={onOpenPhoneSettings}
+              testID="settings-row-notifications"
+            />
+            <ListRow
+              title={t('settings.location.title')}
+              supporting={stateLine(location)}
+              leading={tile('locate')}
+              accessibilityHint={t('settings.openSettings.hint')}
+              onPress={onOpenPhoneSettings}
+              testID="settings-row-location"
+            />
+            <ListRow
+              title={t('settings.navApp.title')}
+              supporting={navApp === null ? t('settings.navApp.ask') : t(APP_KEY[navApp])}
+              leading={tile('navigate')}
+              onPress={() => setChoosing(true)}
+              testID="settings-row-navApp"
+            />
+            {/* Read-only: not a button, so no press feedback or chevron promises a choice. */}
+            <View
+              accessible
+              accessibilityLabel={[
+                t('settings.language.title'),
+                t('settings.language.value'),
+                t('settings.language.later'),
+              ].join(', ')}
+              style={{
+                minHeight: theme.size.touchMin,
+                justifyContent: 'center',
+                paddingHorizontal: theme.space['4'],
+                paddingVertical: theme.space['2'],
+              }}
+              testID="settings-language"
+            >
+              <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+                {t('settings.language.title')}
+              </AppText>
+              <AppText role="body">{t('settings.language.value')}</AppText>
+              <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+                {t('settings.language.later')}
+              </AppText>
+            </View>
           </View>
-        </View>
-        <View style={{ paddingTop: theme.space['2'] }} testID="settings-about-group">
-          <SectionHeader title={t('settings.group.about')} />
-          <ListRow
-            title={t('settings.privacyNotice.title')}
-            leading={tile('privacy')}
-            onPress={() => onOpen('privacyNotice')}
-            testID="settings-row-privacyNotice"
-          />
-          <ListRow
-            title={t('settings.about.title')}
-            leading={tile('help')}
-            onPress={() => onOpen('about')}
-            testID="settings-row-about"
-          />
-        </View>
-      </ScrollView>
+          <View style={{ paddingTop: theme.space['2'] }} testID="settings-about-group">
+            <SectionHeader title={t('settings.group.about')} />
+            <ListRow
+              title={t('settings.privacyNotice.title')}
+              leading={tile('privacy')}
+              onPress={() => onOpen('privacyNotice')}
+              testID="settings-row-privacyNotice"
+            />
+            <ListRow
+              title={t('settings.about.title')}
+              leading={tile('help')}
+              onPress={() => onOpen('about')}
+              testID="settings-row-about"
+            />
+          </View>
+        </ScrollView>
+      </View>
       <ModalSheet visible={choosing} onDismiss={() => setChoosing(false)}>
         <View
           style={{
@@ -177,13 +186,19 @@ export function SettingsScreen({
             gap: theme.space['3'],
           }}
         >
-          <AppText role="screenTitle" accessibilityRole="header">
-            {t('settings.navApp.title')}
-          </AppText>
+          <SheetTitle title={t('settings.navApp.title')} />
           <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
             {t('settings.navApp.note')}
           </AppText>
-          <View style={{ gap: theme.space['2'], alignItems: 'flex-start' }}>
+          {/* 8 dp above and below and 16 dp between: each 32 dp chip has its 48 dp of touch. */}
+          <View
+            testID="settings-navApp-group"
+            style={{
+              paddingVertical: theme.space['2'],
+              gap: theme.space['4'],
+              alignItems: 'flex-start',
+            }}
+          >
             {choices.map((choice) => (
               <ToggleChip
                 key={choice.app ?? 'ask'}
@@ -198,6 +213,13 @@ export function SettingsScreen({
               />
             ))}
           </View>
+          <AppButton
+            size="lg"
+            variant="tertiary"
+            label={t('common.close')}
+            onPress={() => setChoosing(false)}
+            testID="settings-navApp-close"
+          />
         </View>
       </ModalSheet>
     </View>

@@ -116,6 +116,20 @@ describe('getTrip, the requester page', () => {
 });
 
 describe('createRideRequest', () => {
+  it("sends scope 'weekly' only when the weekly seat is asked for", async () => {
+    const answer = ok({
+      request_id: REQUEST,
+      expires_at: '2026-12-16T05:05:00+00:00',
+      price_seen_minor: null,
+    });
+    const { client, sent } = rpcClient(answer);
+    const signal = new AbortController().signal;
+    await createRideRequest(client, { ...input, weekly: true }, signal);
+    await createRideRequest(client, { ...input, weekly: false }, signal);
+    expect((sent[0] as { args: Record<string, unknown> }).args['p_scope']).toBe('weekly');
+    expect((sent[1] as { args: Record<string, unknown> }).args).not.toHaveProperty('p_scope');
+  });
+
   it('sends the pin, its label, the note and the key, and nothing else', async () => {
     const { client, sent } = rpcClient(
       ok({ request_id: REQUEST, expires_at: '2026-12-16T05:05:00+00:00', price_seen_minor: null }),
@@ -283,6 +297,17 @@ describe('listRideRequests', () => {
   ] as const)('refuses a row that is not of the %s box', async (box, rows) => {
     const { client } = rpcClient(ok(rows));
     expect(await listRideRequests(client, box, new AbortController().signal)).toEqual(UNKNOWN);
+  });
+
+  // 05 M13: an invite waits for its passenger and is sent by its driver, so the roles swap.
+  it.each([
+    ['to_answer', { ...listRow, kind: 'invite', role: 'passenger' }],
+    ['sent', { ...listRow, kind: 'invite', role: 'driver' }],
+  ] as const)('reads an invite in the %s box', async (box, row) => {
+    const { client } = rpcClient(ok([row]));
+    const result = await listRideRequests(client, box, new AbortController().signal);
+    expect(result.error).toBeNull();
+    expect(result.data?.map((r) => r.kind)).toEqual(['invite']);
   });
 
   it('reads a sent request and a closed one in their own boxes', async () => {

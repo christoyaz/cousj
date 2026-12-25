@@ -25,13 +25,15 @@ The three have different identifiers, so all three can sit side by side on one p
 | `staging`     | `app.cousj.staging` | `preview`       | an internal APK                           | staging                                             | the borrowed phone, the demo, testers      |
 | `production`  | `lb.edu.usj.cousj`  | `production`    | not set in `eas.json` (the store default) | USJ's production stack                              | USJ's stores, built only in USJ's accounts |
 
+The Maestro flows run on an Android emulator in the workflow `android-e2e` (Actions, Run workflow), in two parts side by side, each against its own local stack with the demo data and a development build, so it needs no secret. The nightly run on `main` calls it only while the repository variable `ANDROID_NIGHTLY` is `on`; it is not part of the pull request checks.
+
 Facts that hold for every profile (`app.config.ts`, design 05 §18):
 
 - **No over-the-air updates** (`updates.enabled` is false, and the project never runs `eas update`). A new version is a new store release. The public setting `app.min_version` is the lever: below it, the app shows an update screen (design 01 §16, 09 §6.4).
 - **Foreground location only.** The Android manifest blocks `ACCESS_BACKGROUND_LOCATION`, and a CI guard (`native-guard`) fails if the generated manifest or `Info.plist` asks for background location or geofencing (design 08 L-2). Do not add either when building for the stores.
 - **Minimum platform:** Android 8.0 (API 26) and iOS 16.4 (`expo-build-properties` in `app.config.ts`).
 - **Cleartext HTTP is allowed only in the development build** (the local stack runs over HTTP). Staging and production builds refuse it, and the CI guard `cleartext-guard` keeps that so (design 01 §5.2.4).
-- **Public build-time values.** Three `EXPO_PUBLIC_*` variables are inlined into the app: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `EXPO_PUBLIC_IDP_END_SESSION_URL` (set in development, e2e and staging builds, refused in production). They are public by design. The publishable key is the host's `SUPABASE_PUBLISHABLE_KEY`; a build never holds `SUPABASE_SECRET_KEY`. Everything else the app needs before sign-in comes from `get_public_config()` at run time.
+- **Public build-time values.** Three `EXPO_PUBLIC_*` variables are inlined into the app: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `EXPO_PUBLIC_IDP_END_SESSION_URL` (the first two are required in every profile, production included, and the URL must be `https` outside development; only `EXPO_PUBLIC_IDP_END_SESSION_URL` is optional, and a production build refuses it). They are public by design. The publishable key is the host's `SUPABASE_PUBLISHABLE_KEY`; a build never holds `SUPABASE_SECRET_KEY`. Everything else the app needs before sign-in comes from `get_public_config()` at run time.
 - **No error-tracking token.** The project runs no error-tracking server, so no `EXPO_PUBLIC_GLITCHTIP_DSN` exists (decision of 15 Dec 2026).
 
 The Android upload key of the project's own apps is kept by the student (design 05 §18.1). **The upload key for `lb.edu.usj.cousj` is a key STI makes and keeps**, in its password manager and its accounts inventory, never in the repository.
@@ -44,8 +46,8 @@ This is what the student does for the development and staging apps, once the acc
    - `docs/runbooks/eas-keystores.md`: a pinned `eas-cli` (`28.2.0`, run with `npx` from `apps/mobile`, never `latest`) creates the keystores `cousj-dev` and `cousj-staging`. It never touches `production`. The runbook also says what not to download: a `.jks` file written into the repository folder must never be committed or pasted anywhere.
    - `docs/runbooks/push-credentials.md`: the Firebase project `cousj-nonprod` with its two Android apps, the FCM V1 key uploaded for each, and the Expo variables below.
 2. **The EAS variables.** In the Expo project, **Environment variables**, the `preview` environment (used by `staging` and `e2e`) holds `GOOGLE_SERVICES_JSON` (a file variable) and the three `EXPO_PUBLIC_*` values; the `development` environment holds `GOOGLE_SERVICES_JSON` and its own three values. `app.config.ts` reads the Firebase file only in the development and staging profiles; e2e and production never take one.
-3. **Two different Expo tokens.** `EXPO_TOKEN` is a secret of the GitHub environment `eas-build`, for the Android builds the workflow `eas-android-build` starts from `main` (by hand, after your approval). `EXPO_ACCESS_TOKEN` goes into the host's environment file, for sending push. Make a separate token for each, so one can be revoked alone. The values are never written in this guide, in an issue or in a chat.
-4. **Build.** From `apps/mobile`, `eas build --profile staging --platform android` makes the internal APK. The free plan allows about 15 Android and 15 iOS builds a month with a low-priority queue (design 01 §16, verified 27 Sep 2026: check the plan page again before relying on it). UNVERIFIED: no staging build has run yet; the first one is the proof of steps 1 to 3.
+3. **Two different Expo tokens.** `EXPO_TOKEN` is a secret of the GitHub environment `eas-build`, for the Android builds the workflow `eas-android-build` starts (by hand, after your approval) only in the repository `christoyaz/cousj` and only from `main`. It offers the profiles development, e2e and staging (never production), runs `eas build` with `--non-interactive --freeze-credentials --no-wait`, and hides the build link in the public log (it prints `[see expo.dev]`: open the build on expo.dev); its secrets live in the GitHub environment `eas-build`. `EXPO_ACCESS_TOKEN` goes into the host's environment file, for sending push. Make a separate token for each, so one can be revoked alone. The values are never written in this guide, in an issue or in a chat.
+4. **Build.** From `apps/mobile`, with `APP_ENV` set in the same terminal (`app.config.ts` refuses to load without it), `APP_ENV=staging npx --yes eas-cli@28.2.0 build --profile staging --platform android` makes the internal APK (the runbook `docs/runbooks/eas-keystores.md` gives the pinned version and the PowerShell form). The free plan allows about 15 Android and 15 iOS builds a month with a low-priority queue (design 01 §16, verified 27 Sep 2026: check the plan page again before relying on it). UNVERIFIED: no staging build has run yet; the first one is the proof of steps 1 to 3.
 5. **Never** run `eas update` or `eas submit` for this project (no OTA, no submission from the student's account).
 
 ## Push notifications, and the switch to direct FCM and APNs
@@ -69,13 +71,13 @@ All of this is STI's and USJ's work. The repository and the student's accounts t
 
 ### What STI needs first
 
-| Item                               | Why                                                                                                             |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| A Google Play developer account    | Google Play publication under USJ's name (an organisation account has extra verification steps)                 |
-| An Apple Developer Program team    | TestFlight and the App Store; also the APNs key; the project has no Apple team, so it never made a device build |
-| An Expo organisation (optional)    | Only if STI builds with EAS. Local builds below need none                                                       |
-| A Firebase project and an APNs key | Push for production (see above)                                                                                 |
-| The identifier `lb.edu.usj.cousj`  | Unchanged on both stores (the first release fixes it forever on a store listing)                                |
+| Item                               | Why                                                                                                                                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A Google Play developer account    | Google Play publication under USJ's name (an organisation account has extra verification steps)                                                                                                                                             |
+| An Apple Developer Program team    | TestFlight and the App Store; also the APNs key; the project has no Apple team, so it never made a device build                                                                                                                             |
+| An Expo organisation (optional)    | Only if STI builds with EAS. `app.config.ts` names the project id (`EAS_PROJECT_ID`) and the owner `cousj` of the student's Expo organisation: STI replaces both with its own. `eas submit` stays STI's alone. Local builds below need none |
+| A Firebase project and an APNs key | Push for production (see above)                                                                                                                                                                                                             |
+| The identifier `lb.edu.usj.cousj`  | Unchanged on both stores (the first release fixes it forever on a store listing)                                                                                                                                                            |
 
 ### Android without EAS or Codemagic
 
@@ -95,7 +97,7 @@ iOS needs Apple's Xcode on a Mac, whichever service runs it (design 01 §16). On
 2. `APP_ENV=production npx expo prebuild -p ios`, open the `ios/` workspace in Xcode, select USJ's Apple team and the bundle `lb.edu.usj.cousj`, and archive.
 3. Distribute to App Store Connect, then use TestFlight, then submit for review.
 
-The project's own iOS lane (a Codemagic job that would build a simulator app and record a video, step B06) is **not** a store build: it would use no Apple account and sign nothing. It is not merged yet and has produced no video. UNVERIFIED: no iOS build of any kind has run, so no iOS behaviour is claimed.
+The project's own iOS lane (a Codemagic job that would build a simulator app and record a video, step B06) is **not** a store build: it would use no Apple account and sign nothing for a store (the signed-in run signs ad hoc, for the simulator only). It is merged: `codemagic.yaml` describes the job, and the workflow `ios-sim.yml` starts it when a pull request carries the label `ios-lane` (also by hand, and from the Sunday `weekly` run), with the secret `CODEMAGIC_API_TOKEN` (GitHub environment `ios-lane`) and the repository variable `CODEMAGIC_APP_ID`. In the Codemagic app, the variable group `ios_lane` holds the staging `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (and, optionally, `EXPO_PUBLIC_IDP_END_SESSION_URL`); none of these three is secret, and the group must exist before a run. The signed-in run also reads `MAESTRO_PERSONA_PASSWORD` from it (a member persona, marked secret in Codemagic). UNVERIFIED in this chapter: whether it has produced a video, so no iOS behaviour is claimed.
 
 ### What each store asks
 
