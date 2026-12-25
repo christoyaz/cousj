@@ -57,6 +57,7 @@ export const SETTING_HELP: ReadonlyMap<string, string> = new Map(
     tk('settings.limits.push_tokens_per_day.help'),
     tk('settings.limits.quotes_per_min.help'),
     tk('settings.limits.reports_per_day.help'),
+    tk('settings.limits.search_flag_per_day.help'),
     tk('settings.limits.search_per_10min.help'),
     tk('settings.limits.search_per_day.help'),
     tk('settings.limits.trip_edits_per_day.help'),

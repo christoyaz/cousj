@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 06); 06 §9.7–§9.8; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Thu 24 Dec 2026: `apps/console/src/router.tsx`, migrations `c07_*`, `b23_holidays`, `b23_reference_rows`; the calendar on Fri 25 Dec 2026 (`apps/console/src/pages/calendar`, `b44_admin_holidays`).
 
-**Draft status. The console lists and edits campuses, their gates and the calendar; no screenshot or run on a host is recorded.** You can also see the **Campuses this week** table on the Overview.
+**Draft status. The console lists and edits campuses, their gates and the calendar; no screenshot or run on a host is recorded.** The steps for holidays and closures are in [RB-CALENDAR](../runbooks/calendar.md). You can also see the **Campuses this week** table on the Overview.
 
 ## The campus list
 
