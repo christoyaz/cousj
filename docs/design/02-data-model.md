@@ -1518,7 +1518,7 @@ Column names in this block follow section 04 (the pricing and impact owner) wher
 | `vehicle_model_id` | bigint | no | — | FK → `vehicle_models(id)` (restrict) |
 | `model_year` | smallint | no | — | within the model's year range (RPC) |
 | `colour` | text | no | — | `in ('white','black','silver','grey','blue','red','green','beige','brown','yellow','orange','other')` (i18n keys) |
-| `plate` | text | no | — | `plate ~ '^[A-Z] ?[0-9]{1,6}$'` (one letter + up to 6 digits, research 05 §8.1); seeds use the sentinel letter `X` |
+| `plate` | text | no | — | `plate ~ '^[A-Z][0-9]{1,6}$'`, stored without the space (X1-1; one letter + up to 6 digits, research 05 §8.1); seeds use the sentinel letter `X` |
 | `plate_hint` | text | no | generated | `generated always as (private.plate_hint(plate)) stored`, e.g. `•• 23` |
 | `seats_max` | smallint | no | 4 | `between 1 and 4` |
 | `declared_l_per_100km` | numeric(7,4) | yes | null | lower than the model's figure only (RPC) |
@@ -1531,12 +1531,12 @@ Column names in this block follow section 04 (the pricing and impact owner) wher
 | `created_at`, `updated_at` | timestamptz | no | now() | |
 
 - **Keys/indexes:** `unique (owner_id) where is_default and archived_at is null`; `(owner_id)`; `(review_status) where review_status = 'pending'`; `(plate) where archived_at is null` (a duplicate-plate review flag, not unique: two members may share a family car).
-- **RLS:** SELECT for the owner and for members in the owner's ride context (section 08 §6.3). The **plate column is not granted** (section 08 AZ-10): `get_trip_vehicle(trip_id)` returns it masked until the caller's booking is confirmed, and in full from confirmation to trip end + 1 h. No DML (`upsert_vehicle`, `delete_vehicle` archives, `admin_decide_vehicle_review`).
+- **RLS:** SELECT for the owner and for members in the owner's ride context (section 08 §6.3). The **plate column is not granted** (section 08 AZ-10): `get_trip_vehicle(trip_id)` returns it in full from the caller's booking's confirmation to trip end + 1 h, and before that no plate at all (X1-2). No DML (`upsert_vehicle`, `delete_vehicle` archives, `admin_decide_vehicle_review`).
 ```sql
 create policy vehicles_select on public.vehicles for select to authenticated using (
-  owner_id = (select auth.uid()) or private.rls_in_ride_context(owner_id));
+  owner_id = (select auth.uid()) or (archived_at is null and private.rls_in_ride_context(owner_id)));
 ```
-- **Grants:** `select (id, owner_id, vehicle_model_id, model_year, colour, plate_hint, seats_max, review_status, is_default, archived_at, created_at, updated_at)`; the owner reads `plate` and `declared_l_per_100km` through `list_my_vehicles()`.
+- **Grants:** `select (id, owner_id, vehicle_model_id, model_year, colour)` (X1-2, as built B57 part 1); the owner reads `plate` (and, from X3, `declared_l_per_100km`) through `list_my_vehicles()`.
 - **Retention:** archived vehicles deleted 12 months after `archived_at` (trips keep `vehicle_id = null`). **Inventory:** recognition at pickup, consumption for pricing · **M** (model, colour, plate hint) + **P** (full plate) · the owner; ride context; the plate to the car only · membership.
 - *Amended Tue 15 Dec 2026 (B56, the X1 design pass, `docs/design/review-log.md` X1-1 to X1-7):* the plate is stored normalised (`^[A-Z][0-9]{1,6}$`, the RPC strips spaces) and masked as "•• " and the last two digits; before confirmation others see model and colour only; the client grant narrows to `id, owner_id, vehicle_model_id, model_year, colour`, and the policy hides archived cars from non-owners; at most three active cars (`limit_reached`); `seats_max` counts passenger seats and keeps its default (no seat field on M47); a category fallback points at that category's default `vehicle_models` row. `search_trips` returns `has_photo` for the driver and no car (X1-11).
 

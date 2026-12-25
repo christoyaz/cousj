@@ -6596,3 +6596,410 @@ entries:
     retention_job: private.job_retention_signin_log
     on_account_deletion: "the member's entries are deleted with the account (svc.delete_account, 08 §20.11); the rest go after 30 days"
     tag: Core
+  - table: public.vehicle_models
+    column: id
+    purpose: 'the model row id (02 §6.11.1)'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: slug
+    purpose: 'the stable key seeds and tests use'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: make
+    purpose: 'the car make'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: model
+    purpose: 'the car model'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: variant
+    purpose: 'engine, cylinders or transmission where it changes the figure'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: model_year_from
+    purpose: 'first model year the figures cover'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: model_year_to
+    purpose: 'last model year the figures cover'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: alias_of
+    purpose: 'the twin row a local name points at'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: powertrain
+    purpose: 'combustion, hybrid, plug-in or electric'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: fuel_grade
+    purpose: 'the fuel the model takes'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: category
+    purpose: 'the fallback category'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: is_category_default
+    purpose: 'marks the fallback row of its category'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: consumption_source
+    purpose: 'EPA, ADEME or category'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: source_ref
+    purpose: 'the row in the source dataset'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: source_cycle
+    purpose: 'the test cycle of the published figure'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: source_value
+    purpose: 'the figure as published'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: real_world_factor
+    purpose: 'the factor applied to the published figure'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: l_per_100km
+    purpose: 'real-world fuel consumption'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: kwh_per_100km
+    purpose: 'real-world electric consumption'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: co2_g_per_km
+    purpose: 'CO2 per kilometre'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: dataset_version
+    purpose: 'which dataset release the row came from'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: licence_note
+    purpose: 'the licence credit of the source'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicle_models
+    column: active
+    purpose: 'whether members may pick the row'
+    sensitivity: R
+    source: admin
+    visible_to: [members (active rows)]
+    legal_basis: membership
+    retention: 'reference data'
+    retention_job: 'none'
+    on_account_deletion: not_personal
+    tag: X1
+  - table: public.vehicles
+    column: id
+    purpose: 'the car id (02 §6.11.2)'
+    sensitivity: M
+    source: system
+    visible_to: ['self (the owner)', 'members in the ride context (a car not archived)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X1
+  - table: public.vehicles
+    column: owner_id
+    purpose: 'whose car it is'
+    sensitivity: M
+    source: system
+    visible_to: ['self (the owner)', 'members in the ride context (a car not archived)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X1
+  - table: public.vehicles
+    column: vehicle_model_id
+    purpose: 'the model of the car, to recognise it at pickup'
+    sensitivity: M
+    source: member
+    visible_to: ['self (the owner)', 'members in the ride context (a car not archived)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X1
+  - table: public.vehicles
+    column: model_year
+    purpose: 'the model year'
+    sensitivity: M
+    source: member
+    visible_to: ['self (the owner)', 'members in the ride context (a car not archived)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X1
+  - table: public.vehicles
+    column: colour
+    purpose: 'the colour, to recognise the car at pickup'
+    sensitivity: M
+    source: member
+    visible_to: ['self (the owner)', 'members in the ride context (a car not archived)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X1
+  - table: public.vehicles
+    column: plate
+    purpose: 'the plate, to recognise the car at pickup'
+    sensitivity: P
+    source: member
+    visible_to: ['self (the owner)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X1
+  - table: public.vehicles
+    column: plate_hint
+    purpose: 'the masked plate, the last two digits'
+    sensitivity: M
+    source: derived
+    visible_to: ['self (the owner)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X1
+  - table: public.vehicles
+    column: seats_max
+    purpose: 'passenger seats of the car'
+    sensitivity: M
+    source: system
+    visible_to: ['self (the owner)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X1
+  - table: public.vehicles
+    column: is_default
+    purpose: 'the car preselected for a new trip'
+    sensitivity: M
+    source: member
+    visible_to: ['self (the owner)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X1
+  - table: public.vehicles
+    column: archived_at
+    purpose: 'when the owner deleted the car'
+    sensitivity: M
+    source: system
+    visible_to: ['self (the owner)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X1
+  - table: public.vehicles
+    column: created_at
+    purpose: 'when the car was added'
+    sensitivity: M
+    source: system
+    visible_to: ['self (the owner)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X1
+  - table: public.vehicles
+    column: updated_at
+    purpose: 'when the car last changed'
+    sensitivity: M
+    source: system
+    visible_to: ['self (the owner)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X1
+  - table: public.trips
+    column: vehicle_id
+    purpose: 'the car of the trip'
+    sensitivity: M
+    source: member
+    visible_to: ['self (the driver)', 'members who read the row']
+    legal_basis: membership
+    retention: 'as the row, or until the car is deleted'
+    retention_job: 'private.job_privacy_retention, its pseudonymisation sub-step (B43, B57): taken off 12 months after the trip ends; also set null when the car is deleted'
+    on_account_deletion: set_null
+    tag: X1
+  - table: public.trip_series
+    column: vehicle_id
+    purpose: 'the car of the weekly rule'
+    sensitivity: M
+    source: member
+    visible_to: ['self (the driver)', 'members who read the row']
+    legal_basis: membership
+    retention: 'as the row, or until the car is deleted'
+    retention_job: 'none; set null when the car is deleted, and the series row follows its own retention'
+    on_account_deletion: 'deleted with the account (cascade; the series is ended first, 03 §3.18)'
+    tag: X1
