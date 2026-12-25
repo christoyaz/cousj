@@ -86,7 +86,7 @@ intent: chapter 6 says which jobs run today.
 | `job` | the job name (03 §6) | X | system | admins | legal | 90 days | private.job_retention_audit | not_personal | P1 |
 | `started_at` | when the run started | X | system | admins | legal | 90 days | private.job_retention_audit | not_personal | P1 |
 | `finished_at` | when the run finished | X | system | admins | legal | 90 days | private.job_retention_audit | not_personal | P1 |
-| `rows` | how many rows the run touched; for route-retry a code (0 nothing woken, 1 a wake for estimated routes only, 2 a wake with a stale route among them) | X | system | admins | legal | 90 days | private.job_retention_audit | not_personal | P1 |
+| `rows` | how many rows the run touched; for route-retry a code (0 nothing woken, 1 a wake with no long-stale route among the candidates, 2 a wake with a route stale for over an hour and no recompute quote in the last hour) | X | system | admins | legal | 90 days | private.job_retention_audit | not_personal | P1 |
 | `error` | the error, at most 1,000 characters, no personal data (a CHECK refuses e-mails, phones, coordinates and tokens) | X | system | admins | legal | 90 days | private.job_retention_audit | not_personal | P1 |
 
 ## `private.notification_outbox`

@@ -227,7 +227,8 @@ export async function insertQuote(
   // The leg into stops[k] as stored, or the straight line: where one is missing, where a removed stop leaves a gap in
   // the seqs (the stored leg then starts at that stop), and where the stop before it has no legs of its own (a renewed
   // seat's stop is inserted with none, private.renew_series_bookings: the stored leg was measured from the stop before
-  // the insertion). The origin, k - 1 = 0, has none by nature. The same rule as edit.ts's.
+  // the insertion). The origin, k - 1 = 0, has none by nature. The same rule as edit.ts's. It also prices the detour
+  // baseline when OSRM finds no route through the current stops although a pin position routes (below).
   const keptLeg = (k: number): Leg => {
     const x = stops[k]!;
     const before = stops[k - 1]!;
