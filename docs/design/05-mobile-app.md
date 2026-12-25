@@ -961,8 +961,9 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 
 #### M30 · Edit trip · Core
 - **Amended (S0-111, Thu 15 Oct 2026)** on a weekly trip the page starts with "Only Mon 12 Oct" / "Every Monday" (the scope); "Save changes" in the bar; see S0-111 in the header.
+- *As built Wed 23 Dec 2026 (B29; decisions log):* on a weekly trip the page starts with "Only Mon 5 Jan" (chosen) or "Every Monday". "Every Monday" calls `update_trip_series` with what on screen differs from the series (seats, note, clock times), then `update_trip` for this day if the day changes; other days already made keep theirs, and a line under the choice says so.
 - **Route** `app/(app)/trip/[tripId]/edit.tsx?scope=occurrence|series` · ns `trip.edit` · `editTrip`
-- **Reads** `get_trip`, Edge Function `trip-quote` (mode `edit`). **Writes** `update_trip(trip_id, patch, scope, expected_edit_seq, client_request_id)` (occurrence or `series_future`) or `update_trip_series(series_id, patch, client_request_id)` (03 §4.2).
+- **Reads** `get_trip`, Edge Function `trip-quote` (mode `edit`). **Writes** `update_trip(trip_id, patch, scope, expected_edit_seq, client_request_id)` (occurrence or `series_future`) or `update_trip_series(series_id, expected_edit_seq, patch, client_request_id)` (03 §4.2).
 - **Editable** departure time, latest arrival (to the campus), seats (not below booked), point (→ M17). **Not editable** direction, campus, date (cancel and republish instead).
 - **Shows** before saving: "3 passengers will be notified and can cancel for free." and, if new ETAs break the promise, the same warning as M29.
 - **Accept** every saved edit creates one notification per accepted passenger (pgTAP) and flips their cancel terms to free (M31).
@@ -1645,6 +1646,7 @@ Config plugin: `isAndroidForegroundServiceEnabled: true`, `isAndroidBackgroundLo
 | `booking.cancelled_by_system` *(added Wed 16 Dec 2026, B39 part 1)* | the other member of a booking a block cancels | `/trip/{trip_id}` |
 | `booking.renewed` / `booking.renewal_needs_funds` (X6) | passenger | `/trip/{trip_id}` |
 | `series_booking.ended` | the other side | `/series-booking/{series_booking_id}` (passenger) · `/series/{series_id}` (driver) |
+| `booking.renewal_skipped` (passenger) / `series_booking.week_skipped` (driver) *(B37 8e-2)* | the trip | `/trip/{trip_id}` |
 | `reminder.t60` / `reminder.t15` | driver + booked | `/trip/{trip_id}/day` |
 | `message.new` | chat member | `/chat/{conversation_id}` |
 | `noshow.marked` / `driver_no_show.reported` | the marked side | `/trip/{trip_id}/wrap-up` |
