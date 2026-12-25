@@ -5,7 +5,7 @@ import type { ExpoConfig } from 'expo/config';
 const PROFILES = ['development', 'e2e', 'staging', 'production'] as const;
 
 function configFor(profile: string): ExpoConfig {
-  const before = process.env.APP_ENV;
+  const before = process.env.APP_ENV as string | undefined;
   process.env.APP_ENV = profile;
   try {
     let config: ExpoConfig | undefined;
