@@ -22,7 +22,9 @@ As root, with `psql` standing for `compose exec -T db psql -U supabase_admin -d 
 4. Fix the cause (a code fix goes through a pull request).
 5. Run it once: `psql -c "select private.job_<name>(now())"`, with the job's name and `_` for `-` (for `trip-tick`, `private.job_trip_tick`). Every job does in this run what it would do on schedule: `privacy-retention` and `complete-deletions` **delete data**.
 
-`outbox-sweep`, `push-receipts` and `export-sweep` call a function of the stack. Their rows keep only the database's error code: `wake: 42501` means permission denied, so the database may not call `net.http_post`. `deploy.sh` gives that right at a deployment only from the release that carries the fix (B13a); deploying an older commit again does not give it back.
+`outbox-sweep`, `push-receipts`, `export-sweep` and `route-retry` call a function of the stack. Their rows keep only the database's error code: `wake: 42501` means permission denied, so the database may not call `net.http_post`. `deploy.sh` gives that right at a deployment only from the release that carries the fix (B13a); deploying an older commit again does not give it back.
+
+`route-retry` (every ten minutes, at minute 8) wakes `trip-quote`'s recompute sweep only while a future trip's route is stale, estimated or on an old map dataset. A queued wake is all the database sees: what the function answered (403, 500) never reaches `private.job_runs`. So a run whose error is `backlog` says that every run of the last hour sent a wake, which means the sweep is not clearing the trips. Look at the function's log (counts only: `candidates`, `applied`, `dropped`, `skipped`, `failed`), at the signed secret (`internal_functions_secret` in Vault and `INTERNAL_FUNCTIONS_SECRET` on the host must be equal), at OSRM (`ops-health`), and, after a map dataset refresh, remember that a wake clears at most 20 trips. To prove one real wake after a deploy: `select * from private.job_runs where job = 'route-retry' order by started_at desc limit 3` shows `rows = 1` and no error, and the function's log line follows within a minute.
 
 ## Verification
 
