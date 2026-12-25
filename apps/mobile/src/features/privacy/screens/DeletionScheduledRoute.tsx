@@ -1,6 +1,6 @@
 // `deletion-scheduled` (05 §3.2 as built; B43): the boot gate's page for a member whose deletion is scheduled. The
 // date is the boot state's, which is the server's; the trip button comes from get_deletion_blockers (a trip still
-// running); a list that cannot be read says so and offers Try again, and it is read again whenever the page is
+// running); a list that cannot be read, when none was read before, says so and offers Try again (one read earlier stays), and it is read again whenever the page is
 // focused again and whenever the app returns to the foreground (a trip can start or end meanwhile). Sign out is
 // the phone's own.
 import { useFocusEffect, useRouter } from 'expo-router';
