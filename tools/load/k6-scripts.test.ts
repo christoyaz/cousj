@@ -323,6 +323,90 @@ describe('realtime.js', () => {
   });
 });
 
+describe('realtime.js: sizes, the hold and the heartbeat', () => {
+  const sized = (connections: string, extra: Record<string, string> = {}) =>
+    load('realtime', { BASE_URL: LOCAL, PROFILE: 'smoke', CONNECTIONS: connections, ...extra });
+
+  it.each(['0', '2001', '1.5', 'x'])('refuses %j sockets', async (connections) => {
+    await expect(sized(connections)).rejects.toThrow(/CONNECTIONS/);
+  });
+
+  it('takes 1 and 2,000 sockets, and asks for as many joins as sockets', async () => {
+    for (const connections of ['1', '2000']) {
+      const mod = await sized(connections);
+      expect((mod['options'] as { thresholds: { joined: string[] } }).thresholds.joined).toEqual([
+        `count>=${connections}`,
+      ]);
+    }
+  });
+
+  it('smoke ramps 10 s and holds 10 s; peak 60 s and 60 s; the default size is 50 and 500', async () => {
+    const stages = async (profile: string, connections?: string) => {
+      const env: Record<string, string> = { BASE_URL: LOCAL, PROFILE: profile };
+      if (connections !== undefined) env['CONNECTIONS'] = connections;
+      const mod = await load('realtime', env);
+      return (mod['options'] as { scenarios: { realtime: { stages: unknown[] } } }).scenarios
+        .realtime.stages;
+    };
+    expect(await stages('smoke')).toEqual([
+      { target: 50, duration: '10s' },
+      { target: 50, duration: '10s' },
+      { target: 0, duration: '5s' },
+    ]);
+    expect(await stages('peak')).toEqual([
+      { target: 500, duration: '60s' },
+      { target: 500, duration: '60s' },
+      { target: 0, duration: '5s' },
+    ]);
+  });
+
+  it('opens nothing once the hold is over', async () => {
+    const mod = await sized('5');
+    k6.state.exec.scenario.startTime = Date.now() - 25_000;
+    (mod['default'] as () => void)();
+    expect(k6.state.sockets).toEqual([]);
+    expect(k6.state.sleeps).toEqual([1]);
+  });
+
+  it('joins as the member its virtual user number lands on, and stops opening in the last second of the hold', async () => {
+    const mod = await sized('5');
+    vi.stubGlobal('__VU', 2);
+    (mod['default'] as () => void)();
+    // the join is sent when the socket opens
+    for (const fn of k6.state.sockets[0]?.listeners['open'] ?? []) fn({});
+    const sent = JSON.parse(k6.state.sockets[0]?.sent[0] ?? '{}') as { topic: string };
+    expect(sent.topic).toBe('realtime:user:22222222-2222-4222-8222-222222222222');
+    k6.state.sockets.length = 0;
+    k6.state.exec.scenario.startTime = Date.now() - 19_500;
+    (mod['default'] as () => void)();
+    expect(k6.state.sockets).toEqual([]);
+    k6.state.exec.scenario.startTime = Date.now() - 18_500;
+    (mod['default'] as () => void)();
+    expect(k6.state.sockets).toHaveLength(1);
+  });
+
+  it('sends a heartbeat every 25 s while the socket is held, and no more after it closes', async () => {
+    const mod = await sized('5', { PROFILE: 'peak' });
+    (mod['default'] as () => void)();
+    const socket = k6.state.sockets[0];
+    await vi.advanceTimersByTimeAsync(51_000);
+    const beats = (socket?.sent ?? []).filter((text) => text.includes('"heartbeat"'));
+    expect(beats).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(socket?.closed).toBe(true);
+    expect((socket?.sent ?? []).filter((text) => text.includes('"heartbeat"'))).toHaveLength(4);
+  });
+
+  it('counts an error on a socket whose join is not answered as one failed join, however many errors follow', async () => {
+    const mod = await sized('5');
+    (mod['default'] as () => void)();
+    const socket = k6.state.sockets[0];
+    for (const fn of socket?.listeners['error'] ?? []) fn({ error: 'refused' });
+    for (const fn of socket?.listeners['error'] ?? []) fn({ error: 'again' });
+    expect(recorded('join_failed')).toEqual([1]);
+  });
+});
+
 describe('signed-in.js on the local profiles judges the answer, not only the status (review M1)', () => {
   const run = async (n: number, answer: { status: number; json: () => unknown }) => {
     const mod = await load('signed-in', { BASE_URL: LOCAL });
