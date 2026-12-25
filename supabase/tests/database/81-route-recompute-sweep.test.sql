@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(33);
+select plan(35);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -162,6 +162,15 @@ select is(pg_temp.cand($$select svc.store_recompute_quote(pg_temp.base());
   'a quote of an older route version does not hold it back');
 select is(pg_temp.cand($$select svc.store_edit_quote(pg_temp.base() || '{"mode": "edit"}'::jsonb)$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), true,
   'nor does an edit quote');
+
+-- An estimated trip's quote that is only a straight-line fallback is no reason to wait: the apply drops it
+-- (estimate_over_estimate) and OSRM's return changes the answer, so the retry job must ask again at once (04 §3.7).
+select is(pg_temp.cand($$update public.trips set route_status = 'estimated' where id = 'a2800000-0000-4000-8000-000000000001';
+  select svc.store_recompute_quote(pg_temp.base() || '{"provider": "fallback", "estimated": true}'::jsonb)$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), true,
+  'an estimated trip whose stored quote is a straight-line fallback is still a candidate');
+select is(pg_temp.cand($$update public.trips set route_status = 'estimated' where id = 'a2800000-0000-4000-8000-000000000001';
+  select svc.store_recompute_quote(pg_temp.base())$$)::jsonb @> to_jsonb(array['a2800000-0000-4000-8000-000000000001'::text]), false,
+  'but an estimated trip whose stored quote is a real route still waits');
 
 select is(pg_temp.cand($$update public.trips set route_status = 'stale' where id in ('a2800000-0000-4000-8000-000000000001', 'a2800000-0000-4000-8000-000000000002')$$, 1)::jsonb ->> 0,
   'a2800000-0000-4000-8000-000000000001', 'with a limit of one the soonest trip is the one that comes back');
