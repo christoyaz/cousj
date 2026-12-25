@@ -20,7 +20,7 @@ import {
   type ViewPadding,
 } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
-import type { NativeSyntheticEvent } from 'react-native';
+import { useWindowDimensions, type NativeSyntheticEvent } from 'react-native';
 import { useAppTheme } from '../theme/theme';
 import { CousjMap, type LatLng } from './CousjMap';
 import { MARKER_IMAGES } from './marker-images';
@@ -33,6 +33,14 @@ import {
   type AreaLayerId,
   type PinArea,
 } from './pin-areas';
+import {
+  CAMPUS_LABEL_LAYER_ID,
+  CHIP_LAYER_ID,
+  campusChipLayer,
+  chipFeatures,
+  timeChipLayer,
+  type MapChip,
+} from './chip-layers';
 import { CAR_LAYER_ID, carFeatures, carLayerStyle, type LiveCar } from './car-layers';
 import type { MapLocationPorts } from './map-location';
 import type { MapUrls } from './map-style';
@@ -89,6 +97,8 @@ export interface RouteMapProps {
    * Pass a memoized object: a new one each render rebuilds the source.
    */
   car?: LiveCar;
+  /** Time chips by the points they name (07 §5.3). Pass a memoized array. Left out, none is drawn. */
+  chips?: readonly MapChip[];
   /** The trip's one campus. */
   campus: TripCampus;
   padding?: ViewPadding;
@@ -156,6 +166,7 @@ export function RouteMap({
   requestAreas = NO_AREAS,
   onSelectArea,
   car,
+  chips,
   campus,
   padding,
   attributionBottom,
@@ -164,9 +175,10 @@ export function RouteMap({
   testID = 'route-map',
 }: RouteMapProps) {
   const theme = useAppTheme();
+  const { fontScale } = useWindowDimensions();
   const styles = useMemo(
-    () => routeLayerStyles(theme.map, theme.size.mapRoute),
-    [theme.map, theme.size.mapRoute],
+    () => routeLayerStyles(theme.map, theme.size.mapRoute, fontScale),
+    [theme.map, theme.size.mapRoute, fontScale],
   );
   const requestStyles = useMemo(
     () => requestLayerStyles(theme.map, theme.size.mapRoute),
@@ -192,6 +204,17 @@ export function RouteMap({
     () => (requestAreas.length === 0 ? null : areaBadgeFeatures(requestAreas)),
     [requestAreas],
   );
+  // The screen's chips, then one for each request area: its label is the time (07 §6.4, S0-104).
+  const chipData = useMemo(
+    () =>
+      chipFeatures([
+        ...(chips ?? []),
+        ...requestAreas.map((area) => ({ at: area.centre, text: area.label, badge: true })),
+      ]),
+    [chips, requestAreas],
+  );
+  const chipStyle = useMemo(() => timeChipLayer(theme.map, fontScale), [theme.map, fontScale]);
+  const labelStyle = useMemo(() => campusChipLayer(theme.map, fontScale), [theme.map, fontScale]);
   const carStyle = useMemo(() => carLayerStyle(theme.map), [theme.map]);
   const carData = useMemo(() => carFeatures(car), [car]);
   const onPressArea = (event: NativeSyntheticEvent<PressEventWithFeatures>) => {
@@ -249,6 +272,9 @@ export function RouteMap({
         </GeoJSONSource>
       )}
       <GeoJSONSource id="cousj-campus" data={campusData}>
+        {campus.shortName === undefined ? null : (
+          <Layer {...(labelStyle as unknown as LayerProps)} id={CAMPUS_LABEL_LAYER_ID} />
+        )}
         {layersOf('cousj-campus', styles)}
       </GeoJSONSource>
       <GeoJSONSource id="cousj-markers" data={markerData}>
@@ -257,6 +283,11 @@ export function RouteMap({
       {badgeData === null ? null : (
         <GeoJSONSource id="cousj-area-badges" data={badgeData} onPress={onPressArea}>
           {areaLayersOf('cousj-area-badges', areaStyles)}
+        </GeoJSONSource>
+      )}
+      {chips === undefined && requestAreas.length === 0 ? null : (
+        <GeoJSONSource id="cousj-chips" data={chipData}>
+          <Layer {...(chipStyle as unknown as LayerProps)} id={CHIP_LAYER_ID} />
         </GeoJSONSource>
       )}
       {car === undefined ? null : (

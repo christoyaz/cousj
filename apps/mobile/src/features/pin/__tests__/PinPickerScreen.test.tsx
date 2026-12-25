@@ -1,6 +1,7 @@
 // M17 Pin picker (05 M17, §4.9; 07 PinPlacer; S0-92, S0-93, S0-100; B27): the map moves under a fixed centre
 // pin; a tap recentres it; the sheet shows the place and the drive time, the privacy tip and "Use my location";
 // "Confirm this point" stays in the bar below the sheet. The screen draws what its route gives it.
+import { AccessibilityInfo } from 'react-native';
 import BottomSheet from '@gorhom/bottom-sheet';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
@@ -369,4 +370,12 @@ describe('Common spots and Recent (05 M17: the tools at half height)', () => {
     expect(screen.queryByRole('header', { name: 'Common spots' })).toBeNull();
     expect(screen.queryByRole('header', { name: 'Recent' })).toBeNull();
   });
+});
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await renderWithI18n(<PinPickerScreen {...props()} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Your point, (half|full) height$/));
 });
