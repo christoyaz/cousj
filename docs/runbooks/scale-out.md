@@ -12,7 +12,9 @@ The load targets are missed on the pilot's host: search p95 under 300 ms, publis
 
 ## Steps
 
-Measure before and after each step, with the load test against staging only.
+Measure CPU, memory and disk on the host before and after each step. No load run measures the targets above yet: the
+[load test](load-test.md) sends staging only its small `staging` profile, announced to the project owner first, its
+`peak` profile runs on a local stack only, and it covers neither search nor Realtime connections.
 
 1. First give the single host more CPU, memory or disk.
 2. Move PostgreSQL to a second host, with TLS `verify-full` or WireGuard between the two.

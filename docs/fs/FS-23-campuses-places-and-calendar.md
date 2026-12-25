@@ -38,7 +38,6 @@ Built in the database, with the campus pages in the console: the list (`/campuse
 1. List campuses with counts of trips in 7 days, active series, open pins and gates (`admin_list_campuses`). (`77-admin-list-campuses`)
 2. Create a campus (always closed), edit it, open or close it (`admin_upsert_campus`). (`78-admin-upsert-campus`)
 3. List, create, edit, activate and deactivate places, including campus gates (`admin_list_places`, `admin_upsert_place`, `admin_set_place_active`). (`79-admin-places`)
-4. List, add, edit and delete holidays and closures on the **Calendar** page (`admin_list_holidays`, `admin_upsert_holiday`, `admin_delete_holiday`; `CalendarPage.test.tsx`, `80-admin-holidays`, `81-holiday-cancel`). Saving a date can cancel that day's trips and ask drivers with passengers to keep or cancel (`trip.holiday_prompt`).
 
 **Calendar (`/calendar`, C08).** The page lists the holidays and campus closures of the academic year from 1 September, by month, for every campus or for one; a date still to be confirmed says so. A moderator reads; an admin changes dates that are not past. (`CalendarPage.test.tsx`)
 

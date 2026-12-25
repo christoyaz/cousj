@@ -13,7 +13,7 @@ Replace a secret without locking the service out of itself. Names of variables o
 
 ## Steps
 
-1. Open [DG 11, "What each secret needs"](../dg/11-upgrades-patching-rotation.md#what-each-secret-needs) and find the secret's row. Read it to the end before touching anything: some secrets have **no** rotation today, and changing them by hand can lock the services out or make stored data unreadable.
+1. Open [DG 11, "What each secret needs"](../dg/11-upgrades-patching-rotation.md#what-each-secret-needs) and find the secret's row (the two keys of the nightly jobs have none there: see [the demo reset](demo-reset.md) and [the log search](log-scan.md)). Read it to the end before touching anything: some secrets have **no** rotation today, and changing them by hand can lock the services out or make stored data unreadable.
 2. Run `sudo /opt/cousj/current/infra/scripts/backup.sh` and see it end with `backup: done`. Skip this when the backup credential itself is what has expired, and run it right after step 5.
 3. Make the new value where the row says. A random value comes from `gen-secrets.sh` (it prints to a terminal only). Put it in the password manager.
 4. Edit `/opt/cousj/.env` as root. Never run `env-assemble.sh --force` on a running host: it replaces every secret.
