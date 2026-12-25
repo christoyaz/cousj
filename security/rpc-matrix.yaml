@@ -1586,6 +1586,7 @@ rpcs:
       feature_off: invalid_input # not_available
       no_current_live_location_consent: live_consent_required # on a published trip not yet started too (T-START-2)
       trip_not_in_progress_or_driver_not_started: invalid_state
+      from_campus_with_no_live_seat: invalid_state # nothing_to_share: no confirmed or boarded passenger who can watch
       sharing_window_over: invalid_state # planned arrival + 30 min has passed
       session_already_active: ok # natural: the active session is returned, none is added
   stop_live_session: # 03 §3.16: the session's driver, with last_dropoff only
