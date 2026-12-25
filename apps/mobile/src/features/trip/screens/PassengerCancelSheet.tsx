@@ -82,7 +82,6 @@ export function PassengerCancelSheet({
                 // rows and for one above the first and below the last, so each target stays 48 dp.
                 rowGap: theme.size.touchMin - theme.space['7'],
                 paddingVertical: (theme.size.touchMin - theme.space['7']) / 2,
-                paddingVertical: (theme.size.touchMin - theme.space['7']) / 2,
               }}
             >
               <ToggleChip
