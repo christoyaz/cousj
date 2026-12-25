@@ -103,6 +103,14 @@ describe('ReportDetailPage', () => {
     );
   });
 
+  it('shows the reporter of a report the system filed itself as Automatic', async () => {
+    const { client } = fakeClient(() => ok(report({ reporter: null, automatic: true })));
+    renderPage(client, routes, `/reports/${ID}`);
+    const header = await screen.findByRole('region', { name: 'Report' });
+    expect(within(header).getByText('Automatic')).toBeTruthy();
+    expect(within(header).queryByText('Deleted member')).toBeNull();
+  });
+
   it('shows the evidence snapshot: the trip with its stop labels, the messages and the request note', async () => {
     const { client } = fakeClient(() => ok(report()));
     renderPage(client, routes, `/reports/${ID}`);
