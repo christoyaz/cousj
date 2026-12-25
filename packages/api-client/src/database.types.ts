@@ -2239,6 +2239,7 @@ export type Database = {
         Args: { p_cursor?: string; p_filter?: Json; p_limit?: number };
         Returns: Json;
       };
+      admin_list_search_flags: { Args: { p_day?: string }; Returns: Json };
       admin_list_settings: { Args: { p_group?: string }; Returns: Json };
       admin_list_staff: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_overview: { Args: { p_campus_id?: string }; Returns: Json };

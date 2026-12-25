@@ -310,7 +310,7 @@ rows:
     status: partial
     proof:
       - tools/pentest/rate/pt-rate.int.test.ts
-    note: 'A grid of pins stops at the same cap. The monitoring flag (limits.search_flag_per_day, 08 §14.2) is not built, so nothing raises it.'
+    note: 'A grid of pins stops at the same cap. The monitoring flag (limits.search_flag_per_day, 08 §14.2): the server part is built (admin_list_search_flags, 83-search-flags.test.sql); the console page that shows it is not.'
   - id: PT-RATE-03
     area: Limits
     status: proven

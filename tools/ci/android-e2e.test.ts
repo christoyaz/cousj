@@ -102,6 +102,12 @@ describe('the run', () => {
     expect(build?.env?.['COUSJ_E2E_BUILD']).toBe('1');
   });
 
+  it("serves the app's e2e build flag from the dev server too (the link recorder, flow day-02)", () => {
+    // The dev client reads its config (`extra.e2eBuild`) from the server's manifest, not from the build's own env.
+    const server = steps.find((s) => s.run?.includes('pnpm mobile:dev'));
+    expect(server?.env?.['COUSJ_E2E_BUILD']).toBe('1');
+  });
+
   it('names the AVD folder, gives up on a dead emulator, and warms the bundle before the flows', () => {
     expect(scripts).toContain('ANDROID_AVD_HOME=');
     expect(scripts).toContain('kill -0 "$emulator_pid"');
