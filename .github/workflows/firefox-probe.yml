@@ -51,12 +51,21 @@ jobs:
           curl -sI http://localhost:8088/login | grep -i opener || echo 'no COOP on 8088 (unexpected)'
           curl -sI http://localhost:8089/login | grep -i opener && echo 'COOP still on 8089 (unexpected)' || echo '8089 has no COOP'
 
-      - name: The probe, fresh contexts opening /login (Firefox, both sizes)
+      - name: The 30-opens spec with the Firefox preference (the head of the fix), both sizes
         env:
           CONSOLE_E2E_BROWSERS: firefox
-          PROBE_ITERATIONS: '150'
         working-directory: apps/console
-        run: pnpm exec playwright test e2e/firefox-probe.spec.ts e2e/firefox-load.spec.ts --reporter=list
+        run: pnpm exec playwright test e2e/firefox-load.spec.ts --reporter=list
+
+      - name: The same spec with the preference removed (a copy of the config), both sizes (expected red)
+        if: ${{ !cancelled() }}
+        env:
+          CONSOLE_E2E_BROWSERS: firefox
+        working-directory: apps/console
+        run: |
+          sed "s/^const FIREFOX_PREFS = .*/const FIREFOX_PREFS = {};/" playwright.config.ts > playwright.nopref.config.ts
+          grep -n "^const FIREFOX_PREFS" playwright.nopref.config.ts
+          pnpm exec playwright test -c playwright.nopref.config.ts e2e/firefox-load.spec.ts --reporter=list
 
       - name: Caddy's log
         if: ${{ always() }}

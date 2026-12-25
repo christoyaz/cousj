@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppButton, ListRow, ModalSheet, StatusStrip } from '../../../ui';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 export type AttentionKind = 'requests' | 'invites' | 'tripChanges';
 
@@ -63,6 +64,9 @@ export function AttentionLine({ attention, onOpen }: AttentionLineProps) {
           onDismiss={() => setListing(false)}
           testID="home.attention.sheet"
         >
+          <View style={{ paddingHorizontal: tokens.layout.gutter }}>
+            <SheetTitle title={t('home.attention.title')} />
+          </View>
           {kinds.map((k) => (
             <ListRow
               key={k.kind}
