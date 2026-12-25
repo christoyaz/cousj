@@ -80,7 +80,7 @@ export async function editQuote(
       // private.release_booking only marks a removed stop, so the live seqs may have a gap: the leg after it may have
       // been measured from the removed stop, not from the live one before it, so it is not trusted: the straight line
       // (04 §3.7). A committed edit keeps the gap but rewrites the legs, so this can undo a good leg while OSRM is down.
-      // The stop before it with no legs of its own (a renewed seat's stop is inserted with none, private.renew_booking)
+      // The stop before it with no legs of its own (a renewed seat's stop is inserted with none, private.renew_series_bookings)
       // gives the same: the leg after it was measured from the stop before the insertion (an origin has none, k = 0).
       const before = stops[k]!;
       const measured =

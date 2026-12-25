@@ -225,7 +225,7 @@ Deno.test(
   },
 );
 
-// A renewed seat (private.renew_booking) inserts its stop with no legs and moves the later stops up, so the stop after
+// A renewed seat (private.renew_series_bookings) inserts its stop with no legs and moves the later stops up, so the stop after
 // it keeps the leg that was measured from the stop before the insertion (here the whole 16 km from the origin): its
 // seqs are contiguous, but that stored leg is not the live one. With OSRM down it is the straight line too (04 §3.7).
 Deno.test(
