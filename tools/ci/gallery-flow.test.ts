@@ -79,6 +79,29 @@ describe('the gallery flow', () => {
     ]);
   });
 
+  it('holds the looping samples still before it opens the components page', () => {
+    const taps = steps.flatMap((step) => {
+      const id = (step['tapOn'] as { id?: string } | undefined)?.id;
+      return id === undefined ? [] : [id];
+    });
+    expect(taps).toEqual([
+      'gallery-page-colours',
+      'gallery-page-type',
+      'gallery-still',
+      'gallery-page-components',
+    ]);
+    expect(screen).toContain('testID="gallery-still"');
+  });
+
+  it('waits at most half a second for the screen to settle after each swipe', () => {
+    const swipes = steps.flatMap((step) =>
+      ((step['repeat'] as Repeat | undefined)?.commands ?? []).flatMap((c) =>
+        c['swipe'] === undefined ? [] : [c['swipe'] as { waitToSettleTimeoutMs?: number }],
+      ),
+    );
+    expect(swipes.map((s) => s.waitToSettleTimeoutMs)).toEqual([500, 500, 500]);
+  });
+
   it('gives no two shots one name', () => {
     expect(new Set(shots(steps)).size).toBe(pages.length * 2);
   });

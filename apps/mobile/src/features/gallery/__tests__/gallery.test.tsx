@@ -10,6 +10,7 @@ import safeArea from 'react-native-safe-area-context/jest/mock';
 import { renderWithI18n } from '../../../test/render';
 import * as ui from '../../../ui';
 import { catalogue, NOT_SHOWN } from '../catalogue';
+import { S } from '../samples';
 import { galleryAllowed, GalleryRoute } from '../screens/GalleryRoute';
 import { GalleryScreen } from '../screens/GalleryScreen';
 
@@ -109,5 +110,19 @@ describe('what the gallery shows', () => {
     expect(screen.getByText('screenTitle')).toBeOnTheScreen();
     await user.press(screen.getByRole('radio', { name: 'Components' }));
     expect(screen.getByRole('header', { name: 'AppButton' })).toBeOnTheScreen();
+  });
+
+  // A spinner that loops never lets the screen settle, which a screenshot flow waits for.
+  it('spins until held still, then draws no spinner on the components page', async () => {
+    const spinners = () => screen.queryAllByRole('progressbar', { includeHiddenElements: true });
+    const user = userEvent.setup();
+    await renderWithI18n(<GalleryScreen />);
+    await user.press(screen.getByTestId('gallery-page-components'));
+    expect(spinners().length).toBeGreaterThan(0);
+    await user.press(screen.getByTestId('gallery-still'));
+    expect(screen.getByRole('checkbox', { name: S.holdStill })).toBeChecked();
+    expect(spinners()).toEqual([]);
+    expect(screen.getByText(S.spinnerHeldStill)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: S.loading })).toBeEnabled();
   });
 });
