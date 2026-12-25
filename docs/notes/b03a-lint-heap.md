@@ -16,6 +16,6 @@ The lint step ran out of Node's default heap on the runners.
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                                                                                                 | Recorded in full |
-| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
-| Fri 25 Dec 2026 | B03a | Decided by Claude: ESLint runs with an 8 GB heap limit (the runners' default is 4 GB; static jobs 51827939894 and 51829962640 ran out). What it checks is unchanged; splitting the lint by package stays a later option. | this row         |
+| Date            | Id   | Decision                                                                                                                                                                                                                    | Recorded in full |
+| --------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Fri 25 Dec 2026 | B03a | Decided by Claude: ESLint runs with an 8 GB heap limit (the runners' default is 4 GB; pr-checks runs 51827939894 and 51829962640 ran out). What it checks is unchanged; splitting the lint by package stays a later option. | this row         |
