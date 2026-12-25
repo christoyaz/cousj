@@ -131,7 +131,10 @@ const ATTACK_TESTS = 'tools/pentest';
 const ATTACK_REGISTER = 'security/pt-coverage.yaml';
 
 /** The register's proofs that live with the suites they extend: each is run by an attack step. */
-const REALTIME_PROOFS = ['tools/realtime/user-topic.int.test.ts'];
+const REALTIME_PROOFS = [
+  'tools/realtime/user-topic.int.test.ts',
+  'tools/races/b33-races.int.test.ts',
+];
 const SIGN_IN_PROOFS = ['tools/keycloak/gotrue.int.test.ts', 'tools/keycloak/hooks.int.test.ts'];
 /** A proof as a Vitest filter, relative to tools/. */
 const filterOf = (path: string): string => path.replace(/^tools\/|\.int\.test\.ts$/g, '');
@@ -141,7 +144,7 @@ const NOT_HERE = [
   'ZAP baseline and API scan, and testssl: they need the staging host.',
   'MobSF: it needs a built APK.',
   'Trivy on the container images: not pinned in tools/ci/versions.json yet.',
-  'security/demo-attacks.sh: not written yet.',
+  'security/demo-attacks.sh: run it apart; it adds demo-attacks.txt to the same day folder.',
   'native-guard: it builds the native projects; CI runs it on every pull request.',
   "zizmor's online audits (they ask GitHub): CI runs them on every pull request and nightly.",
   'An edited draft migration that keeps its version is not noticed: run pnpm db:reset first.',

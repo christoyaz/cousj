@@ -16,9 +16,11 @@ import {
   quoteEdit,
   removePassenger,
   updateTrip,
+  updateTripSeries,
   type CancelTerms,
   type DriverCancelReason,
   type EditQuote,
+  type SeriesPatch,
   type TripSeries,
   type WeeklySeat,
 } from '@cousj/api-client';
@@ -442,4 +444,41 @@ export function useEndSeries(): {
     [run],
   );
   return { submitting, end };
+}
+
+type UpdateSeriesResult = { ok: true; editSeq: number } | { ok: false; error: AppError };
+
+/** update_trip_series for "Every Monday"; the same idempotency rule as an update. */
+export function useUpdateSeries(): {
+  submitting: boolean;
+  update: (input: {
+    seriesId: string;
+    expectedEditSeq: number;
+    patch: SeriesPatch;
+  }) => Promise<UpdateSeriesResult | null>;
+} {
+  const { submitting, run } = useWrite();
+  const update = useCallback(
+    (input: { seriesId: string; expectedEditSeq: number; patch: SeriesPatch }) =>
+      run(
+        JSON.stringify([input.seriesId, input.expectedEditSeq, input.patch]),
+        async (clientRequestId, signal): Promise<UpdateSeriesResult> => {
+          try {
+            const result = await updateTripSeries(
+              getSupabase(),
+              { ...input, clientRequestId },
+              signal,
+            );
+            return result.error === null
+              ? { ok: true, editSeq: result.data.editSeq }
+              : { ok: false, error: appError(result.error) };
+          } catch {
+            return { ok: false, error: UNKNOWN };
+          }
+        },
+        (answer) => answer.ok,
+      ),
+    [run],
+  );
+  return { submitting, update };
 }

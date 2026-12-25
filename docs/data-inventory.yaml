@@ -450,7 +450,12 @@ entries:
     purpose: identification inside rides, from the IdP given_name (read-only for the member)
     sensitivity: M
     source: idp
-    visible_to: [self, ride context, 'staff (through admin_get_dispute, from B42)']
+    visible_to:
+      [
+        self,
+        ride context,
+        'staff (through admin_get_dispute, from B42; admin_list_search_flags, B50)',
+      ]
     legal_basis: membership
     retention: account lifetime
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
@@ -461,7 +466,12 @@ entries:
     purpose: identification inside rides, from the IdP family_name (read-only for the member)
     sensitivity: M
     source: idp
-    visible_to: [self, ride context, 'staff (through admin_get_dispute, from B42)']
+    visible_to:
+      [
+        self,
+        ride context,
+        'staff (through admin_get_dispute, from B42; admin_list_search_flags, B50)',
+      ]
     legal_basis: membership
     retention: account lifetime
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
@@ -1448,7 +1458,7 @@ entries:
     tag: Core
   - table: private.rate_limit_counters
     column: action
-    purpose: the limited action and its window length, <action>@<seconds> (search_trips@600, send_message@60 …), the format enforced by rate_limit_counters_action_chk
+    purpose: the limited action and its window length, <action>@<seconds> (search_trips@600, send_message@60, filter_hit@60 for the word filter's refusals, filter_seen@86400 for its resend marker …), the format enforced by rate_limit_counters_action_chk
     sensitivity: X
     source: system
     visible_to: [system]
@@ -1459,10 +1469,14 @@ entries:
     tag: Core
   - table: private.rate_limit_counters
     column: subject
-    purpose: whom or what the counter limits - a member id, a conversation and member id (chat), a trip or series id (their edits, which account deletion leaves to the 48 h purge) or a hashed IP for a pre-auth path
+    purpose: whom or what the counter limits - a member id, a conversation and member id (chat), a trip or series id (their edits, which account deletion leaves to the 48 h purge) or a hashed IP for a pre-auth path; for the word filter's resend marker, a hash of the request id and text, then ':' and the member id, so that account deletion finds it
     sensitivity: X
     source: system
-    visible_to: [system]
+    visible_to:
+      [
+        system,
+        "staff through admin_list_search_flags (B50: the day's search counts of both kinds, above the flag count)",
+      ]
     legal_basis: membership
     retention: 48 h after the window ends (02 §6.13.2)
     retention_job: private.job_purge_counters
@@ -1473,7 +1487,11 @@ entries:
     purpose: the start of the fixed window
     sensitivity: X
     source: system
-    visible_to: [system]
+    visible_to:
+      [
+        system,
+        "staff through admin_list_search_flags (B50: the day's search counts of both kinds, above the flag count)",
+      ]
     legal_basis: membership
     retention: 48 h after the window ends (02 §6.13.2)
     retention_job: private.job_purge_counters
@@ -1484,7 +1502,11 @@ entries:
     purpose: the hits counted in the window
     sensitivity: X
     source: system
-    visible_to: [system]
+    visible_to:
+      [
+        system,
+        "staff through admin_list_search_flags (B50: the day's search counts of both kinds, above the flag count)",
+      ]
     legal_basis: membership
     retention: 48 h after the window ends (02 §6.13.2)
     retention_job: private.job_purge_counters
@@ -5596,7 +5618,7 @@ entries:
     legal_basis: membership
     retention: 'with the trip (02 §6.3.5)'
     retention_job: none
-    on_account_deletion: 'kept with the trip (changed_by has no foreign key, 02 §6.3.5)'
+    on_account_deletion: 'kept with the trip, but when the driver is deleted the old and new notes become null and the old and new place name become one dash, always (B43, private.clear_member_free_text)'
     tag: Core
   - table: public.trip_changes
     column: shifted_stops
@@ -5634,7 +5656,7 @@ entries:
     tag: Core
   - table: public.reports
     column: reporter_id
-    purpose: 'the member who filed the report; never shown to the reported member (08 §13.2)'
+    purpose: "the member who filed the report, empty for the word filter's automatic report; never shown to the reported member (08 §13.2)"
     sensitivity: S
     source: system
     visible_to: [the reporter (status only), staff through audited RPCs (admin_get_report in B40)]

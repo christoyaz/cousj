@@ -12,6 +12,8 @@
 3. **Off by default.** The service is behind the `routing` profile in both compose files. A service with no graph
    would stop `docker compose up --wait`, so the profile joins the host only once the graph is there.
 4. **Private and quiet.** No published port, warnings only in its log: OSRM's URLs carry coordinates (04 PV-2).
+   _Amended Fri 25 Dec 2026:_ errors only (`--verbosity ERROR`), since v26.9.0's warnings name a failed request's
+   whole target.
 
 ## Licence and cost
 
