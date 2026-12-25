@@ -14,6 +14,8 @@ import {
   redirectFor,
   parseTokenArgs,
   mint,
+  publishableKey,
+  signIn,
   personaNames,
   tokenFileText,
   viaLoopback,
@@ -349,5 +351,99 @@ describe('review of the tokens part: limits and refusals', () => {
       ),
     ).rejects.toThrow(/only 2 of the 3/);
     expect(written).toEqual([]);
+  });
+});
+
+describe('signIn: the five hops of the app’s own sign-in, with a stubbed network', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const redirect = (to: string, headers: Record<string, string> = {}): Response =>
+    new Response(null, { status: 302, headers: { location: to, ...headers } });
+  const run = (
+    hops: Response[],
+  ): { token: Promise<string>; seen: { url: string; init: RequestInit }[] } => {
+    const seen: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init: RequestInit) => {
+        seen.push({ url, init });
+        return Promise.resolve(hops.shift() ?? new Response(null, { status: 500 }));
+      }),
+    );
+    return { token: signIn(LOCAL_API, 'public-key', 'maya.k'), seen };
+  };
+  const loginPage = (): Response =>
+    new Response(
+      '<form id="kc-form-login" method="post" action="http://127.0.0.1:8080/login?a=1&amp;b=2">',
+      { headers: { 'set-cookie': 'KC_SESSION=one; Path=/; HttpOnly' } },
+    );
+
+  it('follows authorize, the login form, the redirects and the code exchange, posting the password to the form only', async () => {
+    const { token, seen } = run([
+      redirect('http://127.0.0.1:8080/realms/usj-dev/auth'),
+      loginPage(),
+      redirect('http://127.0.0.1:54321/auth/v1/callback?state=s'),
+      redirect('http://127.0.0.1:3000/cb?code=the-code'),
+      Response.json({ access_token: 'access.jwt' }),
+    ]);
+    await expect(token).resolves.toBe('access.jwt');
+    expect(seen).toHaveLength(5);
+    expect(seen[0]?.url).toContain('/auth/v1/authorize?provider=keycloak');
+    expect(seen[2]?.url).toBe('http://127.0.0.1:8080/login?a=1&b=2');
+    expect(seen[2]?.init.method).toBe('POST');
+    expect(String((seen[2]?.init.headers as Record<string, string>)['cookie'])).toBe(
+      'KC_SESSION=one',
+    );
+    expect(
+      seen.filter(
+        (hop) => hop.init.body instanceof URLSearchParams && hop.init.body.has('password'),
+      ),
+    ).toHaveLength(1);
+    expect(seen[4]?.url).toContain('/auth/v1/token?grant_type=pkce');
+    expect(JSON.parse(seen[4]?.init.body as string)).toMatchObject({ auth_code: 'the-code' });
+    expect((seen[4]?.init.headers as Record<string, string>)['apikey']).toBe('public-key');
+  });
+
+  it('stops when the identity provider shows no login form', async () => {
+    const { token } = run([
+      redirect('http://127.0.0.1:8080/realms/usj-dev/auth'),
+      new Response('<html>nothing</html>'),
+    ]);
+    await expect(token).rejects.toThrow(/maya\.k: no login form/);
+  });
+
+  it('stops when the redirect after the login carries no code', async () => {
+    const { token } = run([
+      redirect('http://127.0.0.1:8080/realms/usj-dev/auth'),
+      loginPage(),
+      redirect('http://127.0.0.1:54321/auth/v1/callback'),
+      redirect('http://127.0.0.1:3000/cb'),
+    ]);
+    await expect(token).rejects.toThrow(/maya\.k: no code in the redirect/);
+  });
+
+  it('names the status, never the body, when the code exchange fails', async () => {
+    const { token } = run([
+      redirect('http://127.0.0.1:8080/realms/usj-dev/auth'),
+      loginPage(),
+      redirect('http://127.0.0.1:54321/auth/v1/callback'),
+      redirect('http://127.0.0.1:3000/cb?code=c'),
+      new Response('secret detail', { status: 400 }),
+    ]);
+    await expect(token).rejects.toThrow(/the code exchange failed \(400\)$/);
+  });
+});
+
+describe('publishableKey', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+  it('takes the key from the environment, and on staging needs it there (no CLI to ask)', () => {
+    vi.stubEnv('COUSJ_LOAD_APIKEY', 'from-env');
+    expect(publishableKey(LOCAL_API)).toBe('from-env');
+    expect(publishableKey(STAGING_API)).toBe('from-env');
+    vi.stubEnv('COUSJ_LOAD_APIKEY', '');
+    expect(() => publishableKey(STAGING_API)).toThrow(/staging has no CLI/);
   });
 });

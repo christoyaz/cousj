@@ -106,7 +106,7 @@ export function tokenFileText(rows: readonly { user: string; token: string }[]):
 }
 
 /** The local stack's publishable key (a public default of the local CLI), from the environment or the CLI. */
-function publishableKey(api: string): string {
+export function publishableKey(api: string): string {
   const fromEnv = process.env['COUSJ_LOAD_APIKEY'];
   if (fromEnv !== undefined && fromEnv !== '') return fromEnv;
   if (isStagingApi(api))
@@ -174,7 +174,7 @@ export async function hop(api: string, url: string, init: RequestInit = {}): Pro
   });
 }
 
-async function signIn(api: string, key: string, username: string): Promise<string> {
+export async function signIn(api: string, key: string, username: string): Promise<string> {
   const auth = `${api}/auth/v1`;
   const verifier = randomBytes(56).toString('hex');
   const challenge = createHash('sha256').update(verifier).digest('base64url');
