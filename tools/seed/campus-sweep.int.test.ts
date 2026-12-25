@@ -50,7 +50,7 @@ const shift = (
 ): string => `update public.trips set departure_at = ${to}, latest_arrival_at = ${to}
     + interval '35 minutes', window_end_at = ${to} + interval '65 minutes',
     occurrence_date = (${to} at time zone 'Asia/Beirut')::date
-  where campus_id = ${CSH} and status = 'scheduled';`;
+  where campus_id = ${CSH} and direction = 'to_campus' and status = 'scheduled';`;
 
 describe('the campus sweep on the seeded stack', () => {
   it.each([
