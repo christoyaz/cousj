@@ -22,7 +22,7 @@ As root, with `psql` standing for `compose exec -T db psql -U supabase_admin -d 
 4. Fix the cause (a code fix goes through a pull request).
 5. Run it once: `psql -c "select private.job_<name>(now())"`, with the job's name and `_` for `-` (for `trip-tick`, `private.job_trip_tick`). Every job does in this run what it would do on schedule: `privacy-retention` and `complete-deletions` **delete data**.
 
-`outbox-sweep`, `push-receipts` and `export-sweep` call a function of the stack. If they fail with `permission denied for function http_post`, the database has lost the right to call out: deploy again with a `deploy.sh` that gives it back.
+`outbox-sweep`, `push-receipts` and `export-sweep` call a function of the stack. Their rows keep only the database's error code: `wake: 42501` means permission denied, so the database may not call `net.http_post`. `deploy.sh` gives that right at a deployment only from the release that carries the fix (B13a); deploying an older commit again does not give it back.
 
 ## Verification
 

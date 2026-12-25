@@ -38,15 +38,11 @@ Built in the database, with the campus pages in the console: the list (`/campuse
 1. List campuses with counts of trips in 7 days, active series, open pins and gates (`admin_list_campuses`). (`77-admin-list-campuses`)
 2. Create a campus (always closed), edit it, open or close it (`admin_upsert_campus`). (`78-admin-upsert-campus`)
 3. List, create, edit, activate and deactivate places, including campus gates (`admin_list_places`, `admin_upsert_place`, `admin_set_place_active`). (`79-admin-places`)
+4. List, add, edit and delete holidays and closures on the **Calendar** page (`admin_list_holidays`, `admin_upsert_holiday`, `admin_delete_holiday`; `CalendarPage.test.tsx`, `80-admin-holidays`, `81-holiday-cancel`). Saving a date can cancel that day's trips and ask drivers with passengers to keep or cancel (`trip.holiday_prompt`).
 
 Not built yet:
 
-- Page C08 (calendar): no console page (B44) (no test).
-- Any staff function to add, confirm or edit holidays (B44). (no test)
-- The `trip.holiday_prompt` notification is in the catalogue and nothing emits it. Repeating trips do skip holidays when they are created from a series (`private.is_holiday`). (no test)
 - The mobile app watches a 300 m circle for arrival, not the campus outline ([FS-14](FS-14-trip-day.md)). (`arrival-target.test.ts`)
-
-TODO(docs): the C08 page flows, B44.
 
 <!-- /hand:flows -->
 

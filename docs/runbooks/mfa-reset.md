@@ -37,6 +37,8 @@ As root on the host, with `compose` standing for the command in [this index](REA
 
    The row is written directly because `mfa.reset` is not in the list the normal audit function accepts.
 
+   The reset is done only when the last line is `COMMIT`, after `DELETE 1` or more for the factor. `DELETE 0` there means a wrong id or no factor: check the id. The ticket reference must not hold 8 or more digits in a row (spaces, dots and dashes do not break the row): the audit log refuses it as a possible phone number, the statements stop with `audit_log_reason_check` and **nothing is changed**. Use a shorter reference.
+
 3. Ask the person to sign in to the console again and enrol.
 
 ## Verification

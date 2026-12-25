@@ -29,4 +29,4 @@ The host checks the tar, installs it beside the old graph, starts the service an
 ## Rollback
 
 - A graph that does not start is put back by the host itself.
-- A graph that starts but gives bad routes: send the previous tar again with its own date (the same bytes are accepted), if you kept it. Otherwise turn routing off: delete the link `/opt/cousj/data/osrm/current`, deploy the running commit, then `sudo docker rm -f cousj-osrm-1`. Distances are then shown as estimated.
+- A graph that starts but gives bad routes: send the previous tar again with its own date (the same bytes are accepted), if you kept it. Otherwise turn routing off: delete the link `/opt/cousj/data/osrm/current`, deploy the running commit, then `sudo docker rm -f cousj-osrm-1`. Distances are then shown as estimated. Also move the bad graph's folder `/opt/cousj/data/osrm/<date>` out of that directory, or a later refresh that fails puts it back.

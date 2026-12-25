@@ -17,7 +17,7 @@ Not written out, and **nothing of it is built**: do not change the registration 
 1. Agree a switch date with STI and tell members.
 2. Before it, export the `(tid, oid)` to `user_id` list from `private.identity_links`.
 3. For a limited window, a sign-in whose `tid` and `oid` are already linked moves the link to the new identity instead of being refused.
-4. Close the window after 30 days.
+4. Close the window after 30 days and check that no account was duplicated.
 
 ## Verification
 

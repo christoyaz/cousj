@@ -19,3 +19,12 @@ The operational runbooks of B100.
 | Date            | Id      | Decision                                                                                                                                                                                                              | Recorded in full        |
 | --------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | Fri 25 Dec 2026 | B100-RB | Each runbook gives the trigger, the order of work and the checks, and links to the deployment guide's tables instead of copying them. A runbook that has not been run says so at its top. `release.md` stays planned. | docs/runbooks/README.md |
+
+## steps-status
+
+```yaml
+steps:
+  B100:
+    status: in-progress
+    notes: 'Edge rate limit module, preflight, the runbooks and the maintenance calendar exist; most runbooks have never been run. Missing: release.md, production-mode smoke, scans, staging walk-throughs.'
+```
