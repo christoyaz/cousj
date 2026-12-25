@@ -215,9 +215,22 @@ export const COORDINATE_LINE = String.raw`(^|[^a-z_])(lat|lng)=|(^|[^0-9.:]|[^0-
 /** A request line carries coordinates whatever their length. */
 const REQUEST_LINE = /\/(route|table|nearest|match|trip|tile)\/v1\//;
 
+const namesPlace = (line: string): boolean =>
+  new RegExp(COORDINATE_LINE, 'i').test(line) || REQUEST_LINE.test(line);
+
+/** A container log as the job may print it (its log is public): without the lines that name a place. */
+export function shownLog(log: string): string {
+  const all = log.split('\n').filter((line) => line !== '');
+  const kept = all.filter((line) => !namesPlace(line));
+  const withheld = all.length - kept.length;
+  if (withheld > 0) kept.push(`(${String(withheld)} line(s) withheld: they name a place)`);
+  return kept.join('\n');
+}
+
 /**
  * PT-LOG-01 (design 08 §19.2, 04 PV-2): after the checks and the load, the server is asked what it refuses, with
- * coordinates, and its whole log is searched. The lines themselves are never repeated.
+ * coordinates, and its whole log is searched. It catches request logging left on; it cannot make the server throw,
+ * so the level that keeps a thrown request out of the log is held by the tests of the command line.
  */
 export async function logLeaks(
   base: string,
@@ -229,17 +242,22 @@ export async function logLeaks(
     `${base}/route/v1/driving/34.512345,33.912345;35.562012,33.866012`,
     `${base}/route/v1/driving/35.562012,33.866012;oops?overview=false`,
   ];
-  for (const url of refused) await (await fetch(url)).text();
-  const coordinate = new RegExp(COORDINATE_LINE, 'i');
+  const problems: string[] = [];
+  try {
+    for (const url of refused) await (await fetch(url)).text();
+  } catch {
+    problems.push('log: the server did not answer');
+  }
   const all = logs()
     .split('\n')
     .filter((line) => line !== '');
-  const leaked = all.filter((line) => coordinate.test(line) || REQUEST_LINE.test(line)).length;
+  const leaked = all.filter(namesPlace).length;
+  if (leaked > 0)
+    problems.push(
+      `log: ${String(leaked)} line(s) of the server hold a coordinate or a request path`,
+    );
   return {
-    problems:
-      leaked === 0
-        ? []
-        : [`log: ${String(leaked)} line(s) of the server hold a coordinate or a request path`],
+    problems,
     lines: [`Server log: ${String(all.length)} line(s), ${String(leaked)} with a coordinate`],
   };
 }
@@ -302,11 +320,11 @@ async function main(): Promise<void> {
       // A server killed at its cap during the load fails requests without stopping this script: say so.
       const state = 'killed at the memory cap: {{.State.OOMKilled}}, exit code {{.State.ExitCode}}';
       console.log(docker(['inspect', '--format', state, CONTAINER]));
-      console.log(docker(['logs', CONTAINER]));
+      console.log(shownLog(containerLog()));
     }
   } catch (error) {
     // A server that never answered, or died under the checks (an out-of-memory kill): its log says why.
-    console.log(docker(['logs', CONTAINER]));
+    console.log(shownLog(containerLog()));
     throw error;
   } finally {
     docker(['rm', '--force', CONTAINER]);

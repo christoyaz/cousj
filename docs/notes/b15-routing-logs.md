@@ -7,7 +7,7 @@ The router's log holds no coordinate (PT-LOG-01, as far as it can be proven away
 ### Security
 
 - B15: the routing engine logs errors only, since its warnings name a failed request with its coordinates, and the
-  graph build fails if the real server's log holds one.
+  graph build fails if the real server's log holds one after its checks and load.
 
 ## AI-USAGE
 
