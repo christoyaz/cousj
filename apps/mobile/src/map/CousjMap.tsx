@@ -53,8 +53,8 @@ export type LatLng = { lat: number; lng: number };
 
 /** What a screen may do with the camera (the pin picker, B27). */
 export interface CousjMapHandle {
-  /** Centres the camera on a point, keeping the zoom. */
-  easeTo: (center: LatLng) => void;
+  /** Centres the camera on a point, keeping the zoom unless one is given. */
+  easeTo: (center: LatLng, zoom?: number) => void;
   /** Steps the zoom from where the map rests (+1 in, -1 out), inside 5 to 20. */
   zoomBy: (delta: number) => void;
   /**
@@ -191,7 +191,14 @@ export function CousjMap({
   useImperativeHandle(
     ref,
     () => ({
-      easeTo: ({ lat, lng }) => camera.current?.easeTo({ center: [lng, lat], duration: cameraMs }),
+      easeTo: ({ lat, lng }, zoom) => {
+        if (zoom !== undefined) restingZoom.current = zoom;
+        camera.current?.easeTo({
+          center: [lng, lat],
+          ...(zoom === undefined ? {} : { zoom }),
+          duration: cameraMs,
+        });
+      },
       zoomBy: (delta) => {
         const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, restingZoom.current + delta));
         restingZoom.current = next;
