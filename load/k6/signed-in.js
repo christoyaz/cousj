@@ -10,7 +10,8 @@
 //                    every 4 seconds in turn: search, My trips, trip detail (of the first trip in that My trips answer, when the member has one).
 //                    About 5 requests a second in all and 25 searches a member in the run, far inside the 60 in 10
 //                    minutes of 08 §14.2. Reads only: no request, seat, message or position. k6 aborts at once above
-//                    1 % failed requests or failed checks; a request without an answer fails after 5 s.
+//                    1 % failed requests or failed checks (judged from 10 s into the run); a request without an answer fails after
+//                    5 s.
 // Each request picks one call by weight: search 50 %, home 20 %, account state 15 %, conversations 15 %. A search
 // is the first thing a signed-in member does (one of the 10 to-campus corridors of the demo data) and the member
 // is the token the request number lands on, so the 60 searches in 10 minutes each member may make (08 §14.2) are
@@ -49,9 +50,14 @@ if (!/^\d{4}-\d{2}-\d{2}$/.test(DAY)) throw new Error('refused: SEARCH_DATE is n
 // The runner mounts the token file here, read-only.
 const members = new SharedArray('members', () => JSON.parse(open('/tokens/tokens.json')));
 if (members.length < 1) throw new Error('refused: the token file holds no member');
-// The staging run is 20 virtual users and each is a different member: fewer tokens would put two on one member.
-if (PROFILE === 'staging' && members.length < STAGING_VUS) {
-  throw new Error('refused: the staging run needs 20 different members in the token file');
+// The staging run is 20 virtual users and each is a different member: fewer tokens, or one token twice, would put two
+// on one member. (A SharedArray is read by index: the loop avoids array methods it may not have.)
+if (PROFILE === 'staging') {
+  const tokens = new Set();
+  for (let i = 0; i < members.length; i += 1) tokens.add(members[i].token);
+  if (tokens.size < STAGING_VUS) {
+    throw new Error('refused: the staging run needs 20 different members in the token file');
+  }
 }
 
 // One search per to-campus corridor of the demo data: campus code, the pin of the demo trip and its arrival time.
