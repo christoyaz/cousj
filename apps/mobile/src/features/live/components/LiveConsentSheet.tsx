@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppText, ConfirmSheet } from '../../../ui';
 import { LegalMarkdown } from '../../legal';
+import { useAnnounce } from '../../../ui/useAnnounce';
 
 /** The notice as the sheet shows it: loading, the text and its version, or the error's sentence. */
 export type LiveConsentText =
@@ -44,6 +45,7 @@ export function LiveConsentSheet({
 }: LiveConsentSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  useAnnounce(visible && text.status === 'error' ? text.message : null);
   const confirm =
     text.status === 'error'
       ? { label: t('common.tryAgain'), onPress: onRetry }
@@ -61,7 +63,11 @@ export function LiveConsentSheet({
       title={t('live.consent.title')}
       content={
         text.status === 'error' ? (
-          <AppText role="body" style={{ color: theme.colors.error }}>
+          <AppText
+            role="body"
+            accessibilityLiveRegion="polite"
+            style={{ color: theme.colors.error }}
+          >
             {text.message}
           </AppText>
         ) : (
