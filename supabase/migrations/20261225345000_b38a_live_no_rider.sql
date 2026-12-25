@@ -106,3 +106,5 @@ end;
 $$;
 revoke all on function public.start_live_session(uuid) from public, anon, service_role;
 grant execute on function public.start_live_session(uuid) to authenticated;
+comment on function public.start_live_session(uuid) is
+  'B38a, 03 §3.16, §4.7: the trip''s driver opens the live session of a running trip they started; locks the kill switch''s row first; refused from a campus with no live seat; tells the live seats (live.started, in-app); metadata only.';
