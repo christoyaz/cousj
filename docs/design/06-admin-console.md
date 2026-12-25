@@ -1048,6 +1048,7 @@ Delivered through `private.emit` (03 §1.7) to the staff member's in-app inbox a
 - Deduplication key per item (for example `staff.report_new:<report_id>`); at most one push per staff member per 10 minutes per event type (digest text "3 items need review") [I].
 - *As built Wed 23 Dec 2026 (B40):* `staff.report_new` comes from an insert trigger on `reports`; a report about a staff member goes to the admins only (§5.3); the push limit is one per fixed ten-minute window, with the generic staff text and no digest count.
 - A staff member cannot mute these in v1 (per-type notification settings are X7 and cover them then).
+- *Amended Wed 23 Dec 2026 (B41 staff-alert gap):* a member block does not silence them either: `private.emit` skips a recipient who blocked the actor for every event except `staff.*`, so an admin who blocked the member who filed a report, opened a dispute or granted a role still gets the alert, in the inbox and as a push. The actor still never gets an alert about their own action.
 
 ---
 
