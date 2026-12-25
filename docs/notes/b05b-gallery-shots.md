@@ -9,7 +9,7 @@ a shot.
 
 The fix raises no time limit: the flow turns on the gallery's "Hold still" before the components page, which draws
 the samples that spin for good (`ActionBar` and `AppButton` loading, `AppProgress`) without their spinner, and each
-swipe waits 500 ms at most for the screen to settle. So **the loading spinners are not in the shots**. The gallery
+swipe stops re-checking whether the screen has settled after 500 ms. So **the loading spinners are not in the shots**. The gallery
 still animates them by default.
 
 To run it by hand once landed: Actions, `android-e2e`, with `suite` = `gallery`, `api-level` = `34`,

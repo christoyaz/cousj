@@ -11,7 +11,7 @@
 # The shots carry the page and a number, not the setting: the run's artifact name carries it
 # (android-e2e-34-<full|w360|small>-portrait-light-<font-scale>-1).
 # Not shot: what a button of the components page opens (sheets, snackbar), and the loading spinners: the flow taps
-# "Hold still" first, since a looping spinner never lets the screen settle. A swipe waits 500 ms at most for that.
+# "Hold still" first, since a looping spinner never lets the screen settle. A swipe stops re-checking for that after 500 ms.
 appId: app.cousj.dev
 tags:
   - gallery
