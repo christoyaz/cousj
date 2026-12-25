@@ -27,6 +27,8 @@ export interface AccountState {
   locale: string;
   acceptInvites: boolean;
   deletionRequestedAt: string | null;
+  /** The day the deletion is due, as the server gives it (it can complete later while a trip, a contested seat or a mark that can be contested is not over); only while a deletion is scheduled. */
+  deletionDueAt?: string;
 }
 
 const timestamp = z.iso.datetime({ offset: true });
@@ -50,6 +52,8 @@ const schema = z.object({
   locale: z.string().min(1),
   accept_invites: z.boolean(),
   deletion_requested_at: timestamp.nullable(),
+  // Sent by the server since B43; an older answer has none.
+  deletion_due_at: timestamp.nullish(),
 });
 
 export function parseAccountState(answer: unknown): AccountState | null {
@@ -69,5 +73,6 @@ export function parseAccountState(answer: unknown): AccountState | null {
     locale: d.locale,
     acceptInvites: d.accept_invites,
     deletionRequestedAt: d.deletion_requested_at,
+    ...(d.deletion_due_at == null ? {} : { deletionDueAt: d.deletion_due_at }),
   };
 }

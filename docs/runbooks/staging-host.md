@@ -64,6 +64,8 @@ unattended-upgrades`, then Docker Engine and the Compose plugin from Docker's ow
    `command="sudo -n /opt/cousj/bin/deploy.sh \"$SSH_ORIGINAL_COMMAND\"",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 <public key>`
    and one sudoers file, `/etc/sudoers.d/cousj-deploy` (checked with `visudo -cf`):
    `deploy ALL=(root) NOPASSWD: /opt/cousj/bin/deploy.sh`. The private part goes only into GitHub (step 13), then is deleted from the PC.
+   Later, `demo-reset.sh allow-key` may add a second line and `/etc/sudoers.d/cousj-reset` for the nightly's reset
+   key (`demo-reset.md`); a re-run of the bootstrap script keeps that line.
 10. **The DuckDNS name.** The student makes a new DuckDNS token (the old one was shown once) and points
     `cousj-staging` at the VM's external IP on duckdns.org.
 11. **The values.** First `sudo mount -o remount,hidepid=2 /proc` (skip it if the bootstrap script already did):
@@ -214,7 +216,7 @@ the script (fictitious students of `packages/test-fixtures/personas.json`); the 
   commit's full SHA for `<commit>`; the files go to a new temporary folder). It prints one PASS or FAIL line per rule
   name, never a value (the sign-in rules only: the deploy's full preflight still runs); any FAIL would refuse or roll back the deploy:
   `d=$(mktemp -d) && curl -fsSL https://codeload.github.com/christoyaz/cousj/tar.gz/<commit> | tar -xz -C "$d" --strip-components=1 && sudo bash "$d/infra/scripts/preflight.sh" signin-check`
-- After the first deploy (B16c): `sudo infra/scripts/host-audit.sh` prints `host-audit: OK`, and the deploy
+- After the first deploy (B16c): `sudo /opt/cousj/current/infra/scripts/host-audit.sh` prints `host-audit: OK`, and the deploy
   run's `smoke.sh` lines all read PASS.
 - After the first deploy of a commit with `infra/scripts/lib/host-install.sh`: `ls -l /opt/cousj/bin` shows a link
   into `bin-releases/`, and `systemctl list-timers 'cousj-*'` lists the DNS timer (the backup and drill timers once

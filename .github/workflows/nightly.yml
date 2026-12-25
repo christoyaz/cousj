@@ -2,7 +2,8 @@
 # gitleaks over the whole history, osv-scanner on the lockfile and zizmor on every workflow. B21 adds
 # `changed`, `nightly-android-e2e`, `console-e2e` and `log-grep`.
 # As built (B21): `changed` is the `gate` job, `console-e2e` is inside `pr-suite` (Chromium, Firefox and WebKit on a
-# scheduled or manual run), the Android run is `android-e2e` below; `log-grep` is not built. 00:00 UTC is the staging host's
+# scheduled or manual run), the Android run is `android-e2e` below; `log-grep` is below; the
+# staging check of `changed` is `staging-behind`. 00:00 UTC is the staging host's
 # up time on option (a), Oracle (09 §5.1). Wed 9 Dec 2026: `pr-suite` runs the pull request suite on main, since
 # main no longer requires branches to be up to date (design 09 §2.9), only when main moved since its last green run
 # (`gate`, the lighter option). A red nightly on main stops the line like a P0 (CLAUDE.md).
@@ -48,6 +49,33 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: zizmor --no-progress .github
+
+  # The second half of the design's `changed` (09 §5.3): staging must run what main holds of what a deploy ships. Nothing waits on it: no nightly job tests against staging yet. Off until the student has
+  # added OPS_HEALTH_TOKEN to staging-e2e and set the variable (docs/runbooks/staging-behind.md).
+  staging-behind:
+    if: vars.STAGING_BEHIND_CHECK == 'on' && vars.STAGING_DEPLOY == 'on' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging-e2e
+    permissions:
+      contents: read # the checkout of the script and main's history
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # The only step that holds the token.
+      - name: Does staging run what main holds?
+        env:
+          STAGING_PUBLIC_DOMAIN: ${{ vars.STAGING_PUBLIC_DOMAIN }}
+          OPS_HEALTH_TOKEN: ${{ secrets.OPS_HEALTH_TOKEN }}
+        run: node tools/ci/staging-behind.ts
 
   # PT-LOG-01 (design 08 §19.2, 09 §5.3): the host searches its own last 24 hours of logs and answers with counts
   # only; no log line leaves it. The key can run nothing but `log-scan.sh` (a forced command,

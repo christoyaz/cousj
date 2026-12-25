@@ -25,7 +25,7 @@ Up to 50 values are saved together, all or none. If someone else saved first, th
 
 ## Feature flags
 
-A flag (`features.*`) turns an optional part of CoUSJ on or off. They ship **off** and **read-only**, so a flag cannot be turned on from the console. The exception is `features.live_location`, which is on and can be changed.
+A flag (`features.*`) turns an optional part of CoUSJ on or off. They ship **off** and **read-only**, so a flag cannot be turned on from the console. The exceptions are `features.live_location`, which is on and can be changed, and `features.urgence` (the Emergency screen), which is off and can be turned on once it is signed off.
 
 Other read-only values include `moderation.suspend_days` (7 and 30) and `moderation.ban_requires_admin`.
 

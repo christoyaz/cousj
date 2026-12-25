@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ref } from 'react';
 import { type ImageStyle, Platform, StyleSheet } from 'react-native';
+import type { PinPurpose } from '../../../lib/pin-result';
 import { PIN_TIP_OFFSET } from '../../../map/route-layers';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { PinPickerScreen, type PinPickerScreenProps } from '../screens/PinPickerScreen';
@@ -128,6 +129,30 @@ describe('the pin and the tip', () => {
     expect(screen.queryByText(DEPARTURE_HINT)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: /About this point/ }));
     expect(onOpenTip).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the pin's name for a screen reader", () => {
+  // A new purpose does not compile until it is named here.
+  const NAMES: Record<PinPurpose, string> = {
+    departure: 'Departure point',
+    destination: 'Destination',
+    pickup: 'Pickup point',
+    dropoff: 'Drop-off point',
+    home: 'Home point',
+  };
+  const ready = { status: 'ready', label: 'Kaslik', driveS: 600, snapM: 0 } as const;
+  const cases = (Object.keys(NAMES) as PinPurpose[]).flatMap((purpose) =>
+    (['to_campus', 'from_campus'] as const).map((direction) => [purpose, direction] as const),
+  );
+
+  it.each(cases)('names the %s pin, %s, and shows no key', async (purpose, direction) => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose, direction, check: ready })} />);
+    expect(
+      screen.getByRole('button', { name: `${NAMES[purpose]}, near Kaslik` }),
+    ).toBeOnTheScreen();
+    // A key the catalogue lacks is shown as itself, in a text or in an accessible name.
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(/"pin\.[a-z_]+\.[\w.]+"/);
   });
 });
 
