@@ -167,7 +167,11 @@ PY
     ! -name "lebanon-$date.pmtiles" ! -name "lebanon-$previous.pmtiles" ! -name "${newest:-none}" -printf '%f\n')
   for keep in "${others[@]}"; do rm -f "$tiles/$keep" || die "installed and logged, but $keep could not be removed"; done
   log "tiles $date installed (lebanon-$date.pmtiles, glyphs, sprites)"
-  log "the app reads it once the setting map.tiles_url is pmtiles://https://tiles.$domain/lebanon-$date.pmtiles"
+  # The app draws no map while any of the three is empty.
+  log 'the app draws this map once these three settings are (console, App settings):'
+  log "  map.glyphs_url = https://tiles.$domain/fonts"
+  log "  map.sprite_url = https://tiles.$domain/sprites/ofm_f384/ofm"
+  log "  map.tiles_url = pmtiles://https://tiles.$domain/lebanon-$date.pmtiles"
 }
 
 # --- mapdata graph: the routing graph arrives the same way (B15; design 01 §9.1; ADR 0024) ---
@@ -721,7 +725,9 @@ on_exit() {
     stage_functions "$previous" || log 'the previous functions could not be staged'
     compose "$previous" build --pull=false caddy >/dev/null || log 'the previous Caddy image did not build'
     compose "$previous" up -d --wait --remove-orphans || log 'the previous release did not come back healthy'
-    compose "$previous" restart functions >/dev/null || log 'the functions runtime did not restart'
+    compose "$previous" restart rest functions >/dev/null || log 'PostgREST and the functions runtime did not restart'
+    # `restart` does not wait for health, and the smoke test below asks PostgREST once: wait for it to be ready first.
+    compose "$previous" up -d --wait || log 'the previous release did not come back healthy after the restart'
     "$previous/infra/scripts/smoke.sh" || log 'the previous release fails its smoke test too: restore the dump'
   else
     log 'no previous release: the stack is stopped, its data kept'
@@ -751,6 +757,33 @@ psql_as supabase_admin -c "alter database postgres set log_min_messages = 'log'"
 # shellcheck disable=SC2012
 ls -1t "$COUSJ_ROOT/backups/pre-deploy/"*.dump 2>/dev/null | tail -n +$((KEEP_DUMPS + 1)) | xargs -r rm -f
 log 'pre-deploy dump written'
+
+# B40, rule B8: private.banned_subjects holds hashes made with the Vault's ban_hash_key, and step "Vault entries"
+# below writes BAN_HASH_KEY there. A changed value would match no hash, so every banned person could sign up again.
+# Refused here, before any migration or Vault write, while a ban stands. A host with no ban list, no ban or no
+# Vault entry yet goes on (with a ban and no entry, writing the entry is the repair).
+ban_check_sets="$(secret_sets ban_key BAN_HASH_KEY "$(env_get BAN_HASH_KEY)")"
+ban_key_changed="$({
+  printf '%s\n' "$ban_check_sets"
+  cat <<'SQL'
+set log_min_error_statement = panic;
+set log_statement = none;
+set log_min_duration_statement = -1;
+set auto_explain.log_min_duration = -1;
+select to_regclass('private.banned_subjects') is not null as has_list \gset
+\if :has_list
+select exists (select 1 from private.banned_subjects) and exists (select 1 from vault.decrypted_secrets as s
+  where s.name = 'ban_hash_key' and s.decrypted_secret is distinct from :'ban_key');
+\else
+select false;
+\endif
+SQL
+} | psql_as supabase_admin -At)" || die 'could not check BAN_HASH_KEY against the ban list (psql failed: the log above says why)'
+case "$ban_key_changed" in
+  f) ;;
+  t) die 'BAN_HASH_KEY differs from the key of the standing bans: put the earlier value back in the environment file (a new key would let banned people sign up again)' ;;
+  *) die 'could not check BAN_HASH_KEY against the ban list (no answer)' ;;
+esac
 
 if [[ ",$(env_get COMPOSE_PROFILES)," == *,idp-dev,* ]]; then
   # Keycloak's own database and role in the stack's Postgres (01 §8.2), made once; the password follows
@@ -803,6 +836,55 @@ if ! realtime_schema_ready; then
   log 'Realtime made its tables'
 fi
 
+# The same for Storage: b43_data_export_request inserts into storage.buckets, which only the Storage service's own
+# migrations make, and it starts with the rest of the stack in step 5. On a fresh database it is started first, and
+# the script waits for the columns that migration writes and for postgres's right to insert them (Storage grants it
+# later than it makes the columns, so a first start that stopped half way is started again). Storage v1.98.7 runs its
+# migrations before it listens, so a healthy container has made both: check that again when the image changes. Where
+# they exist (every later deploy), nothing is started.
+storage_wait="${COUSJ_STORAGE_WAIT_SECONDS:-300}"
+[[ "$storage_wait" =~ ^[0-9]{1,5}$ ]] || die 'COUSJ_STORAGE_WAIT_SECONDS must be a number of seconds'
+storage_schema_ready() {
+  local answer
+  answer="$(psql_as supabase_admin -At -c "select count(*) = 5 and coalesce(has_table_privilege('postgres', to_regclass('storage.buckets'), 'insert'), false) from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' and column_name in ('id', 'name', 'public', 'file_size_limit', 'allowed_mime_types')")" ||
+    die 'could not read the Storage tables from the database (psql failed: the log above says why)'
+  [[ "$answer" == t ]]
+}
+if ! storage_schema_ready; then
+  log 'Storage has not made its tables yet (a fresh database): starting it before the migrations'
+  compose "$release" up -d --wait storage || die 'Storage did not start'
+  storage_deadline=$((SECONDS + storage_wait))
+  until storage_schema_ready; do
+    ((SECONDS < storage_deadline)) ||
+      die "Storage did not create storage.buckets within ${storage_wait} s: read its log (docker logs supabase-storage)"
+    sleep 2
+  done
+  log 'Storage made its tables'
+fi
+
+# The same for Auth: b40_end_sessions makes a `language sql` function over auth.sessions, which Postgres checks as
+# it creates it, and only Auth's own migrations make that table. Auth runs its migrations before it listens, so a
+# healthy container has made it. Where postgres may already delete from it (every later deploy), nothing is started.
+auth_wait="${COUSJ_AUTH_WAIT_SECONDS:-300}"
+[[ "$auth_wait" =~ ^[0-9]{1,5}$ ]] || die 'COUSJ_AUTH_WAIT_SECONDS must be a number of seconds'
+auth_schema_ready() {
+  local answer
+  answer="$(psql_as supabase_admin -At -c "select coalesce(has_table_privilege('postgres', to_regclass('auth.sessions'), 'delete'), false)")" ||
+    die 'could not read the Auth tables from the database (psql failed: the log above says why)'
+  [[ "$answer" == t ]]
+}
+if ! auth_schema_ready; then
+  log 'Auth has not made its tables yet (a fresh database): starting it before the migrations'
+  compose "$release" up -d --wait auth || die 'Auth did not start'
+  auth_deadline=$((SECONDS + auth_wait))
+  until auth_schema_ready; do
+    ((SECONDS < auth_deadline)) ||
+      die "Auth did not create auth.sessions within ${auth_wait} s: read its log (docker logs supabase-auth)"
+    sleep 2
+  done
+  log 'Auth made its tables'
+fi
+
 # The migrations, in version order, each in its own transaction with its row in the CLI's own table, so
 # the Supabase CLI reads the same history (01 §5.4.5; ADR 0017 says why not `supabase db push` here).
 psql_as postgres <<'SQL'
@@ -846,6 +928,27 @@ alter database postgres set app.auth_allowed_tids = :'tids';
 alter database postgres set app.auth_allowed_email_domains = :'domains';
 SQL
 
+# The provider the app and the console open (01 §6.2: auth.provider). It is seeded keycloak, which production refuses,
+# so no administrator could sign in to change it: preflight holds AUTH_PROVIDER to azure there. Production only:
+# staging keeps what is saved.
+if [[ "$app_env" == production ]]; then
+  psql_as supabase_admin -v provider="$(env_get AUTH_PROVIDER)" <<'SQL'
+update public.app_settings set value = to_jsonb(:'provider'::text)
+  where key = 'auth.provider' and value is distinct from to_jsonb(:'provider'::text);
+SQL
+fi
+
+# The demo's legal texts (B43). Their migrations publish only where app.env says staging or local, and on a new host
+# every migration ran above, before it was set: so they are asked again here, in a new session that reads it, each in
+# its own transaction (two notices must not share a publication time). They publish nothing in production, and nothing
+# that is already there: the first texts only where there is no charter and no notice at all, so that this never puts a
+# first version over a later one.
+psql_as postgres <<'SQL'
+select private.publish_demo_legal_texts()
+  where not exists (select 1 from public.legal_documents as d where d.kind in ('charter', 'privacy_notice'));
+select private.publish_demo_privacy_v2();
+SQL
+
 # The Vault entries Postgres needs (01 §6.3; 08 §13.3): the internal functions' address and secret for
 # pg_net callers, and the ban-hash key. Created once, updated when the environment file changes.
 vault_sets="$(secret_sets fn_secret INTERNAL_FUNCTIONS_SECRET "$(env_get INTERNAL_FUNCTIONS_SECRET)" \
@@ -857,15 +960,28 @@ set log_min_error_statement = panic;
 set log_statement = none;
 set log_min_duration_statement = -1;
 set auto_explain.log_min_duration = -1;
+-- One transaction, with the ban list locked against new rows: the check before the migrations, made again, so a ban
+-- placed since then is not voided either.
+begin;
+lock table private.banned_subjects in share mode;
 create temporary table wanted (name text primary key, secret text not null);
 insert into wanted values
   ('internal_functions_url', :'fn_url'),
   ('internal_functions_secret', :'fn_secret'),
   ('ban_hash_key', :'ban_key');
+do $$
+begin
+  if exists (select 1 from private.banned_subjects) and exists (select 1 from vault.decrypted_secrets as s
+    join wanted as w using (name) where w.name = 'ban_hash_key' and s.decrypted_secret is distinct from w.secret) then
+    raise exception 'ban_key_changed_with_bans';
+  end if;
+end $$;
 select vault.update_secret(s.id, w.secret) from wanted w join vault.decrypted_secrets s using (name)
   where s.decrypted_secret is distinct from w.secret;
 select vault.create_secret(w.secret, w.name) from wanted w
   where not exists (select 1 from vault.secrets s where s.name = w.name);
+drop table wanted;
+commit;
 SQL
 } | psql_as supabase_admin -v fn_url='http://functions:9000'
 
@@ -875,12 +991,21 @@ psql_as supabase_admin <<'SQL'
 do $$
 declare
   worker text := coalesce(nullif(current_setting('pg_net.username', true), ''), 'postgres');
+  -- The database calls its own functions as postgres (private.call_function: push, receipts, export). The revoke
+  -- from public takes that right from it too, so it gets back by name what net.http_post runs, and no other role does.
+  f regprocedure;
 begin
   execute format('grant select, insert, update, delete on net.http_request_queue, net._http_response to %I',
     worker);
   revoke usage on schema net from public, anon, authenticated;
   revoke execute on all functions in schema net from public, anon, authenticated;
   revoke all on net.http_request_queue, net._http_response from public, anon, authenticated;
+  grant usage on schema net to postgres;
+  grant select, insert on net.http_request_queue to postgres;
+  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'net'::regnamespace
+      and p.proname in ('http_post', '_urlencode_string', '_encode_url_with_params_array', 'wake') loop
+    execute format('grant execute on function %s to postgres', f);
+  end loop;
 end $$;
 SQL
 
@@ -911,12 +1036,15 @@ PY
 # starts (SEED_SELF_HOST), in a deploy and outside one (a crash, a reboot, `docker restart`). So the values are not only
 # written once: a trigger on the row forces them on every insert and update, and the seed of a later start runs through
 # it (B16c; written once after the restart, a restart outside a deploy left private_only false until the next deploy).
+# PostgREST keeps its pooled database connections for up to 30 minutes (PGRST_DB_POOL_MAX_IDLETIME, compose override), and a
+# release with its own db folder recreates `db` while `rest` keeps running: its connections would be dead at the smoke
+# test, and any `alter database ... set` of this deploy would not reach its sessions. So it restarts with the others.
 # Auth and the functions runtime read their settings when they start; the functions runtime mounts its folder by path, so
 # it sees the staged folder only after a restart. On a first deploy the seeded row exists from Realtime's first start
 # until the statement below runs; there, and for up to 30 s after the statement (Realtime caches the tenant it served
 # last), the tenant is the seeded one: public channels allowed, upstream's limits. Channel data stays behind the policies
 # of realtime.messages.
-compose "$release" restart realtime auth functions >/dev/null
+compose "$release" restart realtime auth rest functions >/dev/null
 compose "$release" up -d --wait
 
 # The guard and the tenant row, after the last start of Realtime of this run. The limits are the trigger's arguments

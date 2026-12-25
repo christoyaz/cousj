@@ -71,10 +71,19 @@ const HEALTHY: [string, BoundedResult][] = [
   ['gitleaks git', scanned(99)],
   ['actionlint -version', ok('1.7.12\n')],
   ['zizmor --version', ok('zizmor 1.30.1\n')],
-  ['int:test pentest', ok(' Test Files  1 passed (1)\n      Tests  7 passed (7)\n')],
+  ['int:test pentest', ok(' Test Files  3 passed (3)\n      Tests  7 passed (7)\n')],
+  ['idp:test', ok(' Test Files  2 passed (2)\n      Tests  5 passed (5)\n')],
 ];
 
 const ATTACKS = ['tools/pentest/auth/pt-auth.int.test.ts', 'tools/pentest/lib/sign-in.ts'];
+
+/** The proofs the register may name outside tools/pentest, which the attack steps run too. */
+const OUTSIDE = [
+  'tools/realtime/user-topic.int.test.ts',
+  'tools/races/b33-races.int.test.ts',
+  'tools/keycloak/gotrue.int.test.ts',
+  'tools/keycloak/hooks.int.test.ts',
+];
 
 const REGISTER = 'PT-AUTH-01: tools/pentest/auth/pt-auth.int.test.ts\n';
 
@@ -95,7 +104,7 @@ function world(setup: World = {}) {
       writes.push([file, text]);
     },
     exists: (path) =>
-      (setup.files ?? ['tools/pentest', 'security/pt-coverage.yaml']).includes(path),
+      (setup.files ?? ['tools/pentest', 'security/pt-coverage.yaml', ...OUTSIDE]).includes(path),
     list: () => setup.attacks ?? ATTACKS,
     migrations: () => setup.migrations ?? APPLIED.map((version) => `${version}_b01_thing.sql`),
     readBinary: (path) =>
@@ -143,6 +152,7 @@ describe('the list of checks', () => {
       'db-lint',
       'db-advisors',
       'pentest',
+      'pentest-sign-in',
     ]);
   });
 
@@ -168,6 +178,7 @@ describe('the list of checks', () => {
       'db-lint',
       'db-advisors',
       'pentest',
+      'pentest-sign-in',
     ]);
     // The one address of the list is the audit's public registry, asserted above.
     const lines = all().map(line).join('\n').replace('https://registry.npmjs.org/', '');
@@ -373,10 +384,55 @@ describe('a run', () => {
   });
 
   it('runs the attack tests of tools/pentest and prints their register', async () => {
-    expect(line(byName('pentest'))).toBe('pnpm int:test pentest');
+    expect(line(byName('pentest'))).toBe(
+      'pnpm int:test pentest realtime/user-topic races/b33-races',
+    );
     const w = world();
     expect(await go(w)).toBe(0);
     expect(w.written.get('2026-12-23/20-pentest.txt')).toContain(REGISTER);
+  });
+
+  it('runs the proofs outside tools/pentest too, and counts them', async () => {
+    expect(line(byName('pentest'))).toBe(
+      'pnpm int:test pentest realtime/user-topic races/b33-races',
+    );
+    expect(line(byName('pentest-sign-in'))).toBe('pnpm idp:test keycloak/gotrue keycloak/hooks');
+    // The folder's file alone: the Realtime proof did not run.
+    const short = ' Test Files  1 passed (1)\n      Tests  7 passed (7)\n';
+    for (const [command, name] of [
+      ['int:test pentest', 'pentest'],
+      ['idp:test', 'pentest-sign-in'],
+    ] as const) {
+      const w = world({ answers: [[command, ok(short)]] });
+      expect(await go(w), name).toBe(1);
+      expect(w.summary(), name).toContain(`| ${name} | NOT RUN |`);
+    }
+  });
+
+  it('says in the reports that unit tests the register cites are not run here', async () => {
+    const w = world();
+    expect(await go(w)).toBe(0);
+    expect(w.summary()).toContain('The unit tests cited by security/pt-coverage.yaml');
+  });
+
+  it('refuses a register proof that is missing or that no step runs', async () => {
+    const base = ['tools/pentest', 'security/pt-coverage.yaml'];
+    const other = 'tools/seed/seed.int.test.ts';
+    for (const [setup, said] of [
+      [
+        { register: `${REGISTER}PT-RT-01: ${OUTSIDE[0] ?? ''}\n`, files: base },
+        `names files that do not exist: ${OUTSIDE[0] ?? ''}`,
+      ],
+      [
+        { register: `${REGISTER}PT-X-01: ${other}\n`, files: [...base, ...OUTSIDE, other] },
+        `names tests no attack step runs: ${other}`,
+      ],
+    ] satisfies [World, string][]) {
+      const w = world(setup);
+      expect(await go(w), said).toBe(1);
+      expect(w.executed(byName('pentest')), said).toBe(false);
+      expect(w.written.get('2026-12-23/20-pentest.txt'), said).toContain(said);
+    }
   });
 
   it('never passes the attack tests silently: missing, empty or partly skipped', async () => {
@@ -386,7 +442,7 @@ describe('a run', () => {
       expect(w.executed(byName('pentest'))).toBe(false);
       expect(w.summary()).toMatch(/\| pentest \| NOT RUN \|/);
     }
-    const files = ' Test Files  1 passed (1)\n';
+    const files = ' Test Files  2 passed (2)\n';
     for (const [output, result] of [
       ['No test files found\n', 'FAILED'],
       [`${files}      Tests  no tests\n`, 'FAILED'],
@@ -398,7 +454,7 @@ describe('a run', () => {
       // A test that prints a summary of its own must not hide the real one, which comes last.
       [`      Tests  7 passed (7)\n${files}      Tests  2 passed | 1 skipped (3)\n`, 'NOT RUN'],
       // Fewer files ran than tools/pentest holds.
-      [' Test Files  1 passed | 1 skipped (2)\n      Tests  7 passed (7)\n', 'NOT RUN'],
+      [' Test Files  2 passed | 1 skipped (3)\n      Tests  7 passed (7)\n', 'NOT RUN'],
     ] as const) {
       const w = world({ answers: [['int:test pentest', ok(output)]] });
       expect(await go(w), output).toBe(1);
@@ -529,5 +585,13 @@ describe('the helpers', () => {
     expect(local).not.toBe('zizmor');
     expect(toolPath('zizmor', 'linux', {}, () => false)).toBe('zizmor');
     expect(toolPath('zizmor', 'win32', {}, () => true)).toMatch(/zizmor\.exe$/);
+  });
+});
+
+describe('what the run says it does not cover', () => {
+  it('does not call a script of this repository unwritten', () => {
+    const runner = read('tools/security/all.ts');
+    expect(exists('security/demo-attacks.sh')).toBe(true);
+    expect(runner).not.toContain('demo-attacks.sh: not written');
   });
 });

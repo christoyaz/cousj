@@ -1,10 +1,10 @@
 // M60's route (05 §3.2 `(account)/privacy/export`; B43 part 4b): reads get_data_export (queries.ts), asks for the
-// file with the export-my-data function, and opens a fresh signed link in the phone's browser, only when the link
+// file with the export-my-data function, and downloads a fresh signed link's file for the share sheet, only when the link
 // is on this build's own API origin. A request that gets no answer (a 502, a lost connection, a timeout) is
 // followed by a read, never by a second request. While the export prepares, the page reads it again. The
 // link is never stored or shown. lib/supabase is a fake; the data is fictitious.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AppState, Linking, type AppStateStatus } from 'react-native';
+import { AppState, Linking, Platform, type AppStateStatus } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { ExportRoute } from '../screens/ExportRoute';
 
@@ -74,6 +74,41 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn(), canGoBack: () => true }),
 }));
 
+// The two native modules, faked: the download writes nothing, the share sheet is a promise the case controls.
+const mockDownload = jest.fn<Promise<{ uri: string }>, [string, unknown, unknown]>();
+const mockFiles: string[] = [];
+jest.mock('expo-file-system', () => {
+  class Directory {
+    uri: string;
+    constructor(...parts: (string | { uri: string })[]) {
+      this.uri = parts.map((p) => (typeof p === 'string' ? p : p.uri)).join('/');
+    }
+    get exists() {
+      return mockFiles.some((f) => f.startsWith(this.uri));
+    }
+    create() {}
+    delete() {
+      mockFiles.splice(0, mockFiles.length, ...mockFiles.filter((f) => !f.startsWith(this.uri)));
+    }
+  }
+  class File extends Directory {
+    static downloadFileAsync = (url: string, to: unknown, options: unknown) =>
+      mockDownload(url, to, options);
+  }
+  return { Directory, File, Paths: { cache: { uri: 'file:///cache' } } };
+});
+const mockShare = jest.fn<Promise<void>, [string, unknown]>();
+jest.mock('expo-sharing', () => ({
+  shareAsync: (uri: string, options: unknown) => mockShare(uri, options),
+}));
+const FILE = expect.stringMatching(
+  /^file:\/\/\/cache\/export\/\d+\/cousj-data\.zip$/u,
+) as unknown as string;
+// A file of the cache that is not the export's.
+const OTHER = 'file:///cache/http-cache/a';
+const LEFT = 'file:///cache/export/1/cousj-data.zip';
+const os = Platform.OS;
+
 let open: jest.SpyInstance;
 beforeEach(() => {
   mockReads = [readOf(null)];
@@ -83,9 +118,24 @@ beforeEach(() => {
   mockRpc.mockClear();
   mockPush.mockClear();
   open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  mockFiles.length = 0;
+  mockFiles.push(OTHER);
+  mockDownload.mockReset().mockImplementation((_url, to) => {
+    const { uri } = to as { uri: string };
+    mockFiles.push(uri);
+    return Promise.resolve({ uri });
+  });
+  // The share sheet can only open a file that is there.
+  mockShare
+    .mockReset()
+    .mockImplementation((uri) =>
+      mockFiles.includes(uri) ? Promise.resolve() : Promise.reject(new Error('no such file')),
+    );
+  Platform.OS = 'ios';
 });
 afterEach(() => {
   open.mockRestore();
+  Platform.OS = os;
 });
 
 describe('ExportRoute (M60 wired)', () => {
@@ -101,12 +151,21 @@ describe('ExportRoute (M60 wired)', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  it('Save or share signs a fresh link and opens it, and shows it nowhere', async () => {
+  it('Save or share signs a fresh link, downloads it, opens the share sheet and keeps no copy', async () => {
     mockReads = [readOf('ready')];
     mockInvoke.mockResolvedValue(ready());
     await renderWithI18n(<ExportRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Save or share' }));
-    await waitFor(() => expect(open).toHaveBeenCalledWith(LINK));
+    await waitFor(() =>
+      expect(mockShare).toHaveBeenCalledWith(
+        FILE,
+        expect.objectContaining({ mimeType: 'application/zip' }),
+      ),
+    );
+    expect(mockDownload.mock.calls[0]?.[0]).toBe(LINK);
+    await waitFor(() => expect(mockFiles).toEqual([OTHER]));
+    // The link itself never leaves the app: no browser, and no share of the link.
+    expect(open).not.toHaveBeenCalled();
     expect(mockInvoke).toHaveBeenCalledWith(`export-my-data?export_id=${ID}`, expect.anything());
     expect(mockInvoke.mock.calls[0]?.[1].method).toBe('GET');
     expect(screen.queryByText(/token=/u)).toBeNull();
@@ -115,7 +174,7 @@ describe('ExportRoute (M60 wired)', () => {
   it.each([
     ['another host', 'https://evil.test/storage/v1/object/sign/exports/u/e.zip?token=abc'],
     ['a look-alike host', `${API}.evil.test/storage/v1/object/sign/exports/u/e.zip?token=abc`],
-  ])('never opens a link on %s', async (_name, url) => {
+  ])('never downloads a link on %s', async (_name, url) => {
     mockReads = [readOf('ready')];
     mockInvoke.mockResolvedValue(ready(url));
     await renderWithI18n(<ExportRoute />);
@@ -124,15 +183,66 @@ describe('ExportRoute (M60 wired)', () => {
       await screen.findByText("We couldn't open your file safely. Try again."),
     ).toBeOnTheScreen();
     expect(open).not.toHaveBeenCalled();
+    expect(mockDownload).not.toHaveBeenCalled();
   });
 
-  it('says so when the phone cannot open the link', async () => {
+  it.each(
+    (['ios', 'android'] as const).flatMap((phone) => [
+      [
+        phone,
+        'the download fails',
+        () => mockDownload.mockRejectedValue(new Error('404')),
+      ] as const,
+      [
+        phone,
+        'the share sheet cannot open',
+        () => mockShare.mockRejectedValue(new Error('no sheet')),
+      ] as const,
+    ]),
+  )('on %s says so, and keeps no copy, when %s', async (phone, _name, fail) => {
+    Platform.OS = phone;
     mockReads = [readOf('ready')];
     mockInvoke.mockResolvedValue(ready());
-    open.mockRejectedValue(new Error('no browser'));
+    fail();
     await renderWithI18n(<ExportRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Save or share' }));
     expect(await screen.findByText("We couldn't open your file. Try again.")).toBeOnTheScreen();
+    expect(mockFiles).toEqual([OTHER]);
+  });
+
+  it('on Android keeps the copy for the app that was chosen, until the next visit to the page', async () => {
+    Platform.OS = 'android';
+    mockReads = [readOf('ready')];
+    mockInvoke.mockResolvedValue(ready());
+    const view = await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save or share' }));
+    await waitFor(() => expect(mockShare).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(mockFiles).toEqual([OTHER, FILE]);
+    await view.unmount();
+    await renderWithI18n(<ExportRoute />);
+    await waitFor(() => expect(mockFiles).toEqual([OTHER]));
+  });
+
+  it('on Android removes the last copy at the next export', async () => {
+    Platform.OS = 'android';
+    mockReads = [readOf('ready')];
+    mockInvoke.mockResolvedValue(ready());
+    await renderWithI18n(<ExportRoute />);
+    const share = await screen.findByRole('button', { name: 'Save or share' });
+    await fireEvent.press(share);
+    await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(1));
+    // The folder is named after the clock: let it move on.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await fireEvent.press(share);
+    await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(2));
+    expect(mockFiles).toEqual([OTHER, mockShare.mock.calls[1]?.[0]]);
+  });
+
+  it('removes a copy left by an app that was closed with the share sheet open', async () => {
+    mockFiles.push(LEFT);
+    await renderWithI18n(<ExportRoute />);
+    await waitFor(() => expect(mockFiles).toEqual([OTHER]));
   });
 
   it('a refused request says why, in the words of a daily limit', async () => {
@@ -226,6 +336,49 @@ describe('ExportRoute (M60 wired)', () => {
     expect(await screen.findByRole('button', { name: 'Request my data' })).toBeEnabled();
   });
 
+  it('keeps a failed request written on the page, as a line of its own, until the member asks again', async () => {
+    mockReads = [readOf(null), readOf(null)];
+    mockInvoke.mockResolvedValue({
+      data: null,
+      error: { message: 'Edge Function returned a non-2xx status code' },
+      response: new Response(JSON.stringify({ code: 'internal' }), { status: 500 }),
+    });
+    await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Something went wrong. Try again, or contact help with code M60.',
+    );
+    // The line is the page's own, not a snackbar's: it stays while nothing else happens.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByRole('alert')).toBeOnTheScreen();
+    mockReads = [readOf('preparing')];
+    mockInvoke.mockResolvedValue({ data: {}, error: null, response: new Response('{}') });
+    await fireEvent.press(screen.getByRole('button', { name: 'Request my data' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('drops a lost-answer line once a later read shows the export was made', async () => {
+    const down = { data: null, error: { message: 'network' }, status: 0 };
+    mockReads = [readOf(null), down, readOf('ready')];
+    mockInvoke.mockResolvedValue(ready());
+    let onChange: (state: AppStateStatus) => void = () => undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementationOnce((_type, handler) => {
+      onChange = handler;
+      return { remove: jest.fn() };
+    });
+    await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Request my data' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No connection/u);
+    // Back on the network, the app returns to the front: the export is there, and the old words go.
+    await act(() => {
+      onChange('active');
+    });
+    expect(await screen.findByText('Your file is ready')).toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('says nothing of a lost answer when the read shows the export was made', async () => {
     mockReads = [readOf(null), readOf('preparing')];
     mockInvoke.mockResolvedValue({ data: null, error: { message: 'Failed to send a request' } });
@@ -257,7 +410,33 @@ describe('ExportRoute (M60 wired)', () => {
     expect(screen.getByRole('button', { name: 'Save or share' })).toBeOnTheScreen();
   });
 
-  it('never opens the browser once the member has left the page', async () => {
+  it('shares nothing once the member has left the page during the download', async () => {
+    mockReads = [readOf('ready')];
+    mockInvoke.mockResolvedValue(ready());
+    let done!: () => void;
+    mockDownload.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          done = () => {
+            mockFiles.push(LEFT);
+            resolve({ uri: LEFT });
+          };
+        }),
+    );
+    const view = await renderWithI18n(<ExportRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save or share' }));
+    await waitFor(() => expect(mockDownload).toHaveBeenCalled());
+    await view.unmount();
+    // The download itself was given the signal that leaving aborts.
+    const options = mockDownload.mock.calls[0]?.[2] as { signal: AbortSignal };
+    expect(options.signal.aborted).toBe(true);
+    done();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(mockShare).not.toHaveBeenCalled();
+    expect(mockFiles).toEqual([OTHER]);
+  });
+
+  it('never downloads once the member has left the page', async () => {
     mockReads = [readOf('ready')];
     let answer!: (value: unknown) => void;
     mockInvoke.mockReturnValue(new Promise((resolve) => (answer = resolve)));
@@ -266,6 +445,7 @@ describe('ExportRoute (M60 wired)', () => {
     await view.unmount();
     answer(ready());
     await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(mockDownload).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
   });
 

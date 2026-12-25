@@ -9,6 +9,8 @@ import type { SettingRow } from '@cousj/schemas';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { draftOf, parseDraft, showValue, type Draft } from '../pages/settings/draft';
+import { takeLostFocus } from './focus';
+import { SETTING_HELP } from './setting-help';
 import { ReasonDialog, type ReasonResult } from './ReasonDialog';
 import { Button } from './ui/Button';
 import { Input, Textarea } from './ui/Field';
@@ -20,6 +22,8 @@ export interface VersionedSettingsFormProps {
   pending: boolean;
   /** An error to show inside the reason dialog (a refused save the staff member can fix). */
   failure?: ReactNode;
+  /** A key the page already says was changed by someone else, so the form does not say it twice. */
+  toldKey?: string;
   onSave: (changes: SettingChange[], result: ReasonResult) => void;
 }
 
@@ -28,14 +32,43 @@ export function VersionedSettingsForm({
   canEdit,
   pending,
   failure,
+  toldKey,
   onSave,
 }: VersionedSettingsFormProps) {
   const { t } = useTranslation();
   // A draft remembers the version of the row it was typed over. When the registry is read again and the key has a new
   // version (another admin saved it, or this save landed), the draft is dropped and the new value shown, so a stale
   // edit is never sent with a newer version (that would defeat `version_conflict`).
-  const [drafts, setDrafts] = useState<Record<string, { draft: Draft; version: number }>>({});
+  const [drafts, setDrafts] = useState<
+    Record<string, { draft: Draft; version: number; base: unknown }>
+  >({});
   const [open, setOpen] = useState(false);
+  // The keys whose typed value was dropped because someone else saved them.
+  const [lost, setLost] = useState<readonly string[]>([]);
+  // A draft typed over a version that has since moved is dropped. When it asked for something else than the value now
+  // shown, the page says so and the review closes: what is left is reviewed again, never saved as a part unseen.
+  const stale = rows.filter((row) => {
+    const entry = drafts[row.key];
+    return entry !== undefined && entry.version !== row.version;
+  });
+  if (stale.length > 0) {
+    // Overtaken: it asked for a change to the value it was typed over, and for something else than the value now.
+    const overtaken = stale.filter((row) => {
+      const entry = drafts[row.key];
+      if (entry === undefined) return false;
+      const parsed = parseDraft(row, entry.draft);
+      if (parsed.issue !== null) return true;
+      const typed = canonical(parsed.value);
+      return typed !== canonical(row.value) && typed !== canonical(entry.base);
+    });
+    setDrafts((all) =>
+      Object.fromEntries(Object.entries(all).filter(([key]) => !stale.some((r) => r.key === key))),
+    );
+    if (overtaken.length > 0) {
+      setLost((keys) => [...new Set([...keys, ...overtaken.map((row) => row.key)])]);
+      setOpen(false);
+    }
+  }
 
   const groups = [...new Set(rows.map((row) => row.group))];
   const edits = rows.flatMap((row) => {
@@ -66,8 +99,10 @@ export function VersionedSettingsForm({
                 .filter((row) => row.group === group)
                 .map((row) => (
                   <div key={row.key} className="flex flex-wrap gap-2">
-                    <dt className="font-medium">{row.key}</dt>
-                    <dd className="font-mono text-muted-foreground">{showValue(row.value)}</dd>
+                    <dt className="font-medium wrap-anywhere">{row.key}</dt>
+                    <dd className="font-mono wrap-anywhere text-muted-foreground">
+                      {showValue(row.value)}
+                    </dd>
                   </div>
                 ))}
             </dl>
@@ -85,6 +120,13 @@ export function VersionedSettingsForm({
         if (valid) setOpen(true);
       }}
     >
+      {lost
+        .filter((key) => key !== toldKey)
+        .map((key) => (
+          <p key={key} role="alert" tabIndex={-1} ref={takeLostFocus} className="wrap-anywhere">
+            {t('console.settings.conflict', { key })}
+          </p>
+        ))}
       {groups.map((group) => (
         <GroupSection key={group} group={group}>
           <div className="grid gap-4">
@@ -99,9 +141,13 @@ export function VersionedSettingsForm({
                       ? (drafts[row.key]?.draft ?? draftOf(row))
                       : draftOf(row)
                   }
-                  onChange={(draft) =>
-                    setDrafts((all) => ({ ...all, [row.key]: { draft, version: row.version } }))
-                  }
+                  onChange={(draft) => {
+                    setLost((keys) => keys.filter((key) => key !== row.key));
+                    setDrafts((all) => ({
+                      ...all,
+                      [row.key]: { draft, version: row.version, base: row.value },
+                    }));
+                  }}
                 />
               ))}
           </div>
@@ -123,8 +169,8 @@ export function VersionedSettingsForm({
             <ul className="grid gap-1">
               {edits.map(({ row, parsed }) => (
                 <li key={row.key} className="flex flex-wrap gap-2">
-                  <span className="font-medium">{row.key}</span>
-                  <span className="font-mono">
+                  <span className="font-medium wrap-anywhere">{row.key}</span>
+                  <span className="font-mono wrap-anywhere">
                     {t('console.settings.diff', {
                       old: showValue(row.value),
                       new: parsed.issue === null ? showValue(parsed.value) : '',
@@ -136,7 +182,10 @@ export function VersionedSettingsForm({
             {failure}
           </div>
         }
-        onConfirm={(result) => onSave(changes, result)}
+        onConfirm={(result) => {
+          setLost([]);
+          onSave(changes, result);
+        }}
       />
     </form>
   );
@@ -181,11 +230,22 @@ function SettingField({
   const schema = row.value_schema;
   const issue = parsed.issue;
   const unit = typeof schema['unit'] === 'string' ? schema['unit'] : null;
-  const help =
-    row.description_key !== null && i18n.exists(row.description_key)
-      ? t(row.description_key)
-      : null;
+  const helpKey = SETTING_HELP.get(row.description_key ?? '');
+  const help = helpKey !== undefined && i18n.exists(helpKey) ? t(helpKey) : null;
   const disabled = !row.editable;
+  // The bounds show before a mistake (06 §8.2), on their own line.
+  const bounds = [
+    typeof schema['minimum'] === 'number'
+      ? t('console.settings.issue.minimum', { bound: schema['minimum'] })
+      : null,
+    typeof schema['maximum'] === 'number'
+      ? t('console.settings.issue.maximum', { bound: schema['maximum'] })
+      : null,
+  ]
+    .filter((part) => part !== null)
+    .join(' ');
+  const boundsId = `${id}-bounds`;
+  const described = bounds === '' ? hintId : `${hintId} ${boundsId}`;
   const message =
     issue === null
       ? null
@@ -198,7 +258,7 @@ function SettingField({
     id,
     disabled,
     'aria-invalid': issue !== null,
-    'aria-describedby': issue === null ? hintId : `${hintId} ${alertId}`,
+    'aria-describedby': issue === null ? described : `${described} ${alertId}`,
   } as const;
 
   let control;
@@ -262,14 +322,14 @@ function SettingField({
       {isSwitch ? (
         <label
           htmlFor={id}
-          className="flex min-h-12 w-fit cursor-pointer items-center gap-3 font-medium"
+          className="flex min-h-12 w-fit cursor-pointer items-center gap-3 font-medium wrap-anywhere"
         >
           {control}
           {row.key}
         </label>
       ) : (
         <>
-          <label htmlFor={id} className="font-medium">
+          <label htmlFor={id} className="font-medium wrap-anywhere">
             {row.key}
           </label>
           {control}
@@ -284,6 +344,11 @@ function SettingField({
           .filter((part) => part !== null)
           .join(' · ')}
       </p>
+      {bounds === '' ? null : (
+        <p id={boundsId} className="text-sm text-muted-foreground">
+          {bounds}
+        </p>
+      )}
       {message === null ? null : (
         <p id={alertId} role="alert" className="text-sm text-destructive">
           {message}

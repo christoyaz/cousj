@@ -5,11 +5,17 @@
 // Each answer is parsed with @cousj/schemas and settles as the other reads do (first-run-reads.ts): the server's parsed error (`forbidden`, `mfa_required`, `not_found`), a
 // fault on the way, or the `unknown` error on a malformed answer. The caller owns the time limit.
 import {
+  parseRemovedMessage,
   parseReportAction,
+  parseReportConversation,
   parseReportDetail,
   parseReportList,
+  parseSecurityCancel,
+  type RemovedMessage,
   type ReportAction,
+  type SecurityCancel,
   type ReportCategory,
+  type ReportConversation,
   type ReportDetail,
   type ReportList,
   type ReportSource,
@@ -146,5 +152,115 @@ export const adminDismissReport = reasoned('admin_dismiss_report');
 export const adminEscalateReport = reasoned('admin_escalate_report');
 /** Reopens a closed report (admin); an escalated one comes back escalated. */
 export const adminReopenReport = reasoned('admin_reopen_report');
+
+/** The part of a client the conversation calls use; a SupabaseClient typed with the generated Database has it. */
+export interface ReportConversationClient {
+  rpc(
+    name: 'admin_get_report_conversation',
+    args: { p_report_id: string; p_reason: string },
+  ): { abortSignal(signal: AbortSignal): Pending };
+  rpc(
+    name: 'admin_remove_message',
+    args: {
+      p_report_id: string;
+      p_message_id: number;
+      p_reason: string;
+      p_client_request_id: string;
+    },
+  ): { abortSignal(signal: AbortSignal): Pending };
+}
+
+/** The report's attached conversation; every call is audited, so the reason is 10 to 500 characters. */
+export async function adminGetReportConversation(
+  client: ReportConversationClient,
+  reportId: string,
+  reason: string,
+  signal: AbortSignal,
+): Promise<RpcResult<ReportConversation>> {
+  return settle(
+    await client
+      .rpc('admin_get_report_conversation', { p_report_id: reportId, p_reason: reason })
+      .abortSignal(signal),
+    signal,
+    parseReportConversation,
+  );
+}
+
+export interface RemoveMessageRequest {
+  reportId: string;
+  messageId: string;
+  reason: string;
+  /** Replays the same removal when sent again. */
+  clientRequestId: string;
+}
+
+/** Hides one message of the report's conversation from both members (the report must be taken). */
+export async function adminRemoveMessage(
+  client: ReportConversationClient,
+  { reportId, messageId, reason, clientRequestId }: RemoveMessageRequest,
+  signal: AbortSignal,
+): Promise<RpcResult<RemovedMessage>> {
+  return settle(
+    await client
+      .rpc('admin_remove_message', {
+        p_report_id: reportId,
+        p_message_id: Number(messageId),
+        p_reason: reason,
+        p_client_request_id: clientRequestId,
+      })
+      .abortSignal(signal),
+    signal,
+    parseRemovedMessage,
+  );
+}
+
+/** The part of a client adminSecurityCancel uses; a SupabaseClient typed with the generated Database has it. */
+export interface SecurityCancelClient {
+  rpc(
+    name: 'admin_security_cancel',
+    args: {
+      p_trip_id: string;
+      p_scope: string;
+      p_reason: string;
+      p_user_message?: string;
+      p_report_ids: string[];
+      p_client_request_id: string;
+    },
+  ): { abortSignal(signal: AbortSignal): Pending };
+}
+
+export interface SecurityCancelRequest {
+  tripId: string;
+  /** This trip, or it and every coming trip of its series (which ends). */
+  scope: 'occurrence' | 'series_future';
+  reason: string;
+  /** Shown to the driver, the passengers and the requesters; null for the standard text alone. */
+  userMessage: string | null;
+  /** Reports this cancel answers; each stays open. */
+  reportIds: readonly string[];
+  clientRequestId: string;
+}
+
+/** Cancels a trip for safety (06 §9.3): moderator or admin with MFA; `involved_party` when the caller is one. */
+export async function adminSecurityCancel(
+  client: SecurityCancelClient,
+  { tripId, scope, reason, userMessage, reportIds, clientRequestId }: SecurityCancelRequest,
+  signal: AbortSignal,
+): Promise<RpcResult<SecurityCancel>> {
+  return settle(
+    await client
+      .rpc('admin_security_cancel', {
+        p_trip_id: tripId,
+        p_scope: scope,
+        p_reason: reason,
+        ...(userMessage === null ? {} : { p_user_message: userMessage }),
+        p_report_ids: [...reportIds],
+        p_client_request_id: clientRequestId,
+      })
+      .abortSignal(signal),
+    signal,
+    parseSecurityCancel,
+  );
+}
 
 export { REPORT_CATEGORIES, REPORT_SOURCES, REPORT_STATUSES } from '@cousj/schemas';

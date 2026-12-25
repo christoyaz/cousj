@@ -16,6 +16,7 @@ import {
   REALTIME_VSN,
   createClient,
   openLiveChannel,
+  sendMessage,
   subscribeConversation,
   subscribeLiveRestart,
   subscribeNotifications,
@@ -24,6 +25,7 @@ import {
   watchLiveCar,
   type RealtimeChannel,
 } from '@cousj/api-client';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { PERSONA_PASSWORD } from '../keycloak/realm.ts';
 import {
@@ -41,7 +43,6 @@ import {
 const API = process.env['SUPABASE_API_URL'] ?? 'http://127.0.0.1:54321';
 const AUTH = `${API}/auth/v1`;
 const REDIRECT = 'cousj-dev://auth/callback';
-const DB_CONTAINER = 'supabase_db_cousj';
 
 /** The local stack's publishable key, from the CLI (a local default, never printed). */
 function publishableKey(): string {
@@ -913,6 +914,65 @@ describe('the conversation: topic, live (B35; 02 §7.2; 08 §6.8 :650, PT-RT-01 
     );
   });
 
+  // PT-RT-02, PT-RT-03: a channel joined before a block or a cancellation. Realtime keeps a connection's
+  // authorisation until a new token arrives (08 §6.8), so each case pushes one, as the app's refresh does.
+  async function pushNewToken(member: Client): Promise<void> {
+    const { data, error } = await member.auth.refreshSession();
+    expect(error).toBeNull();
+    const token = data.session?.access_token;
+    await until(() => member.realtime.accessTokenValue === token, 'the socket to take the token');
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
+  const settle = (): Promise<unknown> => new Promise((resolve) => setTimeout(resolve, 3000));
+
+  it('a block ends an open conversation: channel once the token is refreshed (PT-RT-02)', async () => {
+    const { conversationId, undo } = plantConversation(karimId, mayaId);
+    onTestFinished(undo);
+    const passenger = await join(maya, `conversation:${conversationId}`);
+    writeMessage(conversationId, karimId, 'A fictitious line before the block.');
+    await until(() => passenger.received.length === 1, 'the open channel receives');
+    execFileSync('docker', [...PSQL, '-v', 'ON_ERROR_STOP=1'], {
+      input: `insert into public.blocks (blocker_id, blocked_id) values ('${karimId}', '${mayaId}');\n`,
+      stdio: ['pipe', 'ignore', 'pipe'],
+    });
+    await pushNewToken(maya);
+    writeMessage(conversationId, karimId, 'A fictitious line after the block.');
+    await settle();
+    expect(passenger.received).toHaveLength(1);
+  });
+
+  it('a cancelled seat ends an open trip: channel once the token is refreshed (PT-RT-03)', async () => {
+    const { conversationId, undo } = plantConversation(karimId, mayaId);
+    onTestFinished(undo);
+    const psql = (query: string): string =>
+      execFileSync('docker', [...PSQL, '-v', 'ON_ERROR_STOP=1'], {
+        input: `${query}\n`,
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      }).trim();
+    const [tripId = '', bookingId = ''] = psql(
+      `select b.trip_id, b.id from public.conversations as c join public.bookings as b on b.id = c.booking_id
+       where c.id = '${conversationId}';`,
+    ).split('|');
+    const counters = (): [number, number] => {
+      const [editSeq = '0', routeVersion = '0'] = psql(
+        `select edit_seq, route_version from public.trips where id = '${tripId}';`,
+      ).split('|');
+      return [Number(editSeq), Number(routeVersion)];
+    };
+    const passenger = await join(maya, `trip:${tripId}`);
+    sender.sendTrip(tripId, ...counters());
+    await until(() => passenger.received.length === 1, 'the open channel receives');
+    psql(
+      `update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now() where id = '${bookingId}';`,
+    );
+    await pushNewToken(maya);
+    const before = passenger.received.length;
+    sender.sendTrip(tripId, ...counters());
+    await settle();
+    expect(passenger.received).toHaveLength(before);
+  });
+
   it("the app's own subscribeConversation hands on the message.created Realtime delivers, message id and all", async () => {
     const { conversationId, undo } = plantConversation(karimId, mayaId);
     onTestFinished(undo);
@@ -952,10 +1012,12 @@ describe('the conversation: topic, live (B35; 02 §7.2; 08 §6.8 :650, PT-RT-01 
 function plantLiveSession(
   driverId: string,
   passengerId: string,
-): { sessionId: string; tripId: string; undo: () => void } {
+): { sessionId: string; tripId: string; expiresAtMs: number; undo: () => void } {
   const tripId = randomUUID();
   const bookingId = randomUUID();
   const sessionId = randomUUID();
+  // two hours from now, to the whole second, so a test can name the exact instant the row holds
+  const expiresAtMs = Math.floor((Date.now() + 2 * 60 * 60 * 1000) / 1000) * 1000;
   plantTrip(tripId, driverId);
   // Both are marked onboarded for the test (the topic asks for an active member) and put back after.
   const onboarded = execFileSync('docker', [...PSQL, '-v', 'ON_ERROR_STOP=1'], {
@@ -971,7 +1033,7 @@ function plantLiveSession(
     update public.trips set status = 'in_progress', started_at = now(), driver_started_at = now() where id = '${tripId}';
     update public.app_settings set value = 'true'::jsonb where key = 'features.live_location';
     insert into public.live_sessions (id, trip_id, driver_id, consent_version, started_at, expires_at)
-    values ('${sessionId}', '${tripId}', '${driverId}', 'live_location@v2', now(), now() + interval '2 hours');\n`,
+    values ('${sessionId}', '${tripId}', '${driverId}', 'live_location@v2', now(), '${new Date(expiresAtMs).toISOString()}');\n`,
     encoding: 'utf8',
     stdio: ['pipe', 'pipe', 'pipe'],
   }).trim();
@@ -982,6 +1044,7 @@ function plantLiveSession(
   return {
     sessionId,
     tripId,
+    expiresAtMs,
     undo: () => {
       execFileSync('docker', [...PSQL, '-v', 'ON_ERROR_STOP=1'], {
         input: `delete from realtime.messages where topic = 'live:${sessionId}';
@@ -1008,6 +1071,67 @@ function storedOn(topic: string): number {
     }).trim(),
   );
 }
+
+describe('the word filter over PostgREST (B39; 08 §9.4)', () => {
+  it('a refused line answers invalid_input with HTTP 400, and its hit is committed', async () => {
+    const { conversationId, undo } = plantConversation(karimId, mayaId);
+    onTestFinished(undo);
+    const sql = (input: string): string =>
+      execFileSync('docker', [...PSQL, '-v', 'ON_ERROR_STOP=1'], {
+        input,
+        encoding: 'utf8',
+      }).trim();
+    const before = sql(
+      `select value from public.app_settings where key = 'moderation.denylist';\n`,
+    );
+    const hits = `from private.rate_limit_counters where action = 'filter_hit@60' and subject = '${mayaId}'`;
+    onTestFinished(() => {
+      sql(`update public.app_settings set value = '${before}' where key = 'moderation.denylist';
+        delete ${hits};\n`);
+    });
+    sql(`update public.app_settings set value = '["zzslur"]' where key = 'moderation.denylist';\n`);
+
+    const answer = await maya.rpc('send_message', {
+      p_conversation_id: conversationId,
+      p_body: 'a zzslur line',
+    });
+    expect(answer.status).toBe(400);
+    expect(answer.error).toMatchObject({ code: 'PT400', message: 'invalid_input' });
+    const typed = await sendMessage(
+      maya,
+      conversationId,
+      { body: 'a zzslur line' },
+      randomUUID(),
+      new AbortController().signal,
+    );
+    expect(typed).toMatchObject({ error: { code: 'invalid_input' } });
+
+    // PostgREST cannot write this function's answer as GeoJSON: it would fail after the call and roll the hit back.
+    const session = (await maya.auth.getSession()).data.session;
+    const geo = await Promise.all(
+      ['a zzslur line', 'an ordinary line'].map(async (body) => {
+        const response = await fetch(`${API}/rest/v1/rpc/send_message`, {
+          method: 'POST',
+          headers: {
+            apikey: KEY,
+            authorization: `Bearer ${session?.access_token ?? ''}`,
+            accept: 'application/geo+json',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ p_conversation_id: conversationId, p_body: body }),
+        });
+        return [response.status, await response.json()] as const;
+      }),
+    );
+    expect(geo[0]).toEqual(geo[1]);
+    expect(geo[0]?.[1]).toMatchObject({ message: 'invalid_input' });
+
+    expect(sql(`select coalesce(sum(hits), 0) ${hits};\n`)).toBe('2');
+    expect(
+      sql(`select count(*) from public.messages where conversation_id = '${conversationId}';\n`),
+    ).toBe('0');
+  });
+});
 
 describe('the live: topic, live (B38a part 2; 02 §7.2; 08 §6.8, L-3, PT-LIVE-01..03)', () => {
   it('the driver sends a position and the booked passenger receives it; the passenger sends nothing; nothing is stored', async () => {
@@ -1110,7 +1234,7 @@ describe("the live: topic, the passenger's own watcher (B38a part 2; 04 §5.5; 0
   };
 
   it('the booked passenger sees the session and receives the driver position the server forwards', async () => {
-    const { sessionId, tripId, undo } = plantLiveSession(karimId, mayaId);
+    const { sessionId, tripId, expiresAtMs, undo } = plantLiveSession(karimId, mayaId);
     onTestFinished(undo);
     const driver = await join(karim, `live:${sessionId}`);
     const seen: { pos: unknown[]; session: unknown[]; join: string[] } = {
@@ -1130,7 +1254,14 @@ describe("the live: topic, the passenger's own watcher (B38a part 2; 04 §5.5; 0
       watch.close();
     });
     await until(() => seen.join.includes('joined'), 'the watcher to join the session topic');
-    expect(seen.session[0]).toEqual({ status: 'active', sessionId });
+    // `expiresAt` is the row's own time limit, which a booked passenger may read (08 §8.2): the phone infers "Sharing
+    // ended (time limit)" from it (05 M36, 08 L-5). The same instant the row holds, as the server prints it.
+    expect(seen.session[0]).toEqual({
+      status: 'active',
+      sessionId,
+      expiresAt: expect.any(String) as string,
+    });
+    expect(Date.parse((seen.session[0] as { expiresAt: string }).expiresAt)).toBe(expiresAtMs);
     await driver.channel.send({ type: 'broadcast', event: 'pos', payload: sent });
     await until(() => seen.pos.length === 1, "the driver's position at the watcher");
     // the app's own parsed copy: the driver's fields, and no key of the server's

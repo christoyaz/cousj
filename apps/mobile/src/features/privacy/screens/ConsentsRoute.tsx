@@ -5,11 +5,12 @@
 // snackbar (05 §4.4's mapped line). A suspended or banned member reaches the page too (05 §3.1).
 import type { Consent } from '@cousj/api-client';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
+import { notePinConsent } from '../../../lib/pin-consent';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar } from '../../../ui';
 import { useMyConsents, withdraw } from '../queries';
@@ -25,14 +26,21 @@ export function ConsentsRoute() {
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   const onBack = usePrivacyBack();
-  const { query, reload } = useMyConsents();
+  const { query, stale, retrying, reload, markWithdrawn } = useMyConsents();
   const [busy, setBusy] = useState<Consent['purpose'] | null>(null);
   // The guard is a ref, set before the call: two presses before the next render send one withdrawal.
   const running = useRef(false);
   const [refusal, setRefusal] = useState<string | null>(null);
 
+  // Each list read tells the app, so a withdrawal made elsewhere or with a lost answer reaches Home too.
+  useEffect(() => {
+    if (query.status !== 'ready') return;
+    const pins = query.consents.find((c) => c.purpose === 'location_pin');
+    if (pins !== undefined) notePinConsent(pins.state === 'withdrawn' ? 'withdrawn' : 'allowed');
+  }, [query]);
+
   let state: ConsentsState;
-  if (query.status === 'ready') state = { status: 'ready', consents: query.consents };
+  if (query.status === 'ready') state = { status: 'ready', consents: query.consents, stale };
   else if (query.status === 'loading') state = { status: 'loading' };
   else {
     const { key, params } = errorText(query.error, REF);
@@ -50,14 +58,21 @@ export function ConsentsRoute() {
     if (consent.purpose !== 'location_pin' && consent.purpose !== 'live_location') return;
     running.current = true;
     setBusy(consent.purpose);
-    void withdraw(consent.purpose, consent.version).then((result) => {
+    const { purpose } = consent;
+    void withdraw(purpose, consent.version).then((result) => {
       running.current = false;
       setBusy(null);
-      if (result.error === null) reload();
-      else {
+      if (result.error === null) {
+        markWithdrawn(purpose);
+        // The screens behind drop the position at once (lib/pin-consent).
+        if (consent.purpose === 'location_pin') notePinConsent('withdrawn');
+      } else {
         const { key, params } = errorText(result.error, REF);
         setRefusal(t(key, params));
       }
+      // Also after an error: the server may have withdrawn and only the answer was lost. A read that fails leaves
+      // the list on screen, under the "Couldn't refresh." strip (05 §4.1).
+      reload(true);
     });
   };
 
@@ -66,10 +81,11 @@ export function ConsentsRoute() {
       <ConsentsScreen
         state={state}
         busy={busy}
+        retrying={retrying}
         onOpen={onOpen}
         onWithdraw={onWithdraw}
         onBack={onBack}
-        onRetry={reload}
+        onRetry={() => reload(query.status === 'ready')}
         onHelp={() => router.push('/help')}
       />
       {/* The snackbar sits above the bottom inset, over the page. */}

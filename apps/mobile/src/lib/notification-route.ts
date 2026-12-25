@@ -104,7 +104,9 @@ const TABLE: ReadonlyMap<string, Target> = new Map<string, Target>([
   ['booking.cancelled_by_system', trip],
   ['booking.renewed', trip],
   ['booking.renewal_needs_funds', trip],
+  ['booking.renewal_skipped', trip],
   ['series_booking.ended', weekly],
+  ['series_booking.week_skipped', weekly],
   ['reminder.t60', day],
   ['reminder.t15', day],
   [
@@ -189,7 +191,7 @@ export function notificationRoute(type: unknown, ids: unknown): LinkResult {
  */
 export function openRoute(destination: { route: LinkRoute; sheet?: LinkSheet }): LinkRoute {
   const { route, sheet } = destination;
-  return sheet === 'changes' && route.pathname === '/trip/[tripId]'
+  return sheet !== undefined && route.pathname === '/trip/[tripId]'
     ? { pathname: route.pathname, params: { tripId: route.params.tripId, sheet } }
     : route;
 }

@@ -6,6 +6,7 @@
 // row last. The container is a list.
 import { screen } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../test/render';
+import { textStyle } from './AppText';
 import { StopList, type StopEntry } from './StopList';
 
 // Mon 12 Oct 2026 in Beirut (UTC+3).
@@ -36,6 +37,16 @@ const BOOKED_VIEW: StopEntry[] = [
 const PROMISE = { campus: 'CST Mar Roukoz', at: at('07:55') };
 
 describe('StopList (07 §5.4)', () => {
+  it('writes each time in the titleSmall role, as no header (§5.4 Row)', async () => {
+    await renderWithI18n(<StopList stops={PROSPECT_VIEW} />);
+    const { fontSize, fontWeight } = textStyle('sectionTitle', 'ios');
+    expect(screen.getByText('07:20', { includeHiddenElements: true })).toHaveStyle({
+      fontSize,
+      fontWeight,
+    });
+    expect(screen.queryByRole('header')).not.toBeOnTheScreen();
+  });
+
   it('is a list of one element per stop, each read as one sentence, in route order', async () => {
     await renderWithI18n(<StopList stops={PROSPECT_VIEW} />);
     // The container is not itself focusable (its rows are), so it is found by id and checked by prop.
@@ -85,6 +96,13 @@ describe('StopList (07 §5.4)', () => {
     screen
       .getAllByTestId(/^stop-list-row-\d+$/)
       .forEach((row) => expect(row.props.accessibilityLabel).not.toMatch(/Verified/));
+  });
+
+  it('shows markup in a place a member named as plain text (PT-XSS-01)', async () => {
+    const place = '<b>hi</b> [tap](https://example.test)';
+    await renderWithI18n(<StopList stops={[{ kind: 'origin', at: at('07:20'), place }]} />);
+    expect(visibleTexts()).toContain(place);
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('marks the viewer’s own stop with a You chip', async () => {

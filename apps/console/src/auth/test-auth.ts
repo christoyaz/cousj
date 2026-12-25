@@ -10,6 +10,7 @@ export function fakeAuth(over: Partial<AuthContextValue> = {}): AuthContextValue
     beginMfa: vi.fn(() => Promise.resolve({ kind: 'failed' as const })),
     verifyMfa: vi.fn(() => Promise.resolve('verified' as const)),
     endLocal: vi.fn(() => Promise.resolve()),
+    endReason: null,
     staff: null,
     startedAt: null,
     ...over,

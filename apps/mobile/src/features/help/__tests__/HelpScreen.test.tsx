@@ -54,6 +54,15 @@ describe('HelpScreen', () => {
     expect(p.onBack).toHaveBeenCalledTimes(1);
   });
 
+  it('says where reports go and how soon they are answered (the student, 24 Dec)', async () => {
+    await renderWithI18n(<HelpScreen {...props()} />);
+    expect(
+      screen.getByText(
+        'Report a problem or a person to privacy@demo.usj.test. We answer within 2 working days.',
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it('lists every question, closed, each a button with its expanded state', async () => {
     await renderWithI18n(<HelpScreen {...props()} />);
     expect(FAQ.length).toBeGreaterThanOrEqual(5);
@@ -212,5 +221,18 @@ describe('HelpScreen', () => {
     await fireEvent(question(), 'responderRelease', touch);
     await settlePress();
     expect(fill()).toBeUndefined();
+  });
+});
+
+// The contest window is a server setting (contest.window; 3 minutes in the demo): the answer says the real one.
+describe('the answer about a driver who did not come', () => {
+  it.each([
+    [1440, /can contest it within 24 h\.$/],
+    [3, /can contest it within 3 min\.$/],
+    [null, /can contest it for a limited time\.$/],
+  ])('with a window of %s minutes', async (contestMinutes, end) => {
+    await renderWithI18n(<HelpScreen {...props({ contestMinutes })} />);
+    await fireEvent.press(screen.getByTestId('help.faq.driverNoShow'));
+    expect(screen.getByText(end)).toBeOnTheScreen();
   });
 });

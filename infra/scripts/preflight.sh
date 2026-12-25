@@ -10,13 +10,32 @@
 #   PUBLIC_BASE_DOMAIN (01 §7.1), or TRUSTED_PROXY_CIDRS trusts everyone (01 §7.2);
 # - EDGE_TLS_MODE is not acme, files or http, or the mode lacks what it needs: files, a certificate that covers
 #   the edge names, has not expired and matches an owner-only key; http, a named proxy and a bind address (01 §7.4);
-# - the AI assistant of Studio has a key (01 §5.4.3).
+# - the AI assistant of Studio has a key (01 §5.4.3);
+# - on the demo identity provider, the console staff personas' password (STAFF_PERSONA_PASSWORD; 08 §5.1) is the
+#   public one, holds it or is weak. An empty one only warns here, so a deploy goes on: no staff role is given
+#   without it, because `preflight.sh staff-password`, which demo-reset.sh runs, refuses an empty one too;
+# - the sign-in settings leave 08 §5.1 and §5.3 (B16a part 5, the host half of the config check): GoTrue's
+#   providers and the hooks' AUTH_ALLOWED_PROVIDERS disagree; staging allows USJ's tenant or a domain that no
+#   enabled provider owns (Keycloak's demo domains, the Entra test directory's onmicrosoft.com one), so two
+#   providers could share one; production allows anything but USJ's tenant and domains; the redirect list
+#   holds another environment's app scheme or a wildcard; the token lifetime or session time-box differs.
+# - in production, the running database holds demo data or a demo setting (02 §14.6).
+# `preflight.sh signin-check` runs the sign-in rules and reads Auth's live settings: PASS or FAIL per rule name,
+# nothing changed, no value printed.
 # The last-backup age check arrives with the backups (B17). No value is ever printed.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 . "$SCRIPT_DIR/lib/common.sh"
+
+only=''
+case "$#:${1:-}" in
+0:) ;;
+1:staff-password) only=staff-password ;;
+1:signin-check) only=signin-check ;;
+*) die 'usage: preflight.sh [staff-password|signin-check]' ;;
+esac
 
 # Before anything reads a value: a line Compose could read differently from env_get is refused (QG).
 env_lint || {
@@ -25,12 +44,173 @@ env_lint || {
 }
 
 findings=()
-refuse() { findings+=("$1"); }
+# The sign-in rule a refusal belongs to (signin_rules sets it), so signin-check can report by name.
+rule=''
+declare -A failed=()
+refuse() {
+  findings+=("$1")
+  failed["${rule:-other}"]=1
+}
+
+# The staff personas sign in to the console with a password of the host's own, never the public persona password.
+staff_password() {
+  local value
+  value="$(env_get STAFF_PERSONA_PASSWORD)"
+  [[ -n "$value" ]] || return 0
+  [[ "${value,,}" != *cousj-demo* ]] || refuse 'STAFF_PERSONA_PASSWORD is, or holds, the public persona password'
+  [[ "$value" =~ ^[A-Za-z0-9._~+=-]{16,128}$ ]] ||
+    refuse 'STAFF_PERSONA_PASSWORD must be 16 to 128 characters: letters, digits and . _ ~ + = -'
+}
+report() {
+  if [[ "${#findings[@]}" -gt 0 ]]; then
+    printf 'preflight: refused (design 01 §5.4.4)\n' >&2
+    printf '  - %s\n' "${findings[@]}" >&2
+    exit 1
+  fi
+}
+
+if [[ "$only" == staff-password ]]; then
+  [[ -n "$(env_get STAFF_PERSONA_PASSWORD)" ]] || refuse 'STAFF_PERSONA_PASSWORD is empty'
+  staff_password
+  report
+  printf 'preflight: OK (staff password)\n' >&2
+  exit 0
+fi
+
+on() { [[ "$profiles" == *",$1,"* ]]; }
+
+# The sign-in settings (08 §5.1, §5.3), each group under its rule name.
+signin_rules() {
+  usj_tid='2ad96934-43e5-41c2-9761-f335fe214cc3'
+  guid='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+  list_of() { tr ',' '\n' <<<"$(env_get "$1")" | tr -d ' ' | sed '/^$/d'; }
+  has() { grep -qxF -- "$2" <<<"$1"; }
+  # other_than LIST REGEX: true when a non-empty entry of LIST does not match REGEX.
+  other_than() { [[ -n "$(grep -vxE "$2" <<<"$1")" ]]; }
+  providers="$(list_of AUTH_ALLOWED_PROVIDERS)"
+  tids="$(list_of AUTH_ALLOWED_TIDS)"
+  domains="$(list_of AUTH_ALLOWED_EMAIL_DOMAINS)"
+  local list='^[^ ,]+(,[^ ,]+)*$'
+  for name in AUTH_ALLOWED_PROVIDERS AUTH_ALLOWED_TIDS AUTH_ALLOWED_EMAIL_DOMAINS ADDITIONAL_REDIRECT_URLS; do
+    rule='list-format'
+    # deploy.sh reads these raw, after the migrations have run: a space or an empty entry must stop before that.
+    [[ "$(env_get "$name")" =~ $list ]] ||
+      refuse "$name must be a comma-separated list without spaces or empty entries"
+  done
+  rule=providers
+  other_than "$providers" 'keycloak|azure' && refuse 'AUTH_ALLOWED_PROVIDERS may hold keycloak and azure only'
+  has "$providers" "$(env_get AUTH_PROVIDER)" || refuse 'AUTH_PROVIDER must be one of AUTH_ALLOWED_PROVIDERS'
+  if [[ "$app_env" == production ]]; then
+    [[ "$(env_get AUTH_PROVIDER)" == azure ]] || refuse 'production signs in with azure only (AUTH_PROVIDER)'
+    [[ "$(env_get AUTH_ALLOWED_PROVIDERS)" == azure ]] || refuse 'production allows azure only (AUTH_ALLOWED_PROVIDERS)'
+    rule=provider-switches
+    [[ "$(env_get KEYCLOAK_ENABLED)" != true ]] || refuse 'production must not enable Keycloak'
+  fi
+  rule=issuer-url
+  if on idp-dev || has "$providers" keycloak; then
+    [[ "$(env_get KEYCLOAK_ISSUER_URL)" == "https://idp.$domain/realms/usj-dev" ]] ||
+      refuse 'KEYCLOAK_ISSUER_URL must be https://idp.<PUBLIC_BASE_DOMAIN>/realms/usj-dev'
+  fi
+  rule=provider-switches
+  for p in keycloak azure; do
+    upper="${p^^}"
+    # GoTrue reads 1, t and TRUE as true too: only true, false or empty (off) pass, so the rules below hold.
+    [[ "$(env_get "${upper}_ENABLED")" =~ ^(true|false|)$ ]] || refuse "${upper}_ENABLED must be true or false"
+    if has "$providers" "$p"; then [[ "$(env_get "${upper}_ENABLED")" == true ]]; else [[ "$(env_get "${upper}_ENABLED")" != true ]]; fi ||
+      refuse "${upper}_ENABLED must be true exactly when AUTH_ALLOWED_PROVIDERS holds $p"
+  done
+  rule=tenants
+  other_than "$tids" "$guid" && refuse 'AUTH_ALLOWED_TIDS must hold lower-case tenant GUIDs'
+  rule=azure-tenant-url
+  tenant=''
+  if has "$providers" azure; then
+    tenant="$(env_get AZURE_TENANT_URL)"
+    # Without the prefix it is no URL; a suffix such as /v2.0 fails the GUID test below (Auth appends its own).
+    [[ "$tenant" == https://login.microsoftonline.com/* ]] || tenant=''
+    tenant="${tenant#https://login.microsoftonline.com/}"
+    [[ "$tenant" =~ ^$guid$ ]] && has "$tids" "$tenant" ||
+      refuse 'AZURE_TENANT_URL must be https://login.microsoftonline.com/<a tenant of AUTH_ALLOWED_TIDS>'
+    [[ "$app_env" != production || "$tenant" == "$usj_tid" ]] || refuse "AZURE_TENANT_URL must name USJ's tenant in production"
+  fi
+  rule=tenants
+  scheme=cousj-staging
+  if [[ "$app_env" == production ]]; then
+    scheme=cousj
+    [[ "$tids" == "$usj_tid" ]] || refuse "production allows USJ's tenant only (AUTH_ALLOWED_TIDS)"
+    rule=email-domains
+    [[ -n "$domains" ]] && ! other_than "$domains" 'usj\.edu\.lb|net\.usj\.edu\.lb' ||
+      refuse 'production allows usj.edu.lb and net.usj.edu.lb only (AUTH_ALLOWED_EMAIL_DOMAINS)'
+  else
+    has "$providers" keycloak || refuse 'staging must allow keycloak (AUTH_ALLOWED_PROVIDERS)'
+    has "$tids" "$usj_tid" && refuse "staging must never allow USJ's tenant (AUTH_ALLOWED_TIDS; 08 §5.1)"
+    # The realm's fixed tenant, plus the test directory's when azure is on (01 §8.1's table): no third one.
+    others="$(grep -vxF -- "${tenant:-none}" <<<"$tids" | sed '/^$/d')"
+    [[ "$(wc -l <<<"$others")" -le 1 ]] ||
+      refuse "AUTH_ALLOWED_TIDS on staging: the realm's tenant, and the test directory's with azure (no other)"
+    rule=email-domains
+    # Two populations on disjoint domains, so GoTrue can never link a Keycloak persona to an Entra user.
+    kc_domains="$(grep -xE 'demo\.usj\.test|net\.demo\.usj\.test' <<<"$domains")"
+    az_domains="$(grep -xE '[a-z0-9-]+\.onmicrosoft\.com' <<<"$domains")"
+    if other_than "$domains" 'demo\.usj\.test|net\.demo\.usj\.test|[a-z0-9-]+\.onmicrosoft\.com' ||
+      { [[ -n "$az_domains" ]] && ! has "$providers" azure; }; then
+      refuse 'AUTH_ALLOWED_EMAIL_DOMAINS on staging: each domain belongs to one enabled provider (demo.usj.test and net.demo.usj.test for keycloak, <directory>.onmicrosoft.com for azure)'
+    fi
+    if { has "$providers" keycloak && [[ -z "$kc_domains" ]]; } || { has "$providers" azure && [[ -z "$az_domains" ]]; }; then
+      refuse 'AUTH_ALLOWED_EMAIL_DOMAINS on staging needs a domain for each enabled provider'
+    fi
+  fi
+  rule=redirect-urls
+  # Exact entries only, with this environment's app scheme (08 §5.3: a staging build never gets a production code).
+  has "$(list_of ADDITIONAL_REDIRECT_URLS)" "$scheme://auth/callback" ||
+    refuse "ADDITIONAL_REDIRECT_URLS must hold $scheme://auth/callback"
+  for entry in $(list_of ADDITIONAL_REDIRECT_URLS); do
+    [[ "$entry" == "$scheme://auth/callback" || "$entry" == "https://console.$domain/auth/callback" ]] && continue
+    refuse "ADDITIONAL_REDIRECT_URLS may hold $scheme://auth/callback and https://console.<PUBLIC_BASE_DOMAIN>/auth/callback only"
+    break
+  done
+  rule=site-url
+  # GoTrue also redirects to any address on SITE_URL's host, whatever the list says.
+  [[ "$(env_get SITE_URL)" == "https://www.$domain" ]] || refuse 'SITE_URL must be https://www.<PUBLIC_BASE_DOMAIN>'
+  rule=token-lifetime
+  [[ "$(env_get JWT_EXPIRY)" == 3600 ]] || refuse 'JWT_EXPIRY must be 3600 (08 §5.3)'
+  rule=session-timebox
+  [[ "$(env_get GOTRUE_SESSIONS_TIMEBOX)" == 720h ]] || refuse 'GOTRUE_SESSIONS_TIMEBOX must be 720h (the 30-day re-SSO, 08 §5.3)'
+  rule=''
+}
+
+if [[ "$only" == signin-check ]]; then
+  # Changes nothing and prints rule names only: run it on the host before these rules reach a deploy.
+  rule=app-env
+  app_env="$(env_get APP_ENV)"
+  profiles=",$(env_get COMPOSE_PROFILES),"
+  domain="$(env_get PUBLIC_BASE_DOMAIN)"
+  [[ "$app_env" == staging || "$app_env" == production ]] || refuse 'APP_ENV'
+  signin_rules
+  host="api.$domain"
+  bind="$(env_get EDGE_BIND_ADDRESS)"
+  if [[ "$(env_get EDGE_TLS_MODE)" == http ]]; then
+    address="$host:80:$bind" url="http://$host/auth/v1/settings"
+  else
+    address="$host:443:${bind:-127.0.0.1}" url="https://$host/auth/v1/settings"
+  fi
+  curl -sS --max-time 15 --resolve "$address" -D - -H "apikey: $(env_get SUPABASE_PUBLISHABLE_KEY)" "$url" 2>/dev/null |
+    sed '1,/^\r*$/d' | signin_live_ok "$app_env" || failed[live-settings]=1
+  status=0
+  for name in app-env list-format providers provider-switches tenants azure-tenant-url email-domains \
+    redirect-urls site-url issuer-url token-lifetime session-timebox live-settings; do
+    if [[ -n "${failed[$name]:-}" ]]; then
+      printf 'FAIL %s\n' "$name"
+      status=1
+    else
+      printf 'PASS %s\n' "$name"
+    fi
+  done
+  exit "$status"
+fi
 
 app_env="$(env_get APP_ENV)"
 profiles=",$(env_get COMPOSE_PROFILES),"
 domain="$(env_get PUBLIC_BASE_DOMAIN)"
-on() { [[ "$profiles" == *",$1,"* ]]; }
 
 [[ "$app_env" == staging || "$app_env" == production ]] || refuse 'APP_ENV must be staging or production'
 [[ "$domain" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || refuse 'PUBLIC_BASE_DOMAIN must be a lower-case host name'
@@ -42,9 +222,6 @@ if [[ "$app_env" == production ]]; then
     on "$profile" && refuse "production must not run the $profile profile"
   done
   [[ "$(env_get CADDY_IDP_SITE)" == off ]] || refuse 'production must not serve the idp site (CADDY_IDP_SITE=off)'
-  [[ "$(env_get AUTH_PROVIDER)" == azure ]] || refuse 'production signs in with azure only (AUTH_PROVIDER)'
-  [[ "$(env_get AUTH_ALLOWED_PROVIDERS)" == azure ]] || refuse 'production allows azure only (AUTH_ALLOWED_PROVIDERS)'
-  [[ "$(env_get KEYCLOAK_ENABLED)" != true ]] || refuse 'production must not enable Keycloak'
 fi
 
 # The idp site goes with the idp-dev profile: one without the other is a misconfiguration.
@@ -122,9 +299,10 @@ kc_user="$(env_get KC_DB_USERNAME)"
 [[ "$(env_get SITE_URL)" == https://* ]] || refuse 'SITE_URL must be https://'
 if on idp-dev; then
   [[ "$(env_get KEYCLOAK_ENABLED)" == true ]] || refuse 'the idp-dev profile needs KEYCLOAK_ENABLED=true'
-  [[ "$(env_get KEYCLOAK_ISSUER_URL)" == "https://idp.$domain/realms/usj-dev" ]] ||
-    refuse 'KEYCLOAK_ISSUER_URL must be https://idp.<PUBLIC_BASE_DOMAIN>/realms/usj-dev'
 fi
+
+# Sign-in (08 §5.1, §5.3; B16a part 5): the providers, tenants, domains and redirects of this environment.
+signin_rules
 
 # Sign-up only through SSO (01 §6.2); the compose override forces the same, this catches a wrong file early.
 for name in ENABLE_EMAIL_SIGNUP ENABLE_PHONE_SIGNUP ENABLE_ANONYMOUS_USERS ENABLE_EMAIL_AUTOCONFIRM ENABLE_PHONE_AUTOCONFIRM; do
@@ -216,9 +394,42 @@ for name in EDGE_RATE_AUTH_PER_MIN EDGE_RATE_REALTIME_PER_MIN EDGE_RATE_API_PER_
   [[ -z "$value" || "$value" =~ ^[1-9][0-9]{0,5}$ ]] || refuse "$name must be a positive number"
 done
 
-if [[ "${#findings[@]}" -gt 0 ]]; then
-  printf 'preflight: refused (design 01 §5.4.4)\n' >&2
-  printf '  - %s\n' "${findings[@]}" >&2
-  exit 1
+# 02 §14.6: a production database that already runs holds no demo data. A first start has no database yet, and one
+# from before the guard has no function: smoke.sh checks both after the deploy. A question that fails refuses.
+if [[ "$app_env" == production ]]; then
+  # The demo tenant and domains, as deploy.sh is about to write them.
+  [[ "$(env_get AUTH_ALLOWED_TIDS)" != *11111111-1111-4111-8111-111111111111* ]] ||
+    refuse 'production must not allow the demo tenant (AUTH_ALLOWED_TIDS)'
+  domains="$(env_get AUTH_ALLOWED_EMAIL_DOMAINS)"
+  # The pattern sits in a variable: written in the test itself, Semgrep cannot read this file.
+  demo_domain='[,. ]demo\.usj\.test[, ]'
+  [[ ! ",${domains,,}," =~ $demo_domain ]] ||
+    refuse 'production must not allow a demo domain (AUTH_ALLOWED_EMAIL_DOMAINS)'
+  release="$(cd "$SCRIPT_DIR/../.." && pwd)"
+  ask() { compose "$release" exec -T db psql -X -At -U supabase_admin -d postgres -c "$1" 2>/dev/null; }
+  unknown='the production database could not be checked for demo data'
+  if ! running="$(compose "$release" ps --status running -q db 2>/dev/null)"; then
+    refuse "$unknown"
+  elif [[ -n "$running" ]]; then
+    exists="$(ask "select to_regprocedure('private.production_guard(boolean)') is not null")"
+    if [[ "$exists" == t ]]; then
+      if demo="$(ask "select coalesce(string_agg(rule || ':' || found, ' '), 'none') from private.production_guard(false)")" &&
+        [[ -n "$demo" ]]; then
+        [[ "$demo" == none ]] || refuse "the production database holds demo data or a demo setting ($demo)"
+      else
+        refuse "$unknown"
+      fi
+    elif [[ "$exists" != f ]]; then
+      refuse "$unknown"
+    fi
+  fi
 fi
+
+if on idp-dev; then
+  staff_password
+  [[ -n "$(env_get STAFF_PERSONA_PASSWORD)" ]] ||
+    printf 'preflight: warning: STAFF_PERSONA_PASSWORD is empty: demo-reset.sh gives no staff role until it is set, and a staff role given before still opens with the public password (docs/runbooks/demo-reset.md)\n' >&2
+fi
+
+report
 printf 'preflight: OK (%s, profiles %s)\n' "$app_env" "${profiles:1:-1}" >&2

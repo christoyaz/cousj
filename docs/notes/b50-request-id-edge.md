@@ -5,7 +5,7 @@ on the API site, sends it upstream as `X-Request-Id` in place of any value a cli
 limiter's 429 and the 404 too, the upstream's own header dropped), lets the console's browser read it
 (`Access-Control-Expose-Headers`), and writes it to the access log as `request_id`; a client's own value is not logged. Envoy
 would replace that id (a call carrying `X-Forwarded-For` is an outside one), so `infra/envoy/entrypoint.sh` starts the vendored Envoy
-entrypoint on a patched copy of its listener template with `preserve_external_request_id: true` (the vendored folder is not edited)
+entrypoint on a patched copy of the listener template the gateway mounts (`infra/envoy/lds.template.yaml`) with `preserve_external_request_id: true` (the vendored folder is not edited)
 and does not start if the line did not land. Both are edge and host files (Caddyfile, the compose overlay) and reach staging with the
 usual deploy. Proved by `caddyfile.test.ts` and `envoy-request-id.test.ts`, and by a run of the real Envoy v1.39.6 with the
 vendored files and the wrapper (the unpatched control replaced the id, the patched one kept it) behind stock Caddy 2.11.9

@@ -31,9 +31,9 @@
     "android:device": "node tools/expo.ts development run:android --variant debug",
     "e2e:android": "node tools/e2e-android.ts",
     "e2e:console": "node tools/e2e-console.ts",
-    "mobile:bundle": "node tools/expo.ts staging export --platform android --output-dir ../../node_modules/.cache/mobile-export",
+    "mobile:bundle": "node tools/expo.ts staging export --platform android --output-dir ../../node_modules/.cache/mobile-export && node tools/checks/bundle-budget.ts mobile",
     "console:dev": "pnpm --filter @cousj/console dev",
-    "console:build": "pnpm --filter @cousj/console build",
+    "console:build": "pnpm --filter @cousj/console build && node tools/checks/bundle-budget.ts console",
     "profile-guard": "node tools/checks/profile-guard.ts",
     "compose-guard": "node tools/checks/compose-guard.ts",
     "images-arch": "node tools/checks/images-arch.ts",
@@ -41,9 +41,11 @@
     "mem": "node tools/checks/memory-check.ts",
     "setup:tools": "node tools/ci/setup-tools.ts",
     "docs:gen": "node tools/docs/gen.ts",
+    "www:gen": "node tools/www/build.ts",
     "docs:fold": "node tools/docs/gen.ts --fold",
     "docs:adopt": "node tools/docs/notes.ts --adopt",
     "docs:check": "node tools/docs/check.ts",
+    "docs:screenshots": "node tools/seed/demo-reset.ts --target local && node tools/e2e-console.ts --config playwright.screenshots.config.ts",
     "docs:pdf": "node tools/docs/pdf.ts",
     "rcm-check": "node tools/checks/rcm-check.ts",
     "verify:fast": "pnpm lint && pnpm typecheck && pnpm test && pnpm docs:check && pnpm env:check && pnpm profile-guard && pnpm compose-guard && pnpm tokens:check && pnpm i18n:check && pnpm migrations-order",
@@ -56,6 +58,8 @@
     "dev:up:checked": "node tools/checks/memory-check.ts --for stack --run",
     "dev:down": "node tools/dev/lan-env.ts docker compose -f infra/compose/docker-compose.dev.yml --profile routing down && supabase stop",
     "db:reset": "supabase db reset",
+    "demo:drive": "node tools/demo/drive.ts",
+    "drill:restore": "node tools/ops/restore-drill-local.ts",
     "demo:reset": "node tools/seed/demo-reset.ts",
     "db:test": "supabase test db",
     "functions:test": "node tools/ci/functions-test.ts",
@@ -66,18 +70,19 @@
     "db:ready": "node tools/db/ready-to-land.ts",
     "realm:gen": "node tools/keycloak/realm.ts",
     "idp:test": "pnpm --filter @cousj/tools exec vitest run --config vitest.idp.config.ts",
-    "int:test": "pnpm --filter @cousj/tools exec vitest run --config vitest.int.config.ts"
+    "int:test": "pnpm --filter @cousj/tools exec vitest run --config vitest.int.config.ts",
+    "waf:test": "pnpm --filter @cousj/tools exec vitest run --config vitest.waf.config.ts"
   },
   "devDependencies": {
     "@cousj/config": "workspace:*",
     "@eslint/js": "^10.0.1",
-    "@types/node": "^24.19.0",
+    "@types/node": "^24.19.5",
     "eslint": "^10.13.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.0.0",
-    "prettier": "^3.9.10",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
     "supabase": "3.4.0",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.72.1"
+    "typescript-eslint": "^8.76.0"
   }
 }

@@ -69,6 +69,17 @@ describe('the patch of the vendored Envoy template', () => {
   });
 });
 
+describe('the listener template the gateway mounts', () => {
+  it('takes the patch: the line is added once', () => {
+    const mounted = readFileSync(join(repoRoot, 'infra/envoy/lds.template.yaml'), 'utf8');
+    const { dir, upstream } = stage('mounted-template', mounted);
+    const result = run(dir, upstream);
+    expect(result.status).toBe(0);
+    const patched = readFileSync(join(result.work, 'lds.template.yaml'), 'utf8');
+    expect(patched.match(/preserve_external_request_id: true/g)).toHaveLength(1);
+  });
+});
+
 describe('infra/envoy/entrypoint.sh', () => {
   it('starts the vendored entrypoint on a patched copy, and leaves the original untouched', () => {
     const { dir, upstream } = stage('good', template);

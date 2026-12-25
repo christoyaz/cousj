@@ -37,8 +37,11 @@ export interface Step {
   wholeHistory?: boolean;
   /** A Supabase CLI command: it passes only if it names the local database as its target. */
   namesTarget?: boolean;
-  /** The attack tests (design 08 §25.4): they need their folder and register, and must all run. */
-  attackTests?: boolean;
+  /**
+   * The attack tests (design 08 §25.4): they need their folder and register, and must all run. The value is the
+   * proofs this step runs from outside the folder.
+   */
+  attackTests?: string[];
 }
 
 export interface Deps {
@@ -127,11 +130,21 @@ const LOCAL_TARGET = `Target: local stack (127.0.0.1:${PINNED_ENV.SUPABASE_DB_PO
 const ATTACK_TESTS = 'tools/pentest';
 const ATTACK_REGISTER = 'security/pt-coverage.yaml';
 
+/** The register's proofs that live with the suites they extend: each is run by an attack step. */
+const REALTIME_PROOFS = [
+  'tools/realtime/user-topic.int.test.ts',
+  'tools/races/b33-races.int.test.ts',
+];
+const SIGN_IN_PROOFS = ['tools/keycloak/gotrue.int.test.ts', 'tools/keycloak/hooks.int.test.ts'];
+/** A proof as a Vitest filter, relative to tools/. */
+const filterOf = (path: string): string => path.replace(/^tools\/|\.int\.test\.ts$/g, '');
+
 const NOT_HERE = [
+  'The unit tests cited by security/pt-coverage.yaml (apps, tools, Edge Functions): pnpm test and pnpm functions:test run them. The attack steps run its live tests, and pgtap its SQL tests.',
   'ZAP baseline and API scan, and testssl: they need the staging host.',
   'MobSF: it needs a built APK.',
   'Trivy on the container images: not pinned in tools/ci/versions.json yet.',
-  'security/demo-attacks.sh: not written yet.',
+  'security/demo-attacks.sh: run it apart; it adds demo-attacks.txt to the same day folder.',
   'native-guard: it builds the native projects; CI runs it on every pull request.',
   "zizmor's online audits (they ask GitHub): CI runs them on every pull request and nightly.",
   'An edited draft migration that keeps its version is not noticed: run pnpm db:reset first.',
@@ -262,10 +275,17 @@ export function steps(pnpm: Command, tool: (name: string) => string): Step[] {
     // Last: the tests sign personas in and write to the local database.
     {
       name: 'pentest',
-      command: [...pnpm, 'int:test', 'pentest'],
+      command: [...pnpm, 'int:test', 'pentest', ...REALTIME_PROOFS.map(filterOf)],
       needs: 'stack',
       limitMs: 30 * MINUTE,
-      attackTests: true,
+      attackTests: REALTIME_PROOFS,
+    },
+    {
+      name: 'pentest-sign-in',
+      command: [...pnpm, 'idp:test', ...SIGN_IN_PROOFS.map(filterOf)],
+      needs: 'stack',
+      limitMs: 30 * MINUTE,
+      attackTests: SIGN_IN_PROOFS,
     },
   ];
 }
@@ -411,9 +431,21 @@ export async function run(deps: Deps, list: Step[]): Promise<number> {
     if (files.length === 0) return `There is no attack test in ${ATTACK_TESTS}.`;
     const named = register().match(/[\w./-]+\.int\.test\.ts/g) ?? [];
     if (named.length === 0) return `${ATTACK_REGISTER} names no test file.`;
-    const missing = named.filter((name) => !files.some((file) => file.endsWith(name)));
-    if (missing.length === 0) return undefined;
-    return `${ATTACK_REGISTER} names files that do not exist: ${missing.join(', ')}`;
+    // A proof under the folder must be one of the files run; one elsewhere must exist and be run by a step.
+    const missing = named.filter((name) =>
+      name.startsWith(`${ATTACK_TESTS}/`)
+        ? !files.some((file) => file.endsWith(name))
+        : !deps.exists(name),
+    );
+    if (missing.length > 0) {
+      return `${ATTACK_REGISTER} names files that do not exist: ${missing.join(', ')}`;
+    }
+    const run = [...REALTIME_PROOFS, ...SIGN_IN_PROOFS];
+    const unrun = named.filter(
+      (name) => !name.startsWith(`${ATTACK_TESTS}/`) && !run.includes(name),
+    );
+    if (unrun.length === 0) return undefined;
+    return `${ATTACK_REGISTER} names tests no attack step runs: ${unrun.join(', ')}`;
   };
 
   const rows: Row[] = [];
@@ -452,7 +484,7 @@ export async function run(deps: Deps, list: Step[]): Promise<number> {
         return ['NOT RUN', `${tool} ${version} is needed: node tools/ci/fetch-tool.ts ${tool}`];
       }
     }
-    if (step.attackTests === true) {
+    if (step.attackTests !== undefined) {
       const reason = leftOut();
       if (reason !== undefined) return ['NOT RUN', reason];
     }
@@ -499,13 +531,17 @@ export async function run(deps: Deps, list: Step[]): Promise<number> {
           end = `${end}\nRefused: ${String(read)} of ${String(total)} commits were read, so this is not a scan of the history.`;
         }
       }
-      if (step.attackTests === true) {
+      if (step.attackTests !== undefined) {
         // Only "N passed (N)", for the tests and for every file on disk: "skipped", "todo", "expected fail"
         // or any other word means the set did not run and pass in full.
         const stdout = stripVTControlCharacters(ran.stdout);
         const tests = vitestCount(stdout, 'Tests');
         const whole = /^([1-9]\d*) passed \(\1\)$/;
-        const files = String(attackFiles(deps.list(ATTACK_TESTS)).length);
+        // The folder's files (run by the first attack step only) and this step's outside proofs.
+        const inFolder = step.command.includes('pentest')
+          ? attackFiles(deps.list(ATTACK_TESTS)).length
+          : 0;
+        const files = String(inFolder + step.attackTests.length);
         if (result === 'passed' && !/\b[1-9]\d* passed\b/.test(tests)) {
           result = 'FAILED';
           end = `${end}\nRefused: no attack test is reported as passed.`;

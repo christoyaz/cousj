@@ -1,8 +1,8 @@
 // The Audit log page in a real browser (design 06 §9.11, §13.3): an admin filters the trail and opens a row; the diff
-// is drawn as text, nothing is kept in the address, and the page passes axe with no CSP violation. The staff API is a
-// stand-in (rpc-stub.ts), so the spec does not wait for the console's sign-in. Fictitious data only (09 §4.6).
+// is drawn as text, nothing is kept in the address, and the page passes axe with no CSP violation. The staff API and the
+// sign-in are stand-ins (rpc-stub.ts). Fictitious data only (09 §4.6).
 import { en, expect, expectAccessible, test } from './fixtures';
-import { bootAnswer, ok, refuse, serveRpc } from './rpc-stub';
+import { bootAnswer, ok, openSignedIn, refuse, serveRpc } from './rpc-stub';
 
 const ADMIN = {
   user_id: '5e6f7a8b-9c0d-4e1f-a2b3-4c5d6e7f8a9b',
@@ -32,7 +32,7 @@ test('an admin filters the audit log and reads one entry', async ({ page }) => {
     if (name === 'admin_list_staff') return ok([]);
     return refuse('not_found', 404);
   });
-  await page.goto('/audit');
+  await openSignedIn(page, '/audit');
   const table = page.getByRole('table', { name: en('console.auditLog.title') });
   await expect(table.getByRole('row')).toHaveCount(2);
   await expectAccessible(page);

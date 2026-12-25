@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
-# demo-reset.sh [reset | check] (design 09 §4.6 and §5.7; B23): puts the fictitious demo dataset on STAGING, dated from
+# demo-reset.sh [reset | check | staff-password | allow-key] (design 09 §4.6 and §5.7; B23): puts the fictitious demo dataset on STAGING, dated from
 # this moment, replacing the members' data that is there. It runs as root on the host, by an administrator
-# (`sudo /opt/cousj/bin/demo-reset.sh`), or later by the nightly's own key, restricted to this one command (09 §5.7;
-# that key and its sudoers line are the student's to add, runbook docs/runbooks/demo-reset.md). It accepts nothing
-# else: no argument is read as SQL, a path or a time.
+# (`sudo /opt/cousj/bin/demo-reset.sh`), or by the nightly's own key, which can run `reset` and nothing else (09 §5.7;
+# `allow-key` below, runbook docs/runbooks/demo-reset.md). It accepts no other argument: none is read as SQL, a path
+# or a time.
 #   reset  (the default) wipes and reloads in ONE transaction: an SQL error anywhere rolls it all back.
 #   check  does everything `reset` does and rolls the transaction back: it proves the wipe and the load go
 #          through on this host's database, and changes nothing.
+#   staff-password  only the first step below: no data is read or changed.
+#   allow-key  reads one Ed25519 PUBLIC key on standard input and lets it run `reset`, nothing else: one forced
+#          command on the deploy account (which replaces an earlier one) and one sudo rule for `reset` alone.
+# The demo data gives two personas a staff role, and every persona's password is public. So, before anything else
+# changes, `reset` gives those two accounts the host's own STAFF_PERSONA_PASSWORD in Keycloak (the realm that already
+# exists: infra/keycloak/set-staff-password.sh, run inside the container), and every mode is refused while that value
+# is missing or is the public one (08 §5.1; `preflight.sh staff-password`). `check` only looks the accounts up.
 # Refused unless the host's APP_ENV is staging AND the database itself says app.env = staging (tools/seed/demo-wipe.sql),
 # and never while a deploy runs. It keeps the campuses, the holiday calendar, the settings rows (feature flags, the map
 # URL; but the seed then sets the demo profile and its time windows, see the runbook), the faculties, the legal texts
@@ -28,12 +35,12 @@ DEMO_MAX_SQL_BYTES=33554432
 # The node image's own non-root user (uid and gid 1000 in the official image).
 DEMO_USER=1000:1000
 
-usage='usage: demo-reset.sh [reset | check]'
+usage='usage: demo-reset.sh [reset | check | staff-password | allow-key]'
 mode=reset
 case "$#" in
 0) ;;
 1)
-  [[ "$1" == reset || "$1" == check ]] || die "$usage"
+  [[ "$1" == reset || "$1" == check || "$1" == staff-password || "$1" == allow-key ]] || die "$usage"
   mode="$1"
   ;;
 *) die "$usage" ;;
@@ -42,6 +49,56 @@ esac
 env_lint || die 'the environment file is not in the strict subset (lines above): nothing was changed'
 app_env="$(env_get APP_ENV)"
 [[ "$app_env" == staging ]] || die 'demo-reset runs on staging only (APP_ENV is not staging): nothing was changed'
+
+# The nightly's key (09 §5.7). It goes on the deploy account, after that account's own line: sshd runs only the forced
+# command of the line whose key signed in, whatever the client asks for, and sudo allows that command with `reset`
+# alone. bootstrap-host.sh keeps this line when it runs again; host-audit.sh expects exactly this sudo rule.
+allow_key() {
+  [[ "$(id -u)" == 0 ]] || die 'allow-key must run as root (sudo): nothing was changed'
+  local etc="${COUSJ_HOST_PREFIX:-}/etc" home="${COUSJ_HOST_PREFIX:-}/home"
+  local dir="$home/deploy/.ssh" bin="$COUSJ_ROOT/bin"
+  local authorized="$dir/authorized_keys" rule="$etc/sudoers.d/cousj-reset"
+  # The account owns its own folder: root follows no link it could have planted there.
+  [[ ! -L "$home/deploy" && ! -L "$dir" && ! -L "$authorized" && ! -L "$authorized.new" ]] ||
+    die "$dir or a file in it is a symbolic link: nothing was changed"
+  [[ -f "$authorized" ]] || die 'there is no deploy account with a key yet (run bootstrap-host.sh first): nothing was changed'
+
+  local lines=() public_re='^ssh-ed25519 (AAAAC3NzaC1lZDI1NTE5[A-Za-z0-9+/]{48})( [^[:cntrl:]]*)?$'
+  mapfile -t lines < <(head -c 8192 | tr -d '\r' | grep -v '^[[:space:]]*$' || true)
+  [[ "${#lines[@]}" -eq 1 && "${lines[0]}" =~ $public_re ]] ||
+    die 'give exactly one ssh-ed25519 PUBLIC key line on standard input: nothing was changed'
+  local key="${BASH_REMATCH[1]}" forced="command=\"sudo -n $bin/demo-reset.sh reset\"," kept
+  # Every line that runs this script goes, however a hand wrote it: one reset key at a time.
+  kept="$(awk '!index($0, "/demo-reset.sh")' "$authorized")"
+  # A key that another line holds would sign in with that line's command, not this one.
+  ! grep -qF "$key" <<<"$kept" || die 'this key is already used by another line of the deploy account (make a new one): nothing was changed'
+  # And a key admin holds would sign in as admin, with full sudo.
+  ! grep -qsF "$key" "$home/admin/.ssh/authorized_keys" || die 'this key belongs to the admin account (make a new one): nothing was changed'
+
+  # The sudo rule first: without the key line it gives nothing to anyone.
+  printf 'deploy ALL=(root) NOPASSWD: %s/demo-reset.sh reset\n' "$bin" >"$rule.tmp"
+  chmod 440 "$rule.tmp"
+  if ! visudo -cf "$rule.tmp" >/dev/null; then
+    rm -f "$rule.tmp"
+    die 'visudo refused the sudo rule: nothing was changed'
+  fi
+  chown root:root "$rule.tmp"
+  mv "$rule.tmp" "$rule"
+  (
+    umask 077
+    printf '%s\n%srestrict ssh-ed25519 %s\n' "$kept" "$forced" "$key" >"$authorized.new"
+  )
+  chmod 600 "$authorized.new"
+  chown deploy:deploy "$authorized.new"
+  mv "$authorized.new" "$authorized"
+  log 'demo-reset: the key may now run demo-reset.sh reset as deploy, and nothing else'
+}
+if [[ "$mode" == allow-key ]]; then
+  allow_key
+  exit 0
+fi
+# Nothing below takes input from the caller, who with the nightly key is on the other end of an SSH connection.
+exec </dev/null
 
 domain="$(env_get PUBLIC_BASE_DOMAIN)"
 issuer="$(env_get KEYCLOAK_ISSUER_URL)"
@@ -56,9 +113,46 @@ flock -n 9 || die 'a deploy is running: nothing was changed'
 [[ -L "$COUSJ_ROOT/current" ]] || die 'no release is deployed yet (no current link): deploy first, nothing was changed'
 release="$(readlink -f "$COUSJ_ROOT/current")"
 [[ -d "$release" ]] || die 'the current release folder is missing: nothing was changed'
-for f in tools/seed/seed.ts tools/seed/demo-wipe.sql infra/compose/images.lock infra/compose/docker-compose.yml; do
+for f in tools/seed/seed.ts tools/seed/demo-wipe.sql infra/compose/images.lock infra/compose/docker-compose.yml \
+  infra/scripts/preflight.sh infra/keycloak/set-staff-password.sh; do
   [[ -f "$release/$f" && ! -L "$release/$f" ]] || die "the current release has no $f (a release from before the demo reset): nothing was changed"
 done
+
+[[ ",$(env_get COMPOSE_PROFILES)," == *,idp-dev,* ]] ||
+  die 'this host does not run the demo identity provider (no idp-dev profile): nothing was changed'
+"$release/infra/scripts/preflight.sh" staff-password ||
+  die 'STAFF_PERSONA_PASSWORD is not set to a private value (docs/runbooks/demo-reset.md): nothing was changed'
+
+# staff_accounts disable|set|check: the release's script is written into the Keycloak container and run there. The
+# password goes on its standard input only (env_get and echo are the shell's own, so it is on no command line).
+KEYCLOAK_SECONDS="${COUSJ_DEMO_KEYCLOAK_SECONDS:-180}"
+KEYCLOAK_SCRIPT=/tmp/set-staff-password.sh
+failed='the staff accounts of Keycloak could not be prepared (the lines above say why): the database was not changed; run it again'
+staff_accounts() {
+  compose "$release" exec -T keycloak tee "$KEYCLOAK_SCRIPT" <"$release/infra/keycloak/set-staff-password.sh" >/dev/null ||
+    die "$failed"
+  if [[ "$1" == set ]]; then env_get STAFF_PERSONA_PASSWORD && echo; fi |
+    compose "$release" exec -T keycloak timeout --kill-after=10 "$KEYCLOAK_SECONDS" bash "$KEYCLOAK_SCRIPT" "$1" ||
+    die "$failed"
+}
+
+# The private password on both staff accounts, with no way left in from before: they are closed, Keycloak restarts
+# (a password-change form opened with the public password lives in its memory and would overwrite the new one), then
+# the password is set and they are opened. A step that fails leaves them closed.
+prepare_staff() {
+  log 'demo-reset: the two staff accounts stay closed until this step ends: if it is interrupted, run it again'
+  staff_accounts disable
+  log 'demo-reset: restarting Keycloak'
+  compose "$release" restart keycloak || die "$failed"
+  compose "$release" up -d --wait --wait-timeout "$KEYCLOAK_SECONDS" --no-recreate keycloak || die "$failed"
+  staff_accounts set
+}
+
+if [[ "$mode" == staff-password ]]; then
+  prepare_staff
+  log 'demo-reset: the staff accounts have the private password; no data was read or changed'
+  exit 0
+fi
 
 image="$(grep -E '^node:[^ ]+@sha256:[0-9a-f]{64}$' "$release/infra/compose/images.lock" | head -n 1)" || true
 [[ -n "$image" ]] || die 'infra/compose/images.lock pins no node image (node:<tag>@sha256:...): nothing was changed'
@@ -131,6 +225,9 @@ if [[ -s "$wipe" && "$first" == '-- The staging wipe that comes before the demo 
   wipe_ok=1
 fi
 ((wipe_ok)) || die 'tools/seed/demo-wipe.sql is not the whole staging wipe (its header, its guard, its last line): nothing was changed'
+
+# Before anything is stopped or wiped: the roles the seed grants go to accounts that only the private password opens.
+if [[ "$mode" == reset ]]; then prepare_staff; else staff_accounts check; fi
 
 # One transaction for the wipe and the load, ended by a commit (reset) or a rollback (check). psql stops at the first
 # error, and a connection that ends without the commit rolls everything back. The SQL reaches psql on its standard
