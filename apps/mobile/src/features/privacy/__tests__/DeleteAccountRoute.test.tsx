@@ -126,7 +126,7 @@ describe('DeleteAccountRoute (M61)', () => {
     expect(mockRequest).toHaveBeenCalledTimes(2);
   });
 
-  it('holds one set of ports for the whole visit, so the account pinned by the first press stays pinned', async () => {
+  it('holds one set of ports for the whole visit, so a press after a refusal asks again for the account the page shows', async () => {
     mockRequest.mockResolvedValue(refused('invalid_state', { reason: 'seat_appeared' }));
     const button = await typedAndReady();
     await fireEvent.press(button);
