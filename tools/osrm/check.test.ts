@@ -208,4 +208,14 @@ describe('the routes of packages/test-fixtures/golden/routes.json', () => {
     expect(lines).toContain('golden-dora-cst: no route');
     expect(lines).toHaveLength(12);
   });
+
+  it('says so where the server gives no answer, and asks the rest', async () => {
+    const lines = await routeDistances(BASE, routes, (url) =>
+      url.includes('35.5575') || url.includes('35.6195')
+        ? Promise.reject(new Error('socket hang up'))
+        : answering(() => 1)(url),
+    );
+    expect(lines).toContain('golden-kaslik-exit-cst: no answer');
+    expect(lines).toHaveLength(12);
+  });
 });

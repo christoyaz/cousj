@@ -114,7 +114,7 @@ export function routeFile(): Route[] {
   return (JSON.parse(readFileSync(path, 'utf8')) as RoutesFile).routes;
 }
 
-/** One line per route of the file: its id and distance. It prints only; nothing here stops a send. */
+/** One line per route of the file: its id and distance. It prints only: a route with no answer stops no send. */
 export async function routeDistances(
   base: string,
   routes: readonly Route[],
@@ -123,11 +123,17 @@ export async function routeDistances(
   const lines: string[] = [];
   for (const { id, from, to } of routes) {
     const pair = `${String(from.lon)},${String(from.lat)};${String(to.lon)},${String(to.lat)}`;
-    const answer = (await (
-      await fetch(`${base}/route/v1/driving/${pair}?overview=false`)
-    ).json()) as Answer;
-    const metres = answer.code === 'Ok' ? answer.routes?.[0]?.distance : undefined;
-    lines.push(`${id}: ${metres === undefined ? 'no route' : `${(metres / 1000).toFixed(1)} km`}`);
+    let distance: string;
+    try {
+      const answer = (await (
+        await fetch(`${base}/route/v1/driving/${pair}?overview=false`)
+      ).json()) as Answer;
+      const metres = answer.code === 'Ok' ? answer.routes?.[0]?.distance : undefined;
+      distance = metres === undefined ? 'no route' : `${(metres / 1000).toFixed(1)} km`;
+    } catch {
+      distance = 'no answer';
+    }
+    lines.push(`${id}: ${distance}`);
   }
   return lines;
 }
