@@ -152,6 +152,7 @@ describe('plant and undo, with the database and the files replaced', () => {
     expect(scripts[0]).toContain("key = 'features.live_location'");
     expect(scripts[1]?.startsWith('begin;\n')).toBe(true);
     expect(scripts[1]?.endsWith('commit;\n')).toBe(true);
+    expect(scripts[1]).toContain(FLAG_ON_SQL);
     const file = JSON.parse(written['/tmp/l.json'] ?? '{}') as {
       flag: string;
       sessions: { driver: string; riders: string[] }[];
