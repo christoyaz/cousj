@@ -119,6 +119,7 @@ const data = JSON.parse(read('supabase/seed/demo.json')) as DemoData;
 const reference = JSON.parse(read('supabase/seed/demo-places.json')) as {
   places: (PlaceSpec & { lon: number; lat: number })[];
   corrected: Record<string, Point>;
+  kept: string[];
 };
 const personaFile = JSON.parse(read('packages/test-fixtures/personas.json')) as {
   tenant: string;
@@ -262,6 +263,28 @@ ${values}
 where not exists (select 1 from public.places p where p.id = v.id or p.name = v.name)
 on conflict (id) do nothing;
 `;
+}
+
+/**
+ * A town the reference migration put on its node, while the demo's trips and pins are built on its earlier point: at
+ * the node, the demo's own pin would be named after a neighbour. Only a row still at the node moves back.
+ */
+export function keptPlacesSql(): string {
+  return demoPlaces()
+    .filter((p) => reference.kept.includes(p.name))
+    .map(
+      (p) => `-- A kept town moves back from its node (demo-places.json).
+update public.places set location = ${pointSql(p.point)}::geography
+where id = ${lit(p.id)}::uuid and extensions.st_dwithin(location, ${pointSql(reference.corrected[p.name] ?? p.point)}::geography, 1);
+`,
+    )
+    .join('');
+}
+
+/** Where a place sits once the demo data is loaded. */
+export function seededPoint(place: DemoPlace): Point {
+  if (reference.kept.includes(place.name)) return place.point;
+  return reference.corrected[place.name] ?? place.point;
 }
 
 /** A demo point by name (a public spot or road waypoint, never a home). */
@@ -600,6 +623,7 @@ cross join lateral (values
 where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[]);
 `);
   out.push(placesSql());
+  out.push(keptPlacesSql());
   out.push(ridesSql(plan, now));
   out.push(seriesSql(plan, now));
   out.push(safetySql(plan, now));

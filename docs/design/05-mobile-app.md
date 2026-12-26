@@ -191,7 +191,7 @@
 | `expo-file-system` + `expo-sharing` | SDK 57 | "Download my data" | Core |
 | `expo-image` | SDK 57 | avatar and car photos | X1 |
 | `expo-image-picker` + `expo-image-manipulator` | SDK 57 | photo pick/crop; re-encoding strips EXIF (incl. GPS) | X1 |
-| `@tanstack/react-query-persist-client` + `@tanstack/query-async-storage-persister` | 5.104.x | encrypted offline trip card | X7 |
+| `@tanstack/react-query-persist-client` + `@tanstack/query-async-storage-persister` | 5.104.x | not used: the offline trip card is written through `LargeSecureStore` (§9.3, B96 as built) | X7 |
 
 **Dev dependencies:** `typescript` (strict), `jest-expo`, `@testing-library/react-native`, `eslint-config-expo`, `eslint-plugin-react-native-a11y`, a no-literal-strings rule (`react/jsx-no-literals` scoped to JSX text), `prettier`, `i18next-cli` (key extraction and completeness check). *Amended Sun 18 Oct 2026 (S0-156, B04a): `i18next-cli` is replaced by `tools/checks/i18n.ts` and `react/jsx-no-literals` by ESLint's `no-restricted-syntax` (09 §2.6 as amended).*
 
@@ -1583,6 +1583,7 @@ Publishing, requests, accepts, edits, cancellations, reports, blocks, wallet ope
 - On every successful `list_my_trips` refresh, the next 24 h of **my booked trips** are written to `offline.v1` (encrypted, §7.6), limited to the M70 fields.
 - The chat and arrival queues become durable in the same store (replayed at next launch with the original keys).
 - Cleared on sign-out, on trip completion, and 24 h after the trip.
+- *As built Thu 24 Dec 2026 (B96):* no TanStack persister (the app has no TanStack Query). The cards are written through `LargeSecureStore` with the member's id, and removed by the sign-out, by any `SIGNED_OUT` and at start once past.
 
 ---
 
@@ -1608,7 +1609,7 @@ Never asked at launch, in onboarding, on Home (Home's map is framed from the mem
 
 ### 10.2 Notifications (Core)
 
-1. Create the Android channels **before** asking (Android 13 shows the prompt only after a channel exists) [V] https://docs.expo.dev/versions/latest/sdk/notifications/ : `trip_updates` (high), `requests` (high), `reminders` (high), `messages` (high), `account` (default), `wallet` (default, X6), `live_location` (low, the foreground-service notice of the core live task, S0-58). *Amended Wed 9 Dec 2026 (B34, as built): each push names its channel as Expo's `channelId`, by its generic key (`pushChannel` in `supabase/functions/_shared/push-text.ts`): `push.request` and `push.invite` → `requests`; `push.trip_update`, `push.action_needed` and `push.rating` → `trip_updates`; `push.reminder_60` and `push.reminder_15` → `reminders`; `push.message` → `messages`; `push.account` and `push.staff` → `account`; `push.wallet` → `wallet`.*
+1. Create the Android channels **before** asking (Android 13 shows the prompt only after a channel exists) [V] https://docs.expo.dev/versions/latest/sdk/notifications/ : `trip_updates` (high), `requests` (high), `reminders` (high), `messages` (high), `account` (default), `wallet` (default, X6), `live_location` (low, the foreground-service notice of the core live task, S0-58). *Amended Wed 9 Dec 2026 (B34, as built): each push names its channel as Expo's `channelId`, by its generic key (`pushChannel` in `supabase/functions/_shared/push-text.ts`): `push.request` and `push.invite` → `requests`; `push.trip_update`, `push.action_needed`, `push.rating` and `push.saved_search` → `trip_updates`; `push.reminder_60` and `push.reminder_15` → `reminders`; `push.message` → `messages`; `push.account` and `push.staff` → `account`; `push.wallet` → `wallet`.*
 2. Ask at M07, or just in time after the first publish or request if still undetermined ("Get notified when Karim Haddad answers?"). Never more than once per 7 days after a "Not now".
 3. Granted → `getExpoPushTokenAsync({ projectId })` → `register_push_token({ token, provider: 'expo', platform, install_id, app_version })`; re-register at each boot and on `addPushTokenListener`. *Amended Fri 13 Nov 2026 (B13a review round 1): the RPC is 03 §4.1's, `register_push_token(p_token, p_platform, p_app_version)`: every token is an Expo token (02 `push_provider` defaults to `expo`) and the row is keyed by the token, not an install id. A re-registration of the member's own token is not counted by the daily limit (08 §14).*
 4. Denied → the inbox and badges still work; M64 shows the state and **Open settings**; Home shows a dismissible banner at most once a week when there are upcoming trips.

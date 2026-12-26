@@ -6,11 +6,21 @@
 export const SWEEP_FLOW = 'find/search-request.yaml';
 const PASSENGER = 'rana.nassar';
 
-/** Whether trip `t` is one the sweep can search for: later than today, on a day chip, inside the publish horizon. */
+const WINDOW = (bound: 'start' | 'end') =>
+  `(private.setting('trip.local_time_window') ->> '${bound}')::time`;
+/** Whether an instant's Beirut time, to the minute, is one a search may ask for (the setting trip.local_time_window). */
+const inWindow = (instant: string) =>
+  `date_trunc('minute', ${instant} at time zone 'Asia/Beirut')::time between ${WINDOW('start')} and ${WINDOW('end')}`;
+
+/**
+ * Whether trip `t` is one the sweep can search for: later than today, on a day chip, inside the publish horizon, and
+ * arriving at a time of day the search accepts (the sweep searches by arrival time).
+ */
 const FINDABLE = `t.direction = 'to_campus' and t.status = 'scheduled' and not t.is_full
     and (t.departure_at at time zone 'Asia/Beirut')::date
       between (now() at time zone 'Asia/Beirut')::date + 1 and (now() at time zone 'Asia/Beirut')::date + 7
     and t.latest_arrival_at <= private.publish_horizon_end(now())
+    and ${inWindow('t.latest_arrival_at')}
     and t.driver_id <> me.id
     and not exists (select 1 from public.bookings as b where b.trip_id = t.id and b.passenger_id = me.id)
     and not exists (select 1 from public.ride_requests as r where r.trip_id = t.id and r.passenger_id = me.id)
@@ -20,8 +30,9 @@ const ME = `select id from public.profiles where is_demo and first_name = 'Rana'
 
 /**
  * Run after the reset, before SWEEP_SQL. The seed dates its trips from the clock, so at some hours a campus's only trip
- * leaves today or lies past the horizon (CSH's Wednesday one): such a campus gets a copy of its newest trip two or
- * more days out, at the same time of day. Local test data only.
+ * leaves today, lies past the horizon (CSH's Wednesday one) or arrives outside the search's time window (TODAY's, after
+ * a reset in the day's last minutes): such a campus gets a copy of its newest trip two or more days out, arriving at the
+ * same time of day, or at 09:00 when that is outside the window. Local test data only.
  */
 export const SWEEP_PREPARE_SQL = `do $sweep$
 declare
@@ -33,14 +44,17 @@ begin
       select 1 from public.trips as t, (${ME}) as me where t.campus_id = c.id and ${FINDABLE}) loop
     for v_days in 2..6 loop
       begin
-        select make_interval(days => ((now() at time zone 'Asia/Beirut')::date + v_days
-          - (t.departure_at at time zone 'Asia/Beirut')::date)) into v_shift
+        -- Seconds only, no days: adding days to an instant would follow the session's time zone across a clock change.
+        select make_interval(secs => extract(epoch from (((((now() at time zone 'Asia/Beirut')::date + v_days)
+          + case when ${inWindow('t.latest_arrival_at')}
+              then (t.latest_arrival_at at time zone 'Asia/Beirut')::time else time '09:00' end)
+          at time zone 'Asia/Beirut') - t.latest_arrival_at))) into v_shift
         from public.trips as t where t.campus_id = v_campus and t.direction = 'to_campus' and t.status = 'scheduled'
         order by t.departure_at desc limit 1;
         insert into public.trips (occurrence_date, driver_id, campus_id, direction, home_pin, home_label,
           departure_at, latest_arrival_at, planned_arrival_at, window_end_at, seats_total, route_line,
           route_distance_m, route_duration_s, base_distance_m, base_duration_s, route_version, route_status)
-        select t.occurrence_date + extract(day from v_shift)::int, t.driver_id, t.campus_id, t.direction, t.home_pin,
+        select ((t.departure_at + v_shift) at time zone 'Asia/Beirut')::date, t.driver_id, t.campus_id, t.direction, t.home_pin,
           t.home_label, t.departure_at + v_shift, t.latest_arrival_at + v_shift, t.planned_arrival_at + v_shift,
           t.window_end_at + v_shift, t.seats_total, t.route_line, t.route_distance_m, t.route_duration_s,
           t.base_distance_m, t.base_duration_s, t.route_version, t.route_status
