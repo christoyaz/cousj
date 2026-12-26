@@ -33,6 +33,22 @@ tables:
       any_row: 'true'
     select:
       any_row: []
+  private.audit_checkpoints: # B43, 02 §6.13.5: the audit log purge writes it (B43)
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
+  private.audit_bridges: # B43, 02 §6.13.5: the gaps that purge left (B43)
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
   private.job_runs: # B03c, 02 §6.13.4 (B10 draft, the student decides)
     rls: required
     policies: none

@@ -88,6 +88,11 @@ values
   ('fixture.member_row', 'true', '{"type":"boolean"}', 'member', false, 'fixture', 'P1', 'settings.fixture.help'),
   ('fixture.staff_row', 'true', '{"type":"boolean"}', 'staff', false, 'fixture', 'P1', 'settings.fixture.help');
 insert into private.job_runs (job, finished_at, rows) values ('fixture.job', now(), 0);
+-- B43: one checkpoint and one bridge, anchored on the newest audit row, so the chain still verifies.
+insert into private.audit_checkpoints (at, head_id, head_hash, purged)
+select now(), a.id, a.row_hash, 0 from private.audit_log as a order by a.id desc limit 1;
+insert into private.audit_bridges (checkpoint_id, row_id, row_hash, after_id)
+select c.id, c.head_id, c.head_hash, null from private.audit_checkpoints as c order by c.id desc limit 1;
 
 -- B11a (02 §12.1): every onboarded persona attested 18+ and accepted the charter and the privacy notice;
 -- U-NEW has done none of it yet; U-DRV also attested the licence and insurance. U-DRV blocked U-BLK.

@@ -269,6 +269,116 @@ entries:
     retention_job: private.job_retention_audit
     on_account_deletion: kept (the trail outlives the account)
     tag: P1
+  - table: private.audit_checkpoints
+    column: id
+    purpose: the checkpoint
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_checkpoints
+    column: at
+    purpose: when the purge ran
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_checkpoints
+    column: head_id
+    purpose: the newest audit row then
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_checkpoints
+    column: head_hash
+    purpose: that row's chain hash, the anchor of the chain's end
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_checkpoints
+    column: purged
+    purpose: how many rows the run removed
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_bridges
+    column: id
+    purpose: the bridge
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_bridges
+    column: checkpoint_id
+    purpose: the run that left the gap
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_bridges
+    column: row_id
+    purpose: the kept audit row after a gap
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_bridges
+    column: row_hash
+    purpose: that row's chain hash
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_bridges
+    column: after_id
+    purpose: the kept row it now follows, empty when it is the first
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
   - table: private.job_runs
     column: id
     purpose: the run

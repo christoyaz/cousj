@@ -1923,7 +1923,7 @@ In production the licensed partner's books are authoritative and these tables **
 
 - **Indexes:** `(entity, entity_id, at desc)`; `(actor_id, at desc)`; `(at)`.
 - **RLS:** enabled, no policy. **Grants:** none; admins read through `admin_list_audit` (itself audited).
-- **Retention:** 12 months, except money actions, which follow the ledger (section 08 §20.4); the weekly job writes a checkpoint hash before it deletes, and it is the only code allowed past the append-only trigger (`cousj.retention_job = 'on'`, transaction-local). **Inventory:** accountability · **X** · admins · legal (security obligation).
+- **Retention:** 12 months, except money actions, which follow the ledger (section 08 §20.4); the weekly job writes a checkpoint hash before it deletes, and it is the only code allowed past the append-only trigger (`cousj.retention_job = 'on'`, transaction-local). *(As built Sat 26 Dec 2026, B43: the nightly `privacy-retention` job, not a weekly one; `private.audit_checkpoints` holds the chain's head each night and `private.audit_bridges` the gaps the removal left, both private, append-only and without personal data.)* **Inventory:** accountability · **X** · admins · legal (security obligation).
 
 ### 6.14 Policy sketches for the tables whose rule is one line
 Every table above states its rule in words; these are the SQL sketches for the ones not shown inline. Each table also gets `alter table … enable row level security` and exactly one permissive `select` policy (advisor lint 0006 [V]); there is no `insert`, `update` or `delete` policy anywhere, and no `to anon` policy.
