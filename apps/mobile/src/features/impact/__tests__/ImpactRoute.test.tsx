@@ -55,7 +55,9 @@ const MINE = { rides: 3, onBoardM: 41_500, co2G: 7_300, litresMl: 3_100, moneyMi
 beforeEach(() => {
   jest.clearAllMocks();
   mockFlag.mockImplementation(() => ok(true));
-  mockRead.mockImplementation(() => ok({ mine: MINE, counterfactual: 'not_answered' }));
+  mockRead.mockImplementation(() =>
+    ok({ mine: MINE, counterfactual: 'not_answered', community: null }),
+  );
   mockWrite.mockImplementation((_client, answer) => ok(answer));
 });
 
@@ -129,7 +131,9 @@ describe('ImpactRoute', () => {
       await renderWithI18n(<ImpactRoute />);
       await settle();
       mockWrite.mockImplementation(failedWith(code));
-      mockRead.mockImplementation(() => ok({ mine: MINE, counterfactual: 'drive_alone' }));
+      mockRead.mockImplementation(() =>
+        ok({ mine: MINE, counterfactual: 'drive_alone', community: null }),
+      );
       await fireEvent.press(screen.getByRole('radio', { name: 'I drive alone' }));
       await settle();
       expect(screen.getByRole('radio', { name: 'I drive alone' })).toBeChecked();
@@ -166,7 +170,9 @@ describe('useImpactRow (Profile\'s "Your impact" row)', () => {
   });
 
   it('has no figure when the member has none', async () => {
-    mockRead.mockImplementation(() => ok({ mine: null, counterfactual: 'not_answered' }));
+    mockRead.mockImplementation(() =>
+      ok({ mine: null, counterfactual: 'not_answered', community: null }),
+    );
     expect(await row()).toEqual({ co2G: null });
   });
 
