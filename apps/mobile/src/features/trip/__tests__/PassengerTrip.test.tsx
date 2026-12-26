@@ -114,11 +114,15 @@ jest.mock('../../chat', () => ({
   }),
 }));
 
+// The cost share's own read (get_trip_prices): nothing unless a test sets it; the line's rules are its own test.
+const mockPriceRead = jest.fn(() => Promise.resolve({ data: [] as unknown[], error: null }));
+
 // The car line's own read (get_trip_vehicle): no car here; what it shows is TripCar's own test.
 const mockCarRead = jest.fn(() => Promise.resolve({ data: { car: null }, error: null }));
 jest.mock('@cousj/api-client', () => ({
   ...jest.requireActual<object>('@cousj/api-client'),
   getTripVehicle: () => mockCarRead(),
+  getTripPrices: () => mockPriceRead(),
 }));
 
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
@@ -268,6 +272,24 @@ describe('PassengerTrip (M26, a passenger)', () => {
       [{ tripId: TRIP, pickup: PLACE, note: 'By the pharmacy.' }],
     ]);
     expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('a prospect reads the cost share under the driver (x3 §4.2)', async () => {
+    mockPriceRead.mockResolvedValueOnce({
+      data: [{ tripId: TRIP, state: 'free', perSeatMinor: 0, perSeatLbp: 0 }],
+      error: null,
+    });
+    searched();
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    expect(await screen.findByTestId('trip.cost_share')).toBeOnTheScreen();
   });
 
   it("a prospect's driver card shows the average and counts of the searched row (B76)", async () => {

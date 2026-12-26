@@ -17,7 +17,7 @@ import type {
 } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
 import { useRouter, type Href } from 'expo-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -50,6 +50,7 @@ import { NotificationsPromptHost } from '../../notifications/NotificationsPrompt
 import { RequestSeatSheet, type RequestStop } from './RequestSeatSheet';
 import { TripChangeSheet } from './TripChangeSheet';
 import { prospectStops, type ProspectStops } from '../prospect-stops';
+import { TripCostShare } from '../../cost-share';
 import { TripCar } from '../../vehicles';
 import { TripDetailSheet, type TripDetailSheetProps } from './TripDetailSheet';
 
@@ -708,10 +709,13 @@ export function PassengerTrip({
         // Read again when the seat changes (the plate is the server's to give or to hold back, X1-2) and when the
         // driver edits the trip, which may change the car.
         car={
-          <TripCar
+          // Both read again when the seat changes: the plate and a locked amount follow it.
+          <Fragment
             key={`${page?.relation ?? 'none'}:${shown.seat ?? ''}:${String(page?.editSeq ?? '')}`}
-            tripId={tripId}
-          />
+          >
+            <TripCostShare tripId={tripId} />
+            <TripCar tripId={tripId} />
+          </Fragment>
         }
         stops={shown.stops ?? undefined}
         onSheetHeight={setSheetHeight}
