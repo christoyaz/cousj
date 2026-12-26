@@ -1,53 +1,57 @@
-// The console's build ships only the sentences it can ask for (09 §6 bundle budget): the phone's strings stay out,
-// and every key written in the console's sources stays in.
+// The console's build ships only the sentences it can show (design 05 §16's size budget). The set is worked out
+// from the code, so these tests say how a key is found, and that every key a call asks for is there.
 import en from '@cousj/i18n/en.json';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { consoleStrings, inConsole } from './console-strings';
+import { consoleSources, consoleStrings } from './console-strings';
 
-const catalogue: Record<string, string> = en;
-const sources = readdirSync(import.meta.dirname, { recursive: true, encoding: 'utf8' })
-  .filter((file) => /\.tsx?$/u.test(file) && !/\.test\.tsx?$|^console-strings\.ts$/u.test(file))
-  .map((file) => readFileSync(join(import.meta.dirname, file), 'utf8'));
+const made = {
+  'console.a.title': 'A',
+  'errors.some_code': 'B',
+  'settings.x.y.help': 'C',
+  'settings.screen.title': 'D',
+  'trip.title': 'E',
+  'trip.count_one': 'F',
+  'trip.count_other': 'G',
+  'trip.status.open': 'H',
+  'chat.quickReply.hello': 'I',
+  'chat.title': 'J',
+};
+const keys = (source: string) => Object.keys(consoleStrings(made, [source]));
+const ALWAYS = ['console.a.title', 'errors.some_code', 'settings.x.y.help'];
 
 describe('the console’s strings', () => {
-  // A plural is asked for by its base name, which the catalogue holds only with a suffix.
-  const known = (key: string) =>
-    [key, `${key}_one`, `${key}_other`].some((name) => Object.hasOwn(catalogue, name));
-  const namedIn = (texts: string[]) =>
-    texts
-      .flatMap((text) => [...text.matchAll(/['"`]([A-Za-z][\w.]*\.[\w.]+)['"`]/gu)])
-      .map(([, key]) => key as string)
-      .filter(known);
-
-  it('keeps every key the sources name', () => {
-    const named = namedIn(sources);
-    expect(named.length).toBeGreaterThan(400);
-    expect(named.filter((key) => !inConsole(key))).toEqual([]);
+  it('always keeps its own keys and the families only the server names', () => {
+    expect(keys('')).toEqual(ALWAYS);
   });
 
-  it('sees a plural from another group, asked for by its base name', () => {
-    expect(namedIn(["t('common.count.requests', { count })"])).toEqual(['common.count.requests']);
-    expect(inConsole('common.count.requests')).toBe(false);
+  it.each([
+    ["t('trip.title')", ['trip.title']],
+    ["t('trip.count', { count })", ['trip.count_one', 'trip.count_other']],
+    ['const key = `trip.status.${status}`;', ['trip.status.open']],
+    ["t('chat.quickReply.' + code)", ['chat.quickReply.hello']],
+  ])('keeps what %s asks for', (source, expected) => {
+    expect(keys(source)).toEqual([...ALWAYS, ...expected]);
   });
 
-  it('keeps every group that any template key starts with, wherever it is built', () => {
-    const groups = new Set(Object.keys(catalogue).map((key) => key.split('.')[0]));
-    const starts = sources
-      .flatMap((text) => [...text.matchAll(/`([A-Za-z]+)(\.[\w.]*)\$\{/gu)])
-      .filter(([, group]) => groups.has(group))
-      .map(([, group, rest]) => `${group}${rest}`);
-    expect(starts.length).toBeGreaterThan(20);
-    expect(starts.filter((start) => !inConsole(`${start}x`))).toEqual([]);
+  it('has every key a call of the console asks for, on the real catalogue', () => {
+    // The catalogue as the file holds it: the import is already filtered for the tests (vitest.config.ts).
+    const whole = JSON.parse(
+      readFileSync(join(import.meta.dirname, '../../../packages/i18n/en.json'), 'utf8'),
+    ) as Record<string, string>;
+    const sources = consoleSources();
+    const shipped = consoleStrings(whole, sources);
+    const asked = sources.flatMap((text) =>
+      [...text.matchAll(/\b(?:t|tk)\(\s*['"]([\w.]+)['"]/gu)].map((match) => match[1] as string),
+    );
+    expect(asked.length).toBeGreaterThan(400);
+    expect(asked.filter((key) => !(key in shipped) && !(`${key}_other` in shipped))).toEqual([]);
+    expect(Object.keys(shipped).length).toBeLessThan(Object.keys(whole).length * 0.6);
   });
 
-  it('leaves the phone’s sentences out and keeps the kept ones word for word', () => {
-    const kept: Record<string, string> = consoleStrings(catalogue);
-    expect(kept['errors.unknown']).toBe(catalogue['errors.unknown']);
-    expect(kept['common.signOut']).toBe(catalogue['common.signOut']);
-    const groups = new Set(Object.keys(kept).map((key) => key.split('.')[0]));
-    expect([...groups].sort()).toEqual(['chat', 'common', 'console', 'errors', 'settings']);
-    expect(Object.keys(kept).length).toBeLessThan(Object.keys(catalogue).length * 0.6);
+  it('is what the component tests run on', () => {
+    expect(Object.hasOwn(en, 'common.cancel')).toBe(false);
+    expect(Object.hasOwn(en, 'common.signOut')).toBe(true);
   });
 });

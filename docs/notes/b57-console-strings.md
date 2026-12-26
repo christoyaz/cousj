@@ -10,6 +10,6 @@ The console's build carries only its own sentences, so the phone's new strings n
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                          |
-| --------------- | ---- | -------------------------------------------------------------------------------------- |
-| Sat 26 Dec 2026 | B57  | Cloud thread (Claude Sonnet): filtered the console's string catalogue, with its tests. |
+| Date            | Step | What was done                                                                        |
+| --------------- | ---- | ------------------------------------------------------------------------------------ |
+| Sat 26 Dec 2026 | B57  | Cloud thread (Claude Sonnet): worked out the console's strings at build time, tests. |

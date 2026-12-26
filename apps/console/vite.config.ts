@@ -4,22 +4,11 @@
 // server (`pnpm console:dev`) runs without a CSP; every CSP test runs on the built console behind Caddy.
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
-import { consoleStrings } from './src/console-strings.ts';
-
-/** en.json as the console carries it (src/console-strings.ts), before Vite reads it as a module. */
-const ownStrings: Plugin = {
-  name: 'console-strings',
-  enforce: 'pre',
-  transform(code, id) {
-    if (!/[\\/]i18n[\\/]en\.json$/u.test(id)) return null;
-    const catalogue = JSON.parse(code) as Record<string, string>;
-    return { code: JSON.stringify(consoleStrings(catalogue)), map: null };
-  },
-};
+import { defineConfig } from 'vite';
+import { ownStrings } from './src/console-strings.ts';
 
 export default defineConfig({
-  plugins: [ownStrings, react(), tailwindcss()],
+  plugins: [ownStrings(), react(), tailwindcss()],
   html: { cspNonce: 'CSP_NONCE' },
   build: {
     modulePreload: { polyfill: false },
