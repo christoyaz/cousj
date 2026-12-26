@@ -356,7 +356,7 @@ Rules: no `any` (`@typescript-eslint/no-explicit-any` is an error; use `unknown`
 
 ### 2.7 Git hooks
 
-`.githooks/` is activated by `pnpm install` (`"prepare": "git config core.hooksPath .githooks"`). No hook framework dependency.
+`.githooks/` is activated by `pnpm install`: `prepare` runs `tools/checks/set-hooks.ts`, which sets `core.hooksPath` to `.githooks` and does nothing only where the project has no `.git` (as built, 26 Dec 2026: an exported copy must still install). No hook framework dependency.
 
 | Hook | Runs | Blocks when |
 |---|---|---|
