@@ -43,6 +43,13 @@ create function private.trips_peak_applied() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
+  -- update_trip lists the time and the pin in every edit: only a changed value freezes again.
+  if tg_op = 'UPDATE' then
+    if new.departure_at = old.departure_at and new.base_duration_s is not distinct from old.base_duration_s
+        and extensions.st_asbinary(new.home_pin) is not distinct from extensions.st_asbinary(old.home_pin) then
+      return new;
+    end if;
+  end if;
   if num_nulls(new.home_pin, new.campus_id, new.departure_at, new.base_duration_s) = 0 then
     new.peak_applied := private.peak_applies(new.home_pin, new.campus_id, new.departure_at, new.base_duration_s);
   end if;
