@@ -1008,6 +1008,29 @@ rpcs:
     others: not_found
     rules:
       locale_not_en_fr_or_ar: invalid_input
+  get_impact_summary: # B72, 05 M15b; 02 §7.1: the caller's own impact figures and USJ's totals (no group under 5)
+    call: 'public.get_impact_summary()'
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: not_found
+  set_commute_counterfactual: # B72, 04 §8.1: off with features.pricing, as shipped
+    call: "public.set_commute_counterfactual('drive_alone')"
+    allow: []
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # not_available while the flag is off
+    rules:
+      feature_off: invalid_input
+      answer_not_listed: invalid_input
   get_person_card: # 05 M35; 02 §7.1, DM-5; 08 §6.3, §6.4: another member's card, inside a ride context only
     call: 'public.get_person_card(:U-DRV)'
     allow: [U-DRV, U-REQ, U-ACC, U-CXL] # self; U-REQ through RQ1, branch (1) (B31); U-ACC (C1) and U-CXL (Ccx) through branch (2), a conversation not purged (B35; 08 :605); B33 adds more
@@ -2798,6 +2821,15 @@ private:
     - private.cancel_request(uuid, text, timestamp with time zone)
     - private.withdraw_siblings(uuid, timestamp with time zone)
     - private.apply_insertion_quote(uuid, uuid, uuid, timestamp with time zone)
+    # B72, 04 §8: the frozen impact figures of a completed trip, and the trigger that drops a removed stop's legs.
+    - private.impact_figures(integer, numeric, numeric, numeric, integer, numeric)
+    - private.freeze_impact(uuid, timestamp with time zone)
+    - private.drop_removed_legs()
+    # B72 part 2b, 02 §6.11.7, 05 M15b: the semester of a day, the nightly job that closes a step of USJ's totals, and the
+    # totals up to the last closed day.
+    - private.semester_start(date)
+    - private.job_close_impact_steps(timestamp with time zone)
+    - private.impact_community(timestamp with time zone)
     # B28 part 2a, 02 §6.1.7 (drafted by Claude from 02 §5.1's internal-helper family): the consent read
     # publish_trip runs (03 §4.2 step 11).
     - private.has_consent(uuid, consent_purpose, text)

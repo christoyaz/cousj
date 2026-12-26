@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 104.
+Functions: 106.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -46,6 +46,7 @@ Functions: 104.
 | `get_data_export` | members | `42501`: anon, svc | `42501` | another_members_export: `not_found`; account_deleting: `account_inactive` | — |
 | `get_deletion_blockers` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
 | `get_home` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | another_members_trip_booking_request_or_invite: `left out`; a_booking_or_a_request_across_a_block: `left out`; a_cancelled_trip_or_seat_or_a_scheduled_trip_already_departed: `left out`; an_occurrence_more_than_7_days_ahead: `left out`; an_expired_request_or_invite: `not counted` | — |
+| `get_impact_summary` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `get_last_trip_change` | U-ACC, U-DRV | `42501`: anon, svc | `not_found` | unknown_booking_or_neither_member_or_across_a_block: `not_found`; no_change_or_for_a_passenger_one_before_their_seat_or_a_seat_no_longer_live: `null`; a_passenger_reads_every_change_since_the_one_they_kept_merged_per_field_the_driver_the_last_alone: `proven by 79-merged-trip-changes` | — |
 | `get_legal_document` | members | `42501`: anon, svc | `not_found` | kind_not_a_legal_document_kind: `invalid_input`; no_published_version: `not_found`; account_deleting: `account_inactive` | — |
 | `get_my_account_state` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive` | — |
@@ -104,6 +105,7 @@ Functions: 104.
 | `search_trips` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | campus_closed_missing_or_null: `not_found`; direction_not_to_or_from_campus: `invalid_input`; pin_not_lat_lng: `invalid_input`; pin_outside_lebanon_or_not_1_to_100_km: `pin_out_of_area`; date_or_time_missing_or_outside_05_00_to_22_59: `invalid_input`; needed_time_past_or_past_the_horizon: `horizon_exceeded`; limit_outside_1_to_20: `invalid_input`; the_61st_in_10_minutes_or_the_401st_in_a_beirut_day: `rate_limited`; a_row_of_an_active_series: `series_weekdays_only` | — |
 | `search_vehicle_models` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | under_2_characters: `invalid_input` | — |
 | `send_message` | U-DRV, U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | read_only: `invalid_state`; body_and_code: `invalid_input`; code_of_other_side: `invalid_input`; too_many: `rate_limited` | — |
+| `set_commute_counterfactual` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | feature_off: `invalid_input`; answer_not_listed: `invalid_input` | — |
 | `set_my_home_point` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | one_coordinate_only: `invalid_input`; outside_lebanon: `pin_out_of_area` | — |
 | `signal_at_pickup` | none on the fixtures | `42501`: anon, svc; `too_early`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_client_event_id: `invalid_input`; not_the_bookings_driver: `not_found`; booking_not_confirmed: `invalid_state`; before_pickup_minus_15_min: `too_early`; trip_not_boarding_or_in_progress_after_advance: `invalid_state`; same_client_event_id_or_a_second_signal: `ok` | — |
 | `skip_series_date` | U-DRV | `42501`: anon, svc | `not_found` | not_a_date_the_series_runs: `invalid_input`; late_occurrence_without_the_ack: `late_fee_not_acknowledged`; same_key_other_arguments: `idempotency_key_reused` | — |

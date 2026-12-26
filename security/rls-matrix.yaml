@@ -97,6 +97,7 @@ tables:
       rating_count: { select: [] } # B75
       public_rating_avg: { select: [] } # B76: the average other members see, moved by three or more ratings at once
       public_rating_count: { select: [] } # B76
+      commute_counterfactual: { select: [] } # B72, 04 §8.1: no column grant; get_impact_summary reads it
   private.identity_links: # B09, 02 §6.1.3
     rls: required
     policies: none
@@ -404,6 +405,20 @@ tables:
       b1: [U-DRV, U-ACC] # 02 §12.2 ✅ DRV, ACC; no staff branch (DM-9)
       bx: [U-DRV, U-CXL] # its passenger keeps reading a cancelled booking (02 §6.4.5's policy has no status filter)
       bblk: [] # round 2 (DM-7): across a block neither member reads it, as ride_requests (B31). Suggested; waits for the student (doc item 21 (j))
+  public.impact_records: # B72, 02 §6.11.7: the passenger's own figure; no driver, no staff branch
+    rls: required
+    rows:
+      ir1: "booking_id = 'a3300000-0000-4000-8000-000000000001'" # B1, U-ACC's seat
+    select:
+      ir1: [U-ACC] # 02 §6.11.7: SELECT when the booking's passenger is me
+  private.impact_steps: # B72, 02 §6.11.7: system only (RLS enabled, no policy, no grants); a semester and a day, no member
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
   private.route_cache: # B15 part 4a, 02 §6.2.4: system only; trip-quote reads and writes it through svc.read_route
     # and svc.store_route (the design's default: RLS on, no policy, no grant)
     rls: required
