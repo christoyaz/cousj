@@ -10,9 +10,9 @@ B93, app part (X7): M65, the five notification switches, reached from Settings o
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                           |
-| --------------- | ---- | ----------------------------------------------------------------------- |
-| Thu 24 Dec 2026 | B93  | Cloud thread (Claude Sonnet): the M65 schema, client, screen and route. |
+| Date            | Step | What was done                                                         |
+| --------------- | ---- | --------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B93  | Cloud thread (Claude Sonnet): the M65 screen, route and Settings row. |
 
 ## decisions-log
 
