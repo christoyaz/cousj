@@ -35,6 +35,10 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
 - Console map preview (B44): MapLibre GL JS (`maplibre-gl`, BSD 3-Clause License) and `pmtiles` (BSD 3-Clause
   License, Protomaps) are shipped in the console's build (ADR 0025). The preview shows the attribution
   © OpenStreetMap contributors © OpenMapTiles.
+- Vehicle consumption data (B57): `tools/data/sources/ademe-cars.csv` and `supabase/seed/vehicle_models.csv` come
+  from ADEME's « ADEME - Car Labelling » dataset (https://data.ademe.fr/datasets/ademe-car-labelling), data of
+  15 Dec 2026, Licence Ouverte / Etalab 2.0. Changed by CoUSJ: trimmed to the listed models, and the published
+  figures multiplied by 1.20. This data is under that licence, not the Apache License, Version 2.0.
 In the repository only, not shipped in the app: the vendored AI-assistant skills in `.claude/skills`
 (B04d): `expo-router`, Copyright (c) 2025-present 650 Industries, Inc. (aka Expo), MIT; `react-native-testing`,
 Copyright (c) 2018 Callstack and Rally Health, MIT; `expo-animation` (from expo/skills), Copyright (c) 2026 Emil

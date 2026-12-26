@@ -209,6 +209,8 @@ export function ademeRows(extract: string, date: string) {
     const model = names?.models[cell(r, 'Modèle')];
     const powertrain = ADEME_ENERGY[cell(r, 'Energie')];
     if (!names || !model || !powertrain) continue;
+    // A cabriolet is another body than the car of the same name, so its figure is not that car's.
+    if (cell(r, 'Carrosserie') === 'CABRIOLET') continue;
     // ADEME's litres for a plug-in hybrid are the weighted figure with a full battery; 04 §7.1 prices it in
     // charge-sustaining mode, which the file does not give.
     if (powertrain === 'phev') {
@@ -340,25 +342,40 @@ export function aliasRows(rows: SeedRow[]): SeedRow[] {
         (twin.litres === undefined || String(row.variant).startsWith(`${twin.litres} `)) &&
         first <= last;
       if (!fits) return [];
-      return [
-        {
-          ...row,
-          slug: slugify('alias', make, model, row.powertrain, row.variant, first),
-          make,
-          model,
-          model_year_from: first,
-          model_year_to: last,
-          alias_of: row.slug,
-        },
-      ];
+      // One row a year, so that two drivetrains of a twin are weighed year by year.
+      return Array.from({ length: last - first + 1 }, (_, i) => ({
+        ...row,
+        make,
+        model,
+        model_year_from: first + i,
+        model_year_to: first + i,
+        alias_of: row.slug,
+      }));
     });
   });
   // Two drivetrains of one twin make one alias: the thirstier.
-  return thirstiest(
+  const yearly = thirstiest(
     aliases,
-    (r) => r.slug,
+    (r) => [r.make, r.model, r.powertrain, r.variant, r.model_year_from].join('|'),
     (r) => Number(r.l_per_100km || r.kwh_per_100km),
   );
+  // Years that follow each other and point at the same twin row are one alias.
+  const joined: SeedRow[] = [];
+  for (const row of yearly.sort((a, b) => Number(a.model_year_from) - Number(b.model_year_from))) {
+    const last = joined.find(
+      (r) =>
+        r.alias_of === row.alias_of &&
+        r.make === row.make &&
+        r.model === row.model &&
+        Number(r.model_year_to) + 1 === Number(row.model_year_from),
+    );
+    if (last) last.model_year_to = row.model_year_to!;
+    else joined.push({ ...row });
+  }
+  return joined.map((r) => ({
+    ...r,
+    slug: slugify('alias', r.make, r.model, r.powertrain, r.variant, r.model_year_from),
+  }));
 }
 
 export function build(sources: string): { csv: string; rows: number; notes: string[] } {

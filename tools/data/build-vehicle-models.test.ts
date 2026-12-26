@@ -150,6 +150,14 @@ describe('ademeRows', () => {
     expect(cat('MINISPACE', 'INFERIEURE')?.category).toBe('small_city');
   });
 
+  it("takes no cabriolet's figure for the ordinary body of the same name", () => {
+    const rows = ademeRows(
+      ademe('KIA;PICANTO;ESSENCE;CABRIOLET;ECONOMIQUE;1197;AUTOMATIQUE;;9,0;', `${petrol};5,0;`),
+      '2026-12-15',
+    );
+    expect(rows.rows.map((r) => r.l_per_100km)).toEqual(['6.0000']);
+  });
+
   it('keeps no model year before 2005', () => {
     expect(ademeRows(ademe(`${petrol};5,0;`), '2004-12-31').rows).toEqual([]);
   });
@@ -240,6 +248,23 @@ describe('aliasRows', () => {
       ]),
     );
     expect(got).toHaveLength(6);
+  });
+
+  it('keeps every year of an alias whose two drivetrains cover different years', () => {
+    const rows = epaRows(
+      epa(
+        car(1, 'Nissan', 'Armada 2WD', 2017, 16, '5.6'),
+        car(2, 'Nissan', 'Armada 2WD', 2018, 16, '5.6'),
+        car(3, 'Nissan', 'Armada 4WD', 2017, 14, '5.6'),
+      ),
+      '2012-02-03',
+    );
+    const got = aliasRows(rows).map((r) => [r.model_year_from, r.model_year_to, r.l_per_100km]);
+    // 2017 takes the thirstier drivetrain; 2018 stays.
+    expect(got).toEqual([
+      [2017, 2017, '16.8010'],
+      [2018, 2018, '14.7009'],
+    ]);
   });
 
   it('gives an alias its twin figures and its own slug', () => {
