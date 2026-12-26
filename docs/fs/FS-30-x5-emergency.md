@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-- `features.urgence` is on. It is off today: the student turns it on at the X5 mini-gate, then an admin switches it on from the console. While it is off, no Emergency button or row shows and `get_trip_share_card` refuses.
+- `features.urgence` is on. It is off today: it goes on only after the student's yes at the X5 mini-gate, by an admin switching it on from the console. While it is off, no Emergency button or row shows and `get_trip_share_card` refuses.
 - The calls need no account and no network once the phone has read the flag once.
 - Share trip details needs an active member who is the driver, or a passenger with a confirmed or boarded seat, of a scheduled, boarding or running trip.
 

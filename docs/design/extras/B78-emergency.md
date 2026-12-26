@@ -1,5 +1,7 @@
 # X5 · Emergency: design pass (B78)
 
+The opening below is the history of this pass; "Where it stands" says what is on `main` now.
+
 Written Thu 24 Dec 2026, after B79 was built on two branches that are not on `main` yet: `step/b79-emergency-db`
 (`d269e16e`) and `step/b79-emergency-screen` (`ccec452b`). This pass re-checks the frame M50 against what was built,
 records where the build differs from the design, and lists only what is missing. It does not restate 05 M50,
@@ -39,7 +41,7 @@ source, so whether that is enough is the student's call (X5-c).
 
 The build parts this pass listed are done: the database piece, the screen, the interrupt link, the offline share
 (a card held in memory only) and the switch an admin can turn (value still off). `e5-01` is written
-(`e2e/maestro/e5/emergency.yaml`) and has not been run. So of the table above, the two "build part 3" rows are built.
+(`e2e/maestro/e5/emergency.yaml`) and has not been run. So of the table above, the two rows marked "Built since" are built.
 Left: the device and iOS runs, the car in the text (X1) and the gate ([G-X5](../../gates/G-X5.md)).
 
 ## For the student (one batch with the other board checks)

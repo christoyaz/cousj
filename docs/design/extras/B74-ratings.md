@@ -1,5 +1,7 @@
 # X4 · Ratings and reliability counts: design pass (B74)
 
+The opening below is the history of this pass; "Where it stands" says what is on `main` now.
+
 Written Thu 24 Dec 2026, after most of B75 and part of B76 were built on branches that are not on `main`:
 `step/b75-ratings-db`, `step/b75-ratings-app` (M48), `step/b76-rating-summary`, `step/b76-ratings-screen` (M49) and
 `step/b76-console-ratings-page`. The F2 boards for M48 and M49 are in `docs/design/screens/`. This page records where

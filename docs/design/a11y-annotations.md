@@ -103,7 +103,7 @@ Each screen: headings (in order), focus order, the controls that need more than 
 ### M13 · Requests and invites (S8-Requests)
 - Headings: "Requests" (1) → "To answer", "Sent", "History" (2, marked [B]).
 - Focus order: P1 → title → To answer cards → Sent cards (each card, then its own button) → History → P2.
-- X4 (B76, off): on a driver's request card and its detail, the requester's reliability counts are read with the card, when there are any.
+- X4 (B76, off): on a pending request's card and its detail, the other member's reliability counts are read with the card, when there are any.
 - Request card: `button` "Maya Khoury, Verified, asks for a seat. Monday 12 October, to CST. Adds 3 minutes, at CST 07:55." hint "Opens the request" [P]; the late line is part of the name: "3 minutes after your 07:55" [V]. Sent card: `text` or `button` with the status word ("Waiting for invites", "Pending"); "Remove my request" / "Withdraw" `button`s of their own [V].
 - Copy fix before keys: thin spaces in "07:44 – 07:48" (checklist M13).
 

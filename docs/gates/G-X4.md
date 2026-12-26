@@ -14,14 +14,14 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 | 2   | Core suite green                                         | OPEN  | The pull request suite is green on each X4 landing; the core phone flows have no green full run (G-Q line 1).                                                                       |
 | 3   | `features.ratings` ON in staging                         | OPEN  | Off. Waits for a new privacy notice version (legal text: the student). The console can switch it (`b77_ratings_switch`, pgTAP `98-ratings-switch-on`).                              |
 | 4   | Docs                                                     | OPEN  | FS-29 and TD 11 have their X4 parts; FS-29's permissions and data tables are still `TODO(docs)`. UG chapter 06 gets its section when the flag goes on (its own rule).               |
-| 5   | Clip                                                     | OPEN  | Needs a phone or an emulator. `e2e/maestro/e4/double-blind.yaml` (e4-01) is written and has never been run; the Android lane cannot turn the flag on.                               |
+| 5   | Clip                                                     | OPEN  | Needs a phone or an emulator. `e2e/maestro/e4/double-blind.yaml` (e4-01) is written and has never been run; since Sat 26 Dec the Android lane turns the flag on for it.             |
 | 6   | Remaining-work note and the next-extra-or-Phase-5 choice | OPEN  | Below; the choice is the student's.                                                                                                                                                 |
 
 ## Remaining work (informational)
 
-- Run e4-01 on an emulator or the phone; give the lane a way to turn the flag on, add the flow to its second-persona list and give it a longer time limit.
+- Run e4-01 on an emulator or the phone.
 - Privacy notice version that names ratings, then `features.ratings` ON in staging.
-- Small follow-ups: design 05 has no "as built" line for the counts on M13 and M29; a comment in the requests code and one test name say M32 where the screen is M13; no test that the request screen passes the counts through; `docs/design/a11y-annotations.md` does not mention the counts on M13 and M29; 02 §7.1's `search_trips` row does not name the average; the comment on `get_ride_request` does not mention ratings.
+- Small follow-ups: no test that the request screen passes the counts through; the comment on `get_ride_request` does not mention ratings.
 - Console controls for `admin_sanction_departed` and `admin_lift_departed_ban` are not part of X4 and are still owed (B40).
 
 ## Sign-off (the student)
