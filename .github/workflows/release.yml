@@ -78,6 +78,7 @@ jobs:
           node tools/checks/licences.ts 2>&1 | tee "out/documents/licences-$GITHUB_REF_NAME.txt"
           pnpm sbom --sbom-format cyclonedx --out "out/documents/sbom-$GITHUB_REF_NAME.cdx.json"
           node tools/ci/release-notes.ts "$GITHUB_REF_NAME" > out/documents/notes.md
+          cp CHANGELOG.md "out/documents/CHANGELOG-$GITHUB_REF_NAME.md"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -123,9 +124,8 @@ jobs:
       - name: security:all on the tagged commit (design 08 §25.7)
         run: pnpm security:all
 
-      # Also after a failure: the report says which check failed.
+      # Only after a pass: a failing report names a fault, and artifacts of a public repository can be downloaded.
       - name: The report as one file
-        if: always()
         run: |
           set -euo pipefail
           mkdir -p out/security
@@ -133,7 +133,6 @@ jobs:
           zip -qr "$GITHUB_WORKSPACE/out/security/security-report-$GITHUB_REF_NAME.zip" .
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
         with:
           name: security
           path: out/security/
@@ -194,7 +193,7 @@ jobs:
           name: apk-unsigned
           path: out/apk/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
           overwrite: true
 
   sign:
@@ -273,7 +272,7 @@ jobs:
           set -euo pipefail
           echo "$SIGNED_SHA256  in/apk-signed/cousj-staging-$TAG.apk" | sha256sum --check
           mkdir files
-          mv in/documents/*.pdf in/documents/*.txt in/documents/*.cdx.json in/security/*.zip in/apk-signed/*.apk files/
+          mv in/documents/*.pdf in/documents/*.txt in/documents/*.cdx.json in/documents/CHANGELOG-*.md in/security/*.zip in/apk-signed/*.apk files/
           (cd files && sha256sum -- * > SHA256SUMS)
           pre=()
           [[ "$TAG" == *-* ]] && pre=(--prerelease)

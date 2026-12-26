@@ -3,6 +3,9 @@
 // Usage: node tools/ci/release-notes.ts <tag>
 import { read } from '../checks/lib/repo.ts';
 
+/** GitHub refuses a release body over 125 000 characters; a longer section goes in the attached file only. */
+const BODY_LIMIT = 100_000;
+
 export function releaseNotes(changelog: string, tag: string, version: string): string {
   if (tag !== `v${version}`) {
     throw new Error(
@@ -19,7 +22,8 @@ export function releaseNotes(changelog: string, tag: string, version: string): s
     .join('\n')
     .trim();
   if (section === '') throw new Error(`release-notes: the section ## [${version}] is empty`);
-  return section;
+  if (section.length <= BODY_LIMIT) return section;
+  return `The changes of ${version} are in the attached file CHANGELOG-${tag}.md, under ## [${version}].`;
 }
 
 /* v8 ignore next -- @preserve */
