@@ -51,6 +51,7 @@ const KEYS = {
   last_admin: tk('errors.last_admin'),
   late_fee_not_acknowledged: tk('errors.late_fee_not_acknowledged'),
   late_risk_not_acknowledged: tk('errors.late_risk_not_acknowledged'),
+  limit_reached: tk('errors.limit_reached'),
   live_consent_required: tk('errors.live_consent_required'),
   mfa_required: tk('errors.mfa_required'),
   not_found: tk('errors.not_found'),
@@ -72,6 +73,7 @@ const KEYS = {
   too_late: tk('errors.too_late'),
   trip_full: tk('errors.trip_full'),
   upstream_timeout: tk('errors.upstream_timeout'),
+  vehicle_in_use: tk('errors.vehicle_in_use'),
   version_conflict: tk('errors.version_conflict'),
   not_eligible: tk('errors.not_eligible'),
   'auth.cancelled': tk('errors.auth.cancelled'),
@@ -91,6 +93,7 @@ const KEYS = {
  * request's pending cap, `limit = 'request.max_pending_per_passenger'` (05 §4.4), and confirm_arrival's
  * refusal on a trip the driver never started, `rule = 'driver_not_started'` (03 §4.7).
  */
+const CAR_IN_USE_EDIT = tk('errors.vehicle_in_use.identity');
 const EDGE_BLOCKED_NO_ID = tk('errors.edge_blocked.no_id');
 const HORIZON_MIN_LEAD = tk('errors.horizon_exceeded.min_lead');
 const HORIZON_PAST = tk('errors.horizon_exceeded.past');
@@ -107,6 +110,7 @@ const DRIVER_NOT_STARTED = tk('errors.invalid_state.driver_not_started');
 
 export type ErrorKey =
   | typeof UNKNOWN
+  | typeof CAR_IN_USE_EDIT
   | typeof EDGE_BLOCKED_NO_ID
   | typeof HORIZON_MIN_LEAD
   | typeof HORIZON_PAST
@@ -144,6 +148,8 @@ export const ERROR_PARAMS: Record<ErrorKey, readonly string[]> = {
   >),
   [KEYS.edge_blocked]: ['supportId'],
   [EDGE_BLOCKED_NO_ID]: NONE,
+  [KEYS.limit_reached]: ['max'],
+  [CAR_IN_USE_EDIT]: NONE,
   [COMMUNITY_RULES]: NONE,
   [WEEKLY_HELD]: NONE,
   [WEEKLY_GONE]: NONE,
@@ -231,6 +237,9 @@ export function errorText(error: AppError, ref: string): ErrorText {
   }
   if (error.code === 'invalid_state' && params['rule'] === 'driver_not_started') {
     return { key: DRIVER_NOT_STARTED, params: {} };
+  }
+  if (error.code === 'vehicle_in_use' && params['rule'] === 'identity') {
+    return { key: CAR_IN_USE_EDIT, params: {} };
   }
   if (error.code === 'promise_impossible') {
     const given = minutesAndEarliest(params);

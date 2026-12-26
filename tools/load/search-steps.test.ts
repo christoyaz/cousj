@@ -1,14 +1,19 @@
 // B101: the stepped first-search run on staging (5, 10, 20, then the same 20 again), part 1: its plan and arguments.
 // Nothing here touches a network or a file.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { personaNames } from './tokens.ts';
 import {
   IDLE_SECONDS,
   RunRefused,
   STEP_SIZES,
+  cli,
+  formatStep,
   parseSearchArgs,
   planSearchSteps,
+  realFetcher,
+  runSearchSteps,
   runSeconds,
+  type Fetcher,
 } from './search-steps.ts';
 
 const API = 'https://api.cousj-staging.duckdns.org';
@@ -174,5 +179,505 @@ describe('runSeconds', () => {
   it('is the waits between the steps plus a margin, longer with a longer idle time', () => {
     expect(runSeconds(150)).toBe(2 * 150 + 10 + 40);
     expect(runSeconds(300)).toBeGreaterThan(runSeconds(30));
+  });
+});
+
+interface Answer {
+  status: number;
+  body: unknown;
+}
+function fakeFetcher(answer: (url: string, auth: string) => Answer | 'unreadable'): {
+  fetcher: Fetcher;
+  calls: { url: string; auth: string; key: string }[];
+} {
+  const calls: { url: string; auth: string; key: string }[] = [];
+  const fetcher: Fetcher = (url, init) => {
+    const auth = init.headers['authorization'] ?? '';
+    calls.push({ url, auth, key: init.headers['apikey'] ?? '' });
+    const a = answer(url, auth);
+    if (a === 'unreadable')
+      return Promise.resolve({
+        status: 200,
+        json: () => Promise.reject(new Error('body timeout')),
+      });
+    return Promise.resolve({ status: a.status, json: () => Promise.resolve(a.body) });
+  };
+  return { fetcher, calls };
+}
+const okAnswer = (url: string): Answer =>
+  url.includes('/campuses')
+    ? { status: 200, body: [{ id: 'c-1', code: 'CFDSS' }] }
+    : { status: 200, body: { mode: 'estimates_only', results: [] } };
+const noSleep = (): Promise<void> => Promise.resolve();
+const fixed = (): Date => new Date('2026-12-24T12:00:00.250Z');
+
+describe('runSearchSteps', () => {
+  const planned = plan();
+
+  it('refuses to start when the campus list cannot be read, or has no CFDSS', async () => {
+    const run = (answer: (url: string) => Answer | 'unreadable') =>
+      runSearchSteps(planned, {
+        fetcher: fakeFetcher(answer).fetcher,
+        now: fixed,
+        sleep: noSleep,
+        log: () => undefined,
+      });
+    await expect(run(() => 'unreadable')).rejects.toThrow(/campus list could not be read/);
+    await expect(run(() => ({ status: 200, body: { not: 'a list' } }))).rejects.toThrow(
+      /has no CFDSS/,
+    );
+    await expect(run(() => ({ status: 200, body: [{ id: 'c', code: 'OTHER' }] }))).rejects.toThrow(
+      /has no CFDSS/,
+    );
+  });
+
+  it('sends one search per member per step, to the function only, with the member token and the key', async () => {
+    const { fetcher, calls } = fakeFetcher(okAnswer);
+    const waits: number[] = [];
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: (s) => {
+        waits.push(s);
+        return Promise.resolve();
+      },
+      log: () => undefined,
+    });
+    expect(out.halted).toBeNull();
+    expect(out.steps.map((s) => s.n)).toEqual([5, 10, 20, 20]);
+    const searches = calls.filter((c) => c.url.endsWith('/functions/v1/search-trips'));
+    expect(searches).toHaveLength(55);
+    expect(calls.every((c) => c.url.startsWith(`${API}/`))).toBe(true);
+    expect(searches.every((c) => c.key === 'public-key' && c.auth.startsWith('Bearer aaa'))).toBe(
+      true,
+    );
+    expect(searches.slice(0, 5).map((c) => c.auth)).toEqual(
+      [0, 1, 2, 3, 4].map((i) => `Bearer ${jwt(i)}`),
+    );
+    expect(waits).toEqual([150, 150, 10]);
+  });
+
+  it('stops after a step when more than 1 % of the run so far was not a good answer (review M2)', async () => {
+    // One wrong of 5 in step 1 (20 % but fewer than 10 answers: goes on), then step 2 brings 1 of 15 (6.7 %): stops.
+    const { fetcher } = fakeFetcher((url, auth) =>
+      url.includes('/campuses')
+        ? okAnswer(url)
+        : auth === `Bearer ${jwt(3)}`
+          ? { status: 504, body: { code: 'PT504' } }
+          : okAnswer(url),
+    );
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps.map((s) => s.n)).toEqual([5, 10]);
+    expect(out.steps[1]?.stopped).toBe(true);
+  });
+
+  it('stops on one wrong answer in step 3 (1 of 35) and in step 4 (1 of 55): the limit is 1 %, not 2 or 3 %', async () => {
+    for (const [wrongCall, lastStep] of [
+      [20, 3],
+      [40, 4],
+    ] as const) {
+      let searches = 0;
+      const { fetcher } = fakeFetcher((url) => {
+        if (url.includes('/campuses')) return okAnswer(url);
+        searches += 1;
+        return searches === wrongCall + 1
+          ? { status: 504, body: { code: 'PT504' } }
+          : okAnswer(url);
+      });
+      const out = await runSearchSteps(planned, {
+        fetcher,
+        now: fixed,
+        sleep: noSleep,
+        log: () => undefined,
+      });
+      expect(out.steps).toHaveLength(lastStep);
+      expect(out.steps.at(-1)?.stopped).toBe(true);
+      expect(out.steps.slice(0, -1).every((step) => !step.stopped)).toBe(true);
+    }
+  });
+
+  it('does not take a 500 for a good answer because its body has a results list', async () => {
+    const { fetcher } = fakeFetcher((url) =>
+      url.includes('/campuses') ? okAnswer(url) : { status: 500, body: { mode: 'x', results: [] } },
+    );
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps).toHaveLength(1);
+    expect(out.steps[0]?.stopped).toBe(true);
+    expect(out.steps[0]?.by).toEqual({ '500:x': 5 });
+  });
+
+  it('keeps the count over the whole run: one wrong answer in step 1 only still stops the run after step 2 (round 2)', async () => {
+    // Member 3 fails once, in step 1. 1 of 5 goes on (under 10 answers); 1 of 15 after step 2 is over 1 %: stops.
+    // A rule that looked at one step alone would see 0 of 10 in step 2 and go on to step 3.
+    let first = true;
+    const { fetcher } = fakeFetcher((url, auth) => {
+      if (url.includes('/campuses')) return okAnswer(url);
+      if (auth === `Bearer ${jwt(3)}` && first) {
+        first = false;
+        return { status: 504, body: { code: 'PT504' } };
+      }
+      return okAnswer(url);
+    });
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps.map((s) => s.n)).toEqual([5, 10]);
+    expect(out.steps[1]?.stopped).toBe(true);
+  });
+
+  it('does not take a 200 without a results list as a good answer (round 2)', async () => {
+    const { fetcher } = fakeFetcher((url) =>
+      url.includes('/campuses') ? okAnswer(url) : { status: 200, body: { error: 'boom' } },
+    );
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps[0]?.by).toEqual({ '200:no_results': 5 });
+    expect(out.steps[0]?.stopped).toBe(true);
+  });
+
+  it('prints a server code only when it is a short plain word, never a text the server chose (round 2)', async () => {
+    const { fetcher } = fakeFetcher((url) =>
+      url.includes('/campuses')
+        ? okAnswer(url)
+        : { status: 500, body: { code: 'text the server chose, with Bearer abc' } },
+    );
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps[0]?.by).toEqual({ '500:other': 5 });
+  });
+
+  it('stops after step 1 when every answer failed', async () => {
+    const { fetcher } = fakeFetcher((url) =>
+      url.includes('/campuses') ? okAnswer(url) : { status: 500, body: { message: 'internal' } },
+    );
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps.map((s) => s.n)).toEqual([5]);
+    expect(out.steps[0]?.stopped).toBe(true);
+  });
+
+  it('counts an answer whose body could not be read as a wrong one, not as a 200 (review L7)', async () => {
+    const { fetcher } = fakeFetcher((url) =>
+      url.includes('/campuses') ? okAnswer(url) : 'unreadable',
+    );
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps[0]?.by).toEqual({ '200:unreadable': 5 });
+    expect(out.steps[0]?.stopped).toBe(true);
+  });
+
+  it('looks at the clock before every step and halts, and says why, when a quiet window has begun (review M1)', async () => {
+    const times = ['23:57:00', '23:57:30', '00:00:01'];
+    let i = 0;
+    const clock = (): Date => new Date(`2026-12-24T${times[Math.min(i++, 2)] ?? '00:00:01'}Z`);
+    const { fetcher } = fakeFetcher(okAnswer);
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: clock,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.halted).toMatch(/no run against staging now/);
+    expect(out.steps.length).toBeLessThan(4);
+  });
+
+  it('prints each step as it starts and as it ends, times and counts only', async () => {
+    const { fetcher } = fakeFetcher(okAnswer);
+    const lines: string[] = [];
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: (t) => lines.push(t),
+    });
+    expect(lines[0]).toMatch(/^step 1: 5 at once +starting 12:00:00\.250Z/);
+    expect(lines[1]).toMatch(/step 1: 5 at once +start 12:00:00\.250Z end 12:00:00\.250Z/);
+    expect(lines).toHaveLength(8);
+    const text = [...lines, ...out.steps.map(formatStep)].join('\n');
+    expect(text).toContain('200:estimates_only');
+    expect(text).not.toMatch(/aaa\d|public-key/);
+    for (const name of names) expect(text).not.toContain(name);
+  });
+});
+
+const removed: string[] = [];
+let removeFails = false;
+let linked = false;
+const removeFile = (path: string): void => {
+  removed.push(path);
+  if (removeFails) throw new Error('busy');
+};
+
+describe('cli: what a person sees and the exit code (review M3)', () => {
+  afterEach(() => {
+    removed.length = 0;
+    removeFails = false;
+    linked = false;
+  });
+
+  const deps = (fetcher: Fetcher) => ({
+    fetcher,
+    now: fixed,
+    sleep: noSleep,
+    readFile: file(rows),
+    remove: removeFile,
+    isLink: () => linked,
+  });
+  const run = async (fetcher: Fetcher, a = args, e = env) => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await cli(a, e, {
+      ...deps(fetcher),
+      out: (t) => out.push(t),
+      err: (t) => err.push(t),
+    });
+    return { code, out: out.join('\n'), err: err.join('\n') };
+  };
+
+  it('exits 0 after a good run and prints no key, token or name', async () => {
+    const { fetcher } = fakeFetcher(okAnswer);
+    const r = await run(fetcher);
+    expect(r.code).toBe(0);
+    expect(r.out).not.toMatch(/public-key|aaa\d/);
+    for (const name of names) expect(r.out).not.toContain(name);
+  });
+
+  it('exits 1 with the reason when refused, and when a run stops on wrong answers', async () => {
+    const { fetcher } = fakeFetcher(okAnswer);
+    const refused = await run(fetcher, args, { ...env, COUSJ_STEPS_GO: 'no' });
+    expect(refused.code).toBe(1);
+    expect(refused.err).toMatch(/COUSJ_STEPS_GO/);
+    const bad = fakeFetcher((url) =>
+      url.includes('/campuses') ? okAnswer(url) : { status: 500, body: {} },
+    );
+    expect((await run(bad.fetcher)).code).toBe(1);
+  });
+
+  it('exits 1 when the run halts on a quiet window although no step was wrong (round 2)', async () => {
+    const times = ['23:40:00', '23:40:00', '23:40:00', '00:00:01'];
+    let i = 0;
+    const { fetcher } = fakeFetcher(okAnswer);
+    const out: string[] = [];
+    const code = await cli(args, env, {
+      fetcher,
+      sleep: noSleep,
+      readFile: file(rows),
+      remove: removeFile,
+      isLink: () => linked,
+      now: () => new Date(`2026-12-24T${times[Math.min(i++, 3)] ?? '00:00:01'}Z`),
+      out: (t) => out.push(t),
+      err: () => undefined,
+    });
+    expect(out.join('\n')).toMatch(/not started: no run against staging now/);
+    expect(code).toBe(1);
+  });
+
+  it('says why when the token file is inside the repository, not just that it failed (round 2)', async () => {
+    const { fetcher } = fakeFetcher(okAnswer);
+    const r = await run(fetcher, ['--api', API, '--tokens', 'tools/load/x.json']);
+    expect(r.code).toBe(1);
+    expect(r.err).toMatch(/search-steps: the token file must be outside the repository/);
+  });
+
+  it('prints only fixed text for an error it did not raise itself, never its message', async () => {
+    const { fetcher } = fakeFetcher(okAnswer);
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await cli(args, env, {
+      fetcher,
+      sleep: noSleep,
+      readFile: file(rows),
+      remove: removeFile,
+      isLink: () => linked,
+      now: () => {
+        throw new Error(`Bearer ${jwt(0)} public-key leaked`);
+      },
+      out: (t) => out.push(t),
+      err: (t) => err.push(t),
+    });
+    expect(code).toBe(1);
+    expect(err.join('\n')).not.toMatch(/aaa\d|public-key|leaked/);
+    expect(err.join('\n')).toMatch(/search-steps: failed \(Error\)/);
+  });
+
+  it('shows a failing request as a count, never its message', async () => {
+    const boom = fakeFetcher((url) => {
+      if (url.includes('/campuses')) return okAnswer(url);
+      throw new Error(`Bearer ${jwt(0)} public-key leaked`);
+    });
+    const r = await run(boom.fetcher);
+    expect(r.code).toBe(1);
+    expect(r.out + r.err).not.toMatch(/aaa\d|public-key|leaked/);
+    expect(r.out).toContain('0:Error');
+  });
+
+  describe('the token file is deleted when the run is over (Christo, 25 Dec 2026)', () => {
+    const TOKENS = '/tmp/outside/tokens.json';
+
+    it('deletes it after a good run, after a run that stopped on wrong answers, and after a thrown request', async () => {
+      await run(fakeFetcher(okAnswer).fetcher);
+      expect(removed).toEqual([TOKENS]);
+      removed.length = 0;
+      const bad = fakeFetcher((url) =>
+        url.includes('/campuses') ? okAnswer(url) : { status: 500, body: {} },
+      );
+      expect((await run(bad.fetcher)).code).toBe(1);
+      expect(removed).toEqual([TOKENS]);
+      removed.length = 0;
+      const unreadable = fakeFetcher(() => 'unreadable');
+      expect((await run(unreadable.fetcher)).code).toBe(1);
+      expect(removed).toEqual([TOKENS]);
+    });
+
+    it('deletes it when the run halts on a quiet window that began between steps', async () => {
+      const times = ['23:40:00', '23:40:00', '23:40:00', '00:00:01'];
+      let i = 0;
+      const out: string[] = [];
+      const code = await cli(args, env, {
+        fetcher: fakeFetcher(okAnswer).fetcher,
+        sleep: noSleep,
+        readFile: file(rows),
+        remove: removeFile,
+        isLink: () => linked,
+        now: () => new Date(`2026-12-24T${times[Math.min(i++, 3)] ?? '00:00:01'}Z`),
+        out: (t) => out.push(t),
+        err: () => undefined,
+      });
+      expect(code).toBe(1);
+      expect(removed).toEqual([TOKENS]);
+    });
+
+    it('leaves it when the run is refused before it begins: no go, a look-alike API, a window, a file in the repository', async () => {
+      const { fetcher } = fakeFetcher(okAnswer);
+      await run(fetcher, args, { ...env, COUSJ_STEPS_GO: 'no' });
+      await run(fetcher, ['--api', 'https://cousj-staging.duckdns.org', '--tokens', TOKENS]);
+      await run(fetcher, ['--api', API, '--tokens', 'tools/load/x.json']);
+      expect(removed).toEqual([]);
+    });
+
+    it('refuses a symbolic link as the token file before anything is sent (deleting the link would keep the tokens)', async () => {
+      linked = true;
+      const { fetcher, calls } = fakeFetcher(okAnswer);
+      const r = await run(fetcher);
+      expect(r.code).toBe(1);
+      expect(r.err).toMatch(/token file must not be a symbolic link/);
+      expect(calls).toEqual([]);
+      expect(removed).toEqual([]);
+    });
+
+    it('leaves no signal handler behind when it is over, and holds one for each stop signal while it runs', async () => {
+      const signals = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const;
+      const before = signals.map((signal) => process.listenerCount(signal));
+      const exitBefore = process.listenerCount('exit');
+      const during: number[][] = [];
+      const { fetcher } = fakeFetcher((url) => {
+        during.push(signals.map((signal) => process.listenerCount(signal)));
+        return okAnswer(url);
+      });
+      await run(fetcher);
+      expect(signals.map((signal) => process.listenerCount(signal))).toEqual(before);
+      expect(process.listenerCount('exit')).toBe(exitBefore);
+      expect(during.at(-1)).toEqual(before.map((count) => count + 1));
+    });
+
+    it('still deletes the file when printing the reason fails', async () => {
+      const code = await cli(args, env, {
+        fetcher: fakeFetcher(() => 'unreadable').fetcher,
+        sleep: noSleep,
+        readFile: file(rows),
+        remove: removeFile,
+        isLink: () => linked,
+        now: fixed,
+        out: () => {
+          throw new Error('closed');
+        },
+        err: () => {
+          throw new Error('closed');
+        },
+      });
+      expect(removed).toEqual([TOKENS]);
+      expect(code).toBe(1);
+    });
+
+    it('keeps the stop-signal handler while the final delete runs: a signal then still ends with the file deleted', async () => {
+      let calls = 0;
+      const exits: number[] = [];
+      const code = await cli(args, env, {
+        fetcher: fakeFetcher(okAnswer).fetcher,
+        sleep: noSleep,
+        readFile: file(rows),
+        isLink: () => linked,
+        now: fixed,
+        remove: (path) => {
+          removed.push(path);
+          calls += 1;
+          // The final delete after the run: a stop signal arrives while it works.
+          if (calls === 1) process.emit('SIGTERM');
+        },
+        out: () => undefined,
+        err: () => undefined,
+        exit: (status) => {
+          exits.push(status);
+        },
+      });
+      expect(exits).toEqual([1]);
+      expect(removed).toEqual([TOKENS, TOKENS]);
+      expect(code).toBe(0);
+    });
+
+    it('says so, with fixed text, and exits 1 when it cannot be deleted, even after a good run', async () => {
+      removeFails = true;
+      const r = await run(fakeFetcher(okAnswer).fetcher);
+      expect(r.code).toBe(1);
+      expect(r.err).toMatch(/delete the token file by hand/);
+      expect(r.err).not.toMatch(/busy|aaa\d/);
+    });
+  });
+
+  it('knows its own refusals by type', () => {
+    expect(new RunRefused('x')).toBeInstanceOf(Error);
+  });
+});
+
+describe('realFetcher: the one way a request leaves', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  it('follows no redirect and bounds every request', async () => {
+    const stub = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
+    vi.stubGlobal('fetch', stub);
+    await realFetcher()(`${API}/x`, { method: 'GET', headers: {} });
+    const init = stub.mock.calls[0]?.[1];
+    expect(init?.redirect).toBe('error');
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 });
