@@ -1,15 +1,16 @@
 // The public pages of B43 (design 01 §7.1, 08 §20.8, §20.11): the privacy notice and the charter as static pages
 // on www.<domain>, word for word what the app publishes (the latest `publish_legal_document` text in the
 // migrations). A changed published text turns these tests red until `pnpm www:gen` is run and the diff is read.
-// The account-deletion page is NOT reachable: its wording is the student's decision, so only a frame exists,
-// outside the folder a deploy copies. Checks are by content, not by trusting the generator.
+// The account-deletion page is NOT reachable: its wording is decided (PC manager for the student, Sat 26 Dec 2026),
+// but it is published only with the Play listing, so it stays outside the folder a deploy copies. Checks are by content, not by trusting the generator.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   FRAME_PAGES,
   PAGES,
-  renderFrame,
+  contactAddress,
+  generatedFiles,
   renderIndex,
   renderPage,
   siteCss,
@@ -191,7 +192,7 @@ describe('a public page runs nothing and reaches nowhere else', () => {
   });
 });
 
-describe("the account-deletion page is not reachable (the wording is the student's to decide)", () => {
+describe("the account-deletion page is not reachable (published with the Play listing only)", () => {
   it('is not under www/, so a deploy never copies it and the site answers 404', () => {
     const all = files(WWW).join('\n');
     expect(all).not.toMatch(/delete/iu);
@@ -207,13 +208,29 @@ describe("the account-deletion page is not reachable (the wording is the student
     expect(pending).toEqual(FRAME_PAGES.map((frame) => frame.path));
   });
 
-  it('has a frame outside www/ with a placeholder line and no wording of its own', () => {
+  it('has its page outside www/, with the decided wording and the address the privacy notice gives', () => {
     expect(FRAME_PAGES).toEqual([{ path: 'www-pending/delete-account/index.html' }]);
     const frame = join(ROOT, FRAME_PAGES[0].path);
     expect(statSync(frame).isFile()).toBe(true);
-    expect(readFileSync(frame, 'utf8')).toBe(renderFrame());
-    expect(visibleText(readFileSync(frame, 'utf8'))).toBe(
-      'Delete your account The text of this page is not published yet.',
-    );
+    const html = readFileSync(frame, 'utf8');
+    expect(html).toBe(generatedFiles(join(ROOT, 'supabase/migrations')).get(FRAME_PAGES[0].path));
+    const text = visibleText(html);
+    const notice = publishedTexts(join(ROOT, 'supabase/migrations')).get('privacy_notice');
+    const address = contactAddress(notice?.bodyMd ?? '');
+    expect(address).toBe('privacy@demo.usj.test');
+    for (const line of [
+      'This is the competition version',
+      'Profile, Privacy centre, "Delete my account"',
+      'If you no longer have the app, install it again',
+      `write to ${address}`,
+      'We first check who you are',
+      'within 10 days of your request, and never before the seventh day',
+    ]) {
+      expect(text).toContain(line);
+    }
+  });
+
+  it('takes no address it cannot find: a notice without the contact line stops the build', () => {
+    expect(() => contactAddress('A notice with no contact line.')).toThrow(/no address for requests/u);
   });
 });
