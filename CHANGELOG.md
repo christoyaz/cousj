@@ -1589,6 +1589,192 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B26: the About page shows the map credits and the open-source licences.
 - B26: About has a Back button, and Help offers Try again when the support address could not be read.
 - B26: Help and About say that reports go to privacy@demo.usj.test and are answered within 2 working days.
+- B02a: a database change that rebuilds a function from an older copy of it is now refused before it can be merged.
+- B05b: the developer component gallery now shows every shared component (development and e2e builds only).
+- B05b: a component gallery (its first half) for development and e2e builds (`cousj-dev://gallery`); staging and production builds cannot open it.
+- B06: the iOS lane's `ios-ds12-actions` and `ios-ds12-sizes` suites (DS-12): arrival, publish, search, chat, large
+  text, pin and the small iPhone.
+- B06: the iOS lane's `ios-signed-in` suite (DS-12): sign in, map, search and a trip page, in a Codemagic workflow of
+  its own that takes the group `ios_lane` and stops at its first step while something it needs is missing.
+- B100: the operational runbooks of the index are written (rotation, incident, MFA reset, deletion requests, map files and routing graph, patching, upgrades, certificates, calendar and campuses, jobs, disk, scale-out, client ID stub), and the maintenance calendar points at them.
+- B101: the load test's target guard (`tools/load/target-guard.ts`) refuses every target but the local stack and our own staging host, and the k6 morning-peak script carries the same pattern and refuses by itself (it also follows no redirect and fails the run unless its requests answer 200). The runner and the signed-in steps follow in the next parts.
+- B101: `tools/load/live.ts`, which plants and removes fictitious live-location sessions on the local database for the live fan-out load.
+- B101: `load/k6/live.js`, the live-location fan-out scenario on the local stack, with the tests that load it under a stand-in for k6.
+- B101: `tools/load/paths.ts` (a load tool's output file must live outside the repository, by real path, with mode 0600) and `load/data/` (synthetic trips, requests and a write-path pgbench script for query-plan checks on the local database).
+- B101: `load/k6/realtime.js`, the Realtime connection scenario on the local stack, with the tests that load it under a stand-in for k6.
+- B101: the load runner knows the signed-in scenario and its token file on the local stack, and a CA file for networks with their own.
+- B101: the load runner knows the Realtime and live-location scenarios and their size options, on the local stack.
+- B101: `load/k6/signed-in.js`, the signed-in morning-peak scenario on the local stack, with the tests that load it under a stand-in for k6.
+- Load test runner: the signed-in reads on our staging host (staging profile only, `--minutes` 1 to 5), the token file deleted when the run is over, and a stop with a plain message when the identity provider does not accept the public demo password.
+- B101: `node tools/load/run.ts` runs the k6 morning-peak script in its pinned container (ADR 0032) against the local stack, or against our own staging host with `--staging`. It checks the target first with the part 1a guard; the default is a 20-second smoke, the design load needs `--full`; every Docker call names the default context and has a time limit (a run that times out is stopped by name, no other failure stops a run). The scenario calls the public config RPC; the signed-in steps and the Realtime connections come next. The `staging` profile is the one small run Christo allowed on staging (20 virtual users, 5 minutes, one request a second each, k6 aborts above 1 % errors); the runner refuses the backup window and the nightly, and `docker stop cousj-load-k6` stops it.
+- B101: `node tools/load/tokens.ts --out <file> --count <n>` signs fictitious demo members in on the local stack (up to 35, all the active fictitious members of the demo), or on our staging host (up to 20, never a staff persona), for the signed-in load scenarios.
+- The driver's next stop shows the passenger's stop number on a trip to campus.
+- iPhone's screen reader now says the chat's "Reconnecting…" line, "Map unavailable" on Home (Android too, which had no live region there), the trip day's live status and a refused invite.
+- B105: a licence report of the production npm packages, `docs/generated/licences.md`, written by `node tools/docs/licences.ts`.
+- B112: a first draft of the competition deck, `docs/presentation/deck/deck.md` (not approved, not rehearsed), with the brief's coverage table beside it. It replaces the B55 core deck v0.
+- B113: first drafts of the hand-over documents in `docs/handover/` (plan, accounts inventory, first week for STI, French summary).
+- B13a: a deploy fails its smoke test, and rolls back, when the database cannot queue a call to its functions. On a host already set up, deploy the release that repairs that right first: the check passes only once the installed `deploy.sh` is that one.
+- B14b: a booked passenger's trip-day map shows "You · 07:41" on their own stop and, on the way to a campus, "CST by 07:55".
+- B14b: close campuses on Home's map merge into one pin that names them; a tap on it zooms in.
+- B14b: each request area on the Find passengers map shows the time the passenger needs.
+- B14b: Search results show the other drivers in grey on the map, each with its pickup estimate or leaving time.
+- B14b: a route map numbers its stops.
+- B14b: campus names on Home's map and the passenger's trip-day map; on the driver's trip-day map the stop times (with the riders' short names) and "CST by 07:55".
+- B15: the routing graph build prints the distance of each of the 12 golden file routes.
+- B15: CI refuses an Edge Function that calls or passes on `fetch` itself instead of `safeFetch`; calls to the project's own API go through
+  `projectFetch`, which refuses every other origin and redirects.
+- B16a: a deploy is refused when the host's sign-in settings leave design 08 §5.3, and rolled back when Auth's live
+  settings enable another way in.
+- B16c: staging checks for a spoofed client address and a Realtime outsider (not yet run on staging).
+- B17: every week the production stack is installed from nothing on a test machine, deployed again, and checked.
+- B17: a nightly job searches staging's logs of the last 24 hours for personal data and secrets and fails on a find.
+  It is off until the key, the environment and the variable `STAGING_LOG_SCAN` exist (`docs/runbooks/log-scan.md`).
+- B18c: a deploy fails when the console's page does not answer 200, sends no HSTS, or has a CSP that is missing or allows an unsafe source or framing.
+- B19: browser tests for the three edges of the console sign-in: the No access page (not staff, and a restricted account) with its Sign out, a wrong code on the two-step page followed by the right one, and a session that ends (the server's 8-hour limit, and 15 minutes without activity with the warning at 13).
+- The console's contest and member pages have their own Audit trail (B20).
+- B21: the weekly `android-compat` run of the Android flows on Android 11 (small screen with large text, landscape,
+  dark mode).
+- B21: ADR 0033, how the phone flows pass the iOS sign-in alert (trap F3).
+- B21: the nightly runs the Android flows on an emulator whenever it runs the pull request suite, once the repository
+  variable `ANDROID_NIGHTLY` is `on`. After a red Android run the next night runs again, at that night's API level.
+- `pnpm pseudo:check` reports, per screen, texts written in the source instead of the catalogue, i18n keys shown as text, and labels on a line limit that a longer language may cut (B21).
+- Phone flows for boarding by code, the second campus, the first run, a time change and the privacy pages.
+- B21: the nightly can fail when staging lacks a change of `main` in what a deploy ships
+  (job `staging-behind`, off until switched on: `docs/runbooks/staging-behind.md`).
+- A production host refuses to deploy over, or to pass its smoke test with, a database that holds demo data (B23).
+- A database check that names any demo data or demo setting a production database holds (B23).
+- B23: a second, reset-only SSH key can be put on the staging host (`demo-reset.sh allow-key`).
+- B23: staging's demo data can reload every night, once the student adds the reset key.
+- B26: About says that AI helped build the app, and names the authors when the build is given them
+  (`EXPO_PUBLIC_AUTHORS`).
+- B27: the `expo-animation` skill in `.claude/skills` (expo/skills at a pinned commit, MIT), unedited.
+- B29: a nightly `dst-reanchor` job puts weekly trips back to their Beirut time if Lebanon changes its clock rules after they were made.
+- B29: Edit trip on a repeating trip asks whether to change this day or every week.
+- B29: a member can read the weekly trips they drive and the weekly seats they hold, and a driver one weekly trip with its next dates and passengers.
+- B29: the server can skip one date of a driver's weekly series and bring it back.
+- B29: on a weekly trip, a driver cancels only that day or every week from then on.
+- B29: a driver can change the times, seats and note a repeating trip makes from now on.
+- B30: the "Every week" switch on "Where to?", kept with the search's results for the trip page.
+- B33: the phone flow `requests/auto-withdraw.yaml` (req-02) and its sub-flow `common/request-from-spot.yaml`: a passenger asks two drivers for a seat on one day, one driver accepts, and the other request shows "Withdrawn automatically: another request was accepted" (and the second driver's inbox says it was closed). It has never run on a device.
+- B33: Maestro flows for a declined, a withdrawn and an expired request, and for campus separation in search.
+- B36: the driver's trip page lists each rider by name and opens their card.
+- B36: the database can apply a recomputed route to a trip after a passenger's stop was removed (the Edge Function and
+  the retry job follow).
+- B36: the database can name the trips whose route needs a recompute and give the computation their stops (the Edge
+  Function and the retry job follow).
+- B36: trip-quote recomputes the route of a trip whose passenger left, so it no longer stays stale (the retry job that
+  wakes it follows).
+- B36: a job wakes the route recompute every ten minutes while a future trip's route is stale or estimated, so a trip
+  whose passenger left gets its route and times refreshed.
+- B37: the driver's request page says when a request asks for every week, and keeps it open to decline if the weekly
+  trip is gone.
+- B37: a phone flow for asking a weekly seat and accepting it.
+- B37: a passenger's weekly seat now gives them a confirmed booking on each new occurrence of the repeating trip, with their pickup on the route and an in-app notice, and seats made after an occurrence already exists are filled in by the next hourly run.
+- B37: a passenger can ask for a weekly seat on a repeating trip.
+- B37: a standing weekly seat's pickup point is removed 30 days after the seat ends and the seat is deleted 12 months after; a member's data export lists their standing weekly seats.
+- B37: a standing weekly seat pauses when its series is paused, comes back when the series resumes (unless the passenger or the driver is suspended or the two are blocked), and ends when the series ends (the passenger is told).
+- B37: when a weekly seat cannot be booked for a week, the passenger is told "Your weekly seat on {date} couldn't be booked. Look for another ride for that day." and the driver "One weekly seat on {date} wasn't renewed." (with "It's open to other passengers." when it is), once per seat and date, never with a cause, and never for a block, a day the passenger cancelled, a skipped date or a holiday.
+- B37: "Cancel my seat" on a weekly seat asks "Only Mon 12 Oct" (this day) or "Stop my weekly seat".
+- B37: when a driver accepts a weekly seat request, the accept makes the passenger's standing weekly seat beside the first booking. Nothing can ask for a weekly seat yet, so no member sees a change.
+- B37: a passenger can ask for a seat every week on a repeating trip, and the driver's accept makes the standing weekly seat beside the first booking. A weekly ask for a day the series does not run is refused. The member's data export names the weekday the request asked for.
+- B38: the phone flow `map/sheet-heights-results.yaml` (map-01, part 2): on M23 and M26 the sheet goes peek, half, full, peek by its handle button only, with the pinned action visible at every height. It has never run on a device.
+- B38: in an e2e build (the e2e profile, and the Android e2e run's development build) the Navigate chooser records the link it would open and shows it as « Opened link: … » under the ribbon, so that the phone flow `day-02` can assert the Google Maps link; every other build still opens the link with the phone as before.
+- Mobile: once the driver has started the trip, the pickup range on Home and on the trip page follows the driver's live time, as on the trip day (B38b; 05 §4.3).
+- B39: a member whose messages the community rules refuse three times in 24 hours is reported to moderators automatically; after ten refusals, free text waits until the day has passed (quick replies still go).
+- B39: a seat request or invite whose note the community rules refuse is not sent, and counts towards the same limit and automatic report as a refused message.
+- B40: moderators can cancel the trip a report names, or its whole series, from the console report page.
+- B40: a suspension or a ban is refused without a reason category.
+- B40: moderators can cancel a trip, or a repeating trip's coming days, for safety.
+- B43: the pages of Delete my account and of the goodbye after a deletion was scheduled (not shown yet).
+- B43: the Delete my account row of the privacy centre (and of the restricted page) now opens a page, with the goodbye page after a scheduled deletion.
+- B43: a member whose deletion is scheduled sees a "deletion scheduled" page with the day it completes, and can still finish a trip being driven.
+- B43: an admin can lift a ban that was decided on a deleted member's report (`admin_lift_departed_ban`), with a fresh sign-in and a reason.
+- B43: old notifications, push tokens, settled contests and old marks are deleted on the schedule of the retention
+  table.
+- Privacy: the nightly job now also removes holidays older than 2 years and job records older than 90 days.
+- Privacy: the sign-in service's log (e-mails and client addresses) is now deleted after 30 days by the nightly job.
+- B43: exact places are removed 30 days after a trip, saved route calculations after a day, ride requests that came
+  to nothing and trip-day records after 30 days.
+- B44: admin calls to list, save (with a dry run) and delete holidays and closures; a saved day cancels its empty
+  trips and asks or cancels the booked ones.
+- B44: the console's Calendar page: holidays and closures by month, with a campus filter; an admin adds, edits and
+  deletes dates after seeing how many trips and booked passengers the day has. The Audit log names calendar entries.
+- B45: every setting on the console's Rules and App settings pages says in English what it does.
+- B47: `android-e2e` with the suite `sweep` runs find-01 once for every active campus on the seeded local stack. Each run types its own campus's trip: day, arrival time, driver and starting common spot. A campus with no such trip fails the run.
+- B47: settings for the daily message, weekly contest and per-trip live start limits.
+- B48: the G-C gate record, with draft store answers and privacy labels for the student's approval.
+- Tests that member-written text holding markup is drawn as text, and the records of the field and WAF checks.
+- Attack tests for the mobile build, forged log lines and markup in names.
+- An end-to-end attack test of account deletion.
+- An attack test that searches the local service logs after a live trip for data about members (the local sign-in
+  server logs names and e-mails at its local level; the staging level is checked apart).
+- Attack tests for calls with no session and for the Edge Functions' token checks.
+- B50: every API call carries a request id in the answer's `X-Request-Id` header and in the access log.
+- B50: Edge Function answers carry a request id, in a header and in the error body.
+- B50: a moderator can list the members who searched more than the daily flag count (counts only).
+- B50: the weekly `web-scan` workflow: ZAP on a local stack in the runner, and testssl with ZAP's listening scan on
+  staging. Both are off the schedule until switched on; the staging job is off altogether until then.
+- B50a: every week the automatic tests run through the test firewall, and what it would have blocked is kept.
+- B55: the core deck v0 (Marp): problem, solution, core loop, security, architecture and honest limits. Its content now lives in the single deck, `docs/presentation/deck/deck.md` (B112).
+- B69: the rules behind the cost share (the driver's part, the minimum, the rounding, rush hour) are stored as numbered versions that are never changed, and a private store waits for the fuel price pages.
+- B69: the database holds the official fuel prices, the electricity tariff and the exchange rate behind the cost share; members can read only approved or superseded ones, and a price can never be changed once it is written (only its approval state can).
+- B75: the app's rating screen (stars and tags) and "Rate" on the arrival sheet; they appear only when ratings are switched on.
+- B75: the server side of ratings, switched off: stars and positive tags after a completed ride, hidden until both have rated; the member's export includes them.
+- B75: the app's shared pieces for ratings; no screen uses them yet.
+- B76: a Ratings block on the console member page, shown only when the server sends ratings.
+- B76: the server sends a member's rating average, count and tags on the console's member read, only while `features.ratings` is on.
+- Members can read their own rating summary and reliability counts (behind `features.ratings`, off).
+- B79: the `urgence.numbers` setting (112, 140, 125, each with its source and check date) and `get_trip_share_card`,
+  both off behind `features.urgence`.
+- B79: the Emergency screen (112, 140, 125 and Share trip details), its button on the trip pages and the update
+  screen, and its row in Settings; all hidden while `features.urgence` is off.
+- B76: the "Ratings & reliability" screen (M49) and its Profile row, shown only while `features.ratings` is on.
+- B101: `load/k6/signed-in.js` has a staging profile: 20 different fictitious members (never staff), 20 virtual users for 1 to 5 minutes, one read every 4 seconds each (search, My trips, trip detail), on our staging API only, aborted by k6 above 1 % failed requests or checks.
+- B75: Home says when a ride waits to be rated and opens its rating; only while ratings are switched on.
+- B101: `tools/load/search-steps.ts` plans the stepped search run and refuses everything outside Christo's limits: the go flag, our staging API compared whole, the backup and nightly windows including the run's end, a token file inside the repository, and anything but 20 different invented demo members (never staff).
+- B57: the car model list and members' cars in the database, `vehicle_id` on trips and weekly series, the cars in the
+  data export, archived cars deleted after 12 months, and a deleted account's cars removed. No screen or call uses
+  them yet.
+- B101: the run of the stepped staging search (`runSearchSteps` in `tools/load/search-steps.ts`): one search per member per step to the search function only, no redirect followed, a stop above 1 % wrong answers over the run so far, and counts and times only in what it prints.
+- B76: Help says that reliability is counts only and that nothing happens automatically.
+- B101: `node tools/load/search-steps.ts` runs the stepped first search on our staging API and deletes the token file when it is over, also on a stop signal or a closed output pipe (a symbolic link is refused, a failed delete is loud and exits 1).
+- B57: the server calls to search car models and to list, add and edit a member's cars (at most three), the eight
+  "other car" categories, and a daily limit on car saves. No screen calls them yet.
+- B76: the person card's read gives reliability counts and the average rating, with ratings switched on.
+- B69: a fetched fuel price that passes the checks applies by itself; a wrong one is refused, the last price stays, and the admins are told. Nothing fetches yet.
+- B101: the load-test runbook (local and staging signed-in reads, the stepped first-search run, Realtime and live runs), the evidence of the local runs of 23 Dec and the staging read runs of 24 Dec 2026, and the ADR 0032 amendment for the staging signed-in reads (Christo, 25 Dec 2026).
+- B57: the server calls to remove a car (refused while a ride or weekly ride uses it) and to read the car of a trip,
+  with the plate only for the driver and a confirmed passenger, until an hour after the ride. No screen calls them yet.
+- B76: the person card shows a member's average rating and reliability counts, with ratings switched on.
+- B76: search results and pending requests give reliability counts and the average rating, with ratings switched on.
+- B69: the reader of the official fuel price page, which gives no price when in doubt. Nothing fetches yet.
+- B76: seat requests show the other member's reliability counts, and a prospect's card the driver's average and counts.
+- B57: typed calls and answer checks for searching car models and listing, saving, removing and reading cars.
+- B69: the hourly reader of the official fuel price page, which stays asleep while pricing is off.
+- B57: the My cars screen, reached from Profile once the extra is on.
+- B70: the server can work out a seat's cost share from the approved energy prices: the driver pays a part, the minimum is US$1.00, amounts round down to US$0.05, and a trip never collects more than its full cost. It is not shown yet.
+- B72: a member can read its own impact figures and answer how it would usually travel (database only, off with
+  `features.pricing`).
+- B72: Impact USJ figures are frozen when a trip completes (database only, not shown yet).
+- B72: a member can read USJ's Impact totals of this semester; they move only in steps that keep at least five other passengers hidden from anyone who drove or ever had a seat on one of the trips, a cancelled one too
+  (database only, off with `features.pricing`).
+- B57: the form that adds or edits a car.
+- B57: adding, editing and removing a car from My cars, with a search of car models.
+- B72: "Your impact" on Profile and its page: rides, distance, CO₂ and fuel as estimates, the optional question about your trip without CoUSJ, and how it is calculated. Behind `features.pricing`.
+- B101: the evidence of the stepped first-search run on staging (55 searches, none failed; the client's times and the host's read-only figures), and the runbook's `read` line fixed for a key file without a final newline.
+- B57: car colour swatches on the car form, and a Car row on Edit profile.
+- B57: a published ride, and each trip of a weekly ride, can hold the driver's car.
+- B72: Your impact shows distance and CO₂ for all of USJ this semester, when there are totals.
+- B69: an admin can enter a fuel price when the page gives none or is wrong (database only, pricing stays off).
+- B43: the public pages reach the host. After the smoke test, `deploy.sh` copies the release's `www/` into Caddy's www folder on staging, keeps the previous pages for a rollback and puts them back when the deploy fails later. It copies nothing in production, nothing for a release without `www/`, and nothing when the database's latest published privacy notice or charter is not the version a page names (each page now carries a `cousj-legal-version` line, written by `pnpm www:gen`). A release whose `www/` holds a file other than the three pages and the style sheet, or a link, is refused. The www site sends a strict content policy: nothing may load but its own style sheet.
+- B57: choosing your car when publishing a ride (behind `features.vehicles`, off).
+- The console can switch ratings on or off (it stays off).
+- B57: a trip's car under its driver, with the plate only when the server gives it (behind `features.vehicles`, off). Not for a prospect yet (05 M35 notes as built).
+- Requests and bookings keep their seat price (switched off).
+- Offering a ride accepts a price choice: suggested, lower or free (switched off).
+- B30: the search timing record (`docs/perf/matching.md`) and the local script that makes it again
+  (`load/data/search-p95.sql`): `search_trips` p95 about 5 ms spread over the campuses and about 25 ms on one campus, with 2,016
+  scheduled trips; and dated corrections: most searches of the two staging bursts through the function (14 of 17, and 55 of 55) matched no trip.
 
 ### Changed
 
@@ -1785,6 +1971,41 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - The app's release code is 222 KB smaller: a release build imports only the Paper components the app uses.
 - Deploys (staging and production): the smoke test calls the search functions once each, as nobody, so the first search right after a deploy may be a little faster (some tens to a few hundred ms, one sample).
 - B27: with location services off, "Use my location" shows Android's prompt to turn them on; on iOS the message has Open settings.
+- B05b: the welcome and first-run headlines use Inter ExtraBold, with the phone's own font until it has loaded.
+- B06: the iOS simulator lane reads the staging address and publishable key from the Codemagic group `ios_lane`, and stops early when one is missing or wrong.
+- B100: the control matrix names the tests and runs that back each row, and says what each open row still lacks.
+- B104: the demo seed has a driver to and from every campus and two weeks of past commutes.
+- B105: the feature, technical, security, user and install chapters describe weekly bookings, the retention steps, the
+  server's account deletion and the console's calendar and audit pages as main has them.
+- B16a: `host-audit.sh` also checks that the sudo settings for `deploy` are those of a stock Ubuntu 24.04.
+- B17: `host-audit.sh` accepts a second sudo rule for the `deploy` user, `log-scan.sh` with no argument, beside
+  `deploy.sh`. Any other rule still fails.
+- B22: `supabase_db_cousj` and `supabase_auth_cousj` were typed out in files under `tools/` (one of them built the name from the project id). They are now exported once
+  from `tools/checks/lib/containers.ts` and imported by the others (`tools/security/db.ts` and `tools/keycloak/auth-gucs.ts`
+  keep re-exporting them, so their own importers are unchanged). A test fails on any new copy under `tools/` and checks the
+  names against the `project_id` of `supabase/config.toml`. No behaviour change.
+- B36: the route retry job flags a backlog when a stale route is still woken for in every run of the last hour, so a
+  wake that is refused does not stay unseen (it cannot see a function that fails after storing a quote).
+- B39: a report the system filed itself now reads "Automatic" in the console's queue and detail, not "Deleted member".
+- B43: a member who asked to delete their account gets no more pushes (tokens removed, queued pushes cancelled), except while a trip of theirs runs.
+- B43: the nightly privacy-retention job deletes the record of a failed data export 30 days after it was asked for.
+- "What CoUSJ keeps about you" shows the retention times the server applies (B43).
+- B43: privacy notice `privacy@v3` says how to delete an account, what happens then and what stays.
+- B43: the design and the data inventory say chats become read-only a week after the trip, as the app and the privacy
+  notice already do (they said 24 h).
+- B46: the database job loads the demo seed after its other steps and runs the console's seeded specs, with a real sign-in and its one-time code.
+- B46: a browser test suspends a member with a category and lifts the suspension, against a stand-in staff API.
+- B47: a trip, or a weekly series, can be edited 10 times a day each (it was 20 a day per driver).
+- B47: the token hook reads the sign-in identity once on every token.
+- B50: the sign-in server's log level is set to error.
+- B55: the G-Q dependency pass: lucide-react 1.94.0, @tanstack/react-query 5.108.8 and four transitive patches (the console map library's style-spec and mlt, brace-expansion, magic-string); record in `evidence/deps/g-q.md`.
+- B55: Keycloak 26.8.3 (the fictitious identity provider, by digest in `infra/compose/images.lock`); it was 26.8.2.
+- B79: an admin can now turn the Emergency screen on from the console's settings (`features.urgence`); it ships off.
+- B57: the console's build ships only the sentences the console can show.
+- B15: a routing graph build fails, and sends nothing, when one of the 12 golden file routes is more than 10 % off its recorded distance.
+- B57/B72: a completed seat's impact figures use the passenger's default car and the driver's trip car.
+- B57: `update_trip` and `update_trip_series` take the driver's own car (behind `features.vehicles`, off), and
+  the change sheet says "The driver changed the car."
 
 ### Fixed
 
@@ -2154,6 +2375,106 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - Mobile: the driver's absent sheet (M39) says the server's contest window ("within 24 h", "within 3 min" in the demo) in place of a fixed "24 h"; it claims no length while the setting is not read.
 - B43: a newly built staging host gets the demo's charter and privacy notice; production still gets none.
 - Today's demo trip no longer shows as running late, or skips the early-arrival warning, after an early reset.
+- B03a: the lint script gives ESLint 8 GB of heap, so the static job no longer dies at the 4 GB default.
+- B28: when the campus list cannot be read, Offer a ride's campus page says so and keeps Try again and Get help, instead of an empty list.
+- B05b: Welcome has a Help link at the bottom, and "Sign-in was cancelled" is said to a screen reader.
+- B102: a failed live location grant and the trips a block will cancel are now spoken, a request's name is read as a
+  button, a history card is one stop, a changed departure is read without the arrow, and the report sheet's two
+  checkboxes keep 48 dp.
+- B26: Help's answer about a driver who did not come says the server's contest window instead of a fixed
+  "24 hours" (before sign-in it says "for a limited time").
+- B102: a refused quote, the new point under the pin, a map that cannot load and a changed seat number are spoken,
+  and the page behind the notifications and consent sheets after publishing is out of the screen reader's reach.
+- B102: the pin has the four move actions.
+- B102: each map screen's sheet says its own name; the Home attention list and the chat's member menu have titles;
+  the navigation app choice has a Close button and the page behind it is not read.
+- B102: with reduced motion on, the pin picker's map jumps to a point or a zoom step instead of gliding.
+- B05b: icon buttons show a focus ring under a keyboard or switch; stop times and campus names use the design's text
+  sizes.
+- B102: on iPhone, search results and "No campus matches" are now said by the screen reader, and the navigation app and faculty chips have 48 dp of touch area. Not heard or felt on a device.
+- B102: a failed re-read keeps the shown chats under "Couldn't refresh."; offline, Requests shows the offline strip
+  alone; My trips also reads again on a notification or a topic join; a refused Withdraw says why, in place of any earlier
+  notice; a request shows a skeleton while it loads.
+- A driver you blocked is not offered again from the last search.
+- Your profile is read again after five minutes, so the Verified mark shows; a double tap opens Edit profile once.
+- The person card shows the offline strip.
+- A campus closed since the search is named as a campus, not as a trip.
+- After a cancelled seat, or on a page opened after a request went away, the trip is not offered again from the last search; the unavailable page has "Go to Home".
+- The trip page shows the offline strip; Withdraw request is off while offline.
+- B105: the licence check now counts the production dependencies of the workspace packages the app and the console depend on (such as `@supabase/supabase-js`) as shipped, so the GPL, AGPL and LGPL ban covers them.
+- B13a: a trip reminder that was retried is no longer sent more than 10 minutes late, or after its seat was cancelled or its time moved, nor to a driver who has started.
+- B13a: the deploy leaves the database able to call its functions, so pushes are sent and an action that notifies a registered phone no longer fails. On a host already set up, this takes effect from the second deploy: the first only installs the new script.
+- B13a: an old push receipt no longer removes a device token the app has registered again since.
+- B13a: a push-receipts run that fails no longer loses its tickets: the next run still reads them.
+- B14b: a screen reader now calls the home pin "Home point" instead of reading an internal key.
+- B16a: the guides run the host audit from the deployed release after a deploy.
+- B16a: a production deploy now tells the app and the console to open Microsoft's sign-in; before, a new production
+  server kept the test provider and nobody could sign in to change it.
+- B19: the console's Firefox browser tests no longer wait out a page that finished loading: the test browser does not swap process for Caddy's opener policy, and a new spec opens the sign-in page 30 times in fresh pages in every browser.
+- B27: a change against a sheet vanishing after its content changed: Reanimated keeps a finished animation's style
+  itself again (its flag `FORCE_REACT_RENDER_FOR_SETTLED_ANIMATIONS` is off).
+- B29: a driver can change the time of one day of a weekly trip, but no longer move it to another day.
+- B30: the late-cancel flow taps the notice titled with the driver and the day, and the privacy flow notes its trip's day before it can pass midnight.
+- B30: the search says when a time is outside 05:00 to 22:59, its time picker opens inside it, and late in the evening it starts on tomorrow.
+- Home shows "Couldn't refresh." with "Try again" when a re-read fails, above the data it keeps.
+- B33: the Requests and Chats tabs and their counts now read again on a new notification and when the app comes back.
+- B33: an expired request leaves the Requests tab at its expiry, and a failed later read keeps the rows shown.
+- B35: a message is no longer marked read while the app is in the background.
+- B36: the phone flows for a changed trip tap the notice titled with the driver and the day, not the old "Trip changed".
+- B36: Edit trip says when a time is outside 05:00 to 22:59 and keeps Save off, and Offer a ride's time picker opens at a time the form takes.
+- B36: with the routing engine down, an insert or invite quote no longer keeps a stored leg that was measured from a
+  different stop (the stop before it has no legs, as after a renewed weekly seat); it uses the straight line, as the
+  edit and recompute quotes do.
+- B36: moving a booked trip later shortly before it leaves no longer lets a following cancel avoid the late mark; the driver is warned first.
+- A request page left open no longer offers Accept after the request was taken back, and a chat message is not missed
+  after one lost read or one stored just before the thread joined.
+- B37: when a member is banned, their own standing weekly seats (as a passenger) end and the driver is told as for any ended seat. Before, only the seats of a banned or suspended driver's series followed the sanction. Nothing can ask for a weekly seat yet, so no member sees a change.
+- B37: the database test of weekly cancelling failed every evening from 19:30 Beirut; its trip now leaves 15 hours later.
+- B38a: on a trip from a campus, the driver's position is no longer shared after the last passenger leaves the trip.
+- B40: the result of "Cancel trip for safety" shows at once, without waiting for the report to be read again.
+- B40: a suspension, a ban or a deletion request now sends each person one push, however many of their seats it ends; every seat keeps its own inbox line, a weekly seat that a ban ends included.
+- B40: a suspension or ban stops whole, to be tried again, when a seat or trip appeared while it was waiting, instead of going on without the right locks.
+- B41: a staff alert (a contest opened, an admin granted; report alerts already got through) now reaches a staff
+  member who had blocked the member that caused it. Before, `private.emit` skipped them, so a block could silence
+  the alert.
+- B41: the two contest alerts (a no-show contest, a late-arrival contest) now go only to staff in good standing, the
+  way every staff check decides. Before, a suspended or banned staff member, or one whose deletion was scheduled,
+  still got `staff.contest_new` because the recipients came from the role rows alone.
+- B41: the core-invariants alert (`staff.core_invariants_red`) now goes only to admins in good standing too. Before, an admin
+  whose account deletion was scheduled while a trip of theirs ran (a driver mid-trip can finish) was still told.
+- B43: after a consent is withdrawn, a failed re-read no longer replaces the list with an error page. The row says
+  withdrawn, under "Couldn't refresh." with Try again; offline, the offline
+  strip alone shows (05 §4.1).
+- B43: deleting an account now also clears its own free words and typed place names from the trips and seats that stay.
+- B43: deleting an account also clears the deleted driver's old and new notes and place names from the history of edits to their trips.
+- B43: deleting an account also deletes the route quotes that hold the member's pickup, pin, booked stop or, for a driver, origin.
+- B43: accepting a ride whose route quote has just been removed now answers that the quote is unknown, instead of a
+  database error that carried the pickup point.
+- B43: lifting or applying a sanction no longer deadlocks with an account deletion on the member's weekly trips (series locked first, as a deletion does).
+- "What CoUSJ keeps about you" says again that a trip with a report or disagreement keeps the name (B43).
+- B44: the Calendar page says a date deleted elsewhere is gone (not "This trip isn't available"), and says before
+  sending that a source address must start with https://.
+- A staff reason that holds personal data is refused with a coded error instead of a database error.
+- B45: the console's settings check compares choices and bounds as the database does.
+- B47: `db:advisors` tries the pinned download of `splinter.sql` again after a 5xx or a lost connection, three tries at most,
+  and still fails if the file cannot be fetched or differs.
+- B47: a suspension or ban that happens while a member is publishing a trip, asking for a ride or posting a pin now stops that action.
+- B47: the campus sweep's integration test no longer fails from about 22:15 to 04:15 Beirut.
+- The local security run runs the attack tests again.
+- B36: "Trip changed" and "Trip cancelled" name the driver, the trip and the time, a late cancellation shows the
+  driver's reason, and other trip notices get their trip line; the inbox shows the moderator's message and which way
+  a contest went.
+- B36: a block between two passengers, or two drivers, no longer hides a moved pickup or a request closed
+  automatically.
+- Tests: the attack-test fixtures follow the instant of each seed, so a run that crosses midnight in Beirut no longer asks
+  for the previous day's trips.
+- B76: the console counted one missed trip several times for a driver, once per passenger.
+- B43: a newly built staging server now gets privacy notice v3, not only the first two versions.
+- B34: a push that stands for several trips (a series cancelled over many trips, one push per member) now shows the generic line, not the day and time of the first trip.
+- B38: with a saved navigation app, pressing the system back while the phone was still opening it no longer takes the driver past the trip day to Home.
+- B04: every build profile of `eas.json` pins Node 24.24.0 and pnpm 11.28.5, and `pnpm install` no longer fails in a
+  copy of the project that has no `.git`.
+- B69: the fuel price reader reads the real page's layout: its date filter and its five-cell price rows.
 
 ### Security
 
@@ -2204,6 +2525,10 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B40: until "Remove message" on evidence is built, the console has no button to remove a message whose reporter did not share the conversation (the server call allows it); it is owed before the app can report a message.
 - The stack's logs no longer hold a photo's file name or a link that opens it, and the API gateway no longer logs
   request addresses at all (B58).
+- B15: the routing engine logs errors only, since its warnings name a failed request with its coordinates, and the
+  graph build fails if the real server's log holds one after its checks and load.
+- Staging, production and test builds no longer register the development client's `exp+cousj` link scheme.
+- A MobSF static scan of the Android app, with a disposition for each finding (not yet the release candidate).
 
 ### Removed
 
