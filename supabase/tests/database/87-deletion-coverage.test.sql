@@ -38,6 +38,7 @@ select is((select coalesce(array_agg(x order by x), '{}') from (
   'legal_documents.created_by set null',
   'live_sessions.driver_id set null',
   'messages.sender_id cascade',
+  'notification_preferences.member_id cascade',
   'notifications.user_id cascade',
   'passenger_requests.passenger_id cascade',
   'pricing_settings.created_by set null',

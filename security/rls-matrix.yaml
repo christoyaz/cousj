@@ -271,6 +271,14 @@ tables:
       any_row: 'true'
     select:
       any_row: []
+  public.notification_preferences: # B93 (X7; review-log X7-4): never read or written directly, only through its two calls
+    rls: required
+    policies: none
+    grants: none # get_notification_preferences and set_notification_preferences are the only way in
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
   public.push_tokens: # 02 §6.6.3: never readable (drafted by Claude from 02 §6.6.3, §12.2 "push_tokens (own)": ❌ for all)
     rls: required
     policies: none
@@ -301,6 +309,10 @@ tables:
       price_mode: { select: [] }
       price_cap_minor: { select: [] }
       peak_applied: { select: [] }
+      final_paid_seats: { select: [] } # B70 part 2c: the settlement's divisor and the car figures kept with it
+      settle_l_per_100km: { select: [] }
+      settle_kwh_per_100km: { select: [] }
+      settle_pending_review: { select: [] }
   public.trip_stops: # 02 §6.3.4: the trip's participants; a requester reads none (B31 round 2: legs and seq place pickups)
     rls: required
     rows:
