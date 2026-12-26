@@ -1,4 +1,7 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { read, repoRoot } from '../checks/lib/repo.ts';
 import { DOCUMENTS, missingCharacters, outputPath, pandocArgs, type PdfDocument } from './pdf.ts';
 
 const index = DOCUMENTS[0] as PdfDocument;
@@ -24,10 +27,14 @@ describe('docs:pdf', () => {
     const args = pandocArgs(index, build);
     expect(args).toContain('--toc');
     // pandoc's own Markdown wraps the cells of a wide table; its GFM reader lets them run off the page.
-    expect(args).toContain('--from=markdown');
+    // Raw TeX in a chapter would run inside LaTeX and could read or write files.
+    expect(args).toContain(
+      '--from=markdown-raw_tex-raw_attribute-yaml_metadata_block-tex_math_dollars',
+    );
     expect(args).toContain('--pdf-engine=lualatex');
     expect(args).toContain('--include-in-header=tools/docs/pdf-header.tex');
     expect(args).toContain('--lua-filter=tools/docs/pdf-tables.lua');
+    expect(args).toContain('--lua-filter=tools/docs/pdf-code.lua');
     expect(args).toContain('--resource-path=docs');
     expect(args.at(-1)).toBe(
       '--output=dist/docs/CoUSJ-Documentation-Index-Guide-de-lecture-v0.1.0.pdf',
@@ -44,6 +51,17 @@ describe('docs:pdf', () => {
     expect(args).toContain('--resource-path=docs/td:docs/generated');
   });
 
+  // A picture that floats past a long table pushed the rest of a page off the sheet: text was lost.
+  it('keeps every figure where it stands', () => {
+    expect(read('tools/docs/pdf-header.tex')).toContain('\\floatplacement{figure}{H}');
+  });
+
+  // Raw LaTeX in a heading has no text for the PDF's bookmarks: the code in it vanished from them.
+  it('leaves the code of a heading to pandoc', () => {
+    expect(read('tools/docs/pdf-code.lua')).toContain("traverse = 'topdown'");
+    expect(read('tools/docs/pdf-code.lua')).toContain('Header = function(header)');
+  });
+
   it('reports the characters no font has', () => {
     const log = [
       '[WARNING] Missing character: There is no ✗ (U+2717) in font [lmroman10-regular]',
@@ -53,5 +71,104 @@ describe('docs:pdf', () => {
       '[WARNING] Missing character: There is no ✗ (U+2717) in font [lmroman10-regular]',
     ]);
     expect(missingCharacters('Output written.')).toEqual([]);
+  });
+
+  it('builds every written deliverable of 09 §9.1, not only the index', () => {
+    expect(DOCUMENTS.map((doc) => [doc.output, doc.subtitle])).toEqual([
+      ['CoUSJ-Documentation-Index-Guide-de-lecture', 'Guide de lecture'],
+      ['CoUSJ-Technical-Documentation', 'Documentation technique'],
+      ['CoUSJ-Installation-Guide', "Guide d'installation"],
+      ['CoUSJ-Deployment-and-Operations-Guide', "Guide de déploiement et d'exploitation"],
+      ['CoUSJ-User-Guide', 'Guide utilisateur'],
+      ['CoUSJ-Demarrage-rapide', 'Démarrage rapide'],
+      ['CoUSJ-Security-and-Privacy-Dossier', 'Dossier de sécurité et de protection des données'],
+      ['CoUSJ-Functional-Specification', 'Spécification fonctionnelle'],
+      ['CoUSJ-Administration-and-Moderation-Guide', "Guide d'administration et de modération"],
+      ['CoUSJ-Handover-Plan', 'Plan de passation'],
+    ]);
+  });
+
+  // 09 §9.4: a « Synthèse » after the cover of every PDF, from the synthese.fr.md of its folder.
+  it('puts the « Synthèse » first, then the chapters in their order', () => {
+    for (const doc of DOCUMENTS.slice(1).filter((one) => one.output !== 'CoUSJ-Demarrage-rapide')) {
+      expect(doc.sources[0]).toMatch(/\/synthese\.fr\.md$/);
+    }
+    const dg = DOCUMENTS.find((doc) => doc.output.includes('Deployment'))?.sources ?? [];
+    const at = (name: string) => dg.indexOf(`docs/dg/${name}`);
+    expect(at('13-incident-response.md')).toBeLessThan(at('waf-integration.md'));
+    expect(at('waf-integration.md')).toBeLessThan(at('15-operations-and-maintenance.md'));
+    // The annex closes the guide; only the configuration reference (09 §9.1) follows it.
+    expect(at('annex.md')).toBe(dg.length - 2);
+  });
+
+  it('leaves out no chapter and lists none twice', () => {
+    // Not chapters: the folder's README, the card template, and dated run records.
+    const notAChapter = /^(README|_template)\.md$|^(dry-run|transcript)-/;
+    // The quick start repeats the user guide's « Synthèse »; the generated reference sits in three documents.
+    const listed = DOCUMENTS.slice(1)
+      .filter((doc) => doc.output !== 'CoUSJ-Demarrage-rapide')
+      .flatMap((doc) => doc.sources)
+      .filter((source) => !source.startsWith('docs/generated/'));
+    const onDisk = ['td', 'ig', 'dg', 'ug', 'sd', 'fs', 'ag', 'handover'].flatMap((folder) =>
+      readdirSync(join(repoRoot, 'docs', folder))
+        .filter((name) => name.endsWith('.md') && !notAChapter.test(name))
+        .map((name) => `docs/${folder}/${name}`),
+    );
+    expect([...listed].sort()).toEqual(onDisk.sort());
+    expect(new Set(listed).size).toBe(listed.length);
+  });
+
+  const sourcesOf = (output: string): string[] =>
+    DOCUMENTS.find((doc) => doc.output === output)?.sources ?? [];
+
+  it('builds the French quick start on its own (09 §9.2)', () => {
+    expect(sourcesOf('CoUSJ-Demarrage-rapide')).toEqual(['docs/ug/synthese.fr.md']);
+  });
+
+  it('ends the TD, the IG and the DG with the configuration reference (09 §9.1)', () => {
+    for (const output of [
+      'CoUSJ-Technical-Documentation',
+      'CoUSJ-Installation-Guide',
+      'CoUSJ-Deployment-and-Operations-Guide',
+    ]) {
+      expect(sourcesOf(output).at(-1)).toBe('docs/generated/config-reference.md');
+    }
+  });
+
+  it('opens the handover plan with the plan itself', () => {
+    expect(sourcesOf('CoUSJ-Handover-Plan')).toEqual(
+      ['synthese.fr', 'handover-plan', 'accounts-inventory', 'first-week-for-sti'].map(
+        (name) => `docs/handover/${name}.md`,
+      ),
+    );
+  });
+
+  it('keeps the numbered chapters of the TD and the FS whole and in order', () => {
+    for (const [output, prefix] of [
+      ['CoUSJ-Technical-Documentation', ''],
+      ['CoUSJ-Functional-Specification', 'FS-'],
+    ] as const) {
+      const numbers = sourcesOf(output).flatMap((source) => {
+        const found = new RegExp(`/${prefix}(\\d\\d)-`).exec(source);
+        return found === null ? [] : [Number(found[1])];
+      });
+      expect(numbers.length).toBeGreaterThan(8);
+      expect(numbers).toEqual(numbers.map((_, at) => at + 1));
+    }
+  });
+
+  // pandoc reads `<name>` as an HTML tag and drops it, so the words vanish from the PDF.
+  it('has no bare <word> in a hand-written chapter', () => {
+    const written = DOCUMENTS.flatMap((doc) => doc.sources).filter(
+      (source) => !source.startsWith('docs/generated/'),
+    );
+    const bare = written.flatMap((source) => {
+      const prose = read(source)
+        .replace(/<\x21--[\s\S]*?--\x3e/g, '')
+        .replace(/^ *(\x60{3}|~~~)[\s\S]*?^ *\1 *$/gm, '')
+        .replace(/(\x60+)[\s\S]*?\1/g, '');
+      return (prose.match(/(?<!\\)<\/?[A-Za-z][\w-]*>/g) ?? []).map((tag) => `${source} ${tag}`);
+    });
+    expect(bare).toEqual([]);
   });
 });
