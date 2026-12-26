@@ -6,18 +6,19 @@
 # Run it as a passenger with no seat on the trip, as find/search-request.yaml does: MAESTRO_PERSONA_USERNAME=rana.nassar
 # (the sign-in sub-flow defaults to the driver), and SEARCH_DAY (REQUIRED: the day chip's text, "Tomorrow" or e.g.
 # "Tue 29 Dec"; a day on which Karim Haddad has an unbooked trip, on the bare seed T1's day that is not a Monday), the
-# campus is CST. State it needs: `pnpm demo:reset --target local`. Not tagged `core`: it needs a value and a state.
+# campus is CST. State it needs: `pnpm demo:reset --target local`. The Android lane gives the persona and the day
+# (tools/ci/maestro-run.ts flowEnv).
 # M23 opens at half when two or more drivers match and at peek with one, so the steps take the handle until "Show
 # less" shows, then go down by the same button.
 # Not asserted, and so not covered: the zoom buttons and the map attribution at each height (the attribution is a map
 # layer with no accessibility node), the driver row at M23's peek when another driver is the best match, and the
 # "Pickup / Arrives by" lines.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 25 Dec 2026. Android only
-# for the time (set-time.yaml). Not in the `core` suite: the Android lane gives it no SEARCH_DAY or persona
-# (tools/ci/maestro-run.ts).
+# for the time (set-time.yaml).
 appId: app.cousj.dev
 tags:
   - map
+  - core
   - scene:DS-03
 ---
 - assertTrue:

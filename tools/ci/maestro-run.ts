@@ -69,7 +69,13 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
     return { CLEAR_CHROME: 'yes' };
   const campuses = file === 'find/campus-separation.yaml';
   const weekly = file === 'find/weekly-request.yaml';
-  if (file !== 'find/search-request.yaml' && !campuses && !weekly) return {};
+  // map-01 part 2 and priv-01 need the same passenger and day as the search.
+  const searches = [
+    'find/search-request.yaml',
+    'map/sheet-heights-results.yaml',
+    'privacy/location-denied-works.yaml',
+  ];
+  if (!searches.includes(file) && !campuses && !weekly) return {};
   // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
   // today in Beirut that is not a Monday (02 §14.2). Maya holds a seat on it, so Rana searches: no seat, and a recent
   // pin on Karim's way, which is where the pin picker opens. The campus flow also searches the day of his T2 (to

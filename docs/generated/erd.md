@@ -250,6 +250,8 @@ erDiagram
     int8 fuel_price_id FK "nullable"
     int8 electricity_price_id FK "nullable"
     int8 fx_rate_id FK "nullable"
+    int8 price_final_minor "nullable"
+    bool price_counted
   }
   public_campuses {
     uuid id PK
@@ -765,6 +767,10 @@ erDiagram
     price_mode price_mode
     int8 price_cap_minor "nullable"
     bool peak_applied "nullable"
+    int2 final_paid_seats "nullable"
+    numeric settle_l_per_100km "nullable"
+    numeric settle_kwh_per_100km "nullable"
+    bool settle_pending_review "nullable"
   }
   public_user_roles {
     uuid user_id PK, FK
