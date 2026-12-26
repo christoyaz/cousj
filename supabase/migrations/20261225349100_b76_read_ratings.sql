@@ -1,9 +1,12 @@
--- B76 (05 M23, M29, M32; 08 P1; 03 §3.14): ratings and reliability on the reads that show a member before the
+-- B76 (05 M23, M29, M32 and P1; 03 §3.14): ratings and reliability on the reads that show a member before the
 -- card is opened. A search row's driver (a prospect's card is built from it, with no server call) and the other
 -- member of a pending request gain what private.card_ratings gives: nothing while features.ratings is off, else
 -- the counts and the grouped public average. A closed request shows the name alone. Each function is re-created
 -- from its newest text (b31, b32 invite boxes, b30 search after cancel) with that one addition; grants and
--- comments stay (create or replace keeps them).
+-- comments are restated unchanged.
+-- replaces: public.get_ride_request 20261128220000
+-- replaces: public.list_ride_requests 20261224152000
+-- replaces: public.search_trips 20261223400000
 
 create or replace function public.get_ride_request(p_request_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = ''

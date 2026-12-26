@@ -18,4 +18,4 @@ Search rows and pending requests carry the other member's counts and grouped ave
 
 | Date            | Id  | Decision                                                                                                                                                             | Recorded in full |
 | --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Sat 26 Dec 2026 | B76 | A closed seat request shows no counts or average, only pending ones: the narrower reading of 08 P1's "request and invite items". Claude's choice, not the student's. | 03 §3.14         |
+| Sat 26 Dec 2026 | B76 | A closed seat request shows no counts or average, only pending ones: the narrower reading of 05 P1's "request and invite items". Claude's choice, not the student's. | 03 §3.14         |

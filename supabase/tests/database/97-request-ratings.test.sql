@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(6);
+select plan(9);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -25,6 +25,18 @@ language sql as $$
   select pg_temp.read_as('U-DRV', 'select public.get_ride_request(''a3100000-0000-4000-8000-000000000001'')')
     -> 'other_member'
 $$;
+-- The same request as U-REQ, its passenger, reads it: the other member is the driver.
+create function pg_temp.mine() returns jsonb
+language sql as $$
+  select pg_temp.read_as('U-REQ', 'select public.get_ride_request(''a3100000-0000-4000-8000-000000000001'')')
+    -> 'other_member'
+$$;
+create function pg_temp.sent() returns jsonb
+language sql as $$
+  select r.x -> 'other_member' from jsonb_array_elements(
+    pg_temp.read_as('U-REQ', 'select public.list_ride_requests(''sent'')')) as r (x)
+  where r.x ->> 'id' = 'a3100000-0000-4000-8000-000000000001'
+$$;
 create function pg_temp.row_in(p_box text) returns jsonb
 language sql as $$
   select r.x -> 'other_member' from jsonb_array_elements(
@@ -34,6 +46,7 @@ $$;
 
 delete from public.reliability_events where user_id = pg_temp.uid('U-REQ');
 update public.profile_private set public_rating_avg = 4.00, public_rating_count = 3 where user_id = pg_temp.uid('U-REQ');
+update public.profile_private set public_rating_avg = 2.00, public_rating_count = 6 where user_id = pg_temp.uid('U-DRV');
 
 select ok(not pg_temp.one() ? 'rating' and not pg_temp.row_in('to_answer') ? 'reliability',
   'flag off: a request says nothing of them');
@@ -42,6 +55,12 @@ select is(pg_temp.one() -> 'rating', '{"average": 4.00, "count": 3}'::jsonb, 'a 
 select is(pg_temp.one() -> 'reliability', '{"late_cancellations": 0, "no_shows": 0, "late_arrivals": 0}'::jsonb,
   'a pending request: the counts');
 select is(pg_temp.row_in('to_answer') -> 'rating', '{"average": 4.00, "count": 3}'::jsonb, 'the box row too');
+select is(pg_temp.mine() -> 'rating', '{"average": 2.00, "count": 6}'::jsonb,
+  'the passenger is shown the driver''s average, not their own');
+select is(pg_temp.sent() -> 'rating', '{"average": 2.00, "count": 6}'::jsonb, 'the sent box too');
+update public.profile_private set account_status = 'banned' where user_id = pg_temp.uid('U-REQ');
+select ok(pg_temp.one() is null or pg_temp.one() = 'null'::jsonb, 'a banned member stays null, with no ratings');
+update public.profile_private set account_status = 'active' where user_id = pg_temp.uid('U-REQ');
 update public.ride_requests set status = 'declined', decided_at = now(), closed_reason = null
 where id = 'a3100000-0000-4000-8000-000000000001';
 select ok(pg_temp.one() ? 'first_name' and not pg_temp.one() ? 'rating', 'a closed request: the name alone');
