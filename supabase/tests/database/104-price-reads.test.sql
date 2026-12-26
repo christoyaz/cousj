@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(52);
+select plan(53);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -149,6 +149,9 @@ select is((select split_part(pg_temp.price('U-REQ'), ' ', 4)), '205', 'a live re
 update public.ride_requests set expires_at = now() - interval '1 minute'
 where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-REQ');
 select is(pg_temp.price('U-REQ'), 'nothing', 'an expired one does not');
+update public.ride_requests set expires_at = now() + interval '1 hour', status = 'withdrawn'
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-REQ');
+select is(pg_temp.price('U-REQ'), 'nothing', 'nor a withdrawn one');
 rollback to savepoint outside;
 update public.bookings set status = 'driver_no_show'
 where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-PIN') and status = 'confirmed';
@@ -216,6 +219,8 @@ select is(pg_temp.preview('U-DRV', null, now() + interval '2 years') #>> '{}', '
   'nor years ahead');
 
 -- Peak follows the departure and the direction: a weekday morning to campus, against noon.
+-- No holiday takes the peak away from the Tuesday picked.
+delete from public.holidays;
 create function pg_temp.at_beirut(p_time time) returns timestamptz
 language sql stable as $$
   select (min(d)::date + p_time) at time zone 'Asia/Beirut'
