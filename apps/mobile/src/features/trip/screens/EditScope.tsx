@@ -62,7 +62,7 @@ export function EditScope({
       </View>
       {scope === 'series' ? (
         <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-          {t(withCar ? 'trip.edit.scope.series.note.car' : 'trip.edit.scope.series.note')}
+          {withCar ? t('trip.edit.scope.series.note.car') : t('trip.edit.scope.series.note')}
         </AppText>
       ) : null}
     </View>
