@@ -132,8 +132,8 @@ select is((select peak_applied from public.trips where id = 'a2800000-0000-4000-
   'the same time, pin and drive written again leave it');
 
 -- 8. No client calls the price, and none reads the trip's choice or the request's figure from the table.
-select ok(not has_function_privilege('authenticated', 'private.seat_price(uuid, integer, timestamptz)', 'execute')
-  and not has_function_privilege('service_role', 'private.seat_price(uuid, integer, timestamptz)', 'execute'),
+select ok(not has_function_privilege('authenticated', 'private.seat_price(uuid, integer, timestamptz, uuid)', 'execute')
+  and not has_function_privilege('service_role', 'private.seat_price(uuid, integer, timestamptz, uuid)', 'execute'),
   'seat_price is the database''s own');
 select ok(not has_column_privilege('authenticated', 'public.trips', 'price_mode', 'select')
   and not has_column_privilege('authenticated', 'public.trips', 'peak_applied', 'select'),
