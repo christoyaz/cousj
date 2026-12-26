@@ -41,7 +41,7 @@ source, so whether that is enough is the student's call (X5-c).
 
 The build parts this pass listed are done: the database piece, the screen, the interrupt link, the offline share
 (a card held in memory only) and the switch an admin can turn (value still off). `e5-01` is written
-(`e2e/maestro/e5/emergency.yaml`) and passed on the Android emulator lane on Sat 26 Dec 2026, not yet on a phone or iOS. So of the table above, the two rows marked "Built since" are built.
+(`e2e/maestro/e5/emergency.yaml`) and passed on the Android emulator lane on Sat 26 Dec 2026, not yet on a phone or iOS. So of the table above, the rows marked "Built since" are built.
 The car is in the text behind `features.vehicles` (#1201). Left: the device and iOS runs and the gate ([G-X5](../../gates/G-X5.md)).
 
 ## For the student (one batch with the other board checks)

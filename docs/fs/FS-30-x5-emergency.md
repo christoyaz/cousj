@@ -31,7 +31,7 @@
 
 1. The member taps the Emergency button of a trip page (from 60 minutes before departure), the Emergency row in Settings, or the link on the "update required" page (M50).
 2. M50 shows three call cards: Police 112, Red Cross 140, Civil Defence 125. A tap hands the number to the phone's dialler; nothing is dialled by the app.
-3. From a trip, **Share trip details** opens the phone's share sheet with text only: the driver's name or the passengers' names, the place and times, and a short trip reference.
+3. From a trip, **Share trip details** opens the phone's share sheet with text only: the driver's name or the passengers' names, the place and times, and a short trip reference; with `features.vehicles` on, the car and its plate too.
 
 Alternative flows:
 
