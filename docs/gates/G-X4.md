@@ -22,7 +22,6 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 - Keep the e4-01 clip as evidence; see the ratings screens on a phone.
 - Privacy notice version that names ratings, then `features.ratings` ON in staging.
 - Small follow-ups: no test that the request screen passes the counts through; the comment on `get_ride_request` does not mention ratings.
-- Console controls for `admin_sanction_departed` and `admin_lift_departed_ban` are not part of X4 and are still owed (B40).
 
 ## Sign-off (the student)
 

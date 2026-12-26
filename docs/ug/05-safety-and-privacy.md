@@ -4,7 +4,7 @@
 
 This chapter says what CoUSJ does with your information, what you can control, and what to do when something goes wrong. It starts with what the app shows today and says, section by section, what is not connected yet.
 
-> **Status.** Read in the code on `main`, not run on a phone. **Built:** the Privacy centre, "What CoUSJ keeps about you", Consents, **Download my data**, **Report**, **Block**, **Blocked members**, **My reports**, the person card, Settings, Help & contact, and the suspended or closed account page. **Not built yet:** **Delete my account** (the row is on Profile but opens a "not found" page). The Emergency screen is built but switched off. This chapter is checked again against the app at B109.
+> **Status.** Read in the code on `main`, not run on a phone. **Built:** the Privacy centre, "What CoUSJ keeps about you", Consents, **Download my data**, **Report**, **Block**, **Blocked members**, **My reports**, the person card, Settings, Help & contact, and the suspended or closed account page. **Not built yet:** **Delete my account** (the row is on Profile but opens a "not found" page), and the Emergency screen. This chapter is checked again against the app at B109.
 
 ## 5.1 What others see about you
 
@@ -103,7 +103,7 @@ A moderator reviews every report and the member isn't told who reported. There i
 
 CoUSJ does not monitor trips and has no panic button that calls anyone. If you feel unsafe, **call the emergency services: 112 (police), 140 (Red Cross) or 125 (Civil Defence)**. Then, once you are safe, report the member.
 
-> **Built but switched off:** the **Emergency** screen (extra 5): three large call buttons that work with no connection, and a **Share trip details** button that puts your driver's name (or your passengers'), the place and the times in the phone's share sheet. Once switched on, it is reached from the trip pages and from Settings. The screen says "CoUSJ does not monitor trips. In danger, call 112." Not seen on a phone.
+> **Not built yet:** the **Emergency** screen (extra 5): three large call buttons that work with no connection, and a **Share trip details** button that gives your driver's name, the car and the pickup in the phone's share sheet. It will be reachable from the trip pages and from Settings. It is not built. The design says "CoUSJ does not monitor trips. In danger, call 112."
 
 ## 5.6 If your account is suspended or closed
 
