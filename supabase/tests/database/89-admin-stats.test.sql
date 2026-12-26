@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(59);
+select plan(60);
 set local search_path = "$user", public, extensions;
 set local session_replication_role = replica;
 
@@ -219,7 +219,8 @@ select is((select j -> 'members' from cst),
 select is((select jsonb_array_length(j -> 'by_campus') from cst), 1, 'one campus: one row');
 select is((select j -> 'reports' from cst),
   '{"opened": "hidden", "closed": "hidden", "median_first_action_h": null}'::jsonb, 'nor a median of them');
-select is((select j -> 'sanctions' from cst), '{"warn": "hidden", "suspend": 0, "ban": 0}'::jsonb,
+select is((select jsonb_build_array(pg_temp.counted(pg_temp.campus('CST')) -> 'sanctions', j -> 'sanctions') from cst),
+  '[{"warn": 1, "suspend": 0, "ban": 0}, {"warn": "hidden", "suspend": "hidden", "ban": "hidden"}]'::jsonb,
   'a sanction with no report of a campus trip is counted only for every campus together');
 select is((select j -> 'seats' from csm), '{"offered": "hidden", "booked": "hidden", "fill_rate": null}'::jsonb,
   'no rate that would give the hidden seats away');
@@ -310,6 +311,15 @@ where t.id = 'a2800000-0000-4000-8000-000000000001';
 select is((select jsonb_build_array(j #> '{by_campus,0,published}', j #> '{by_campus,1,published}')
     from (select pg_temp.stats('2031-07-01', '2031-07-31') as j) as x),
   '["hidden", "hidden"]'::jsonb, 'one active member keeps the trip figures back too');
+
+-- A late arrival happens on a published trip: five at CST beside five trips in all would put every trip there.
+insert into public.reliability_events (user_id, role, kind, trip_id, status, created_at, minutes_late)
+select pg_temp.uid('U-DRV'), 'driver', 'late_arrival', ('b9500000-0000-4000-8000-0000000000d' || n)::uuid, 'confirmed',
+  '2031-07-10 09:00+03', 20
+from generate_series(1, 5) as n;
+select is((select jsonb_build_array(j #> '{reliability,late_arrival}', j #> '{reliability,no_show}', j #> '{sanctions,ban}')
+    from (select pg_temp.stats('2031-07-01', '2031-07-31', 'CST') as j) as x),
+  '["hidden", "hidden", "hidden"]'::jsonb, 'a campus shows no event while its trip figures are kept back');
 
 -- The role split on its own: what a reader could work out from the total is never left on the page.
 select is(private.role_split(v.counts::jsonb), v.shown::jsonb, v.what)

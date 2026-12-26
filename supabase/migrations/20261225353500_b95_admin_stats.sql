@@ -294,6 +294,8 @@ begin
       select 1 from jsonb_each(v_raw) as k cross join jsonb_array_elements_text(v_group) as f (name)
        where (k.value #>> string_to_array(f.name, '.'))::bigint between 1 and 4) into v_small;
     v_kept := v_kept or (v_small and v_group ? 'trips.published');
+    -- Events and sanctions happen on the trips: a campus that showed them would say where the trips are.
+    v_small := v_small or v_kept;
     for v_figure in select f.name from jsonb_array_elements_text(v_group) as f (name) loop
       v_path := string_to_array(v_figure, '.');
       select jsonb_object_agg(k.key, case when v_small then '"hidden"'::jsonb else k.value #> v_path end)
