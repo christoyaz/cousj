@@ -469,6 +469,7 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_set_notification_preferences_p_requests boolean, p_trip_changes boolean, p_reminders boolean, p_messages boolean, p_saved_rides boolean
     reason: the same template for saving the caller's own switches (notification_preferences has no client write), proved by the same pgTAP file (B93)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_save_search_p_campus_id uuid, p_direction text, p_pin_lat double precision, p_pin_lng double precision, p_point_label text, p_weekdays integer, p_window_start time without time zone, p_window_end time without time zone
     reason: by design (03 §1.1, review-log X7-2), this SECURITY DEFINER RPC keeps one of the caller's own saved rides, since saved_searches has no client write; the caller is auth.uid() and an active member, proved by supabase/tests/database/88-saved-searches.test.sql (B91)
   - name: authenticated_security_definer_function_executable
