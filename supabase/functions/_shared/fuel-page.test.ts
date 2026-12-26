@@ -822,3 +822,56 @@ Deno.test('the layout of the real page is judged by the same hostile rules', () 
     }),
   });
 });
+
+// Round 1 of the review: each was once read although a visitor could take another price or date from it.
+Deno.test('a picture in the price table outside a cell gives no table', () => {
+  const picture = '<img src="new.png">';
+  refused({
+    'in the table': layoutPage().replace(
+      '<tbody><tr><td colspan',
+      `${picture}<tbody><tr><td colspan`,
+    ),
+    'in a row': layoutPage().replace('<td>Diesel', `${picture}<td>Diesel`),
+    'in a caption': layoutPage().replace(
+      '<tbody><tr><td colspan',
+      `<caption>${picture}</caption>$&`,
+    ),
+    'an icon between rows': layoutPage().replace('</tr>\n', '</tr><i class="old"></i>\n'),
+    'in the older layout': syntheticPage().replace('<thead>', `${picture}<thead>`),
+  });
+});
+
+Deno.test('the date filter holds no words or figures that could be taken for prices', () => {
+  const labelled = (text: string) => layoutPage({ filter: FILTER.replace('Select a date', text) });
+  const extra = (html: string) => layoutPage({ filter: `${FILTER}${html}` });
+  const cells = (...texts: string[]) =>
+    extra(`<table><tr>${texts.map((text) => `<td>${text}</td>`).join('')}</tr></table>`);
+  refused({
+    'a dated label': labelled('Previous prices, week of 18 / 09 / 2026'),
+    'a later date': labelled('Since 02 / 10 / 2026'),
+    'another measure': labelled('Prices below are per 10 litres'),
+    'old, in words': labelled('Old figures'),
+    'a title over two cells': cells('Weekly Fuel Prices', '02 / 10 / 2026'),
+    'a title in words over two cells': cells('Weekly Fuel', 'Price 2'),
+    'a figure over cells': cells('95', '2', ',945', ',000'),
+    'two prices': cells('95 / 98', '945,000 / 955,000'),
+    'an old price': cells('945,000'),
+    'a button': extra('<input type="button" value="Old prices of 18/09/2026">'),
+    'an image button': extra('<input type="image" src="old.png">'),
+    'a picture in a calendar': extra('<table><tr><td><img src="old.png"></td></tr></table>'),
+  });
+});
+
+Deno.test('a change is small and no arrow points from one figure to another', () => {
+  refused({
+    'a change as large as a price': layoutRows(layoutRow(FIRST, { change: '985,000 L.L.' })),
+    'a sideways arrow': layoutRows(layoutRow(FIRST, { arrow: '►' })),
+  });
+});
+
+Deno.test('a change may be written with a true minus sign or a dash', () => {
+  for (const change of ['−11,000', '– 11,000', '299,999']) {
+    const page = layoutPage({ table: layoutRows(layoutRow(FIRST, { change })) });
+    assert.deepEqual(parseFuelPage(page), EXPECTED, change);
+  }
+});
