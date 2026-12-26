@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(31);
+select plan(33);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.run_as(p_code text, p_sql text, p_aal2 boolean default true) returns jsonb
@@ -60,6 +60,9 @@ select is(pg_temp.rows_of('2027-03-09'), 'ron95 pending, ron98 pending, diesel p
 select is(pg_temp.rows_of('2027-03-02'), 'ron95 approved, ron98 approved, diesel approved', 'the last price stays');
 select ok((select bool_and('jump_over_bound' = any (notes) and decided_at is null) from public.fuel_prices
   where effective_on = '2027-03-09'), 'noted, and undecided');
+select is((select notes from public.fuel_prices where effective_on = '2027-03-09' and grade = 'diesel'),
+  array['single_source', 'no_decision_number', 'delta_gt_5pct', 'diesel_gt_25pct', 'jump_over_bound'],
+  'each grade has its own soft notes');
 select is((select count(*)::int from private.audit_log where action = 'fuel_price.hold'), 1, 'the hold is audited');
 select ok(exists (select 1 from public.notifications where type = 'staff.fuel_price_failed'), 'the admins are told');
 select is(pg_temp.ingest('2027-03-09', 1728001, 1740000, 1200000), 'unchanged:false', 'the next read says nothing new');
@@ -74,9 +77,8 @@ select is((select r ->> 'change_pct' from jsonb_array_elements(pg_temp.list() ->
   where r ->> 'effective_on' = '2027-03-09' and r ->> 'grade' = 'ron95'), '20.0', 'with its change against the price before');
 select ok(not exists (select 1 from jsonb_array_elements(pg_temp.list() -> 'rows') as r where r ->> 'status' = 'pending'),
   'and not again among the rows');
-update private.job_runs set started_at = now() - interval '8 days', finished_at = now() - interval '8 days'
-  where job = 'fuel-price-read';
-select is(pg_temp.list() -> 'health' ->> 'stale', 'true', 'no good read for over 7 days is stale');
+-- Stale is about the price in force (dated 2027 here), not about when the page was last read.
+select is(pg_temp.list() -> 'health' ->> 'stale', 'false', 'a price dated within 7 days is up to date');
 select ok((pg_temp.list() -> 'health' ->> 'last_good_at') is not null, 'the last good read is known');
 
 select is(pg_temp.approve(pg_temp.held('2027-03-09')) ->> 'status', 'approved', 'an admin applies it');
@@ -96,6 +98,9 @@ select is(pg_temp.rows_of('2027-03-11'), 'ron95 approved, ron98 approved, diesel
 select is((select count(*)::int from private.audit_log where action = 'fuel_price.reject' and actor_id is not null), 1,
   'the refusal is audited under the admin');
 select is(pg_temp.ingest('2027-03-10', 2100000, 2120000, 1500000, 'd'), 'unchanged:false', 'a refused table stays refused');
+
+update public.fuel_prices set status = 'superseded' where grade = 'ron95' and status = 'approved';
+select is(pg_temp.list() -> 'health' ->> 'stale', 'true', 'no recent price in force is stale, however fresh the last read');
 
 select * from finish();
 rollback;

@@ -123,10 +123,21 @@ begin
       order by f.effective_on desc, f.decided_at desc, f.id desc limit 1) as last
     where abs(v_prices[g.n] - last.old) * 5 > last.old) then
     foreach i in array v_new loop
+      select f.price_lbp_per_20l into v_old from public.fuel_prices as f
+      where f.grade = c_grades[i] and f.status = 'approved'
+      order by f.effective_on desc, f.decided_at desc, f.id desc limit 1;
+      -- The soft notes are each grade's own, as below; the row says why it waits.
+      v_notes := array['single_source', 'no_decision_number'];
+      if abs(v_prices[i] - v_old) * 20 > v_old then
+        v_notes := v_notes || 'delta_gt_5pct'::text;
+      end if;
+      if c_grades[i] = 'diesel' and abs(p_diesel - p_ron95) * 4 > p_ron95 then
+        v_notes := v_notes || 'diesel_gt_25pct'::text;
+      end if;
       insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, source_url, raw_sha256, notes,
         status, fetched_at)
       values (c_grades[i], v_prices[i], p_effective_on, 'ipt', c_url, p_raw_sha256,
-        array['single_source', 'no_decision_number', 'delta_gt_5pct', 'jump_over_bound'], 'pending', p_now);
+        v_notes || 'jump_over_bound'::text, 'pending', p_now);
     end loop;
     v_audit := private.audit(null, 'fuel_price.hold', 'fuel_prices', 'ipt:' || p_effective_on::text,
       jsonb_build_object('effective_on', p_effective_on, 'ron95', p_ron95, 'ron98', p_ron98, 'diesel', p_diesel,
@@ -310,7 +321,11 @@ begin
       'last_good_at', v_good,
       'last_failure_at', v_failed_at,
       'last_failure', v_failure,
-      'stale', v_good is null or v_good < pg_catalog.now() - interval '7 days'));
+      -- 04 §7.7.1 step 8: the price in force is over 7 days old, however often the page was read since.
+      'stale', not exists (
+        select 1 from public.fuel_prices as f
+        where f.grade = 'ron95' and f.status = 'approved'
+          and f.effective_on >= (pg_catalog.now() at time zone 'Asia/Beirut')::date - 7)));
 end;
 $$;
 revoke all on function public.admin_list_fuel_prices(date, integer) from public, anon, authenticated, service_role;
