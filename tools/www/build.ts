@@ -298,7 +298,7 @@ Open Profile, Privacy centre, "Delete my account". You may be asked to sign in a
 
 If you no longer have the app, install it again, sign in with your USJ account and delete your account there.
 
-If you cannot, write to ${address}. We first check who you are with your USJ sign-in.
+If you cannot, write to ${address}.
 
 ## When
 

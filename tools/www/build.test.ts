@@ -223,7 +223,6 @@ describe("the account-deletion page is not reachable (published with the Play li
       'Profile, Privacy centre, "Delete my account"',
       'If you no longer have the app, install it again',
       `write to ${address}`,
-      'We first check who you are',
       'within 10 days of your request, and never before the seventh day',
     ]) {
       expect(text).toContain(line);
