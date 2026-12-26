@@ -2324,6 +2324,5 @@
   "ratings.mine.item.a11y": "{{label}}, {{value}}",
   "ratings.mine.off": "Ratings are not available.",
   "ratings.mine.error": "Couldn't load your ratings.",
-  "profile.section.rides": "Your rides",
   "profile.row.ratings": "Ratings & reliability"
 }
