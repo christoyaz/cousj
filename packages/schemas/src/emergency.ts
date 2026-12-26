@@ -49,7 +49,7 @@ const shared = {
   area_label: z.string(),
   departure_at: instant,
   latest_arrival_at: instant.nullable(),
-  car: tripVehicle.default(null),
+  car: tripVehicle.catch(null),
 };
 
 const card = z.discriminatedUnion('relation', [
