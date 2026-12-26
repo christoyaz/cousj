@@ -21,7 +21,7 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 ## Remaining work (informational)
 
 - Run `e5-01` on a phone with `COUSJ_LAN_IP` for the airplane part, and on the iOS simulator.
-- DS-X5-1 shows the passenger's text with the car and plate, which needs X1; the flow runs as the driver.
+- DS-X5-1 shows the passenger's text with the car and plate, which needs `features.vehicles` on (X1, off); the flow runs as the driver.
 - Nothing on M50 files a report, so the console's "Urgence screen" report source stays empty (B78, X5-c).
 
 ## Sign-off (the student)

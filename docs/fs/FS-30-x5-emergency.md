@@ -48,7 +48,7 @@ Alternative flows:
 - `urgence.numbers`: 112 first, at most 8 numbers, each with an https source and a "checked on" date; an admin edits it on C10.
 - CoUSJ does not monitor trips and calls nobody. The word "SOS" is never used.
 - The share card is never written to disk, is forgotten at sign-out and is dropped when the server refuses it. No live-location link exists.
-- The car is not in the text yet (X1).
+- With `features.vehicles` on (X1; off today), the text also names the trip's car and its plate, as far as the caller may see them.
 
 <!-- /hand:rules -->
 

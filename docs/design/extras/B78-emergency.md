@@ -26,7 +26,7 @@ not the "modal" of the route tables and M50's Route line; Emergency is the red i
 | Design                                        | Built                                                                 | Verdict                                             |
 | --------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------- |
 | Offline: the screen works in airplane mode    | Only once the flag has been read on this phone                        | Accept: no new anonymous read for one flag          |
-| Share text names the car (X1)                 | No car yet                                                            | Right: B57 (X1) adds it to the card and sentence    |
+| Share text names the car (X1)                 | Built since: the car and plate, with `features.vehicles` on (off)     | Right: B57 (X1) added it to the card and sentence   |
 | One passenger sentence (M50)                  | A driver's text gives departure time and area and passengers' names   | Right: S0-34; a driver has no single pickup         |
 | DS-X5-1: share sheet "works in airplane mode" | Calls work offline; Share reads the server each time and fails there  | Built since (card held in memory)                   |
 | 03 TR-7: accident or emergency opens M50      | Not built (`interrupt-trip.ts` waits for the flag)                    | Built since                                         |
@@ -42,13 +42,12 @@ source, so whether that is enough is the student's call (X5-c).
 The build parts this pass listed are done: the database piece, the screen, the interrupt link, the offline share
 (a card held in memory only) and the switch an admin can turn (value still off). `e5-01` is written
 (`e2e/maestro/e5/emergency.yaml`) and passed on the Android emulator lane on Sat 26 Dec 2026, not yet on a phone or iOS. So of the table above, the two rows marked "Built since" are built.
-Left: the device and iOS runs, the car in the text (X1) and the gate ([G-X5](../../gates/G-X5.md)).
+The car is in the text behind `features.vehicles` (#1201). Left: the device and iOS runs and the gate ([G-X5](../../gates/G-X5.md)).
 
 ## For the student (one batch with the other board checks)
 
-- X5-a: the Emergency button appears only after the phone has read the flag once, and the share text has no car until
-  X1. Recommended: accept both.
-- X5-b: demo scene DS-X5-1 shows the car and plate, which need X1 (B57). If X1 slipped, the scene would need a
-  change. Recommended: leave the script as it is.
+- X5-a: the Emergency button appears only after the phone has read the flag once. Recommended: accept it.
+- X5-b: demo scene DS-X5-1 shows the car and plate, which need `features.vehicles` on (X1, off today). If X1 stayed
+  off, the scene would need a change. Recommended: leave the script as it is.
 - X5-c: nothing on the Emergency screen files a report, so the console's "Urgence screen" source stays empty.
   Recommended: keep the screen as drawn; reports about a trip are filed where they are today.
