@@ -740,6 +740,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.small_count(bigint, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.small_count(bigint, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.small_count(bigint, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.place_key(text, text)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.place_key(text, text)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.place_key(text, text)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.sanction_trips(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.sanction_trips(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.sanction_trips(uuid, timestamp with time zone)', false);

@@ -1327,6 +1327,21 @@ rpcs:
     rules:
       not_the_invites_passenger_or_not_a_pending_invite_or_blocked: not_found
       more_than_limits_quotes_per_min_a_minute: rate_limited # as begin_invite_quote
+  # B94 (X7; review-log X7-5): place-name search, behind features.place_search (off as shipped, so an active member
+  # is refused). Rules rows are proven by supabase/tests/database/90-place-search.test.sql.
+  search_places:
+    call: "public.search_places('jounieh')"
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: invalid_input # feature_off: not_available
+    rules:
+      feature_off: invalid_input
+      never_a_campus_gate: ok
   search_trips:
     call: >-
       public.search_trips('to_campus', (select c.id from public.campuses as c where c.code = 'CST'), 33.97, 35.60,
@@ -3138,6 +3153,7 @@ private:
     - private.stats_raw(uuid,timestamp with time zone,timestamp with time zone,uuid) # B95: the counted figures admin_stats hides from
     - private.role_split(jsonb) # B95, 06 §9.14: the role split with its small cells hidden
     - private.small_count(bigint, boolean) # B95, 06 §9.14: a count from 1 to 4 as "<5"
+    - private.place_key(text, text) # B94, review-log X7-5: one spelling for a place name and a query
     - private.sanction_trips(uuid, timestamp with time zone) # the trips a suspension ending then cancels
     - private.sanction_seats(uuid, timestamp with time zone) # the seats it cancels
     - private.sanction_impact(uuid, timestamp with time zone) # the preview's counts

@@ -49,6 +49,14 @@ tables:
       any_row: 'true'
     select:
       any_row: []
+  private.place_names: # B94: town names for the place-name search only, read by search_places()
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
   private.job_runs: # B03c, 02 §6.13.4 (B10 draft, the student decides)
     rls: required
     policies: none

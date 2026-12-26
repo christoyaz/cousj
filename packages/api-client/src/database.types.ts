@@ -3328,6 +3328,7 @@ export type Database = {
         Returns: Json;
       };
       search_passenger_requests: { Args: { p_trip_id: string }; Returns: Json };
+      search_places: { Args: { p_query: string }; Returns: Json };
       search_trips: {
         Args: {
           p_campus_id: string;

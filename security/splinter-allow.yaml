@@ -472,3 +472,6 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_set_notification_preferences_p_requests boolean, p_trip_changes boolean, p_reminders boolean, p_messages boolean, p_saved_rides boolean
     reason: the same template for saving the caller's own switches (notification_preferences has no client write), proved by the same pgTAP file (B93)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_search_places_p_query text
+    reason: place-name search (05 M17, review-log X7-5); it begins with private.assert_active_member, refuses while features.place_search is off, rate-limits each member and returns only public place names, areas and points, never a campus gate, proved by supabase/tests/database/90-place-search.test.sql (B94)

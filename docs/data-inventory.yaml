@@ -1478,6 +1478,61 @@ entries:
     retention_job: none
     on_account_deletion: delete
     tag: X7
+  - table: private.place_names
+    column: id
+    purpose: "the town name's id"
+    sensitivity: R
+    source: system
+    visible_to: [members (search results), system]
+    legal_basis: membership
+    retention: while the town data is loaded
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X7
+  - table: private.place_names
+    column: name
+    purpose: 'the public name of a town or village (B94)'
+    sensitivity: R
+    source: system
+    visible_to: [members (search results), system]
+    legal_basis: membership
+    retention: while the town data is loaded
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X7
+  - table: private.place_names
+    column: location
+    purpose: 'its public map point'
+    sensitivity: R
+    source: system
+    visible_to: [members (search results), system]
+    legal_basis: membership
+    retention: while the town data is loaded
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X7
+  - table: private.place_names
+    column: locality
+    purpose: 'its wider area'
+    sensitivity: R
+    source: system
+    visible_to: [members (search results), system]
+    legal_basis: membership
+    retention: while the town data is loaded
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X7
+  - table: private.place_names
+    column: district
+    purpose: 'its district'
+    sensitivity: R
+    source: system
+    visible_to: [members (search results), system]
+    legal_basis: membership
+    retention: while the town data is loaded
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X7
   - table: public.places
     column: id
     purpose: the place id (02 §6.2.2)

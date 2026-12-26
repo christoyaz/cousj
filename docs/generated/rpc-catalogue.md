@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 108.
+Functions: 109.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -103,6 +103,7 @@ Functions: 108.
 | `restore_series_date` | none on the fixtures | `invalid_input`: U-DRV; `42501`: anon, svc | `not_found` | not_skipped: `invalid_input`; its_trip_was_cancelled: `invalid_state`; cannot_drive: `driver_attestation_required`; same_key_other_arguments: `idempotency_key_reused` | — |
 | `resume_trip_series` | none on the fixtures | `invalid_state`: U-DRV; `42501`: anon, svc | `not_found` | not_paused: `invalid_state`; cannot_drive: `driver_attestation_required`; no_live_location_consent: `live_consent_required`; past_its_end_date: `invalid_state`; same_key_other_arguments: `idempotency_key_reused` | — |
 | `search_passenger_requests` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | a_trip_not_scheduled: `invalid_state`; past_the_invite_cut_off: `an empty list`; the_limits_of_08_14_2: `rate_limited` | — |
+| `search_places` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | feature_off: `invalid_input`; never_a_campus_gate: `ok` | — |
 | `search_trips` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | campus_closed_missing_or_null: `not_found`; direction_not_to_or_from_campus: `invalid_input`; pin_not_lat_lng: `invalid_input`; pin_outside_lebanon_or_not_1_to_100_km: `pin_out_of_area`; date_or_time_missing_or_outside_05_00_to_22_59: `invalid_input`; needed_time_past_or_past_the_horizon: `horizon_exceeded`; limit_outside_1_to_20: `invalid_input`; the_61st_in_10_minutes_or_the_401st_in_a_beirut_day: `rate_limited`; a_row_of_an_active_series: `series_weekdays_only` | — |
 | `search_vehicle_models` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | under_2_characters: `invalid_input` | — |
 | `send_message` | U-DRV, U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | read_only: `invalid_state`; body_and_code: `invalid_input`; code_of_other_side: `invalid_input`; too_many: `rate_limited` | — |
