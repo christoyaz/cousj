@@ -5,8 +5,8 @@
 // error (03 §1.3), a fault on the way (`timeout`, `network`, `edge_blocked`), or the `unknown` error on a
 // malformed answer, which keeps nothing the server sent. The caller owns the time limit and passes its abort
 // signal. publishTrip sends only what the driver chose, the quote and the idempotency key: the server computes
-// the route, the stops and any price (CLAUDE.md, extra 3), and the car, the cost share and instant booking
-// come with B57, B71 and B90. publishSeries (B29) sends the weekly repeat the same way: the weekday, the two
+// the route, the stops and any price (CLAUDE.md, extra 3); the cost share and instant booking come with B71
+// and B90, and the car is the driver's own (B57). publishSeries (B29) sends the weekly repeat the same way: the weekday, the two
 // local times and the first date, never an instant or a date list, since the server makes the dates. The point is personal data: never log the input.
 import {
   parseCampuses,
@@ -72,6 +72,8 @@ export interface PublishTripInput {
   routeQuoteId: string;
   /** One key per Publish: a repeated tap or a retry returns the same trip (05 M20 Accept). */
   clientRequestId: string;
+  /** B57: the driver's car; left out, or null, the trip has none. */
+  vehicleId?: string | null;
 }
 
 /** The weekly repeat M16's "Every week" switch makes (03 §4.2 `p_repeat`; 05 S0-101: one weekday per series). */
@@ -110,6 +112,7 @@ export async function publishTrip(
     p_seats: input.seats,
     p_route_quote_id: input.routeQuoteId,
     p_client_request_id: input.clientRequestId,
+    ...(input.vehicleId == null ? {} : { p_vehicle_id: input.vehicleId }),
   };
   const answer = await client.rpc('publish_trip', args).abortSignal(signal);
   // A one-off publish creates exactly one trip and no series, at the departure sent; any other answer is a fault.
@@ -151,6 +154,7 @@ export async function publishSeries(
     p_seats: input.seats,
     p_route_quote_id: input.routeQuoteId,
     p_client_request_id: input.clientRequestId,
+    ...(input.vehicleId == null ? {} : { p_vehicle_id: input.vehicleId }),
   };
   const answer = await client.rpc('publish_trip', args).abortSignal(signal);
   return settle(answer, signal, (data) => {

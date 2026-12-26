@@ -57,7 +57,7 @@ Not built or not proven:
 - One push per recipient per operation where the caller gives a push key; `message.new` at most once per conversation per 5 minutes. (`database/40-emit-push-key.test.sql`, `database/36-send-message.test.sql`)
 - Quiet hours delay only low-priority events. The only low one, `rating.requested`, belongs to an extra that is not built. (`database/13-push-outbox.test.sql`)
 - The full catalogue of types and priorities is `private.push_catalogue` (`supabase/migrations/20261217090000_b47_core_invariants.sql`). (`apps/mobile/src/lib/notification-route.test.ts`)
-- Nothing deletes old notifications: the nightly retention job removes other data (exports, counters, keys, chats, old trip history), not notifications. (no test)
+- The nightly retention job deletes inbox notices and unused push tokens after 90 days, and sent pushes after 7. (`84-retention-records`)
 
 | `app_settings` key | Default |
 | --- | --- |

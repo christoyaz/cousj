@@ -3,9 +3,11 @@
 -- when a suspension still stands, and the job is scheduled every five minutes. Who may execute it is the generated matrix
 -- (rpc/private-helpers). Fictitious people only; everything rolls back.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(24);
+select plan(27);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -34,8 +36,9 @@ end;
 $$;
 create function pg_temp.apply(p_code text, p_user text, p_action text, p_reason text default 'Repeated rude messages.',
   p_message text default null, p_reports text default '{}', p_key text default null) returns jsonb language sql as $$
-  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L, %L, %L::uuid[], %L::uuid)',
-    pg_temp.uid(p_user), p_action, p_reason, p_message, p_reports, p_key)) $$;
+  select pg_temp.run_as(p_code, format('select public.admin_apply_sanction(%L::uuid, %L, %L, %L, %L::uuid[], %L::uuid, %L)',
+    pg_temp.uid(p_user), p_action, p_reason, p_message, p_reports, p_key,
+    case when p_action <> 'warn' then 'other' end)) $$;
 -- Puts rows back by hand (as the owner, with the status triggers off: no transition writes this).
 create function pg_temp.reset(p_sql text) returns void language plpgsql as $$
 begin
@@ -119,6 +122,29 @@ select cmp_ok((select count(*) from private.job_runs as j where j.job = 'moderat
     and j.started_at >= clock_timestamp() - interval '10 minutes'), '>=', 9::bigint, 'each of our runs is recorded');
 select is((select count(*) from cron.job as j where j.jobname = 'moderation-expiry' and j.schedule = '4-59/5 * * * *'), 1::bigint,
   'and it is scheduled every five minutes');
+
+-- job_runs.error is capped at 1000 characters (02): with 80 failing members the run still commits and ends the
+-- good suspension, names the first 20 failures and counts the rest.
+select pg_temp.reset(format($q$ update public.profile_private set account_status = 'suspended',
+  suspended_until = now() - interval '1 minute' where user_id = %L $q$, pg_temp.uid('U-ACC')));
+select pg_temp.reset($q$ insert into public.profile_private (user_id, account_status, suspended_until)
+  select ('a5700000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0'))::uuid, 'suspended', now() - interval '1 hour'
+  from generate_series(1, 80) as n $q$);
+create function tests.refuse_many_expiries() returns trigger language plpgsql as $$
+begin
+  if new.user_id::text like 'a5700000-%' then
+    raise exception using errcode = 'P0001', message = 'planted';
+  end if;
+  return new;
+end;
+$$;
+create trigger refuse_many_expiries before update on public.profile_private
+  for each row execute function tests.refuse_many_expiries();
+select lives_ok($q$ select private.job_moderation_expiry(now()) $q$, '80 failing members do not fail the run');
+select is(pg_temp.acct('U-ACC') ->> 'status', 'active', 'the good suspension ends');
+select is((select r.error from private.job_runs as r where r.job = 'moderation-expiry' order by r.id desc limit 1),
+  (select string_agg('expire: P0001', '; ') from generate_series(1, 20)) || '; +60 more',
+  'the first 20 failures are written, the rest counted');
 
 select * from finish();
 rollback;

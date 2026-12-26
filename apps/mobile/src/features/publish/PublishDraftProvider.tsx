@@ -8,6 +8,7 @@ import {
   useContext,
   useMemo,
   useReducer,
+  useRef,
   useState,
   type Dispatch,
   type ReactNode,
@@ -19,6 +20,7 @@ import {
   type PublishForm,
   type PublishFormAction,
 } from './form';
+import type { SentPublish, UnansweredPublish } from './publish-flow';
 import { publishQuoter } from './publish-server';
 import {
   usePublishQuote,
@@ -44,6 +46,8 @@ export interface PublishDraftValue {
   retryCampuses: () => void;
   quote: PublishQuoteState;
   fresh: (options?: { force?: boolean }) => Promise<QuoteOutcome>;
+  /** The publish whose answer is not known, while the form is as it was sent. */
+  unanswered: UnansweredPublish;
   published: PublishedDraft | null;
   setPublished: (published: PublishedDraft | null) => void;
 }
@@ -82,9 +86,29 @@ export function PublishDraftProvider({
   const request = useMemo(() => quoteRequest(form), [form]);
   const { state: quote, fresh } = usePublishQuote(quoter, request);
   const [published, setPublished] = useState<PublishedDraft | null>(null);
+  const sent = useRef<{ form: string; publish: SentPublish } | null>(null);
+  const unanswered = useMemo<UnansweredPublish>(() => {
+    const as = JSON.stringify(form);
+    return {
+      read: () => (sent.current?.form === as ? sent.current.publish : null),
+      keep: (publish) => {
+        sent.current = publish === null ? null : { form: as, publish };
+      },
+    };
+  }, [form]);
   const value = useMemo(
-    () => ({ form, dispatch, campuses, retryCampuses, quote, fresh, published, setPublished }),
-    [form, campuses, retryCampuses, quote, fresh, published],
+    () => ({
+      form,
+      dispatch,
+      campuses,
+      retryCampuses,
+      quote,
+      fresh,
+      unanswered,
+      published,
+      setPublished,
+    }),
+    [form, campuses, retryCampuses, quote, fresh, unanswered, published],
   );
   return <PublishDraftContext.Provider value={value}>{children}</PublishDraftContext.Provider>;
 }

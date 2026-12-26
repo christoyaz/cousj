@@ -1,0 +1,79 @@
+# Not tagged core: it needs two personas in one run, and Chrome is cleared between them only with CLEAR_CHROME=yes.
+# arr-02 (05 §19.2, M40, M41): a passenger marked absent contests the mark, and it reads "Under review". One flow, two
+# personas: the driver (karim.haddad) starts the seed's TODAY trip, marks Maya Khoury absent and taps Arrived, so that
+# the wrap-up exists; then the app is cleared, Maya signs in, opens the day by its link and contests.
+# The driver's Keycloak session stays in Chrome: give CLEAR_CHROME=yes (an emulator only; it deletes all of Chrome's
+# data), so that common/sign-in.yaml clears it before Maya signs in. Without it Maya is refused.
+# The demo seed's contest.window is 3 minutes from the mark: the switch to Maya has to fit in it, or the contest link
+# is gone and the run fails. The reset and Maya's sign-in count against those 3 minutes.
+# State it needs: `pnpm demo:reset --target local --today-in 220`, then at once.
+# Left out: the driver's side of a contest ("driver didn't come") and the moderator's decision.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026. Android only.
+appId: app.cousj.dev
+tags:
+  - arrival
+  - scene:DS-10
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- runFlow: ../common/start-trip.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.absent'
+      enabled: true
+    timeout: 360000
+- tapOn:
+    id: 'tripday.absent'
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.absent.sheet-confirm'
+    timeout: 15000
+- tapOn:
+    id: 'tripday.absent.sheet-confirm'
+- extendedWaitUntil:
+    visible: 'No more stops'
+    timeout: 30000
+- tapOn:
+    id: 'tripday.action-text'
+# Early for the trip's length: the day asks to confirm.
+- extendedWaitUntil:
+    visible: 'This is earlier than the trip could arrive.*'
+    timeout: 12000
+    optional: true
+- runFlow:
+    when:
+      visible: 'This is earlier than the trip could arrive.*'
+    commands:
+      - tapOn: 'This is earlier than the trip could arrive.*'
+- extendedWaitUntil:
+    visible:
+      id: 'wrapup.sheet'
+    timeout: 30000
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'maya.khoury'
+- openLink: 'cousj-dev://trip/d2300000-0000-4000-8000-000000000003/day'
+- extendedWaitUntil:
+    visible: 'You were marked absent'
+    timeout: 30000
+- takeScreenshot: arr-02-marked
+- tapOn:
+    id: 'wrapup.contest'
+- extendedWaitUntil:
+    visible:
+      id: 'contest'
+    timeout: 15000
+- tapOn:
+    id: 'contest.reason.i_was_there'
+- tapOn:
+    id: 'contest.send'
+- extendedWaitUntil:
+    visible: 'Under review'
+    timeout: 30000
+- assertNotVisible:
+    id: 'contest.refusal'
+- assertNotVisible:
+    id: 'wrapup.contest'
+- takeScreenshot: arr-02-under-review

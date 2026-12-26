@@ -34,6 +34,10 @@ describe('RequestSeatSheet (05 M27)', () => {
   it("opens with its title as a header, then the driver's full name, the day and the campus", async () => {
     await renderWithI18n(sheet());
     expect(screen.getByRole('header', { name: 'Request a seat' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Request a seat' })).toHaveProp(
+      'testID',
+      'sheet-title',
+    );
     expect(screen.getByText('Karim Haddad · Mon 12 Oct · To CST Mar Roukoz')).toBeOnTheScreen();
   });
 
@@ -120,6 +124,18 @@ describe('RequestSeatSheet (05 M27)', () => {
   });
 });
 
+it('has a visible Close, so no drag is needed to leave (05 M27; a11y P9, G8)', async () => {
+  const onClose = jest.fn();
+  await renderWithI18n(sheet({ onClose }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it('holds Close while the request is being sent (05 M27)', async () => {
+  await renderWithI18n(sheet({ onClose: jest.fn(), submitting: true }));
+  expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+});
+
 describe('offline (05 §4.1, S-OFF)', () => {
   afterEach(() => resetConnection());
 
@@ -128,5 +144,47 @@ describe('offline (05 §4.1, S-OFF)', () => {
     await renderWithI18n(sheet());
     expect(submit()).toBeDisabled();
     expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
+  });
+});
+
+describe('RequestSeatSheet on a weekly trip (05 M27, S0-90; B37)', () => {
+  const everyMonday = () => screen.getByRole('switch', { name: 'Every Monday' });
+
+  it('offers no weekly switch on a one-off trip', async () => {
+    await renderWithI18n(sheet());
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('starts off, says what it does, and sends one day until switched on', async () => {
+    const onSubmit = jest.fn();
+    await renderWithI18n(sheet({ onSubmit, weeklyOn: 'Monday' }));
+    expect(everyMonday()).not.toBeChecked();
+    expect(screen.getByText('Renews every week until you or the driver stop it')).toBeOnTheScreen();
+    await fireEvent.press(submit());
+    expect(onSubmit).toHaveBeenLastCalledWith({ note: '' });
+    await fireEvent.press(everyMonday());
+    expect(everyMonday()).toBeChecked();
+    await fireEvent.press(submit());
+    expect(onSubmit).toHaveBeenLastCalledWith({ note: '', weekly: true });
+  });
+
+  it('starts on when the search asked for every week', async () => {
+    const onSubmit = jest.fn();
+    await renderWithI18n(sheet({ onSubmit, weeklyOn: 'Monday', weeklyPreset: true }));
+    expect(everyMonday()).toBeChecked();
+    await fireEvent.press(submit());
+    expect(onSubmit).toHaveBeenLastCalledWith({ note: '', weekly: true });
+  });
+
+  it('sends one day on a one-off trip, whatever the search asked', async () => {
+    const onSubmit = jest.fn();
+    await renderWithI18n(sheet({ onSubmit, weeklyPreset: true }));
+    await fireEvent.press(submit());
+    expect(onSubmit).toHaveBeenLastCalledWith({ note: '' });
+  });
+
+  it('cannot be switched while the request is sent', async () => {
+    await renderWithI18n(sheet({ weeklyOn: 'Monday', submitting: true }));
+    expect(everyMonday()).toBeDisabled();
   });
 });

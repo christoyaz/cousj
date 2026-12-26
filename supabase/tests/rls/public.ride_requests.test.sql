@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(181);
+select plan(197);
 
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.ride_requests'::regclass), 'RLS is enabled on public.ride_requests');
 select tests.check_select('anon', 'public.ride_requests', 'true', false, 'anon reads no row of public.ride_requests');
@@ -137,6 +137,22 @@ select matches(tests.call_as('U-BAN', $$select invite_quote_id from public.ride_
 select matches(tests.call_as('MOD', $$select invite_quote_id from public.ride_requests where false$$), '^42501:', 'MOD may not select public.ride_requests.invite_quote_id');
 select matches(tests.call_as('ADM', $$select invite_quote_id from public.ride_requests where false$$), '^42501:', 'ADM may not select public.ride_requests.invite_quote_id');
 select matches(tests.call_as('svc', $$select invite_quote_id from public.ride_requests where false$$), '^42501:', 'svc may not select public.ride_requests.invite_quote_id');
+select matches(tests.call_as('anon', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'anon may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('U-DRV', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'U-DRV may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('U-ACC', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'U-ACC may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('U-REQ', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'U-REQ may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('U-INV', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'U-INV may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('U-PIN', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'U-PIN may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('U-UNR', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'U-UNR may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('U-BLK', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'U-BLK may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('U-SUS', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'U-SUS may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('U-PAST', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'U-PAST may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('U-CXL', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'U-CXL may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('U-NEW', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'U-NEW may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('U-BAN', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'U-BAN may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('MOD', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'MOD may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('ADM', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'ADM may not select public.ride_requests.price_seen_minor');
+select matches(tests.call_as('svc', $$select price_seen_minor from public.ride_requests where false$$), '^42501:', 'svc may not select public.ride_requests.price_seen_minor');
 select ok(tests.no_write_privilege('public.ride_requests'), 'anon, authenticated and service_role hold no write privilege on public.ride_requests, truncate and column grants included (02 DM-1)');
 select matches(tests.call_as('anon', tests.write_sql('insert', 'public.ride_requests')), '^42501:', 'anon may not insert on public.ride_requests');
 select matches(tests.call_as('U-DRV', tests.write_sql('insert', 'public.ride_requests')), '^42501:', 'U-DRV may not insert on public.ride_requests');

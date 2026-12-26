@@ -201,6 +201,7 @@ describe('the console shell (design 06 §8.1)', () => {
     ['Contests', '/contests'],
     ['Members', '/users'],
     ['Campuses', '/campuses'],
+    ['Calendar', '/calendar'],
     ['Sanctions', '/sanctions'],
     ['Staff and roles', '/staff'],
     ['Rules', '/rules'],

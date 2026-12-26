@@ -6,6 +6,32 @@
 // 03 §1.3's codes with what the field error needs (S0-101), never sentences.
 import { formatTime } from '../../lib/time';
 import type { TripDirection } from '../../ui';
+import { beirutDate, beirutInstant, type LocalDate } from './when';
+
+/** `trip.local_time_window`'s default (03 §1.6): the phone cannot read the setting, and the server checks again. */
+export const LOCAL_TIME_WINDOW = { start: '05:00', end: '22:59' };
+
+/**
+ * Where a time picker opens on `day`: the Beirut time of day of `want`, brought inside the window, so that it is a
+ * time the server takes where the day has one. `earliest` and `latest` are the server's first and last instants.
+ */
+export function pickerTime(
+  day: LocalDate,
+  { want, earliest, latest }: { want: Date; earliest: Date; latest: Date },
+  window: PublishRules['localTimeWindow'] = LOCAL_TIME_WINDOW,
+): Date {
+  const { start, end } = window;
+  let time = formatTime(want);
+  if (time < start) time = start;
+  else if (time > end) {
+    time = day === beirutDate(earliest) && beirutInstant(day, end) >= earliest ? end : start;
+  }
+  if (beirutInstant(day, time) > latest) {
+    const last = formatTime(latest);
+    time = last < start ? start : last;
+  }
+  return beirutInstant(day, time);
+}
 
 /** The settings the rules read (03 §1.6), as `app_settings` holds them. */
 export interface PublishRules {
@@ -15,6 +41,8 @@ export interface PublishRules {
   localTimeWindow: { start: string; end: string };
   /** `trip.max_promise_span`, in hours. */
   maxPromiseSpanHours: number;
+  /** `trip.publish_horizon`, in days of 24 h from now. */
+  publishHorizonDays: number;
 }
 
 export interface TripDraftTimes {
@@ -24,6 +52,8 @@ export interface TripDraftTimes {
   latestArrivalAt?: Date;
   /** The quote's `duration_s`; absent until `trip-quote` answers. */
   usualDurationS?: number;
+  /** A weekly draft: the horizon bounds what the server materialises, never what it accepts. */
+  weekly?: boolean;
 }
 
 export type DraftTimeField = 'departure' | 'latestArrival';
@@ -35,6 +65,13 @@ export type DraftTimeIssue =
       rule: 'min_lead';
       minutes: number;
       earliest: Date;
+    }
+  | {
+      field: 'departure';
+      code: 'horizon_exceeded';
+      rule: 'horizon';
+      days: number;
+      latest: Date;
     }
   | { field: DraftTimeField; code: 'invalid_input'; rule: 'local_time_window' }
   | { field: 'latestArrival'; code: 'invalid_input'; rule: 'max_promise_span' }
@@ -52,7 +89,7 @@ function minuteOf(time: string): number {
   return (hour ?? Number.NaN) * 60 + (minute ?? Number.NaN);
 }
 
-function outsideWindow(at: Date, window: PublishRules['localTimeWindow']): boolean {
+export function outsideWindow(at: Date, window: PublishRules['localTimeWindow']): boolean {
   const minute = beirutMinute(at);
   // Written so that a window that cannot be read refuses every time.
   return !(minute >= minuteOf(window.start) && minute <= minuteOf(window.end));
@@ -79,6 +116,17 @@ export function validateDraftTimes(
       rule: 'min_lead',
       minutes: rules.minLeadMinutes,
       earliest: nextMinute(now.getTime() + rules.minLeadMinutes * MINUTE_MS),
+    });
+  }
+  const horizon = now.getTime() + rules.publishHorizonDays * 24 * 60 * MINUTE_MS;
+  if (draft.weekly !== true && departure > horizon) {
+    issues.push({
+      field: 'departure',
+      code: 'horizon_exceeded',
+      rule: 'horizon',
+      days: rules.publishHorizonDays,
+      // The time fields hold minutes: the last whole one at or before the horizon.
+      latest: new Date(Math.floor(horizon / MINUTE_MS) * MINUTE_MS),
     });
   }
   if (outsideWindow(draft.departureAt, rules.localTimeWindow)) {

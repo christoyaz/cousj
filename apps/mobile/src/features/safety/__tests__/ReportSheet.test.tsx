@@ -37,6 +37,10 @@ describe('ReportSheet, step 1 (S11-Safety F1)', () => {
   it('names the member in full as the header and asks "What happened?"', async () => {
     await renderWithI18n(<ReportSheet {...props()} />);
     expect(screen.getByRole('header', { name: `Report ${NAME}` })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: `Report ${NAME}` })).toHaveProp(
+      'testID',
+      'sheet-title',
+    );
     expect(screen.getByText('What happened?')).toBeOnTheScreen();
   });
 

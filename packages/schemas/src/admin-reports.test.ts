@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseRemovedMessage,
+  parseSecurityCancel,
   parseReportAction,
   parseReportConversation,
+  parseDepartedLift,
+  parseDepartedSanction,
   parseReportDetail,
   parseReportList,
   REPORT_CATEGORIES,
@@ -44,11 +47,19 @@ describe('parseReportList (admin_list_reports)', () => {
           target: { id: TARGET, displayName: 'Maya Khoury' },
           reporter: { id: REPORTER, displayName: 'Karim Saad' },
           assignedTo: null,
+          automatic: false,
           openOnTarget: 2,
         },
       ],
       nextCursor: 'abc=',
     });
+  });
+
+  it('keeps the mark of a report the system filed itself, on the queue and on the detail', () => {
+    const own = { ...row, reporter: null, automatic: true };
+    expect(parseReportList({ rows: [own], next_cursor: null })?.rows[0]?.automatic).toBe(true);
+    expect(parseReportDetail({ ...detail, reporter: null, automatic: true })?.automatic).toBe(true);
+    expect(parseReportDetail(detail)?.automatic).toBe(false);
   });
 
   it('keeps a missing person as null and an empty page as no rows and no cursor', () => {
@@ -290,5 +301,44 @@ describe('the report conversation', () => {
       messageId: '41',
     });
     expect(parseRemovedMessage({ action_id: ID })).toBeNull();
+  });
+});
+
+describe('a safety cancel', () => {
+  it('reads what was cancelled', () => {
+    expect(
+      parseSecurityCancel({
+        action_id: ID,
+        trips_cancelled: 2,
+        bookings_cancelled: 3,
+        requests_cancelled: 1,
+      }),
+    ).toEqual({ actionId: ID, tripsCancelled: 2, bookingsCancelled: 3, requestsCancelled: 1 });
+    expect(parseSecurityCancel({ action_id: ID })).toBeNull();
+  });
+});
+
+describe('a report about a deleted member (B40)', () => {
+  it('reads whether a code waits and whether a ban is in force; a member who is here has none', () => {
+    expect(parseReportDetail(detail)?.departed).toBeNull();
+    const departed = { code_waiting: true, ban_in_force: false };
+    expect(parseReportDetail({ ...detail, target: null, departed })?.departed).toEqual({
+      codeWaiting: true,
+      banInForce: false,
+    });
+    expect(parseReportDetail({ ...detail, departed: { code_waiting: 'yes' } })).toBeNull();
+  });
+
+  it('reads the two answers', () => {
+    expect(parseDepartedSanction({ report_id: detail.id, action: 'warn', ends_at: null })).toEqual({
+      reportId: detail.id,
+      action: 'warn',
+      endsAt: null,
+    });
+    expect(parseDepartedLift({ report_id: detail.id, still_banned: true })).toEqual({
+      reportId: detail.id,
+      stillBanned: true,
+    });
+    expect(parseDepartedLift({ report_id: detail.id })).toBeNull();
   });
 });

@@ -2,12 +2,16 @@
   "cli": { "appVersionSource": "remote" },
   "build": {
     "development": {
+      "node": "24.24.0",
+      "pnpm": "11.28.5",
       "developmentClient": true,
       "distribution": "internal",
       "environment": "development",
       "env": { "APP_ENV": "development" }
     },
     "e2e": {
+      "node": "24.24.0",
+      "pnpm": "11.28.5",
       "distribution": "internal",
       "environment": "preview",
       "env": { "APP_ENV": "e2e" },
@@ -15,11 +19,18 @@
       "ios": { "simulator": true }
     },
     "staging": {
+      "node": "24.24.0",
+      "pnpm": "11.28.5",
       "distribution": "internal",
       "environment": "preview",
       "env": { "APP_ENV": "staging" },
       "android": { "buildType": "apk" }
     },
-    "production": { "environment": "production", "env": { "APP_ENV": "production" } }
+    "production": {
+      "node": "24.24.0",
+      "pnpm": "11.28.5",
+      "environment": "production",
+      "env": { "APP_ENV": "production" }
+    }
   }
 }

@@ -15,6 +15,7 @@ const TOKEN = 'Bearer member.token.value';
 const CONFIG: SearchTripsConfig = {
   supabaseUrl: 'http://api.test',
   publicKey: 'pub-key',
+  osrmUrl: 'http://osrm:5000',
 };
 const id = (n: number) => `7a000000-0000-4000-8000-0000000000${String(10 + n)}`;
 const row = (n: number, over: Partial<SearchRow> = {}): SearchRow => ({
@@ -228,11 +229,17 @@ Deno.test(
 
 Deno.test('an answer that is not a list of at most twenty rows is a bare 500', async () => {
   const many = Array.from({ length: 21 }, (_, i) => row(i));
-  for (const rows of ['x', { a: 1 }, many, [{ trip_id: 'nope' }], [row(1), row(1)]]) {
+  for (const [rows, kind] of [
+    ['x', 'rows'],
+    [{ a: 1 }, 'rows'],
+    [many, 'rows'],
+    [[{ trip_id: 'nope' }], 'row'],
+    [[row(1), row(1)], 'row'],
+  ] as const) {
     const { response, logs } = await run(body(), fake({ rows }));
     assert.equal(response.status, 500);
     assert.deepEqual(await response.json(), { message: 'internal' });
-    assert.deepEqual(logs, ['search-trips: internal 500']);
+    assert.deepEqual(logs, [`search-trips: internal_${kind} 500`]);
   }
 });
 
@@ -272,7 +279,7 @@ Deno.test('method, token, size and configuration come before anything else', asy
   assert.equal((await handler(post(body(), { authorization: 'Bearer a b' }))).status, 401);
   assert.equal((await handler(post('x'.repeat(5_000)))).status, 400);
   const bare = searchTripsHandler({
-    config: { supabaseUrl: undefined, publicKey: 'k' },
+    config: { ...CONFIG, supabaseUrl: undefined },
     fetch: api.fetcher,
     log: () => undefined,
   });
@@ -408,14 +415,14 @@ Deno.test(
   'a missing key or url is not_configured; a trailing slash on the url is dropped',
   async () => {
     for (const config of [
-      { supabaseUrl: 'http://api.test', publicKey: undefined },
-      { supabaseUrl: 'http://api.test', publicKey: '' },
-      { supabaseUrl: undefined, publicKey: 'k' },
+      { ...CONFIG, publicKey: undefined },
+      { ...CONFIG, publicKey: '' },
+      { ...CONFIG, supabaseUrl: undefined },
     ]) {
       assert.equal((await run(body(), fake(), config)).response.status, 500);
     }
     const api = fake({ rows: [row(0)] });
-    await run(body(), api, { supabaseUrl: 'http://api.test//', publicKey: 'k' });
+    await run(body(), api, { ...CONFIG, supabaseUrl: 'http://api.test//' });
     assert.deepEqual(
       api.calls.map((c) => c.url),
       ['http://api.test/rest/v1/rpc/search_trips', 'http://api.test/functions/v1/trip-quote'],
@@ -430,26 +437,123 @@ Deno.test('a campus id in capitals is sent in lower case to both calls', async (
   assert.equal(api.calls[1]!.body.campus_id, CAMPUS);
 });
 
+Deno.test('both calls carry a time limit', async () => {
+  const signals: (AbortSignal | null | undefined)[] = [];
+  const base = fake({ rows: [row(0)] });
+  const watching = (async (input: string | URL | Request, init?: RequestInit) => {
+    signals.push(init?.signal);
+    return await base.fetcher(input, init);
+  }) as typeof fetch;
+  await run(body(), { fetcher: watching, calls: base.calls });
+  assert.equal(signals.length, 2);
+  assert.ok(signals.every((s) => s instanceof AbortSignal));
+});
+
+// The 24 Dec 2026 staging burst (04:57:39Z, 20 searches at once): 3 searches ended in 500 {"message":"internal"}
+// after 2.25 to 2.32 s. The 2,000 ms limit on search_trips (AbortSignal.timeout) throws a TimeoutError, and the
+// catch below turned every error into `internal`: a slow database looked like a bug, and the log said only
+// "internal". A stall is now 504 upstream_timeout, logged as such; any other fault stays a 500 and the log names
+// its kind (the error's class, never its text, which may hold a URL).
 Deno.test(
-  'both calls carry a time limit; a search that stalls past its own is a bare 500',
+  'a search that stalls past its limit is a 504 upstream_timeout, logged as one',
   async () => {
-    const signals: (AbortSignal | null | undefined)[] = [];
-    const base = fake({ rows: [row(0)] });
-    const watching = (async (input: string | URL | Request, init?: RequestInit) => {
-      signals.push(init?.signal);
-      return await base.fetcher(input, init);
-    }) as typeof fetch;
-    await run(body(), { fetcher: watching, calls: base.calls });
-    assert.equal(signals.length, 2);
-    assert.ok(signals.every((s) => s instanceof AbortSignal));
     const stalled = (async (_input: string | URL | Request, init?: RequestInit) =>
       await new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => reject(new Error('timeout')));
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
       })) as typeof fetch;
-    const { response, logs } = await run(body(), { fetcher: stalled, calls: [] }, CONFIG, {
+    const { response, logs, calls } = await run(body(), { fetcher: stalled, calls: [] }, CONFIG, {
       searchTimeoutMs: 20,
     });
-    assert.equal(response.status, 500);
-    assert.deepEqual(logs, ['search-trips: internal 500']);
+    assert.equal(response.status, 504);
+    assert.deepEqual(await response.json(), {
+      code: 'PT504',
+      message: 'upstream_timeout',
+      details: null,
+      hint: 'errors.upstream_timeout',
+    });
+    assert.deepEqual(logs, ['search-trips: upstream_timeout 504']);
+    assert.deepEqual(calls, []);
   },
 );
+
+Deno.test(
+  'routing on: the rows are sent to the refine; off (no OSRM_URL): no refine call at all',
+  async () => {
+    const rows = [row(1), row(2)];
+    const on = fake({ rows });
+    await run(body(), on);
+    assert.deepEqual(
+      on.calls.map((c) => c.url.split('/').pop()),
+      ['search_trips', 'trip-quote'],
+    );
+    for (const osrmUrl of [undefined, '']) {
+      const off = fake({ rows });
+      const got = await run(body(), off, { ...CONFIG, osrmUrl });
+      assert.equal(got.response.status, 200);
+      assert.deepEqual(await got.response.json(), { mode: 'estimates_only', results: rows });
+      assert.deepEqual(
+        off.calls.map((c) => c.url.split('/').pop()),
+        ['search_trips'],
+      );
+      assert.deepEqual(got.logs, ['search-trips: ok_estimates_only 200']);
+    }
+  },
+);
+
+Deno.test('a search whose answer body stalls past the limit is the same 504', async () => {
+  const slowBody = ((_input: string | URL | Request, init?: RequestInit) => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+      },
+    });
+    return Promise.resolve(new Response(stream, { status: 200 }));
+  }) as typeof fetch;
+  const { response, logs } = await run(body(), { fetcher: slowBody, calls: [] }, CONFIG, {
+    searchTimeoutMs: 20,
+  });
+  assert.equal(response.status, 504);
+  assert.deepEqual(logs, ['search-trips: upstream_timeout 504']);
+});
+
+Deno.test(
+  'any other fault stays a bare 500 and the log names its kind, never its text',
+  async () => {
+    const broken = (() =>
+      Promise.reject(new TypeError('connect ECONNREFUSED 10.0.0.9:8000'))) as typeof fetch;
+    const net = await run(body(), { fetcher: broken, calls: [] });
+    assert.equal(net.response.status, 500);
+    assert.deepEqual(await net.response.json(), { message: 'internal' });
+    assert.deepEqual(net.logs, ['search-trips: internal_TypeError 500']);
+    const bad = await run(body(), fake({ rows: [{ trip_id: 'not-a-uuid' }] }));
+    assert.equal(bad.response.status, 500);
+    assert.deepEqual(bad.logs, ['search-trips: internal_row 500']);
+    const many = await run(body(), fake({ rows: Array.from({ length: 21 }, (_, i) => row(i)) }));
+    assert.deepEqual(many.logs, ['search-trips: internal_rows 500']);
+    assert.ok(!JSON.stringify([net.logs, bad.logs]).includes('10.0.0.9'));
+  },
+);
+
+Deno.test('a refusal whose error body stalls past the limit is the same 504', async () => {
+  const slowRefusal = ((_input: string | URL | Request, init?: RequestInit) => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+      },
+    });
+    return Promise.resolve(new Response(stream, { status: 429 }));
+  }) as typeof fetch;
+  const { response, logs } = await run(body(), { fetcher: slowRefusal, calls: [] }, CONFIG, {
+    searchTimeoutMs: 20,
+  });
+  assert.equal(response.status, 504);
+  assert.deepEqual(logs, ['search-trips: upstream_timeout 504']);
+});
+
+Deno.test('the log names an error class only when it is plain letters, else unknown', async () => {
+  for (const name of ['Bad Name', 'Err0r', 'pin33.9,35.5', 'x'.repeat(41), '']) {
+    const odd = (() => Promise.reject(Object.assign(new Error('x'), { name }))) as typeof fetch;
+    const { logs } = await run(body(), { fetcher: odd, calls: [] });
+    assert.deepEqual(logs, ['search-trips: internal_unknown 500']);
+  }
+});

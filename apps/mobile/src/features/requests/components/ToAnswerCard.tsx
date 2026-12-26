@@ -13,6 +13,7 @@ import { useAppTheme } from '../../../theme/theme';
 import { AppIcon, AppText, Card } from '../../../ui';
 import { formatDate, formatSpokenDate, formatTime } from '../../../lib/time';
 import type { ToAnswerItem } from '../types';
+import { ReliabilityCounts, useReliabilityWords } from '../../../ui/ReliabilityCounts';
 import { MemberRow } from './parts';
 
 interface Lines {
@@ -46,14 +47,25 @@ function useLines(item: ToAnswerItem): Lines {
     };
   }
   if (item.kind === 'invite') {
+    const asked = {
+      asked: t('requests.row.invitesYou.to', ask),
+      askedSpoken: t('requests.row.invitesYou.to.a11y', askSpoken),
+    };
+    // The list's rows have no pickup: it comes with the invite quote on M29.
+    if (
+      item.pickupFrom === undefined ||
+      item.pickupTo === undefined ||
+      item.arrivesBy === undefined
+    ) {
+      return asked;
+    }
     const values = {
       from: formatTime(new Date(item.pickupFrom)),
       to: formatTime(new Date(item.pickupTo)),
       time: formatTime(new Date(item.arrivesBy)),
     };
     return {
-      asked: t('requests.row.invitesYou.to', ask),
-      askedSpoken: t('requests.row.invitesYou.to.a11y', askSpoken),
+      ...asked,
       effect: t('invite.pickupLine', values),
       effectSpoken: t('invite.pickupLine.a11y', values),
     };
@@ -97,12 +109,14 @@ export function ToAnswerCard({ item, onOpen }: { item: ToAnswerItem; onOpen: () 
   const { t } = useTranslation();
   const { otherMember } = item;
   const { asked, askedSpoken, effect, effectSpoken, late, lateSpoken } = useLines(item);
+  const counts = useReliabilityWords(otherMember.reliability);
   const name = [
     otherMember.name,
     otherMember.verified ? t('common.verified') : undefined,
     askedSpoken,
     effectSpoken,
     lateSpoken,
+    ...counts,
   ]
     .filter((part) => part !== undefined)
     .join(', ');
@@ -141,6 +155,7 @@ export function ToAnswerCard({ item, onOpen }: { item: ToAnswerItem; onOpen: () 
               </AppText>
             </View>
           )}
+          <ReliabilityCounts reliability={otherMember.reliability} />
         </MemberRow>
         <AppIcon name="chevron.next" testID={`to-answer-${item.id}-chevron`} />
       </View>

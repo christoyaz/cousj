@@ -5,9 +5,10 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { ownStrings } from './src/console-strings.ts';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [ownStrings(), react(), tailwindcss()],
   html: { cspNonce: 'CSP_NONCE' },
   build: {
     modulePreload: { polyfill: false },

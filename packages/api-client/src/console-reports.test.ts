@@ -5,15 +5,20 @@ import {
   adminEscalateReport,
   adminGetReport,
   adminGetReportConversation,
+  adminLiftDepartedBan,
   adminListReports,
+  adminSanctionDeparted,
   adminRemoveMessage,
+  adminSecurityCancel,
   adminReopenReport,
   createClient,
+  type DepartedClient,
   reportFilterArgs,
   type Database,
   type GetReportClient,
   type ListReportsClient,
   type ReportConversationClient,
+  type SecurityCancelClient,
   type ReportActionClient,
 } from '../index.ts';
 
@@ -24,7 +29,7 @@ type Answer = () => Promise<{ data: unknown; error: unknown; status: number }>;
 
 function rpcClient(answer: Answer) {
   const calls: { name: string; args: unknown; signal: AbortSignal }[] = [];
-  const client: ListReportsClient & GetReportClient & ReportActionClient = {
+  const client: ListReportsClient & GetReportClient & ReportActionClient & DepartedClient = {
     rpc: (name: string, args?: unknown) => ({
       abortSignal: (signal: AbortSignal) => {
         calls.push({ name, args, signal });
@@ -333,5 +338,80 @@ describe('the report conversation calls', () => {
       new AbortController().signal,
     );
     expect(answer.error?.code).toBe('unknown');
+  });
+});
+
+describe('adminSecurityCancel', () => {
+  const DONE = { action_id: ID, trips_cancelled: 1, bookings_cancelled: 2, requests_cancelled: 0 };
+  const request = {
+    tripId: ID,
+    scope: 'occurrence' as const,
+    reason: REASON,
+    userMessage: null,
+    reportIds: [ID],
+    clientRequestId: ID,
+  };
+
+  it('sends the trip, the scope, the reason and the named reports; no message when none was written', async () => {
+    const { client, calls } = rpcClient(ok(DONE));
+    const signal = new AbortController().signal;
+    const answer = await adminSecurityCancel(
+      client as unknown as SecurityCancelClient,
+      request,
+      signal,
+    );
+    expect(calls).toEqual([
+      {
+        name: 'admin_security_cancel',
+        args: {
+          p_trip_id: ID,
+          p_scope: 'occurrence',
+          p_reason: REASON,
+          p_report_ids: [ID],
+          p_client_request_id: ID,
+        },
+        signal,
+      },
+    ]);
+    expect(answer.data).toMatchObject({ tripsCancelled: 1, bookingsCancelled: 2 });
+  });
+
+  it('sends the message to the members when there is one', async () => {
+    const { client, calls } = rpcClient(ok(DONE));
+    await adminSecurityCancel(
+      client as unknown as SecurityCancelClient,
+      { ...request, scope: 'series_future', userMessage: 'Fictitious note.' },
+      new AbortController().signal,
+    );
+    expect(calls[0]?.args).toMatchObject({
+      p_scope: 'series_future',
+      p_user_message: 'Fictitious note.',
+    });
+  });
+});
+
+describe('the calls on a deleted member’s report (B40)', () => {
+  it('sends the decision with its step and reason', async () => {
+    const { client, calls } = rpcClient(ok({ report_id: ID, action: 'ban', ends_at: null }));
+    const { data } = await adminSanctionDeparted(
+      client,
+      ID,
+      'ban',
+      REASON,
+      new AbortController().signal,
+    );
+    expect(data).toEqual({ reportId: ID, action: 'ban', endsAt: null });
+    expect(calls.map((c) => [c.name, c.args])).toEqual([
+      ['admin_sanction_departed', { p_report_id: ID, p_action: 'ban', p_reason: REASON }],
+    ]);
+  });
+
+  it('sends the lift of the ban', async () => {
+    const { client, calls } = rpcClient(ok({ report_id: ID, still_banned: false }));
+    const { data } = await adminLiftDepartedBan(client, ID, REASON, new AbortController().signal);
+    expect(data).toEqual({ reportId: ID, stillBanned: false });
+    expect(calls.map((c) => [c.name, c.args])).toEqual([
+      ['admin_lift_departed_ban', { p_report_id: ID, p_reason: REASON }],
+    ]);
   });
 });

@@ -2,9 +2,8 @@
 // each matching request is the AREA the passenger chose, a centre and a radius of 500 or 1000 m, never the exact
 // point (the server does not send it). It is drawn as a taupe disc with a thin outline, and a taupe badge
 // (`map.pinOther`, 28 dp across, with the white ring every marker of ours carries) in its middle; the selected
-// one has a 32 dp badge with a navy ring and a stronger disc. No name is drawn. The time chip ("by 07:55") and the
-// badge's `account-clock` glyph are images drawn by the chip helper, whose native side has not landed (B14b), so
-// until then the badge is a plain circle layer and the time is read in the sheet's row only. Plain data, checked by
+// one has a 32 dp badge with a navy ring and a stronger disc. No name is drawn. The time chip ("by 07:55") is a text
+// layer (chip-layers); the badge's `account-clock` glyph is not drawn yet, so the badge is a plain circle. Plain data, checked by
 // pin-areas.test.ts. A coordinate is never logged (CLAUDE.md).
 import type { tokens } from '@cousj/design-tokens';
 import type { LatLng } from './CousjMap';

@@ -1,9 +1,9 @@
 # day-03 (05 §19.2, M36, M38): the passenger's ride status before and after the driver's Start trip, on the seed's
 # TODAY trip (Karim Haddad driving, Maya Khoury riding). One device, so one side per run, chosen by DAY_SIDE
 # (`maestro test -e DAY_SIDE=…`; `pnpm e2e:android` passes none, so it runs the driver's side):
-# - passenger-before (MAESTRO_PERSONA_USERNAME=maya.khoury): after `pnpm demo:reset`, "Ride hasn't started yet" with
+# - passenger-before (MAESTRO_PERSONA_USERNAME=maya.khoury): after `pnpm demo:reset --target local --today-in 220`, "Ride hasn't started yet" with
 #   the pickup range and "arrives by";
-# - driver (default persona karim.haddad): after a fresh `pnpm demo:reset` and at once (Start trip is offered only
+# - driver (default persona karim.haddad): after a fresh `pnpm demo:reset --target local --today-in 220` and at once (Start trip is offered only
 #   until the departure, 220 s after the reset): Start trip, the permission prompts, sharing on, no Stop control;
 # - passenger-live (maya.khoury): right after the driver's run, no reset: "On the way · live".
 # Left out: the consent inside publish (onb-01 walks it; the seeded Karim has already consented); the live car on the
@@ -12,9 +12,11 @@
 # Arrived ending
 # sharing with "Sharing ended" (needs a passenger watching while the driver arrives, so two devices; arr-01 covers
 # Arrived).
+# The live-location notice (08 `live.disclosure`) shows before the phone's permission prompt while the permission is not
+# given: the flow requires it and taps « Share my location » on it (the other flows tap it only when it shows).
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026. Android only
 # (the permission dialogs).
-# The three runs change persona on one device. The app's Sign out keeps Keycloak's session in Chrome, so on an emulator
+# The three runs change persona on one device. Keycloak's session stays in Chrome when the app is only cleared, so on an emulator
 # give CLEAR_CHROME=yes (common/sign-in.yaml, added by PR 765); it deletes all of Chrome's data.
 appId: app.cousj.dev
 tags:
@@ -38,6 +40,16 @@ tags:
             id: 'tripday.sheet'
           timeout: 30000
       - tapOn: 'Start trip'
+      # The live-location notice must come first, before the phone's own question (08 `live.disclosure`): this flow
+      # REQUIRES it (no `optional`), so a run proves the notice was seen. The permission must not be given yet (a
+      # fresh install or cleared app data), or the phone never asks and the notice is not due.
+      - extendedWaitUntil:
+          visible:
+            id: 'live-consent-confirm'
+            enabled: true
+          timeout: 15000
+      - tapOn:
+          id: 'live-consent-confirm'
       # The foreground location permission, then (Android 13 and up) notifications.
       - extendedWaitUntil:
           visible: 'While using the app'

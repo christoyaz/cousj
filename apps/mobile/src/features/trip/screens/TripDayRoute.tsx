@@ -7,14 +7,15 @@
 // topic (useTripTopic) reads the trip again when it changes, for the driver's day and the passenger's alike. Once the
 // trip has arrived the wrap-up (M40) opens over it, for either (WrapUpHost).
 import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { ErrorState, Skeleton } from '../../../ui';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { endLiveSharing } from '../../live/live-start';
 import { useLiveCar } from '../../live/useLiveCar';
+import { TripCar } from '../../vehicles';
 import { driverDay } from '../trip-day-driver';
 import { passengerDay } from '../trip-day-passenger';
 import { useNow } from '../useNow';
@@ -27,7 +28,9 @@ import { DayStatePage } from './DayStatePage';
 import { PassengerDayScreen, type PassengerDayPage } from './PassengerDayScreen';
 import { TripDayScreen } from './TripDayScreen';
 import { hiddenFromAccessibility } from '../../../ui/state';
+import { passengerSeatMarked } from '../trip-wrap-up';
 import { hasWrapUp, opensWrapUp, WrapUpHost } from './WrapUpHost';
+import { EmergencyButton, emergencyEntry, useEmergency } from '../../emergency';
 
 const REF = 'M36';
 
@@ -39,7 +42,7 @@ function PassengerDayRoute({
 }: {
   trip: PassengerDayPage;
   onChanged: () => void;
-  wrapUp: { closed: boolean; onDone: () => void };
+  wrapUp: { closed: boolean; onDone: () => void; onRate: (bookingId: string) => void };
 }) {
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
@@ -60,9 +63,11 @@ function PassengerDayRoute({
   const car = useLiveCar(tripId, live, trip);
   // My mark or my result is read here while the trip still runs for the others (05 M39 Accept, M40, §6.8): a seat
   // marked absent (or under review) reads and contests it, a seat dropped off shows its result.
-  const absent = trip.myBooking.status === 'no_show' || trip.myBooking.status === 'disputed';
+  const absent = passengerSeatMarked(trip.status, trip.myBooking.status);
   const early = trip.myBooking.status === 'completed';
-  const up = opensWrapUp(trip.status, absent || early);
+  // early also covers an interrupted trip on which my seat had completed
+  const up = opensWrapUp(trip.status, absent || early, early);
+  const focused = useIsFocused();
   return (
     <>
       <View style={{ flex: 1 }} {...(up && !wrapUp.closed ? hiddenFromAccessibility : {})}>
@@ -72,12 +77,23 @@ function PassengerDayRoute({
           actions={actions}
           pickupCode={pickupCode}
           car={car}
+          focused={focused}
+          // The plate goes with the seat, and the driver's edit may change the car: read again on either.
+          vehicle={
+            <TripCar key={`${trip.myBooking.status}:${String(trip.editSeq)}`} tripId={trip.id} />
+          }
           onBack={() => router.back()}
-          onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
+          onDriver={(userId) =>
+            router.push({
+              pathname: '/person/[userId]',
+              params: { userId, context: `trip:${trip.id}` },
+            })
+          }
           onMessage={(conversationId) =>
             router.push({ pathname: '/chat/[conversationId]', params: { conversationId } })
           }
         />
+        <EmergencyButton tripId={tripId} entry={emergencyEntry(trip, now, trip.myBooking.status)} />
       </View>
       <WrapUpHost
         tripId={trip.id}
@@ -87,15 +103,18 @@ function PassengerDayRoute({
         campus={trip.campus.shortName}
         absent={absent}
         early={early}
+        completedSeat={early}
         review={trip.myBooking.status === 'disputed'}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
+        onRate={wrapUp.onRate}
       />
     </>
   );
 }
 
 export function TripDayRoute() {
+  const urgence = useEmergency().status === 'on';
   const { t } = useTranslation();
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
@@ -106,10 +125,35 @@ export function TripDayRoute() {
   const wrapUpClosed = wrapUpClosedFor === tripId;
   // A notice tapped over the day opens M26 with its own sheet: this one steps back meanwhile, so there is one.
   const away = !useIsFocused();
-  const wrapUp = { closed: wrapUpClosed || away, onDone: () => setWrapUpClosedFor(tripId) };
+  // The wrap-up also steps back while M48 is open, and comes back with the riders still to rate.
+  const wrapUp = {
+    closed: wrapUpClosed || away,
+    onDone: () => setWrapUpClosedFor(tripId),
+    onRate: (bookingId: string) => router.push(`/rate/${bookingId}`),
+  };
   const now = useNow();
   const actions = useTripDayActions(tripId, refetch);
   useTripTopic(tripId, refetch);
+  // The clock starts a trip at its departure and says so on the trip topic. A message that is late or lost must not
+  // leave the open day on « Start trip » with no « Arrived »: past the departure, a day that still reads the trip as
+  // not started reads it again at each tick of the clock (every 30 s, until the trip reads as started).
+  const notStarted =
+    query.status === 'ready' &&
+    (query.trip.status === 'scheduled' || query.trip.status === 'boarding') &&
+    now.getTime() >= Date.parse(query.trip.departureAt);
+  // (The read the screen made when it opened counts: only a later tick reads again.)
+  const openedAt = useRef(now);
+  useEffect(() => {
+    if (notStarted && now !== openedAt.current) refetch();
+  }, [notStarted, now, refetch]);
+  // Back from the background with the day still open: the clock, the driver or a cancel may have changed the trip
+  // while the phone was away and the topic's messages do not arrive then, so the day reads the trip again.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refetch();
+    });
+    return () => subscription.remove();
+  }, [refetch]);
   // The trip is over (arrived, completed, cancelled): sharing ends with it (04 §5.7), whichever screen started it.
   const overTrip =
     query.status === 'ready' &&
@@ -149,20 +193,32 @@ export function TripDayRoute() {
   if (query.status === 'notFound' || query.trip.relation !== 'driver') {
     return <Redirect href={`/trip/${tripId}`} />;
   }
+  const completedSeat = query.trip.seats.some((seat) => seat.status === 'completed');
   return (
     <>
       <View
         style={{ flex: 1 }}
-        {...(hasWrapUp(query.trip.status) && !wrapUpClosed ? hiddenFromAccessibility : {})}
+        {...(hasWrapUp(query.trip.status, completedSeat) && !wrapUpClosed
+          ? hiddenFromAccessibility
+          : {})}
       >
         <TripDayScreen
           trip={query.trip}
           now={now}
           actions={actions}
           onChanged={refetch}
+          // 03 TR-7: an accident or an emergency opens M50. The trip is over, so there is none to share.
+          onInterrupted={(reason) => {
+            if (urgence && (reason === 'accident' || reason === 'emergency')) {
+              router.push('/emergency');
+            }
+          }}
           onBack={() => router.back()}
           onNavigate={() =>
             router.push({ pathname: '/trip/[tripId]/navigate', params: { tripId: query.trip.id } })
+          }
+          overlay={
+            <EmergencyButton tripId={query.trip.id} entry={emergencyEntry(query.trip, now)} />
           }
         />
       </View>
@@ -170,10 +226,12 @@ export function TripDayRoute() {
         tripId={query.trip.id}
         status={query.trip.status}
         viewer="driver"
+        completedSeat={completedSeat}
         direction={query.trip.direction}
         campus={query.trip.campus.shortName}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
+        onRate={wrapUp.onRate}
       />
       {actions.consent === null ? null : (
         <LiveConsentHost

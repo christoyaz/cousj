@@ -13,10 +13,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join, matchesGlob, posix } from 'node:path';
+import { delimiter, dirname, join, matchesGlob, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { SPLINTER_CACHE, SPLINTER_SHA256, SPLINTER_URL } from '../checks/advisors.ts';
 import { LOCAL_CLIENT_SECRET } from '../keycloak/realm.ts';
 import { DEFAULT_LAN_IP, stackEnv } from '../dev/lan-env.ts';
 import { decide, RUNNING_LIMIT_MS } from './ci-ok.ts';
@@ -59,11 +60,22 @@ const PINNED: [path: string, name: string, body: string][] = [
     'idp:test',
     'pnpm --filter @cousj/tools exec vitest run --config vitest.idp.config.ts',
   ],
+  // B50a: waf-lane.yml runs the WAF lane's own cases every week.
+  [
+    'package.json',
+    'waf:test',
+    'pnpm --filter @cousj/tools exec vitest run --config vitest.waf.config.ts',
+  ],
   // B01b flaky lane (#100): the worker count lives in apps/mobile/jest.config.js (50% of the cores in CI, 2 on a PC
   // plus a memory limit) and is pinned by tools/checks/jest-config.test.ts, so the script carries no --maxWorkers.
   ['apps/mobile/package.json', 'test', 'jest --ci --coverage'],
   // B01b review round 2: every other script that a workflow runs, directly or through another script.
-  ['package.json', 'lint', 'eslint . --max-warnings 0'],
+  // ESLint ran out of Node's default 4 GB heap on the runners (25 Dec), so the script raises the limit.
+  [
+    'package.json',
+    'lint',
+    'node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js . --max-warnings 0',
+  ],
   ['package.json', 'format:check', 'prettier --check .'],
   [
     'package.json',
@@ -108,7 +120,7 @@ const PINNED: [path: string, name: string, body: string][] = [
   ['package.json', 'rls:gen', 'node security/rls-gen.ts'],
   // B11c: the db job and verify run `pnpm db:types --check`.
   ['package.json', 'db:types', 'node tools/db/types.ts'],
-  // B12: the db job and verify run `pnpm int:test`; `pnpm test` reaches the api-client tests.
+  // B12: the integration job and verify run `pnpm int:test`; `pnpm test` reaches the api-client tests.
   [
     'package.json',
     'int:test',
@@ -590,19 +602,25 @@ describe('CI caches: a pull request run restores only, a run on main saves', () 
 
   // Each save comes after the step whose output it keeps, so a failed install, Gradle merge or test run saves
   // nothing (a step's default `if` adds success()).
+  // A job with several caches names the one a row is about by its path.
   it.each([
-    ['.github/actions/setup-pnpm/action.yml', '(composite)', 'pnpm install --frozen-lockfile'],
-    ['.github/workflows/pr-checks.yml', 'static', 'pnpm native-guard'],
-    ['.github/workflows/pr-checks.yml', 'unit', 'pnpm test'],
-    ['.github/workflows/pr-checks.yml', 'db', 'pnpm e2e:console'],
-    ['.github/workflows/main-caches.yml', 'gradle', 'pnpm native-guard'],
-  ])('%s %s: restores before `%s` and saves after it', (file, job, run) => {
+    ['.github/actions/setup-pnpm/action.yml', '(composite)', 'pnpm install --frozen-lockfile', ''],
+    ['.github/workflows/pr-checks.yml', 'static', 'pnpm native-guard', ''],
+    ['.github/workflows/pr-checks.yml', 'unit', 'pnpm test', ''],
+    ['.github/workflows/pr-checks.yml', 'db', 'pnpm e2e:console', '~/.cache/ms-playwright'],
+    ['.github/workflows/pr-checks.yml', 'db', 'pnpm db:advisors', 'node_modules/.cache/splinter'],
+    ['.github/workflows/main-caches.yml', 'gradle', 'pnpm native-guard', ''],
+  ])('%s %s: restores before `%s` and saves after it', (file, job, run, path) => {
     const steps = owners.find((owner) => owner.file === file && owner.job === job)?.steps ?? [];
     const runAt = steps.findIndex((step) => step.run === run);
-    const restoreAt = steps.findIndex((step) =>
-      (step.uses ?? '').startsWith('actions/cache/restore@'),
-    );
-    const saveAt = steps.findIndex((step) => (step.uses ?? '').startsWith('actions/cache/save@'));
+    const of = (kind: string) =>
+      steps.findIndex(
+        (step) =>
+          (step.uses ?? '').startsWith(`actions/cache/${kind}@`) &&
+          (path === '' || step.with?.['path'] === path),
+      );
+    const restoreAt = of('restore');
+    const saveAt = of('save');
     expect(restoreAt).toBeGreaterThanOrEqual(0);
     expect(runAt).toBeGreaterThan(restoreAt);
     expect(saveAt).toBeGreaterThan(runAt);
@@ -613,7 +631,7 @@ describe('CI caches: a pull request run restores only, a run on main saves', () 
   it('ci-ok still fails when any one job it needs fails, is cancelled or is skipped', () => {
     const workflow = parse(repoFile('.github/workflows/pr-checks.yml')) as Workflow;
     const needs = workflow.jobs['ci-ok']?.needs ?? [];
-    expect([...needs].sort()).toEqual(['db', 'static', 'unit']);
+    expect([...needs].sort()).toEqual(['db', 'integration', 'static', 'unit']);
     const green = Object.fromEntries(needs.map((job) => [job, { result: 'success' }]));
     const code = {
       event: 'pull_request',
@@ -633,6 +651,62 @@ describe('CI caches: a pull request run restores only, a run on main saves', () 
         }
       }
     }
+  });
+});
+
+// Sat 26 Dec 2026 (B03a): db:advisors failed three times in two days because splinter.sql answered HTTP 503, each
+// time after every real check had passed. The db job keeps the pinned file between runs; advisors.ts still checks
+// its SHA-256 on every use, so a restored file is trusted no further than a downloaded one.
+describe('splinter.sql is kept between runs (design 09 §4.14)', () => {
+  type Step = {
+    id?: string;
+    uses?: string;
+    if?: string;
+    run?: string;
+    with?: Record<string, unknown>;
+  };
+  const db = (
+    parse(repoFile('.github/workflows/pr-checks.yml')) as {
+      jobs: Record<string, { env?: Record<string, string>; steps?: Step[] }>;
+    }
+  ).jobs['db'];
+  const steps = db?.steps ?? [];
+  const restoreAt = steps.findIndex((step) => step.id === 'splinter-cache');
+  const restore = steps[restoreAt];
+  const saveAt = steps.findIndex((step) =>
+    (step.if ?? '').includes('steps.splinter-cache.outputs.cache-hit'),
+  );
+  const advisorsAt = steps.findIndex((step) => step.run === 'pnpm db:advisors');
+
+  it('is restored after the checkout and the install, before db:advisors, and saved after it', () => {
+    // A restore before the checkout would be wiped by it, with the save still skipped as a cache hit.
+    const setupAt = steps.findIndex((step) =>
+      (step.uses ?? '').endsWith('/.github/actions/setup-pnpm'),
+    );
+    expect(setupAt).toBeGreaterThanOrEqual(0);
+    expect(restoreAt).toBeGreaterThan(setupAt);
+    expect(restore?.uses).toMatch(/^actions\/cache\/restore@[0-9a-f]{40}$/);
+    expect(advisorsAt).toBeGreaterThan(restoreAt);
+    // Saved at once: a later step of the job that fails must not lose the file the check has just verified.
+    expect(saveAt).toBe(advisorsAt + 1);
+    expect(steps[saveAt]?.uses).toMatch(/^actions\/cache\/save@[0-9a-f]{40}$/);
+  });
+
+  it('is keyed on the pinned commit and checksum of advisors.ts, with no fallback key', () => {
+    const commit = /\/splinter\/([0-9a-f]{40})\/splinter\.sql$/.exec(SPLINTER_URL)?.[1] ?? '';
+    expect(commit).toHaveLength(40);
+    // The key as the runner reads it: each `env.NAME` filled in from the job's env.
+    const written = typeof restore?.with?.['key'] === 'string' ? restore.with['key'] : '';
+    const key = written.replace(
+      /\$\{\{ env\.(\w+) \}\}/g,
+      (_, name: string) => db?.env?.[name] ?? '',
+    );
+    expect(key).toBe(`splinter-${commit}-${SPLINTER_SHA256}`);
+    expect(restore?.with).not.toHaveProperty('restore-keys');
+  });
+
+  it('holds the folder advisors.ts reads', () => {
+    expect(restore?.with?.['path']).toBe(dirname(SPLINTER_CACHE));
   });
 });
 
@@ -1129,7 +1203,8 @@ describe('the B03a db job, its static checks and the local stack', () => {
   });
 });
 
-// C3 (Fri 27 Nov 2026): the idp job is folded into db, which already starts the stack and Keycloak.
+// C3 (Fri 27 Nov 2026): the idp job was folded into db. Thu 24 Dec 2026 (landing speed): a second job,
+// integration, runs int:test and the canary beside db, on a stack and a Keycloak of its own.
 describe('pr-checks.yml idp tests in db (B07, B08a; C3)', () => {
   const workflow = parse(repoFile('.github/workflows/pr-checks.yml')) as {
     jobs: Record<string, { steps: { run?: string }[] }>;
@@ -1150,12 +1225,12 @@ describe('pr-checks.yml idp tests in db (B07, B08a; C3)', () => {
     expect(steps[tests]).not.toHaveProperty('continue-on-error');
   });
 
-  // One stack per run: a second job that starts Supabase is the fold undone (about 140 s a job, measured).
-  it('db is the only job that starts the Supabase stack', () => {
+  // Each job is its own machine with its own stack: a third starter is another stack's minutes for nothing.
+  it('db and integration are the only jobs that start the Supabase stack', () => {
     const starters = Object.entries(workflow.jobs)
       .filter(([, job]) => job.steps.some((step) => (step.run ?? '').includes('supabase start')))
       .map(([name]) => name);
-    expect(starters).toEqual(['db']);
+    expect(starters).toEqual(['db', 'integration']);
   });
 });
 
@@ -1292,23 +1367,23 @@ describe('the B10 persona matrix harness in CI (design 09 §4.3, §5.2; 08 §7.5
     ).toHaveLength(2);
   });
 
-  // C3: the canary runs in db, on the database the other suites used, as pnpm verify runs it.
-  it('canary: the stack, the migrations, pgTAP, then the canary script, in db; ci-ok needs it', () => {
-    const at = order('db', [
+  // C3: the canary runs after the integration suite, on the database that suite wrote to, as pnpm verify runs it.
+  // Thu 24 Dec 2026: both are in the integration job, so its pgTAP run still proves the files pass on such a database.
+  it('canary: the stack, the migrations, the integration suite, then the canary script; ci-ok needs it', () => {
+    const at = order('integration', [
       'pnpm exec supabase start -x vector,logflare,studio',
       'pnpm db:reset',
-      'pnpm db:test',
+      'pnpm int:test',
       'node tools/security/canary.ts',
-      'pnpm idp:test',
     ]);
     expect(at.every((index) => index >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    const step = workflow.jobs['db']?.steps[at[3] ?? -1];
+    const step = workflow.jobs['integration']?.steps[at[3] ?? -1];
     expect(step?.run).toBe('node tools/security/canary.ts');
     expect(step).not.toHaveProperty('if');
     expect(step).not.toHaveProperty('continue-on-error');
-    expect(workflow.jobs['ci-ok']?.needs).toContain('db');
-    expect(workflow.jobs['db']?.['timeout-minutes']).toBeLessThanOrEqual(25);
+    expect(workflow.jobs['ci-ok']?.needs).toContain('integration');
+    expect(workflow.jobs['integration']?.['timeout-minutes']).toBeLessThanOrEqual(25);
   });
 
   it('static: the RPC coverage check and the static config check, with no database', () => {
@@ -1335,7 +1410,7 @@ describe('the B10 persona matrix harness in CI (design 09 §4.3, §5.2; 08 §7.5
   });
 
   // Pass 2, F6: ci-ok needs db, which runs the canary, so pnpm verify (the whole required suite, locally) runs it too.
-  it('pnpm verify runs the canary after the main pgTAP run, as the db job does', () => {
+  it('pnpm verify runs the canary after the main pgTAP run, as CI does', () => {
     const steps = scripts['verify']?.split(' && ') ?? [];
     expect(steps).toContain('node tools/security/canary.ts');
     expect(steps.indexOf('node tools/security/canary.ts')).toBeGreaterThan(
@@ -1405,6 +1480,10 @@ describe('the B11c inventory, types and ERD checks in CI (design 09 §2.3, §5.2
     'security/inventory-check.ts',
     'tools/security/inventory-check.ts',
     'tools/db/types.ts',
+    // B22 (Wed 23 Dec 2026): the ERD check is a db job gate of the same step as the types check, and moving an
+    // inventory entry from P to R drops its retention-job need, so a change to either takes the security review.
+    'tools/docs/erd.ts',
+    'docs/data-inventory.yaml',
   ])('labels %s security-critical (.github/labeler.yml)', (path) => {
     const labeler = parse(repoFile('.github/labeler.yml')) as Record<
       string,
@@ -1425,21 +1504,21 @@ describe('the B12 integration suite in CI (design 09 §4.4, §5.2; 01 §12)', ()
     workflow.jobs[job]?.steps.map((step) => step.run ?? '') ?? [];
   const scripts = (JSON.parse(repoFile('package.json')) as { scripts: Record<string, string> })
     .scripts;
-  const at = (command: string): number => runs('db').findIndex((run) => run.includes(command));
+  const at = (command: string): number =>
+    runs('integration').findIndex((run) => run.includes(command));
 
-  it('db: starts Keycloak after the migrations, then runs pnpm int:test as a step that can fail', () => {
+  it('integration: starts Keycloak after the migrations, then runs pnpm int:test as a step that can fail', () => {
     const keycloak = at(
       'docker compose -f infra/compose/docker-compose.dev.yml up -d --wait keycloak',
     );
     expect(keycloak).toBeGreaterThan(at('pnpm db:reset'));
     expect(at('pnpm int:test')).toBeGreaterThan(keycloak);
-    expect(at('pnpm int:test')).toBeGreaterThan(at('pnpm db:test'));
-    expect(runs('db')[at('pnpm int:test')]).toBe('pnpm int:test');
+    expect(runs('integration')[at('pnpm int:test')]).toBe('pnpm int:test');
   });
 
   // Round 1 of the B12 review: the command alone is not enough, the step must be able to fail the job.
-  it('db: the int:test step has no `if` and no continue-on-error', () => {
-    const step = workflow.jobs['db']?.steps[at('pnpm int:test')];
+  it('integration: the int:test step has no `if` and no continue-on-error', () => {
+    const step = workflow.jobs['integration']?.steps[at('pnpm int:test')];
     expect(step?.['run']).toBe('pnpm int:test');
     expect(step).not.toHaveProperty('if');
     expect(step).not.toHaveProperty('continue-on-error');
@@ -1481,45 +1560,52 @@ describe('the B12 integration suite in CI (design 09 §4.4, §5.2; 01 §12)', ()
 });
 
 // Issue #100: the CI Realtime flake left no Realtime log to read, since the stack runs without vector and
-// logflare. A db job that fails prints the Realtime container's log, and only then: the step can neither mask a
+// logflare. A stack job that fails prints the Realtime container's log, and only then: the step can neither mask a
 // failure nor run on a green job.
-describe("the db job prints Realtime's log when it fails (issue #100)", () => {
+describe("a job with the stack prints Realtime's log when it fails (issue #100)", () => {
   const workflow = parse(repoFile('.github/workflows/pr-checks.yml')) as {
     jobs: Record<string, { steps: Record<string, unknown>[] }>;
   };
-  const steps = workflow.jobs['db']?.steps ?? [];
+  const stepsOf = (job: string): Record<string, unknown>[] => workflow.jobs[job]?.steps ?? [];
   // By name (C3): the Keycloak and GoTrue log step, folded in from the idp job, also runs `docker logs`.
-  const logs = steps.findIndex((step) => step['name'] === 'Realtime logs');
+  const named = (job: string, name: string): number =>
+    stepsOf(job).findIndex((step) => step['name'] === name);
   const projectId = configSections().get('')?.get('project_id');
-
-  it("names the CLI's Realtime container, supabase_realtime_<project_id>", () => {
-    expect(projectId).toBe('"cousj"');
-    expect(steps[logs]?.['run']).toBe('docker logs --timestamps supabase_realtime_cousj');
-  });
+  const onlyOnFailure = (step: Record<string, unknown> | undefined): void => {
+    expect(step?.['if']).toBe('failure() || cancelled()');
+    expect(step).not.toHaveProperty('continue-on-error');
+    expect(step).not.toHaveProperty('env');
+    expect(step).not.toHaveProperty('uses');
+  };
 
   // Round 2 of the review: a job that reaches its timeout-minutes is cancelled, not failed, and some synchronous
   // calls of the suite (globalSetup's scripts, the CLI status read) have no bound of their own.
-  it('runs only when the job failed or was cancelled, after the integration suite, and can fail nothing itself', () => {
-    expect(logs).toBeGreaterThan(steps.findIndex((step) => step['run'] === 'pnpm int:test'));
-    expect(logs).toBe(steps.length - 1);
-    expect(steps[logs]?.['if']).toBe('failure() || cancelled()');
-    expect(steps[logs]).not.toHaveProperty('continue-on-error');
-    expect(steps[logs]).not.toHaveProperty('env');
-    expect(steps[logs]).not.toHaveProperty('uses');
-  });
+  it.each(['db', 'integration'])(
+    "%s: names the CLI's Realtime container, last, and only when the job failed or was cancelled",
+    (job) => {
+      expect(projectId).toBe('"cousj"');
+      const logs = named(job, 'Realtime logs');
+      expect(logs).toBe(stepsOf(job).length - 1);
+      expect(stepsOf(job)[logs]?.['run']).toBe('docker logs --timestamps supabase_realtime_cousj');
+      onlyOnFailure(stepsOf(job)[logs]);
+    },
+  );
 
-  // C3: the idp job's log step moved into db with its tests, under the same rules as the Realtime one.
-  it('prints the Keycloak and GoTrue logs the same way, after the sign-in tests and before the Realtime log', () => {
-    const idpLogs = steps.findIndex((step) => step['name'] === 'Keycloak and GoTrue logs');
-    expect(idpLogs).toBeGreaterThan(steps.findIndex((step) => step['run'] === 'pnpm idp:test'));
-    expect(idpLogs).toBeLessThan(logs);
-    expect(steps[idpLogs]?.['run']).toBe(
+  // C3: the idp job's log step moved with its tests, under the same rules as the Realtime one. Both jobs run
+  // Keycloak sign-ins.
+  it.each([
+    ['db', 'pnpm idp:test'],
+    ['integration', 'pnpm int:test'],
+  ])('%s: prints the Keycloak and GoTrue logs the same way, after %s', (job, command) => {
+    const kcLogs = named(job, 'Keycloak and GoTrue logs');
+    const suite = stepsOf(job).findIndex((step) => step['run'] === command);
+    expect(suite).toBeGreaterThanOrEqual(0);
+    expect(kcLogs).toBeGreaterThan(suite);
+    expect(kcLogs).toBeLessThan(named(job, 'Realtime logs'));
+    expect(stepsOf(job)[kcLogs]?.['run']).toBe(
       'docker compose -f infra/compose/docker-compose.dev.yml logs keycloak\ndocker logs supabase_auth_cousj\n',
     );
-    expect(steps[idpLogs]?.['if']).toBe('failure() || cancelled()');
-    expect(steps[idpLogs]).not.toHaveProperty('continue-on-error');
-    expect(steps[idpLogs]).not.toHaveProperty('env');
-    expect(steps[idpLogs]).not.toHaveProperty('uses');
+    onlyOnFailure(stepsOf(job)[kcLogs]);
   });
 });
 
@@ -1533,11 +1619,10 @@ describe('the B13b Edge Functions in CI (design 09 §2, §5.2, §5.11; 01 §4 ro
     .scripts;
   const sections = configSections();
 
-  it('db: installs the pinned Deno first, then runs functions:test after the types and before int:test', () => {
+  it('db: installs the pinned Deno first, then runs functions:test after the types', () => {
     expect(at('node tools/ci/fetch-tool.ts deno')).toBeGreaterThanOrEqual(0);
     expect(at('node tools/ci/fetch-tool.ts deno')).toBeLessThan(at('pnpm functions:test'));
     expect(at('pnpm functions:test')).toBeGreaterThan(at('pnpm db:types --check'));
-    expect(at('pnpm functions:test')).toBeLessThan(at('pnpm int:test'));
     const step = steps[at('pnpm functions:test')];
     expect(step).not.toHaveProperty('if');
     expect(step).not.toHaveProperty('continue-on-error');
@@ -1568,7 +1653,7 @@ describe('the B13b Edge Functions in CI (design 09 §2, §5.2, §5.11; 01 §4 ro
 
   it('exposes svc to PostgREST, and the push functions take the signed header, not a user JWT', () => {
     expect(sections.get('api')?.get('schemas')).toBe('["public", "graphql_public", "svc"]');
-    for (const name of ['notify-dispatch', 'push-receipts', 'export-sweep']) {
+    for (const name of ['notify-dispatch', 'push-receipts', 'export-sweep', 'fuel-price-fetch']) {
       expect(sections.get(`functions.${name}`)?.get('verify_jwt')).toBe('false');
     }
     const secrets = sections.get('edge_runtime.secrets');
@@ -1579,6 +1664,7 @@ describe('the B13b Edge Functions in CI (design 09 §2, §5.2, §5.11; 01 §4 ro
 
   it.each([
     'supabase/functions/notify-dispatch/index.ts',
+    'supabase/functions/fuel-price-fetch/index.ts',
     'supabase/functions/_shared/internal-auth.ts',
     'packages/push/src/expo.ts',
     'packages/push/src/fake-expo-server.ts',
@@ -2183,7 +2269,10 @@ describe('the nightly runs the pull request suite on main (branches need not be 
     const gate = nightly.jobs['gate'];
     expect(gate?.needs).toBeUndefined();
     expect(gate?.if).toBeUndefined();
-    expect(gate?.outputs).toEqual({ run: '${{ steps.decide.outputs.run }}' });
+    expect(gate?.outputs).toEqual({
+      run: '${{ steps.decide.outputs.run }}',
+      api: '${{ steps.api.outputs.level }}',
+    });
     const steps = gate?.steps ?? [];
     const decide = steps.find((step) => step.id === 'decide');
     expect(decide?.run).toBe('node tools/ci/nightly-gate.ts');
@@ -2235,10 +2324,39 @@ describe('the nightly runs the pull request suite on main (branches need not be 
     expect(prChecks.on['workflow_call'] ?? null).toBeNull();
   });
 
+  // B21: the Android flows each night (design 09 §5.3, §5.6). Off until the student sets the variable
+  // ANDROID_NIGHTLY, once runs by hand have passed on API 34 and 36: a red scheduled run on main stops the line.
+  it('runs the Android flows only when the variable is on and the gate says to run', () => {
+    const android = nightly.jobs['android-e2e'];
+    expect(android?.uses).toBe('./.github/workflows/android-e2e.yml');
+    expect(android?.needs).toBe('gate');
+    expect(android?.if).toBe(
+      "${{ !cancelled() && vars.ANDROID_NIGHTLY == 'on' && needs.gate.outputs.run != 'false' }}",
+    );
+    expect(android?.with).toEqual({
+      suite: 'core',
+      'api-level': "${{ needs.gate.outputs.api || '34' }}",
+    });
+    expect(android?.permissions).toEqual({ contents: 'read' });
+    expect(android).not.toHaveProperty('secrets');
+  });
+
+  it('runs them on API 34 on odd days of the month and API 36 on even ones', () => {
+    const api = nightly.jobs['gate']?.steps?.find((step) => step.id === 'api');
+    expect(api?.run?.trim()).toBe(
+      [
+        'case "$(date -u +%d)" in',
+        '  *[13579]) echo "level=34" >> "$GITHUB_OUTPUT" ;;',
+        '  *) echo "level=36" >> "$GITHUB_OUTPUT" ;;',
+        'esac',
+      ].join('\n'),
+    );
+  });
+
   // actionlint 1.7.12 refuses zizmor's `$/` form in a reusable workflow call, so the calls keep `./` with one
-  // inline ignore of self-repository each, on those lines only (nightly's and weekly's): no other zizmor finding may
+  // inline ignore of self-repository each, on those lines only (nightly's two and weekly's): no other zizmor finding may
   // be silenced in .github.
-  it('silences zizmor only as self-repository on the two call lines (nightly, weekly), and nowhere else in .github', () => {
+  it('silences zizmor only as self-repository on the three call lines (nightly, weekly), and nowhere else in .github', () => {
     const found: string[] = [];
     const visit = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -2258,7 +2376,10 @@ describe('the nightly runs the pull request suite on main (branches need not be 
     // B06 adds the weekly run's call of ios-sim.yml: the same line, the same reason, one more place.
     expect(found).toEqual([
       'nightly.yml: uses: ./.github/workflows/pr-checks.yml # zizmor: ignore[self-repository]',
+      'nightly.yml: uses: ./.github/workflows/android-e2e.yml # zizmor: ignore[self-repository]',
       'weekly.yml: uses: ./.github/workflows/ios-sim.yml # zizmor: ignore[self-repository]',
+      // B21 adds the weekly run's call of android-e2e.yml: the same line, the same reason.
+      'weekly.yml: uses: ./.github/workflows/android-e2e.yml # zizmor: ignore[self-repository]',
     ]);
   });
 
@@ -2315,8 +2436,12 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
   const at = (match: (step: Step) => boolean): number => steps.findIndex(match);
   const run = at((step) => step.run === 'pnpm e2e:console');
   const install = at((step) => (step.run ?? '').includes('playwright install'));
-  const restore = at((step) => (step.uses ?? '').startsWith('actions/cache/restore@'));
-  const save = at((step) => (step.uses ?? '').startsWith('actions/cache/save@'));
+  // The browsers' cache by its path: db holds another cache besides (splinter.sql, B03a, Sat 26 Dec 2026).
+  const BROWSER_CACHE = '~/.cache/ms-playwright';
+  const restore = at(
+    (step) => step.with?.['path'] === BROWSER_CACHE && /restore@/.test(step.uses ?? ''),
+  );
+  const save = at((step) => step.with?.['path'] === BROWSER_CACHE && /save@/.test(step.uses ?? ''));
   const BROWSERS =
     "${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && " +
     "'chromium,firefox,webkit' || 'chromium' }}";
@@ -2325,6 +2450,23 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
     expect(run).toBeGreaterThan(at((step) => step.run === 'pnpm idp:test'));
     expect(steps[run]).not.toHaveProperty('if');
     expect(steps[run]).not.toHaveProperty('continue-on-error');
+  });
+
+  // B46: the seeded sign-in specs (apps/console/e2e-stack).
+  it('loads the demo seed and runs the seeded specs after it, as a step that can fail the job', () => {
+    const seeded = at((step) => (step.run ?? '').includes('playwright.stack.config.ts'));
+    expect(seeded).toBeGreaterThan(run);
+    expect(steps[seeded]?.run).toBe(
+      'pnpm demo:reset --target local\npnpm e2e:console -- --config playwright.stack.config.ts\n',
+    );
+    // Pinned whole: a stray variable (BASH_ENV, CONSOLE_E2E_URL) can silence the step.
+    expect(steps[seeded]?.env).toEqual({
+      KEYCLOAK_ISSUER_URL: 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev',
+      GOTRUE_CALLBACK_URL: 'http://api.127.0.0.1.sslip.io:54321/auth/v1/callback',
+    });
+    expect(steps[seeded]).not.toHaveProperty('if');
+    expect(steps[seeded]).not.toHaveProperty('shell');
+    expect(steps[seeded]).not.toHaveProperty('continue-on-error');
   });
 
   it('runs Chromium on a pull request and a merge group, and all three browsers on the nightly', () => {
@@ -2357,14 +2499,63 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
     expect(steps[save]?.with?.['path']).toBe('~/.cache/ms-playwright');
   });
 
-  it('leaves the other cache steps of db alone: one restore, one save, and ci-ok needs no new job', () => {
-    expect(steps.filter((step) => (step.uses ?? '').startsWith('actions/cache/')).length).toBe(2);
+  // Thu 24 Dec 2026: a slow package mirror took 13 of the job's 25 minutes downloading Playwright's font packages,
+  // so the .deb files are cached too. apt downloads none that it finds in its archives folder.
+  const APT = '~/.cache/playwright-apt';
+  const aptRestore = at((step) => step.with?.['path'] === APT && /restore@/.test(step.uses ?? ''));
+  const aptSave = at((step) => step.with?.['path'] === APT && /save@/.test(step.uses ?? ''));
+
+  it("restores the system packages' cache before the install, on an exact key", () => {
+    expect(aptRestore).toBeGreaterThan(-1);
+    expect(aptRestore).toBeLessThan(install);
+    expect(steps[aptRestore]?.with?.['key']).toBe(
+      "playwright-apt-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}",
+    );
+    expect(steps[aptRestore]?.with).not.toHaveProperty('restore-keys');
+  });
+
+  it("offers apt the cached packages before the install and keeps what it used, so apt's own folder is cached", () => {
+    const lines = (steps[install]?.run ?? '').split('\n').map((line) => line.trim());
+    const where = (text: string): number => lines.findIndex((line) => line.startsWith(text));
+    const clean = where('sudo apt-get clean');
+    const offer = where('sudo cp ~/.cache/playwright-apt/*.deb /var/cache/apt/archives/');
+    const installs = where('pnpm --filter @cousj/console exec playwright install --with-deps');
+    const keep = where("find /var/cache/apt/archives -maxdepth 1 -name '*.deb'");
+    expect(clean).toBeGreaterThan(-1);
+    expect(offer).toBeGreaterThan(clean);
+    expect(installs).toBeGreaterThan(offer);
+    expect(keep).toBeGreaterThan(installs);
+    // The cache is a help: an empty one must not fail the step. The install itself must still be able to.
+    expect(lines[offer]).toContain('|| true');
+    expect(lines[installs]).not.toContain('||');
+  });
+
+  it('saves the system packages after the run passed, on main', () => {
+    expect(aptSave).toBeGreaterThan(run);
+  });
+
+  it('has no other cache step in db than these three pairs, and the jobs are these', () => {
+    const cached = (kind: string) =>
+      steps
+        .filter((step) => (step.uses ?? '').startsWith(`actions/cache/${kind}@`))
+        .map((step) => step.with?.['path']);
+    expect(steps.filter((step) => (step.uses ?? '').startsWith('actions/cache')).length).toBe(6);
+    expect(cached('restore')).toEqual([
+      'node_modules/.cache/splinter',
+      '~/.cache/ms-playwright',
+      '~/.cache/playwright-apt',
+    ]);
+    expect(cached('save')).toEqual([
+      'node_modules/.cache/splinter',
+      '~/.cache/ms-playwright',
+      '~/.cache/playwright-apt',
+    ]);
     const jobs = (
       parse(repoFile('.github/workflows/pr-checks.yml')) as {
         jobs: Record<string, { needs?: string[] }>;
       }
     ).jobs;
-    expect(Object.keys(jobs).sort()).toEqual(['ci-ok', 'db', 'static', 'unit']);
+    expect(Object.keys(jobs).sort()).toEqual(['ci-ok', 'db', 'integration', 'static', 'unit']);
   });
 });
 
@@ -2511,7 +2702,12 @@ describe('codemagic.yaml, the workflow ios-sim-lane (design 09 §5.5; ADR 0003)'
       {
         instance_type?: string;
         max_build_duration?: number;
-        environment?: { xcode?: unknown; node?: unknown; vars?: Record<string, string> };
+        environment?: {
+          xcode?: unknown;
+          node?: unknown;
+          groups?: string[];
+          vars?: Record<string, string>;
+        };
         triggering?: { events?: unknown[] };
         scripts?: { name: string; script: string }[];
         artifacts?: string[];
@@ -2521,12 +2717,42 @@ describe('codemagic.yaml, the workflow ios-sim-lane (design 09 §5.5; ADR 0003)'
   const codemagic = (): Codemagic => parse(repoFile('codemagic.yaml')) as Codemagic;
   const workflow = () => codemagic().workflows['ios-sim-lane'];
 
-  it('is the one workflow, on the M2 Mac mini, within 60 minutes, never started by a push', () => {
-    expect(Object.keys(codemagic().workflows)).toEqual(['ios-sim-lane']);
-    expect(workflow()?.instance_type).toBe('mac_mini_m2');
-    expect(workflow()?.max_build_duration).toBeLessThanOrEqual(60);
-    expect(workflow()?.triggering?.events).toEqual([]);
+  // Two workflows since the signed-in suite (B06): each is held to the same machine, cap and no-push rule.
+  it('has two workflows, each on the M2 Mac mini, within 60 minutes, never started by a push', () => {
+    expect(Object.keys(codemagic().workflows)).toEqual(['ios-sim-lane', 'ios-sim-signed-in']);
+    for (const each of Object.values(codemagic().workflows)) {
+      expect(each.instance_type).toBe('mac_mini_m2');
+      expect(each.max_build_duration).toBeLessThanOrEqual(60);
+      expect(each.triggering?.events).toEqual([]);
+      expect(String(each.environment?.xcode)).toBe('26.6');
+      expect(String(each.environment?.node)).toBe('24');
+    }
     expect(workflow()?.environment?.vars).toMatchObject({ APP_ENV: 'e2e', SUITE: 'ios-evidence' });
+    // The signed-in run is the staging app: staging allows its sign-in callback.
+    expect(codemagic().workflows['ios-sim-signed-in']?.environment?.vars).toMatchObject({
+      APP_ENV: 'staging',
+      SUITE: 'ios-signed-in',
+    });
+  });
+
+  // 09 §5.5: the staging values come from the student's Codemagic group. None is written here: a value in
+  // `vars` could override the group's (Codemagic documents no order between the two).
+  it('reads the app values from the ios_lane group, and writes none of them', () => {
+    expect(workflow()?.environment?.groups).toEqual(['ios_lane']);
+    const names = Object.keys(workflow()?.environment?.vars ?? {});
+    expect(names.filter((name) => name.startsWith('EXPO_PUBLIC_'))).toEqual([]);
+  });
+
+  it('stops before the install when a value the app needs is missing: free minutes are few', () => {
+    const scripts = (workflow()?.scripts ?? []).map((script) => script.script);
+    const check = scripts.findIndex((script) =>
+      ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'].every((name) =>
+        script.includes(`: "\${${name}:?`),
+      ),
+    );
+    const install = scripts.findIndex((script) => script.includes('pnpm install'));
+    expect(check).toBeGreaterThanOrEqual(0);
+    expect(check).toBeLessThan(install);
   });
 
   it('selects Xcode 26.6 and asserts it before anything else (BUILD-STEPS B06)', () => {
@@ -2577,4 +2803,170 @@ describe('codemagic.yaml, the workflow ios-sim-lane (design 09 §5.5; ADR 0003)'
   it('leaves UIKit scene support off (ADR 0003)', () => {
     expect(repoFile('apps/mobile/app.config.ts')).not.toContain('enableSceneSupport');
   });
+});
+
+// Thu 24 Dec 2026 (landing speed): the database job ran 10 to 14 minutes and the merge queue gives up at 20, so it
+// is two jobs that run side by side. Together they run exactly the checks the one job ran; this list is that job's,
+// taken from main before the split. A check that leaves both jobs, runs twice, or can no longer fail turns it red.
+describe('the database jobs: db and integration run every check the one db job ran', () => {
+  type Step = {
+    name?: string;
+    run?: string;
+    uses?: string;
+    if?: string;
+    env?: Record<string, string>;
+    'continue-on-error'?: boolean;
+  };
+  type Job = { if?: string; needs?: string[]; 'timeout-minutes'?: number; steps: Step[] };
+  const workflow = parse(repoFile('.github/workflows/pr-checks.yml')) as {
+    jobs: Record<string, Job>;
+  };
+  const jobs = ['db', 'integration'];
+  const stepsOf = (job: string): Step[] => workflow.jobs[job]?.steps ?? [];
+  const start = 'pnpm exec supabase start -x vector,logflare,studio';
+  const keycloak = 'docker compose -f infra/compose/docker-compose.dev.yml up -d --wait keycloak';
+
+  // What each job needs to have a stack of its own: allowed once per job, not counted as a check.
+  const setup = [start, 'pnpm db:reset'];
+
+  const CHECKS: Record<string, string[]> = {
+    db: [
+      'node security/config-check.ts --db',
+      'pnpm rls:gen --check',
+      'pnpm db:test',
+      'node security/config-check.ts --db',
+      'node security/matrix-coverage.ts',
+      'node security/inventory-check.ts',
+      'pnpm db:types --check',
+      'node tools/docs/erd.ts --check',
+      'pnpm functions:test',
+      'pnpm db:lint',
+      'pnpm db:advisors',
+      'pnpm idp:test',
+      'pnpm e2e:console',
+    ],
+    integration: ['pnpm int:test', 'node tools/security/canary.ts'],
+  };
+
+  const checksOf = (job: string): Step[] =>
+    stepsOf(job).filter((step) =>
+      Object.values(CHECKS)
+        .flat()
+        .includes(step.run ?? ''),
+    );
+
+  it.each(jobs)('%s runs its share of the checks, in order, and no other', (job) => {
+    expect(checksOf(job).map((step) => step.run)).toEqual(CHECKS[job]);
+  });
+
+  it.each(jobs)('%s: every check can fail the job: no `if`, no continue-on-error', (job) => {
+    expect(checksOf(job).length).toBeGreaterThan(0);
+    for (const step of checksOf(job)) {
+      expect(step, step.run).not.toHaveProperty('if');
+      expect(step, step.run).not.toHaveProperty('continue-on-error');
+    }
+    expect(workflow.jobs[job]).not.toHaveProperty('continue-on-error');
+  });
+
+  // A step that is neither a check, the setup, a cache, the browsers nor a log is a new one: it says which it is here.
+  it.each(jobs)('%s has no step this list does not know', (job) => {
+    const known = new Set([
+      ...Object.values(CHECKS).flat(),
+      ...setup,
+      keycloak,
+      'node tools/ci/fetch-tool.ts deno',
+    ]);
+    const unknown = stepsOf(job)
+      .filter((step) => step.run !== undefined && !known.has(step.run))
+      .map((step) => step.name);
+    expect(unknown).toEqual([
+      "Keep the stack's ports free",
+      ...(job === 'db'
+        ? [
+            "Playwright's browsers and their system packages (design 06 §13.3)",
+            // Pinned whole by the console-e2e block above (B46).
+            'Console sign-in and the demo seed (e2e-stack)',
+          ]
+        : []),
+      'Keycloak and GoTrue logs',
+      'Realtime logs',
+    ]);
+  });
+
+  // Round 1 of the review: a second reset between two checks changes the database the next one sees, and a setup
+  // step that cannot fail lets the checks run on whatever is there.
+  it.each(jobs)('%s runs each setup step once, in time, and it can fail', (job) => {
+    const steps = stepsOf(job);
+    const where = (wanted: (run: string) => boolean): number =>
+      steps.findIndex((step) => wanted(step.run ?? ''));
+    // The stack and its reset before any check; Keycloak before the first suite that signs in through it.
+    const firstCheck = where((run) => CHECKS[job]?.includes(run) ?? false);
+    const firstSignIn = where((run) => run === 'pnpm int:test' || run === 'pnpm idp:test');
+    for (const [command, before] of [
+      ...setup.map((run) => [run, firstCheck] as const),
+      [keycloak, firstSignIn] as const,
+    ]) {
+      const at = steps.flatMap((step, index) => (step.run === command ? [index] : []));
+      expect(at, command).toHaveLength(1);
+      expect(at[0], command).toBeLessThan(before);
+      expect(steps[at[0] ?? -1], command).not.toHaveProperty('if');
+      expect(steps[at[0] ?? -1], command).not.toHaveProperty('continue-on-error');
+    }
+  });
+
+  // A shell of one's own (`bash -c '... || true'`) turns any command green.
+  it.each(jobs)('%s sets no shell of its own, on the job or a step', (job) => {
+    expect(workflow.jobs[job]).not.toHaveProperty('defaults');
+    for (const step of stepsOf(job)) expect(step, step.name).not.toHaveProperty('shell');
+    expect(workflow).not.toHaveProperty('defaults');
+  });
+
+  // PR 804: the stack's ports lie in Linux's range for outgoing connections; every machine that starts it reserves them.
+  it.each(jobs)('%s reserves the ports, then starts the stack, then resets the database', (job) => {
+    const steps = stepsOf(job);
+    const reserve = steps.findIndex((step) =>
+      (step.run ?? '').includes('ip_local_reserved_ports=54320-54329'),
+    );
+    const started = steps.findIndex((step) => step.run === start);
+    expect(reserve).toBeGreaterThanOrEqual(0);
+    expect(started).toBeGreaterThan(reserve);
+    expect(steps.findIndex((step) => step.run === 'pnpm db:reset')).toBeGreaterThan(started);
+    for (const at of [reserve, started]) {
+      expect(steps[at]).not.toHaveProperty('if');
+      expect(steps[at]).not.toHaveProperty('continue-on-error');
+    }
+  });
+
+  it('gives both jobs the same stack: the same start step and the same port step', () => {
+    for (const name of ["Keep the stack's ports free", 'Supabase local stack (design 01 §5.2.2)']) {
+      const [one, two] = jobs.map((job) => stepsOf(job).find((step) => step.name === name));
+      expect(one, name).toBeDefined();
+      expect(two, name).toEqual(one);
+    }
+  });
+
+  // Side by side: neither waits for the other, or the job's time would add up again.
+  it.each(jobs)('%s needs no other job and keeps the 25 minute limit', (job) => {
+    expect(workflow.jobs[job]).not.toHaveProperty('needs');
+    expect(workflow.jobs[job]?.['timeout-minutes']).toBe(25);
+  });
+
+  // ci-ok is the one required check: each half must have succeeded, on a code run and on a merge group.
+  it.each(['pull_request', 'merge_group'])(
+    'ci-ok refuses a %s run where either half failed, was cancelled or was skipped',
+    (event) => {
+      const needs = workflow.jobs['ci-ok']?.needs ?? [];
+      const green = Object.fromEntries(needs.map((job) => [job, { result: 'success' }]));
+      const run = { event, draft: false, action: 'synchronize', baseChanged: false, prior: [] };
+      expect(decide({ ...run, needs: green })).toEqual([]);
+      for (const job of jobs) {
+        expect(needs).toContain(job);
+        for (const result of ['failure', 'cancelled', 'skipped']) {
+          expect(decide({ ...run, needs: { ...green, [job]: { result } } })).toEqual([
+            `${job}: ${result} in this run`,
+          ]);
+        }
+      }
+    },
+  );
 });

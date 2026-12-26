@@ -1,0 +1,43 @@
+{
+  "$comment": "The ratings of the demo seed (design 02 §14.4 \"Ratings\"; demo script DS-X4-1; B76). Fictitious only. Each line rates one completed seat of demo-rides.json: the passenger rates the driver (to: driver) or the driver the passenger. Both lines of a seat reveal each other; a seat with one line stays hidden.",
+  "ratings": [
+    {
+      "trip": "T3",
+      "passenger": "maya.khoury",
+      "to": "driver",
+      "stars": 5,
+      "tags": ["punctual", "safe_driving"]
+    },
+    {
+      "trip": "T3",
+      "passenger": "maya.khoury",
+      "to": "passenger",
+      "stars": 5,
+      "tags": ["friendly"]
+    },
+    {
+      "trip": "T0",
+      "passenger": "lea.azar",
+      "to": "driver",
+      "stars": 5,
+      "tags": ["friendly", "clean_car"]
+    },
+    { "trip": "T0", "passenger": "lea.azar", "to": "passenger", "stars": 4, "tags": [] },
+    { "trip": "T0", "passenger": "tarek.daher", "to": "driver", "stars": 4, "tags": ["punctual"] },
+    {
+      "trip": "T0",
+      "passenger": "tarek.daher",
+      "to": "passenger",
+      "stars": 5,
+      "tags": ["punctual"]
+    },
+    {
+      "trip": "D10",
+      "passenger": "mira.haddad",
+      "to": "driver",
+      "stars": 5,
+      "tags": ["safe_driving"]
+    },
+    { "trip": "D11", "passenger": "marc.saliba", "to": "driver", "stars": 4, "tags": [] }
+  ]
+}

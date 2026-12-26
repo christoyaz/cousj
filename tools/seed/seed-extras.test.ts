@@ -139,3 +139,15 @@ describe('the SQL', () => {
     expect(own).not.toContain('private.emit');
   });
 });
+
+describe('home points', () => {
+  it('give Karim and Maya theirs at Kaslik exit, and nobody else one (02 S0-124b)', () => {
+    const sql = extrasSql(plan, WED);
+    const insert = sql.slice(sql.indexOf('insert into private.home_points'));
+    const rows = insert.slice(0, insert.indexOf(') as v'));
+    const sub = (name: string) => plan.members.find((m) => m.username === name)?.sub ?? '?';
+    expect(rows).toContain(sub('karim.haddad'));
+    expect(rows).toContain(sub('maya.khoury'));
+    expect(rows.match(/SRID=4326;POINT/gu)).toHaveLength(2);
+  });
+});

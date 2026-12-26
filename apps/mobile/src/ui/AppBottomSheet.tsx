@@ -15,6 +15,7 @@ import BottomSheet, {
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
+  Keyboard,
   Platform,
   Pressable,
   StyleSheet,
@@ -26,6 +27,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
+import { useTopOffset } from './RibbonFrame';
 import { hiddenFromAccessibility } from './state';
 
 export type SheetIndex = 0 | 1 | 2;
@@ -56,8 +58,10 @@ const FIRST_BAR = 104;
 const FIRST_PEEK = 56;
 
 export interface SnapInput {
-  /** The window's height. */
+  /** The window's height, less the ribbon's head. */
   screen: number;
+  /** The ribbon's head, which the half still counts: its top is at the screen's middle, not the page's. */
+  head?: number;
   /** The status bar's height (the safe area's top inset). */
   insetTop: number;
   /** The ActionBar's height, its bottom inset included. */
@@ -77,11 +81,12 @@ export function sheetSnapPoints({
   insetTop,
   bar,
   peek,
+  head = 0,
 }: SnapInput): [number, number, number] {
   const peekHeight = Math.round(HANDLE_ROW + peek + bar);
   const full = Math.min(Math.max(Math.round(screen - insetTop - 96), peekHeight + 2), screen);
   const small = Math.min(peekHeight, full - 2);
-  const half = Math.min(Math.max(Math.round(screen / 2), small + 1), full - 1);
+  const half = Math.min(Math.max(Math.round((screen + head) / 2), small + 1), full - 1);
   return [small, half, full];
 }
 
@@ -120,14 +125,19 @@ export function AppBottomSheet({
 }: AppBottomSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { height: screen } = useWindowDimensions();
+  const { height: window } = useWindowDimensions();
+  const head = useTopOffset();
+  const screen = window - head; // the ribbon's head is above the sheet's page
   const insets = useSafeAreaInsets();
   const sheet = useRef<BottomSheet>(null);
   const [index, setIndex] = useState<SheetIndex>(initialIndex);
+  // The height it opens at: the screen's, or full once a screen reader is known to be on.
+  const [start, setStart] = useState<SheetIndex>(initialIndex);
   const [barHeight, setBarHeight] = useState(FIRST_BAR);
   const [peekHeight, setPeekHeight] = useState(FIRST_PEEK);
   const snapPoints = sheetSnapPoints({
     screen,
+    head,
     insetTop: insets.top,
     bar: barHeight,
     peek: peekHeight,
@@ -152,11 +162,54 @@ export function AppBottomSheet({
           : t('sheet.height.full.a11y', named),
     );
   }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The height to come back to while the keyboard is up (B06); null while it is down.
+  const held = useRef<SheetIndex | null>(null);
   const settle = (next: SheetIndex) => setIndex(next);
+  // Where the sheet starts to go. After a swipe with the keyboard up this comes before the keyboard's hide, and
+  // onChange only after it. A lower height is the member's own choice; full is the library making room.
+  const heading = (_from: number, to: number) => {
+    if (held.current !== null && (to === 0 || to === 1)) held.current = to;
+  };
   const snapTo = (next: SheetIndex) => {
     sheet.current?.snapToIndex(next);
-    settle(next);
+    setIndex(next);
   };
+  const now = useRef(index);
+  useEffect(() => {
+    now.current = index;
+  }, [index]);
+  // The library's own "restore" lands on full here, so the sheet goes back itself.
+  useEffect(() => {
+    const ios = Platform.OS === 'ios'; // Android has no "will" events
+    const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => {
+      held.current ??= now.current;
+    });
+    const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => {
+      const back = held.current;
+      held.current = null;
+      if (back !== null) snapTo(back);
+    });
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  // With a screen reader on the sheet opens at full: its list is the map's text form (05 §4.9).
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isScreenReaderEnabled().then(
+      (on) => {
+        if (!live || !on) return;
+        said.current = 2; // it opens there: no change to announce
+        setStart(2);
+        setIndex(2);
+      },
+      () => undefined, // unknown: the screen's own height stands
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
   const step = () => snapTo(((index + 1) % 3) as SheetIndex);
   const actions = [
     ...(index < 2 ? [{ name: 'showMore', label: t('sheet.expand.a11y') }] : []),
@@ -170,13 +223,16 @@ export function AppBottomSheet({
   return (
     <View testID={testID} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <BottomSheet
+        // A new sheet for a new opening height: the library drops an index changed before it has mounted.
+        key={start}
         ref={sheet}
-        index={initialIndex}
+        index={start}
         snapPoints={snapPoints}
         enableDynamicSizing={false}
         onChange={(next: number) => {
           if (next === 0 || next === 1 || next === 2) settle(next);
         }}
+        onAnimate={heading}
         handleComponent={null}
         backgroundComponent={Background}
         backgroundStyle={{
