@@ -22,7 +22,7 @@ local function wrap(line)
   return table.concat(out, '\n')
 end
 
-function CodeBlock(block)
+local function CodeBlock(block)
   local lines = {}
   for line in (block.text .. '\n'):gmatch('([^\n]*)\n') do
     lines[#lines + 1] = wrap(line)
@@ -49,12 +49,17 @@ local SPECIAL = {
 }
 local BREAK_AFTER = '[/._%-:=,?&|]'
 
-function Code(code)
+local function Code(code)
   local out = {}
+  local points = {}
   for _, point in utf8.codes(code.text) do
-    local char = utf8.char(point)
+    points[#points + 1] = utf8.char(point)
+  end
+  for i, char in ipairs(points) do
     out[#out + 1] = SPECIAL[char] or char
-    if char == ' ' or char:match(BREAK_AFTER) then
+    -- Never between the two dashes of a flag.
+    local dashes = char == '-' and (points[i + 1] == '-' or i == 1)
+    if not dashes and (char == ' ' or char:match(BREAK_AFTER)) then
       out[#out + 1] = '\\allowbreak{}'
     end
   end
@@ -69,12 +74,26 @@ local function keep(element, make)
   end
 end
 
-function RawInline(element)
+local function RawInline(element)
   return keep(element, pandoc.Str)
 end
 
-function RawBlock(element)
+local function RawBlock(element)
   return keep(element, function(text)
     return pandoc.Para({ pandoc.Str(text) })
   end)
 end
+
+-- Top down, so that a heading's code is left as pandoc writes it: the PDF's bookmarks take its text.
+return {
+  {
+    traverse = 'topdown',
+    Header = function(header)
+      return header, false
+    end,
+    CodeBlock = CodeBlock,
+    Code = Code,
+    RawInline = RawInline,
+    RawBlock = RawBlock,
+  },
+}
