@@ -11,6 +11,10 @@
 | **Rules**        | admins change; moderators read | Cancellations, No-shows, Contests, Requests, Invites, Trips, Matching, Chat, Reliability, Moderation, Late arrival, Arrival, Releases, Repeating trips |
 | **App settings** | admins only                    | every other group, such as Public app config, Support contact, System and the feature flags                                                            |
 
+## Faculties and legal texts
+
+**App settings** also has **Reference data**, for admins. **Faculties**: add or edit a faculty (code, name, kind, order, and whether it is offered to members), with a reason. **Legal texts**: publish a new version of the charter, privacy notice, live location notice, wallet terms or licences, with a reason. A published text cannot be edited; a correction is a new version. Every member, you included, must accept a new charter or privacy notice in the app, and the console stays closed to you until you do. Drivers must accept a new live location notice before they publish another trip.
+
 ## Change a setting
 
 1. Edit the values. A value outside its limits blocks the review.
@@ -21,12 +25,12 @@ Up to 50 values are saved together, all or none. If someone else saved first, th
 
 ## Feature flags
 
-A flag (`features.*`) turns an optional part of CoUSJ on or off. They ship **off** and **read-only**, so a flag cannot be turned on from the console. The exception is `features.live_location`, which is on and can be changed.
+A flag (`features.*`) turns an optional part of CoUSJ on or off. They ship **off** and **read-only**, so a flag cannot be turned on from the console. The exceptions are `features.live_location`, which is on and can be changed, and `features.urgence` (the Emergency screen), which is off and can be turned on once it is signed off.
 
 Other read-only values include `moderation.suspend_days` (7 and 30) and `moderation.ban_requires_admin`.
 
 ## Not built yet
 
 - The history of a setting in these pages (the component exists but no page opens it).
-- A generated list of all settings with their defaults. [`docs/generated/config-reference.md`](../generated/config-reference.md) lists environment variables only.
+- A generated list of all settings with their defaults. [`docs/generated/config-reference.md`](../generated/config-reference.md) lists environment variables and host configuration, not the settings' defaults.
 - The review targets (48 hours for a report, 120 hours for a contest) are fixed defaults, not settings you can edit.

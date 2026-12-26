@@ -198,6 +198,13 @@ describe('the audit log page', () => {
     ).toHaveProperty('pathname', `/reports/${REPORT}`);
   });
 
+  it('names a calendar entry in words, not by its code', async () => {
+    setup(() => answer([row(1, { action: 'calendar.cancel_day', entity: 'holiday' })]));
+    expect(await screen.findByText('Trips of a day cancelled')).toBeTruthy();
+    expect(within(table()).getByText('Calendar date')).toBeTruthy();
+    expect(screen.queryByText('calendar.cancel_day')).toBeNull();
+  });
+
   it('links a campus entry to that campus', async () => {
     setup(() => answer([row(1, { action: 'campus.update', entity: 'campus' })]));
     await waitFor(() => expect(within(table()).getAllByRole('row')).toHaveLength(2));
@@ -215,5 +222,7 @@ describe('the audit log page', () => {
     fireEvent.click(within(table()).getByRole('button'));
     const sheet = await screen.findByRole('dialog');
     expect(sheet.textContent).toContain(t('console.auditLog.detail.withheld'));
+    // The same row is withheld from an uninvolved admin once its case is deleted (06 R-11).
+    expect(sheet.textContent).toContain('or its case was deleted after 12 months.');
   });
 });

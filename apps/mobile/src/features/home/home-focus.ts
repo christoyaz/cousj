@@ -35,6 +35,9 @@ const READERS: HomeReaders = {
 export type HomeFocusQuery =
   { status: 'loading' } | { status: 'ready'; focus: HomeFocus | null; position: boolean };
 
+/** Past this (some 50 km), a phone's last position and a campus do not fit one frame at the closest zoom out. */
+const FAR_DEG = 0.5;
+
 /** Decides rules 1 to 3; the readers' answers are what was there when the wait ended. */
 function decide(
   points: readonly CampusPoint[],
@@ -49,7 +52,12 @@ function decide(
   }
   if (position.last !== null) {
     const near = nearestCampus(position.last, points);
-    return near === null ? null : { area: roundArea(position.last), campus: near.at };
+    // Abroad, one frame holding the position and a campus would show neither: every campus is framed instead.
+    const far =
+      near === null ||
+      Math.abs(near.at.lat - position.last.lat) > FAR_DEG ||
+      Math.abs(near.at.lng - position.last.lng) > FAR_DEG;
+    return far ? null : { area: roundArea(position.last), campus: near.at };
   }
   return null;
 }

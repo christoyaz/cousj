@@ -19,19 +19,21 @@ import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import {
   ActionBar,
   AppButton,
   AppText,
   CampusPicker,
   DateChips,
+  ErrorState,
   RouteCard,
   SwitchRow,
   TimeField,
   type CampusOption,
 } from '../../../ui';
 import { PublishTopBar } from '../components/PublishTopBar';
-import type { DraftTimeField, DraftTimeIssue, PublishRules } from '../draft';
+import { pickerTime, type DraftTimeField, type DraftTimeIssue, type PublishRules } from '../draft';
 import {
   canLeaveRouteStep,
   routeStepIssues,
@@ -56,6 +58,8 @@ export interface PublishRouteScreenProps {
   /** The active `campuses` rows. */
   campuses: readonly CampusOption[];
   recentCampusIds?: readonly string[];
+  /** The campus read failed: the campus page shows this in place of its empty list (05 §4.1 S-ERR). */
+  campusError?: { text: string; retrying: boolean; onRetry: () => void; onHelp: () => void };
   now: Date;
   rules: PublishRules;
   /** The quote's `duration_s`, once `trip-quote` has answered. */
@@ -64,6 +68,8 @@ export interface PublishRouteScreenProps {
   quotePending?: boolean;
   /** Why there is no quote, already translated; `onRetry` where asking again can help. */
   quoteProblem?: { text: string; onRetry?: () => void };
+  /** False while the next page covers this one, which then says the quote's failure itself. */
+  focused?: boolean;
   /** The campus list is being opened. */
   onOpenCampuses?: () => void;
   onPressPlace: () => void;
@@ -135,11 +141,13 @@ export function PublishRouteScreen({
   dispatch,
   campuses,
   recentCampusIds,
+  campusError,
   now,
   rules,
   usualDurationS,
   quotePending = false,
   quoteProblem,
+  focused = true,
   onOpenCampuses,
   onPressPlace,
   onBack,
@@ -171,28 +179,42 @@ export function PublishRouteScreen({
   // No campus, or one that left the list: M17 has nowhere to start from.
   const noCampus = form.campusId === null || (campuses.length > 0 && campus === undefined);
 
+  const issues = routeStepIssues(form, now, rules, usualDurationS);
+  // iOS has no live regions: the line under the route card is said when it appears (07 §9.2).
+  useAnnounce(
+    !focused || quoteProblem === undefined || issues.length > 0 ? null : quoteProblem.text,
+  );
   if (choosingCampus) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
         <PublishTopBar step={1} onBack={() => setChoosingCampus(false)} />
-        {/* One tap picks a campus while the search keyboard is up (React Native's default spends it). */}
-        <ScrollView keyboardShouldPersistTaps="handled" testID="publish-campus-scroll">
-          <CampusPicker
-            campuses={campuses}
-            recentIds={recentCampusIds}
-            selectedId={form.campusId}
-            onSelect={(campusId) => {
-              dispatch({ type: 'campus', campusId });
-              setChoosingCampus(false);
-            }}
-            testID="publish-campus"
+        {campusError !== undefined ? (
+          <ErrorState
+            text={campusError.text}
+            onRetry={campusError.onRetry}
+            onHelp={campusError.onHelp}
+            retrying={campusError.retrying}
+            testID="publish-campus-error"
           />
-        </ScrollView>
+        ) : (
+          // One tap picks a campus while the search keyboard is up (React Native's default spends it).
+          <ScrollView keyboardShouldPersistTaps="handled" testID="publish-campus-scroll">
+            <CampusPicker
+              campuses={campuses}
+              recentIds={recentCampusIds}
+              selectedId={form.campusId}
+              onSelect={(campusId) => {
+                dispatch({ type: 'campus', campusId });
+                setChoosingCampus(false);
+              }}
+              testID="publish-campus"
+            />
+          </ScrollView>
+        )}
       </View>
     );
   }
 
-  const issues = routeStepIssues(form, now, rules, usualDurationS);
   const toCampus = form.direction === 'to_campus';
   // Every fault says why under its field; the drive line hides beside one.
   const departureError = fieldError(
@@ -222,7 +244,18 @@ export function PublishRouteScreen({
           ? t('common.day.tomorrow')
           : formatDate(beirutInstant(day, '12:00')),
   }));
-  const at = (time: string | null) => (time === null ? now : beirutInstant(form.day, time));
+  // With no time yet the picker opens past the minimum lead, inside the window (never at a time refused).
+  const lead = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+  const opening = pickerTime(
+    form.day,
+    {
+      want: lead(rules.minLeadMinutes + 5),
+      earliest: lead(rules.minLeadMinutes),
+      latest: lead(rules.publishHorizonDays * 24 * 60),
+    },
+    rules.localTimeWindow,
+  );
+  const at = (time: string | null) => (time === null ? opening : beirutInstant(form.day, time));
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>

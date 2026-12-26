@@ -384,3 +384,19 @@ describe('parseRecentCampuses', () => {
     expect(parseRecentCampuses(null)).toBeNull();
   });
 });
+
+// B76 (X4): a prospect's card is built from the row, so the driver carries the counts and the grouped average.
+describe('search rows: ratings and reliability', () => {
+  it('reads them on the driver', () => {
+    const driver = {
+      ...toRow.driver,
+      reliability: { late_cancellations: 0, no_shows: 1, late_arrivals: 0 },
+      rating: null,
+    };
+    expect(parseSearchTrips([{ ...toRow, driver }])?.[0]?.driver).toEqual({
+      ...parsedTo.driver,
+      reliability: { lateCancellations: 0, noShows: 1, lateArrivals: 0 },
+      rating: null,
+    });
+  });
+});

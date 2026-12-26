@@ -73,7 +73,24 @@ const MIGRATIONS_ABOUT_LEGAL_TEXTS = [
   '20261128100000_b24b_account_state.sql',
   '20261223135000_b45_reference_data.sql',
   '20261223137000_b45_demo_legal_texts.sql',
+  '20261224205000_b43_demo_privacy_v2.sql',
+  '20261225347100_b43_demo_privacy_v3.sql',
 ];
+
+describe('the copy kept with the security documents', () => {
+  it('is the published privacy notice, word for word', () => {
+    const copy = readFileSync(join(ROOT, 'docs/sd/published/privacy-v3.md'), 'utf8');
+    expect(copy).toBe(published.get('privacy_notice')?.bodyMd);
+  });
+});
+
+describe('the demo seed', () => {
+  // A demo member has accepted the texts that are current, not an earlier version.
+  it.each(['privacy_notice', 'charter'])('records consent to the current %s', (kind) => {
+    const seed = readFileSync(join(ROOT, 'tools/seed/seed.ts'), 'utf8');
+    expect(seed).toContain(`lit('${published.get(kind)?.version ?? 'none'}')`);
+  });
+});
 
 describe('no unread migration touches the legal texts', () => {
   it('lists exactly the migrations that mention them', () => {

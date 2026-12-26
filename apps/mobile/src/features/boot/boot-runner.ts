@@ -52,7 +52,14 @@ async function readAccount(
     const { data, error } = await getMyAccountState(client, controller.signal);
     if (data !== null) {
       if (endedBefore === sessionsEnded) await writeAccountStateCache(data, now(), cache);
-      return { account: { status: data.status, onboarded: data.onboarded }, offline: false };
+      return {
+        account: {
+          status: data.status,
+          onboarded: data.onboarded,
+          ...(data.deletionDueAt === undefined ? {} : { deletionDueAt: data.deletionDueAt }),
+        },
+        offline: false,
+      };
     }
     if (error.code === 'network')
       return { account: await readAccountStateCache(cache), offline: true };

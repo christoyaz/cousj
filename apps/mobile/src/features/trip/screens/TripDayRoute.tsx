@@ -27,7 +27,9 @@ import { DayStatePage } from './DayStatePage';
 import { PassengerDayScreen, type PassengerDayPage } from './PassengerDayScreen';
 import { TripDayScreen } from './TripDayScreen';
 import { hiddenFromAccessibility } from '../../../ui/state';
+import { passengerSeatMarked } from '../trip-wrap-up';
 import { hasWrapUp, opensWrapUp, WrapUpHost } from './WrapUpHost';
+import { EmergencyButton, emergencyEntry, useEmergency } from '../../emergency';
 
 const REF = 'M36';
 
@@ -39,7 +41,7 @@ function PassengerDayRoute({
 }: {
   trip: PassengerDayPage;
   onChanged: () => void;
-  wrapUp: { closed: boolean; onDone: () => void };
+  wrapUp: { closed: boolean; onDone: () => void; onRate: (bookingId: string) => void };
 }) {
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
@@ -60,9 +62,11 @@ function PassengerDayRoute({
   const car = useLiveCar(tripId, live, trip);
   // My mark or my result is read here while the trip still runs for the others (05 M39 Accept, M40, §6.8): a seat
   // marked absent (or under review) reads and contests it, a seat dropped off shows its result.
-  const absent = trip.myBooking.status === 'no_show' || trip.myBooking.status === 'disputed';
+  const absent = passengerSeatMarked(trip.status, trip.myBooking.status);
   const early = trip.myBooking.status === 'completed';
-  const up = opensWrapUp(trip.status, absent || early);
+  // early also covers an interrupted trip on which my seat had completed
+  const up = opensWrapUp(trip.status, absent || early, early);
+  const focused = useIsFocused();
   return (
     <>
       <View style={{ flex: 1 }} {...(up && !wrapUp.closed ? hiddenFromAccessibility : {})}>
@@ -72,12 +76,14 @@ function PassengerDayRoute({
           actions={actions}
           pickupCode={pickupCode}
           car={car}
+          focused={focused}
           onBack={() => router.back()}
           onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
           onMessage={(conversationId) =>
             router.push({ pathname: '/chat/[conversationId]', params: { conversationId } })
           }
         />
+        <EmergencyButton tripId={tripId} entry={emergencyEntry(trip, now, trip.myBooking.status)} />
       </View>
       <WrapUpHost
         tripId={trip.id}
@@ -87,15 +93,18 @@ function PassengerDayRoute({
         campus={trip.campus.shortName}
         absent={absent}
         early={early}
+        completedSeat={early}
         review={trip.myBooking.status === 'disputed'}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
+        onRate={wrapUp.onRate}
       />
     </>
   );
 }
 
 export function TripDayRoute() {
+  const urgence = useEmergency().status === 'on';
   const { t } = useTranslation();
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
@@ -106,7 +115,12 @@ export function TripDayRoute() {
   const wrapUpClosed = wrapUpClosedFor === tripId;
   // A notice tapped over the day opens M26 with its own sheet: this one steps back meanwhile, so there is one.
   const away = !useIsFocused();
-  const wrapUp = { closed: wrapUpClosed || away, onDone: () => setWrapUpClosedFor(tripId) };
+  // The wrap-up also steps back while M48 is open, and comes back with the riders still to rate.
+  const wrapUp = {
+    closed: wrapUpClosed || away,
+    onDone: () => setWrapUpClosedFor(tripId),
+    onRate: (bookingId: string) => router.push(`/rate/${bookingId}`),
+  };
   const now = useNow();
   const actions = useTripDayActions(tripId, refetch);
   useTripTopic(tripId, refetch);
@@ -169,20 +183,32 @@ export function TripDayRoute() {
   if (query.status === 'notFound' || query.trip.relation !== 'driver') {
     return <Redirect href={`/trip/${tripId}`} />;
   }
+  const completedSeat = query.trip.seats.some((seat) => seat.status === 'completed');
   return (
     <>
       <View
         style={{ flex: 1 }}
-        {...(hasWrapUp(query.trip.status) && !wrapUpClosed ? hiddenFromAccessibility : {})}
+        {...(hasWrapUp(query.trip.status, completedSeat) && !wrapUpClosed
+          ? hiddenFromAccessibility
+          : {})}
       >
         <TripDayScreen
           trip={query.trip}
           now={now}
           actions={actions}
           onChanged={refetch}
+          // 03 TR-7: an accident or an emergency opens M50. The trip is over, so there is none to share.
+          onInterrupted={(reason) => {
+            if (urgence && (reason === 'accident' || reason === 'emergency')) {
+              router.push('/emergency');
+            }
+          }}
           onBack={() => router.back()}
           onNavigate={() =>
             router.push({ pathname: '/trip/[tripId]/navigate', params: { tripId: query.trip.id } })
+          }
+          overlay={
+            <EmergencyButton tripId={query.trip.id} entry={emergencyEntry(query.trip, now)} />
           }
         />
       </View>
@@ -190,10 +216,12 @@ export function TripDayRoute() {
         tripId={query.trip.id}
         status={query.trip.status}
         viewer="driver"
+        completedSeat={completedSeat}
         direction={query.trip.direction}
         campus={query.trip.campus.shortName}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
+        onRate={wrapUp.onRate}
       />
       {actions.consent === null ? null : (
         <LiveConsentHost

@@ -34,13 +34,13 @@ Passenger side (M24, M13):
 
 1. From the results the passenger posts the need: point, label, day, time, optional note (`create_passenger_request`). (`find/__tests__/usePostRequest.test.tsx`, `database/40-passenger-pins.test.sql`)
 2. The open request is listed in Requests; removing it cancels its pending invites (`cancel_passenger_request`). (`database/40-passenger-pin-reads.test.sql`, `database/58-invite-links.test.sql`)
-3. An invite arrives (`invite.created`) and is opened from its notification; the Requests boxes (`list_ride_requests`) do not list pending invites. The passenger accepts (with their own route quote) or declines (FS-09). (`database/58-invites.test.sql`, `database/25-request-reads.test.sql`, `database/59-request-kind-guards.test.sql`, `requests/__tests__/InviteAnswer.test.tsx`)
+3. An invite arrives (`invite.created`) and is opened from its notification; it is also listed under To answer in Requests (`list_ride_requests`). The passenger accepts (with their own route quote) or declines (FS-09). (`database/58-invites.test.sql`, `database/25-request-reads.test.sql`, `database/59-request-kind-guards.test.sql`, `requests/__tests__/InviteAnswer.test.tsx`)
 
 Driver side (M28, `FindPassengersScreen`):
 
 1. From the trip, "Find passengers" lists matching requests with an approximate area, time difference and estimated detour (`search_passenger_requests`). (`trip/__tests__/FindPassengersScreen.test.tsx`, `database/53-pin-search.test.sql`)
 2. The driver asks a route quote and sends the invite (`create_invite`); the late-arrival risk must be acknowledged if the stop breaks the promise. (`trip/__tests__/useInviteAction.test.tsx`, `database/58-invites-limits.test.sql`)
-3. The server lets the driver withdraw a pending invite (`withdraw_ride_request`), but no screen on `main` lists a sent invite with that action. (`database/58-invite-decline-withdraw.test.sql`; the missing screen: no test)
+3. A pending invite is listed under Sent in Requests, where the driver can withdraw it (`withdraw_ride_request`). (`database/58-invite-decline-withdraw.test.sql`, `database/87-invite-box.test.sql`)
 
 Alternative: posted requests expire by the minute job; a passenger who accepts one seat has other pending invites for that need withdrawn. (`database/40-passenger-pin-expiry.test.sql`, `database/58-invite-respond.test.sql`)
 

@@ -185,6 +185,7 @@ packages/api-client/          # typed wrappers; admin.* lives in src/admin/
    - `mfa.required` and `aal` = `aal1` → `/mfa` (enrol if `enrolled` is false, else challenge).
    - otherwise → `admin.sessionStart()` (audit `console.session_start`) → `/`. There is no deep-link restore after sign-in in v1: the IdP redirect is a full page load, and keeping the target would need storage or a URL parameter.
 6. Any RPC error `mfa_required` later (for example after a factor was removed) → `/mfa`.
+   - As built (B20): while a dialog shows `mfa_required` or `reauth_required`, the console stays on it (no redirect, the page keeps its rows) so the typed reason is not lost. The server still refuses every call, and the idle and 8-hour timers (§4.4) still apply.
 
 ### 4.3 Token storage (R-5)
 ```ts
@@ -294,6 +295,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_actor uuid := private.require_staff('moderator'); v_r public.reports;
 begin
   perform private.require_reason(p_reason);             -- trim, 10..500 chars → 'reason_required'
+                                                        -- as built, 23 Dec 2026: an e-mail, phone, coordinate or token → 'invalid_input' {reason, personal_data}
   select * into v_r from public.reports where id = p_report_id for update;
   if not found then raise exception using errcode='PT404', message='not_found'; end if;
   if v_r.status <> 'in_review' then                    -- report_status enum of section 02
@@ -338,7 +340,7 @@ grant execute on function public.admin_dismiss_report(uuid, text) to authenticat
 
 ### 5.6 Audit contract
 - Every write RPC calls `private.audit(actor, action, entity, entity_id, diff, reason)` (03 §1.7) in its own transaction. `diff` holds `{field: [before, after]}` for changed fields only, with **no message bodies, e-mails, free-text report details or coordinates** (campus and place coordinates are allowed; they are public places).
-- Sensitive reads are audited too: `report.view`, `report.conversation_view`, `dispute.view`, `user.search`, `user.view`, `ledger.view`, `audit.view`.
+- Sensitive reads are audited too: `report.view`, `report.conversation_view`, `dispute.view`, `user.search`, `user.view`, `search_flag.view`, `ledger.view`, `audit.view`.
 - `user.search` stores `{mode, query_length, result_ids}`, never the query text.
 - Action codes used by the console are listed in §17. `audit_log` is append-only (no `update`/`delete` grant, a trigger that raises).
 
@@ -357,33 +359,34 @@ grant execute on function public.admin_dismiss_report(uuid, text) to authenticat
 ### 6.2 Response headers (Caddy)
 ```caddyfile
 {$CONSOLE_HOST} {
-	root * /srv/console
-	encode zstd gzip
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "no-referrer"
-		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
-		Cross-Origin-Opener-Policy "same-origin"
-		Cross-Origin-Resource-Policy "same-origin"
-		X-Robots-Tag "noindex, nofollow"
-		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: {$API_ORIGIN}; font-src 'self'; connect-src {$API_ORIGIN}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; {$CSP_UPGRADE:upgrade-insecure-requests}"
-		-Server
-	}
-	@html path /index.html
-	header @html Cache-Control "no-store"
-	header /assets/* Cache-Control "public, max-age=31536000, immutable"
-	try_files {path} /index.html
-	templates @html
-	file_server
-	import pii_free_log        # section 01 §7.2 filtered access-log block as a Caddy snippet (snippet name proposed)
+root * /srv/console
+encode zstd gzip
+header {
+Strict-Transport-Security "max-age=31536000; includeSubDomains"
+X-Content-Type-Options "nosniff"
+Referrer-Policy "no-referrer"
+Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
+Cross-Origin-Opener-Policy "same-origin"
+Cross-Origin-Resource-Policy "same-origin"
+X-Robots-Tag "noindex, nofollow"
+Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: {$API_ORIGIN} {$TILES_ORIGIN}; font-src 'self'; connect-src {$API_ORIGIN} {$TILES_ORIGIN}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; {$CSP_UPGRADE:upgrade-insecure-requests}"
+-Server
+}
+@html path /index.html
+header @html Cache-Control "no-store"
+header /assets/* Cache-Control "public, max-age=31536000, immutable"
+try_files {path} /index.html
+templates @html
+file_server
+import pii_free_log        # section 01 §7.2 filtered access-log block as a Caddy snippet (snippet name proposed)
 }
 ```
 - This block lives in section 01's template `infra/caddy/Caddyfile.tmpl`; the headers on every site (01 §7.2) are a subset of these.
 - *Amended Thu 17 Dec 2026 (B18b part 3a, as built):* the site body lives in `infra/caddy/sites/console.caddy`, with the API origin as its argument (`{args[0]}` in place of `{$API_ORIGIN}`); staging's `Caddyfile.tmpl` (B16a) keeps only `import access_log` and `import sites/console.caddy https://api.{$PUBLIC_BASE_DOMAIN}`, and the local prod-like `infra/caddy/console-local.Caddyfile` imports it with `{$API_ORIGIN}`. `{$ERRORS_ORIGIN}` is gone (no error tracking). `CSP_UPGRADE` is never passed to the edge container, so the default applies there. `header @html Cache-Control "no-store"` above never matched `/` or a deep link, since `header` runs before `try_files` rewrites the path: the file matches the response instead (`Content-Type text/html*`). `tools/checks/console-site.test.ts` and `caddyfile.test.ts` pin the rules.
 - **No `wss://` (amended Wed 7 Oct 2026, ADD-SEC-RECON; the earlier text wrongly said that 01 lists it):** 01 §7.2 and this block both leave `wss://api.<domain>` out of `connect-src`, and 08 §16.3, which had it, now copies this block; this section owns the console CSP; the console uses no Realtime (AC-4), so it is left out (RQ-6). `'self'` is not needed in `connect-src` either (the console fetches nothing from its own origin).
 - In CI and the local prod-like run (plain `http://localhost:8088` against an `http://127.0.0.1:54321` API), `CSP_UPGRADE` is set to an empty string, because `upgrade-insecure-requests` would rewrite the API calls to `https`. Browsers ignore HSTS on plain HTTP, so that header can stay. Staging and production leave `CSP_UPGRADE` unset (the default applies).
-- `connect-src` lists only the API origin: no third party (*amended Fri 18 Dec 2026: the error-tracking origin, `ERRORS_ORIGIN`, is gone with the error-tracking server, ADR 0017*). The IdP redirect is a navigation and needs no CSP entry.
+- *As built, Wed 23 Dec 2026 (S0-138, B44):* the site body takes two arguments, the API origin and our own tiles origin `https://tiles.<domain>` (the block's `{$TILES_ORIGIN}`), which `img-src` and `connect-src` list for the campus map preview; the map's worker is a file of the console's origin, covered by `script-src 'self'`.
+- `connect-src` lists only the API origin and the tiles origin: no third party (*amended Fri 18 Dec 2026: the error-tracking origin, `ERRORS_ORIGIN`, is gone with the error-tracking server, ADR 0017*). The IdP redirect is a navigation and needs no CSP entry.
 - `img-src data:` is needed for the TOTP QR code (SVG returned by Supabase, shown as a data URL [V]); the API origin is needed for Storage signed URLs (X1 photos).
 - **Style nonce (AC-6):**
   1. `vite.config.ts` sets `html: { cspNonce: 'CSP_NONCE' }`; Vite then puts `nonce="CSP_NONCE"` on its tags and emits a `<meta property="csp-nonce" nonce="CSP_NONCE">` tag [V; exact attribute to confirm in CON-1, I].
@@ -521,6 +524,7 @@ actioned | dismissed ──reopen (admin, reason)──▶ in_review
 ```
 *(As built, B40 part 2, Thu 17 Dec 2026: a report that was escalated before it closed reopens as `escalated`, via `in_review`, so only an admin decides it again.)*
 *As built (B40 part 1, Thu 17 Dec 2026):* 02's enum as built (B39) is `open`, `in_review`, `escalated`, `actioned`, `dismissed`, so escalation is the state `escalated` and there is no `escalated_at`; `admin_list_reports` takes it as its `escalated` filter (`yes`, `no`, `any`) and lists it first. `admin_get_report` returns the evidence snapshot as filed and no live message.
+*(As built Thu 24 Dec 2026, B39: a report the system filed itself has no reporter and is marked in its evidence. Both reads say `automatic`, and the queue and the detail show "Automatic" as its reporter, not "Deleted member". With no reporter (automatic, or a deleted account), no `report.closed` is sent, and the Dismiss dialog does not promise one.)*
 
 **Queue (`/reports`):**
 - Filters: status (default `open` + `in_review`), escalated (yes / no / any), category (02 enum `report_category`: `harassment`, `inappropriate_message`, `unsafe_driving`, `asked_for_cash_or_fare`, `fake_identity`, `discrimination`, `spam`, `low_rating_followup` X4, `payment` X6, `charter`, `other`), source (where it was filed: profile, chat, trip, rating X4, Urgence screen X5; the data-model section names the column), assigned (me / unassigned / anyone).
@@ -558,16 +562,22 @@ actioned | dismissed ──reopen (admin, reason)──▶ in_review
 | Take / release | `admin_assign_report(id, assignee)` | moderator (assign to another: admin) | `open → in_review`; release `in_review → open`. No reason needed (workflow step); audited *(as built Thu 17 Dec 2026: a moderator does not take a report whose target holds a staff role, §5.3; as built Fri 18 Dec 2026: an escalated report is assigned only to an admin, and assigning a report to the member who holds it changes nothing and writes no audit row)* |
 | View full conversation | `admin_get_report_conversation(id, reason)` | moderator | Only if `reports.conversation_id` is set (else `conversation_not_attached`); returns up to 500 messages of that conversation; reason mandatory; audit `report.conversation_view`; rate limit §6.5 |
 | Remove message | `admin_remove_message(report_id, message_id, reason, client_request_id)` | moderator | The message must belong to the report's conversation (`not_found` otherwise); both members then see "Message removed by moderation" in its place; the evidence snapshot keeps the original; a `moderation_actions` row `remove_content` (`content_kind = 'message'`, 02) |
-| *As built Wed 23 Dec 2026 (B40)* | the two calls above | | The conversation read returns the newest 500 messages, removed ones marked and with their text, to staff who are no party. Removal needs the report `in_review`, or `escalated` for an admin; an admin where the report or the message is a staff member's; the report stays as it is In the console both buttons sit on the attached conversation; "Remove message" on the frozen evidence's messages is not built |
+| *As built Wed 23 Dec 2026 (B40)* | the two calls above | | The conversation read returns the newest 500 messages, removed ones marked and with their text, to staff who are no party. Removal needs the report `in_review`, or `escalated` for an admin; an admin where the report or the message is a staff member's; the report stays as it is. In the console both buttons sit on the attached conversation; "Remove message" on the frozen evidence's messages is not built |
+| *As built Thu 24 Dec 2026 (B40)* | the two calls above | | A message report filed without the reporter's yes has no attached conversation (`has_conversation` false, the read answers `conversation_not_attached`); only the reported message can be removed from it (`not_found` otherwise). A yes given in a thread with no other message reads as a no |
+| *As built Thu 24 Dec 2026 (B40), evidence* | `admin_remove_message` | | "Remove message" is on each message of the evidence too, under the same rules, so a reported message whose conversation was not shared can be removed. The snapshot keeps the text and no removed mark: the console marks only a removal made on the open page, and a second removal is refused as `invalid_state` |
+| *As built Wed 23 Dec 2026 (B40)* | `admin_security_cancel(trip_id, scope, ...)` | | `series_future` cancels every occurrence of the series not yet started and ends the series; a named report must be taken and about the driver or the trip, and stays open; riders, pending requesters and the driver get `trip.security_cancelled`; an admin for a staff driver's trip. Refused as `involved_party`: a rider or pending requester of the trip, and anyone, admins too, who reported the driver or the trip or rode with the driver lately (the sanction rule's windows) |
 | Dismiss | `admin_dismiss_report(id, reason)` | moderator (escalated, or about a staff member: admin) | → `dismissed` (report status and an `audit_log` row `report.dismiss`; no `moderation_actions` row, 02 enum); the reporter gets "Your report was reviewed. Thank you." |
 | Escalate | `admin_escalate_report(id, reason)` | moderator | Sets `escalated_at`; the report stays `in_review`; every admin gets `staff.report_escalated` *(as built Thu 17 Dec 2026, B40 part 2: 02's `report_status` has the state `escalated`, which the queue already filters on, so the report moves `in_review` → `escalated` and no `escalated_at` column exists; the admins who are no party are told, not the actor; dismissing an escalated report is an admin's, and the reporter gets `report.closed` (03 §3.17), not 06's `report.reviewed` template)* |
 | Reopen | `admin_reopen_report(id, reason)` | admin | `actioned` or `dismissed` → `in_review` *(as built Thu 17 Dec 2026, B40 part 2: a report that was escalated before it closed reopens as `escalated`, so a moderator cannot decide it again; the closing is cleared and the assignee kept; as built Fri 18 Dec 2026: a reopening that returns it to `escalated` sends `staff.report_escalated` to the admins again, as an escalation does)* |
-| Warn / suspend / ban | `admin_apply_sanction(user_id, action, reason, user_message, report_ids, client_request_id)` after `admin_preview_sanction(user_id, action)` | warn, suspend: moderator; ban: admin; target is staff: admin | See the sanction table below. All listed reports (they must target this user) → `actioned`. The reporter of each gets "Your report was reviewed. Thank you." (never the outcome) |
+| Warn / suspend / ban | `admin_apply_sanction(user_id, action, reason, user_message, report_ids, client_request_id, reason_code)` after `admin_preview_sanction(user_id, action)` | warn, suspend: moderator; ban: admin; target is staff: admin | See the sanction table below. All listed reports (they must target this user) → `actioned`. The reporter of each gets "Your report was reviewed. Thank you." (never the outcome) |
 | Lift | `admin_lift_sanction(moderation_action_id, reason, client_request_id)` | suspension: moderator; ban: admin | Writes a **new** `moderation_actions` row `lift` (`lifts_action_id` = the original, 02) (the table is append-only, 02 DM-11); the account returns to `active`; cancelled trips are not restored; the member is notified |
+| Lift (departed member) | `admin_lift_departed_ban(report_id, reason)` | admin | Takes back a ban decided on a deleted member's report (03 §3): the code is deleted, or an ordinary ban that was under it comes back; audited; no notice, the account is gone |
 | Remove photo (X1) | `admin_remove_content(kind, target_id, reason, user_message, report_ids, client_request_id)` | moderator | `kind` = `profile_photo` (v1 has no car photo, 01 §11); the Storage object is deleted and the path cleared; a `moderation_actions` row `remove_content` (`content_kind = 'profile_photo'`, 02); the member is notified |
 | Cancel trip for safety | `admin_security_cancel(trip_id, scope, reason, user_message, report_ids, client_request_id)` | moderator | `scope` ∈ `occurrence`, `series_future` (03 `cancel_trip`'s values); only future occurrences; passengers notified "This trip was cancelled by CoUSJ moderation"; bookings get `cancel_reason = 'moderation'`; no reliability mark; full return of held money (X6); a `moderation_actions` row `security_cancel` (RQ-8) |
 
 **Sanctions** (APP-CONCEPT: warn → suspend 7 or 30 days → ban, always a human decision with a reason and an audit record; 03 DL-10). `p_action` ∈ `warn`, `suspend_7d`, `suspend_30d`, `ban`:
+
+*As built Wed 23 Dec 2026 (B40, S0-82):* the reason dialog of a suspension or a ban also asks for the category the member is shown (02 §6.7.3's list, `p_reason_code`). None is picked beforehand, none is taken from the report, and Confirm waits for it; a warning has none.
 | `p_action` | `moderation_actions` row (02 enum `moderation_action_kind`) | Account (`profile_private`, 02 §5.1) | Effects |
 |---|---|---|---|
 | `warn` | `warn` | unchanged | Notification "You received a warning from CoUSJ moderation" + category + optional message. No restriction |
@@ -654,7 +664,7 @@ Late cancellations are not contestable (APP-CONCEPT §2 gives a contest only for
 | Reliability | late cancellations, no-shows, late arrivals (12-month window, 03 `reliability.window`) | Core (counts recorded) / X4 (shown on ride cards) |
 | Blocks | count of system cancellations caused by this member's blocks (03 DL-9); never who was blocked | Core |
 | Vehicle | model, colour, plate, review status | X1 |
-| Ratings | average (after 3), count, tag counts | X4 |
+| Ratings | average (after 3), count, tag counts *(as built Thu 24 Dec 2026, B76: `admin_get_user`'s `ratings` key, null while `features.ratings` is off; tags from revealed ratings only)* | X4 |
 | Wallet | "Open in ledger explorer" button: navigates to `/wallet/ledger` with the user id in router state, never in the query string | X6, admin |
 | Roles | current staff roles | Core |
 
@@ -709,6 +719,7 @@ Column names are section 02's `campuses` (integration pass: `address_label` → 
 - Moving a campus reference point by more than 500 m needs typed confirmation (`MOVE`), since it changes every ETA and the arrival check of that campus. The seeded points of low or medium confidence (CZB-TAA is a proxy point; CZB, CLN, CFDSS and CIS medium) are checked and edited here before launch (OQ-C10).
 - "View on OpenStreetMap" link: `https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=18/{lat}/{lon}` (new tab). No map picker (later version, APP-CONCEPT §5 "admin console extras").
 - **Amended (S0-138, Fri 16 Oct 2026)** beside the form, a **read-only map preview** (about 340 × 340 px, MapLibre GL JS with the app's OpenFreeMap style, no interaction beyond zoom): the reference point and the geofence polygon or the fallback circle, redrawn as the fields change; the tile host is added to the console CSP `img-src`/`connect-src` (08 to confirm). Still no map picker.
+  *As built, Wed 23 Dec 2026 (ADR 0025):* MapLibre GL JS with the app's bundled style and the `map.*` URLs of the public config, our own tiles only (the `openfreemap` fallback draws nothing here: the CSP allows no third party). Where there is no usable config or no WebGL, a sentence replaces the map.
 
 **Places (`/campuses/:id`, "Gates and pickup points" tab):** `places` rows with `campus_id` = this campus.
 | Field | Rule | Tag |
@@ -739,6 +750,8 @@ Column names are section 02's `campuses` (integration pass: `address_label` → 
 
 - **Seed:** the 2026-27 USJ calendar (`https://www.usj.edu.lb/pdf/calendrier27.pdf`, research 02 [V]) and the Lebanese public holidays in it; Eid al-Fitr (10–11 Mar 2027) with `confirmed = false`.
 - **RPCs:** `admin_upsert_holiday(p_holiday jsonb, p_cancel_booked boolean, p_reason, p_dry_run boolean)`, `admin_delete_holiday(p_id, p_reason)` (02 names; 03 §4.12). A date in the past cannot be created, edited or deleted (`past_date`); duplicates → `duplicate_holiday`.
+- *As built Wed 23 Dec 2026 (B44, the database side; decisions log):* also `admin_list_holidays(p_campus_id)`; `p_holiday` keys are `id` (an update), `local_date`, `campus_id`, `name`, `kind`, `confirmed`, `source_url`, `note`, with the date and campus fixed after create; `source_url` is https only (R-6); a dry run needs no reason; a one-off trip counts as an occurrence; only trips not yet left are touched.
+- *As built Wed 23 Dec 2026 (B44, the Calendar page):* the box is ticked only for a new closure, never on an edit; the page lists the academic year from 1 September and later.
 - **Effect on trips (AC-15):**
   - The materialisation job skips the date from its next run (03 §6).
   - Occurrences **already materialised** on that date, to or from the row's campus (every campus when `campus_id` is null), are listed by the dry run ("N trip occurrences with M booked passengers already exist on this date"). Section 03 §3.2 applies on save: the ones **without a booking** are cancelled (reason `holiday`, no mark) and the drivers of **booked** ones get `trip.holiday_prompt` (keep or cancel). The booked ones are cancelled too only if the admin ticks "Also cancel the booked occurrences" (`p_cancel_booked = true`; ticked by default for `closure`, unticked for holidays; typed confirmation `CANCEL DAY`); they are then system cancellations with `cancel_reason = 'holiday'` (02 enum): no reliability mark, full return of held money (X6), every driver and passenger notified.
@@ -763,6 +776,7 @@ Column names are section 02's `campuses` (integration pass: `address_label` → 
 
 - **Which bookings a change affects:** the cancellation, no-show, late-arrival and release values are copied into `bookings.rules_snapshot` at acceptance (03 §1.6), so a change applies to bookings accepted after the save. Request, horizon and matching values apply to the next operation. Each group shows its "applies to" line.
 - The APP-CONCEPT fixed rules that are not tunable (driver cancellation always refunds passengers in full; "Absent" gives 100 % to the driver; 1–4 seats) are shown as read-only text under "Fixed by the product rules".
+- As built (B45): below the settings, admins see **Reference data**: the faculty list and the legal text versions. Publishing shows the kind, version and title and takes a reason; a charter or privacy notice also takes the typed word `PUBLISH`. A refusal keeps the dialog and the typed text.
 - *As built Fri 18 Dec 2026, B45 part 2:* `/rules` (C09) and `/settings` (C10) are one `VersionedSettingsForm` over `admin_list_settings`, each page narrowed to its groups (C09 the 14 rules groups of this section, C10 every other group; C10 tells a moderator it is for admins and reads nothing). The diff of old → new values is the body of the `ReasonDialog` (one step, not a separate dialog before it); a save sends only the changed keys, each with the `expected_version` it was read at, and a `version_conflict` reads the registry again and names the key. The form checks a value against its `value_schema` with a small checker in `@cousj/schemas` (`settingValueIssue`), not generated zod; a list or object key is edited as JSON. Not yet: a sidebar link to the two pages, the history drawer (`admin_settings_history`), the "applies to" lines, the shared bounds fixture file (§11) and the System (read-only facts) group.
 - **Acceptance:** [ ] setting `cancel.passenger_late_before` to 3 h changes the rule for a booking accepted after the save and not for one accepted before (pgTAP on the snapshot); [ ] a value outside bounds returns `invalid_input` with the bound; [ ] a moderator's save returns `forbidden`; [ ] two admins saving the same key: the second gets `version_conflict`.
 
@@ -789,7 +803,9 @@ Admin only. `VersionedSettingsForm` groups, plus read-only system facts.
 - **Row:** time, actor (`UserChip` or "system" / "deployment"), action, entity, reason (truncated).
 - **Detail sheet:** the full reason and the `diff` as escaped JSON; a link to the entity when a console page exists for it.
 - **Not in v1:** export, deletion, editing (none exists), alerting.
-- *As built Wed 23 Dec 2026, B20:* `p_filter` is `{from, to, actor_id, action, entity, entity_id}` (Beirut dates; `action` is a prefix), `p_cursor` is `{at, id}`, at most 50 rows; a row is `{id, at, actor, action, entity, entity_id, reason, diff, withheld}`. Each read writes `audit.view` with the filter used (`entity_id` only when it is a uuid). An admin who is a party (R-11) does not get the rows of a report or contest about them, nor the cancellation a block made of their booking, nor an `audit.view` that asked for one of those (no admin gets a block's cancellation, or a read asking for it, once the 12-month job has removed the booking's members); a decision about them (with the role a ban revoked), or one that closed their report, is `withheld` (no actor, reason or diff, and no match on the actor filter).
+- *As built Wed 23 Dec 2026, B20:* `p_filter` is `{from, to, actor_id, action, entity, entity_id}` (Beirut dates; `action` is a prefix), `p_cursor` is `{at, id}`, at most 50 rows; a row is `{id, at, actor, action, entity, entity_id, reason, diff, withheld}`. Each read writes `audit.view` with the filter used (`entity_id` only when it is a uuid). An admin who is a party (R-11) does not get the rows of a report or contest about them, nor the cancellation a block made of their booking, nor an `audit.view` that asked for one of those (no admin gets a block's cancellation, or a read asking for it, once the 12-month job has removed the booking's members); a decision about them (with the role a ban revoked), or one that closed their report, is `withheld` (no actor, reason or diff, and no match on the actor filter). *As built Thu 24 Dec 2026, B43:* once the 12-month job has deleted a report or contest, nobody can tell who was a party to it, so no admin gets its rows or another admin's search that named it, and every decision that closed it (or whose own row is gone) is `withheld`; the member page and a report's audit rows withhold that decision the same way, and a report kept past its 12 months shows its resolution reason only to whoever closed it. Whoever made a decision still reads it: a standing ban's reason after its report is deleted is visible only to the admin who gave it, which bears on lift decisions. Another admin's search by an id that names nothing is left out.
+- *As built Thu 24 Dec 2026, B40:* a `trip.security_cancel` row is `withheld` from an admin who drove, rode, asked to ride, held a weekly seat or filed a report in any trip that action took, or is a party to a report it named.
+  With `series_future` the series' standing weekly seats end too, and their holders get `series_booking.ended` in the same single push.
 - *As built Wed 23 Dec 2026, B20 (the page):* filters apply on Apply only and a focus never reads again, since each read is audited; the action filter offers one prefix per area; the sheet links to a report, member, contest, campus or the settings, and to nothing for other entities.
 - **Acceptance:** [ ] every RPC in §10 appears with its action code after the E2E suite runs (a coverage test compares the catalogue with the codes found); [ ] a moderator calling `admin_list_audit` gets `forbidden`; [ ] `update audit_log` as the database's `authenticated` role fails, and as the owner the trigger raises.
 
@@ -815,7 +831,7 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 |---|---|---|---|
 | `driver_weight` | 0.5 | 0–1, step 0.05 | APP-CONCEPT §2 |
 | `min_seat_minor` | 100 (US$1.00) | 50–500 | APP-CONCEPT §2 |
-| `rounding_step_minor` (always rounded **down**) | 5 (US$0.05) | one of 1, 5, 10, 25 | APP-CONCEPT §2 |
+| `rounding_step_minor` (always rounded **down**) | 5 (US$0.05) | one of 1, 5, 10 (02 §6.11.6) | APP-CONCEPT §2 |
 | `peak_factor` | 1.14 | 1.00–1.50 | research 11 §2.3 |
 | `peak_windows` | Mon–Fri 06:30–09:30 and 15:30–19:00, Asia/Beirut | ≤ 6 windows, start < end, no overlap per day | research 11 §2.3 |
 | `rw_factor_epa` · `rw_factor_wltp` · `rw_factor_nedc` | 1.00 · 1.20 · 1.40 | each 1.00–2.00 | research 11 §2.3 |
@@ -920,6 +936,7 @@ All in `public`, POST only, `security definer`, `set search_path = ''`, `revoke 
 | `admin_session_start` | moderator | — | `{ started_at }` | `console.session_start` | P1 |
 | `admin_overview` | moderator | `p_campus_id uuid null` (null = every campus) | tile counts (role-filtered) | — | Core |
 | `admin_list_reports` | moderator | `p_filter jsonb`, `p_cursor text`, `p_limit int` | rows + `next_cursor` | — | Core |
+| `admin_list_search_flags` | moderator | `p_day date null` (null = today in Beirut; at most 2 days back) | `{day, threshold, total, rows[{user_id, display_name, searches}]}`, at most 50 rows | `search_flag.view` | Core |
 | `admin_get_report` | moderator | `p_report_id` | report DTO | `report.view` | Core |
 | `admin_assign_report` | moderator | `p_report_id`, `p_assignee uuid null` | DTO | `report.assign` | Core |
 | `admin_get_report_conversation` | moderator | `p_report_id`, `p_reason` | messages | `report.conversation_view` | Core |
@@ -928,7 +945,7 @@ All in `public`, POST only, `security definer`, `set search_path = ''`, `revoke 
 | `admin_escalate_report` | moderator | `p_report_id`, `p_reason` | DTO | `report.escalate` | Core |
 | `admin_reopen_report` | admin | `p_report_id`, `p_reason` | DTO | `report.reopen` | Core |
 | `admin_preview_sanction` | moderator | `p_user_id`, `p_action` | impact counts | — | Core |
-| `admin_apply_sanction` | moderator (ban: admin) | `p_user_id`, `p_action`, `p_reason`, `p_user_message`, `p_report_ids uuid[]`, `p_client_request_id` | action + impact | `moderation.warn` / `.suspend` / `.ban` | Core |
+| `admin_apply_sanction` | moderator (ban: admin) | `p_user_id`, `p_action`, `p_reason`, `p_user_message`, `p_report_ids uuid[]`, `p_client_request_id`, `p_reason_code` (suspend and ban) | action + impact | `moderation.warn` / `.suspend` / `.ban` | Core |
 | `admin_lift_sanction` | moderator (ban: admin) | `p_moderation_action_id`, `p_reason`, `p_client_request_id` | action | `moderation.lift` | Core |
 | `admin_security_cancel` | moderator | `p_trip_id`, `p_scope`, `p_reason`, `p_user_message`, `p_report_ids`, `p_client_request_id` | counts | `trip.security_cancel` | Core |
 | `admin_remove_content` | moderator | `p_kind`, `p_target_id`, `p_reason`, `p_user_message`, `p_report_ids`, `p_client_request_id` | — | `content.remove` | X1 |
@@ -936,7 +953,7 @@ All in `public`, POST only, `security definer`, `set search_path = ''`, `revoke 
 | `admin_get_dispute` | moderator | `p_dispute_id` | DTO incl. timeline | `dispute.view` | Core |
 | `admin_resolve_dispute` | moderator (money held: admin) | `p_dispute_id`, `p_decision` (02 `dispute_decision`), `p_booking_status`, `p_marks`, `p_driver_amount_minor`, `p_reason`, `p_user_message`, `p_client_request_id` | DTO | `dispute.resolve` | Core / X6 |
 | `admin_search_users` | moderator | `p_mode`, `p_query` | ≤ 20 rows + `more_results` | `user.search` | Core |
-| `admin_get_user` | moderator | `p_user_id` | DTO (e-mail for admin; `verified` and the staff-only `verified_on`, the date the mark was earned, §9.5; *as built Fri 18 Dec 2026, B40 part 6:* `active_action_id`, the unlifted ban, else the running unlifted suspension that ends last, or null, for the Decide panel's lift; *as built Fri 18 Dec 2026, B41 part 3:* `reports.received_recent` and `reports.filed_recent`, the 20 newest report links each way (id, category, status, created_at; a report the caller is a party to is left out), and `sanctions`, the 50 newest moderation rows against the member (the reason and the actor withheld on the caller's own page and when the decision closed a report the caller is a party to); *as built Fri 18 Dec 2026, B41 part 5:* `reliability.late_arrivals`, the confirmed late-arrival marks of the 12-month window, beside `no_shows` and `late_cancellations`) | `user.view` | Core |
+| `admin_get_user` | moderator | `p_user_id` | DTO (e-mail for admin; `verified` and the staff-only `verified_on`, the date the mark was earned, §9.5; *as built Fri 18 Dec 2026, B40 part 6:* `active_action_id`, the unlifted ban, else the running unlifted suspension that ends last, or null, for the Decide panel's lift; *as built Fri 18 Dec 2026, B41 part 3:* `reports.received_recent` and `reports.filed_recent`, the 20 newest report links each way (id, category, status, created_at; a report the caller is a party to is left out), and `sanctions`, the 50 newest moderation rows against the member (the reason and the actor withheld on the caller's own page and when the decision closed a report the caller is a party to); *as built Fri 18 Dec 2026, B41 part 5:* `reliability.late_arrivals`, the confirmed late-arrival marks of the 12-month window, beside `no_shows` and `late_cancellations`; *as built Wed 23 Dec 2026, B40:* each `sanctions` row also carries `reason_code`, the category the member is shown, withheld where the reason is) | `user.view` | Core |
 | `admin_list_staff` | admin | — | rows | — | Core |
 | `admin_grant_role` / `admin_revoke_role` | admin | `p_user_id`, `p_role`, `p_reason` | roles | `role.grant` / `role.revoke` | Core |
 | `admin_list_campuses` | moderator | — | every `campuses` row + counts (§9.7 list view) | — | Core |
@@ -953,7 +970,7 @@ All in `public`, POST only, `security definer`, `set search_path = ''`, `revoke 
 | `admin_update_settings` | admin | `p_changes jsonb` (`[{key, value, expected_version}]`), `p_reason` | new versions | `settings.update` (one row per key) | Core |
 | `admin_settings_history` | admin | `p_key` | versions (*as built Fri 18 Dec 2026, B45 part 2c:* the 100 newest `settings.update` audit rows of the key as `{version, old, new, reason, at}`, newest first, never who saved; a value the audit log withheld stays `withheld`; the seed value (version 1) has no row; `not_found` for an unknown key) | — | Core |
 | `admin_list_audit` | admin | `p_filter`, `p_cursor`, `p_limit` | rows (§9.11) | `audit.view` (08: the read itself is audited) | Core |
-| `admin_entity_audit` | moderator (entities they can open) | `p_entity`, `p_entity_id` | ≤ 20 rows (*as built Mon 21 Dec 2026, B20:* only `p_entity = 'report'` so far, any other entity is `invalid_input`; the 20 newest rows as `{action, actor, at, diff, reason}`, newest first, `actor` null for the system; the report's own rows without `report.view`, and the decisions that closed it: `moderation.warn`, `suspend` and `ban` found through `moderation_actions.report_ids` (same kind, moderator, reason and transaction time) and the `moderation.lift` of each; a reporter or target gets `not_found`; no audit row) | — | Core |
+| `admin_entity_audit` | moderator (entities they can open) | `p_entity`, `p_entity_id` | ≤ 20 rows (*as built Wed 23 Dec 2026, B20:* `p_entity` is `report`, `dispute` or `user`, any other is `invalid_input`. A contest's trail is its audit rows without `dispute.view`, and a party gets `not_found`. A member's trail is the decisions about them and, for an admin only, a deletion request and role changes; a decision the reader may not learn (about them, closing a report they are a party to or one since deleted, or one whose own row is gone, with the role revoked by such a ban) is left out, and the reader's own decisions stay. For a report: the 20 newest rows as `{action, actor, at, diff, reason}`, newest first, `actor` null for the system; the report's own rows without `report.view`, and the decisions that closed it: `moderation.warn`, `suspend` and `ban` found through `moderation_actions.report_ids` (same kind, moderator, reason and transaction time) and the `moderation.lift` of each; *since Thu 24 Dec 2026 (B40)* a decision that also closed a report the reader is a party to is left out, and `admin_get_report` gives no `resolution_reason` for it, unless the reader took it (the assignee stays visible); a reporter or target gets `not_found`; no audit row) | — | Core |
 | `admin_list_fuel_prices` | admin | `p_status`, `p_cursor` | rows + diff + notes | — | X3 |
 | `admin_approve_fuel_price` / `admin_reject_fuel_price` | admin | `p_fuel_price_id`, `p_reason` | row | `fuel_price.approve` / `.reject` | X3 |
 | `admin_enter_fuel_price` | admin | grade, price, date, decision no, `p_source_url`, `p_reason` | row | `fuel_price.enter` | X3 |
@@ -1008,7 +1025,7 @@ Reused from 03: `invalid_input` (with `detail.rule` ∈ `min_length`, `max`, `mi
 { "type": "string", "format": "email", "maxLength": 254 }
 { "type": "list", "item": "time_window_factor", "maxItems": 8 }      // named item shapes: time_window_factor, emergency_number, money_minor
 ```
-- Named item shapes are defined once in `packages/schemas` **and** in `private.validate_setting`; a shared fixture file (`packages/schemas/fixtures/settings-bounds.json`) of valid and invalid values runs in both Vitest and pgTAP, so the two validators cannot drift.
+- Named item shapes are defined once in `packages/schemas` **and** in `private.validate_setting`; a shared fixture file (`packages/schemas/fixtures/settings-bounds.json`) of valid and invalid values runs in both Vitest and pgTAP, so the two validators cannot drift. *As built Wed 23 Dec 2026 (B45):* the database side is the integration test `tools/db/settings-bounds.int.test.ts` (the pgTAP runner cannot read the file); the fixtures cover well-formed `value_schema`s; the per-key rules of `private.check_setting_rules` and the int4 limit are the server's alone.
 - `admin_update_settings` applies all changes of one save in one transaction (one version per key, one audit row per key, one shared reason), after `private.validate_setting` and the cross-key checks (for example `late.grace_s < late.full_refund_after_s`, presets ≤ max balance).
 - Keys with side effects have their own RPC and are `editable = false` for the generic RPC: `wallet.enabled`, `wallet.withdrawals_paused`, `features.pricing` when `full_cost_usd_per_km` is empty (checked), `profile` in production (checked).
 - The mobile app reads only the keys it needs through the settings view the data-model section defines; staff-only keys (`moderation.*`, `traffic.*`) are not in it.
@@ -1033,6 +1050,7 @@ Delivered through `private.emit` (03 §1.7) to the staff member's in-app inbox a
 - Deduplication key per item (for example `staff.report_new:<report_id>`); at most one push per staff member per 10 minutes per event type (digest text "3 items need review") [I].
 - *As built Wed 23 Dec 2026 (B40):* `staff.report_new` comes from an insert trigger on `reports`; a report about a staff member goes to the admins only (§5.3); the push limit is one per fixed ten-minute window, with the generic staff text and no digest count.
 - A staff member cannot mute these in v1 (per-type notification settings are X7 and cover them then).
+- *Amended Wed 23 Dec 2026 (B41 staff-alert gap):* a member block does not silence them either: `private.emit` skips a recipient who blocked the actor for every event except `staff.*`, so an admin who blocked the member who filed a report, opened a dispute or granted a role still gets the alert, in the inbox and as a push. The actor still never gets an alert about their own action.
 
 ---
 
@@ -1154,7 +1172,7 @@ Each step starts only when its dependency (another section's step) has merged.
 ---
 
 ## 17. Audit action codes emitted by the console
-`console.access_denied`, `console.session_start`, `audit.view`, `report.view`, `report.assign`, `report.conversation_view`, `report.dismiss`, `report.escalate`, `report.reopen`, `moderation.warn`, `moderation.suspend`, `moderation.ban`, `moderation.lift`, `moderation.remove_message`, `trip.security_cancel`, `content.remove`, `dispute.view`, `dispute.resolve`, `user.search`, `user.view`, `role.grant`, `role.revoke`, `role.bootstrap`, `mfa.reset` (runbook), `campus.create`, `campus.update`, `place.create`, `place.update`, `place.activate`, `place.deactivate`, `calendar.create`, `calendar.update`, `calendar.delete`, `calendar.cancel_day`, `settings.update`, `faculty.upsert`, `legal_document.publish`, `fuel_price.approve`, `fuel_price.reject`, `fuel_price.enter`, `electricity_price.enter`, `fx_rate.enter`, `fx_rate.approve`, `fx_rate.reject`, `pricing.update`, `vehicle_review.approve`, `vehicle_review.downgrade`, `vehicle_review.reject`, `wallet.kill_switch_on`, `wallet.kill_switch_off`, `wallet.withdrawals_pause`, `wallet.withdrawals_resume`, `wallet.invariants_run`, `wallet.release_retry`, `wallet.blocked_refund`, `wallet.adjust`, `wallet.adjust_approve`, `ledger.view`.
+`console.access_denied`, `console.session_start`, `audit.view`, `report.view`, `report.assign`, `report.conversation_view`, `report.dismiss`, `report.escalate`, `report.reopen`, `moderation.warn`, `moderation.suspend`, `moderation.ban`, `moderation.lift`, `moderation.remove_message`, `trip.security_cancel`, `content.remove`, `dispute.view`, `dispute.resolve`, `user.search`, `user.view`, `search_flag.view`, `role.grant`, `role.revoke`, `role.bootstrap`, `mfa.reset` (runbook), `campus.create`, `campus.update`, `place.create`, `place.update`, `place.activate`, `place.deactivate`, `calendar.create`, `calendar.update`, `calendar.delete`, `calendar.cancel_day`, `settings.update`, `faculty.upsert`, `legal_document.publish`, `fuel_price.approve`, `fuel_price.reject`, `fuel_price.enter`, `pricing.fuel_auto_approved` (*B69, Thu 24 Dec 2026: written by the system, as is `fuel_price.reject` for a refused table; S0-139*), `electricity_price.enter`, `fx_rate.enter`, `fx_rate.approve`, `fx_rate.reject`, `pricing.update`, `vehicle_review.approve`, `vehicle_review.downgrade`, `vehicle_review.reject`, `wallet.kill_switch_on`, `wallet.kill_switch_off`, `wallet.withdrawals_pause`, `wallet.withdrawals_resume`, `wallet.invariants_run`, `wallet.release_retry`, `wallet.blocked_refund`, `wallet.adjust`, `wallet.adjust_approve`, `ledger.view`.
 
 ---
 

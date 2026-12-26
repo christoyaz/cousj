@@ -151,7 +151,9 @@ select is((select v #>> '{probe,request}' from ok1), '(accepted,t,t)', 'RQ1 is a
 select is((select v #> '{probe,inbox}' from ok1), jsonb_build_array(jsonb_build_object('type', 'request.accepted', 'ctx',
     jsonb_build_object('request_id', 'a3100000-0000-4000-8000-000000000001', 'trip_id', 'a2800000-0000-4000-8000-000000000001',
       'booking_id', (select v #>> '{ok,booking_id}' from ok1), 'campus_id', (select c.id from public.campuses as c where c.code = 'CST'),
-      'direction', 'to_campus'))), 'U-REQ is told: request.accepted with its ids, no coordinate');
+      'direction', 'to_campus', 'departure_at', (select to_char(t.departure_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from public.trips as t
+      where t.id = 'a2800000-0000-4000-8000-000000000001')))),
+  'U-REQ is told: request.accepted with its ids, no coordinate');
 select is((select v #> '{probe,outbox}' from ok1), '["push.trip_update"]'::jsonb, 'as a push with the generic text key');
 select is((select v #> '{probe,broadcast}' from ok1), '[{"trip_id": "a2800000-0000-4000-8000-000000000001", "edit_seq": 1, "route_version": 3}]'::jsonb,
   'trip: carries trip.updated with the new route version, ids and counters only (id is realtime.send''s own)');

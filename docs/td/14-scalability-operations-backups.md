@@ -39,6 +39,7 @@ Search uses a route corridor in PostGIS with spatial indexes ([chapter 09](09-ma
 | `trip-tick`, `outbox-sweep`            | every minute                   |
 | `auto-close`, `moderation-expiry`      | every 5 minutes                |
 | `push-receipts`                        | every 15 minutes               |
+| `route-retry`                          | every 10 minutes               |
 | `materialise-series`, `export-sweep`   | hourly                         |
 | `privacy-retention`, `core-invariants` | daily                          |
 

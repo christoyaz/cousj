@@ -11,7 +11,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(51);
+select plan(55);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -75,6 +75,13 @@ grant select on facts to public;
 -- The report about U-DRV is closed (a report still open holds the member back, tested in 84).
 select pg_temp.flip($q$ update public.reports set status = 'actioned', closed_at = now() where id = 'a3900000-0000-4000-8000-000000000001' $q$);
 
+-- B57: U-DRV drove with a car of theirs, so their deletion also proves that a car on a ride does not hold it back.
+insert into public.vehicles (id, owner_id, vehicle_model_id, model_year, colour, plate, seats_max)
+select 'c5700000-0000-4000-8000-000000000083', (select drv from facts), m.id, m.model_year_to, 'grey', 'X8383', 4
+from public.vehicle_models as m where m.slug = 'fixture-hatch';
+select pg_temp.flip($q$ update public.trips set vehicle_id = 'c5700000-0000-4000-8000-000000000083'
+  where driver_id = (select drv from facts) $q$);
+
 -- ================================================================================================================
 -- 1. Who may call it, and what it refuses
 -- ================================================================================================================
@@ -94,7 +101,12 @@ select is(pg_temp.refusal(format('select svc.delete_account(%L, null)', (select 
 insert into auth.sessions (id, user_id) select p.session_id, p.user_id from tests.personas as p where p.code in ('U-INV', 'U-DRV')
 on conflict (id) do nothing; -- the fixtures already insert them for the staff guard (B19)
 select pg_temp.flip($q$ update public.trips set status = 'in_progress', started_at = now() where id = 'a2800000-0000-4000-8000-000000000002' $q$);
+-- B26 (S0-124b): a home point goes the moment the deletion is asked.
+insert into private.home_points (user_id, location)
+values ((select inv from facts), extensions.st_setsrid(extensions.st_makepoint(35.62, 33.98), 4326)::extensions.geography);
 select pg_temp.request('U-INV');
+select is((select count(*) from private.home_points as h where h.user_id = (select inv from facts)), 0::bigint,
+  'the home point is gone as soon as the deletion is asked');
 select pg_temp.request('U-DRV');
 select is(private.deletion_ready((select inv from facts), now()), true, 'a member with only a pin is ready at once');
 select is(private.deletion_ready((select acc from facts), now()), false, 'a member who did not ask is not ready');
@@ -177,6 +189,11 @@ select is((select count(*) from public.profiles as p where p.id = (select drv fr
 select is((select count(*) from auth.users as u where u.id = (select drv from facts)), 0::bigint, 'with their sign-in account');
 select is((select t.driver_id from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), null::uuid,
   'their trip stays, with no driver (pseudonymised)');
+-- B75 (08 §20.4): a rating stays with its stars, with no link to the member, whether they received it (RA1) or gave it (RA2).
+select is((select g.stars || ':' || coalesce(g.ratee_id::text, '-') from public.ratings as g where g.id = 'a3b00000-0000-4000-8000-000000000001'),
+  '5:-', 'a rating about them is kept, with no ratee');
+select is((select g.stars || ':' || coalesce(g.rater_id::text, '-') from public.ratings as g where g.id = 'a3b00000-0000-4000-8000-000000000002'),
+  '5:-', 'a rating they gave is kept, with no rater');
 select is((select t.status::text from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), 'cancelled', 'cancelled by the request');
 select is((select d.against_user_id from public.disputes as d where d.id = 'a3800000-0000-4000-8000-0000000000d1'), null::uuid,
   'the open dispute is kept without their id');
@@ -208,6 +225,9 @@ select is(pg_temp.found('Haddad'), array['public.reports']::text[], 'nor is thei
 select is(pg_temp.found('karim.haddad'), '{}'::text[], 'or their e-mail address');
 select is(pg_temp.found('Nassar') || pg_temp.found('rana.nassar') || pg_temp.found((select inv::text from facts)),
   array['private.audit_log', 'public.consents']::text[], 'and the pin''s owner leaves only the audit trail''s and the consent proof''s id: no name, no e-mail');
+
+-- B57: nothing of the car is left, plate included.
+select is(pg_temp.found('X8383'), '{}'::text[], 'the driver''s plate is nowhere');
 
 select * from finish();
 rollback;

@@ -167,7 +167,11 @@ PY
     ! -name "lebanon-$date.pmtiles" ! -name "lebanon-$previous.pmtiles" ! -name "${newest:-none}" -printf '%f\n')
   for keep in "${others[@]}"; do rm -f "$tiles/$keep" || die "installed and logged, but $keep could not be removed"; done
   log "tiles $date installed (lebanon-$date.pmtiles, glyphs, sprites)"
-  log "the app reads it once the setting map.tiles_url is pmtiles://https://tiles.$domain/lebanon-$date.pmtiles"
+  # The app draws no map while any of the three is empty.
+  log 'the app draws this map once these three settings are (console, App settings):'
+  log "  map.glyphs_url = https://tiles.$domain/fonts"
+  log "  map.sprite_url = https://tiles.$domain/sprites/ofm_f384/ofm"
+  log "  map.tiles_url = pmtiles://https://tiles.$domain/lebanon-$date.pmtiles"
 }
 
 # --- mapdata graph: the routing graph arrives the same way (B15; design 01 §9.1; ADR 0024) ---
@@ -858,6 +862,29 @@ if ! storage_schema_ready; then
   log 'Storage made its tables'
 fi
 
+# The same for Auth: b40_end_sessions makes a `language sql` function over auth.sessions, which Postgres checks as
+# it creates it, and only Auth's own migrations make that table. Auth runs its migrations before it listens, so a
+# healthy container has made it. Where postgres may already delete from it (every later deploy), nothing is started.
+auth_wait="${COUSJ_AUTH_WAIT_SECONDS:-300}"
+[[ "$auth_wait" =~ ^[0-9]{1,5}$ ]] || die 'COUSJ_AUTH_WAIT_SECONDS must be a number of seconds'
+auth_schema_ready() {
+  local answer
+  answer="$(psql_as supabase_admin -At -c "select coalesce(has_table_privilege('postgres', to_regclass('auth.sessions'), 'delete'), false)")" ||
+    die 'could not read the Auth tables from the database (psql failed: the log above says why)'
+  [[ "$answer" == t ]]
+}
+if ! auth_schema_ready; then
+  log 'Auth has not made its tables yet (a fresh database): starting it before the migrations'
+  compose "$release" up -d --wait auth || die 'Auth did not start'
+  auth_deadline=$((SECONDS + auth_wait))
+  until auth_schema_ready; do
+    ((SECONDS < auth_deadline)) ||
+      die "Auth did not create auth.sessions within ${auth_wait} s: read its log (docker logs supabase-auth)"
+    sleep 2
+  done
+  log 'Auth made its tables'
+fi
+
 # The migrations, in version order, each in its own transaction with its row in the CLI's own table, so
 # the Supabase CLI reads the same history (01 §5.4.5; ADR 0017 says why not `supabase db push` here).
 psql_as postgres <<'SQL'
@@ -899,6 +926,27 @@ alter database postgres set app.env = :'app_env';
 alter database postgres set app.auth_allowed_providers = :'providers';
 alter database postgres set app.auth_allowed_tids = :'tids';
 alter database postgres set app.auth_allowed_email_domains = :'domains';
+SQL
+
+# The provider the app and the console open (01 §6.2: auth.provider). It is seeded keycloak, which production refuses,
+# so no administrator could sign in to change it: preflight holds AUTH_PROVIDER to azure there. Production only:
+# staging keeps what is saved.
+if [[ "$app_env" == production ]]; then
+  psql_as supabase_admin -v provider="$(env_get AUTH_PROVIDER)" <<'SQL'
+update public.app_settings set value = to_jsonb(:'provider'::text)
+  where key = 'auth.provider' and value is distinct from to_jsonb(:'provider'::text);
+SQL
+fi
+
+# The demo's legal texts (B43). Their migrations publish only where app.env says staging or local, and on a new host
+# every migration ran above, before it was set: so they are asked again here, in a new session that reads it, each in
+# its own transaction (two notices must not share a publication time). They publish nothing in production, and nothing
+# that is already there: the first texts only where there is no charter and no notice at all, so that this never puts a
+# first version over a later one.
+psql_as postgres <<'SQL'
+select private.publish_demo_legal_texts()
+  where not exists (select 1 from public.legal_documents as d where d.kind in ('charter', 'privacy_notice'));
+select private.publish_demo_privacy_v2();
 SQL
 
 # The Vault entries Postgres needs (01 §6.3; 08 §13.3): the internal functions' address and secret for
@@ -943,12 +991,21 @@ psql_as supabase_admin <<'SQL'
 do $$
 declare
   worker text := coalesce(nullif(current_setting('pg_net.username', true), ''), 'postgres');
+  -- The database calls its own functions as postgres (private.call_function: push, receipts, export). The revoke
+  -- from public takes that right from it too, so it gets back by name what net.http_post runs, and no other role does.
+  f regprocedure;
 begin
   execute format('grant select, insert, update, delete on net.http_request_queue, net._http_response to %I',
     worker);
   revoke usage on schema net from public, anon, authenticated;
   revoke execute on all functions in schema net from public, anon, authenticated;
   revoke all on net.http_request_queue, net._http_response from public, anon, authenticated;
+  grant usage on schema net to postgres;
+  grant select, insert on net.http_request_queue to postgres;
+  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'net'::regnamespace
+      and p.proname in ('http_post', '_urlencode_string', '_encode_url_with_params_array', 'wake') loop
+    execute format('grant execute on function %s to postgres', f);
+  end loop;
 end $$;
 SQL
 
