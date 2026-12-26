@@ -15,21 +15,29 @@ import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton, ErrorState, Skeleton } from '../../../ui';
 import { NotFoundRoute } from '../../boot';
 import { OfflineNotice } from '../../connection';
+import { TripCar } from '../../vehicles';
 import { usePersonCard } from '../profile-reads-queries';
 import { PersonCardScreen } from './PersonCardScreen';
 
 /** The reference errors.unknown shows: this screen's id, until a request id exists (05 §4.4). */
 const REF = 'M35';
+const TRIP_CONTEXT = /^trip:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/iu;
 
 export function PersonCardRoute() {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ userId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    userId?: string | string[];
+    context?: string | string[];
+  }>();
   // A list or no value is no id: usePersonCard answers notFound for it without a call.
   const userId = typeof params.userId === 'string' ? params.userId : '';
   const { query, retry } = usePersonCard(userId);
+  // Opened from a trip's driver row (05 M35 `context=trip:<id>`): that trip's car, as far as the server gives it.
+  const context = typeof params.context === 'string' ? params.context : '';
+  const tripId = TRIP_CONTEXT.exec(context)?.[1] ?? null;
   if (query.status === 'notFound') return <NotFoundRoute />;
 
   const onClose = () => {
@@ -47,6 +55,7 @@ export function PersonCardRoute() {
         weeklyDays={null}
         rating={card.rating}
         reliability={card.reliability}
+        car={tripId === null ? null : <TripCar tripId={tripId} onlyDriver={userId} onCard />}
         onReport={() => router.push(`/report/new?subject=user&id=${card.id}`)}
         onBlock={() => router.push(`/block/${card.id}`)}
       />
