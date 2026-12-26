@@ -37,7 +37,9 @@ export function usePendingRatings(
     void (async () => listPendingRatings(getSupabase(), controller.signal))()
       .then(queryOf, () => FAILED)
       .then((next) => {
-        if (live) setQuery(next);
+        // A re-read that fails keeps what was shown (05 §4.1 S-ERR); `refetch` starts from loading.
+        if (live)
+          setQuery((shown) => (next.status === 'error' && shown.status === 'ready' ? shown : next));
       })
       .finally(() => clearTimeout(timer));
     return () => {
