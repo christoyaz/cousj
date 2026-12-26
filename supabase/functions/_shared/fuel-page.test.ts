@@ -1,5 +1,5 @@
 // The IPT page reader (design 04 §7.7.1 step 1; 08 PR-8 "strict parsing"; B69): one dated heading, one table, one price
-// a grade, or nothing. The pages are SYNTHETIC (./synthetic-page.ts): they prove the rules, not that IPT's page has
+// a grade, or nothing. The pages are SYNTHETIC (./testing/fuel-page.ts): they prove the rules, not that IPT's page has
 // this shape.
 import assert from 'node:assert/strict';
 import { parseFuelPage } from './fuel-page.ts';
@@ -576,3 +576,74 @@ Deno.test('a rowspan, or a <font> that leaves an svg, gives no table', () => {
     }),
   });
 });
+
+// A newer table, hidden from this reader by HTML it would read otherwise than a browser does.
+const NEWER = `${HEADING.replace('25 / 09', '02 / 10')}${table([['UNL 95', '2,945,000']])}`;
+
+Deno.test('only HTML whitespace ends a raw element', () => {
+  const pages: Record<string, string> = {};
+  for (const [name, space] of Object.entries({
+    'a hard space': '\u00a0',
+    'a vertical tab': '\v',
+  })) {
+    pages[name] = syntheticPage({
+      heading: `<script></script${space}>${HEADING}`,
+      table: `${table()}<style></script>${NEWER}</style>`,
+    });
+  }
+  refused(pages);
+});
+
+Deno.test('an end tag of the other foreign root gives no table', () => {
+  refused({
+    'math in svg': syntheticPage({
+      heading: `<svg></math><style>${NEWER}<div hidden></style></svg></math>${HEADING}`,
+      table: `${table()}</div>`,
+    }),
+    'svg in math': syntheticPage({
+      heading: `<math></svg><style>${NEWER}<div hidden></style></math></svg>${HEADING}`,
+      table: `${table()}</div>`,
+    }),
+  });
+});
+
+Deno.test('a template ends where a browser ends it, not at a quoted or commented end tag', () => {
+  const inert = (mark: string) =>
+    syntheticPage({ heading: `<template>${mark}${HEADING}`, table: `${table()}</template>` });
+  refused({
+    'an end tag in a comment': inert('<!-- </template> -->'),
+    'an end tag in an attribute': inert('<a title="</template>"></a>'),
+    'an end tag in a script': inert('<script>"</template>"</script>'),
+  });
+  assert.deepEqual(
+    parseFuelPage(
+      syntheticPage({ heading: `<template><!-- </template> --></template>${HEADING}` }),
+    ),
+    EXPECTED,
+  );
+});
+
+Deno.test('a misplaced end tag under a hidden element gives no table', () => {
+  refused({
+    'a span across cells': syntheticPage({
+      heading: `<div hidden><span><table><tr><td></span></div>${HEADING}`,
+      table: `${table()}</td></tr></table></div>`,
+    }),
+    'a div across a marquee': syntheticPage({
+      heading: `<section hidden><div><marquee></div></section>${HEADING}`,
+      table: `${table()}</marquee></section>`,
+    }),
+  });
+});
+
+Deno.test(
+  'a frameset, an unclosed soft hyphen or a figure parted by middle dots gives no table',
+  () => {
+    const after = (text: string) => syntheticPage({ table: `${table()}<p>${text}</p>` });
+    refused({
+      'a frameset': syntheticPage({ heading: `<frameset></frameset>${HEADING}` }),
+      'a soft hyphen without its semicolon': after('2,9&shy45,000'),
+      'middle dots': after('2&middot;945&middot;000'),
+    });
+  },
+);
