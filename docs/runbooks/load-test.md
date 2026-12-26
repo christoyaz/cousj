@@ -100,9 +100,11 @@ it is over, after a good run, a stopped run or a thrown request; a run refused b
 Reading: a client maximum far above the database's max_ms means the wait is in the pool, the function or the gateway (the
 first two windows say which); step 3 slower than step 1 by about the number of members is a queue on 2 CPUs; a fast step 4 is
 first-call cost (plan, worker, connection). The local reference, the whole stack on 2 CPUs, is in
-`evidence/load/2026-12-24-staging-reads.md`: 20 first searches took a median of 0.44 to 0.77 s (largest 0.92 s) there, against 1.14 to 2.85 s as the client saw them on staging at 04:57Z (0.76 to 2.9 s in the server's log).
+`evidence/load/2026-12-24-staging-reads.md`: 20 first searches took a median of 0.44 to 0.77 s (largest 0.92 s) there, against 1.14 to 2.85 s as the client saw them on staging at 04:57Z (0.76 to 2.9 s in the server's log). Added Sat 26 Dec 2026: most of those searches matched no trip (correction in that file).
 
-Run once on 26 Dec 2026 (55 searches, none failed; medians 733, 799, 1,446 and 590 ms): `evidence/load/2026-12-26-staging-stepped-search.md`. The student's PC manager decided not to run it again without a new reason.
+Run once on 26 Dec 2026 (55 searches, none failed; medians 733, 799, 1,446 and 590 ms): `evidence/load/2026-12-26-staging-stepped-search.md`. The student's PC manager decided not to run it again without a new reason. **Its searches matched no trip** (the dated correction in that file), so its
+times are those of an empty search. Before another run: reset the demo on staging that day, so that tomorrow's trip the
+tool searches for exists, and check that one search returns at least one row.
 
 ## The signed-in scenarios (local stack; on staging only the small run above)
 
