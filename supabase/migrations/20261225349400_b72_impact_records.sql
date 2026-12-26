@@ -1,7 +1,11 @@
 -- B72 part 1 (design 04 §8.1; 02 §6.1.2, §6.4.5, §6.11.7; 03 TR-8): the Impact USJ figures, frozen once per completed
--- seat when its trip completes. The totals and get_impact_summary follow in part 2. As built, until the price tables
--- land: money_saved_minor is null (never a made-up zero), the peak factor is 1 (trips.peak_applied comes with B70)
--- and no passenger has a registered car (B57), so the default 8.0 L/100 km applies.
+-- seat when its trip completes. The totals and get_impact_summary follow in part 2. As built, until the prices are
+-- wired into bookings: money_saved_minor is null (never a made-up zero), the peak factor is 1 (trips.peak_applied comes
+-- with B70) and the default 8.0 L/100 km applies; a member's own car (B57) is read before features.vehicles goes on.
+--
+-- replaces: private.apply_insertion_quote 20261225332000
+-- replaces: private.export_data 20261225348300
+-- replaces: private.job_complete_trips 20261216008000
 
 create type public.commute_counterfactual as enum
   ('drive_alone', 'dropped_off', 'bus_taxi_service', 'walk_other', 'not_answered');
@@ -60,14 +64,21 @@ as $$
     select t.id, t.campus_id, t.direction, (t.departure_at at time zone 'Asia/Beirut')::date as occurred_on,
       greatest(0, t.route_distance_m - t.base_distance_m) as detour_m, t.route_status = 'stale' as stale
     from public.trips as t
-    -- 'stale': a seat was released and B15's recompute has not run (private.release_booking). The last real route (it
-    -- has a dataset version; an estimate has none, 04 §3.7) still describes the drive, so one rider's cancel or
-    -- absence does not take the others' figures away.
+    -- 'stale': a stop was removed or added and the route recompute has not applied (B36). The last real route (it has
+    -- a dataset version; an estimate has none, 04 §3.7) still describes the drive after a removal, so one rider's cancel
+    -- or absence does not take the others' figures away. It never ran by an added stop (a weekly renewal), which has no
+    -- leg: then nothing is written for the trip.
     where t.id = p_trip_id
       and (t.route_status = 'ready' or t.route_status = 'stale' and t.osrm_dataset_version is not null)
       and t.route_distance_m is not null and t.base_distance_m is not null
+      and not (t.route_status = 'stale' and exists (select 1 from public.trip_stops as n
+        where n.trip_id = t.id and n.status <> 'removed' and n.seq > 0 and n.leg_distance_m is null))
   ), seats as (
-    select b.id, b.direct_distance_m as direct_m, s.seq,
+    -- A weekly seat's later dates are booked without a quote (B37): the same pin and campus, so the distance of the
+    -- seat's first booking.
+    select b.id, coalesce(b.direct_distance_m, (select f.direct_distance_m from public.bookings as f
+        where f.series_booking_id = b.series_booking_id and f.direct_distance_m is not null
+        order by f.created_at, f.id limit 1)) as direct_m, s.seq,
       case coalesce(p.commute_counterfactual, 'not_answered')
         when 'drive_alone' then 1.0 when 'dropped_off' then 1.0 when 'not_answered' then 0.5 else 0.0 end as s_p,
       pg_catalog.count(*) over () as riders

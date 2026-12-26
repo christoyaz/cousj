@@ -1,6 +1,8 @@
 -- B72 part 2b (design 04 §8, 02 §6.11.7, §7.1; 05 M15b): USJ's Impact totals of this semester, added to get_impact_summary
 -- (part 2a holds the member's own figures and its answer). Off with features.pricing. A figure that does not exist is null,
 -- never zero: with no real route there is no record (04 §3.7).
+--
+-- replaces: public.get_impact_summary 20261225349500
 
 create view private.impact_totals as
 select r.campus_id, pg_catalog.date_trunc('month', r.occurred_on::timestamp)::date as month,

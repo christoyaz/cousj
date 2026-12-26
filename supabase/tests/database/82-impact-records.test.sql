@@ -1,5 +1,5 @@
 -- B72 part 1 (design 04 §8.1, §8.3 golden I1-I4; 02 §6.11.7; 03 TR-8): the Impact USJ figures, frozen once per
--- completed seat when its trip completes. Money stays null until the fuel price tables exist (B69). An estimated
+-- completed seat when its trip completes. Money stays null until prices are wired into bookings (B70). An estimated
 -- distance never counts (04 §3.7). Fictitious people only; everything rolls back.
 begin;
 \set cousj_fixtures true
@@ -68,7 +68,7 @@ select pg_temp.arrived('ready', null);
 select private.job_complete_trips(now());
 select is((select count(*)::int from public.impact_records), 0, 'no direct distance, no record');
 
--- Another rider cancelled and the recompute has not run (B15): the last real route still counts, their leg with it,
+-- Another rider cancelled and the recompute has not applied (B36): the last real route still counts, their leg with it,
 -- and B1 keeps a figure. A 'stale' route that was never a real one (no dataset version) does not.
 create function pg_temp.released(p_dataset text) returns void
 language plpgsql as $$
