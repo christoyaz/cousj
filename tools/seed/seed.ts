@@ -273,7 +273,8 @@ export function keptPlacesSql(): string {
   return demoPlaces()
     .filter((p) => reference.kept.includes(p.name))
     .map(
-      (p) => `update public.places set location = ${pointSql(p.point)}::geography
+      (p) => `-- A kept town moves back from its node (demo-places.json).
+update public.places set location = ${pointSql(p.point)}::geography
 where id = ${lit(p.id)}::uuid and extensions.st_dwithin(location, ${pointSql(reference.corrected[p.name] ?? p.point)}::geography, 1);
 `,
     )

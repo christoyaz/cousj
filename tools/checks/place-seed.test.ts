@@ -4,7 +4,14 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { demoPlaces, placesSql, pointNamed, seededPoint, keptPlacesSql } from '../seed/seed.ts';
+import {
+  demoPlaces,
+  placesSql,
+  pointNamed,
+  seededPoint,
+  keptPlacesSql,
+  demoSql,
+} from '../seed/seed.ts';
 import { read, repoRoot } from './lib/repo.ts';
 
 const folder = 'supabase/migrations';
@@ -126,8 +133,15 @@ describe('the names of the demo pins', () => {
 
   it('puts a moved town back where its seeded trips expect it', () => {
     expect(keptPlacesSql()).toBe(
-      "update public.places set location = 'SRID=4326;POINT(35.6125 33.968)'::geography\n" +
+      '-- A kept town moves back from its node (demo-places.json).\n' +
+        "update public.places set location = 'SRID=4326;POINT(35.6125 33.968)'::geography\n" +
         "where id = 'e542c6b7-5100-46a7-840a-610bb872f36b'::uuid and extensions.st_dwithin(location, 'SRID=4326;POINT(35.6152 33.9559)'::geography, 1);\n",
     );
+  });
+
+  it('runs that statement in a load of the demo data, after the places', () => {
+    const load = demoSql(new Date('2026-12-30T08:00:00Z'));
+    expect(load).toContain(keptPlacesSql());
+    expect(load.indexOf(keptPlacesSql())).toBeGreaterThan(load.indexOf(placesSql()));
   });
 });
