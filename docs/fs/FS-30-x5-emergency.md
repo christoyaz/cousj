@@ -31,7 +31,7 @@
 
 1. The member taps the Emergency button of a trip page (from 60 minutes before departure), the Emergency row in Settings, or the link on the "update required" page (M50).
 2. M50 shows three call cards: Police 112, Red Cross 140, Civil Defence 125. A tap hands the number to the phone's dialler; nothing is dialled by the app.
-3. From a trip, **Share trip details** opens the phone's share sheet with text only: the driver's name or the passengers' names, the place and times, and a short trip reference.
+3. From a trip, **Share trip details** opens the phone's share sheet with text only: the driver's name or the passengers' names, the place and times, and a short trip reference; with `features.vehicles` on, the car and its plate too.
 
 Alternative flows:
 
@@ -48,7 +48,7 @@ Alternative flows:
 - `urgence.numbers`: 112 first, at most 8 numbers, each with an https source and a "checked on" date; an admin edits it on C10.
 - CoUSJ does not monitor trips and calls nobody. The word "SOS" is never used.
 - The share card is never written to disk, is forgotten at sign-out and is dropped when the server refuses it. No live-location link exists.
-- The car is not in the text yet (X1).
+- With `features.vehicles` on (X1; off today), the text also names the trip's car and its plate, as far as the caller may see them.
 
 <!-- /hand:rules -->
 

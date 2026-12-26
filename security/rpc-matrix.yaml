@@ -2846,6 +2846,7 @@ private:
     - private.audit_log_chain()
     - private.audit(uuid, text, text, text, jsonb, text)
     - private.verify_audit_chain()
+    - private.purge_audit_log(timestamp with time zone) # B43: the audit log's 12-month removal behind a chain checkpoint; the nightly privacy-retention job calls it
     # B11a, 02 §5.1, §5.3 (drafted by Claude from 02 §5.1's internal-helper family): the block helpers.
     - private.block_set(uuid)
     - private.is_blocked_between(uuid, uuid)
