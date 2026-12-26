@@ -4,7 +4,8 @@
 # karim.haddad.
 # State it needs: the local stack; `pnpm demo:reset --target local --today-in 220`; then, on the LOCAL database only,
 # features.ratings on (psql: update public.app_settings set value = 'true' where key = 'features.ratings';), never on
-# staging or production before the new privacy notice. It starts with arr-01's driver side (Karim taps Arrived), so
+# staging or production before the new privacy notice. The Android lane does both itself (tools/ci/maestro-run.ts
+# flowSql, flowEnv). It starts with arr-01's driver side (Karim taps Arrived), so
 # there is an arrived trip to rate. The counts it asserts need the seed's ratings (supabase/seed/demo-ratings.json, PR 1144). By hand, give CLEAR_CHROME=yes on an emulator, since a second persona signs in.
 # Tagged e4-01 and not `core`: the nightly suite runs with features.ratings off.
 # Not covered: the 7-day window closing, the low-star report offer, Karim's person card seen by others, iOS. NOT RUN: never run on a device or an
