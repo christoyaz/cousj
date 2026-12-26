@@ -1,0 +1,104 @@
+# map-01, part 2 (05 §19.2; demo scene DS-03): the passenger's two map screens, M23 (the results) and M26 (the trip
+# detail opened from a result), change height by their handle button only (S0-93: no chevron, "Show more" then "Show
+# less"; no `swipe`): peek, half, full, peek. The pinned action stays visible at every height (M23: `results.action`,
+# "Post a request", always drawn; M26: `trip.action`, "Request a seat" for a prospect). Part 1 is map/sheet-heights.yaml (M17, M28, M36). Since the
+# sheets of M23 and M26 became AppBottomSheet (22 Dec 2026) the earlier "nothing to assert" is gone.
+# Run it as a passenger with no seat on the trip, as find/search-request.yaml does: MAESTRO_PERSONA_USERNAME=rana.nassar
+# (the sign-in sub-flow defaults to the driver), and SEARCH_DAY (REQUIRED: the day chip's text, "Tomorrow" or e.g.
+# "Tue 29 Dec"; a day on which Karim Haddad has an unbooked trip, on the bare seed T1's day that is not a Monday), the
+# campus is CST. State it needs: `pnpm demo:reset --target local`. The Android lane gives the persona and the day
+# (tools/ci/maestro-run.ts flowEnv).
+# M23 opens at half when two or more drivers match and at peek with one, so the steps take the handle until "Show
+# less" shows, then go down by the same button.
+# Not asserted, and so not covered: the zoom buttons at each height, the driver row at M23's peek when another driver is the best match, and the
+# "Pickup / Arrives by" lines. The map
+# attribution is asserted by its id (`map-attribution`) on each page's full height.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 25 Dec 2026. Android only
+# for the time (set-time.yaml).
+appId: app.cousj.dev
+tags:
+  - map
+  - core
+  - scene:DS-03
+---
+- assertTrue:
+    condition: ${typeof SEARCH_DAY !== 'undefined' && !!SEARCH_DAY}
+    label: 'SEARCH_DAY was given (maestro test -e SEARCH_DAY="Tue 29 Dec")'
+- runFlow:
+    file: ../common/search-to-campus.yaml
+    env:
+      CAMPUS_CODE: 'CST'
+      DAY: '${SEARCH_DAY}'
+# M23: the results, at the height the answer opened them (half with two or more matches, peek with one).
+- extendedWaitUntil:
+    visible:
+      id: 'results.sheet-handle'
+    timeout: 30000
+- assertVisible:
+    id: 'results.row.0'
+- assertVisible:
+    id: 'results.action'
+# Up to full: "Show less" shows at full only. At most two taps from peek.
+- repeat:
+    times: 2
+    while:
+      notVisible: 'Show less'
+    commands:
+      - tapOn:
+          id: 'results.sheet-handle'
+- assertVisible: 'Show less'
+- assertVisible:
+    id: 'results.action'
+- assertVisible:
+    id: 'map-attribution'
+- takeScreenshot: map-01-m23-full
+# Full to peek: the best match stays in the peek.
+- tapOn:
+    id: 'results.sheet-handle'
+- assertVisible: 'Show more'
+- assertVisible:
+    id: 'results.row.0'
+- assertVisible:
+    id: 'results.action'
+- takeScreenshot: map-01-m23-peek
+# Peek to half, and half to full again: two taps up prove the middle height exists.
+- tapOn:
+    id: 'results.sheet-handle'
+- assertVisible: 'Show more'
+- assertVisible:
+    id: 'results.action'
+- tapOn:
+    id: 'results.sheet-handle'
+- assertVisible: 'Show less'
+# M26: the best match opened by its first line (the times; a tap on the driver row opens the person card instead); the
+# trip page's sheet opens at peek.
+- tapOn:
+    id: 'results.row.0-first-line'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet-handle'
+    timeout: 60000
+- assertVisible: 'Show more'
+- assertVisible:
+    id: 'trip.card'
+- assertVisible:
+    id: 'trip.action'
+- takeScreenshot: map-01-m26-peek
+- tapOn:
+    id: 'trip.sheet-handle'
+- assertVisible: 'Show more'
+- assertVisible:
+    id: 'trip.action'
+- tapOn:
+    id: 'trip.sheet-handle'
+- assertVisible: 'Show less'
+- assertVisible:
+    id: 'trip.action'
+- assertVisible:
+    id: 'map-attribution'
+- takeScreenshot: map-01-m26-full
+- tapOn:
+    id: 'trip.sheet-handle'
+- assertVisible: 'Show more'
+- assertVisible:
+    id: 'trip.card'

@@ -4,7 +4,8 @@
 // promise"), with no name. Done is the only way out. Fed by props: the host reads the server and holds the open
 // state. A seat the viewer may contest (M41) carries a text button, "Contest the mark" for the driver and
 // "Something's wrong?" for a passenger; a seat the viewer's own contest holds under review carries "Withdraw the
-// contest" (M41 writes withdraw_contest). Not here yet (owed): the money line (X6) and Rate (X4), each behind its own step.
+// contest" (M41 writes withdraw_contest). "Rate <name>" leads to M48 for a ride still to rate (X4). Not here yet
+// (owed): the money line (X6), behind its own step.
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { useState, type Ref } from 'react';
@@ -43,6 +44,9 @@ export interface WrapUpSheetProps {
   withdrawError?: string | undefined;
   /** The title's header, where the host moves focus once the sheet is open. */
   titleRef?: Ref<View>;
+  /** The rides of this trip still to rate (M48), by the other member's full name. */
+  toRate?: readonly { bookingId: string; name: string }[];
+  onRate?: ((bookingId: string) => void) | undefined;
 }
 
 function Line({ tone, text }: { tone: LineTone; text: string }) {
@@ -77,6 +81,8 @@ export function WrapUpSheet({
   withdrawing = false,
   withdrawError,
   titleRef,
+  toRate = [],
+  onRate,
 }: WrapUpSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -194,6 +200,15 @@ export function WrapUpSheet({
             />
           )}
         </View>
+      ))}
+      {toRate.map((ride) => (
+        <AppButton
+          key={ride.bookingId}
+          variant="text"
+          label={t('wrapup.rate', { name: ride.name })}
+          onPress={() => onRate?.(ride.bookingId)}
+          testID="wrapup.rate"
+        />
       ))}
       <AppButton label={t('common.done')} onPress={onDone} testID="wrapup.done" />
     </ScrollView>

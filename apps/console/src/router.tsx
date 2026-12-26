@@ -83,6 +83,18 @@ export function createRoutes(
           }),
         },
         {
+          path: 'pricing',
+          lazy: async () => ({
+            Component: (await import('./pages/pricing/FuelPage')).FuelPage,
+          }),
+        },
+        {
+          path: 'calendar',
+          lazy: async () => ({
+            Component: (await import('./pages/calendar/CalendarPage')).CalendarPage,
+          }),
+        },
+        {
           path: 'rules',
           lazy: async () => ({
             Component: (await import('./pages/settings/RulesPage')).RulesPage,

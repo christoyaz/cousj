@@ -228,3 +228,27 @@ describe('parseRideRequest', () => {
     expect(parseRideRequest(answer)).toBeNull();
   });
 });
+
+// B76 (X4): a pending request's other member also carries the counts and the grouped average.
+describe('ride requests: ratings and reliability', () => {
+  const rated = {
+    ...person,
+    reliability: { late_cancellations: 1, no_shows: 0, late_arrivals: 2 },
+    rating: { average: 4.5, count: 6 },
+  };
+  const out = {
+    ...memberOut,
+    reliability: { lateCancellations: 1, noShows: 0, lateArrivals: 2 },
+    rating: { average: 4.5, count: 6 },
+  };
+
+  it('reads them on a row and on one request', () => {
+    expect(parseRideRequestList([{ ...row, other_member: rated }])?.[0]?.otherMember).toEqual(out);
+    expect(parseRideRequest({ ...detail, other_member: rated })?.otherMember).toEqual(out);
+  });
+
+  it('refuses counts that are no counts', () => {
+    const bad = { ...rated, reliability: { ...rated.reliability, no_shows: -1 } };
+    expect(parseRideRequest({ ...detail, other_member: bad })).toBeNull();
+  });
+});

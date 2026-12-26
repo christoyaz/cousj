@@ -17,6 +17,7 @@ const RULES: PublishRules = {
   minLeadMinutes: 30,
   localTimeWindow: { start: '05:00', end: '22:59' },
   maxPromiseSpanHours: 3,
+  publishHorizonDays: 7,
 };
 // Mon 12 Oct 2026, 09:41 in Beirut (UTC+3).
 const NOW = new Date('2026-10-12T06:41:00Z');
@@ -46,6 +47,24 @@ describe('the point', () => {
     form = publishFormReducer(form, { type: 'campus', campusId: 'csh' });
     form = publishFormReducer(form, { type: 'direction', direction: 'from_campus' });
     expect(form.place).toEqual(filled().place);
+  });
+});
+
+describe('the home point (02 S0-124b)', () => {
+  const home = { label: 'Zouk Mosbeh', lat: 33.95123456, lng: 35.62 };
+
+  it('fills an empty point, rounded as any point is', () => {
+    const form = publishFormReducer(initialPublishForm(NOW, 'cst'), {
+      type: 'prefill',
+      place: home,
+    });
+    expect(form.place).toEqual({ label: 'Zouk Mosbeh', lat: 33.95123, lng: 35.62 });
+  });
+
+  it('never replaces a point the member chose', () => {
+    expect(publishFormReducer(filled(), { type: 'prefill', place: home }).place).toEqual(
+      filled().place,
+    );
   });
 });
 
@@ -169,6 +188,19 @@ describe('routeStepIssues: draft.ts on the chosen Beirut day', () => {
   it('ignores the arrival time of a trip from the campus', () => {
     const form = filled({ direction: 'from_campus', leaveAt: '17:30', arriveBy: '07:00' });
     expect(routeStepIssues(form, NOW, RULES, DRIVE_22)).toEqual([]);
+  });
+});
+
+describe('routeStepIssues: the publish horizon (03 §4.2 steps 6 and 7)', () => {
+  // NOW is Mon 12 Oct 2026, 09:41 in Beirut; 17:00 a week on is past 7 × 24 h.
+  const lastDayLate = { day: '2026-10-19', leaveAt: '17:00', direction: 'from_campus' as const };
+
+  it('refuses a one-off there', () => {
+    expect(routeStepIssues(filled(lastDayLate), NOW, RULES)).toMatchObject([{ rule: 'horizon' }]);
+  });
+
+  it('keeps a weekly trip: the server makes its dates as they come inside the horizon', () => {
+    expect(routeStepIssues(filled({ ...lastDayLate, repeat: true }), NOW, RULES)).toEqual([]);
   });
 });
 

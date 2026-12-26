@@ -25,6 +25,7 @@ describe('parseAccountState', () => {
     expect(parseAccountState(answer)).toEqual({
       status: 'active',
       suspendedUntil: null,
+      reasonCode: null,
       statusChangedAt: '2026-11-28T09:00:00.123456+00:00',
       onboarded: true,
       onboardedAt: '2026-11-28T09:05:00+00:00',
@@ -105,5 +106,31 @@ describe('parseAccountState', () => {
     for (const value of [null, undefined, [], 'active', 1, true]) {
       expect(parseAccountState(value)).toBeNull();
     }
+  });
+
+  it('reads the date the server gives for a scheduled deletion, and leaves it out otherwise (B43)', () => {
+    const scheduled = parseAccountState({
+      ...answer,
+      deletion_requested_at: '2026-12-24T09:00:00+00:00',
+      deletion_due_at: '2027-01-03T09:00:00+00:00',
+    });
+    expect(scheduled?.deletionRequestedAt).toBe('2026-12-24T09:00:00+00:00');
+    expect(scheduled?.deletionDueAt).toBe('2027-01-03T09:00:00+00:00');
+    expect(parseAccountState({ ...answer, deletion_due_at: null })?.deletionDueAt).toBeUndefined();
+    expect(parseAccountState(answer)?.deletionDueAt).toBeUndefined();
+  });
+
+  it('is malformed when the date is not a timestamp', () => {
+    expect(parseAccountState({ ...answer, deletion_due_at: 'soon' })).toBeNull();
+  });
+});
+
+describe('parseAccountState: the reason category (05 M09, S0-82)', () => {
+  it('keeps the code, and reads an answer without one as none', () => {
+    expect(parseAccountState({ ...answer, reason_code: 'harassment' })?.reasonCode).toBe(
+      'harassment',
+    );
+    expect(parseAccountState({ ...answer, reason_code: null })?.reasonCode).toBeNull();
+    expect(parseAccountState(answer)?.reasonCode).toBeNull();
   });
 });

@@ -185,8 +185,10 @@ describe('RPC_ERROR_CODES', () => {
       'confirm_early_required',
       'conversation_not_attached',
       'driver_attestation_required',
+      'duplicate_holiday',
       'duplicate_request',
       'forbidden',
+      'fuel_price_invalid',
       'gate_too_far',
       'horizon_exceeded',
       'idempotency_key_reused',
@@ -197,9 +199,11 @@ describe('RPC_ERROR_CODES', () => {
       'last_admin',
       'late_fee_not_acknowledged',
       'late_risk_not_acknowledged',
+      'limit_reached',
       'live_consent_required',
       'mfa_required',
       'not_found',
+      'past_date',
       'pin_out_of_area',
       'promise_impossible',
       'quote_expired',
@@ -210,16 +214,23 @@ describe('RPC_ERROR_CODES', () => {
       'seat_unavailable',
       'self_action_forbidden',
       'setting_not_editable',
+      'stale_price',
       'target_not_active',
       'too_early',
       'too_late',
       'trip_full',
+      'vehicle_in_use',
+      'vehicle_required',
       'version_conflict',
     ]);
   });
 
   it('lists the codes the Edge Functions raise, apart from the migrations', () => {
-    expect([...FUNCTION_ERROR_CODES]).toEqual(['pin_off_road', 'route_too_short']);
+    expect([...FUNCTION_ERROR_CODES]).toEqual([
+      'pin_off_road',
+      'route_too_short',
+      'upstream_timeout',
+    ]);
     const shared = FUNCTION_ERROR_CODES.filter((code) =>
       (RPC_ERROR_CODES as readonly string[]).includes(code),
     );

@@ -17,7 +17,7 @@
 | actionlint, zizmor, osv-scanner, Deno                          | 1.7.12, 1.30.1, 2.6.0, 2.1.4                                 | `tools/ci/versions.json`; `pnpm setup:tools` installs them once per user                | yes (the shared folder)      |
 | JDK 17, Android SDK, emulator images, EAS CLI, Maestro, scrcpy | design 01 §5.2.1 lists them                                  | design 01 §5.2.1 only                                                                   | no (see below)               |
 
-You need the first five to run the backend (chapter 04). `pnpm verify`, the whole suite, also needs JDK 17, the Android SDK (with `ANDROID_HOME` set on Linux) and access to Google's Maven repository (chapter 08, section 8.6). The tools of the last two rows belong to the app and its tests (chapters 06 and 08): the Android SDK platform 36, emulator images for API 26, 34 and 36, JDK 17, EAS CLI, Maestro and scrcpy. **The doctor does not check them yet**: its own header says it is a stub that later steps extend with the Android SDK, Maestro and the ports. Chapter 06 gives their versions when it is written.
+You need the first five to run the backend (chapter 04). `pnpm verify`, the whole suite, also needs JDK 17, the Android SDK (with `ANDROID_HOME` set on Linux) and access to Google's Maven repository (chapter 08, section 8.6). The tools of the last two rows belong to the app and its tests (chapters 06 and 08): the Android SDK platform 36, emulator images for API 26, 34 and 36, JDK 17, EAS CLI, Maestro and scrcpy. **The doctor does not check them yet**: its own header says it is a stub that later steps extend with the Android SDK, Maestro and the ports. Chapter 06 gives the Android versions (section 6.1).
 
 **Memory.** The local stack is heavy. `pnpm mem` reads the machine's free memory and says whether a job fits; its starting values are 4 GB free for the stack, 2 GB for `pnpm verify:fast`, 6 GB for the whole `pnpm verify` and 4 GB for an Android emulator. Only the stack's figure was measured (the Docker VM at 3.8 GB, in the audit of Thu 26 Nov 2026); the others are starting values. `pnpm dev:up:checked` runs the check and then `pnpm dev:up`; `--force` (or `COUSJ_MEMORY_CHECK=off`) starts the stack anyway.
 
@@ -36,6 +36,8 @@ The design's reference machine is Windows 11 with WSL2 and Ubuntu 24.04 as Docke
 The default for USJ machines is **Docker Engine inside WSL2** (on Linux, the Docker Engine package). Docker Desktop is free for education, personal use and small businesses, but it needs a paid subscription for professional use in larger organisations and government entities (the design's reading of Docker's licence page on Wed 7 Oct 2026). So **STI confirms its own licence position before it uses Docker Desktop.** The student who built CoUSJ used Docker Desktop with the WSL2 backend under the personal and education terms (design 01 §5.2.1); STI's position is a different question, and the answer is STI's.
 
 The doctor's Docker line only asks the engine for its server version, so it passes with either.
+
+If `docker` answers that it cannot connect, the engine is not started. On Ubuntu with systemd, `sudo systemctl start docker`; on a WSL Ubuntu without systemd, `sudo service docker start`.
 
 ## 1.4 Plain Linux (Ubuntu LTS) and macOS
 

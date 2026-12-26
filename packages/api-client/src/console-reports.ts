@@ -5,13 +5,17 @@
 // Each answer is parsed with @cousj/schemas and settles as the other reads do (first-run-reads.ts): the server's parsed error (`forbidden`, `mfa_required`, `not_found`), a
 // fault on the way, or the `unknown` error on a malformed answer. The caller owns the time limit.
 import {
+  parseDepartedLift,
+  parseDepartedSanction,
   parseRemovedMessage,
   parseReportAction,
   parseReportConversation,
   parseReportDetail,
   parseReportList,
+  parseSecurityCancel,
   type RemovedMessage,
   type ReportAction,
+  type SecurityCancel,
   type ReportCategory,
   type ReportConversation,
   type ReportDetail,
@@ -151,6 +155,49 @@ export const adminEscalateReport = reasoned('admin_escalate_report');
 /** Reopens a closed report (admin); an escalated one comes back escalated. */
 export const adminReopenReport = reasoned('admin_reopen_report');
 
+/** The part of a client the two calls on a deleted member's report use. */
+export interface DepartedClient {
+  rpc(
+    name: 'admin_sanction_departed',
+    args: { p_report_id: string; p_action: string; p_reason: string },
+  ): { abortSignal(signal: AbortSignal): Pending };
+  rpc(
+    name: 'admin_lift_departed_ban',
+    args: { p_report_id: string; p_reason: string },
+  ): { abortSignal(signal: AbortSignal): Pending };
+}
+
+/** Decides a report about a member whose account is gone (a ban: admin with a recent sign-in). */
+export async function adminSanctionDeparted(
+  client: DepartedClient,
+  reportId: string,
+  action: 'warn' | 'suspend_7d' | 'suspend_30d' | 'ban',
+  reason: string,
+  signal: AbortSignal,
+) {
+  const args = { p_report_id: reportId, p_action: action, p_reason: reason };
+  return settle(
+    await client.rpc('admin_sanction_departed', args).abortSignal(signal),
+    signal,
+    parseDepartedSanction,
+  );
+}
+
+/** Lifts a ban decided on a deleted member's report (admin with a recent sign-in). */
+export async function adminLiftDepartedBan(
+  client: DepartedClient,
+  reportId: string,
+  reason: string,
+  signal: AbortSignal,
+) {
+  const args = { p_report_id: reportId, p_reason: reason };
+  return settle(
+    await client.rpc('admin_lift_departed_ban', args).abortSignal(signal),
+    signal,
+    parseDepartedLift,
+  );
+}
+
 /** The part of a client the conversation calls use; a SupabaseClient typed with the generated Database has it. */
 export interface ReportConversationClient {
   rpc(
@@ -209,6 +256,55 @@ export async function adminRemoveMessage(
       .abortSignal(signal),
     signal,
     parseRemovedMessage,
+  );
+}
+
+/** The part of a client adminSecurityCancel uses; a SupabaseClient typed with the generated Database has it. */
+export interface SecurityCancelClient {
+  rpc(
+    name: 'admin_security_cancel',
+    args: {
+      p_trip_id: string;
+      p_scope: string;
+      p_reason: string;
+      p_user_message?: string;
+      p_report_ids: string[];
+      p_client_request_id: string;
+    },
+  ): { abortSignal(signal: AbortSignal): Pending };
+}
+
+export interface SecurityCancelRequest {
+  tripId: string;
+  /** This trip, or it and every coming trip of its series (which ends). */
+  scope: 'occurrence' | 'series_future';
+  reason: string;
+  /** Shown to the driver, the passengers and the requesters; null for the standard text alone. */
+  userMessage: string | null;
+  /** Reports this cancel answers; each stays open. */
+  reportIds: readonly string[];
+  clientRequestId: string;
+}
+
+/** Cancels a trip for safety (06 §9.3): moderator or admin with MFA; `involved_party` when the caller is one. */
+export async function adminSecurityCancel(
+  client: SecurityCancelClient,
+  { tripId, scope, reason, userMessage, reportIds, clientRequestId }: SecurityCancelRequest,
+  signal: AbortSignal,
+): Promise<RpcResult<SecurityCancel>> {
+  return settle(
+    await client
+      .rpc('admin_security_cancel', {
+        p_trip_id: tripId,
+        p_scope: scope,
+        p_reason: reason,
+        ...(userMessage === null ? {} : { p_user_message: userMessage }),
+        p_report_ids: [...reportIds],
+        p_client_request_id: clientRequestId,
+      })
+      .abortSignal(signal),
+    signal,
+    parseSecurityCancel,
   );
 }
 

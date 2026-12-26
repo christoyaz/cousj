@@ -5,7 +5,16 @@
 import { LargeSecureStore } from '../../../lib/large-secure-store';
 import { SESSION_STORAGE_KEY, createSupabase } from '../../../lib/supabase';
 import { secureStoreFakes } from '../../../test/secure-store-fakes';
-import { SIGN_IN_SCOPES, authorizeUrl, completeCallback, exchangeCode, signOut } from '../sign-in';
+import {
+  SIGN_IN_SCOPES,
+  STEP_UP_PROMPT,
+  authorizeUrl,
+  completeCallback,
+  exchangeCode,
+  isStepUpRunning,
+  signIn,
+  signOut,
+} from '../sign-in';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual<object>('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -96,6 +105,97 @@ describe('authorizeUrl (05 §6.1 step 3)', () => {
       const url = new URL(await authorizeUrl(supabase.auth, provider, REDIRECT));
       expect(url.searchParams.getAll('prompt')).toEqual(['select_account']);
     }
+  });
+});
+
+describe('authorizeUrl for a step-up (05 §6.13; 08 §5.9)', () => {
+  it('asks the provider to sign the member in again: prompt=login, never the silent session', async () => {
+    const { supabase } = client();
+    for (const provider of ['keycloak', 'azure'] as const) {
+      const url = new URL(await authorizeUrl(supabase.auth, provider, REDIRECT, STEP_UP_PROMPT));
+      expect(url.searchParams.getAll('prompt')).toEqual(['login']);
+      // 05 §6.13 step 1 asks for max_age=0 too: the provider may not answer from a session it already holds.
+      expect(url.searchParams.getAll('max_age')).toEqual(['0']);
+    }
+  });
+
+  it('an ordinary sign-in sends no max_age', async () => {
+    const { supabase } = client();
+    const url = new URL(await authorizeUrl(supabase.auth, 'keycloak', REDIRECT));
+    expect(url.searchParams.has('max_age')).toBe(false);
+  });
+});
+
+describe('signIn as a step-up (05 §6.13; B43)', () => {
+  // A member who is signed in already: the shortcut "a session exists, the code was used" is for M02/M03 only.
+  // A step-up must exchange its code, or the session stays the old one and the server still sees a stale sign-in.
+  function fakeAuth(hasSession: boolean) {
+    const exchange = jest.fn(() =>
+      Promise.resolve({ data: { session: { access_token: 'new' } }, error: null }),
+    );
+    const auth = {
+      signInWithOAuth: jest.fn(() =>
+        Promise.resolve({ data: { url: `${URL_BASE}/auth/v1/authorize?x=1` }, error: null }),
+      ),
+      exchangeCodeForSession: exchange,
+      getSession: jest.fn(() =>
+        Promise.resolve({ data: { session: hasSession ? { access_token: 'old' } : null } }),
+      ),
+    };
+    return { auth: auth as unknown as Parameters<typeof signIn>[0]['auth'], exchange };
+  }
+  const browser = {
+    openAuthSessionAsync: jest.fn(() =>
+      Promise.resolve({ type: 'success', url: `${REDIRECT}?code=fictitious-step-up-code` }),
+    ),
+  };
+  const deps = (auth: Parameters<typeof signIn>[0]['auth'], prompt?: string) => ({
+    auth,
+    browser,
+    provider: 'keycloak' as const,
+    redirectTo: REDIRECT,
+    ephemeral: false,
+    ...(prompt === undefined ? {} : { prompt }),
+  });
+
+  it('exchanges its code although a session exists, and clears its mark afterwards', async () => {
+    const { auth, exchange } = fakeAuth(true);
+    const promised = signIn(deps(auth, STEP_UP_PROMPT));
+    expect(isStepUpRunning()).toBe(true);
+    expect(await promised).toEqual({ kind: 'signedIn' });
+    expect(exchange).toHaveBeenCalledTimes(1);
+    expect(isStepUpRunning()).toBe(false);
+  });
+
+  it('an ordinary sign-in with a session already made still does not exchange twice', async () => {
+    const { auth, exchange } = fakeAuth(true);
+    expect(await signIn(deps(auth))).toEqual({ kind: 'signedIn' });
+    expect(exchange).not.toHaveBeenCalled();
+  });
+
+  it('keeps its mark until the last of two overlapping step-ups has settled', async () => {
+    const first = fakeAuth(true);
+    const second = fakeAuth(true);
+    let release: (value: never) => void = () => undefined;
+    browser.openAuthSessionAsync.mockImplementationOnce(
+      () => new Promise((resolve) => (release = resolve as never)),
+    );
+    const slow = signIn(deps(first.auth, STEP_UP_PROMPT));
+    expect(await signIn(deps(second.auth, STEP_UP_PROMPT))).toEqual({ kind: 'signedIn' });
+    expect(isStepUpRunning()).toBe(true);
+    release({ type: 'cancel' } as never);
+    await slow;
+    expect(isStepUpRunning()).toBe(false);
+  });
+
+  it('clears its mark when the browser is cancelled', async () => {
+    const { auth } = fakeAuth(true);
+    browser.openAuthSessionAsync.mockResolvedValueOnce({ type: 'cancel' } as never);
+    expect(await signIn(deps(auth, STEP_UP_PROMPT))).toEqual({
+      kind: 'failed',
+      error: { code: 'auth.cancelled' },
+    });
+    expect(isStepUpRunning()).toBe(false);
   });
 });
 

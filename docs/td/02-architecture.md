@@ -43,15 +43,17 @@ flowchart LR
 
 Edge Functions on main:
 
-| Function                           | Does                                                                                                                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trip-quote`                       | Route quotes for publishing, inserting a stop, inviting and pins. The function serves the `edit` mode (a driver's new departure); the app does not call it yet (step B36) |
-| `notify-dispatch`, `push-receipts` | Send due notifications through the Expo push service; drop dead tokens                                                                                                    |
-| `eta-live`                         | Drive time of each leg for the driver of an active live session; the driver's app calls it while sharing (`live-task.test.ts`)                                            |
-| `export-my-data`, `export-sweep`   | Build a member's data export; remove expired files                                                                                                                        |
-| `ops-health`                       | Health summary for the watchdog, behind a token                                                                                                                           |
+| Function                           | Does                                                                                                                                                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trip-quote`                       | Route quotes for publishing, inserting a stop, inviting and pins, and the `refine` mode for search and passenger pins. The `edit` mode quotes a driver's new departure; the app calls it from Edit trip |
+| `search-trips`                     | A search with the member's token: runs `search_trips` and asks `trip-quote` to refine the ranking; holds no service key ([chapter 09](09-matching-maps-routing.md#search-and-ranking))                  |
+| `notify-dispatch`, `push-receipts` | Send due notifications through the Expo push service; drop dead tokens                                                                                                                                  |
+| `eta-live`                         | Drive time of each leg for the driver of an active live session; the driver's app calls it while sharing (`live-task.test.ts`)                                                                          |
+| `fuel-price-fetch`                 | Reads the public fuel price page (extra X3); not woken while `features.pricing` is off                                                                                                                  |
+| `export-my-data`, `export-sweep`   | Build a member's data export; remove expired files                                                                                                                                                      |
+| `ops-health`                       | Health summary for the watchdog, behind a token                                                                                                                                                         |
 
-The driver's app calls `eta-live`, and the passenger's trip-day screen shows the live pickup range and "Running late"; the trip page, Home and search results keep planned times (step B38b). OSRM is a private container in both compose files, behind the `routing` profile, which a host turns on only once a graph is installed on it; none is recorded as installed (step B15; [chapter 09](09-matching-maps-routing.md)).
+The driver's app calls `eta-live`, and the passenger's trip-day screen shows the live pickup range and "Running late"; the trip page, Home and search results keep planned times (step B38b). OSRM is a private container in both compose files, behind the `routing` profile, which a host turns on only once a graph is installed on it; staging has had one since 26 December 2026 (step B15; [chapter 09](09-matching-maps-routing.md)).
 
 ## Communication matrix
 
@@ -76,14 +78,14 @@ Local development uses plain HTTP on the developer's machine and network. Only t
 
 The threat model is in the [security dossier](../sd/03-threat-model.md); the boundaries come from [design 08 §3](../design/08-security-privacy.md).
 
-| Boundary                      | What is trusted                                | How it is enforced                                                                                                                 |
-| ----------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Phone and browser             | Nothing they send                              | RLS on reads; every state change is a `SECURITY DEFINER` RPC with a caller check; no client INSERT, UPDATE or DELETE               |
-| Internet → host               | Only Caddy's ports 80 and 443 (and SSH by key) | Every other published port binds `127.0.0.1` (`tools/checks/compose-guard.ts`)                                                     |
-| Members → `svc` and `private` | No access                                      | `svc` is for the service role; `private` is not exposed by REST                                                                    |
-| Realtime                      | Private channels only                          | Policies on `realtime.messages` for `user:`, `trip:`, `conversation:` and `live:` topics; a trigger keeps `private_only` on        |
-| Identity provider             | Authentication, not authorisation              | Authorisation reads `auth.uid()` and role tables, never e-mail or `user_metadata` (the sign-up hook is the one recorded exception) |
-| Third parties                 | Minimal data                                   | See the matrix above                                                                                                               |
+| Boundary                      | What is trusted                                | How it is enforced                                                                                                                                               |
+| ----------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phone and browser             | Nothing they send                              | RLS on reads; every state change is a `SECURITY DEFINER` RPC with a caller check; no client INSERT, UPDATE or DELETE (pgTAP in `supabase/tests/rls/` and `rpc/`) |
+| Internet → host               | Only Caddy's ports 80 and 443 (and SSH by key) | Every other published port binds `127.0.0.1` (`tools/checks/compose-guard.ts`, `compose-guard.test.ts`; SSH settings: `host-scripts.test.ts`)                    |
+| Members → `svc` and `private` | No access                                      | `svc` is for the service role; `private` is not exposed by REST                                                                                                  |
+| Realtime                      | Private channels only                          | Policies on `realtime.messages` for `user:`, `trip:`, `conversation:` and `live:` topics; a trigger keeps `private_only` on (`host-scripts.test.ts`)             |
+| Identity provider             | Authentication, not authorisation              | Authorisation reads `auth.uid()` and role tables, never e-mail or `user_metadata` (the sign-up hook is the one recorded exception; `supabase/tests/hooks/`)      |
+| Third parties                 | Minimal data                                   | See the matrix above                                                                                                                                             |
 
 Live positions are Realtime client broadcasts on a per-session `live:` topic. No table stores a position.
 

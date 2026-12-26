@@ -33,6 +33,19 @@ export const DRIVER_CANCEL_REASONS = [
 ] as const;
 export type DriverCancelReason = (typeof DRIVER_CANCEL_REASONS)[number];
 
+/**
+ * The reasons a passenger is shown for a driver's cancellation (05 M12). "other" says nothing, and is also how a
+ * block or a sanction reads (02 §7.1), so it is left out, as is any code this version does not know.
+ */
+export const SHOWN_CANCEL_REASONS = [
+  'car_problem',
+  'illness',
+  'emergency',
+  'schedule_change',
+  'holiday',
+] as const;
+export type ShownCancelReason = (typeof SHOWN_CANCEL_REASONS)[number];
+
 interface MyTripBase {
   tripId: string;
   departsAt: string;
@@ -65,6 +78,8 @@ export type MyTrip =
       driver: { id: string; firstName: string; lastName: string; verified: boolean } | null;
       pickupEtaAt: string | null;
       promisedPickupAt: string | null;
+      /** Why the driver cancelled this seat; absent when there is nothing to say. */
+      cancelReason?: ShownCancelReason;
     });
 
 /** get_cancel_terms (03 §4.6): what the cancel will apply, computed by the server. */
@@ -101,8 +116,10 @@ export interface TripUpdated {
 export type TripChangeField =
   | { name: 'departure_at' | 'latest_arrival_at'; old: string | null; new: string | null }
   | { name: 'seats_total'; old: number; new: number }
-  | { name: 'notes' | 'home_label'; old: string | null; new: string | null }
-  | { name: 'home_pin_moved_m'; old: null; new: number };
+  | { name: 'notes' | 'home_label' | 'vehicle_id'; old: string | null; new: string | null }
+  | { name: 'home_pin_moved_m'; old: null; new: number }
+  | { name: 'price_mode'; old: string; new: string }
+  | { name: 'price_cap_minor'; old: number | null; new: number | null };
 
 export interface TripChange {
   changeId: number;
@@ -157,6 +174,7 @@ const ridingRow = z.object({
     .nullable(),
   pickup_eta_at: instant.nullable(),
   promised_pickup_at: instant.nullable(),
+  cancel_reason_code: z.string().nullish(),
 });
 
 const myTrips = z.array(
@@ -192,6 +210,7 @@ export function parseMyTrips(answer: unknown): MyTrip[] | null {
         pendingRequests: r.pending_requests,
       };
     }
+    const reason = SHOWN_CANCEL_REASONS.find((code) => code === r.cancel_reason_code);
     return {
       ...base,
       side: 'riding',
@@ -209,6 +228,9 @@ export function parseMyTrips(answer: unknown): MyTrip[] | null {
             },
       pickupEtaAt: r.pickup_eta_at,
       promisedPickupAt: r.promised_pickup_at,
+      ...(r.status === 'cancelled_by_driver' && reason !== undefined
+        ? { cancelReason: reason }
+        : {}),
     };
   });
 }
@@ -251,6 +273,18 @@ export function parseBookingCancelled(answer: unknown): BookingCancelled | null 
   return parsed.success ? { bookingId: parsed.data.booking_id, late: parsed.data.late } : null;
 }
 
+const passengerRemoved = z.object({
+  booking_id: z.uuid(),
+  status: z.literal('cancelled_by_driver'),
+  late: z.boolean(),
+});
+
+/** remove_passenger's answer (03 §4.2): the booking the driver removed, and whether it counted as late. */
+export function parsePassengerRemoved(answer: unknown): BookingCancelled | null {
+  const parsed = passengerRemoved.safeParse(answer);
+  return parsed.success ? { bookingId: parsed.data.booking_id, late: parsed.data.late } : null;
+}
+
 const tripCancelled = z.object({
   cancelled_trip_ids: z.array(z.uuid()).min(1),
   late: z.boolean(),
@@ -289,11 +323,13 @@ const changeField = z.union([
     new: z.number().int().min(1).max(4),
   }),
   z.object({
-    name: z.enum(['notes', 'home_label']),
+    name: z.enum(['notes', 'home_label', 'vehicle_id']),
     old: z.string().nullable(),
     new: z.string().nullable(),
   }),
   z.object({ name: z.literal('home_pin_moved_m'), old: z.null(), new: count }),
+  z.object({ name: z.literal('price_mode'), old: text, new: text }),
+  z.object({ name: z.literal('price_cap_minor'), old: count.nullable(), new: count.nullable() }),
 ]);
 const KNOWN_FIELDS = new Set([
   'departure_at',
@@ -302,6 +338,9 @@ const KNOWN_FIELDS = new Set([
   'notes',
   'home_label',
   'home_pin_moved_m',
+  'vehicle_id',
+  'price_mode',
+  'price_cap_minor',
 ]);
 
 const change = z.object({
@@ -346,4 +385,119 @@ export function parseTripChangeAcknowledged(answer: unknown): TripChangeAcknowle
   return parsed.success
     ? { bookingId: parsed.data.booking_id, editSeqSeen: parsed.data.edit_seq_seen }
     : null;
+}
+
+/** The weekly series a driver's trip belongs to (B29), as its owner reads it from the tables. */
+export interface TripSeries {
+  id: string;
+  /** ISO weekdays, 1 = Monday. */
+  weekdays: number[];
+  status: 'active' | 'paused' | 'ended';
+  /** The series' version, which update_trip_series takes. */
+  editSeq: number;
+  /** What the weekly trip makes: Beirut "HH:MM" clock times (no promise from a campus), the seats, the note. */
+  departureTime: string;
+  latestArrivalTime: string | null;
+  seatsTotal: number;
+  notes: string | null;
+  /** X1: the car the weeks to come are made with. */
+  vehicleId: string | null;
+}
+
+/** A Postgres `time`, read to the minute. */
+const clockTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d(:\d\d)?$/)
+  .transform((time) => time.slice(0, 5));
+
+const tripSeries = z.object({
+  series: z
+    .object({
+      id: z.uuid(),
+      weekdays: z.array(z.number().int().min(1).max(7)).min(1),
+      status: z.enum(['active', 'paused', 'ended']),
+      edit_seq: z.number().int().positive(),
+      local_departure_time: clockTime,
+      local_latest_arrival_time: clockTime.nullable(),
+      seats_total: z.number().int().min(1).max(4),
+      notes: z.string().nullable(),
+      vehicle_id: z.uuid().nullable().default(null),
+    })
+    .nullable(),
+});
+
+/** The read's rows: one, whose `series` is null for a one-off trip. No row or another shape is null. */
+export function parseTripSeries(answer: unknown): { series: TripSeries | null } | null {
+  const parsed = z.tuple([tripSeries]).safeParse(answer);
+  if (!parsed.success) return null;
+  const { series } = parsed.data[0];
+  if (series === null) return { series: null };
+  return {
+    series: {
+      id: series.id,
+      weekdays: series.weekdays,
+      status: series.status,
+      editSeq: series.edit_seq,
+      departureTime: series.local_departure_time,
+      latestArrivalTime: series.local_latest_arrival_time,
+      seatsTotal: series.seats_total,
+      notes: series.notes,
+      vehicleId: series.vehicle_id,
+    },
+  };
+}
+
+const seriesUpdated = z.object({ series_id: z.uuid(), edit_seq: z.number().int().positive() });
+
+/** update_trip_series' answer; the dates already made (made_trip_ids) are not read here. */
+export function parseSeriesUpdated(answer: unknown): { seriesId: string; editSeq: number } | null {
+  const parsed = seriesUpdated.safeParse(answer);
+  return parsed.success ? { seriesId: parsed.data.series_id, editSeq: parsed.data.edit_seq } : null;
+}
+
+const seriesEnded = z.object({
+  series_id: z.uuid(),
+  status: z.literal('ended'),
+  cancelled_trip_ids: z.array(z.uuid()),
+  late: z.boolean(),
+  refunded_bookings: count,
+});
+
+export function parseSeriesEnded(answer: unknown): (TripCancelled & { seriesId: string }) | null {
+  const parsed = seriesEnded.safeParse(answer);
+  if (!parsed.success) return null;
+  const d = parsed.data;
+  return {
+    seriesId: d.series_id,
+    tripIds: d.cancelled_trip_ids,
+    late: d.late,
+    refundedBookings: d.refunded_bookings,
+  };
+}
+
+/** The standing weekly seat a booking belongs to (B37), as the weekly cancel terms name it. */
+export interface WeeklySeat {
+  seriesBookingId: string;
+  /** ISO weekday, 1 = Monday. */
+  weekday: number;
+}
+
+const weeklyTerms = z.object({
+  weekly: z.object({ series_booking_id: z.uuid(), weekday: z.number().int().min(1).max(7) }),
+});
+
+/** get_cancel_terms with the scope `weekly`: only its `weekly` part; the terms themselves are the booking's. */
+export function parseWeeklySeat(answer: unknown): { seat: WeeklySeat } | null {
+  const parsed = weeklyTerms.safeParse(answer);
+  if (!parsed.success) return null;
+  const { weekly } = parsed.data;
+  return { seat: { seriesBookingId: weekly.series_booking_id, weekday: weekly.weekday } };
+}
+
+const tripCar = z.tuple([z.object({ vehicle_id: z.uuid().nullable() })]);
+
+/** X1: the car id on one of the caller's trips, from the one row read; no row or another shape is null. */
+export function parseTripCarId(answer: unknown): { vehicleId: string | null } | null {
+  const parsed = tripCar.safeParse(answer);
+  return parsed.success ? { vehicleId: parsed.data[0].vehicle_id } : null;
 }

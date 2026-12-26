@@ -23,11 +23,11 @@ CoUSJ est l'application de covoiturage de la communauté USJ : étudiants, ensei
 
 ## 3. Proposer un trajet (conducteur)
 
-1. Touchez **Offer a ride** sur **Home**. Choisissez le campus, le sens (vers le campus ou depuis le campus) et votre point de départ.
-2. Fixez l'heure de départ et, pour un trajet vers le campus, l'heure d'arrivée au plus tard : c'est votre promesse aux passagers. Choisissez de 1 à 4 places et, si le trajet se répète, le jour de la semaine concerné (« Every Monday », par exemple ; les jours fériés sont sautés ; l'application ne permet pas encore d'arrêter la répétition). Un trajet se publie au moins 30 minutes à l'avance et jusqu'à 7 jours à l'avance.
+1. Touchez **Offer a ride** sur **Home**. Choisissez le campus, le sens (vers le campus ou depuis le campus) et votre point de départ (un point **Home** enregistré dans **Edit profile**, visible de vous seul, le préremplit pour un trajet vers le campus).
+2. Fixez l'heure de départ et, pour un trajet vers le campus, l'heure d'arrivée au plus tard : c'est votre promesse aux passagers. Choisissez de 1 à 4 places et, si le trajet se répète, le jour de la semaine concerné (« Every Monday », par exemple ; les jours fériés sont sautés ; pour arrêter la répétition, annulez le trajet et choisissez toutes les semaines à venir). Un trajet se publie au moins 30 minutes à l'avance et jusqu'à 7 jours à l'avance.
 3. **Find passengers** montre les zones des passagers qui cherchent un trajet compatible ; vous pouvez les inviter.
 4. Quand une demande arrive, vous voyez le détour et la nouvelle heure d'arrivée : **Accept** ou **Decline**. Si un arrêt risque de vous faire dépasser votre promesse, l'application vous avertit et vous décidez.
-5. **Edit trip** ne change pour l'instant que le nombre de places et la note ; les passagers acceptés sont prévenus et peuvent annuler gratuitement. Pour annuler, **Cancel trip** : les passagers sont prévenus, et une annulation à moins de 12 heures du départ compte comme tardive.
+5. **Edit trip** change le nombre de places, la note, l'heure de départ et, vers un campus, l'heure d'arrivée promise (pas l'épingle) ; les passagers acceptés sont prévenus et peuvent annuler gratuitement. Le conducteur peut aussi retirer un passager confirmé (**Remove passenger**), qui est prévenu. Pour annuler, **Cancel trip** : les passagers sont prévenus, et une annulation à moins de 12 heures du départ compte comme tardive.
 
 ## 4. Le jour du trajet
 
@@ -41,8 +41,8 @@ CoUSJ est l'application de covoiturage de la communauté USJ : étudiants, ensei
 ## 5. Sécurité et vie privée
 
 - Votre nom complet n'apparaît que dans le contexte d'un trajet (résultats, demandes, discussion) ; sur les cartes et les arrêts, il est abrégé (« Maya K. »). La marque **✓ Verified** apparaît après un premier trajet terminé, ou une conduite avec au moins un passager, à condition que le passager ait été pris en charge avec le code, et reste acquise.
-- Pour **signaler** (**Report**) ou **bloquer** (**Block**) quelqu'un, ouvrez la fiche de la personne ; le menu ⋯ de la discussion permet aussi de signaler. Un modérateur examine chaque signalement ; la personne n'est pas informée de son auteur. Les membres bloqués sont dans **Profile**, **Blocked members** ; vos signalements et leur état (**Received**, **Under review**, **Closed**) sont dans **Profile**, **My reports**.
-- Le **Privacy centre** (dans **Profile**) permet de gérer vos consentements et de télécharger vos données (**Download my data**, un fichier par jour, disponible 24 heures). La suppression du compte (**Delete my account**) n'est pas encore disponible.
+- Pour **signaler** (**Report**) ou **bloquer** (**Block**) quelqu'un, ouvrez la fiche de la personne ; le menu ⋯ de la discussion permet aussi de signaler, et un appui long sur un message de l'autre membre signale ce message. Un modérateur examine chaque signalement ; la personne n'est pas informée de son auteur. Les membres bloqués sont dans **Profile**, **Blocked members** ; vos signalements et leur état (**Received**, **Under review**, **Closed**) sont dans **Profile**, **My reports**.
+- Le **Privacy centre** (dans **Profile**) permet de gérer vos consentements et de télécharger vos données (**Download my data**, un fichier par jour, disponible 24 heures). **Delete my account** (même page) supprime le compte entre le 7e et le 10e jour, parfois plus tard si un trajet est en cours, si une place est contestée ou si une marque peut encore l'être ; c'est irréversible.
 - En cas de danger, composez le 112 (police), le 140 (Croix-Rouge) ou le 125 (Défense civile) ; l'écran **Emergency** prévu n'est pas encore disponible.
 - Le portefeuille de l'application, s'il est activé, reste en **MODE TEST** : aucune somme réelle n'y circule.
 

@@ -1,0 +1,111 @@
+# e5-01 (05 §19.2, M36, M50; demo script DS-X5-1): the driver opens Emergency from today's trip day, sees the three
+# numbers, shares the trip details, hands 112 to the dialler and opens the screen again in airplane mode (Android);
+# where there is no dialler (the iOS simulator) the app says to call. Persona: karim.haddad (the default).
+# SAFETY: the flow only opens the dialler, which fills in the number. It never presses the dialler's call button, and
+# nobody running it by hand on a phone should either.
+# State it needs: the local stack; `pnpm demo:reset --target local --today-in 220`; then, on the LOCAL database only,
+# features.urgence on (psql: update public.app_settings set value = 'true' where key = 'features.urgence';). The
+# Android lane does both itself (tools/ci/maestro-run.ts flowSql).
+# The airplane part is sure to cut the app off only when the phone reaches the stack over the network (COUSJ_LAN_IP, as
+# off-01); over adb, as on the Android lane, it may still reach it.
+# Not covered: the Settings and "update required" entries, the passenger's shared text. Passed on the Android
+# emulator lane (run 51978602027, 26 Dec 2026); never run on a phone or iOS.
+appId: app.cousj.dev
+tags:
+  - emergency
+  - e5-01
+  - scene:DS-X5-1
+onFlowComplete:
+  - runFlow:
+      when:
+        platform: Android
+      commands:
+        - setAirplaneMode: disabled
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+# The seed's TODAY trip leaves 220 s after the reset, inside the hour in which the trip pages offer Emergency.
+- extendedWaitUntil:
+    visible:
+      id: 'home.nextRide.openDay'
+    timeout: 60000
+- tapOn:
+    id: 'home.nextRide.openDay'
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.sheet'
+    timeout: 30000
+- extendedWaitUntil:
+    visible: 'Emergency'
+    timeout: 30000
+- tapOn: 'Emergency'
+- extendedWaitUntil:
+    visible: 'Call .*, 112'
+    timeout: 30000
+- assertVisible: 'Call .*, 140'
+- assertVisible: 'Call .*, 125'
+- assertVisible: 'CoUSJ does not monitor trips. In danger, call 112.'
+- takeScreenshot: e5-01-emergency
+# The share sheet shows the text it was given.
+- tapOn: 'Share trip details'
+- extendedWaitUntil:
+    visible: ".*I'm on a CoUSJ carpool.*"
+    timeout: 30000
+- takeScreenshot: e5-01-share
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: 'Close'
+- extendedWaitUntil:
+    visible: 'Call .*, 112'
+    timeout: 30000
+- tapOn: 'Call .*, 112'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: 'Call 112 from your phone.'
+          timeout: 30000
+      - takeScreenshot: e5-01-no-dialler
+      - tapOn: 'OK'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # The dialler covers the app with the number filled in; nothing is dialled.
+      - extendedWaitUntil:
+          notVisible: 'Call .*, 112'
+          timeout: 30000
+      # The app's own "Call 112 from your phone." alert also holds "112": it means no dialler opened.
+      - assertNotVisible: 'Call 112 from your phone.'
+      - assertVisible: '.*112.*'
+      - takeScreenshot: e5-01-dialler
+      # Back to the app as it was left: how many Back presses leave a dialler differs, and on the API 34 emulator two
+      # only closed its number pad (run 51971329344, Sat 26 Dec 2026).
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible: 'Call .*, 112'
+          timeout: 30000
+      - setAirplaneMode: enabled
+      # Out of the screen and in again, so it is built anew from the copy kept on the phone.
+      - tapOn: 'Back'
+      # The screen's own title is also "Emergency": wait for the trip day, not for that word.
+      - extendedWaitUntil:
+          visible:
+            id: 'tripday.sheet'
+          timeout: 30000
+      - tapOn: 'Emergency'
+      - extendedWaitUntil:
+          visible: 'Call .*, 112'
+          timeout: 30000
+      - assertVisible: 'Call .*, 125'
+      - takeScreenshot: e5-01-airplane
+      - setAirplaneMode: disabled

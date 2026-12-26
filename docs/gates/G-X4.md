@@ -1,0 +1,36 @@
+# Gate G-X4: ratings and reliability counts (B77)
+
+> Sources: `docs/design/BUILD-STEPS.md` B77, design 09 §4.8 and §10.2; `docs/gates/README.md`. Written at: B77. Drafted Sat 26 Dec 2026 against `main`, by content. No test was re-run for this draft: GREEN rests on the CI run of the pull request that landed the work.
+
+**This is a draft. The gate has not passed.** The gate is taken in order after G-X3 (B73); X4's code was built ahead of it.
+
+Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and tests are on `main`, not run on a phone, a simulator or a host. **OPEN** = not done, with what it waits for.
+
+## The card's checks
+
+| #   | Check (B77)                                              | State | Evidence or what it waits for                                                                                                                                                                                              |
+| --- | -------------------------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Double-blind proven                                      | GREEN | pgTAP on every pull request: `84-ratings`, `85-ratings-prompt`, `87-rating-summary`, `88-console-ratings`, `96-card-ratings`, `97-request-ratings`. Not shown on a device (line 5).                                        |
+| 2   | Core suite green                                         | OPEN  | The pull request suite is green on each X4 landing; the core phone flows have no green full run (G-Q line 1).                                                                                                              |
+| 3   | `features.ratings` ON in staging                         | OPEN  | Off. Waits for a new privacy notice version (legal text: the student). The console can switch it (`b77_ratings_switch`, pgTAP `98-ratings-switch-on`).                                                                     |
+| 4   | Docs                                                     | OPEN  | FS-29 and TD 11 have their X4 parts; FS-29's permissions and data tables are still `TODO(docs)`. UG chapter 06 gets its section when the flag goes on (its own rule).                                                      |
+| 5   | Clip                                                     | OPEN  | `e2e/maestro/e4/double-blind.yaml` (e4-01) passed on the Android emulator lane on Sat 26 Dec 2026 ([run 51971332867](https://github.com/christoyaz/cousj/actions/runs/51971332867)). The clip is not yet kept as evidence. |
+| 6   | Remaining-work note and the next-extra-or-Phase-5 choice | OPEN  | Below; the choice is the student's.                                                                                                                                                                                        |
+
+## Remaining work (informational)
+
+- Keep the e4-01 clip as evidence; see the ratings screens on a phone.
+- Privacy notice version that names ratings, then `features.ratings` ON in staging.
+- Small follow-ups: no test that the request screen passes the counts through; the comment on `get_ride_request` does not mention ratings.
+
+## Sign-off (the student)
+
+Next: another extra, or Phase 5:
+
+Decision:
+
+Decided by:
+
+Date:
+
+Tag `v0.7.0` (the student):

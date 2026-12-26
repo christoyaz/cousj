@@ -12,6 +12,8 @@ export interface AccountState {
   /** `suspended` only while the suspension runs; an ended one reads `active`. */
   status: 'active' | 'suspended' | 'banned';
   suspendedUntil: string | null;
+  /** The reason category of the suspension or ban that stands (05 M09), or null when it has none. */
+  reasonCode: string | null;
   statusChangedAt: string;
   /** The first run is done (the onboarded_at stamp, 02 §5.2). */
   onboarded: boolean;
@@ -25,6 +27,8 @@ export interface AccountState {
   locale: string;
   acceptInvites: boolean;
   deletionRequestedAt: string | null;
+  /** The day the deletion is due, as the server gives it (it can complete later while a trip, a contested seat or a mark that can be contested is not over); only while a deletion is scheduled. */
+  deletionDueAt?: string;
 }
 
 const timestamp = z.iso.datetime({ offset: true });
@@ -32,6 +36,8 @@ const timestamp = z.iso.datetime({ offset: true });
 const schema = z.object({
   status: z.enum(['active', 'suspended', 'banned']),
   suspended_until: timestamp.nullable(),
+  // Text, not a closed list: a code the app does not know yet shows no reason, never a failed boot.
+  reason_code: z.string().nullable().optional(),
   status_changed_at: timestamp,
   onboarded: z.boolean(),
   onboarded_at: timestamp.nullable(),
@@ -46,6 +52,8 @@ const schema = z.object({
   locale: z.string().min(1),
   accept_invites: z.boolean(),
   deletion_requested_at: timestamp.nullable(),
+  // Sent by the server since B43; an older answer has none.
+  deletion_due_at: timestamp.nullish(),
 });
 
 export function parseAccountState(answer: unknown): AccountState | null {
@@ -55,6 +63,7 @@ export function parseAccountState(answer: unknown): AccountState | null {
   return {
     status: d.status,
     suspendedUntil: d.suspended_until,
+    reasonCode: d.reason_code ?? null,
     statusChangedAt: d.status_changed_at,
     onboarded: d.onboarded,
     onboardedAt: d.onboarded_at,
@@ -64,5 +73,6 @@ export function parseAccountState(answer: unknown): AccountState | null {
     locale: d.locale,
     acceptInvites: d.accept_invites,
     deletionRequestedAt: d.deletion_requested_at,
+    ...(d.deletion_due_at == null ? {} : { deletionDueAt: d.deletion_due_at }),
   };
 }

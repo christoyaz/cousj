@@ -1,35 +1,84 @@
-# find-02 (05 §19.2: post a request pin; a driver invites; the passenger accepts; the stop appears). B32 M28-P5
-# writes the DRIVER half: from My trips the driver opens the trip, opens Find passengers, invites the best match
-# and sees "Invite sent". NOT RUN: it cannot pass yet, for two reasons: no sign-in flow exists (auth-01, issue #184),
-# and the passenger half (post the pin as the seeded passenger, then accept) needs the scripted `runScript`
-# calls of §19.2 and M24's client, which are not built. Tagged `find` only, so no lane picks it up; since 22 Dec 2026
-# e2e/maestro/config.yaml lists this folder, so `pnpm e2e:android -- --suite find` would run it (it cannot pass yet).
-# To try it by hand, point maestro at this file with the driver of demo trip T1 signed in and a passenger's pin
-# posted for T1's campus and direction.
+# find-02 (05 §19.2: post a request pin; a driver invites; the passenger accepts; the trip shows the passenger's side).
+# The driver (karim.haddad) opens T1, finds passengers, and invites Rana Nassar; then Rana signs in, opens the invite
+# in Requests and accepts it, and lands on the trip's page. State it needs: a reset, then Rana's pin for T1's campus,
+# day and arrival time, which the Android lane posts itself through create_passenger_request (tools/ci/maestro-run.ts
+# flowSql; posting it in the app is not covered here). Two personas: the lane gives CLEAR_CHROME=yes (an emulator only;
+# it deletes all of Chrome's data). By hand: `pnpm demo:reset --target local`, post the pin as rana.nassar, run it.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 26 Dec 2026.
 appId: app.cousj.dev
 tags:
   - find
+  - core
 ---
-- openLink: 'cousj-dev://trips'
-- extendedWaitUntil:
-    visible:
-      id: 'trips\.row\..*'
-    timeout: 30000
-# The first trip card on My trips is the driver's own scheduled trip.
-- tapOn:
-    id: 'trips\.row\..*'
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+# T1 by its link: the first card of My trips is today's trip, already boarding after a demo reset (03 §4.5).
+- runFlow:
+    file: ../common/open-trip.yaml
+    env:
+      TRIP_ID: 'a2800000-0000-4000-8000-000000000001'
+      WAIT_ID: 'trip.driver.sheet'
 - extendedWaitUntil:
     visible:
       id: 'trip.driver.find'
     timeout: 30000
 - tapOn: 'Find passengers'
 - extendedWaitUntil:
-    visible: '[0-9]+ passengers? match(es)?'
-    timeout: 30000
+    visible: '.*Rana Nassar.*'
+    timeout: 60000
 - takeScreenshot: find-02-sheet
 - tapOn:
-    text: 'Invite .*'
+    text: '.*Rana Nassar.*'
+    index: 0
+- tapOn: 'Invite .*'
+# The stop either keeps the promise (the row then says Invited) or would break it (the sheet asks first). The snackbar
+# is not waited for: it lasts 4 s.
 - extendedWaitUntil:
-    visible: 'Invite sent to .*'
-    timeout: 30000
+    visible: 'Invite anyway|.*Rana Nassar.*Invited.*'
+    timeout: 60000
+- runFlow:
+    when:
+      visible: 'Invite anyway'
+    commands:
+      - tapOn: 'Invite anyway'
+- extendedWaitUntil:
+    visible: '.*Rana Nassar.*Invited.*'
+    timeout: 60000
 - takeScreenshot: find-02-invited
+# The passenger's half.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'rana.nassar'
+- tapOn: 'Requests.*'
+- extendedWaitUntil:
+    visible: 'Karim Haddad.*Invites you.*'
+    timeout: 30000
+- tapOn: 'Karim Haddad.*Invites you.*'
+# The pickup line arrives with the invite quote; Accept waits for it.
+- extendedWaitUntil:
+    visible: 'Pickup .*arrives by .*'
+    timeout: 60000
+- takeScreenshot: find-02-invite
+- tapOn:
+    id: 'action-bar-primary'
+- extendedWaitUntil:
+    visible:
+      id: 'accept-anyway-confirm|trip.sheet'
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: 'accept-anyway-confirm'
+    commands:
+      - tapOn:
+          id: 'accept-anyway-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet'
+    timeout: 60000
+- extendedWaitUntil:
+    visible: 'You.re booked.*'
+    timeout: 30000
+- takeScreenshot: find-02-booked

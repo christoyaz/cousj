@@ -2,18 +2,18 @@
 
 > Sources: the extras' designs (X1–X7, listed in 09 §10.8). Written at: each extra's mini-gate, which checks its TD section (B60, B67, B73, B77, B80, B88, B97), B105 (complete). Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
-The brief is met by the core. The extras are planned after the core quality gate, one at a time, each behind its own `features.*` flag, which stays off until the extra's mini-gate passes (design 09 §10.8). **On main today no extra is shipped.** Each one below is _designed, behind a flag, not enabled_.
+The brief is met by the core. The extras are planned after the core quality gate, one at a time, each behind its own `features.*` flag, which stays off until the extra's mini-gate passes (design 09 §10.8). **On main today no extra is switched on.** Some are partly or wholly built behind their flags; each section says which.
 
 ## How the flags stand
 
-- The eleven extra flags are rows of `app_settings`, seeded `false` in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only: an admin cannot switch them on from the console ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)).
+- The eleven extra flags are rows of `app_settings`, seeded `false` in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only until their step opens them ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)); so far only `features.urgence` ([`20261225347600_b79_urgence_switch.sql`](../../supabase/migrations/20261225347600_b79_urgence_switch.sql)) and `features.ratings` ([`20261225350200_b77_ratings_switch.sql`](../../supabase/migrations/20261225350200_b77_ratings_switch.sql)) have been.
 - The twelfth flag, `features.live_location`, is **not an extra**. Live location is part of the core; the flag is `true` and editable, so an admin can switch sharing off.
 - X2 has no flag. The design governs it with a setting `traffic.provider`; that row does not exist yet, and the code always uses `none`.
-- Why not enabled: the extras start only after the core quality gate (B55), and none has had its design pass or mini-gate (steps B56 to B97 are all `planned` in [steps.md](../steps.md)).
+- Why not enabled: the extras start only after the core quality gate (B55), and no mini-gate has passed ([steps.md](../steps.md)).
 
 ## X1 · Profile photo and car details
 
-Flag `features.vehicles`. Not built yet (steps B56 to B60): no vehicle tables, no photo upload, no console review queue. Design: 05 (M45 to M47), 08 §6.9, 04 §7.
+Flag `features.vehicles`. Partly built (B57), switched off: the car model and car tables, the car calls, the My cars screens, the choice of car at publish, and the database side of changing a ride's car. Not built: the full model list (only the category rows), the share card, a screen to change a ride's car, photo upload and the console review queue (B58, B59). Design: 05 (M45 to M47), 08 §6.9, 04 §7.
 
 ## X2 · Traffic provider
 
@@ -21,15 +21,19 @@ The code always uses the `none` provider (the setting `traffic.provider` does no
 
 ## X3 · Fair pricing and Impact USJ
 
-Flag `features.pricing`. Not built yet (steps B68 to B73): no price tables, no seat price, no Impact USJ card. Design: 04 §7 and §8.
+Flag `features.pricing`. Partly built (B69, B70, B72), switched off: price tables and rules, the fuel price reader with its hourly job and a manual entry call, the seat price formula and price columns, the price choice at publish (database), Impact records and totals, and the Your impact screen. Not built: the other admin calls and the console price page, prices on trip edits, invites, acceptance, renewal and settlement, and the money figures of Impact. Design: 04 §7 and §8.
 
 ## X4 · Double-blind ratings and reliability counts on ride cards
 
-Flag `features.ratings`. Not built yet (steps B74 to B77). The core already records reliability events such as cancellations and no-shows ([`20261215234100_b38_reliability_events.sql`](../../supabase/migrations/20261215234100_b38_reliability_events.sql)); ratings and the counts on cards are not built. Design: 03 §3.13 and §3.14.
+Flag `features.ratings`, off; an admin can switch it on from the console ([`20261225350200_b77_ratings_switch.sql`](../../supabase/migrations/20261225350200_b77_ratings_switch.sql)), which waits for the gate. Built (B75, B76), not run on a phone; the mini-gate record is [G-X4](../gates/G-X4.md).
+
+- **Data.** `ratings` ([`20261225347300_b75_ratings.sql`](../../supabase/migrations/20261225347300_b75_ratings.sql)): one row per rater per completed seat, hidden until both sides have rated (`ratings_select`, pgTAP `84-ratings`). The job `ratings-prompt` asks each side once ([`20261225347400_b75_ratings_prompt.sql`](../../supabase/migrations/20261225347400_b75_ratings_prompt.sql)).
+- **What others see** ([`20261225348800_b76_card_ratings.sql`](../../supabase/migrations/20261225348800_b76_card_ratings.sql)): reliability counts, and a copy of the average and count that moves only when at least three more revealed ratings exist, so one person's stars cannot be read from a change (pgTAP `96-card-ratings`). Tags are never on a card. Known limit: two of a group of three may come from one person.
+- **Screens.** M48 (rate), M49 (own figures), counts and averages on cards, counts on requests, and the console's member page. Design: 03 §3.13 and §3.14.
 
 ## X5 · Emergency screen (« Urgence »)
 
-Flag `features.urgence`. Not built yet (steps B78 to B80). Design: 05 M50, 03 §9.
+Flag `features.urgence`, off. The screen, its entry points and the trip share card are on `main` (B79); not yet run on a device, and the gate (B80) is still to come. Design: 05 M50, 03 §9.
 
 ## X6 · Wallet in « MODE TEST »
 

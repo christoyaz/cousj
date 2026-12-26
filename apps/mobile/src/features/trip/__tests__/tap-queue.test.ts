@@ -40,7 +40,7 @@ const answers = (...list: Outcome[]) => {
 };
 const later = () => act(() => jest.advanceTimersByTimeAsync(TAP_RETRY_MS));
 const soon = () => act(() => jest.advanceTimersByTimeAsync(0));
-const idle = { sending: false, waiting: false, refused: null, delivered: 0 };
+const idle = { sending: false, waiting: false, refused: null, refusedQuiet: false, delivered: 0 };
 const view = async (tripId = 't1') => (await renderHook(() => useTapQueue(tripId))).result;
 
 beforeEach(() => {

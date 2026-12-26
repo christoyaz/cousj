@@ -103,6 +103,7 @@ Each screen: headings (in order), focus order, the controls that need more than 
 ### M13 · Requests and invites (S8-Requests)
 - Headings: "Requests" (1) → "To answer", "Sent", "History" (2, marked [B]).
 - Focus order: P1 → title → To answer cards → Sent cards (each card, then its own button) → History → P2.
+- X4 (B76, off): on a pending request's card and its detail, the other member's reliability counts are read with the card, when there are any.
 - Request card: `button` "Maya Khoury, Verified, asks for a seat. Monday 12 October, to CST. Adds 3 minutes, at CST 07:55." hint "Opens the request" [P]; the late line is part of the name: "3 minutes after your 07:55" [V]. Sent card: `text` or `button` with the status word ("Waiting for invites", "Pending"); "Remove my request" / "Withdraw" `button`s of their own [V].
 - Copy fix before keys: thin spaces in "07:44 – 07:48" (checklist M13).
 
@@ -131,7 +132,7 @@ Each screen: headings (in order), focus order, the controls that need more than 
 
 ### M17 · Pin picker (S6-Pin#0–#3; S7-Route#2)
 - Headings: the label card's place "Near Gemmayzeh, Beirut" is the sheet's `header` [P]; "Common spots", "Recent" (2) [P].
-- Focus order: P6 (Back → Zoom in → Zoom out → attribution) → the pin → handle (P7) → the privacy tip or "About this point" → place label + drive time → Use my location → common spots → recents → Confirm this point.
+- Focus order: P6 (Back → Zoom in → Zoom out → attribution) → the pin → handle (P7) → place label + drive time → Use my location → the privacy tip or "About this point" → common spots → recents → Confirm this point (*amended Thu 24 Dec 2026: "Use my location" is the first of the tools, 05 M17*).
 - The map: hidden. The pin (decided r2-11): one focus stop, a `button` "Pickup point, near Gemmayzeh, Beirut" with four accessibility actions "Move north", "Move south", "Move east", "Move west" (one step each) [P]. The label card says where the point is ("Near Gemmayzeh, Beirut. 18 minutes to CST Mar Roukoz.") and is announced polite whenever the point moves [P].
 - Privacy tip: `text` region with a `header` "About this point" and a "Got it" `button` (36 × 20 → hit slop) [V]; later the `button` "About this point" (P20).
 - Rows: `button` "Use my location"; "Saint Nicolas stairs, Gemmayzeh"; "Gemmayzeh, near the stairs, used on Monday 5 October" [V].
@@ -193,6 +194,8 @@ Each screen: headings (in order), focus order, the controls that need more than 
 
 ### M29 · Request / invite detail (S8-Accept)
 - Headings: "Maya Khoury asks for a seat" / "Karim Haddad invites you" (sheet header) [P].
+  *As built Thu 24 Dec 2026 (B102):* where the name opens the person card (M35) it is read as a `button`, not a
+  header.
   *Proposed Sat 28 Nov 2026 (B33, as built):* a verified persona's header reads the Verified form, one
   sentence per variant (§0; 07 §9.2): "Maya Khoury, Verified, asks for a seat" (as the M13 card,
   :106) and "Karim Haddad, Verified, invites you"; the plain sentences stay for a member without the mark.

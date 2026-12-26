@@ -8,122 +8,122 @@ when their trigger fires.
 
 | ID | Title | Phase | Status | PR | Gate | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| B00 | Design complete (Step 0) | 0 | done | | UD-READY | technical design, the 13 UI sections and the handover (S0-160) done; UD-READY signed by the student on Wed 11 Nov 2026 (decisions log), before B05b (S0-145 as S0-164 reads it: B05a, the token package, started before it; decided by Claude, confirmed by the student on Wed 11 Nov 2026) |
-| B01 | Repository bootstrap | 1 | done | | | split into B01a and B01b (09 §1.3) |
-| B01a | Repository bootstrap: the rails | 1 | done | #2 | | |
-| B01b | Repository bootstrap: the docs | 1 | done | #4 | | |
-| B02 | CI skeleton, security floor and branch protection | 1 | done | | | split into B02a and B02b and B02c (09 §1.3) |
-| B02a | CI merge gate | 1 | done | #6 | | |
-| B02b | Scanners | 1 | done | #10 | | |
-| B02c | Licences and coverage | 1 | done | #20 | | |
-| B03 | Local backend stack and the `db` job | 1 | done | | | split into B03a and B03b and B03c (09 §1.3) |
-| B03a | Local stack and the db job | 1 | done | #22 | | |
-| B03b | Settings and helpers | 1 | done | #28 | | |
-| B03c | Audit log and job runs | 1 | done | #30 | | |
-| B04 | Mobile app scaffold | 1 | done | | | split into B04a and B04b and B04c and B04d (09 §1.3) |
-| B04a | i18n and lint rails | 1 | done | #35 | | |
-| B04b | App scaffold | 1 | done | #37 | | |
-| B04c | Native checks and brand | 1 | done | #47 | | |
-| B04d | Devices | 1 | done | #59 | | |
-| B05 | UI foundations: tokens, theme and primitives | 1 | in-progress | | | split into B05a and B05b (09 §1.3) |
-| B05a | Token package | 1 | done | #71 | | |
-| B05b | Theme, primitives and gallery | 1 | in-progress | | | UD-READY signed Wed 11 Nov 2026; five parts (issue #73): 1 the theme, text roles, icons and lint rails (#78); 3 the action and input primitives (#81); 4 the display and list primitives (#85); open: 5 the strips, messages and states, then 2 the gallery (after B06) |
-| B06 | iOS simulator build lane | 1 | in-progress | | | built on the branch step/b06-ios-lane (9 commits, the last of Wed 11 Nov 2026; issue #74), now on GitHub; the Codemagic account is set up (15 Dec 2026); to do: a rebase on main, a fresh review, then the iOS simulator video |
-| B07 | Keycloak realm `usj-dev` | 1 | done | #53 | | |
-| B08 | Sign-in on Android | 1 | in-progress | | | split into B08a and B08b (09 §1.3) |
-| B08a | Sign-in plumbing | 1 | done | #76 | | |
-| B08b | Sign-in screens | 1 | planned | | | on main: the sign-in screens M01 to M03, the sign-out tests and the errors.<code> strings; left: the iOS privacy-manifest data types (Name, EmailAddress, UserID), Maestro auth-01 to auth-03 and the device checks |
-| B09 | Auth hooks, identity links and roles | 1 | done | #80 | | hook rule B8 and T-HOOK-BUC-08 wait for private.banned_subjects (B40); Maestro auth-02 waits for B08b |
-| B10 | Persona matrix harness | 1 | done | #86 | | the persona matrix harness: rls:gen, matrix coverage, config-check and the canary proof |
-| B11 | Identity, consent, places and settings schema | 1 | done | | | split into B11a and B11b and B11c (09 §1.3) |
-| B11a | Member, block and place tables | 1 | done | #90 | | split of issue #87; the places and legal_documents reference rows are left to the steps that write them |
-| B11b | Private tables, helpers and settings rows | 1 | done | #91 | | split of issue #87 |
-| B11c | Inventory check, ERD and types | 1 | done | #92 | | split of issue #87; the boot runner moves to B24 with get_my_account_state |
-| B12 | Realtime plumbing | 1 | done | #94 | | merged; pnpm int:test: PT-RT-01 user part, public and anonymous joins refused, a token refresh, latency p50 3.5 ms and p95 5.4 ms locally |
-| B13 | Push plumbing and the in-app inbox | 1 | in-progress | | | split into B13a and B13b and B13c (09 §1.3) |
-| B13a | Inbox, outbox and push-token schema | 1 | done | #96 | | merged (issue #95); B13 split in three at this seam |
-| B13b | Push dispatch functions and the fake Expo server | 1 | done | #97 | | notify-dispatch and push-receipts with the signed internal header, packages/push (ExpoPushProvider, https only outside local hosts; FakePushProvider; the fake Expo Push server), svc exposed to PostgREST, pnpm functions:test (Deno 2.1.4 pinned by SHA-256) in the db job and verify, lint rule (4); Done-when (1) 38 Deno tests, (2) 50 retried sends with 0 duplicates end to end, (4) p95 about 1 s against the fake server; two review rounds, /security-review and a cross-check of the round 2 fixes, 16 findings fixed; pnpm verify green after the rebase on B13a; B13c (the credentials and the phone) remains (issue #95) |
-| B13c | Push credentials and the phone check | 1 | planned | | | app.config.ts takes the Firebase file from GOOGLE_SERVICES_JSON (development and staging only); left: the student's EAS push credentials and the file variable, Done-when (3) the clip and the lock-screen screenshot, and (4) p95 on the phone |
-| B14 | Map foundation | 1 | in-progress | | | split into B14a and B14b (09 §1.3) |
-| B14a | Map tiles and style pipeline | 1 | in-progress | | | part 1, the cousj-light style build (tools/map-style/, built by node with the tools tests as its check); part 2, pnpm tiles:build (tools/tiles/build.ts, ADR 0016: Planetiler 0.11.2 by digest, the MD5-checked Geofabrik extract, the Noto Sans glyphs and the ofm_f384 sprite by SHA-256, the archive refused unless it holds every campus) and gl-style-validate as a tools test; open: the first real Lebanon run, on a network that reaches Geofabrik and planetiler.onthegomap.com |
-| B14b | Map in the app | 1 | in-progress | | | part 1, the map controls and the attribution plate; part 2, the stop list (src/ui, plain React Native); part 3, MapLibre 11.4.0 (ADR 0015), CousjMap and location asked when the pin picker first opens, after an explainer (Q8b); part 4, the map settings; part 5, RouteMap with the route, campus and marker layers; part 6, the chip helper (ids, sizes, cluster text, cache); open: the native chip-image module and useChipImages, the marker images, S-UI-2 in a development build, and the reference screenshots |
-| B15 | Routing and the ETA baseline | 1 | in-progress | | | part merged: the database slice publish_trip needs (private.route_quotes, svc.store_route_quote for publish quotes, private.check_publish_quote); part 4a: private.route_cache, svc.store_route and svc.read_route; part 3b: @cousj/net (safeFetch) and the traffic adapter (none); part 3a: the ETA model (private.plan_stop_times and its helpers, the eta.* settings, _shared/eta-model.ts, the golden ETA-1 to ETA-8 in pgTAP and Deno); part 3c: trip-quote's database side (public.begin_trip_quote, svc.quote_context and five settings); part 3d: the trip-quote Edge Function, mode publish, and quotePublish in @cousj/api-client; part 5a: insert mode's database side (public.begin_insert_quote, svc.insert_quote_context); the function's insert mode, the other modes, the OSRM service and route-retry to come |
-| B16 | Staging host and stack | 1 | planned | | | split into B16a and B16b and B16c (09 §1.3) |
-| B16a | Host scripts and production compose | 1 | in-progress | | | part 1: the production compose (upstream self-host compose vendored at d65dacdb, our override with every image pinned), the Caddy edge with rate limits, the host scripts (deploy with rollback, preflight, smoke, host-audit, dns-update, gen-secrets), compose-guard and ADR 0017; part 4: ops-health and svc.ops_health (the watchdog probe reads it); the stack first boots on the real host at B16c; the config check staging rules to come |
-| B16b | Deploy workflow, preflight and the approval gate | 1 | done | | | deploy-staging.yml: after a push to main or a dispatch, off until STAGING_DEPLOY is on (B16c); no repository code on the runner, one forced-command key; ADR 0020; staging-e2e comes with its first user (B23) |
-| B16c | First approved deploy and the phone sign-in | 1 | planned | | | |
-| B17 | Staging operations: errors, watchdog, backups | 1 | in-progress | | | part 1 (backup.sh, restic) in review; open: restore.sh and restore-drill.sh (part 2), the uptime-probe watchdog, ops-health reads backup_ok |
-| B18 | Console scaffold and hosting | 1 | in-progress | | | split into B18a and B18b and B18c (09 §1.3) |
-| B18a | Console scaffold | 1 | done | #77 | | merged as "B18 part 1"; started out of order in its own lane (S0-166, Wed 11 Nov 2026); its record stays evidence/steps/b18/scaffold.md |
-| B18b | Local console setup | 1 | done | | | done: part 1 (StatusBadge, UserChip, DateTime), part 2 (shadcn/ui, ReasonDialog, DetailSheet, Toaster, MoneyText, get_public_config() at start-up), part 3 (pnpm e2e:console with Playwright, axe and the CSP listener; the Caddy console site; the console-e2e steps in CI's db job, Chromium on pull requests and all three browsers nightly), part 4 (DataTable, CampusFilter, the --success and --warning tokens), and the carried checks of #473 (the Lucide check, the Semgrep R-2 rule console-table-write, the logical-class lint inside cva) |
-| B18c | Console hosting | 1 | planned | | | hosting; waits for B16c |
-| B19 | Console sign-in and MFA | 1 | in-progress | | | part 1, the database: private.require_staff (role in good standing and MFA, app.staff_mfa_required fails closed), admin_whoami, admin_session_start, the MFA check on the role RPCs; open: the sign-in, callback, MFA and no-access pages, the timeouts and consoleAuthStorage |
-| B20 | Console audit log | 1 | planned | | | |
-| B21 | End-to-end lanes | 1 | planned | | | |
-| B22 | Foundations gate (G-F) | 1 | planned | | G-F | |
-| B23 | Seed v1, the holiday calendar and the demo reset | 2 | in-progress | | | part a1: the demo members; a2: the trips with their stops and the Verified marks; a3: demo:reset --target local; part b1: the holidays table, private.is_holiday and the 2026-27 days to Thu 11 Mar 2027; part IE1: the seats, requests, chats and demo profile (7 upcoming and 6 completed seats, 6 pending requests); part b: faculties, legal texts v1, places and pinned routes (after B15) to come; staging with B16 |
-| B24 | First run: onboarding, 18+, charter and driver attestation | 2 | in-progress | | | parts merged: the first-run RPCs (#123), the account state and legal reads (#126), the update and not-found pages (#135), the first-run and driver pages (#136), their typed reads and writes (#152, #155), the boot runner and account_state_cache (#156), the restricted page and route (#158, #165), the environment ribbon (#162), the boot gate (#163, #179), what M06 and M08 send (#164), the How CoUSJ works sheet (#168), M06's route (#170), the driver page wired (#176), M10's route (#188), How CoUSJ works shown once on Home after Continue (#262), the /welcome and auth/callback sign-in routes (M02, M03); open: onb-01 (it needs B28's publish screens). Carries T-SEC-4 (03 §8.1) from B11a: each client RPC on the B11a tables (confirm_age_18, record_consent, attest_driver ...) called by a non-participant returns not_found, through its rpc-matrix.yaml others code; carries the boot runner from B11c (05 §6.1: get_my_account_state, the 10 s timeout, the offline account_state_cache), since B24 builds get_my_account_state |
-| B25 | App shell, notifications inbox and push registration | 2 | in-progress | | | on main: the inbox M43, the tabs, the bell (now refreshed live), push registration and Android channels, deep-link routing, the list, mark-read and push-token RPCs, the user: Realtime channel client and its shell listener; left: the in-context push pre-prompt sheet, the notif-01 and link-01 flows, and the device evidence (staging push clip, TalkBack) |
-| B26 | Profile basics, help and about | 2 | in-progress | | | the own profile, faculties and the person card database merged (#128); the legal texts' Markdown reader (lib/markdown-lite.ts) built ahead of M66 (#161); the own profile's typed calls (getMyProfile, updateMyProfile) (#169) and data hooks (#175); the person card and faculty list typed reads (getPersonCard, listFaculties) (#177) and hooks (#178); M64 Settings built (the Settings screen and route, the per-device navigation app preference that M37 will read); open: the other screens of the card (M15, M35, M44, M66, M66b, M67 as far as not yet on main), their RPC calls and routes |
-| B27 | Pin picker and location consent | 2 | in-progress | | | on main: the pin picker M17 with its route and lists, the trip-quote pin mode, the bottom sheet, the location guard and the location consent; left: expo-animation is not vendored, the device flows pin-01, map-01 and priv-01, and the M17 screenshots at three heights |
-| B28 | Publish a one-day trip | 2 | in-progress | | | on main: trips and trip_stops, publish_trip, get_trip, the trip topic and the publish screens M16, M19, M20, M21 and M38 with the driver view; left: M20's route map (an empty slot until B14b), the S0-78 first-publish sheet (needs B25's pre-prompt), the Find passengers now button (its M28 screen comes with B32), and pub-01 on the phone |
-| B29 | Repeating trips | 2 | in-progress | | | part 1a: the trip_series table; part 1b (exceptions and the trips link), materialisation, the repeat checks and publishing a repeat (P3b) landed; the app side and the series RPCs follow |
-| B30 | Find: search and ranked results | 2 | in-progress | | | on main: the search_trips and recent-campus RPCs, the WhereTo and results screens M22 and M23, the route map behind the results, the trip card, the Home card M11 and Home's campus map (every active campus; a tap opens M22 with it chosen); left: the search-trips Edge Function, trip-quote's refine mode, the M11 map's pin and position framing, zoom buttons and "Map unavailable", the M23 sheet, the EXPLAIN and p95 evidence, and the find and home device flows |
-| B31 | Trip detail and the request sheet | 2 | in-progress | | | on main: ride_requests and its RPCs, the passenger and driver trip sheets and the request sheet M27; left: the M26 map and three-height sheet, the RU-EXP and RU-SEAT checks by name, and the M26 screenshots and flows |
-| B32 | Passenger pins and invites | 2 | in-progress | | | parts 1a (table), 1b (pin RPCs), 1c (expiry, recent), 2 (the area search for drivers), the invites (create, accept, decline, withdraw, the invite quote) and the driver screen M28 (pins, sheet, Invite, entry points from M21 and M26) landed, and the passenger answers an invite on M29; open: M24, the passenger posting a request pin (no client yet), the pin refine, the map chips (B14b), and find-02 and find-03 on a phone |
-| B33 | Requests and invites: accept, decline, stops and warnings | 2 | in-progress | | | parts merged: the Requests cards M13 and screen, the ConfirmSheet and M29 answering a request or an invite (#213), the bookings database with accept and decline (#205), the To answer card hint and spoken day (#237), own seats block publishing and requests (part 3a, #244), quoteInsert and the insert quote hook (#341, #350), M29 for the driver wired to the insert quote (RequestAnswer); open: the M29 route, get_ride_request and the accept client, hardening (part 4) and the rest of issue #212 |
-| B34 | Reminders and the notification catalogue | 2 | in-progress | | | parts merged: each push names its Android channel (notify-dispatch sends channelId); the T-60 and T-15 reminders in the minute tick; the notification catalogue screens next |
-| B35 | One-to-one chat | 2 | in-progress | | | parts merged: the chat bubble, composer and quick replies (#142), the quick-reply sets and the message thread (#143), part 1a (the chat tables, their access, the booking triggers; #261) and part 1b (the conversation: topic); built: the conversation screen M42 with typed props (the header, the read-only banner, the trip-day quick replies, the announcer); part 2 (send, read, list) and the wiring of M42 next |
-| B36 | My trips, edits and cancellations | 2 | in-progress | | | part merged: the Trips list, its rows and the weekly line (#146); part 1 built: the cancel RPCs and get_cancel_terms; part 2 built: list_my_trips; part 3a built: update_trip for the seats and the note, trip_changes, get_last_trip_change, acknowledge_trip_change; part 3b built: the departure, latest arrival and pin edits with an edit quote; part 3c built: private.emit's push key (one push per recipient per operation, DL-17); the screens follow |
-| B37 | Weekly bookings ("every Monday") | 2 | planned | | | |
-| B38 | Trip day: Navigate, no-shows, arrival taps and contests (recorded, no money) | 2 | in-progress | | | built: the Navigate URL builders; the trip-day columns, reliability and arrival events, disputes; the trip clock, start trip, I am here and boarding; the no-shows, contests, arrival taps, auto-close and completion; the reads, the driver trip day and the booked passenger trip day (M36); left: M39 to M41, the pickup code, the wrap-up and the live car |
-| B38a | Live sessions and sharing (moved from B62, Thu 8 Oct 2026, S0-58) | 2 | in-progress | | | part 1 built: live_sessions, live_end_reason, trips.driver_started_at, rls_can_watch_live, start_live_session and stop_live_session (features.live_location still off); the live: topic policies, rls_can_send_live, the stop jobs and rules, start_trip setting driver_started_at, the app, and turning the flag on follow |
-| B38b | Live ETAs and the pickup range (moved from B63, Thu 8 Oct 2026, S0-58) | 2 | in-progress | | | part 1a built: the pure plan of eta-live and OSRM legs; open: the eta-live HTTP shell and its config entry (part 1b), the observed pace and eta.stops in the live task, the pickup range and the status line on M23, M11, M26 and M36 |
-| B38c | Arrival detection and late-arrival marks (moved from B65, Thu 8 Oct 2026, S0-58) | 2 | in-progress | | | part 1 built: the late evaluation, the driver's mark, late_arrival.marked and the wrap-up's late; part 2 (report_arrival geofence, flags, the contest, T-CAMP-8) and the on-device detector follow |
-| B39 | Report and block | 2 | in-progress | | | parts 1 (block_user) and 2 (reports) merged; part 3a merged: the report, My reports, block and Blocked members screens, props-fed; open: typed calls, routes and the sheet host, the `charter` category, the chat menu Report |
-| B40 | Console: reports and moderation | 2 | planned | | | review M1 fixed: moderators take and dismiss no report about a staff member |
-| B41 | Console: users and staff | 2 | in-progress | | | part 2 (database): admin_list_staff, role grant and revoke with the step-up setting, staff.admin_granted; part 3: the typed read and the read-only Staff page; open: grant and revoke on the page, the Users pages (C05), the sidebar link |
-| B42 | Console: contests | 2 | in-progress | | | part 1: admin_list_disputes and admin_get_dispute (database); admin_resolve_dispute and the C04 page next |
-| B43 | Privacy centre: consents, export, deletion and retention | 2 | in-progress | | | part 1 built: the Privacy centre page (M58); part a built: list_my_consents and its typed read (listMyConsents, withdrawConsent); the Consents page, export, deletion, retention and the notice follow |
-| B44 | Console: campuses, places and calendar | 2 | planned | | | |
-| B45 | Console: rules, app settings and reference data | 2 | in-progress | | | part 1, admin_list_settings and admin_update_settings with the step-up cap; open: admin_settings_history, the C09 and C10 pages, faculty and legal-document RPCs, the production-only refusals, the shared bounds fixtures |
-| B46 | Console: overview | 2 | in-progress | | | part 1: admin_overview (database); the C02 Overview page and the sidebar badges next |
-| B47 | Core hardening: limits, deep links, offline, multi-campus | 2 | in-progress | | | core-invariants job landed; limits, deep links, offline and multi-campus hardening still open |
-| B48 | Core complete (G-C) | 2 | planned | | G-C | |
-| B49 | Core E2E suite, stable | 3 | planned | | | |
-| B50 | Security scans and the attack script (core) | 3 | planned | | | |
-| B50a | WAF compatibility lane (added Wed 7 Oct 2026, ADD-SEC) | 3 | planned | | | |
-| B51 | Core docs: technical documentation and dossier chapters | 3 | planned | | | |
-| B52 | Core docs: user guide, installation guide and deployment guide drafts | 3 | planned | | | |
-| B53 | Bug bash and hallway usability test | 3 | planned | | | |
+| B00 | Design complete (Step 0) | 0 | done | | UD-READY | Design sections done and UD-READY signed by the student on 11 Nov (decisions log). |
+| B01 | Repository bootstrap | 1 | done | | | split into B01a and B01b (09 §1.3); Both parts merged (#2, #4). |
+| B01a | Repository bootstrap: the rails | 1 | done | #2 | | Repo rails merged in #2. |
+| B01b | Repository bootstrap: the docs | 1 | done | #4 | | Docs skeleton and docs checks merged in #4. |
+| B02 | CI skeleton, security floor and branch protection | 1 | done | | | split into B02a and B02b and B02c (09 §1.3); Parts a, b, c merged. |
+| B02a | CI merge gate | 1 | done | #6 | | CI merge gate merged (#6). |
+| B02b | Scanners | 1 | done | #10 | | Scanners merged (#10). |
+| B02c | Licences and coverage | 1 | done | #20 | | Licence and coverage checks merged (#20). |
+| B03 | Local backend stack and the `db` job | 1 | done | | | split into B03a and B03b and B03c (09 §1.3); Parts a, b, c merged. |
+| B03a | Local stack and the db job | 1 | done | #22 | | Local stack and db job merged (#22). |
+| B03b | Settings and helpers | 1 | done | #28 | | Settings and helpers merged (#28). |
+| B03c | Audit log and job runs | 1 | done | #30 | | Audit log and job runs merged (#30). |
+| B04 | Mobile app scaffold | 1 | done | | | split into B04a and B04b and B04c and B04d (09 §1.3); Parts a to d merged. |
+| B04a | i18n and lint rails | 1 | done | #35 | | i18n and lint rails merged (#35). |
+| B04b | App scaffold | 1 | done | #37 | | App scaffold merged (#37). |
+| B04c | Native checks and brand | 1 | done | #47 | | Native checks and brand merged (#47). |
+| B04d | Devices | 1 | done | #59 | | Phone clip and device notes recorded (#59). |
+| B05 | UI foundations: tokens, theme and primitives | 1 | in-progress | | | split into B05a and B05b (09 §1.3); Token package done. B05b lacks the gallery screenshot flow on main and its font 2.0 run. |
+| B05a | Token package | 1 | done | #71 | | Token package merged (#71). |
+| B05b | Theme, primitives and gallery | 1 | in-progress | | | Gallery and Inter font on main. Missing: screenshot flow (step/b05b-gallery-shots), a pass at font 2.0, UD-READY item 3. |
+| B06 | iOS simulator build lane | 1 | in-progress | | | Lane, iOS suites and variables on main; no Codemagic run yet (student). ios-fallback.yml waits for the B06b answer. |
+| B07 | Keycloak realm `usj-dev` | 1 | done | #53 | | Keycloak realm merged (#53). |
+| B08 | Sign-in on Android | 1 | in-progress | | | split into B08a and B08b (09 §1.3); Code on main; sign-in and sign-out passed on the emulator. Only the phone clip is missing. |
+| B08a | Sign-in plumbing | 1 | done | #76 | | Sign-in plumbing merged (#76). |
+| B08b | Sign-in screens | 1 | in-progress | | | Code on main; sign-in and sign-out passed on the emulator. Only the phone clip is missing. |
+| B09 | Auth hooks, identity links and roles | 1 | done | #80 | | Auth hooks and roles merged (#80); refused-user flow passed on emulator 24 Dec. |
+| B10 | Persona matrix harness | 1 | done | #86 | | Persona matrix harness with canary merged (#86). |
+| B11 | Identity, consent, places and settings schema | 1 | done | | | split into B11a and B11b and B11c (09 §1.3); Parts a, b, c merged. |
+| B11a | Member, block and place tables | 1 | done | #90 | | Member, block and place tables merged (#90). |
+| B11b | Private tables, helpers and settings rows | 1 | done | #91 | | Private tables, helpers, settings merged (#91). |
+| B11c | Inventory check, ERD and types | 1 | done | #92 | | Inventory check, ERD and types merged (#92). |
+| B12 | Realtime plumbing | 1 | done | #94 | | Realtime plumbing merged (#94) with integration run recorded. |
+| B13 | Push plumbing and the in-app inbox | 1 | in-progress | | | split into B13a and B13b and B13c (09 §1.3); Schema and dispatch merged. Only the B13c phone check is left. |
+| B13a | Inbox, outbox and push-token schema | 1 | done | #96 | | Inbox, outbox, token schema merged (#96). |
+| B13b | Push dispatch functions and the fake Expo server | 1 | done | #97 | | Dispatch functions and fake push server merged (#97). |
+| B13c | Push credentials and the phone check | 1 | in-progress | | | Code on main. Missing: push clip, lock-screen shot and p95 from a phone. |
+| B14 | Map foundation | 1 | in-progress | | | split into B14a and B14b (09 §1.3); Map, markers and chips on main. Missing: attribution assertion, third-party-request record, phone and iOS checks. |
+| B14a | Map tiles and style pipeline | 1 | done | | | Tiles and style tools on main; first real Lebanon build ran and was sent to staging 24 Dec (map-data run 51611411290). |
+| B14b | Map in the app | 1 | in-progress | | | Chips, numbered stops and clusters on main. Missing: phone and iOS screenshots and checks. |
+| B15 | Routing and the ETA baseline | 1 | in-progress | | | Route retry, fetch check, log proof, golden check merged; graph on staging 26 Dec. Left: seeded places and routes. |
+| B16 | Staging host and stack | 1 | in-progress | | | split into B16a and B16b and B16c (09 §1.3); Host and deploy done; only the B16c checks are left. |
+| B16a | Host scripts and production compose | 1 | done | | | Production compose, Caddy, host scripts, ops-health and sign-in settings checks on main. |
+| B16b | Deploy workflow, preflight and the approval gate | 1 | done | | | Deploy workflow and preflight on main, deploying after each merge. |
+| B16c | First approved deploy and the phone sign-in | 1 | in-progress | | | Staging checks built, not run. Missing: testssl, outsider and rate runs, RAM and S-EDGE-1 records, phone sign-in clip. |
+| B17 | Staging operations: errors, watchdog, backups | 1 | in-progress | | | compose-smoke passes; nightly log search built but off. Missing: alert e-mail record and host restore drill. |
+| B18 | Console scaffold and hosting | 1 | done | | | split into B18a and B18b and B18c (09 §1.3); Scaffold, local setup and hosting all on main. |
+| B18a | Console scaffold | 1 | done | #77 | | Console scaffold merged (#77). |
+| B18b | Local console setup | 1 | done | | | Playwright, CSP and shared components on main. |
+| B18c | Console hosting | 1 | done | | | Deploy builds the console on the host; staging deploys succeed (24 Dec 15:47Z). |
+| B19 | Console sign-in and MFA | 1 | in-progress | | | Code and browser tests on main. Only the staging logout page and session record are missing. |
+| B20 | Console audit log | 1 | done | | | Each staff save writes one audit row (pgTAP); member and contest trails on the console. |
+| B21 | End-to-end lanes | 1 | in-progress | | | Nightly, compat, pseudo-locale and ADR 0033 on main; Android nightly off. Missing: 3 green nights, iOS video, minutes in the TD. |
+| B22 | Foundations gate (G-F) | 1 | in-progress | | G-F | Gate record drafted and out of date; device, staging and iOS checks, sign-off and tag open. |
+| B23 | Seed v1, the holiday calendar and the demo reset | 2 | in-progress | | | Production refusal and nightly reset workflow merged. Missing: pinned route_cache rows, reset key, timed staging reset. |
+| B24 | First run: onboarding, 18+, charter and driver attestation | 2 | done | | | onb-01 passed on the emulator, 24 and 25 Dec. |
+| B25 | App shell, notifications inbox and push registration | 2 | in-progress | | | link-01 passed on the emulator. Missing: notif-01 run and a staging push on the phone. |
+| B26 | Profile basics, help and about | 2 | in-progress | | | About has credits, licences, authors and AI line. Missing: TalkBack notes (phone); USJ logo waits for USJ files. |
+| B27 | Pin picker and location consent | 2 | in-progress | | | pin-01 and map-01 M17 passed 25 Dec. priv-01 has no lane setup and has not run. |
+| B28 | Publish a one-day trip | 2 | in-progress | | | pub-01 passed on Android for one campus. Missing: second-campus run and the iOS lane run. |
+| B29 | Repeating trips | 2 | done | | | All series calls and dst-reanchor on main; pub-02 passed on the emulator. |
+| B30 | Find: search and ranked results | 2 | in-progress | | | Refine mode on main; find-01 and home-01 passed. Missing: p95 record, map-01 M23 run, find-03 search run. |
+| B31 | Trip detail and the request sheet | 2 | in-progress | | | find-01 request passed; RU-EXP tested. Missing: map-01 M26 (flow written, no lane setup). |
+| B32 | Passenger pins and invites | 2 | in-progress | | | Pin refine on main. Missing: find-02 passenger half, find-03 CSM flow setup, both runs. |
+| B33 | Requests and invites: accept, decline, stops and warnings | 2 | in-progress | | | req-01 passed; req-02 written and wired, not yet run. |
+| B34 | Reminders and the notification catalogue | 2 | in-progress | | | Reminders and lock-screen text on main. Only the phone screenshot is owed. |
+| B35 | One-to-one chat | 2 | done | | | Chat on main. Emulator: chat-01 passed in run 51832363317 (run red on edit-time only), chat-02 in 51526829793 (branch, 24 Dec). |
+| B36 | My trips, edits and cancellations | 2 | in-progress | | | All built. trips-01 and trips-02 passed on the emulator; trips-03 has never run. |
+| B37 | Weekly bookings ("every Monday") | 2 | in-progress | | | Weekly request, accept, renewal and stop on main. Flow never run and lacks the next-week check. |
+| B38 | Trip day: Navigate, no-shows, arrival taps and contests (recorded, no money) | 2 | in-progress | | | Screens on main; day-02 and arr-01 passed. Owed: day-01, arr-02, map-01 part 2 runs and the S-NAV-1 spike. |
+| B38a | Live sessions and sharing (moved from B62, Thu 8 Oct 2026, S0-58) | 2 | in-progress | | | Sharing on main; day-03 passed. Owed: log search of route, proxy and database sinks, iOS video. |
+| B38b | Live ETAs and the pickup range (moved from B63, Thu 8 Oct 2026, S0-58) | 2 | in-progress | | | Live range on trip day, Home and trip page. Missing: ETA source label and airplane-mode check. |
+| B38c | Arrival detection and late-arrival marks (moved from B65, Thu 8 Oct 2026, S0-58) | 2 | in-progress | | | Detector and late marks on main. day-04 and day-05 never run; a real geofence run on a phone is owed. |
+| B39 | Report and block | 2 | done | | | Report, block, filter counter, automatic report, send cap and note filter on main; safe-01 passed. |
+| B40 | Console: reports and moderation | 2 | in-progress | | | Reports, sanctions and safety cancel on main; legal_hold stays by design. Left: console controls to sanction a deleted member and lift that ban. |
+| B41 | Console: users and staff | 2 | done | | | Users and Staff pages, Manage roles link and browser specs on main. |
+| B42 | Console: contests | 2 | done | | | Contest RPCs, C04 pages and browser spec on main. |
+| B43 | Privacy centre: consents, export, deletion and retention | 2 | in-progress | | | Delete screen, export and retention on main. Missing: delete-settle-first flow, PT-PRIV-02 rest, audit checkpoint, public delete-account page (wording: student). |
+| B44 | Console: campuses, places and calendar | 2 | done | | | Campuses, gates and calendar pages with their calls and browser specs on main. |
+| B45 | Console: rules, app settings and reference data | 2 | in-progress | | | Rules, settings, reference pages and bounds fixtures on main. Golden changed-setting cases not found. |
+| B46 | Console: overview | 2 | done | | | Overview on main; CI runs the seeded console spec. |
+| B47 | Core hardening: limits, deep links, offline, multi-campus | 2 | in-progress | | | Limits, deep links, T-CAMP tests, search plan, campus sweep done. Owed: off-01, a11y-02, spoofed-header run. |
+| B48 | Core complete (G-C) | 2 | in-progress | | G-C | G-C record and store checks drafted. Missing: deps/g-c pass, whole verify, iOS evidence, sign-off and tag. |
+| B49 | Core E2E suite, stable | 3 | in-progress | | | Size baseline recorded (JS over budget). No Android nightly yet, no three green nights, iOS videos or timing. |
+| B50 | Security scans and the attack script (core) | 3 | in-progress | | | Attack script, pentest suites and MobSF on main. Open: partial rows, PT-BOPLA-04, web scan, candidate scan. |
+| B50a | WAF compatibility lane (added Wed 7 Oct 2026, ADD-SEC) | 3 | in-progress | | | WAF lane and weekly job on main; one detection run. Owed: second run, findings, PT-WAF-05, waf staging names. |
+| B51 | Core docs: technical documentation and dossier chapters | 3 | in-progress | | | TD and SD drafts on main with TODO(docs) left; student review owed. |
+| B52 | Core docs: user guide, installation guide and deployment guide drafts | 3 | in-progress | | | Guide drafts and console screenshots on main. Missing: member screenshots, index rows, PC install. |
+| B53 | Bug bash and hallway usability test | 3 | planned | | | Needs testers and a date from the student; no script or findings sheet yet. |
 | B54 | Core fix round (B54.1 …) | 3 | planned | | | |
-| B55 | Core demo tape and the core quality gate (G-Q) | 3 | planned | | G-Q | |
-| B56 | X1 design pass | 4 (X1) | planned | | | |
-| B57 | Vehicle models and car details | 4 (X1) | planned | | | |
-| B58 | Profile photo | 4 (X1) | planned | | | |
+| B55 | Core demo tape and the core quality gate (G-Q) | 3 | in-progress | | G-Q | Core deck is on main; gate record of 24 Dec is stale. Tape, student yes and tag owed. |
+| B56 | X1 design pass | 4 (X1) | done | | | X1 design re-check signed in the review log by Claude under delegation, Tue 15 Dec. |
+| B57 | Vehicle models and car details | 4 (X1) | in-progress | | | Car tables, calls, screens and publish built, switched off. Left: model seed, share card, change car on a ride, e1-01. |
+| B58 | Profile photo | 4 (X1) | in-progress | | | Only log redaction merged. Upload and photo-link work is on step/b58-photo-db; no M45 screens on main. |
 | B59 | Console for X1 | 4 (X1) | planned | | | |
 | B60 | X1 mini-gate (G-X1) | 4 (X1) | planned | | G-X1 | |
-| B61 | X2 design pass | 4 (X2) | planned | | | |
-| B62 | Live sessions and sharing (moved) | 4 (X2) | planned | | | moved to B38a (S0-58); nothing is built under this id |
-| B63 | Live ETAs (moved) | 4 (X2) | planned | | | moved to B38b (S0-58); nothing is built under this id |
+| B61 | X2 design pass | 4 (X2) | planned | | | Design is on a branch; parked until the student answers on live traffic. |
+| B62 | Live sessions and sharing (moved) | 4 (X2) | planned | | | Retired id: moved to B38a on 8 Oct, so no work is owed here. Exclude from counts. |
+| B63 | Live ETAs (moved) | 4 (X2) | planned | | | Retired id: moved to B38b on 8 Oct, so no work is owed here. Exclude from counts. |
 | B64 | Traffic-provider adapter | 4 (X2) | planned | | | |
-| B65 | Arrival detection and late-arrival marks (moved) | 4 (X2) | planned | | | moved to B38c (S0-58); nothing is built under this id |
+| B65 | Arrival detection and late-arrival marks (moved) | 4 (X2) | planned | | | Retired id: moved to B38c on 8 Oct, so no work is owed here. Exclude from counts. |
 | B66 | Console for X2 | 4 (X2) | planned | | | |
 | B67 | X2 mini-gate (G-X2) | 4 (X2) | planned | | G-X2 | |
-| B68 | X3 design pass | 4 (X3) | planned | | | |
-| B69 | Price data pipeline | 4 (X3) | planned | | | |
-| B70 | Seat price | 4 (X3) | planned | | | |
+| B68 | X3 design pass | 4 (X3) | in-progress | | | Design merged (#1167). Only the sign-off record is left. |
+| B69 | Price data pipeline | 4 (X3) | in-progress | | | Tables, settings, fuel reader, hourly job and manual entry built. Left: other admin calls, C12, jump hold, retention. |
+| B70 | Seat price | 4 (X3) | in-progress | | | Formula and price columns built (#1172); publish choice in #1174. Left: edit, invite, accept, renewal, settlement. |
 | B71 | The price in the app, and the vehicle review queue | 4 (X3) | planned | | | |
-| B72 | Impact USJ | 4 (X3) | planned | | | |
+| B72 | Impact USJ | 4 (X3) | in-progress | | | Records, totals and Your impact built, switched off. Left: money and rush-hour figures, console block, demo data. |
 | B73 | X3 mini-gate (G-X3) | 4 (X3) | planned | | G-X3 | |
-| B74 | X4 design pass | 4 (X4) | planned | | | |
-| B75 | Ratings | 4 (X4) | planned | | | |
-| B76 | Reliability counts on ride cards | 4 (X4) | planned | | | |
-| B77 | X4 mini-gate (G-X4) | 4 (X4) | planned | | G-X4 | |
-| B78 | X5 design pass | 4 (X5) | planned | | | |
-| B79 | Emergency screen | 4 (X5) | planned | | | |
+| B74 | X4 design pass | 4 (X4) | in-progress | | | Design pass is on step/b74-x4-design, not on main or signed. |
+| B75 | Ratings | 4 (X4) | in-progress | | | Ratings built, switched off. Left: e4-01 has never run; no Rate on past trips. |
+| B76 | Reliability counts on ride cards | 4 (X4) | done | | | Counts, My ratings, person card, request reads and console ratings built, switched off. |
+| B77 | X4 mini-gate (G-X4) | 4 (X4) | in-progress | | G-X4 | Gate G-X4 drafted, not passed; needs privacy notice, staging switch, clip and the student's decision. |
+| B78 | X5 design pass | 4 (X5) | in-progress | | | Design pass is on step/b78-x5-design, not on main or signed. |
+| B79 | Emergency screen | 4 (X5) | in-progress | | | Screen, share card and switch built. Left: interrupt link, offline share, car on the card, e5-01. |
 | B80 | X5 mini-gate (G-X5) | 4 (X5) | planned | | G-X5 | |
-| B81 | X6 design pass | 4 (X6) | planned | | | |
+| B81 | X6 design pass | 4 (X6) | in-progress | | | Design and boards on a branch; hallway test and signature owed; parked until Sunday. |
 | B82 | Ledger, provider and kill switch | 4 (X6) | planned | | | |
 | B83 | Top-up, balance and history | 4 (X6) | planned | | | |
 | B84 | Hold on accept, release on arrival | 4 (X6) | planned | | | |
@@ -131,35 +131,35 @@ when their trigger fires.
 | B86 | Withdrawal and limits | 4 (X6) | planned | | | |
 | B87 | Console for the wallet | 4 (X6) | planned | | | |
 | B88 | X6 mini-gate (G-X6) | 4 (X6) | planned | | G-X6 | |
-| B89 | X7 design pass | 4 (X7) | planned | | | |
+| B89 | X7 design pass | 4 (X7) | done | | | X7 design pass signed in the review log by Claude under delegation, Tue 15 Dec; M69 and M70 boards drawn. |
 | B90 | Instant booking | 4 (X7) | planned | | | |
-| B91 | Saved-search alerts | 4 (X7) | planned | | | |
+| B91 | Saved-search alerts | 4 (X7) | in-progress | | | Built on unmerged step/b91 branches; nothing on main yet. |
 | B92 | Group chat | 4 (X7) | planned | | | |
-| B93 | Per-type notification settings | 4 (X7) | planned | | | |
-| B94 | Place-name search | 4 (X7) | planned | | | |
-| B95 | Admin stats page | 4 (X7) | planned | | | |
-| B96 | Offline trip card | 4 (X7) | planned | | | |
+| B93 | Per-type notification settings | 4 (X7) | in-progress | | | Built on an unmerged branch; being landed. |
+| B94 | Place-name search | 4 (X7) | in-progress | | | Built on unmerged step/b94 branches; waits for the saved-places work (same functions). |
+| B95 | Admin stats page | 4 (X7) | in-progress | | | Built on an unmerged branch (step/b95-admin-stats). |
+| B96 | Offline trip card | 4 (X7) | in-progress | | | Built on unmerged step/b96 branches; nothing on main yet. |
 | B97 | X7 mini-gate (G-X7) | 4 (X7) | planned | | G-X7 | |
-| B98 | Feature-freeze record | 5 | planned | | | |
-| B99 | Self-pentest (B99.1 … for the fixes) | 5 | planned | | | after the freeze (student decision 17 Dec 2026) |
-| B100 | Production readiness | 5 | planned | | | after the freeze (student decision 17 Dec 2026) |
-| B101 | Load test | 5 | planned | | | after the freeze (student decision 17 Dec 2026) |
-| B102 | Accessibility pass | 5 | planned | | | after the freeze (student decision 17 Dec 2026) |
+| B98 | Feature-freeze record | 5 | planned | | | Not started. The record can be drafted now; final flags and signature come after Mon 4 Jan. |
+| B99 | Self-pentest (B99.1 … for the fixes) | 5 | planned | | | Run waits for the freeze. Open now: WAF blocking mode, Annex J, report skeleton. No report yet. |
+| B100 | Production readiness | 5 | in-progress | | | Runbooks and calendar exist, most never run. Open: release.md, Trivy pin, production-mode smoke, scans, walk-throughs. |
+| B101 | Load test | 5 | in-progress | | | k6 runners and staging reads on main. Open: publish p95, staging run against targets, memory, TD report. |
+| B102 | Accessibility pass | 5 | in-progress | | | Some labelling fixes landed. Missing: full pass, TalkBack and font-scale runs, results table in the TD. |
 | B103 | Usability test (B103.1 … for the fixes) | 5 | planned | | | |
-| B104 | Demo data v2 | 5 | planned | | | |
-| B105 | Technical documentation complete | 5 | planned | | | |
-| B106 | Security & Privacy Dossier complete | 5 | planned | | | |
-| B107 | Installation guide complete and the stranger test | 5 | planned | | | |
-| B108 | Deployment guide complete, the DG rehearsal and the DEP clip | 5 | planned | | | |
-| B109 | User guide complete | 5 | planned | | | |
-| B110 | Code freeze (G-FREEZE) | 5 | planned | | G-FREEZE | |
-| B111 | Backup video and the SEC and DEP clips | 5 | planned | | | |
-| B112 | Deck, Q&A bank and rehearsals | 5 | planned | | | |
-| B113 | Handover plan and recorded walkthrough | 5 | planned | | | |
-| B114 | Submission (G-SUBMIT) | 5 | planned | | G-SUBMIT | |
-| AT-1 | Real Microsoft sign-in | AT | planned | | | fired Wed 7 Oct 2026 (ADD-AUTH): Branch B, our own Entra test directory; dropped by the student on 15 Dec 2026: Keycloak stands in for USJ's Microsoft sign-in on local and staging, and the Azure for Students subscription holds backup storage only (no Entra object); see the 17 Dec 2026 correction |
-| AT-2 | iPhone via TestFlight | AT | planned | | | not fired: USJ gave no answer about an Apple developer team by Fri 30 Oct 2026 (the student, Questions tab Q7, Thu 26 Nov 2026), so the default applies and iOS evidence stays simulator-only; e-mail 2, which asks again, is drafted for the student to send before Fri 18 Dec 2026 |
-| AT-3 | Brand swap | AT | in-progress | | | fired Sat 17 Oct 2026 (S0-147): no charte or logo package; the swap is from our SVG redraw: the app half is done (B04c, #47), the console half comes with B18 |
+| B104 | Demo data v2 | 5 | in-progress | | | Campuses, past commutes, ratings seeded. Open: reset under 30 s, car and price scene data. |
+| B105 | Technical documentation complete | 5 | in-progress | | | Chapters drafted. Open: extras FS sections, generated tables, TODOs, PDF builds beyond the docs index, sign-off. |
+| B106 | Security & Privacy Dossier complete | 5 | in-progress | | | SD chapters drafted. Missing: unfilled sections, security results, pentest report, evidence pack, PDF, sign-off. |
+| B107 | Installation guide complete and the stranger test | 5 | in-progress | | | Install guide and Linux cloud dry runs on main. Missing: classmate stranger test, Ubuntu transcript in evidence/stranger-test, fixes, sign-off. |
+| B108 | Deployment guide complete, the DG rehearsal and the DEP clip | 5 | in-progress | | | Deployment guide drafted. Missing: rehearsal on a fresh VM with 06a to 06c, transcript, restore drill, DEP clip, sign-off. |
+| B109 | User guide complete | 5 | in-progress | | | User and admin guides drafted. Open: extras sections, screenshots, FAQ match, sign-off. |
+| B110 | Code freeze (G-FREEZE) | 5 | planned | | G-FREEZE | Not started. release.yml and SBOM can be built now; builds and the student's tag come after the freeze. |
+| B111 | Backup video and the SEC and DEP clips | 5 | in-progress | | | Shot list and security clip script drafted. Open: captions, extras in the shot list, recording after the freeze. |
+| B112 | Deck, Q&A bank and rehearsals | 5 | in-progress | | | Deck and question bank on main. Open: update for extras, export, rehearsal log, timed rehearsals. |
+| B113 | Handover plan and recorded walkthrough | 5 | in-progress | | | Three handover drafts on main. Open: finish them, walkthrough script and recording. |
+| B114 | Submission (G-SUBMIT) | 5 | planned | | G-SUBMIT | Not started. Drafts can be written now; submission is the student's. |
+| AT-1 | Real Microsoft sign-in | AT | planned | | | Dropped by the student on 15 Dec: Keycloak stands in. No work owed. Exclude from counts. |
+| AT-2 | iPhone via TestFlight | AT | planned | | | Not fired: no USJ Apple team, default applies (iOS stays simulator-only). No work owed. |
+| AT-3 | Brand swap | AT | in-progress | | | Brand, icon, splash on main. Open: console screenshots and amendment now; member images need an emulator run. |
 | AT-4 | French required | AT | planned | | | |
 | AT-5 | STI stack requirement | AT | planned | | | |
 | AT-6 | AI assistance refused | AT | planned | | | |

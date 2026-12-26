@@ -30,6 +30,10 @@ export interface StackEnv {
   KEYCLOAK_ISSUER_URL: string;
   GOTRUE_CALLBACK_URL: string;
   KC_HOSTNAME: string;
+  /** The address of the API as the phone reaches it: the origin of the links export-my-data hands out (08 §20.10). */
+  COUSJ_PUBLIC_API_URL: string;
+  /** The environment name of the functions: config.toml gives it to them as APP_ENV, and export-my-data accepts http only for `local`. */
+  COUSJ_STACK_APP_ENV: string;
 }
 
 const OCTET = /^(?:0|[1-9]\d{0,2})$/;
@@ -68,6 +72,8 @@ export function stackEnv(ip: string): StackEnv {
     KEYCLOAK_ISSUER_URL: `http://idp.${lan}.sslip.io:8080/realms/usj-dev`,
     GOTRUE_CALLBACK_URL: `http://api.${lan}.sslip.io:54321/auth/v1/callback`,
     KC_HOSTNAME: `http://idp.${lan}.sslip.io:8080`,
+    COUSJ_PUBLIC_API_URL: `http://api.${lan}.sslip.io:54321`,
+    COUSJ_STACK_APP_ENV: 'local',
   };
 }
 

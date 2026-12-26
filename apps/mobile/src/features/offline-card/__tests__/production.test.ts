@@ -19,7 +19,7 @@ jest.mock('../../../lib/large-secure-store', () => ({
 }));
 const mockGetTrip = jest.fn();
 jest.mock('@cousj/api-client', () => ({
-  getFeature: () => Promise.resolve({ data: true, error: null }),
+  getFeatureFlag: () => Promise.resolve({ data: true, error: null }),
   getTrip: () => mockGetTrip() as unknown,
 }));
 jest.mock('../../../lib/supabase', () => ({

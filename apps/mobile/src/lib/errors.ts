@@ -38,8 +38,10 @@ const KEYS = {
   confirm_early_required: tk('errors.confirm_early_required'),
   conversation_not_attached: tk('errors.conversation_not_attached'),
   driver_attestation_required: tk('errors.driver_attestation_required'),
+  duplicate_holiday: tk('errors.duplicate_holiday'),
   duplicate_request: tk('errors.duplicate_request'),
   forbidden: tk('errors.forbidden'),
+  fuel_price_invalid: tk('errors.fuel_price_invalid'),
   gate_too_far: tk('errors.gate_too_far'),
   horizon_exceeded: tk('errors.horizon_exceeded'),
   idempotency_key_reused: tk('errors.idempotency_key_reused'),
@@ -50,10 +52,12 @@ const KEYS = {
   last_admin: tk('errors.last_admin'),
   late_fee_not_acknowledged: tk('errors.late_fee_not_acknowledged'),
   late_risk_not_acknowledged: tk('errors.late_risk_not_acknowledged'),
+  limit_reached: tk('errors.limit_reached'),
   live_consent_required: tk('errors.live_consent_required'),
   mfa_required: tk('errors.mfa_required'),
   not_found: tk('errors.not_found'),
   pin_off_road: tk('errors.pin_off_road'),
+  past_date: tk('errors.past_date'),
   pin_out_of_area: tk('errors.pin_out_of_area'),
   promise_impossible: tk('errors.promise_impossible'),
   quote_expired: tk('errors.quote_expired'),
@@ -65,10 +69,14 @@ const KEYS = {
   seat_unavailable: tk('errors.seat_unavailable'),
   self_action_forbidden: tk('errors.self_action_forbidden'),
   setting_not_editable: tk('errors.setting_not_editable'),
+  stale_price: tk('errors.stale_price'),
   target_not_active: tk('errors.target_not_active'),
   too_early: tk('errors.too_early'),
   too_late: tk('errors.too_late'),
   trip_full: tk('errors.trip_full'),
+  upstream_timeout: tk('errors.upstream_timeout'),
+  vehicle_in_use: tk('errors.vehicle_in_use'),
+  vehicle_required: tk('errors.vehicle_required'),
   version_conflict: tk('errors.version_conflict'),
   not_eligible: tk('errors.not_eligible'),
   'auth.cancelled': tk('errors.auth.cancelled'),
@@ -80,23 +88,43 @@ const KEYS = {
 
 /**
  * Where one code covers several cases, a case has its own sentence, `errors.<code>.<case>`: for a server
- * code the case is the detail's `reason` or `rule` (03 §1.3), and each such sentence comes with the screen
+ * code the case is the detail's `reason`, `rule` or `limit` (03 §1.3), and each such sentence comes with the screen
  * that words it (05 §4.4); until then every case of a code reads as the code's sentence. The cases today: the
  * app's own, a blocked answer that gave no support ID, and M16's `horizon_exceeded` with `rule = 'min_lead'`
  * (S0-101), and send_message's refusal of a line against the community rules, `rule = 'community_rules'`
- * (03 §4.8 as built, B35 part 2c; worded by M42, part 3c).
+ * (03 §4.8 as built, B35 part 2c; worded by M42, part 3c), send_message's `reason = 'read_only'`, the
+ * request's pending cap, `limit = 'request.max_pending_per_passenger'` (05 §4.4), and confirm_arrival's
+ * refusal on a trip the driver never started, `rule = 'driver_not_started'` (03 §4.7).
  */
+const CAR_IN_USE_EDIT = tk('errors.vehicle_in_use.identity');
 const EDGE_BLOCKED_NO_ID = tk('errors.edge_blocked.no_id');
 const HORIZON_MIN_LEAD = tk('errors.horizon_exceeded.min_lead');
+const HORIZON_PAST = tk('errors.horizon_exceeded.past');
 const PROMISE_DRIVE = tk('errors.promise_impossible.drive');
 const COMMUNITY_RULES = tk('errors.invalid_input.community_rules');
+// B37: the two refusals of a weekly request (create_ride_request, field scope), which the switch's owner can fix.
+const WEEKLY_HELD = tk('errors.booking_conflict.weekly_seat');
+const WEEKLY_GONE = tk('errors.invalid_input.weekly_unavailable');
+// B37: accept_ride_request on a weekly request whose series no longer serves that weekday.
+const WEEKLY_ENDED = tk('errors.invalid_state.weekly_gone');
+const PENDING_REQUESTS = tk('errors.rate_limited.pending_requests');
+const CHAT_READ_ONLY = tk('errors.invalid_state.read_only');
+const DRIVER_NOT_STARTED = tk('errors.invalid_state.driver_not_started');
 
 export type ErrorKey =
   | typeof UNKNOWN
+  | typeof CAR_IN_USE_EDIT
   | typeof EDGE_BLOCKED_NO_ID
   | typeof HORIZON_MIN_LEAD
+  | typeof HORIZON_PAST
   | typeof PROMISE_DRIVE
   | typeof COMMUNITY_RULES
+  | typeof WEEKLY_HELD
+  | typeof WEEKLY_GONE
+  | typeof WEEKLY_ENDED
+  | typeof PENDING_REQUESTS
+  | typeof CHAT_READ_ONLY
+  | typeof DRIVER_NOT_STARTED
   | (typeof KEYS)[keyof typeof KEYS];
 
 export interface ErrorText {
@@ -123,9 +151,18 @@ export const ERROR_PARAMS: Record<ErrorKey, readonly string[]> = {
   >),
   [KEYS.edge_blocked]: ['supportId'],
   [EDGE_BLOCKED_NO_ID]: NONE,
+  [KEYS.limit_reached]: ['max'],
+  [CAR_IN_USE_EDIT]: NONE,
   [COMMUNITY_RULES]: NONE,
+  [WEEKLY_HELD]: NONE,
+  [WEEKLY_GONE]: NONE,
+  [WEEKLY_ENDED]: NONE,
+  [PENDING_REQUESTS]: NONE,
+  [CHAT_READ_ONLY]: NONE,
+  [DRIVER_NOT_STARTED]: NONE,
   [PROMISE_DRIVE]: ['minutes', 'earliest'],
   [HORIZON_MIN_LEAD]: ['minutes', 'earliest'],
+  [HORIZON_PAST]: NONE,
   [UNKNOWN]: ['ref'],
 };
 
@@ -175,8 +212,37 @@ export function errorText(error: AppError, ref: string): ErrorText {
     const given = minutesAndEarliest(params);
     if (given !== undefined) return { key: HORIZON_MIN_LEAD, params: given };
   }
+  // search_trips and offers refuse a time already passed with the same code as one too far ahead (03 §4.4).
+  if (error.code === 'horizon_exceeded' && params['rule'] === 'past') {
+    return { key: HORIZON_PAST, params: {} };
+  }
   if (error.code === 'invalid_input' && params['rule'] === 'community_rules') {
     return { key: COMMUNITY_RULES, params: {} };
+  }
+  if (error.code === 'booking_conflict' && params['field'] === 'scope') {
+    return { key: WEEKLY_HELD, params: {} };
+  }
+  if (
+    error.code === 'invalid_input' &&
+    params['field'] === 'scope' &&
+    params['rule'] === 'not_available'
+  ) {
+    return { key: WEEKLY_GONE, params: {} };
+  }
+  if (error.code === 'invalid_state' && params['field'] === 'series') {
+    return { key: WEEKLY_ENDED, params: {} };
+  }
+  if (error.code === 'rate_limited' && params['limit'] === 'request.max_pending_per_passenger') {
+    return { key: PENDING_REQUESTS, params: {} };
+  }
+  if (error.code === 'invalid_state' && params['reason'] === 'read_only') {
+    return { key: CHAT_READ_ONLY, params: {} };
+  }
+  if (error.code === 'invalid_state' && params['rule'] === 'driver_not_started') {
+    return { key: DRIVER_NOT_STARTED, params: {} };
+  }
+  if (error.code === 'vehicle_in_use' && params['rule'] === 'identity') {
+    return { key: CAR_IN_USE_EDIT, params: {} };
   }
   if (error.code === 'promise_impossible') {
     const given = minutesAndEarliest(params);

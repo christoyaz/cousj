@@ -35,7 +35,7 @@ export type OfflineCard = z.infer<typeof offlineCard>;
 export type RiderCard = z.infer<typeof riderShape>;
 export type DriverCard = z.infer<typeof driverShape>;
 
-const OVER: readonly string[] = ['completed', 'cancelled', 'lapsed'];
+const OVER: readonly string[] = ['arrived', 'completed', 'cancelled', 'lapsed'];
 
 /** My live seats and my trips with someone booked, leaving within 24 h (or left less than 24 h ago and not over). */
 export function bookedSoon(rows: readonly MyTrip[], now: Date): MyTrip[] {

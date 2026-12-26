@@ -281,7 +281,14 @@ features:
     screens: [M12, M22, M27, M31]
     console: []
     settings: [] # TODO(docs): 03 §1.6 names no core key for the weekly renewal (series.* are X6's).
-    notifications: [booking.renewed, series_booking.ended]
+    notifications:
+      [
+        booking.renewed,
+        booking.renewed_price_up,
+        booking.renewal_skipped,
+        series_booking.week_skipped,
+        series_booking.ended,
+      ]
     flows: [] # TODO(docs): B37's "every Monday" Maestro path has no id in 05 §19.2.
     rcm: [F-07, F-08, F-09, O-12, ADD-DOC-FEAT]
     status: designed
@@ -572,7 +579,7 @@ features:
     screens: [M57, M11, M15, M19, M23, M26, M27, M29]
     console: [C02, C12, C13, C14]
     settings: [features.pricing]
-    notifications: [vehicle.review_decided, staff.fuel_price_pending]
+    notifications: [vehicle.review_decided, staff.fuel_price_pending, staff.fuel_price_failed]
     flows: [e3-01, pricing.spec, vehicles.spec, stats.spec]
     # O-00 for fair pricing (an extra the brief does not list); O-09 to O-11 for Impact USJ (index §8, B72).
     rcm: [O-00, O-09, O-10, O-11, ADD-DOC-FEAT]

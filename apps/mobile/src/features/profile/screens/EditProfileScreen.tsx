@@ -6,15 +6,25 @@
 // the data in. Faculty (S0-36; required, 02 S0-124b, so there is no None) is a group of radio chips, in place of the
 // dropdown 05 M44 draws (no dropdown or list sheet in `src/ui`; decisions log, B26): the member's own choice,
 // shown on the profile and the person card only. The Home row and its heading are drawn only when the caller
-// gives `onEditHome`: no home pin is stored yet, and M17 has no purpose for it. Campus, the Car row and Change
-// photo (X1) wait (decisions log, B26).
+// gives `onEditHome`: no home pin is stored yet, and M17 has no purpose for it. Campus is the same kind of
+// group (required too; only the member sees it). The Car row
+// (X1, S0-129) is drawn only with `onEditCar`; Change photo waits (decisions log, B26).
 import { tokens } from '@cousj/design-tokens';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIcon, AppText, Avatar, ErrorState, ListRow, Skeleton, ToggleChip } from '../../../ui';
+import {
+  AppButton,
+  AppIcon,
+  AppText,
+  Avatar,
+  ErrorState,
+  ListRow,
+  Skeleton,
+  ToggleChip,
+} from '../../../ui';
 
-/** M44's Faculty: not loaded yet, failed to load, or ready to choose from. */
+/** M44's Faculty and Campus: not loaded yet, failed to load, or ready to choose from. */
 export type FacultyChoice =
   | { status: 'loading' }
   | {
@@ -44,18 +54,28 @@ export interface EditProfileScreenProps {
   homeLabel?: string | null;
   /** Opens the home pin (M17). Left out: no Home row and no "Your rides" heading. */
   onEditHome?: () => void;
+  /** Given only while a home point is saved. */
+  onRemoveHome?: () => void;
+  /** The default car in words; null or left out while there is none. */
+  carLabel?: string | null;
+  /** Opens My cars. Left out: no Car row (the extra is off, or the cars are not read). */
+  onEditCar?: () => void;
   /** Left out: no Faculty section. */
   faculty?: FacultyChoice;
+  /** The home campus, its `code` the campus id. Left out: no Campus section. */
+  campus?: FacultyChoice;
 }
 
 function ReadOnlyField({ label, value }: { label: string; value: string }) {
   const theme = useAppTheme();
+  const { t } = useTranslation();
   // One name of the visible label and value, joined as ListRow joins its title and line (WCAG 2.5.3).
   const name = `${label}, ${value}`;
   return (
     <View
       accessible
       accessibilityLabel={name}
+      accessibilityHint={t('profile.edit.field.locked')}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -95,37 +115,51 @@ function SectionTitle({ title }: { title: string }) {
   );
 }
 
-function FacultySection({ choice }: { choice: FacultyChoice }) {
+function ChoiceSection({
+  choice,
+  title,
+  hint,
+  loading,
+  testID,
+}: {
+  choice: FacultyChoice;
+  title: string;
+  hint: string;
+  loading: string;
+  testID: string;
+}) {
   const theme = useAppTheme();
-  const { t } = useTranslation();
-  const title = t('profile.edit.faculty.title');
   return (
     <>
       <SectionTitle title={title} />
       <View style={{ paddingHorizontal: tokens.layout.gutter, gap: theme.space['3'] }}>
         {choice.status === 'loading' ? (
-          <Skeleton
-            screen={t('profile.edit.faculty.loading.screen')}
-            rows={1}
-            testID="profile-edit-faculty-loading"
-          />
+          <Skeleton screen={loading} rows={1} testID={`${testID}-loading`} />
         ) : choice.status === 'error' ? (
           <ErrorState
             text={choice.text}
             onRetry={choice.onRetry}
             onHelp={choice.onHelp}
             retrying={choice.retrying}
-            testID="profile-edit-faculty-error"
+            testID={`${testID}-error`}
           />
         ) : (
           <>
             <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-              {t('profile.edit.faculty.hint')}
+              {hint}
             </AppText>
             <View
               accessibilityRole="radiogroup"
               accessibilityLabel={title}
-              style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space['2'] }}
+              testID={`${testID}-group`}
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                columnGap: theme.space['2'],
+                // 8 dp around and 16 dp between rows: each 32 dp chip has its 48 dp of touch.
+                rowGap: theme.space['4'],
+                paddingVertical: theme.space['2'],
+              }}
             >
               {choice.options.map((option) => (
                 <ToggleChip
@@ -136,7 +170,7 @@ function FacultySection({ choice }: { choice: FacultyChoice }) {
                   onChange={(on) => {
                     if (on) choice.onSelect(option.code);
                   }}
-                  testID={`profile-edit-faculty-${option.code}`}
+                  testID={`${testID}-${option.code}`}
                 />
               ))}
             </View>
@@ -152,7 +186,11 @@ export function EditProfileScreen({
   email,
   homeLabel = null,
   onEditHome,
+  onRemoveHome,
+  carLabel = null,
+  onEditCar,
   faculty,
+  campus,
 }: EditProfileScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -164,10 +202,29 @@ export function EditProfileScreen({
       <SectionTitle title={t('profile.edit.fromUsj')} />
       <ReadOnlyField label={t('profile.edit.field.fullName')} value={fullName} />
       <ReadOnlyField label={t('profile.edit.field.email')} value={email} />
-      {faculty === undefined ? null : <FacultySection choice={faculty} />}
+      {faculty === undefined ? null : (
+        <ChoiceSection
+          choice={faculty}
+          title={t('profile.edit.faculty.title')}
+          hint={t('profile.edit.faculty.hint')}
+          loading={t('profile.edit.faculty.loading.screen')}
+          testID="profile-edit-faculty"
+        />
+      )}
+      {campus === undefined ? null : (
+        <ChoiceSection
+          choice={campus}
+          title={t('profile.edit.campus.title')}
+          hint={t('profile.edit.campus.hint')}
+          loading={t('profile.edit.campus.loading.screen')}
+          testID="profile-edit-campus"
+        />
+      )}
+      {onEditHome === undefined && onEditCar === undefined ? null : (
+        <SectionTitle title={t('profile.edit.ridesSection')} />
+      )}
       {onEditHome === undefined ? null : (
         <>
-          <SectionTitle title={t('profile.edit.ridesSection')} />
           {/* The label small over the place, as the fields above (the board); "Home" alone when none is set. */}
           <ListRow
             overline={homeLabel === null ? undefined : t('profile.edit.field.home')}
@@ -177,6 +234,23 @@ export function EditProfileScreen({
             testID="profile-edit-home"
           />
         </>
+      )}
+      {onRemoveHome === undefined ? null : (
+        <AppButton
+          variant="text"
+          label={t('profile.edit.home.remove')}
+          onPress={onRemoveHome}
+          testID="profile-edit-home-remove"
+        />
+      )}
+      {onEditCar === undefined ? null : (
+        <ListRow
+          overline={carLabel === null ? undefined : t('profile.edit.field.car')}
+          title={carLabel ?? t('profile.edit.field.car')}
+          leading={<AppIcon name="car.details" />}
+          onPress={onEditCar}
+          testID="profile-edit-car"
+        />
       )}
     </ScrollView>
   );

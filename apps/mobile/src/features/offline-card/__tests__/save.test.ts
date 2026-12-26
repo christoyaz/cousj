@@ -72,6 +72,17 @@ describe('saveOfflineCards', () => {
     expect(await readOfflineCards('u1', NOW, store)).toEqual([]);
   });
 
+  it("drops a driver's name the list now hides, though the page cannot be read", async () => {
+    let fail = false;
+    const { ports, store } = setup({
+      trip: (id) => (fail ? Promise.resolve(null) : Promise.resolve(page(id))),
+    });
+    await saveOfflineCards([row('a')], 'all', NOW, ports);
+    fail = true;
+    await saveOfflineCards([row('a')], 'all', NOW, ports);
+    expect(await readOfflineCards('u1', NOW, store)).toMatchObject([{ driverName: null }]);
+  });
+
   it('keeps the old card when the trip page cannot be read', async () => {
     let fail = false;
     const { ports, saved } = setup({

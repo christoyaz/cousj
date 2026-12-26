@@ -66,6 +66,15 @@ describe('UsersPage', () => {
     expect(within(other as HTMLElement).getByText('Member since January 2025')).toBeTruthy();
   });
 
+  it('PT-XSS-01: a name carrying markup is shown as text, never as markup', async () => {
+    const name = '<img src=x onerror=alert(1)>';
+    setup(() => ok({ rows: [{ ...found.rows[0], display_name: name }], more_results: false }));
+    search('Rita');
+    const list = await screen.findByRole('list', { name: 'Search results' });
+    expect(within(list).getByRole('link', { name })).toBeTruthy();
+    expect(list.querySelector('img')).toBeNull();
+  });
+
   it('opens the member page from a hit, and keeps the query out of the address', async () => {
     const { router } = setup();
     search('Rita');
