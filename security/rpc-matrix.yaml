@@ -2864,6 +2864,10 @@ private:
     # B69 part 1, 02 §6.11.3, §9 (drafted by Claude from 02 §5.1's internal-helper family): the price tables' trigger,
     # a decision's columns only, along pending to approved or rejected and approved to superseded.
     - private.price_status_only()
+    # B69 part 2, 02 §1.4, §6.11.6, DM-12 (drafted by Claude from the same family): the CHECK on the rush-hour windows,
+    # and the settings' append-only trigger, which lets only created_by become null.
+    - private.peak_windows_ok(jsonb)
+    - private.pricing_settings_append_only()
     # B35 part 2b, 03 §4.8, 05 M14, M42 (drafted by Claude from 02 §5.1's internal-helper family): who may read chat
     # (active or suspended), and one thread as its member sees it.
     - private.assert_chat_reader(uuid)

@@ -68,6 +68,7 @@ jest.mock('../screens/PassengerTrip', () => ({
 }));
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
+  useIsFocused: () => true,
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => mockParams,
   // The page reads the trip again when it comes back into view: the tests focus it by hand.

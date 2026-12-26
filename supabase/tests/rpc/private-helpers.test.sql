@@ -608,6 +608,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.price_status_only()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.price_status_only()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.price_status_only()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.peak_windows_ok(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.peak_windows_ok(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.peak_windows_ok(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.pricing_settings_append_only()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.pricing_settings_append_only()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.pricing_settings_append_only()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_chat_reader(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_chat_reader(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_chat_reader(uuid)', false);
