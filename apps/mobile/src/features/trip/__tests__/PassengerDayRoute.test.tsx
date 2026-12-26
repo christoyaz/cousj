@@ -492,6 +492,18 @@ describe('TripDayRoute for a booked passenger', () => {
       expect(await screen.findByText('07:53\u2009\u2060–\u2009\u206007:57')).toBeOnTheScreen();
     });
 
+    it('never says a planned range includes traffic', async () => {
+      mockNow = at('07:30');
+      mockTrip = twins(T('07:41'));
+      mockCar = {
+        ...twinTimes,
+        eta: { stops: [], campusAt: at('08:20').getTime(), traffic: true },
+      };
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('Estimate without live traffic')).toBeOnTheScreen();
+      expect(screen.queryByText('Includes traffic')).not.toBeOnTheScreen();
+    });
+
     it('keeps the planned range when it cannot tell which stop is mine', async () => {
       mockNow = at('07:30');
       mockTrip = twins(T('07:41'));

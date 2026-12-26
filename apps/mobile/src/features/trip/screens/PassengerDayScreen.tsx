@@ -159,7 +159,9 @@ export function PassengerDayScreen({
   const etaSource =
     day.pickup === null && myTime === null && lateAt === null
       ? null
-      : liveTimes?.traffic === true
+      : // the card falls back to the planned time when no live one is mine: that is no live traffic
+        liveTimes?.traffic === true &&
+          (liveStopAt !== undefined || (day.pickup === null && myTime === null))
         ? t('tripday.eta.traffic')
         : t('tripday.eta.estimate');
   const campusBy = day.bar === 'over' ? null : by;
