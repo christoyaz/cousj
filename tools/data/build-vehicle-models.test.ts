@@ -84,7 +84,7 @@ describe('ademeRows', () => {
         real_world_factor: '1.200',
         l_per_100km: '6.0000',
         kwh_per_100km: '',
-        co2_g_per_km: '141',
+        co2_g_per_km: 141,
         dataset_version: 'ademe-2012-02-03',
         licence_note: 'ADEME Car Labelling, Licence Ouverte 2.0, data of 2012-02-03.',
         active: true,
@@ -116,7 +116,7 @@ describe('ademeRows', () => {
         powertrain: 'bev',
         fuel_grade: '',
         category: 'electric',
-        source_value: '20.0000',
+        source_value: '200.0000',
         l_per_100km: '',
         kwh_per_100km: '24.0000',
         co2_g_per_km: '',
@@ -261,7 +261,7 @@ describe('build', () => {
       'slug,make,model,variant,model_year_from,model_year_to,alias_of,powertrain,fuel_grade,category,is_category_default,consumption_source,source_ref,source_cycle,source_value,real_world_factor,l_per_100km,kwh_per_100km,co2_g_per_km,dataset_version,licence_note,active',
     );
     expect(got.csv).toContain('"ADEME Car Labelling, Licence Ouverte 2.0, data of 2012-02-03."');
-    expect(got.rows).toBe(1);
+    expect(got.rows).toBe(2); // the Picanto and the Morning alias
     expect(got.notes.join(' ')).toContain('no EPA extract');
   });
 
@@ -290,7 +290,7 @@ describe('run', () => {
     const said = run(['--extract', join(dir, 'raw.csv')], dir, out);
     expect(readFileSync(join(dir, 'ademe-cars.csv'), 'utf8')).toBe(`${ademe(`${petrol};5,0;`)}\n`);
     expect(readFileSync(out, 'utf8')).toContain('ademe-kia-picanto-ice-1.2-at-2012');
-    expect(said.join('\n')).toContain('1 rows');
+    expect(said.join('\n')).toContain('2 rows');
   });
 });
 
