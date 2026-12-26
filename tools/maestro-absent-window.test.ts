@@ -15,4 +15,14 @@ describe('e2e/maestro/tripday/absent.yaml', () => {
       `can contest within ${String(seed.settings['contest.window'])} min\\.`,
     );
   });
+
+  // Each attempt of the lane starts from a fresh reset and passes no -e, so one run must do both people's sides.
+  it('runs the driver side, then the passenger side, in one core run', () => {
+    const text = read('e2e/maestro/tripday/absent.yaml');
+    expect(text).toMatch(/^ {2}- core$/m);
+    expect(text).not.toContain('DAY_SIDE');
+    const passenger = text.indexOf("PERSONA_USERNAME: 'maya.khoury'");
+    expect(passenger).toBeGreaterThan(text.indexOf("id: 'tripday.absent.sheet-confirm'"));
+    expect(text.slice(passenger)).toContain("visible: '.*Marked absent.*'");
+  });
 });

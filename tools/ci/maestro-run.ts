@@ -57,9 +57,12 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
   // Its second persona signs in on the same browser (its header).
   if (
-    ['arrival/contest-no-show.yaml', 'e4/double-blind.yaml', 'find/post-pin-invited.yaml'].includes(
-      file,
-    )
+    [
+      'arrival/contest-no-show.yaml',
+      'e4/double-blind.yaml',
+      'find/post-pin-invited.yaml',
+      'tripday/absent.yaml',
+    ].includes(file)
   )
     return { CLEAR_CHROME: 'yes' };
   if (
@@ -227,6 +230,7 @@ export function flowTimeoutMs(file: string): number {
     'requests/auto-withdraw.yaml',
     'e4/double-blind.yaml',
     'find/post-pin-invited.yaml',
+    'tripday/absent.yaml',
   ].includes(file)
     ? 900_000
     : 600_000;
