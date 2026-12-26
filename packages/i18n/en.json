@@ -1955,6 +1955,8 @@
   "tripday.state.arrived": "Arrived",
   "tripday.by": "by {{time}}",
   "tripday.pending": "Ride hasn't started yet",
+  "tripday.eta.estimate": "Estimate without live traffic",
+  "tripday.eta.traffic": "Includes traffic",
   "tripday.live": "On the way · live",
   "tripday.live.stale.seconds": "Last position {{seconds}} s ago",
   "tripday.live.stale.minutes": "Last position {{minutes}} min ago",

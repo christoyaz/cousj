@@ -155,6 +155,13 @@ export function PassengerDayScreen({
       myTime = formatTime(new Date((from.getTime() + to.getTime()) / 2));
     }
   }
+  // every estimate on screen says where it comes from (05 M36): the range, my stop's time, the late line
+  const etaSource =
+    day.pickup === null && myTime === null && lateAt === null
+      ? null
+      : liveTimes?.traffic === true
+        ? t('tripday.eta.traffic')
+        : t('tripday.eta.estimate');
   const campusBy = day.bar === 'over' ? null : by;
   const code = trip.campus.code;
   const chips = [
@@ -309,6 +316,11 @@ export function PassengerDayScreen({
             )}
             {vehicle}
             <View style={{ paddingHorizontal: edge }}>
+              {etaSource === null ? null : (
+                <AppText role="caption" style={{ color: theme.colors.onSurfaceVariant }}>
+                  {etaSource}
+                </AppText>
+              )}
               {day.status === 'pending' ? (
                 <StatusStrip kind="neutral" icon="time" text={t('tripday.pending')} />
               ) : day.status === 'live' ? (
