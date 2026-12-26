@@ -232,6 +232,14 @@ describe('what a flow is given', () => {
     expect(flowTimeoutMs('find/post-pin-invited.yaml')).toBe(900_000);
   });
 
+  // day-01 marks as the driver, then reads the passenger's inbox on the same browser, and waits out the pickup.
+  it('gives the absent flow a clean browser and more time', () => {
+    expect(flowEnv('tripday/absent.yaml', new Date('2026-12-26T10:00:00Z'))).toEqual({
+      CLEAR_CHROME: 'yes',
+    });
+    expect(flowTimeoutMs('tripday/absent.yaml')).toBe(900_000);
+  });
+
   // The weekly flow searches a day of Karim's seeded weekly trip (demo-series.json S1, Tuesday to Friday) after
   // T1 and T2, whose one-off trips take those days' places in the series, and that is no seeded holiday. Over the
   // closure that day is past the seven-day horizon (27 Dec below), so the flow is not in the core suite.

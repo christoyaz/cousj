@@ -180,7 +180,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 
 | Key | Default | Demo | Used by |
 |---|---|---|---|
-| `features.vehicles` / `live_location` / `pricing` / `ratings` / `urgence` / `wallet` / `instant_booking` / `saved_searches` / `group_chat` / `notification_preferences` / `place_search` / `offline_card` | all `false` until their step ships, except `live_location`: since S0-58 the core's privacy kill switch, `true` from build step B38a; it gates live sharing (§3.16) and the `geofence` source (§4.7), the one stated exception to "Core never branches on flags" (05 §4.5) | — | §0.2 |
+| `features.vehicles` / `live_location` / `pricing` / `ratings` / `urgence` / `wallet` / `instant_booking` / `saved_searches` / `group_chat` / `notification_preferences` / `place_search` / `offline_card` / `admin_stats` | all `false` until their step ships, except `live_location`: since S0-58 the core's privacy kill switch, `true` from build step B38a; it gates live sharing (§3.16) and the `geofence` source (§4.7), the one stated exception to "Core never branches on flags" (05 §4.5) | — | §0.2 |
 | `trip.publish_horizon` | 7 days | — | publish, materialise |
 | `trip.publish_min_lead` | 30 min (student answer, 28 Sep 2026; was 90 min) (must stay > `request.expiry_before_departure`, 30 > 15; the settings registry refuses otherwise, except in the demo profile) | 2 min | publish, materialisation (DL-16) |
 | `trip.min_lead` | 15 min | 2 min | `update_trip` (a moved departure) |
