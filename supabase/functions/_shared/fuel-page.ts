@@ -8,12 +8,13 @@
 // a change with its sign under 300,000 and an empty cell. The price is read only from the cell after the name, and no
 // text stands in the table outside a cell. In and around the heading and the table only a few plain elements stand,
 // with no inline style but a few harmless ones and no colour or ground attribute. The rest of the page is judged by
-// shape: it holds no figure of a fuel price's size (millions, grouped or of seven digits and more), no entity this
-// reader cannot decode, no other table naming a fuel, no fuel name followed by a price and no "weekly fuel price" title
-// with a figure near it. Attribute values are not judged, but the filter's text field has no value and no figure in its
-// placeholder. HTML a browser would read otherwise than this reader is refused too. Hiding by a style sheet, a class or
-// a script is not seen. The figures read are not judged here: the hard checks are svc.ingest_fuel_price's. No HTML is
-// kept or rendered; the page is read in one pass, so a hostile one costs no more than its size.
+// shape, leaving out only whole tables that pass the same calendar test as the filter's: it holds no figure of a fuel
+// price's size (millions, grouped or of seven digits and more), no entity this reader cannot decode, no other table
+// naming a fuel, no fuel name followed by a price and no "weekly fuel price" title with a figure near it. Attribute
+// values are not judged, but the filter's text field has no value and no figure in its placeholder. HTML a browser
+// would read otherwise than this reader is refused too. Hiding by a style sheet, a class or a script is not seen. The
+// figures read are not judged here: the hard checks are svc.ingest_fuel_price's. No HTML is kept or rendered; the page
+// is read in one pass, so a hostile one costs no more than its size.
 
 export interface FuelTable {
   /** The table's date, YYYY-MM-DD. */
@@ -460,7 +461,8 @@ const NAVIGATION = el(
       link('&lt;'),
       cell(`(?<month>${MONTH})`),
       link('&gt;'),
-      link('&gt;&gt;'),
+      // The site writes "<<" here, seen on 26 Dec 2026; ">>" is what it means.
+      link('(?:&gt;&gt;|&lt;&lt;)'),
     ),
   ),
 );
@@ -473,24 +475,18 @@ const DAYS = el(
   ),
   el('tbody', `(?<weeks>(?:${WEEK}){6})`),
 );
+const TABLE = el(
+  'table',
+  caption('Calendar'),
+  el('thead', el('tr', cell(NAVIGATION))),
+  el('tbody', el('tr', cell(DAYS))),
+);
+const CALENDAR_TABLE = new RegExp(`^${TABLE}$`);
 const CALENDAR = new RegExp(
   `^${el(
     'div',
     el('label', 'Filter'),
-    el(
-      'div',
-      el('span', '<field>'),
-      el(
-        'div',
-        el(
-          'table',
-          caption('Calendar'),
-          el('thead', el('tr', cell(NAVIGATION))),
-          el('tbody', el('tr', cell(DAYS))),
-        ),
-        '(?:<hidden>){0,4}',
-      ),
-    ),
+    el('div', el('span', '<field>'), el('div', TABLE, '(?:<hidden>){0,4}')),
   )}$`,
 );
 
@@ -540,16 +536,24 @@ function filterEnd(list: Token[], from: number, table: number): number | null {
   }
   // Still open at the table: a wrapper of it, which `plain` judges.
   if (end === -1) return -1;
+  return isCalendar(list, start, end, CALENDAR) ? end : null;
+}
+
+/**
+ * Whether the elements from `start` to `end` are exactly what `shape` writes out, with a month's own days: strictly
+ * nested, with no merged cell and no field that shows a value.
+ */
+function isCalendar(list: Token[], start: number, end: number, shape: RegExp): boolean {
   const open: string[] = [];
   let said = '';
   // The text since the last tag: a comment parts no word.
   let text = '';
   for (let index = start; index <= end; index += 1) {
     const token = list[index];
-    if (token === undefined) return null;
+    if (token === undefined) return false;
     if (token.kind === 'text') {
       // Written raw, it could pass for a tag in what is compared.
-      if (/[<>]/.test(token.text)) return null;
+      if (/[<>]/.test(token.text)) return false;
       text += token.text;
       continue;
     }
@@ -557,24 +561,57 @@ function filterEnd(list: Token[], from: number, table: number): number | null {
     text = '';
     if (token.kind === 'close') {
       // Closed as written, so that a browser builds what is compared.
-      if (open.pop() !== token.name) return null;
+      if (open.pop() !== token.name) return false;
       said += `</${token.name}>`;
     } else {
-      if (token.merged) return null;
+      if (token.merged) return false;
       if (token.name !== 'input') {
         said += `<${token.name}>`;
         open.push(token.name);
       } else if (token.type === 'hidden') said += '<hidden>';
       // A text field shows its value.
       else if (token.type === 'text' && !token.valued) said += '<field>';
-      else return null;
+      else return false;
     }
     // Longer than the calendar can be.
-    if (said.length > 8000) return null;
+    if (said.length > 8000) return false;
   }
-  const match = open.length === 0 ? CALENDAR.exec(said) : null;
+  const match = open.length === 0 ? shape.exec(said) : null;
   const { month, weeks } = match?.groups ?? {};
-  return month !== undefined && weeks !== undefined && ofMonth(month, weeks) ? end : null;
+  return month !== undefined && weeks !== undefined && ofMonth(month, weeks);
+}
+
+// More tags, texts and comments than a calendar table has.
+const CALENDAR_TOKENS = 2000;
+
+/**
+ * Where each whole calendar table stands, wherever it is: the site has two more below the prices. Its days run
+ * together would read as a long figure, and it says nothing but its month and days.
+ */
+function calendarTables(list: Token[]): Map<number, number> {
+  const found = new Map<number, number>();
+  for (const [start, token] of list.entries()) {
+    if (token.kind !== 'open' || token.name !== 'table') continue;
+    // Only what starts as the calendar does is read through.
+    const head = list
+      .slice(start + 1, start + 8)
+      .filter((next) => next.kind !== 'text' || shown(next.text) !== '');
+    const [first, second, third] = head;
+    if (first?.kind !== 'open' || first.name !== 'caption') continue;
+    if (second?.kind !== 'open' || second.name !== 'span') continue;
+    if (third?.kind !== 'text' || shown(third.text) !== 'Calendar') continue;
+    let depth = 0;
+    for (let end = start; end < start + CALENDAR_TOKENS && end < list.length; end += 1) {
+      const next = list[end];
+      if (next === undefined || next.kind === 'text' || next.name !== 'table') continue;
+      depth += next.kind === 'open' ? 1 : -1;
+      if (depth === 0) {
+        if (isCalendar(list, start, end, CALENDAR_TABLE)) found.set(start, end);
+        break;
+      }
+    }
+  }
+  return found;
 }
 
 const FUEL = /UNL ?9[58]|unleaded|diesel|mazout|gasoil|essence|benzine|octane/i;
@@ -742,8 +779,13 @@ function rivals(
   // Three stretches, before, between and after what is read, so that nothing on two sides of it is taken as near.
   const stretches: string[][] = [[]];
   let skipped = false;
+  const calendars = calendarTables(list);
+  // The last token of the calendar table being left out.
+  let calendar = -1;
   for (const [index, token] of list.entries()) {
+    calendar = calendars.get(index) ?? calendar;
     const read =
+      index <= calendar ||
       (index >= heading.from && index < (heading.after ?? 0)) ||
       // Listed text only: days and a month, which run together would read as one long figure.
       (index >= filter.from && index <= filter.to) ||
