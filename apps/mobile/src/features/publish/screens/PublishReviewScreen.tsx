@@ -11,7 +11,7 @@ import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { ActionBar, AppText } from '../../../ui';
+import { ActionBar, AppText, ListRow } from '../../../ui';
 import { PublishTopBar } from '../components/PublishTopBar';
 import type { PublishForm } from '../form';
 import { beirutInstant, weekdayName, type LocalDate } from '../when';
@@ -24,6 +24,10 @@ export interface PublishReviewScreenProps {
   map?: ReactNode;
   /** The car the publish sends, in one line (X1); left out without one. */
   car?: string;
+  /** The draft holds a car that cannot be shown yet: Publish waits, so nothing is sent unseen. */
+  carUnread?: boolean;
+  /** Set when that read failed: the page says so, and a press reads again. */
+  onCarsRetry?: () => void;
   /** The publish is running. */
   publishing?: boolean;
   /** The first date shown; a weekly trip inside the lead starts a week after the chosen day. */
@@ -54,6 +58,8 @@ export function PublishReviewScreen({
   campus,
   map,
   car,
+  carUnread = false,
+  onCarsRetry,
   publishing = false,
   firstDay = form.day,
   onBack,
@@ -95,6 +101,14 @@ export function PublishReviewScreen({
         <Fact value={times} />
         <Fact value={t('common.seats.value', { count: form.seats })} />
         {car === undefined ? null : <Fact value={car} />}
+        {onCarsRetry === undefined ? null : (
+          <ListRow
+            testID="publish-car-error"
+            title={t('vehicles.error')}
+            supporting={t('vehicles.form.searchAgain')}
+            onPress={onCarsRetry}
+          />
+        )}
         <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
           {t('publish.visibility_notice')}
         </AppText>
@@ -106,6 +120,7 @@ export function PublishReviewScreen({
             if (!publishing) onPublish();
           },
           loading: publishing,
+          disabled: carUnread,
         }}
         testID="publish-review-action"
       />

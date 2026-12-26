@@ -52,10 +52,12 @@ export function PublishReviewRoute() {
     usePublishDraft();
   const campusPoints = useCampusPoints();
   // The car M19 put in the draft, which the publish sends (X1).
-  const { state: myCars } = useMyVehicles();
+  const { state: myCars, retry: retryCars } = useMyVehicles();
   const carLine = useCarLine();
   const car =
     myCars.status === 'ready' ? myCars.cars.find(({ id }) => id === form.vehicleId) : undefined;
+  const chosenCar = (form.vehicleId ?? null) !== null;
+  const carUnread = chosenCar && (myCars.status === 'loading' || myCars.status === 'error');
   const now = useClock();
 
   const deps = useMemo<PublishFlowDeps>(
@@ -154,6 +156,8 @@ export function PublishReviewRoute() {
           firstDay={repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES)}
           campus={campus}
           {...(car === undefined ? {} : { car: carLine(car) })}
+          carUnread={carUnread}
+          {...(chosenCar && myCars.status === 'error' ? { onCarsRetry: retryCars } : {})}
           map={
             mapData === null || mapData.parts.length === 0 || route === null ? null : (
               <View

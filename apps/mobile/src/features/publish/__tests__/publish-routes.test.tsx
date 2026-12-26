@@ -482,6 +482,17 @@ describe('M20 wired', () => {
     expect(screen.getByText('Grey Zephyrine Moulin')).toBeOnTheScreen();
   });
 
+  it.each([{ status: 'loading' }, { status: 'error' }])(
+    'holds Publish while the chosen car cannot be shown: $status',
+    async (state) => {
+      mockCars = state;
+      await renderIn(<PublishReviewRoute />, filled({ vehicleId: 'car-2' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+      expect(mockCalls.filter(({ name }) => name === 'publish_trip')).toEqual([]);
+      expect(screen.queryByTestId('publish-car-error') !== null).toBe(state.status === 'error');
+    },
+  );
+
   // B29 (DS-02): "Every week" publishes a series: the repeat and no one-off time. The quote is the draft's, for
   // the first day at the time of day, so the server finds its first stop leaving at the repeat's time.
   it('publishes a weekly trip with the repeat and no instant', async () => {
