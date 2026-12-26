@@ -205,6 +205,33 @@ describe('what a flow is given', () => {
     expect(flowTimeoutMs('e4/double-blind.yaml')).toBe(900_000);
   });
 
+  // find-02 and find-03 need a pin no seed holds: Rana posts it through the app's own RPC, on T1 for the driver who
+  // should see her, and on T2 (to CSM, the same day and time as the pin) for the driver who must not.
+  it.each([
+    ['find/post-pin-invited.yaml', 'a2800000-0000-4000-8000-000000000001'],
+    ['find/two-campuses.yaml', 'a2800000-0000-4000-8000-000000000002'],
+  ])('posts a CST pin before %s', (file, trip) => {
+    const sql = flowSql(file) ?? '';
+    for (const part of [
+      'public.create_passenger_request(',
+      'rana.nassar@net.demo.usj.test',
+      "code = 'CST'",
+      trip,
+      'set local role authenticated',
+      'raise exception',
+    ])
+      expect(sql).toContain(part);
+    expect(readFileSync(join(repoRoot, 'e2e/maestro', file), 'utf8')).toContain('  - core');
+  });
+
+  // Its passenger half signs in on the same browser.
+  it('clears Chrome between the two personas of the invite flow', () => {
+    expect(flowEnv('find/post-pin-invited.yaml', new Date('2026-12-26T10:00:00Z'))).toEqual({
+      CLEAR_CHROME: 'yes',
+    });
+    expect(flowTimeoutMs('find/post-pin-invited.yaml')).toBe(900_000);
+  });
+
   // The weekly flow searches a day of Karim's seeded weekly trip (demo-series.json S1, Tuesday to Friday) after
   // T1 and T2, whose one-off trips take those days' places in the series, and that is no seeded holiday. Over the
   // closure that day is past the seven-day horizon (27 Dec below), so the flow is not in the core suite.
