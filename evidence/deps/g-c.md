@@ -16,8 +16,6 @@ not pin (nothing in `expo/bundledNativeModules.json`, no React, React Native or 
 | -------------------------------------- | ------- | ------- | --------- |
 | @expo-google-fonts/inter (mobile)      | 0.4.2   | 0.4.3   | 9 Dec     |
 | @testing-library/react-native (mobile) | 14.1.0  | 14.1.1  | 1 Dec     |
-| i18next (mobile)                       | 26.5.11 | 26.5.12 | 30 Oct    |
-| react-i18next (mobile)                 | 17.1.9  | 17.1.13 | 5 Nov     |
 | react-native-paper (mobile)            | 5.15.3  | 5.15.5  | 16 Nov    |
 | @types/node (mobile)                   | 24.19.2 | 24.19.5 | 10 Dec    |
 | @fontsource-variable/inter (console)   | 5.3.0   | 5.3.2   | 12 Dec    |
@@ -78,3 +76,9 @@ for want of a download this machine's network refuses:
 
 - `pnpm native-guard`: the Gradle build could not fetch its Java toolchain (`api.foojay.io`). CI runs this guard.
 - `tools/ci/semgrep.ts` and `tools/ci/osv.ts`: skipped (`semgrep.dev`, `api.osv.dev`). CI runs both.
+
+**Correction, Sat 26 December 2026 (review).** The i18next and react-i18next bumps are withdrawn (mobile and console):
+pnpm resolved the mobile app's i18next to a minor version, and then two copies broke the type check. Both stay as on
+`main`. The lockfile was rebuilt from `main`'s. The runs in the sections above were made before this change. After it,
+from a clean install: mobile 6370 and console 1180 tests passed; typecheck, mobile bundle, console build and
+`pnpm audit` pass.

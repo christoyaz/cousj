@@ -6,7 +6,7 @@ The patch-only dependency pass before the Core gate (B48); record in `evidence/d
 
 ### Changed
 
-- B48: patch updates of eleven direct dependencies before the Core gate (`evidence/deps/g-c.md`).
+- B48: patch updates of the direct dependencies listed in the record before the Core gate (`evidence/deps/g-c.md`).
 
 ## AI-USAGE
 
