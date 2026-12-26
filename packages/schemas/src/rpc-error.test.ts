@@ -219,6 +219,7 @@ describe('RPC_ERROR_CODES', () => {
       'too_late',
       'trip_full',
       'vehicle_in_use',
+      'vehicle_required',
       'version_conflict',
     ]);
   });
