@@ -323,7 +323,8 @@ jobs:
 
       # The pinned splinter.sql, kept between runs (B03a, Sat 26 Dec 2026): its host answered 503 three times in two
       # days, after every real check had passed. The key is made of the pinned commit and checksum (this job's env).
-      # advisors.ts checks the SHA-256 on every use. Saved on main only, at the job's end.
+      # advisors.ts checks the SHA-256 on every use. Saved on main only, as soon as the check has passed. A saved
+      # entry that no longer matches is refused and downloaded again by every run, until someone deletes the entry.
       - name: splinter.sql, restored
         id: splinter-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -333,6 +334,13 @@ jobs:
 
       - name: splinter (design 09 §4.14)
         run: pnpm db:advisors
+
+      - name: splinter.sql, saved (main only)
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && steps.splinter-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/splinter
+          key: ${{ steps.splinter-cache.outputs.cache-primary-key }}
 
       - name: Keycloak, realm usj-dev, for the sign-in tests (B07, B08a)
         run: docker compose -f infra/compose/docker-compose.dev.yml up -d --wait keycloak
@@ -406,13 +414,6 @@ jobs:
         with:
           path: ~/.cache/playwright-apt
           key: ${{ steps.playwright-apt-cache.outputs.cache-primary-key }}
-
-      - name: splinter.sql, saved (main only)
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && steps.splinter-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules/.cache/splinter
-          key: ${{ steps.splinter-cache.outputs.cache-primary-key }}
 
       - name: Keycloak and GoTrue logs
         if: failure() || cancelled()
