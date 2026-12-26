@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(43);
+select plan(45);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -246,6 +246,13 @@ select is(pg_temp.says('U-ACC', pg_temp.standing('ended')), 'false', 'nor once i
 select is(pg_temp.says('U-ACC', pg_temp.standing('active', 'paused')), 'false', 'nor once the driver''s series is paused');
 select is(pg_temp.says('U-ACC', pg_temp.standing('active', 'active', true)), 'false',
   'nor on a day the driver edited on its own');
+select is(pg_temp.says('U-ACC', pg_temp.standing() || $x$
+    update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now()
+    where series_booking_id = 'a3700000-0000-4000-8000-000000000052';$x$), 'false', 'nor on a day that was cancelled');
+select is(pg_temp.says('U-ACC', pg_temp.standing() || $x$
+    update public.bookings set series_booking_id = null
+    where series_booking_id = 'a3700000-0000-4000-8000-000000000052';$x$), 'false',
+  'nor a one-day seat held beside an active weekly seat on the same series');
 
 -- 05 M12: a drive says who rode, not the seats still taken: seats_booked falls back to 0 as each passenger is
 -- dropped off. The finished trip a1 holds one completed seat and no taken seat.

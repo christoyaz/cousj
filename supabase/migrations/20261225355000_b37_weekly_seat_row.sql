@@ -1,6 +1,7 @@
 -- B37 (S0-106; 05 M12): the passenger's Trips row of a weekly seat carries the "Every <day>" line, as the driver's row
 -- does. The text of public.list_my_trips of 20261223480000_b43_delete_account.sql, with the riding side's 'weekly'
 -- changed (marked below). Replace only: same signature, grants and comment.
+-- replaces: public.list_my_trips 20261223480000
 create or replace function public.list_my_trips(p_from timestamptz, p_to timestamptz, p_role text default 'all')
 returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -93,3 +94,5 @@ end;
 $$;
 revoke all on function public.list_my_trips(timestamptz, timestamptz, text) from public, anon, service_role;
 grant execute on function public.list_my_trips(timestamptz, timestamptz, text) to authenticated;
+comment on function public.list_my_trips(timestamptz, timestamptz, text) is
+  'B36, 05 M12: the caller''s trips as driver and as passenger departing in a range of at most 31 days, soonest first.';
