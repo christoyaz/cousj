@@ -45,24 +45,25 @@ The default is the dedicated PostgreSQL shipped in the compose stack. An externa
 
 ## Schema
 
-The generated [entity-relationship diagram](../generated/erd.md) lists every column: 42 tables (31 in `public`, 11 in `private`) and 75 foreign keys at this commit. The `wallet` schema of the design does not exist (extra 6, not built). Each column's purpose and classification is in [data-inventory.yaml](../data-inventory.yaml), and as generated tables in [the data inventory](../generated/data-inventory.md) (`tools/docs/inventory.ts`).
+The generated [entity-relationship diagram](../generated/erd.md) lists every column: 54 tables (40 in `public`, 14 in `private`) and 103 foreign keys at this commit. The `wallet` schema of the design does not exist (extra 6, not built). Each column's purpose and classification is in [data-inventory.yaml](../data-inventory.yaml), and as generated tables in [the data inventory](../generated/data-inventory.md) (`tools/docs/inventory.ts`).
 
-| Group      | Tables (`public` unless noted)                                                                                                                             |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Identity   | `profiles`, `profile_private`, `user_roles`, `attestations`, `consents`, `legal_documents`, `push_tokens`; `private.identity_links`, `private.session_sso` |
-| Reference  | `campuses`, `faculties`, `places`, `holidays`, `app_settings`                                                                                              |
-| Trips      | `trips`, `trip_stops`, `trip_series`, `trip_series_exceptions`, `trip_changes`; `private.route_quotes`, `private.route_cache`                              |
-| Matching   | `ride_requests`, `passenger_requests`, `bookings`; `private.pickup_codes`                                                                                  |
-| Trip day   | `arrival_events`, `live_sessions`, `reliability_events`, `disputes`                                                                                        |
-| Messages   | `conversations`, `messages`, `notifications`; `private.notification_outbox`                                                                                |
-| Safety     | `blocks`, `reports`, `moderation_actions`; `private.banned_subjects`                                                                                       |
-| Operations | `data_exports`; `private.audit_log`, `private.job_runs`, `private.idempotency_keys`, `private.rate_limit_counters`                                         |
+| Group                         | Tables (`public` unless noted)                                                                                                                                                    |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity                      | `profiles`, `profile_private`, `user_roles`, `attestations`, `consents`, `legal_documents`, `push_tokens`; `private.identity_links`, `private.session_sso`, `private.home_points` |
+| Reference                     | `campuses`, `faculties`, `places`, `holidays`, `app_settings`                                                                                                                     |
+| Trips                         | `trips`, `trip_stops`, `trip_series`, `trip_series_exceptions`, `trip_changes`; `private.route_quotes`, `private.route_cache`, `private.series_trip_times`                        |
+| Matching                      | `ride_requests`, `passenger_requests`, `bookings`, `series_bookings`; `private.pickup_codes`                                                                                      |
+| Trip day                      | `arrival_events`, `live_sessions`, `reliability_events`, `disputes`, `ratings`                                                                                                    |
+| Messages                      | `conversations`, `messages`, `notifications`; `private.notification_outbox`                                                                                                       |
+| Safety                        | `blocks`, `reports`, `moderation_actions`; `private.banned_subjects`                                                                                                              |
+| Operations                    | `data_exports`; `private.audit_log`, `private.job_runs`, `private.idempotency_keys`, `private.rate_limit_counters`                                                                |
+| Extras (cars, prices, Impact) | `vehicle_models`, `vehicles`, `fuel_prices`, `electricity_prices`, `fx_rates`, `pricing_settings`, `impact_records`; `private.impact_steps`                                       |
 
-Conventions: ids are random UUIDs; instants are `timestamptz`; distances are metres and durations seconds; points are `geography(Point,4326)`; closed sets are enum types. The one storage bucket the migrations create is the private `exports` bucket (ZIP, at most 20 MB).
+Conventions: ids are random UUIDs; instants are `timestamptz`; distances are metres and durations seconds; points are `geography(Point,4326)`; closed sets are enum types. The migrations create two private storage buckets: `exports` (ZIP, at most 20 MB) and `fuel-snapshots` (copies of the fetched price pages, at most 2 MB).
 
 ## Enum types
 
-48 enum types are defined in `public` by the migrations. The state-bearing ones:
+59 enum types are defined in `public` by the migrations. The state-bearing ones:
 
 | Type                       | Values                                                                                                                             |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -106,12 +107,13 @@ The design's schedule is [02 §10.1](../design/02-data-model.md). On main the ni
 | Consents of a deleted member                                                  | 12 months after the deletion                                                                                                                                                             | `91-retention-consents`   |
 | Finished trips                                                                | Member ids taken off the trip, bookings and requests, stops and change history deleted, after 12 months; a trip that still has a report or contest row is left whole until those rows go | `82-retention-history`    |
 | Job records; past holidays                                                    | 90 days; 2 years                                                                                                                                                                         | `85-retention-reference`  |
+| Archived cars                                                                 | 12 months after archiving (`88-vehicles`)                                                                                                                                                |
 
 Requests, ended series and weekly seats of a trip cancelled for safety are kept until the 12-month step has removed that trip's driver; their exact points still go at 30 days.
 
 Free text on an old trip (request notes, cancellation reasons) is not touched by the 12-month step.
 
-Account deletion is built in the database, with no app screen or web page ([identity and access](07-identity-and-access.md#account-deletion)). Decided by the project owner on Wed 23 Dec 2026: the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec).
+Account deletion is built in the database, with an app screen and no published web page ([identity and access](07-identity-and-access.md#account-deletion)). Decided by the project owner on Wed 23 Dec 2026: the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec).
 
 **Not built:** the purge of the audit log (no row is old enough before late 2027; it needs a chain checkpoint first).
 

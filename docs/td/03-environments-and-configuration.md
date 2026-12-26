@@ -27,7 +27,7 @@ Staging has been deployed to: row counts were read there on 22 Dec 2026 (step B2
 
 The phone, the auth server and Keycloak must see one issuer URL. The default is `idp.127.0.0.1.sslip.io`, used with `adb reverse`. For a phone on Wi-Fi, set `COUSJ_LAN_IP` to the PC's private address; `tools/dev/lan-env.ts` derives the variables and refuses a public address. The design's local tile server (01 §5.2.2) is not in the dev compose file.
 
-A test WAF (Coraza with the OWASP rule set) runs locally only, as its own Compose project (`infra/waf/`, `pnpm waf:test`, [ADR 0026](../adr/0026-test-waf.md)). It stands in front of the edge configuration with a stand-in for the API, or with the real local stack (`infra/waf/docker-compose.stack.yml`); no host runs it.
+A test WAF (Coraza with the OWASP rule set) runs only locally and on CI runners (the weekly `waf-lane` workflow), as its own Compose project (`infra/waf/`, `pnpm waf:test`, [ADR 0026](../adr/0026-test-waf.md)). It stands in front of the edge configuration with a stand-in for the API, or with the real local stack (`infra/waf/docker-compose.stack.yml`); no host runs it.
 
 ## Staging
 

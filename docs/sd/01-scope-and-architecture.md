@@ -8,7 +8,7 @@
 
 In scope: the mobile app, the staff console, the database with its functions and policies, the Edge Functions, the deployment files and the build pipeline. Out of scope: USJ's Microsoft tenant, USJ's network and WAF, the phone's operating system, and the third-party map applications the app can hand a route to.
 
-Version 1 covers trips between a member's area and one USJ campus. A passenger joins a trip a driver already makes. Money, pricing, ratings, vehicles and photos are extras that are not built; their chapters say so.
+Version 1 covers trips between a member's area and one USJ campus. A passenger joins a trip a driver already makes. Money and photos are not built. Pricing, ratings and vehicles are built in part or whole and switched off; their chapters say so.
 
 ## Components
 
@@ -24,20 +24,20 @@ flowchart LR
   Auth --> IdP
 ```
 
-| Component      | Role                                                                                                                                             | Defined in                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Caddy          | TLS, security headers, per-IP limits, filtered logs, console and tile files                                                                      | `infra/caddy/`                                                                                  |
-| Envoy          | API gateway                                                                                                                                      | `infra/compose/docker-compose.cousj.yml`                                                        |
-| GoTrue (Auth)  | Sign-in, sessions, the two auth hooks                                                                                                            | the same file; `supabase/config.toml`                                                           |
-| PostgREST      | The data API: reads under RLS, writes through functions                                                                                          | `supabase/migrations/`                                                                          |
-| Realtime       | Private channels: notifications, trip, chat and live position                                                                                    | `infra/realtime/tenant.json`                                                                    |
-| Storage        | One private bucket today, `exports`                                                                                                              | `supabase/migrations/*_b43_data_export_request.sql`                                             |
-| Edge Functions | `trip-quote`, `search-trips`, `eta-live`, `export-my-data`, `export-sweep`, `fuel-price-fetch`, `notify-dispatch`, `push-receipts`, `ops-health` | `supabase/functions/`                                                                           |
-| Postgres 17    | Data, rules, scheduled jobs                                                                                                                      | `supabase/migrations/`                                                                          |
-| Keycloak       | Test identity provider (local, CI, staging only)                                                                                                 | `infra/keycloak/`                                                                               |
-| OSRM           | Road routing                                                                                                                                     | both compose files, `routing` profile, off until a graph is installed; none recorded on staging |
+| Component      | Role                                                                                                                                             | Defined in                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Caddy          | TLS, security headers, per-IP limits, filtered logs, console and tile files                                                                      | `infra/caddy/`                                                                                          |
+| Envoy          | API gateway                                                                                                                                      | `infra/compose/docker-compose.cousj.yml`                                                                |
+| GoTrue (Auth)  | Sign-in, sessions, the two auth hooks                                                                                                            | the same file; `supabase/config.toml`                                                                   |
+| PostgREST      | The data API: reads under RLS, writes through functions                                                                                          | `supabase/migrations/`                                                                                  |
+| Realtime       | Private channels: notifications, trip, chat and live position                                                                                    | `infra/realtime/tenant.json`                                                                            |
+| Storage        | One private bucket today, `exports`                                                                                                              | `supabase/migrations/*_b43_data_export_request.sql`                                                     |
+| Edge Functions | `trip-quote`, `search-trips`, `eta-live`, `export-my-data`, `export-sweep`, `fuel-price-fetch`, `notify-dispatch`, `push-receipts`, `ops-health` | `supabase/functions/`                                                                                   |
+| Postgres 17    | Data, rules, scheduled jobs                                                                                                                      | `supabase/migrations/`                                                                                  |
+| Keycloak       | Test identity provider (local, CI, staging only)                                                                                                 | `infra/keycloak/`                                                                                       |
+| OSRM           | Road routing                                                                                                                                     | both compose files, `routing` profile, off until a graph is installed; graph recorded on staging 26 Dec |
 
-The repository records **no routing engine running on the staging host** (step B15): a workflow can build and send a graph (`.github/workflows/route-data.yml`, only while the repository variable `ROUTE_DATA_SEND` is `on`; `tools/ci/route-data.test.ts`), but no run of it is recorded. Without it, a quote is a straight-line estimate (`supabase/functions/trip-quote/index.ts`). Its compose service publishes no port and logs warnings only, since its request addresses carry coordinates ([ADR 0024](../adr/0024-routing-engine-image.md)).
+A route graph was put on the staging host on 26 December 2026 ([TD chapter 09](../td/09-matching-maps-routing.md), B15), and a deploy starts the routing service when a graph is there. No check of a route answered on staging is recorded. Without a graph, a quote is a straight-line estimate (`supabase/functions/trip-quote/index.ts`). Its compose service publishes no port and logs warnings only, since its request addresses carry coordinates ([ADR 0024](../adr/0024-routing-engine-image.md)).
 
 ## Trust boundaries
 

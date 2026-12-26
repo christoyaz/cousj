@@ -15,7 +15,7 @@ There is one way in: OpenID Connect single sign-on. E-mail and password, phone, 
 
 No real USJ account or tenant has been used. The Entra path is covered by test fixtures shaped like Entra claims, not by a real Entra sign-in. The app registration in USJ's directory is STI's to create.
 
-The design also asks for an automated check of the live Auth settings against this table. **It is not built** (step B16): `security/config-check.ts` only checks that test-only database objects are absent. `infra/scripts/preflight.sh` does refuse a production configuration that enables Keycloak or allows a provider other than `azure`.
+After each deploy, `smoke.sh` reads the host's public Auth settings and fails unless only that environment's providers are on and e-mail, phone, anonymous, SAML, passkeys and auto-confirm are off (`tools/checks/host-scripts.test.ts`). It does not read back token or session lifetimes. No run on a host is quoted here. `preflight.sh` also refuses a production configuration that enables Keycloak or a provider other than `azure`.
 
 ## Claims contract
 
@@ -88,7 +88,7 @@ These are proven by unit tests. No inspection of a real device is recorded.
 
 ## Step-up
 
-Sensitive staff actions (granting or removing roles, bans and lifting them, wallet and `auth.*` settings) need a sign-in of the current session that is at most 10 minutes old (`private.assert_recent_sso`). The check measures the time of the last identity-provider sign-in. Forcing the provider to ask for the password again is **not built** (step B19), and the account deletion request requires the same recent sign-in (no screen calls it yet); withdrawal waits for the wallet.
+Sensitive staff actions (granting or removing roles, bans and lifting them, wallet and `auth.*` settings) need a sign-in of the current session that is at most 10 minutes old (`private.assert_recent_sso`). The check measures the time of the last identity-provider sign-in. Forcing the provider to ask for the password again is **not built** (step B19), and the account deletion request requires the same recent sign-in (the app's delete screen asks for that sign-in again when needed); withdrawal waits for the wallet.
 
 Staff also need a second factor: the server requires an `aal2` session unless the database owner turns the setting off. The console's `/mfa` page enrols a TOTP authenticator or checks it (`apps/console/src/pages/mfa/`, component tests). TOTP enrolment and verification are on in the local configuration (`supabase/config.toml`), and the spec above enrols and verifies a code on that stack. No sign-in on a host is recorded.
 

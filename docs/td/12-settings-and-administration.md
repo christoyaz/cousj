@@ -22,11 +22,11 @@ Tunable values live in one table, `public.app_settings` ([`20261018040000_b03b_s
 
 ## Groups
 
-The migrations insert 123 keys. Counted on 25 Dec 2026 by reading the `insert into public.app_settings` statements of `supabase/migrations/`.
+The migrations insert 126 keys. Counted on 26 Dec 2026 by reading the `insert into public.app_settings` statements of `supabase/migrations/`.
 
 | Prefix (keys)                                                                                                     | Covers                                                                                                   |
 | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `features` (12), `limits` (15), `wallet` (11), `trip` (10)                                                        | feature flags; daily and per-minute limits; wallet values (no wallet is built); trip timing and distance |
+| `features` (12), `limits` (17), `wallet` (11), `trip` (10)                                                        | feature flags; daily and per-minute limits; wallet values (no wallet is built); trip timing and distance |
 | `request` (6), `match` (6), `route` (6), `invite` (4), `pin` (3)                                                  | requests, search and matching, routing, invitations, passenger pins                                      |
 | `chat` (5), `cancel` (5), `moderation` (5), `noshow` (2), `contest` (1), `late` (4), `arrival` (4), `release` (2) | the ride rules                                                                                           |
 | `series` (2), `notify` (2), `eta` (2), `reliability` (1), `ratings` (3), `visibility` (2)                         | repeating trips, notifications, ETA model, other                                                         |
@@ -58,7 +58,7 @@ Other administration pages built today: overview, reports, contests, members and
 
 On both settings pages, typed values survive another admin's save of another setting, a save is not asked for twice and each field shows its bounds (`SettingsFaults.test.tsx`).
 
-Admins create, edit, open and close campuses at `/campuses` (`CampusDetailPage.test.tsx`). A campus's second tab manages its gates and pickup points (`GatesPanel.test.tsx`). Admin calls list and add or change faculties, and list and publish legal document versions, with no console page yet (`80-admin-reference-data.test.sql`); publishing a new charter or privacy notice makes every member, admins included, accept again. Not built yet in the console: places (the database functions exist, step C07), and a jobs page. The audit log page is at `/audit` (B20), and the calendar of holidays and closures at `/calendar` (B44).
+Admins create, edit, open and close campuses at `/campuses` (`CampusDetailPage.test.tsx`). A campus's second tab manages its gates and pickup points (`GatesPanel.test.tsx`). Admins add or change faculties and publish legal document versions in the reference data section of `/settings` (`ReferenceData.test.tsx`, `80-admin-reference-data.test.sql`); publishing a new charter or privacy notice makes every member, admins included, accept again. Not built yet in the console: places (the database functions exist, step C07), and a jobs page. The audit log page is at `/audit` (B20), and the calendar of holidays and closures at `/calendar` (B44).
 
 ## Settings that are not in the registry
 
