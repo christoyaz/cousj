@@ -1,5 +1,5 @@
 // The saved rides (B91; 05 M69): list_saved_searches(), save_search() and delete_saved_search(). Listing and saving
-// are refused (invalid_input) while features.saved_searches is off; deleting always works. The answer is parsed with
+// are refused (invalid_input) while features.saved_searches is off; deleting works with the flag off too. The answer is parsed with
 // @cousj/schemas before the caller sees it; the caller owns the time limit and passes its abort signal. The pin
 // and the place name are personal data: never log them or an answer.
 import {
