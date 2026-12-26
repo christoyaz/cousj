@@ -10,7 +10,7 @@ CoUSJ looks like a taxi app but works as a carpool: you join a trip a driver alr
 
 1. On **Home**, tap **Where to?**.
 2. Pick the campus. The list has a search box, your recent campuses and **All campuses**. The list comes from the server, so a campus we open or close appears or disappears without an app update.
-3. Set the direction: the card shows your starting point and the campus, with a swap control. For a trip to a campus you give the time you must **Arrive at <campus> by**; for a trip from a campus, **Leave <campus> at**.
+3. Set the direction: the card shows your starting point and the campus, with a swap control. For a trip to a campus you give the time you must **Arrive at \<campus> by**; for a trip from a campus, **Leave \<campus> at**.
 4. Choose the day (today and the next seven days) and tap **Search**.
 
 ### The pickup pin

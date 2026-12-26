@@ -2896,6 +2896,7 @@ private:
     # B91: a saved ride's answer, and the job that matches new trips to saved rides.
     - private.saved_search_json(public.saved_searches)
     - private.job_saved_search_match(timestamp with time zone)
+    - private.drop_saved_searches() # B91: the trigger that removes them when deletion is asked
     - private.push_catalogue(text)
     - private.push_muted(uuid, text, jsonb) # B93: private.emit's read of the recipient's switches
     - private.call_function(text)

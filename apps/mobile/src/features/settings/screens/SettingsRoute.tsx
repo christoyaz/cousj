@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import type { NavApp } from '../../trip';
 import { phonePorts, type PhonePorts } from '../phone-ports';
+import { useNotificationTypesRow } from '../queries';
 import { SettingsScreen, type PhoneState } from './SettingsScreen';
 
 const NOTIFICATION_STATE = {
@@ -25,6 +26,7 @@ function locationState(answer: boolean | null): PhoneState {
 const DESTINATIONS = {
   emergency: '/emergency',
   about: '/settings/about',
+  notificationTypes: '/settings/notifications',
   privacyNotice: '/legal/privacy_notice',
 } as const;
 
@@ -34,6 +36,9 @@ export function SettingsRoute({ ports = phonePorts }: { ports?: PhonePorts } = {
   const [notifications, setNotifications] = useState<PhoneState | null>(null);
   const [location, setLocation] = useState<PhoneState | null>(null);
   const [navApp, setNavAppState] = useState<NavApp | null>(null);
+
+  const types = useNotificationTypesRow();
+  const refreshTypes = types.refresh;
 
   const readStates = useCallback(() => {
     void ports
@@ -58,13 +63,16 @@ export function SettingsRoute({ ports = phonePorts }: { ports?: PhonePorts } = {
         if (live) setNavAppState(saved);
       });
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') readStates();
+      if (state === 'active') {
+        readStates();
+        refreshTypes();
+      }
     });
     return () => {
       live = false;
       subscription.remove();
     };
-  }, [ports, readStates]);
+  }, [ports, readStates, refreshTypes]);
 
   return (
     <SettingsScreen
@@ -72,6 +80,7 @@ export function SettingsRoute({ ports = phonePorts }: { ports?: PhonePorts } = {
       location={location}
       navApp={navApp}
       android={ports.android}
+      notificationTypes={types.shown}
       emergency={emergency}
       onOpenPhoneSettings={ports.openSettings}
       onChooseNavApp={(app) => {
