@@ -18,7 +18,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 
 const MAYA_ID = '5b000000-0000-4000-8000-000000000001';
 
-const mockParams: { subject?: string | string[]; id?: string | string[] } = {};
+const mockParams: { subject?: string | string[]; id?: string | string[]; from?: string } = {};
 const mockRouter = {
   back: jest.fn(),
   canGoBack: jest.fn(() => true),
@@ -97,6 +97,13 @@ describe('ReportRoute: M62 from the person card', () => {
   it('files the report as coming from the profile, not the chat', async () => {
     await renderWithI18n(<ReportRoute />);
     expect(mockUseReportMember).toHaveBeenCalledWith('profile');
+  });
+
+  it('files a report opened from a rating as one from the rating (M48)', async () => {
+    mockParams.from = 'rating';
+    await renderWithI18n(<ReportRoute />);
+    expect(mockUseReportMember).toHaveBeenLastCalledWith('rating');
+    delete mockParams.from;
   });
 
   it('offers "Also block <name>" and no "Attach my messages" (a person card has no chat)', async () => {

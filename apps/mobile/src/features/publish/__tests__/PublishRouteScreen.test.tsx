@@ -355,3 +355,29 @@ describe('PublishRouteScreen (M16)', () => {
     expect(screen.queryByText(/or earlier/)).toBeNull();
   });
 });
+
+// The picker opens at a time the form takes: inside the local window and past the minimum lead.
+describe('PublishRouteScreen: where the time picker opens', () => {
+  const at = (time: string) => new Date(`2026-10-12T${time}:00+03:00`);
+
+  it.each([
+    ['04:00', '2026-10-12', '05:00'],
+    ['12:00', '2026-10-12', '12:35'],
+    ['22:20', '2026-10-12', '22:55'],
+    ['22:40', '2026-10-12', '05:00'],
+    ['12:00', '2026-10-19', '12:00'],
+    ['23:30', '2026-10-13', '05:00'],
+    ['12:00', '2026-10-14', '12:35'],
+    ['23:30', '2026-10-12', '05:00'],
+  ])('at %s, for %s, at %s', async (now, day, time) => {
+    await renderWithI18n(<Screen initial={toCampus({ day })} now={at(now)} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave at' }));
+    const props = screen.getByTestId('publish-leave-at-picker').props as {
+      date?: number;
+      value?: Date;
+    };
+    expect(props.value?.getTime() ?? props.date).toBe(
+      new Date(`${day}T${time}:00+03:00`).getTime(),
+    );
+  });
+});

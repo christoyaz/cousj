@@ -604,7 +604,8 @@ Where provisioning should live (C3 in the hook, or a trigger on `auth.identities
 | `arrival_events` | public | the driver and the passenger of the booking | moderators in a dispute (console RPC, audited) | evidence buckets only (§12.3) |
 | `disputes` | public | the parties | moderators | — |
 | `fuel_prices`, `electricity_prices` | public | approved rows to all authenticated | pending rows: admins | writes: admin RPCs |
-| `pricing_settings`, `app_settings` | public | rows flagged `public = true` | admins | writes: `admin_update_settings` (audited, reason) |
+| `pricing_settings` | public | every version, without `full_cost_usd_per_km`, `full_cost_source`, `created_by` and `reason` (02 §6.11.6) | admins | writes: `admin_publish_pricing_settings` (audited, reason) |
+| `app_settings` | public | rows flagged `public = true` | admins | writes: `admin_update_settings` (audited, reason) |
 | `wallet_accounts`, `wallet_ledger`, `wallet_holds`, `withdrawals` | wallet | none | `get_wallet_summary()`, `list_wallet_history(cursor)`, admin console RPCs | extra 6 (§10) |
 | `wallet_provider_events` (new) | wallet | none | the webhook function | — |
 | `audit_log` | private | none | `admin_list_audit(filters)` (06) (admin; the read itself is audited) | append-only |
@@ -994,7 +995,7 @@ APP-CONCEPT: the in-app wallet is the only way to pay; top-up, balance, holds, h
 | PR-2 | Consumption comes only from a `vehicle_models` row, an alias or a category; no free-text consumption field exists; plausibility rules send a car to an admin review queue | [V, 11 §2.7] |
 | PR-3 | Fuel price: fetched read-only from IPT at a low rate with attribution, cross-checked; hard checks reject; **every new value waits for an admin approval with a reason**; manual entries need a source URL; rows are append-only; a "freeze pricing" switch keeps the last approved value | [V, 11 §1.6; PLAN D68] |
 | PR-4 | Electricity price: admin-set with a date and source; same approval and audit | APP-CONCEPT §2 |
-| PR-5 | `pricing_settings` (driver weight 0.5, US$1.00 floor, rush-hour factor, per-km full-cost table for the legal ceiling) are versioned rows edited through `admin_update_settings` with a reason | [PLAN D75] |
+| PR-5 | `pricing_settings` (driver weight 0.5, US$1.00 floor, rush-hour factor, per-km full-cost table for the legal ceiling) are versioned rows written by `admin_publish_pricing_settings` with a reason | [PLAN D75] |
 | PR-6 | The legal ceiling (never more than the full cost of driving the trip) is a hard cap inside `seat_price` | APP-CONCEPT §2 (Law 243/2012) |
 | PR-7 | The price is **locked at acceptance** (`fuel_price_id`, `pricing_settings` version and amount stored on the booking); a later price change never raises an accepted seat | [PLAN D76; 03 DL-7] |
 | PR-8 | The fetcher is an Edge Function with an outbound allowlist (the IPT host only), a response-size cap, strict parsing, a timeout, and no HTML ever rendered | §15.5 |

@@ -4,6 +4,8 @@
 -- contest still needs stays, and the audit page leaves out a deleted contest. Reports and sanctions are in 90.
 -- On the fixtures' rows. Fictitious people only.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(33);
