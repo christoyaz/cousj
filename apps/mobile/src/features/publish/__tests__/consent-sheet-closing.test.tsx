@@ -81,6 +81,11 @@ jest.mock('@gorhom/bottom-sheet', () => {
     ).default,
   };
 });
+// M20 reads the driver's cars (B57): off here, as with features.vehicles.
+jest.mock('../../vehicles', () => ({
+  ...jest.requireActual<object>('../../vehicles'),
+  useMyVehicles: () => ({ state: { status: 'off' }, retry: jest.fn() }),
+}));
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string) => ({

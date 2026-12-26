@@ -115,6 +115,17 @@ jest.mock('../../../map', () => ({
     return react.createElement(View, { testID: 'm20-map' });
   },
 }));
+// M19's car row (B57) reads the driver's cars: off unless a test says, so no call joins the count.
+let mockCars: object = { status: 'off' };
+const mockCarsRetry = jest.fn();
+let mockFlag = 'on';
+jest.mock('../../../lib/feature-flags', () => ({
+  useFeatureFlag: () => ({ state: mockFlag, retry: jest.fn() }),
+}));
+jest.mock('../../vehicles', () => ({
+  ...jest.requireActual<object>('../../vehicles'),
+  useMyVehicles: () => ({ state: mockCars, retry: mockCarsRetry }),
+}));
 jest.mock('expo-crypto', () => ({
   ...jest.requireActual<object>('expo-crypto'),
   randomUUID: () => mockKeys.shift() ?? '7f9c2b1e-4a3d-4e5f-8a6b-9c0d1e2f3a4b',
@@ -241,6 +252,8 @@ beforeEach(() => {
   mockDismissAll.mockClear();
   mockMoves.length = 0;
   mockParams = {};
+  mockCars = { status: 'off' };
+  mockFlag = 'on';
   mockNotice = { status: 'ready', document: NOTICE };
   mockMap.mockClear();
   mockCampusPoints = {
@@ -461,6 +474,94 @@ describe('M20 wired', () => {
     ]);
   });
 
+  // B57 (05 M20): the review names the car the publish sends.
+  it('names the chosen car on the review', async () => {
+    const car = { make: 'Zephyrine', model: 'Moulin', category: 'family_sedan', colour: 'grey' };
+    mockCars = {
+      status: 'ready',
+      cars: [
+        { ...car, id: 'car-1', model: 'Autre' },
+        { ...car, id: 'car-2' },
+      ],
+    };
+    await renderIn(<PublishReviewRoute />, filled({ vehicleId: 'car-2' }));
+    expect(screen.getByText('Grey Zephyrine Moulin')).toBeOnTheScreen();
+  });
+
+  it.each([{ status: 'loading' }, { status: 'error' }])(
+    'holds Publish while the chosen car cannot be shown: $status',
+    async (state) => {
+      mockCars = state;
+      await renderIn(<PublishReviewRoute />, filled({ vehicleId: 'car-2' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+      expect(mockCalls.filter(({ name }) => name === 'publish_trip')).toEqual([]);
+      expect(screen.queryByTestId('publish-car-error') !== null).toBe(state.status === 'error');
+      if (state.status === 'error') {
+        await fireEvent.press(screen.getByTestId('publish-car-error'));
+        expect(mockCarsRetry).toHaveBeenCalled();
+      }
+    },
+  );
+
+  it.each([{ status: 'ready', cars: [] }, { status: 'off' }])(
+    'holds Publish and says so when the chosen car cannot be sent: $status',
+    async (state) => {
+      mockCars = state;
+      await renderIn(<PublishReviewRoute />, filled({ vehicleId: 'car-2' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+      expect(mockCalls.filter(({ name }) => name === 'publish_trip')).toEqual([]);
+      expect(screen.getByRole('button', { name: /That car isn't available/ })).toBeOnTheScreen();
+    },
+  );
+
+  it('takes the default car on the review when Next came before the cars', async () => {
+    const car = { make: 'Zephyrine', model: 'Moulin', category: 'compact', colour: 'grey' };
+    mockCars = { status: 'ready', cars: [{ ...car, id: 'car-9', isDefault: true }] };
+    await renderIn(<PublishReviewRoute />, filled());
+    expect(await screen.findByText('Grey Zephyrine Moulin')).toBeOnTheScreen();
+    expect(seen()?.vehicleId).toBe('car-9');
+  });
+
+  it('leaves the draft alone while a publish is going, though the cars arrive', async () => {
+    mockFlag = 'loading';
+    mockCars = { status: 'loading' };
+    let answer: (value: ReturnType<typeof quoteOf>) => void = () => undefined;
+    quoter.mockImplementation(
+      () =>
+        new Promise((done) => {
+          answer = done;
+        }),
+    );
+    await renderIn(<PublishReviewRoute />, filled());
+    const car = { make: 'Zephyrine', model: 'Moulin', category: 'compact', colour: 'grey' };
+    mockCars = { status: 'ready', cars: [{ ...car, id: 'car-9', isDefault: true }] };
+    await fireEvent.press(publish());
+    await settleQuote();
+    await act(async () => {
+      answer(quoteOf(QUOTE_ID, 600_000));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('publish_trip'));
+    const sent = mockCalls.find(({ name }) => name === 'publish_trip')?.args;
+    expect(sent).not.toHaveProperty('p_vehicle_id');
+    // Nor does the draft change: a retry after a lost answer sends what was sent.
+    expect(seen()?.vehicleId).toBeUndefined();
+  });
+
+  it('says the cars could not be read when Next came before them', async () => {
+    mockCars = { status: 'error' };
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(screen.getByTestId('publish-car-error'));
+    expect(mockCarsRetry).toHaveBeenCalled();
+  });
+
+  it('holds Publish while a car may still be coming', async () => {
+    mockCars = { status: 'loading' };
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(publish());
+    expect(mockCalls.filter(({ name }) => name === 'publish_trip')).toEqual([]);
+  });
+
   // B29 (DS-02): "Every week" publishes a series: the repeat and no one-off time. The quote is the draft's, for
   // the first day at the time of day, so the server finds its first stop leaving at the repeat's time.
   it('publishes a weekly trip with the repeat and no instant', async () => {
@@ -559,6 +660,17 @@ describe('M20 wired', () => {
     await renderIn(<PublishReviewRoute />, filled());
     await fireEvent.press(publish());
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/driver'));
+  });
+
+  it('says to choose the car again when the server refuses it, and reads the cars', async () => {
+    mockRespond = () =>
+      Promise.resolve(raised('invalid_input', 400, { field: 'vehicle_id', rule: 'not_found' }));
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(publish());
+    expect(
+      await screen.findByText("That car isn't available. Go back to choose your car."),
+    ).toBeOnTheScreen();
+    expect(mockCarsRetry).toHaveBeenCalled();
   });
 
   it('shows another refusal as a snackbar with its sentence', async () => {
