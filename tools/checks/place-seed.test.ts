@@ -125,8 +125,9 @@ describe('the names of the demo pins', () => {
   });
 
   it('puts a moved town back where its seeded trips expect it', () => {
-    expect(keptPlacesSql()).toMatch(
-      /update public\.places set location = 'SRID=4326;POINT\(35\.6125 33\.968\)'[^;]*e542c6b7-5100-46a7-840a-610bb872f36b/u,
+    expect(keptPlacesSql()).toBe(
+      "update public.places set location = 'SRID=4326;POINT(35.6125 33.968)'::geography\n" +
+        "where id = 'e542c6b7-5100-46a7-840a-610bb872f36b'::uuid and extensions.st_dwithin(location, 'SRID=4326;POINT(35.6152 33.9559)'::geography, 1);\n",
     );
   });
 });
