@@ -19,7 +19,17 @@ jest.mock('@cousj/api-client', () => ({
   getEmergencySettings: (...args: unknown[]) => mockSettings(...args) as unknown,
   getTripShareCard: (...args: unknown[]) => mockCard(...args) as unknown,
 }));
-jest.mock('../../../lib/supabase', () => ({ getSupabase: () => ({}) }));
+const mockAuthListeners: ((event: string) => void)[] = [];
+jest.mock('../../../lib/supabase', () => ({
+  getSupabase: () => ({
+    auth: {
+      onAuthStateChange: (listener: (event: string) => void) => {
+        mockAuthListeners.push(listener);
+      },
+    },
+  }),
+}));
+const signOut = () => mockAuthListeners.forEach((listener) => listener('SIGNED_OUT'));
 
 const on = { enabled: true, numbers: [{ number: '112', label: 'Police' }] };
 const card = {
@@ -36,6 +46,8 @@ const card = {
 describe('EmergencyRoute (05 M50)', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockCard.mockReset();
+    signOut();
     mockParams = {};
     await AsyncStorage.clear();
     mockSettings.mockResolvedValue(on);
@@ -75,6 +87,59 @@ describe('EmergencyRoute (05 M50)', () => {
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
     expect(mockCard).toHaveBeenCalledWith(expect.anything(), 't1', expect.anything());
     expect(JSON.stringify(share.mock.calls[0]?.[0])).toContain('A280');
+  });
+
+  // 05 §3.2: the share text comes from what the phone already holds, so it can be sent with no network.
+  const lost = { data: null, error: { code: 'network' } };
+  const failure = "We couldn't get the trip details. You can still call.";
+
+  async function openAndShare() {
+    mockParams = { tripId: 't1' };
+    const view = await renderWithI18n(<EmergencyRoute />);
+    // Read as the screen opens, so it is held before the network goes.
+    await waitFor(() => expect(mockCard).toHaveBeenCalled());
+    await act(async () => {});
+    await fireEvent.press(await screen.findByRole('button', { name: 'Share trip details' }));
+    return view;
+  }
+
+  it.each(['network', 'timeout', 'edge_blocked'])(
+    'shares the card read when the screen opened if the server is then out of reach (%s)',
+    async (code) => {
+      mockCard.mockResolvedValueOnce({ data: card, error: null });
+      mockCard.mockResolvedValue({ data: null, error: { code } });
+      const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+      await openAndShare();
+      await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+      expect(JSON.stringify(share.mock.calls[0]?.[0])).toContain('A280');
+      expect(screen.queryByText(failure)).not.toBeOnTheScreen();
+    },
+  );
+
+  it('never shares a kept card the server has since refused', async () => {
+    mockCard.mockResolvedValueOnce({ data: card, error: null });
+    mockCard.mockResolvedValueOnce({ data: null, error: { code: 'not_found' } });
+    mockCard.mockResolvedValue(lost);
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    await openAndShare();
+    expect(await screen.findByText(failure)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Share trip details' }));
+    await act(async () => {});
+    expect(share).not.toHaveBeenCalled();
+  });
+
+  it('forgets the kept card at sign-out', async () => {
+    mockCard.mockResolvedValueOnce({ data: card, error: null });
+    mockCard.mockResolvedValueOnce({ data: card, error: null });
+    mockCard.mockResolvedValue(lost);
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    const view = await openAndShare();
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    await view.unmount();
+    signOut();
+    await openAndShare();
+    expect(await screen.findByText(failure)).toBeOnTheScreen();
+    expect(share).toHaveBeenCalledTimes(1);
   });
 
   it('says so when the card cannot be read', async () => {
