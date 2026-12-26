@@ -60,7 +60,7 @@ declare
   v_out text[] := '{}';
 begin
   for r in select n.nspname, c.relname from pg_class as c join pg_namespace as n on n.oid = c.relnamespace
-    where c.relkind in ('r', 'p') and n.nspname in ('public', 'private', 'svc') order by 1, 2 loop
+    where c.relkind in ('r', 'p') and n.nspname in ('public', 'private', 'svc', 'wallet') order by 1, 2 loop
     execute format('select count(*) from %I.%I as t where to_jsonb(t)::text ilike %L', r.nspname, r.relname, '%' || p_text || '%') into v;
     if v > 0 then v_out := v_out || (r.nspname || '.' || r.relname); end if;
   end loop;

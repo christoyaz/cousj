@@ -89,7 +89,7 @@ select is((select sum(l.amount_minor)::bigint from wallet.wallet_ledger as l
   join wallet.wallet_accounts as a on a.id = l.account_id where a.kind = 'platform_writeoff' and l.journal_id in
     (select j.id from wallet.wallet_journals as j where j.reason = 'account_deleted')), 2000::bigint,
   'the whole balance is written off, with its reason');
-select is(private.wallet_hold(pg_temp.b(4)), (pg_temp.hold(4)).id, 'and nothing is held for them again');
+select is(private.wallet_hold(pg_temp.b(4)), null, 'a settled hold is not read as a new one');
 
 -- The kill switch (03 §3.19, DL-15): turning it off returns every open hold, and tells the payer.
 select private.wallet_hold(pg_temp.b(5));
