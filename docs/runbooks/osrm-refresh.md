@@ -13,7 +13,7 @@ Monthly (the workflow `route-data` runs on the 4th).
 ## Steps
 
 1. A deployed release without the routing service makes the host refuse the graph: deploy first.
-2. **With the variables `STAGING_DEPLOY` and `ROUTE_DATA_SEND` on**, run `route-data` (GitHub, Actions, Run workflow, on `main`): it builds, asks the golden routes, and sends the graph. Turning the variable on is the owner's choice; check first that the host has the disk and memory the run's summary states.
+2. **With the variables `STAGING_DEPLOY` and `ROUTE_DATA_SEND` on**, run `route-data` (GitHub, Actions, Run workflow, on `main`): it builds, asks the golden routes, and sends the graph. A recorded distance off by more than 10 % (`FAILED <route>: …` in the summary) sends nothing and the old graph stays: check the roads of that route before changing any recorded figure. Turning the variable on is the owner's choice; check first that the host has the disk and memory the run's summary states.
 3. **By hand**, on a machine with Docker and a checkout (not the host):
    - `node tools/osrm/build.ts --out .osrm`, then `node tools/osrm/check.ts --out .osrm` must pass;
    - `tar -cf graph.tar -C .osrm/current $(ls .osrm/current)` (at most 1.5 GiB); the date is the line in `.osrm/current/dataset.txt`;

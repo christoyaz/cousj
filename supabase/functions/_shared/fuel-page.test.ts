@@ -3,7 +3,19 @@
 // this shape.
 import assert from 'node:assert/strict';
 import { parseFuelPage } from './fuel-page.ts';
-import { HEADING, ROWS, syntheticPage, table } from './testing/fuel-page.ts';
+import {
+  FILTER,
+  LATER,
+  HEADING,
+  LAYOUT_HEADING,
+  LAYOUT_ROWS,
+  layoutPage,
+  layoutRow,
+  layoutTable,
+  ROWS,
+  syntheticPage,
+  table,
+} from './testing/fuel-page.ts';
 
 const EXPECTED = { effectiveOn: '2026-09-25', ron95: 2845000, ron98: 2863000, diesel: 2771000 };
 const without = (label: string) => ROWS.filter((row) => row[0] !== label);
@@ -667,4 +679,266 @@ Deno.test('a misplaced end tag under an element whose content is not shown gives
     table: `${table()}<p>2&middot945&middot000</p>`,
   });
   refused(pages);
+});
+
+const layoutRows = (first: string) =>
+  layoutPage({
+    table: layoutTable([first, ...LAYOUT_ROWS.slice(1).map((row) => layoutRow(row))].join('\n')),
+  });
+const FIRST = LAYOUT_ROWS[0] ?? [];
+const filtered = (filter: string) => layoutPage({ filter });
+/** The filter with one of its pieces written otherwise. */
+const changed = (from: string, to: string) => {
+  assert.ok(FILTER.includes(from), from);
+  return filtered(FILTER.replace(from, to));
+};
+
+Deno.test('reads the layout of the real page: its date filter, then five cells a row', () => {
+  assert.deepEqual(parseFuelPage(layoutPage()), EXPECTED);
+});
+
+Deno.test('a signed change beside the price is let be and never read', () => {
+  for (const change of ['+11,000', '- 9,000 L.L.', '−11,000', '0']) {
+    const page = layoutRows(layoutRow(FIRST, { change: `<span>${change}</span>` }));
+    assert.deepEqual(parseFuelPage(page), EXPECTED, change);
+  }
+});
+
+Deno.test('the price comes only from the second cell, and each other cell is a known one', () => {
+  refused({
+    'no price in the second cell': layoutRows(
+      layoutRow(['tr95Octane', 'UNL 95', ''], { change: '+2,845' }),
+    ),
+    'an unsigned change': layoutRows(layoutRow(FIRST, { change: '11,000' })),
+    'a price as the change': layoutRows(layoutRow(FIRST, { change: '+2,834,000' })),
+    'words as the change': layoutRows(layoutRow(FIRST, { change: 'last week' })),
+    'a picture as the change': layoutRows(layoutRow(FIRST, { change: '<img src="x.png">' })),
+    'a figure as an arrow': layoutRows(layoutRow(FIRST, { arrow: '2,834' })),
+    'a glyph as an arrow': layoutRows(layoutRow(FIRST, { arrow: '►' })),
+    'a picture as an arrow': layoutRows(layoutRow(FIRST, { arrow: '<img src="x.png">' })),
+    'a picture in the price cell': layoutRows(
+      layoutRow(['tr95Octane', 'UNL 95', '<img src="old.png">2,845,000']),
+    ),
+    'a sixth cell': layoutRows(layoutRow(FIRST).replace('</tr>', '<td></td></tr>')),
+    'a picture between rows': layoutRows(`<img src="new.png">${layoutRow(FIRST)}`),
+    'a second empty row': layoutRows(`<tr><td colspan="5"></td></tr>${layoutRow(FIRST)}`),
+  });
+});
+
+Deno.test('the date filter holds its own words, days and one month, and nothing else', () => {
+  refused({
+    'another label': changed('>Filter<', '>Previous prices<'),
+    'a dated label': changed('>Filter<', '>Filter 02/10/2026<'),
+    'a date in the month cell': changed('class>September 2026<', 'class>25 September 2026<'),
+    'words in the month cell': changed('class>September 2026<', 'class>Old list<'),
+    'another caption': changed('>Calendar<', '>Last week<'),
+    'another header': changed('scope="col">M<', 'scope="col">Old<'),
+    'a figure as a day': changed('href="#">1<', 'href="#">945<'),
+    'a price as a day': changed('href="#">1<', 'href="#">2,845,000<'),
+    'a fuel as a link': changed('href="#">1<', 'href="#">Diesel<'),
+    'a date as a link': changed('href="#">1<', 'href="#">25/12<'),
+    'a date in spans': changed('>Filter<', '><span>25</span>/<span>12</span><'),
+    'other digits': changed('href="#">1<', 'href="#">٢٥<'),
+    'text in a cell': changed('<td class="rcOtherMonth" title="day">', '<td>25'),
+    'text beside the input': changed('<span class><input', '<span class>Old<input'),
+    'text in a div': changed('<div id="c">', '<div id="c">Old'),
+    'a paragraph in it': changed('<label class>', '<p></p><label class>'),
+    'a picture in it': changed('<label class>', '<img src="old.png"><label class>'),
+    'a select': changed('<label class>', '<select></select><label class>'),
+    'a heading': changed('<label class>', '<h5></h5><label class>'),
+    'a button': changed('type="hidden" name="a"', 'type="submit" name="a"'),
+    'an input of no type': changed('type="hidden" name="a"', 'name="a"'),
+    'an input that shows a value': changed('type="text"', 'type="text" value="02/10/2026"'),
+    'a link in a link': changed('href="#">1</a>', 'href="#"><a>1</a></a>'),
+    'a cell in a cell': changed('href="#">1</a></td>', 'href="#">1</a><td></td></td>'),
+    'a row outside a section': changed('<thead><tr><td class>', '<tr><td class>'),
+    'end tags out of order': changed('</label>', '</div></label>'),
+    'never closed': filtered(FILTER.replace(/<\/div>$/, '')),
+  });
+});
+
+Deno.test('only the filter, once and first, stands between the heading and the price table', () => {
+  refused({
+    'a paragraph after it': filtered(`${FILTER}<p>Previous prices</p>`),
+    'bare text after it': filtered(`${FILTER}old`),
+    'a second filter': filtered(`${FILTER}${FILTER}`),
+    'the filter after a text': filtered(`old${FILTER}`),
+    'a titled div before it': filtered(`<div class="title">Last week</div>${FILTER}`),
+    'an empty div before it': filtered(`<div></div>${FILTER}`),
+    'a hidden div left open over the table': filtered(`<div hidden>${FILTER}`),
+    'the table inside the filter': layoutPage({
+      filter: FILTER.replace('<label class>Filter</label>', `$&<div>${layoutTable()}</div>`),
+      table: '',
+    }),
+    'the table before the heading': layoutPage({
+      heading: `${layoutTable()}${LAYOUT_HEADING}`,
+      table: '',
+    }),
+  });
+});
+
+Deno.test('the layout of the real page is judged by the same hostile rules', () => {
+  refused({
+    'a hidden form': layoutPage().replace('<form', '<form hidden'),
+    'another height above it': layoutPage().replace('height:100%', 'height:0'),
+    'a hidden price table': layoutPage().replace('class="pricesTable', 'hidden class="pricesTable'),
+    'two dated headings': layoutPage({ heading: `${LAYOUT_HEADING}${LAYOUT_HEADING}` }),
+    'a second fuel table': layoutPage({ table: `${layoutTable()}${layoutTable()}` }),
+    'a price after it all': `${layoutPage()}<p>2,945,000</p>`,
+  });
+});
+
+Deno.test('a 2 MB filter or style is read in one pass', () => {
+  for (const [name, page] of Object.entries({
+    divs: filtered(`<div>${'<div>'.repeat(200_000)}${'</div>'.repeat(200_000)}</div>`),
+    style: layoutPage().replace('height:100%', `height:100%${' '.repeat(2_000_000)}x`),
+    days: changed('href="#">1<', `href="#">${'1'.repeat(2_000_000)}<`),
+  })) {
+    const started = performance.now();
+    parseFuelPage(page);
+    assert.ok(performance.now() - started < 3000, name);
+  }
+});
+
+// Round 1 of the review: each allowed text alone, and together another date or figure.
+Deno.test('the filter is the calendar as a whole, not any of its words in any order', () => {
+  const only = (body: string) =>
+    filtered(`<div><table><tbody><tr>${body}</tr></tbody></table></div>`);
+  refused({
+    'a date alone': only('<td><a>02</a></td><td>October 2026</td>'),
+    'a date over two cells': only('<th>25</th><td>October 2026</td>'),
+    'no calendar at all': filtered('<div></div>'),
+    'a figure cut by comments': changed('href="#">1<', 'href="#">2<!-- -->8<!-- -->45<'),
+    'two links in a cell': changed('href="#">1</a>', 'href="#">1</a><a href="#">2</a>'),
+    'two months in a cell': changed(
+      'class>September 2026<',
+      'class>September 2026<!-- -->October 2026<',
+    ),
+    'another month over the days': changed('>September 2026</span>', '>October 2026</span>'),
+    'a day too many': changed('href="#">7</a></td>', 'href="#">7</a></td><td><a>8</a></td>'),
+    'a day that no month has': changed('href="#">1<', 'href="#">32<'),
+    'a week that no year has': changed('scope="row">36<', 'scope="row">54<'),
+  });
+});
+
+// Round 2 of the review: the right texts in the wrong places, or days that are no month, still made other dates.
+Deno.test('each text of the filter stands in its own place, and the days are the month', () => {
+  const days = [...FILTER.matchAll(/href="#">([0-9]+)</g)].map((match) => match[1]);
+  const retold = (values: number[]) => {
+    let at = 0;
+    return filtered(
+      FILTER.replace(/(href="#">)([0-9]+)</g, (_, open, day) => `${open}${values[at++] ?? day}<`),
+    );
+  };
+  assert.equal(days.length, 42);
+  assert.deepEqual(parseFuelPage(retold([])), EXPECTED);
+  refused({
+    'days that spell a date': retold([2, 10, 20, 26, 1, 1, 1]),
+    'days of another month': changed('>31</a>', '>30</a>'),
+    'a week number out of turn': changed('scope="row">37<', 'scope="row">10<'),
+    'text in a row': changed('<tbody><tr class>', '<tbody><tr>2</tr><tr class>'),
+    'a head after the body': changed(
+      '</tbody></table></td></tr></tbody>',
+      '</tbody><thead></thead></table></td></tr></tbody>',
+    ),
+    'a day outside its link': changed('<a href="#">31</a>', '31'),
+    'a day in a span': changed('<a href="#">31</a>', '<span>31</span>'),
+    'a month in a span': changed('class>September 2026<', 'class><span>September 2026</span><'),
+    'a merged cell': changed('<td class="rcOtherMonth"', '<td rowspan="6" class="rcOtherMonth"'),
+    'a date as a placeholder': changed('type="text"', 'type="text" placeholder="02 / 10 / 2026"'),
+  });
+  assert.deepEqual(
+    parseFuelPage(changed('type="text"', 'type="text" PlaceHolder="Select date"')),
+    EXPECTED,
+  );
+});
+
+// The check of that fix: week numbering at a year's end, and texts or fields it still took.
+Deno.test('the weeks of a year end are read under either numbering', () => {
+  // December 2026 from Monday 30 November, with the new year's week numbered 1 or, counted from 1 January, 2.
+  for (const last of [1, 2]) {
+    let at = 0;
+    let row = 0;
+    const filter = FILTER.replaceAll('September 2026', 'December 2026')
+      .replace(/(href="#">)[0-9]+</g, (_, open) => {
+        return `${open}${new Date(Date.UTC(2026, 10, 30 + at++)).getUTCDate()}<`;
+      })
+      .replace(
+        /(scope="row">)[0-9]+</g,
+        (_, open) => `${open}${[49, 50, 51, 52, 53, last][row++]}<`,
+      );
+    assert.deepEqual(parseFuelPage(filtered(filter)), EXPECTED, `week ${last}`);
+  }
+});
+
+Deno.test('no text of the filter passes for a tag, and only its own field shows', () => {
+  refused({
+    'a day written as tags': changed('href="#">31<', 'href="#"><<!-- -->a>31<<!-- -->/a><'),
+    'a field after the calendar': changed('type="hidden" name="a"', 'type="text" name="a"'),
+    'circled digits in the placeholder': changed('type="text"', 'type="text" placeholder="② / ⑩"'),
+  });
+});
+
+// The PC manager's run on the real page: its last arrow reads "<<", and a chart below has two more date filters.
+Deno.test(
+  'the last arrow is read either way, and whole calendars below the prices are not figures',
+  () => {
+    assert.ok(FILTER.includes('>&lt;&lt;</a></td></tr></tbody>'));
+    assert.ok(LATER.includes('From') && LATER.includes('<table id="o"'));
+    assert.deepEqual(parseFuelPage(layoutPage()), EXPECTED);
+    const right = changed('>&lt;&lt;</a></td></tr></tbody>', '>&gt;&gt;</a></td></tr></tbody>');
+    assert.deepEqual(parseFuelPage(right), EXPECTED);
+  },
+);
+
+Deno.test('a table that only looks like a calendar below the prices is read for figures', () => {
+  const below = (later: string) => layoutPage({ later });
+  const days = (values: number[]) => {
+    let at = 0;
+    return LATER.replace(
+      /(href="#">)([0-9]+)</g,
+      (_, open, day) => `${open}${values[at++] ?? day}<`,
+    );
+  };
+  refused({
+    'days that spell a figure': below(days([2, 8, 4, 5, 0, 0, 0])),
+    'days out of turn': below(days([2, 28, 4])),
+    'a price in a day': below(LATER.replace('href="#">1<', 'href="#">2,945,000<')),
+    'a figure in a cell': below(LATER.replace('class>September 2026<', 'class>2945000<')),
+    'another caption': below(LATER.replaceAll('>Calendar<', '>Prices<')),
+    'a figure after them': below(`${LATER}<p>2,945,000</p>`),
+    'a figure cut by a calendar cell': below(`<table><tr><td>2,9</td><td>45,000</td></tr></table>`),
+  });
+});
+
+Deno.test('many calendars, or what starts like one, are read in one pass', () => {
+  const start = '<table><caption><span>Calendar</span></caption>';
+  for (const [name, later] of Object.entries({
+    starts: start.repeat(40_000),
+    calendars: LATER.repeat(150),
+    comments: `${start}${'<!---->'.repeat(280_000)}`,
+  })) {
+    const started = performance.now();
+    parseFuelPage(layoutPage({ later }));
+    assert.ok(performance.now() - started < 3000, name);
+  }
+});
+
+// Review of that change: nested starts read the same long text again, and a left-out calendar parted its two sides.
+Deno.test('a left-out calendar parts nothing, and nested ones are read once', () => {
+  const calendar = FILTER.slice(
+    FILTER.indexOf('<table id="o"'),
+    FILTER.lastIndexOf('<input type="hidden" name="a"'),
+  ).trim();
+  refused({
+    'a figure around a calendar': layoutPage({ later: `<p>2,9${calendar}45,000</p>` }),
+    'a title around a calendar': layoutPage({
+      later: `<div>Weekly Fuel Prices ${calendar}02 / 10 / 2026</div>`,
+    }),
+  });
+  const start = '<table><caption><span>Calendar';
+  const later = `${start.repeat(200)}${'a '.repeat(950_000)}${'</table>'.repeat(200)}`;
+  const started = performance.now();
+  parseFuelPage(layoutPage({ later }));
+  assert.ok(performance.now() - started < 3000);
 });

@@ -297,6 +297,10 @@ tables:
       # (doc item 19 (f)): ◐ for every reader.
       route_line: { select: [] }
       cancel_reason_code: { select: [] } # 02 §6.3.3 Grants: members get the reason worded by the list RPCs only
+      # B70 part 2a (x3-pricing-impact §3.1): members read amounts through the price calls (B71), never these.
+      price_mode: { select: [] }
+      price_cap_minor: { select: [] }
+      peak_applied: { select: [] }
   public.trip_stops: # 02 §6.3.4: the trip's participants; a requester reads none (B31 round 2: legs and seq place pickups)
     rls: required
     rows:
@@ -375,6 +379,7 @@ tables:
       campus_eta_at: { select: [] }
       breaks_promise: { select: [] }
       invite_quote_id: { select: [] } # B32 part 3a: the invite's quote, like latest_quote_id (02 §6.4.3)
+      price_seen_minor: { select: [] } # B70 part 2a: read through the price calls (B71)
   # B32 part 1 (02 §6.4.1, §12.2 rows "passenger_requests (R1)" and "(R2, R3)"; 08 §6.3, V-3): drafted by Claude from
   # 02 §12.2. Drivers find pins only as areas, through search_passenger_requests (S0-96). Part 3a takes the point and
   # the label out of the column grant: S0-96 releases the exact point only once an invite is accepted, so the owner
