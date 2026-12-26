@@ -55,7 +55,7 @@ Not built or not proven:
 - A push never holds a name, place, amount or message text; the lock-screen text is one of the `push.*` keys (`supabase/functions/_shared/push-text.ts`). (`functions/notify-dispatch/dispatch.test.ts`)
 - Nothing is sent about the recipient's own action, or about a member the recipient blocked. (`database/13-push-outbox.test.sql`)
 - One push per recipient per operation where the caller gives a push key; `message.new` at most once per conversation per 5 minutes. (`database/40-emit-push-key.test.sql`, `database/36-send-message.test.sql`)
-- Quiet hours delay only low-priority events. The only low one, `rating.requested`, belongs to an extra that is not built. (`database/13-push-outbox.test.sql`)
+- Quiet hours delay only low-priority events. The only low one, `rating.requested`, belongs to an extra that is switched off. (`database/13-push-outbox.test.sql`)
 - The full catalogue of types and priorities is `private.push_catalogue` (`supabase/migrations/20261217090000_b47_core_invariants.sql`). (`apps/mobile/src/lib/notification-route.test.ts`)
 - The nightly retention job deletes inbox notices and unused push tokens after 90 days, and sent pushes after 7. (`84-retention-records`)
 
