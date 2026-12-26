@@ -22,7 +22,7 @@ The page at `/calendar` lists the holidays and campus closures of the academic y
 - Server functions for campuses and places exist: reading for moderators; creating, changing, opening and closing for admins, each with a reason and an audit record. The console has the campus screens, and each campus's page has a **Gates and pickup points** tab: an administrator adds, edits, closes and opens a gate, each with a reason (within 1,000 m of the campus point; a gate is never deleted); a moderator only reads. **Not built yet:** screens for other places.
 - A new campus is created closed.
 - The server refuses to close the last open campus, or a campus that still has future trips, repeating trips or open passenger requests.
-- Campus gates are places of the kind `campus_gate`. No places are loaded by default.
+- Campus gates are places of the kind `campus_gate`. A migration (`b15_reference_places`) loads 51 common spots, public places, on every host; no campus gate is among them.
 
 ## Not built yet
 

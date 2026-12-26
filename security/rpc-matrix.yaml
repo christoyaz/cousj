@@ -334,6 +334,54 @@ rpcs:
     rules:
       reason_outside_10_to_500: reason_required
       a_value_that_fails_a_check: fuel_price_invalid
+  admin_list_fuel_prices: # 06 §9.12: the fuel tab; admin only, MFA
+    call: 'public.admin_list_fuel_prices()'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      a_page_size_outside_1_to_52: invalid_input
+  admin_approve_fuel_price: # 06 §9.12: the decision on a held fuel table; admin only, MFA
+    call: "public.admin_approve_fuel_price(900001, 'matrix check of the held price approve')"
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_row_already_decided: invalid_state
+      unknown_row: not_found
+      a_newer_price_in_use: stale_price
+      a_table_that_no_longer_passes: fuel_price_invalid
+  admin_reject_fuel_price: # 06 §9.12: the decision on a held fuel table; admin only, MFA
+    call: "public.admin_reject_fuel_price(900001, 'matrix check of the held price reject')"
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_row_already_decided: invalid_state
+      unknown_row: not_found
   admin_delete_holiday: # 06 §9.8: delete a calendar row; admin only, MFA, a reason
     call: "public.admin_delete_holiday((select id from public.holidays where name = 'Matrix fixture day' limit 1), 'matrix check of the holiday delete')"
     allow: [ADM]
@@ -2758,6 +2806,7 @@ private:
     - private.audit_log_chain()
     - private.audit(uuid, text, text, text, jsonb, text)
     - private.verify_audit_chain()
+    - private.purge_audit_log(timestamp with time zone) # B43: the audit log's 12-month removal behind a chain checkpoint; the nightly privacy-retention job calls it
     # B11a, 02 §5.1, §5.3 (drafted by Claude from 02 §5.1's internal-helper family): the block helpers.
     - private.block_set(uuid)
     - private.is_blocked_between(uuid, uuid)
@@ -2827,6 +2876,8 @@ private:
     - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
     - private.alert_fuel_price(text, text) # B69 part 3, 06 §9.12: tells every admin that a fuel price or its fetch failed
     - private.fuel_price_check(date, bigint, bigint, bigint, date) # B69, 04 §7.7.1: the checks on a price's values, shared by the reader and the manual entry
+    - private.decide_fuel_price(uuid, bigint, text, boolean) # B69, 06 §9.12: approve or reject a held table
+    - private.fuel_price_rows(bigint[]) # B69, the rows as admin_list_fuel_prices shows them
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
     # B70 part 1, 04 §7.1, §7.4: one seat's price, and the rush-hour rule; definer RPCs and jobs call them, no client.
     - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint)
@@ -3096,6 +3147,9 @@ private:
     - private.trips_settle_prices()
     - private.bookings_settle_resolved()
     - private.patch_price(jsonb, price_mode, bigint) # B70: the price choice an edit leaves, downwards only
+    # B70: a weekly seat dearer than the week before is free to cancel, and its passenger is told.
+    - private.previous_week_lock(uuid, uuid)
+    - private.bookings_tell_dearer_week()
     - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
     - private.trip_quote_context(uuid, timestamp with time zone, text[]) # B36: the trip, its live stops and the context around a departure, for trips in the given states; no API role runs it
     - private.recompute_candidates(timestamp with time zone, integer) # B36: the trips whose route needs a recompute at p_now (the sweep and the retry job); no API role runs it
