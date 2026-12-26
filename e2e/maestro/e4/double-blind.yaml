@@ -1,0 +1,104 @@
+# e4-01 (05 §19.2, M40, M48, M49, M35; demo script DS-X4-1): the passenger rates the driver, the driver's figures do
+# not move, the driver rates the passenger and they move (double-blind); then Léa Azar's card shows "Verified" and
+# "1 no-show" together. The other side is played by the same flow, signing in again. Personas: maya.khoury, then
+# karim.haddad.
+# State it needs: the local stack; `pnpm demo:reset --target local --today-in 220`; then, on the LOCAL database only,
+# features.ratings on (psql: update public.app_settings set value = 'true' where key = 'features.ratings';), never on
+# staging or production before the new privacy notice. It starts with arr-01's driver side (Karim taps Arrived), so
+# there is an arrived trip to rate. By hand, give CLEAR_CHROME=yes on an emulator, since a second persona signs in.
+# Tagged e4-01 and not `core`: the nightly suite runs with features.ratings off.
+# Not covered: the 7-day window closing, the low-star report offer, iOS. NOT RUN: never run on a device or an
+# emulator; ids and strings were read from the code on 26 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - ratings
+  - e4-01
+  - scene:DS-X4-1
+---
+# The arrival to rate (DS-07): arr-01's driver side.
+- runFlow: ../arrival/arrived-wrap-up.yaml
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: maya.khoury
+# Home no longer offers an arrived trip, so the day is opened by its link (the seed's TODAY trip, as arr-01).
+- openLink: "cousj-dev://trip/${typeof TRIP_ID !== 'undefined' && TRIP_ID || 'd2300000-0000-4000-8000-000000000003'}/day"
+- extendedWaitUntil:
+    visible:
+      id: 'wrapup.rate'
+    timeout: 60000
+- takeScreenshot: e4-01-wrap-up
+- tapOn:
+    id: 'wrapup.rate'
+- extendedWaitUntil:
+    visible: 'How was your ride with Karim Haddad\?'
+    timeout: 30000
+- tapOn: '5 stars'
+- tapOn: 'Punctual'
+- takeScreenshot: e4-01-rate
+- tapOn: 'Done'
+- extendedWaitUntil:
+    visible: 'Your rating stays hidden until .*'
+    timeout: 30000
+- takeScreenshot: e4-01-hidden
+# The other side: Karim.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: karim.haddad
+# Before he rates, Maya's stars are not counted: the seed's three revealed ratings, and no more.
+- tapOn: 'Profile.*'
+- tapOn:
+    id: 'profile-row-ratings'
+- extendedWaitUntil:
+    visible: 'Average .* out of 5, 3 ratings'
+    timeout: 30000
+- takeScreenshot: e4-01-before
+- openLink: "cousj-dev://trip/${typeof TRIP_ID !== 'undefined' && TRIP_ID || 'd2300000-0000-4000-8000-000000000003'}/day"
+- extendedWaitUntil:
+    visible:
+      id: 'wrapup.rate'
+    timeout: 60000
+- tapOn:
+    id: 'wrapup.rate'
+- extendedWaitUntil:
+    visible: 'How was your ride with Maya Khoury\?'
+    timeout: 30000
+- tapOn: '5 stars'
+- tapOn: 'Done'
+# Both have rated, so this one is shown at once.
+- extendedWaitUntil:
+    visible: 'Thanks for your rating\.'
+    timeout: 30000
+# Back to a cold app, then Ratings again: now four.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: karim.haddad
+- tapOn: 'Profile.*'
+- tapOn:
+    id: 'profile-row-ratings'
+- extendedWaitUntil:
+    visible: 'Average .* out of 5, 4 ratings'
+    timeout: 30000
+- takeScreenshot: e4-01-after
+- pressKey: back
+# Léa's request on T1: the mark and the count together on her card.
+- tapOn: 'Requests.*'
+- extendedWaitUntil:
+    visible: 'Léa Azar, Verified, .*'
+    timeout: 30000
+- tapOn: 'Léa Azar, Verified, .*'
+- extendedWaitUntil:
+    visible: 'Léa Azar, Verified, asks for a seat'
+    timeout: 30000
+- tapOn: 'Léa Azar, Verified, asks for a seat'
+- extendedWaitUntil:
+    visible: 'Signed in with a USJ account'
+    timeout: 30000
+- assertVisible: '.*Has completed a trip on CoUSJ.*'
+- assertVisible: '.*1 no-show.*'
+- takeScreenshot: e4-01-person-lea
