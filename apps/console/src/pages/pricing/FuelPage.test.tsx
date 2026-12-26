@@ -89,7 +89,7 @@ describe('FuelPage', () => {
       }
       return ok(body(done ? {} : { held: [held] }));
     });
-    const table = await screen.findByRole('table', { name: 'Fuel prices held for review' });
+    const table = await screen.findByRole('table', { name: 'Fuel price held for review' });
     expect(within(table).getByText('+25%')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Approve the table of 9 Mar 2027' }));
     const dialog = await screen.findByRole('dialog');

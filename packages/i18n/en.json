@@ -521,7 +521,7 @@
   "console.fuel.health.stale": "Older than 7 days",
   "console.fuel.health.upToDate": "Up to date",
   "console.fuel.held.approve": "Approve the table of {{date}}",
-  "console.fuel.held.caption": "Fuel prices held for review",
+  "console.fuel.held.caption": "Fuel price held for review",
   "console.fuel.held.reject": "Reject the table of {{date}}",
   "console.fuel.history.caption": "Past weeks",
   "console.fuel.history.older": "Show older weeks",
