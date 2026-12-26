@@ -2274,5 +2274,14 @@
   "vehicles.remove.title": "Remove this car?",
   "vehicles.form.add.title": "Add a car",
   "vehicles.form.edit.title": "Your car",
-  "vehicles.form.gone": "This car isn't here any more."
+  "vehicles.form.gone": "This car isn't here any more.",
+  "console.users.block.ratings": "Ratings",
+  "console.users.ratings.average": "Average",
+  "console.users.ratings.outOf": "{{average}} out of 5",
+  "console.users.ratings.noAverage": "Not enough ratings yet",
+  "console.users.ratings.count": "Ratings received",
+  "console.users.ratings.punctual": "Punctual",
+  "console.users.ratings.safeDriving": "Safe driving",
+  "console.users.ratings.friendly": "Friendly",
+  "console.users.ratings.cleanCar": "Clean car"
 }

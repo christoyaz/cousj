@@ -2706,6 +2706,7 @@ private:
     - private.job_privacy_retention(timestamp with time zone)
     - private.job_retention_exports(timestamp with time zone)
     - private.job_retention_signin_log(timestamp with time zone)
+    - private.job_retention_vehicles(timestamp with time zone)
     - private.job_retention_chat(timestamp with time zone)
     - private.job_retention_notifications(timestamp with time zone)
     - private.job_retention_moderation(timestamp with time zone)
@@ -2929,6 +2930,9 @@ private:
     # B38 part 1e, 02 §7.2, 05 §8 (drafted by Claude from 02 §5.1's internal-helper family): the statement trigger that
     # sends roster.changed {trip_id} on trip:<id> when a seat enters or leaves the live set.
     - private.broadcast_roster_changed()
+    # B69 part 1, 02 §6.11.3, §9 (drafted by Claude from 02 §5.1's internal-helper family): the price tables' trigger,
+    # a decision's columns only, along pending to approved or rejected and approved to superseded.
+    - private.price_status_only()
     # B35 part 2b, 03 §4.8, 05 M14, M42 (drafted by Claude from 02 §5.1's internal-helper family): who may read chat
     # (active or suspended), and one thread as its member sees it.
     - private.assert_chat_reader(uuid)
@@ -2961,6 +2965,9 @@ private:
     - private.refuse_scheduled_deletion() # B43: trigger, refuses a new trip, seat, request or pin for a scheduled member
     - private.keep_series_date() # B29: trigger, refuses moving a weekly series occurrence to another date
     - private.refuse_inactive_author() # B47: trigger, refuses the signed-in author's own new trip, series, request or pin once suspended or banned
+    - private.profiles_drop_cars() # B57: trigger, a deleted profile's cars go before it
+    - private.assert_own_car(uuid, uuid) # B57: the car a publish names is the caller's, and the extra is on
+    - private.trips_take_series_car() # B57: trigger, a series' trip takes the series' car
     - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
     - private.trip_quote_context(uuid, timestamp with time zone, text[]) # B36: the trip, its live stops and the context around a departure, for trips in the given states; no API role runs it
     - private.recompute_candidates(timestamp with time zone, integer) # B36: the trips whose route needs a recompute at p_now (the sweep and the retry job); no API role runs it

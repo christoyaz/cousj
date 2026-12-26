@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-46 tables in the schemas `public`, `private`, `svc` and `wallet`, 86 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+51 tables in the schemas `public`, `private`, `svc` and `wallet`, 94 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -297,6 +297,17 @@ erDiagram
     timestamptz opened_at
     timestamptz updated_at
   }
+  public_electricity_prices {
+    int8 id PK
+    electricity_tier tier
+    date period_month
+    int8 price_lbp_per_kwh
+    text source_url
+    price_status status
+    uuid decided_by FK "nullable"
+    text reason
+    timestamptz created_at
+  }
   public_faculties {
     text code PK
     text name
@@ -304,6 +315,35 @@ erDiagram
     bool active
     int2 sort
     uuid campus_id FK "nullable"
+  }
+  public_fuel_prices {
+    int8 id PK
+    fuel_grade grade UK
+    int8 price_lbp_per_20l
+    int8 price_lbp_per_l
+    date effective_on UK
+    text decision_no "nullable"
+    price_source source UK
+    text source_url
+    text raw_sha256
+    jsonb cross_checks
+    text[] notes
+    price_status status
+    uuid decided_by FK "nullable"
+    timestamptz decided_at "nullable"
+    text reason "nullable"
+    timestamptz fetched_at
+    timestamptz created_at
+  }
+  public_fx_rates {
+    int8 id PK
+    numeric rate_lbp_per_usd
+    date effective_on
+    text source_url
+    price_status status
+    uuid decided_by FK "nullable"
+    text reason "nullable"
+    timestamptz created_at
   }
   public_holidays {
     uuid id PK
@@ -576,6 +616,7 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
     timestamptz ended_at "nullable"
+    uuid vehicle_id FK "nullable"
   }
   public_trip_series_exceptions {
     uuid id PK
@@ -646,6 +687,7 @@ erDiagram
     timestamptz driver_started_at "nullable"
     late_status late_status "nullable"
     int4 late_by_s "nullable"
+    uuid vehicle_id FK "nullable"
   }
   public_user_roles {
     uuid user_id PK, FK
@@ -653,6 +695,45 @@ erDiagram
     uuid granted_by FK "nullable"
     timestamptz granted_at
     text reason
+  }
+  public_vehicle_models {
+    int8 id PK
+    text slug UK
+    text make
+    text model
+    text variant "nullable"
+    int2 model_year_from
+    int2 model_year_to
+    int8 alias_of FK "nullable"
+    vehicle_powertrain powertrain
+    fuel_grade fuel_grade "nullable"
+    vehicle_category category
+    bool is_category_default
+    consumption_source consumption_source
+    text source_ref "nullable"
+    text source_cycle
+    numeric source_value "nullable"
+    numeric real_world_factor
+    numeric l_per_100km "nullable"
+    numeric kwh_per_100km "nullable"
+    int2 co2_g_per_km "nullable"
+    text dataset_version
+    text licence_note
+    bool active
+  }
+  public_vehicles {
+    uuid id PK
+    uuid owner_id FK
+    int8 vehicle_model_id FK
+    int2 model_year
+    text colour
+    text plate
+    text plate_hint
+    int2 seats_max
+    bool is_default
+    timestamptz archived_at "nullable"
+    timestamptz created_at
+    timestamptz updated_at
   }
   public_profiles ||--o| private_home_points : "home_points_user_id_fkey"
   public_profiles ||--o| private_identity_links : "identity_links_user_id_fkey"
@@ -684,7 +765,10 @@ erDiagram
   public_reliability_events |o--o{ public_disputes : "disputes_reliability_event_id_fkey"
   public_profiles |o--o{ public_disputes : "disputes_resolved_by_fkey"
   public_trips ||--o{ public_disputes : "disputes_trip_id_fkey"
+  public_profiles |o--o{ public_electricity_prices : "electricity_prices_decided_by_fkey"
   public_campuses |o--o{ public_faculties : "faculties_campus_id_fkey"
+  public_profiles |o--o{ public_fuel_prices : "fuel_prices_decided_by_fkey"
+  public_profiles |o--o{ public_fx_rates : "fx_rates_decided_by_fkey"
   public_campuses |o--o{ public_holidays : "holidays_campus_id_fkey"
   public_profiles |o--o{ public_holidays : "holidays_created_by_fkey"
   public_profiles |o--o{ public_legal_documents : "legal_documents_created_by_fkey"
@@ -730,6 +814,7 @@ erDiagram
   public_trips ||--o{ public_trip_changes : "trip_changes_trip_id_fkey"
   public_campuses ||--o{ public_trip_series : "trip_series_campus_id_fkey"
   public_profiles ||--o{ public_trip_series : "trip_series_driver_id_fkey"
+  public_vehicles |o--o{ public_trip_series : "trip_series_vehicle_id_fkey"
   public_profiles |o--o{ public_trip_series_exceptions : "trip_series_exceptions_created_by_fkey"
   public_trip_series ||--o{ public_trip_series_exceptions : "trip_series_exceptions_series_id_fkey"
   public_bookings |o--o| public_trip_stops : "trip_stops_booking_id_fkey"
@@ -738,6 +823,10 @@ erDiagram
   public_campuses ||--o{ public_trips : "trips_campus_id_fkey"
   public_profiles |o--o{ public_trips : "trips_driver_id_fkey"
   public_trip_series |o--o{ public_trips : "trips_series_id_fkey"
+  public_vehicles |o--o{ public_trips : "trips_vehicle_id_fkey"
   public_profiles |o--o{ public_user_roles : "user_roles_granted_by_fkey"
   public_profiles ||--o{ public_user_roles : "user_roles_user_id_fkey"
+  public_vehicle_models |o--o{ public_vehicle_models : "vehicle_models_alias_of_fkey"
+  public_profiles ||--o{ public_vehicles : "vehicles_owner_id_fkey"
+  public_vehicle_models ||--o{ public_vehicles : "vehicles_vehicle_model_id_fkey"
 ```

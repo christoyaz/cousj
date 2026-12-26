@@ -206,6 +206,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_retention_signin_log(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_retention_signin_log(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_retention_signin_log(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_retention_vehicles(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_retention_vehicles(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_retention_vehicles(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_retention_chat(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_retention_chat(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_retention_chat(timestamp with time zone)', false);
@@ -611,6 +614,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.broadcast_roster_changed()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.broadcast_roster_changed()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.broadcast_roster_changed()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.price_status_only()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.price_status_only()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.price_status_only()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_chat_reader(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_chat_reader(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_chat_reader(uuid)', false);
@@ -689,6 +695,15 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.refuse_inactive_author()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.refuse_inactive_author()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.refuse_inactive_author()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.profiles_drop_cars()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.profiles_drop_cars()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.profiles_drop_cars()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_own_car(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_own_car(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_own_car(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.trips_take_series_car()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trips_take_series_car()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trips_take_series_car()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.store_trip_quote(jsonb, text, text[])', false);

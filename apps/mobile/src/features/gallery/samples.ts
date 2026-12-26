@@ -55,6 +55,7 @@ export const S = {
   cstMarRoukoz: 'CST Mar Roukoz',
   kaslik: 'Kaslik',
   seats: 'Seats',
+  stars: 'Stars',
   upcoming: 'Upcoming',
   trips: 'Trips',
   profile: 'Profile',

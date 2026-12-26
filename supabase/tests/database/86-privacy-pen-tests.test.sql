@@ -43,6 +43,7 @@ select ok((select count(*) from pg_temp.own_tables()) > 40, 'the catalogue query
 --   pickup_codes                      a booking's boarding code
 --   banned_subjects                   the one-way fingerprint of a banned identity
 --   app_settings, holidays, legal_documents  who of the staff wrote a setting or a text
+--   fuel_prices, electricity_prices, fx_rates  who of the staff decided a price (set null with their account)
 --   series_trip_times                 the Beirut wall time of a weekly trip's own departure and latest arrival,
 --                                     which the export gives in 'trips' as instants; the two differ only after a
 --                                     clock-rule change, until dst-reanchor moves the trip (or while it cannot)
@@ -55,7 +56,8 @@ select set_eq(
     'public.push_tokens', 'public.data_exports', 'private.rate_limit_counters', 'private.pickup_codes',
     'private.banned_subjects', 'public.app_settings', 'public.holidays', 'public.legal_documents',
     'private.series_trip_times',
-    'private.canary', 'private.job_runs', 'private.route_cache', 'public.faculties', 'public.places'],
+    'private.canary', 'private.job_runs', 'private.route_cache', 'public.faculties', 'public.places',
+    'public.fuel_prices', 'public.electricity_prices', 'public.fx_rates'],
   'PT-PRIV-01: every table of ours is read by the export or listed here; a new one must be added to one of the two');
 select ok((select count(*) from public.attestations) > 0 and (select count(*) from public.passenger_requests) > 0,
   'set-up: the fixtures hold attestations and pins');
