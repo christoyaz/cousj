@@ -32,6 +32,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 DEMO_GENERATE_SECONDS="${COUSJ_DEMO_GENERATE_SECONDS:-120}"
 DEMO_MAX_SQL_BYTES=33554432
+DEMO_ROUTE_SECONDS="${COUSJ_DEMO_ROUTE_SECONDS:-600}"
 # The node image's own non-root user (uid and gid 1000 in the official image).
 DEMO_USER=1000:1000
 
@@ -114,7 +115,7 @@ flock -n 9 || die 'a deploy is running: nothing was changed'
 release="$(readlink -f "$COUSJ_ROOT/current")"
 [[ -d "$release" ]] || die 'the current release folder is missing: nothing was changed'
 for f in tools/seed/seed.ts tools/seed/demo-wipe.sql infra/compose/images.lock infra/compose/docker-compose.yml \
-  infra/scripts/preflight.sh infra/keycloak/set-staff-password.sh; do
+  infra/scripts/preflight.sh infra/keycloak/set-staff-password.sh tools/seed/demo-routes.ts tools/seed/demo-routes.sql; do
   [[ -f "$release/$f" && ! -L "$release/$f" ]] || die "the current release has no $f (a release from before the demo reset): nothing was changed"
 done
 
@@ -299,6 +300,23 @@ console.log(`exports bucket emptied (${all.length} files)`);
 EXPORTSJS
 }
 
+# The demo's saved routes (design 04 §3.3.5): every public place to every campus and back, so those quotes do not
+# wait for the route server. The pairs come from the database just loaded, the routes from the route server, asked by a
+# container that holds no key and reads nothing but the pairs on its input.
+save_routes() {
+  compose "$release" exec -T db psql -X -q -At -v ON_ERROR_STOP=1 -v cousj=demo-routes-read -U supabase_admin \
+    -d postgres <"$release/tools/seed/demo-routes.sql" >"$work/pairs.json" || return 1
+  timeout --kill-after=10 "$DEMO_ROUTE_SECONDS" docker run --rm --init -i --network=cousj_default --read-only \
+    --user "$DEMO_USER" --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=256 --memory=512m --memory-swap=512m \
+    '--tmpfs=/tmp:rw,size=16m,mode=1777' -e HOME=/tmp -v "$release:/work:ro" -w /work "$image" \
+    node tools/seed/demo-routes.ts http://osrm:5000 <"$work/pairs.json" >"$work/routes.sql" || return 1
+  local first=''
+  IFS= read -r first <"$work/routes.sql" || true
+  [[ "$first" == '-- CoUSJ saved demo routes'* ]] || return 1
+  compose "$release" exec -T db psql -X -q -o /dev/null -v ON_ERROR_STOP=1 -v cousj=demo-routes-write \
+    -U supabase_admin -d postgres <"$work/routes.sql" || return 1
+}
+
 if [[ "$mode" == reset ]]; then
   log 'demo-reset: the demo data is loaded'
   # The data exports of the deleted members: files in the private exports bucket, which the database wipe cannot reach.
@@ -307,6 +325,15 @@ if [[ "$mode" == reset ]]; then
   log 'demo-reset: emptying the exports bucket'
   empty_exports ||
     die 'the demo data is loaded, but the exports bucket could not be emptied (the log above says why): run the reset again, or empty it by hand'
+  # The same test lib/common.sh's compose() turns routing on by.
+  if [[ -f "$(env_get COUSJ_DATA_DIR)/osrm/current/dataset.txt" ]]; then
+    log 'demo-reset: saving the demo routes'
+    save_routes ||
+      die 'the demo data is loaded, but its saved routes could not be made (the log above says why): the route server still answers; run the reset again'
+    log "demo-reset: the demo's saved routes are in place"
+  else
+    log 'demo-reset: no routing graph on this host: no saved routes'
+  fi
 else
   log 'demo-reset check: the wipe and the load went through and were rolled back; nothing changed'
 fi
