@@ -80,7 +80,7 @@ const shift = (
   where campus_id = ${CSH} and direction = 'to_campus' and status = 'scheduled';`;
 
 // A trip may only arrive inside the app's local time window (05:00 to 22:59 Beirut, 03 DL-6), and the sweep searches
-// by arrival time (the sweep's copy of a trip keeps its time of day). Late in the evening no such time is left today,
+// by arrival time (its copy of a trip keeps the arrival time when the window holds it). Late in the evening no such time is left today,
 // so both moved cases take the next morning's first.
 const SOON = `(select case
     when (soon.at)::time between time '05:00' and time '22:50' then now() + interval '10 minutes'
