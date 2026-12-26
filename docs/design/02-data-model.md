@@ -1215,6 +1215,7 @@ create policy messages_select on public.messages for select to authenticated usi
 | `last_error` | text | yes | null | ≤ 500 characters, no payload echo |
 | `created_at` | timestamptz | no | now() | |
 | `sent_at` | timestamptz | yes | null | |
+| `bulk` | boolean | no | `false` | the push stands for several events of one bulk operation, so its claim names no trip (*B34*, 03 §3.20) |
 
 - **Indexes:** `(status, next_attempt_at) where status in ('pending','failed')`; `(sent_at) where status = 'sent'`.
 - **RLS:** enabled, no policy. **Grants:** none (`svc.outbox_claim(p_batch int)`, `svc.outbox_mark(...)`). **Retention:** `sent`, `dead` and `cancelled` rows deleted after 7 days. **Inventory:** delivery state · **X** · system only · membership.
