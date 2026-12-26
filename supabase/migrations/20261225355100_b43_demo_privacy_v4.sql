@@ -1,4 +1,4 @@
--- B43 (the student, Sat 26 Dec 2026): the demo's privacy notice, fourth version: privacy@v3 with what is removed
+-- B43 (the student, Sun 27 Dec 2026): the demo's privacy notice, fourth version: privacy@v3 with what is removed
 -- automatically (30-day, 90-day and 12-month removals now on main), the kept list, the download line and the deletion
 -- confirmation corrected. Staging and local only, as the earlier ones.
 create function private.publish_demo_privacy_v4() returns void
@@ -6,7 +6,7 @@ language plpgsql set search_path = ''
 as $fn$
 declare
   v_env constant text := lower(btrim(coalesce(pg_catalog.current_setting('app.env', true), '')));
-  v_reason constant text := 'The student approved these corrections of the privacy notice for the demo, 26 Dec 2026.';
+  v_reason constant text := 'The student approved these corrections of the privacy notice for the demo, 27 Dec 2026.';
   v_onboarded uuid[];
   v_stamps timestamptz[];
 begin

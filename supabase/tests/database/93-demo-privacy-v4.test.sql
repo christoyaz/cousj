@@ -1,4 +1,4 @@
--- B43 (the student, Sat 26 Dec 2026, "publish the corrections first"): privacy@v4 is privacy@v3 with what is removed
+-- B43 (the student, Sun 27 Dec 2026, yes to the final words): privacy@v4 is privacy@v3 with what is removed
 -- automatically, the kept list, the download line and the deletion confirmation corrected, and nothing else. Staging
 -- and local only. Everything rolls back.
 begin;

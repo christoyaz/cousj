@@ -19,3 +19,4 @@ The fourth demo privacy notice: the corrections only (B43).
 | Date            | Id  | Decision                                                                                                                                                                          |
 | --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Sat 26 Dec 2026 | B43 | The student (through the PC manager): publish the notice corrections first on staging as the next version; each extra's wording is published only when that extra is switched on. | `docs/sd/published/privacy-v4.md` |
+| Sun 27 Dec 2026 | B43 | The student answered "go ahead" to the final words of notice v4 (before and after shown to them).                                                                                 | `docs/sd/published/privacy-v4.md` |
