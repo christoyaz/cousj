@@ -23,6 +23,17 @@ const mockPush = jest.fn();
 let mockParams: Record<string, string> = {};
 let mockKeys = 0;
 let mockSeries: Record<string, unknown> | null = null;
+// X1: the extra's flag, the driver's cars and the car the trip has now.
+let mockFlag = 'off';
+let mockCars: object = { status: 'ready', cars: [] };
+let mockTripCar: string | null = null;
+jest.mock('../../../lib/feature-flags', () => ({
+  useFeatureFlag: () => ({ state: mockFlag, retry: jest.fn() }),
+}));
+jest.mock('../../vehicles', () => ({
+  ...jest.requireActual<object>('../../vehicles'),
+  useMyVehicles: () => ({ state: mockCars, retry: jest.fn() }),
+}));
 // Set to hold the series read back, so it arrives after what the test does next.
 let mockSeriesHeld: Promise<unknown> | null = null;
 
@@ -44,10 +55,16 @@ jest.mock('../../../lib/supabase', () => ({
       },
     },
     from: () => ({
-      select: () => ({
+      select: (columns: string) => ({
         eq: () => ({
           limit: () => ({
             abortSignal: () => {
+              if (columns === 'vehicle_id')
+                return Promise.resolve({
+                  data: [{ vehicle_id: mockTripCar }],
+                  error: null,
+                  status: 200,
+                });
               const answer = { data: [{ series: mockSeries }], error: null, status: 200 };
               return mockSeriesHeld === null
                 ? Promise.resolve(answer)
@@ -182,6 +199,8 @@ beforeEach(() => {
   mockKeys = 0;
   mockBack.mockClear();
   mockParams = { tripId: TRIP };
+  mockFlag = 'off';
+  mockTripCar = null;
   mockRespond = byName({ get_trip: () => ok(driverPage), update_trip: () => saved });
 });
 
@@ -1388,5 +1407,63 @@ describe('EditTripRoute and the local time window', () => {
     await pickArrive('2026-12-16T20:59:00.000Z'); // 22:59
     expect(screen.queryByText(outside)).toBeNull();
     expect(save()).toBeEnabled();
+  });
+});
+
+describe("EditTripRoute, the ride's car (X1)", () => {
+  const car = (id: string, model: string) => ({
+    id,
+    make: 'Zephyrine',
+    model,
+    category: 'compact',
+    colour: 'grey',
+    isDefault: false,
+  });
+  const ONE = 'c5700000-0000-4000-8000-000000000001';
+  const TWO = 'c5700000-0000-4000-8000-000000000002';
+  const radio = (model: string) => screen.getByRole('radio', { name: `Zephyrine ${model} · Grey` });
+  const open = async () => {
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+  };
+
+  beforeEach(() => {
+    mockFlag = 'on';
+    mockTripCar = ONE;
+    mockCars = { status: 'ready', cars: [car(ONE, 'Arc'), car(TWO, 'Bow')] };
+  });
+
+  it("shows the driver's cars with the ride's one checked, and sends another one chosen", async () => {
+    await open();
+    await waitFor(() => expect(radio('Arc')).toBeChecked());
+    expect(radio('Bow')).not.toBeChecked();
+    expect(save()).toBeDisabled();
+    await fireEvent.press(radio('Bow'));
+    expect(radio('Bow')).toBeChecked();
+    await fireEvent.press(save());
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockCalls.find((c) => c.name === 'update_trip')?.args.p_patch).toEqual({
+      vehicle_id: TWO,
+    });
+  });
+
+  it('has nothing to save once the car is chosen back', async () => {
+    await open();
+    await waitFor(() => expect(radio('Arc')).toBeChecked());
+    await fireEvent.press(radio('Bow'));
+    await fireEvent.press(radio('Arc'));
+    expect(save()).toBeDisabled();
+  });
+
+  it('shows no car while the extra is off, or for a driver without one', async () => {
+    mockFlag = 'off';
+    await open();
+    expect(screen.queryByRole('radio')).toBeNull();
+    screen.unmount();
+    mockFlag = 'on';
+    mockCars = { status: 'ready', cars: [] };
+    await open();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByText('Car')).toBeNull();
   });
 });
