@@ -176,7 +176,7 @@ text, with the two texts compared in its critique:
   were left. Seats already `completed` or `no_show` settle here (`interrupt_trip`, like the arrival, does not wait for
   anyone). On-board seats are `disputed` (breakdown, accident, emergency: counted) or `cancelled_by_driver` (`other`:
   not counted).
-- **The car is frozen with the divisor.** `upsert_vehicle` blocks a change of model only while a trip is live and for an
+- **The car is frozen when the trip stops.** `upsert_vehicle` blocks a change of model only while a trip is live and for an
   hour after arrival, and never after an interruption, so a later read of the car would let the driver raise a disputed
   seat (G1: A settles at 165 and not 100 after a change to the G2 car; total 265, over the trip's energy cost of 253).
   When the trip stops running, the same function stores on the trip what it read from the car, **whatever the
