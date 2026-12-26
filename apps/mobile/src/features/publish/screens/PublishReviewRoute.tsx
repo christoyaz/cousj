@@ -26,7 +26,7 @@ import { useCarLine, useMyVehicles } from '../../vehicles';
 import { repeatFirstDay } from '../form';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { PageSnackbar } from '../components/PageSnackbar';
-import { isCampusClosed, publishErrorText } from '../publish-error';
+import { isCampusClosed, isCarRefused, publishErrorText } from '../publish-error';
 import { usePublishFlow, type PublishFlowDeps } from '../publish-flow';
 import { DEFAULT_PUBLISH_RULES, seriesInput, tripInput } from '../publish-server';
 import { usePublishDraft } from '../PublishDraftProvider';
@@ -58,6 +58,11 @@ export function PublishReviewRoute() {
     myCars.status === 'ready' ? myCars.cars.find(({ id }) => id === form.vehicleId) : undefined;
   const chosenCar = (form.vehicleId ?? null) !== null;
   const carUnread = chosenCar && (myCars.status === 'loading' || myCars.status === 'error');
+  // A car deleted meanwhile, or the extra gone off: M19 chooses again. An unanswered publish still goes again.
+  const carGone =
+    chosenCar &&
+    (myCars.status === 'off' || (myCars.status === 'ready' && car === undefined)) &&
+    unanswered.read() === null;
   const now = useClock();
 
   const deps = useMemo<PublishFlowDeps>(
@@ -109,6 +114,9 @@ export function PublishReviewRoute() {
   useEffect(() => {
     if (failed !== null && isCampusClosed(failed)) retryCampuses();
   }, [failed, retryCampuses]);
+  useEffect(() => {
+    if (failed !== null && isCarRefused(failed)) retryCars();
+  }, [failed, retryCars]);
 
   const listed =
     campuses.status === 'ready'
@@ -156,7 +164,8 @@ export function PublishReviewRoute() {
           firstDay={repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES)}
           campus={campus}
           {...(car === undefined ? {} : { car: carLine(car) })}
-          carUnread={carUnread}
+          carUnread={carUnread || carGone}
+          {...(carGone ? { onCarGone: () => router.back() } : {})}
           {...(chosenCar && myCars.status === 'error' ? { onCarsRetry: retryCars } : {})}
           map={
             mapData === null || mapData.parts.length === 0 || route === null ? null : (

@@ -117,9 +117,13 @@ jest.mock('../../../map', () => ({
 }));
 // M19's car row (B57) reads the driver's cars: off unless a test says, so no call joins the count.
 let mockCars: object = { status: 'off' };
+const mockCarsRetry = jest.fn();
+jest.mock('../../../lib/feature-flags', () => ({
+  useFeatureFlag: () => ({ state: 'on', retry: jest.fn() }),
+}));
 jest.mock('../../vehicles', () => ({
   ...jest.requireActual<object>('../../vehicles'),
-  useMyVehicles: () => ({ state: mockCars, retry: jest.fn() }),
+  useMyVehicles: () => ({ state: mockCars, retry: mockCarsRetry }),
 }));
 jest.mock('expo-crypto', () => ({
   ...jest.requireActual<object>('expo-crypto'),
@@ -490,6 +494,21 @@ describe('M20 wired', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
       expect(mockCalls.filter(({ name }) => name === 'publish_trip')).toEqual([]);
       expect(screen.queryByTestId('publish-car-error') !== null).toBe(state.status === 'error');
+      if (state.status === 'error') {
+        await fireEvent.press(screen.getByTestId('publish-car-error'));
+        expect(mockCarsRetry).toHaveBeenCalled();
+      }
+    },
+  );
+
+  it.each([{ status: 'ready', cars: [] }, { status: 'off' }])(
+    'holds Publish and says so when the chosen car cannot be sent: $status',
+    async (state) => {
+      mockCars = state;
+      await renderIn(<PublishReviewRoute />, filled({ vehicleId: 'car-2' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+      expect(mockCalls.filter(({ name }) => name === 'publish_trip')).toEqual([]);
+      expect(screen.getByRole('button', { name: /That car isn't available/ })).toBeOnTheScreen();
     },
   );
 
@@ -591,6 +610,17 @@ describe('M20 wired', () => {
     await renderIn(<PublishReviewRoute />, filled());
     await fireEvent.press(publish());
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/driver'));
+  });
+
+  it('says to choose the car again when the server refuses it, and reads the cars', async () => {
+    mockRespond = () =>
+      Promise.resolve(raised('invalid_input', 400, { field: 'vehicle_id', rule: 'not_found' }));
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(publish());
+    expect(
+      await screen.findByText("That car isn't available. Go back to choose your car."),
+    ).toBeOnTheScreen();
+    expect(mockCarsRetry).toHaveBeenCalled();
   });
 
   it('shows another refusal as a snackbar with its sentence', async () => {

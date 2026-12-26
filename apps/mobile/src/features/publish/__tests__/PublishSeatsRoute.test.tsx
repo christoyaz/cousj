@@ -9,6 +9,10 @@ let mockForm: object = { seats: 3 };
 let mockState: object = { status: 'off' };
 const mockPush = jest.fn();
 const mockRetry = jest.fn();
+let mockFlag = 'on';
+jest.mock('../../../lib/feature-flags', () => ({
+  useFeatureFlag: () => ({ state: mockFlag, retry: jest.fn() }),
+}));
 
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
@@ -40,6 +44,7 @@ describe('PublishSeatsRoute (M19)', () => {
     mockDispatch.mockClear();
     mockPush.mockClear();
     mockRetry.mockClear();
+    mockFlag = 'on';
     mockHeld = null;
     mockForm = { seats: 3 };
   });
@@ -92,6 +97,30 @@ describe('PublishSeatsRoute (M19)', () => {
     expect(mockRetry).toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
     expect(mockPush).toHaveBeenCalledWith('/publish/review');
+  });
+
+  it.each(['loading', 'off', 'error'])(
+    'shows nothing of the cars and lets Next through while the flag is %s',
+    async (flag) => {
+      mockFlag = flag;
+      for (const status of ['loading', 'error']) {
+        mockState = { status };
+        mockPush.mockClear();
+        const view = await renderWithI18n(<PublishSeatsRoute />);
+        expect(screen.queryByTestId('publish-car-error')).toBeNull();
+        await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+        expect(mockPush).toHaveBeenCalledWith('/publish/review');
+        await view.unmount();
+      }
+    },
+  );
+
+  it('takes the car out of the draft once the flag says off, whatever the list holds', async () => {
+    mockFlag = 'off';
+    mockState = { status: 'ready', cars: [car('b', true)] };
+    await renderWithI18n(<PublishSeatsRoute />);
+    expect(mockDispatch).toHaveBeenCalledWith({ type: 'car', vehicleId: null });
+    expect(screen.queryByTestId('publish-car')).toBeNull();
   });
 
   it('shows no car row while a publish sent without a car has no answer', async () => {

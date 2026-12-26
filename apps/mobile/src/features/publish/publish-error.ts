@@ -10,9 +10,16 @@ export function isCampusClosed(error: AppError): boolean {
   return error.code === 'not_found' && error.params?.['field'] === 'campus_id';
 }
 
+const CAR_GONE = tk('publish.review.carGone');
+
+export function isCarRefused(error: AppError): boolean {
+  return error.code === 'invalid_input' && error.params?.['field'] === 'vehicle_id';
+}
+
 export function publishErrorText(
   error: AppError,
   ref: string,
-): ErrorText | { key: typeof CAMPUS_CLOSED; params: Record<string, never> } {
+): ErrorText | { key: typeof CAMPUS_CLOSED | typeof CAR_GONE; params: Record<string, never> } {
+  if (isCarRefused(error)) return { key: CAR_GONE, params: {} };
   return isCampusClosed(error) ? { key: CAMPUS_CLOSED, params: {} } : errorText(error, ref);
 }

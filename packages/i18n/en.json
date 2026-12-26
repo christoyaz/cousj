@@ -1484,6 +1484,7 @@
   "publish.done.summary.repeat.to": "{{date}}, then every {{day}} · To {{campus}}",
   "publish.done.title": "Your trip is published",
   "publish.review.publish": "Publish",
+  "publish.review.carGone": "That car isn't available. Go back to choose your car.",
   "publish.review.campusClosed": "This campus is closed for new trips. Choose another campus.",
   "publish.review.repeat": "{{date}}, then every {{day}}",
   "publish.review.times.from": "Leave {{campusCode}} at {{time}}",

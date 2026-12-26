@@ -28,6 +28,8 @@ export interface PublishReviewScreenProps {
   carUnread?: boolean;
   /** Set when that read failed: the page says so, and a press reads again. */
   onCarsRetry?: () => void;
+  /** Set when the draft's car can no longer be sent: the page says so, and a press goes back to choose. */
+  onCarGone?: () => void;
   /** The publish is running. */
   publishing?: boolean;
   /** The first date shown; a weekly trip inside the lead starts a week after the chosen day. */
@@ -60,6 +62,7 @@ export function PublishReviewScreen({
   car,
   carUnread = false,
   onCarsRetry,
+  onCarGone,
   publishing = false,
   firstDay = form.day,
   onBack,
@@ -107,6 +110,13 @@ export function PublishReviewScreen({
             title={t('vehicles.error')}
             supporting={t('vehicles.form.searchAgain')}
             onPress={onCarsRetry}
+          />
+        )}
+        {onCarGone === undefined ? null : (
+          <ListRow
+            testID="publish-car-gone"
+            title={t('publish.review.carGone')}
+            onPress={onCarGone}
           />
         )}
         <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
