@@ -1051,7 +1051,7 @@ intent: chapter 6 says which jobs run today.
 | `idempotency_key` | stops the same movement being posted twice | M | derived | system | membership | kept with the books; a deleted member's id is taken off the account | none | keep | X6 |
 | `ref_type` | what the movement is about | M | system | system | membership | kept with the books; a deleted member's id is taken off the account | none | keep | X6 |
 | `ref_id` | the id of what the movement is about | M | system | system | membership | kept with the books; a deleted member's id is taken off the account | none | keep | X6 |
-| `actor_id` | who caused it; null is the system | P | system | system | membership | kept with the books; a deleted member's id is taken off the account | svc.delete_account (deleting the profile sets wallet_accounts.owner_id to null through the profiles foreign key; the books are kept) | pseudonymise | X6 |
+| `actor_id` | who caused it; null is the system | P | system | system | membership | kept with the books | none: kept with the books; no foreign key, so the id points to nobody once the profile is gone | kept; actor_id has no FK and points to nobody once the profile is gone (02 §6 deletion) | X6 |
 | `reason` | why an admin correction was made | M | admin | system | membership | kept with the books; a deleted member's id is taken off the account | none | keep | X6 |
 | `created_at` | when it was posted | M | system | system | membership | kept with the books; a deleted member's id is taken off the account | none | keep | X6 |
 

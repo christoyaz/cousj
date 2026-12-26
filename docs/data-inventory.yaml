@@ -8452,9 +8452,9 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: "kept with the books; a deleted member's id is taken off the account"
-    retention_job: 'svc.delete_account (deleting the profile sets wallet_accounts.owner_id to null through the profiles foreign key; the books are kept)'
-    on_account_deletion: pseudonymise
+    retention: 'kept with the books'
+    retention_job: 'none: kept with the books; no foreign key, so the id points to nobody once the profile is gone'
+    on_account_deletion: 'kept; actor_id has no FK and points to nobody once the profile is gone (02 §6 deletion)'
     tag: X6
   - table: wallet.wallet_journals
     column: reason
