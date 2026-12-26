@@ -225,11 +225,12 @@ describe('HelpScreen', () => {
 });
 
 // The contest window is a server setting (contest.window; 3 minutes in the demo): the answer says the real one.
+// It ends with 05 M49's line, which the Help FAQ holds (S0-131).
 describe('the answer about a driver who did not come', () => {
   it.each([
-    [1440, /can contest it within 24 h\.$/],
-    [3, /can contest it within 3 min\.$/],
-    [null, /can contest it for a limited time\.$/],
+    [1440, /can contest it within 24 h\. Counts only: nothing happens automatically\.$/],
+    [3, /can contest it within 3 min\. Counts only: nothing happens automatically\.$/],
+    [null, /can contest it for a limited time\. Counts only: nothing happens automatically\.$/],
   ])('with a window of %s minutes', async (contestMinutes, end) => {
     await renderWithI18n(<HelpScreen {...props({ contestMinutes })} />);
     await fireEvent.press(screen.getByTestId('help.faq.driverNoShow'));
