@@ -1161,6 +1161,7 @@ On a `v*` tag created by the student, after approval in the `release` environmen
 | AVD snapshot | API level + profile | Android lanes |
 | Playwright browsers | Playwright version (*amended Thu 17 Dec 2026, B18b part 3c: the hash of `pnpm-lock.yaml`, which pins it; one key on every event*) | `console-e2e` (the last steps of `db`) |
 | Playwright's system packages *(added Thu 24 Dec 2026)* | `pnpm-lock.yaml` hash; the `.deb` files apt used, saved on `main` only | `db` |
+| `splinter.sql` *(added Sat 26 Dec 2026, B03a)* | its pinned commit and SHA-256; saved on `main` only, right after `pnpm db:advisors` | `db` |
 | CocoaPods and Pods | `Podfile.lock` hash | Codemagic |
 | OSRM graph: the clipped extract for CI (04 §3.9), and the full Lebanon graph for `routing-smoke` (every campus, OQ-11) | PBF date (+ `clip` or `full`) | `compose-smoke` (clipped), `routing-smoke` (full) |
 | Docker images | not cached (a multi-GB cache restore is not faster than a pull [I]); digests pinned | `db`, `console-e2e`, `compose-smoke` |

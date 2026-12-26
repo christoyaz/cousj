@@ -678,7 +678,13 @@ describe('splinter.sql is kept between runs (design 09 §4.14)', () => {
   );
   const advisorsAt = steps.findIndex((step) => step.run === 'pnpm db:advisors');
 
-  it('is restored before db:advisors and saved after it', () => {
+  it('is restored after the checkout and the install, before db:advisors, and saved after it', () => {
+    // A restore before the checkout would be wiped by it, with the save still skipped as a cache hit.
+    const setupAt = steps.findIndex((step) =>
+      (step.uses ?? '').endsWith('/.github/actions/setup-pnpm'),
+    );
+    expect(setupAt).toBeGreaterThanOrEqual(0);
+    expect(restoreAt).toBeGreaterThan(setupAt);
     expect(restore?.uses).toMatch(/^actions\/cache\/restore@[0-9a-f]{40}$/);
     expect(advisorsAt).toBeGreaterThan(restoreAt);
     // Saved at once: a later step of the job that fails must not lose the file the check has just verified.
