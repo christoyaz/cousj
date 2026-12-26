@@ -290,6 +290,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_route_retry(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_route_retry(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_route_retry(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_fuel_price_fetch(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_fuel_price_fetch(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_fuel_price_fetch(timestamp with time zone)', false);
