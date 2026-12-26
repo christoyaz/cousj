@@ -184,10 +184,17 @@ begin
   if p_effective_on is null then
     perform private.invalid_input('effective_on', 'required');
   end if;
-  if p_source_url is null or p_source_url !~ '^https://[^[:space:]]+$' or pg_catalog.char_length(p_source_url) > 500 then
+  -- A price row is never edited, so a slip is refused here: a date long past (-infinity too),
+  if p_effective_on < date '2020-01-01' then
+    perform private.invalid_input('effective_on', 'range');
+  end if;
+  -- and what members would read: an address is printable ASCII with a bare host, no user name.
+  if p_source_url is null or p_source_url !~ '^https://[A-Za-z0-9.-]+(:[0-9]+)?([/?#][!-~]*)?$'
+    or pg_catalog.char_length(p_source_url) > 500 then
     perform private.invalid_input('source_url', 'format');
   end if;
-  if v_decision_no is not null and not private.is_clean_text(v_decision_no, 40) then
+  if v_decision_no is not null
+    and not (private.is_clean_text(v_decision_no, 40) and private.no_personal_data(v_decision_no)) then
     perform private.invalid_input('decision_no', 'format');
   end if;
   -- The reader's lock: the comparisons below must not race a fetched table.

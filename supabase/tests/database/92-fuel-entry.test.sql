@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(24);
+select plan(29);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.d(p_days int) returns date
@@ -82,6 +82,15 @@ select is(pg_temp.why(pg_temp.enter('ron95', 2000000, pg_temp.d(-1), 'http://pri
   'invalid_input:source_url', 'the source must be https');
 select is(pg_temp.why(pg_temp.enter('ron95', 2000000, pg_temp.d(-1), p_no => repeat('x', 41))),
   'invalid_input:decision_no', 'a decision number of 41 characters');
+-- Members read the address and the decision number, and a price row is never edited (the status-only trigger).
+select is(pg_temp.why(pg_temp.enter('ron95', 2000000, pg_temp.d(-1), 'https://someone@prices.example.test/a')),
+  'invalid_input:source_url', 'no user name in the address');
+select is(pg_temp.why(pg_temp.enter('ron95', 2000000, pg_temp.d(-1), 'https://prices.example.test/a' || chr(8238))),
+  'invalid_input:source_url', 'no control characters in the address');
+select is(pg_temp.why(pg_temp.enter('ron95', 2000000, pg_temp.d(-1), p_no => 'someone@cousj.test')),
+  'invalid_input:decision_no', 'no e-mail address as a decision number');
+select is(pg_temp.why(pg_temp.enter('ron95', 2000000, '-infinity')), 'invalid_input:effective_on', 'a real date');
+select is(pg_temp.why(pg_temp.enter('ron95', 2000000, '2019-12-31')), 'invalid_input:effective_on', 'not before 2020');
 select is(pg_temp.enter('ron95', 2900000, pg_temp.d(-1), p_reason => 'short') ->> 'message', 'reason_required',
   'a reason is needed');
 select is(pg_temp.enter('ron95', 2900000, pg_temp.d(-1), p_as => 'MOD') ->> 'message', 'forbidden', 'not a moderator');
