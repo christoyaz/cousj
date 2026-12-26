@@ -1,4 +1,4 @@
-// B57's car answers (03 §4 Cars; review-log X1-1 to X1-7), as 20261225348600_b57_car_rpcs.sql builds them. A
+// B57's car answers (03 §4 Cars; review-log X1-1 to X1-7), as 20261225348600_b57_car_rpcs.sql and 20261225349000_b57_car_delete_and_trip_car.sql build them. A
 // malformed answer is null; parsed rows keep only the keys the screens use (the consumption figures are X3's).
 import { z } from 'zod';
 

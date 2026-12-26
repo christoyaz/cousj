@@ -30,11 +30,11 @@ const row = {
 };
 
 function rpcClient(data: unknown, error: unknown = null, status = 200) {
-  const sent: { name: string; args: unknown }[] = [];
+  const sent: { name: string; args: unknown; signal: AbortSignal }[] = [];
   const client: VehicleClient & TripVehicleClient = {
     rpc: (name: string, args?: unknown) => ({
-      abortSignal: () => {
-        sent.push({ name, args });
+      abortSignal: (signal: AbortSignal) => {
+        sent.push({ name, args, signal });
         return Promise.resolve({ data, error, status });
       },
     }),
@@ -59,9 +59,25 @@ describe('searchVehicleModels', () => {
     await searchVehicleModels(client, { query: 'mou', year: 2020 }, signal);
     await searchVehicleModels(client, { query: 'mou', year: null }, signal);
     expect(sent).toEqual([
-      { name: 'search_vehicle_models', args: { p_q: 'mou', p_year: 2020 } },
-      { name: 'search_vehicle_models', args: { p_q: 'mou' } },
+      { name: 'search_vehicle_models', args: { p_q: 'mou', p_year: 2020 }, signal },
+      { name: 'search_vehicle_models', args: { p_q: 'mou' }, signal },
     ]);
+  });
+
+  it('reads what the search found', async () => {
+    const found = {
+      id: 12,
+      make: 'Zephyrine',
+      model: 'Moulin',
+      variant: 'GT',
+      category: 'compact',
+      model_year_from: 2018,
+      model_year_to: 2022,
+    };
+    const { client } = rpcClient([found]);
+    const result = await searchVehicleModels(client, { query: 'mou', year: null }, signal);
+    expect(result.data).toHaveLength(1);
+    expect(result.data?.[0]).toMatchObject({ id: 12, make: 'Zephyrine', variant: 'GT' });
   });
 });
 
@@ -69,7 +85,7 @@ describe('listMyVehicles', () => {
   it('reads the caller’s cars', async () => {
     const { client, sent } = rpcClient([row]);
     const result = await listMyVehicles(client, signal);
-    expect(sent).toEqual([{ name: 'list_my_vehicles', args: undefined }]);
+    expect(sent).toEqual([{ name: 'list_my_vehicles', args: undefined, signal }]);
     expect(result.data).toHaveLength(1);
   });
 
@@ -97,6 +113,7 @@ describe('upsertVehicle', () => {
     const { client, sent } = rpcClient(row);
     await upsertVehicle(client, input, signal);
     expect(sent[0]).toEqual({
+      signal,
       name: 'upsert_vehicle',
       args: {
         p_vehicle_model_id: 12,
@@ -107,6 +124,19 @@ describe('upsertVehicle', () => {
         p_client_request_id: RETRY_ID,
       },
     });
+  });
+
+  it('reads the saved car back, for a new car and for an edit of that car', async () => {
+    const added = await upsertVehicle(rpcClient(row).client, input, signal);
+    expect(added.data).toMatchObject({ id: ID, plate: 'X123' });
+    const edited = await upsertVehicle(rpcClient(row).client, { ...input, id: ID }, signal);
+    expect(edited.data).toMatchObject({ id: ID });
+  });
+
+  it('sends the colour and the default the member chose', async () => {
+    const { client, sent } = rpcClient(row);
+    await upsertVehicle(client, { ...input, colour: 'blue', isDefault: true }, signal);
+    expect(sent[0]?.args).toMatchObject({ p_colour: 'blue', p_is_default: true });
   });
 
   it('sends an edit by category', async () => {
@@ -131,7 +161,7 @@ describe('deleteVehicle', () => {
   it('sends the id and reads it back', async () => {
     const { client, sent } = rpcClient({ id: ID });
     const result = await deleteVehicle(client, ID, signal);
-    expect(sent).toEqual([{ name: 'delete_vehicle', args: { p_id: ID } }]);
+    expect(sent).toEqual([{ name: 'delete_vehicle', args: { p_id: ID }, signal }]);
     expect(result.data).toEqual({ id: ID });
   });
 
@@ -153,7 +183,7 @@ describe('getTripVehicle', () => {
   it('asks for the trip and reads the car, its plate only when the server gives it', async () => {
     const { client, sent } = rpcClient(car);
     expect(await getTripVehicle(client, ID, signal)).toEqual({ data: { car }, error: null });
-    expect(sent).toEqual([{ name: 'get_trip_vehicle', args: { p_trip_id: ID } }]);
+    expect(sent).toEqual([{ name: 'get_trip_vehicle', args: { p_trip_id: ID }, signal }]);
     const hidden = rpcClient({ ...car, plate: null });
     expect((await getTripVehicle(hidden.client, ID, signal)).data).toEqual({
       car: { ...car, plate: null },
