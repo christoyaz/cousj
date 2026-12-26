@@ -25,7 +25,7 @@ Flag `features.pricing`. Not built yet (steps B68 to B73): no price tables, no s
 
 ## X4 · Double-blind ratings and reliability counts on ride cards
 
-Flag `features.ratings`, off; an admin can switch it on from the console ([`20261225349900_b77_ratings_switch.sql`](../../supabase/migrations/20261225349900_b77_ratings_switch.sql)), which waits for the gate. Built (B75, B76), not run on a phone; the mini-gate record is [G-X4](../gates/G-X4.md).
+Flag `features.ratings`, off; an admin can switch it on from the console ([`20261225350000_b77_ratings_switch.sql`](../../supabase/migrations/20261225350000_b77_ratings_switch.sql)), which waits for the gate. Built (B75, B76), not run on a phone; the mini-gate record is [G-X4](../gates/G-X4.md).
 
 - **Data.** `ratings` ([`20261225347300_b75_ratings.sql`](../../supabase/migrations/20261225347300_b75_ratings.sql)): one row per rater per completed seat, hidden until both sides have rated (`ratings_select`, pgTAP `84-ratings`). The job `ratings-prompt` asks each side once ([`20261225347400_b75_ratings_prompt.sql`](../../supabase/migrations/20261225347400_b75_ratings_prompt.sql)).
 - **What others see** ([`20261225348800_b76_card_ratings.sql`](../../supabase/migrations/20261225348800_b76_card_ratings.sql)): reliability counts, and a copy of the average and count that moves only when at least three more revealed ratings exist, so one person's stars cannot be read from a change (pgTAP `96-card-ratings`). Tags are never on a card. Known limit: two of a group of three may come from one person.
