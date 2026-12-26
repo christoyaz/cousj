@@ -1,7 +1,7 @@
 // The reader of IPT's "Weekly Fuel Prices" page (design 04 §7.7.1 step 1; 08 PR-8 "strict parsing"; B69). In doubt it
 // gives null, and the database keeps the last price; what it accepts is listed, not what it refuses. It knows one
 // shape: one heading "Weekly Fuel Prices DD / MM / YYYY"; after it nothing but markup, or the site's date filter
-// (labels, inputs and calendar tables that name no fuel); then the one table of the page that names a fuel. Every cell
+// (labels, text and hidden inputs and calendar tables that name no fuel, price or date); then the one table of the page that names a fuel. Every cell
 // of that table is in a row and known: at most one first row of "Type" and "Price" or of one empty cell, and rows
 // "UNL 95", "UNL 98", "Diesel" (each once) and "Gas (LPG)" (passed over). A row has one price ("2,845,000", with or
 // without "L.L.") and at most one cell holding only the unit, or, as on the site (seen 26 Dec 2026), the price, an
@@ -26,7 +26,7 @@ export interface FuelTable {
 
 type Token =
   | { kind: 'text'; text: string }
-  | { kind: 'open'; name: string; hidden: boolean }
+  | { kind: 'open'; name: string; hidden: boolean; type?: string | undefined }
   | { kind: 'close'; name: string };
 
 const TAG = /<(\/?)([a-z][^\t\n\f\r />]*)/iy;
@@ -117,23 +117,19 @@ function restOfTag(
   styled: boolean;
   shadow: boolean;
   selfClosed: boolean;
+  type: string | undefined;
 } | null {
   let at = from;
   let hidden = false;
   let styled = false;
   let shadow = false;
+  let type: string | undefined;
   for (;;) {
     const between = matchAt(BETWEEN, html, at);
     at += between.length;
     if (at >= html.length) return null;
     if (html[at] === '>') {
-      return {
-        end: at + 1,
-        hidden,
-        styled,
-        shadow,
-        selfClosed: between.endsWith('/'),
-      };
+      return { end: at + 1, hidden, styled, shadow, selfClosed: between.endsWith('/'), type };
     }
     const name = matchAt(ATTRIBUTE, html, at).toLowerCase();
     if (/["'<]/.test(name)) return null;
@@ -155,6 +151,8 @@ function restOfTag(
       }
     }
     styled ||= name === 'style';
+    // A browser takes the first of two.
+    if (name === 'type') type ??= value.toLowerCase();
     shadow ||= name === 'shadowrootmode' || name === 'shadowroot';
     if (UNSURE.has(name)) hidden = true;
     if (name === 'style' && !safeStyle(value)) hidden = true;
@@ -303,7 +301,7 @@ function tokens(html: string): Token[] | null {
     const hidden = rest.hidden || (rest.styled && (name === 'col' || name === 'colgroup'));
     // A browser gives the attributes of a later <html> or <body> to the first one.
     if (open && hidden && (name === 'html' || name === 'body')) return null;
-    out.push(open ? { kind: 'open', name, hidden } : { kind: 'close', name });
+    out.push(open ? { kind: 'open', name, hidden, type: rest.type } : { kind: 'close', name });
   }
   return template === null ? out : null;
 }
@@ -409,8 +407,9 @@ function tableRows(
       inRow = start !== null && token.kind === 'open';
       if (inRow) rows.push([]);
     } else if ((token.name === 'img' || token.name === 'i') && token.kind === 'open') {
-      // Marked, so that only an arrow's cell may hold it.
-      cell?.push(PICTURE);
+      // Marked, so that only an arrow's cell may hold it; in the table outside a cell, not known.
+      if (cell !== null) cell.push(PICTURE);
+      else if (start !== null) return null;
     } else if (SECTIONS.has(token.name)) {
       endCell();
       inRow = false;
@@ -517,8 +516,12 @@ const FILTER = new Set(['div', 'span', 'p', 'br', 'label', 'input', 'script', 't
 const CALENDAR = new Set([
   ...FILTER,
   ...['caption', 'colgroup', 'col', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th'],
-  ...['a', 'abbr', 'b', 'strong', 'img'],
+  ...['a', 'abbr', 'b', 'strong'],
 ]);
+
+// A text of the filter holds no figure but a day, a month's year or a year, and no word of a price table.
+const FILTER_TEXT = /^(?:[0-9]{1,2}|(?:[A-Za-z]+ )?20[0-9]{2}|[^0-9]*)$/;
+const FILTER_WORD = /price|previous|\bold\b|\blast\b|lit(?:re|er)|archive/i;
 
 /**
  * Whether only a date filter stands from `from` to the price table at `to`: elements of the filter, closed in
@@ -533,11 +536,16 @@ function onlyFilter(list: Token[], from: number, to: number): boolean {
     const token = list[index];
     if (token === undefined) return false;
     if (token.kind === 'text') {
-      if (worded === 0 && shown(token.text) !== '') return false;
+      const text = shown(token.text);
+      if (text === '') continue;
+      if (worded === 0 || !FILTER_TEXT.test(text) || FILTER_WORD.test(text)) return false;
       continue;
     }
     if (token.kind === 'open') {
       if (!(open.includes('table') ? CALENDAR : FILTER).has(token.name)) {
+        return false;
+      }
+      if (token.name === 'input' && !['text', 'hidden', undefined].includes(token.type)) {
         return false;
       }
       if (VOID.has(token.name)) continue;
@@ -653,38 +661,45 @@ const CELLS = new Set(['td', 'th', 'caption']);
 function rivals(list: Token[], heading: Heading, start: number, end: number): boolean {
   const filter = (index: number) => index >= (heading.after ?? 0) && index < start;
   // Three stretches, before, between and after what is read, so that nothing on two sides of it is taken as near.
+  // `cut` parts the calendar's cells too, for figures alone.
   const stretches: string[][] = [[]];
+  const cut: string[][] = [[]];
   let skipped = false;
   for (const [index, token] of list.entries()) {
     const read =
       (index >= heading.from && index < (heading.after ?? 0)) || (index >= start && index <= end);
     if (read) skipped = true;
-    else if (token.kind === 'close' && filter(index) && CELLS.has(token.name)) {
-      skipped = true;
-    } else if (token.kind === 'text') {
-      if (skipped) stretches.push([]);
+    else if (token.kind === 'close' && filter(index) && CELLS.has(token.name)) cut.push([]);
+    else if (token.kind === 'text') {
+      if (skipped) {
+        stretches.push([]);
+        cut.push([]);
+      }
       skipped = false;
       stretches.at(-1)?.push(token.text);
+      cut.at(-1)?.push(token.text);
     }
   }
   // Parted by their tags, then not: a figure or a title may be cut by one.
-  return stretches.some((texts) =>
-    [' ', ''].some((gap) => {
-      const text = decoded(texts.join(gap));
-      if (text === null) return true;
-      // Characters nobody sees, such as a soft hyphen, cut no figure.
-      const seen = shown(text.replace(/\p{Cf}/gu, ''));
-      return MILLIONS.test(seen) || FUEL_PRICE.test(seen) || DATED_TITLE.test(seen);
-    }),
-  );
+  const holds = (parts: string[][], patterns: RegExp[]) =>
+    parts.some((texts) =>
+      [' ', ''].some((gap) => {
+        const text = decoded(texts.join(gap));
+        if (text === null) return true;
+        // Characters nobody sees, such as a soft hyphen, cut no figure.
+        const seen = shown(text.replace(/\p{Cf}/gu, ''));
+        return patterns.some((pattern) => pattern.test(seen));
+      }),
+    );
+  return holds(cut, [MILLIONS]) || holds(stretches, [FUEL_PRICE, DATED_TITLE]);
 }
 
 const HEADERS = new Set(['Type', 'Price']);
 const GRADES = ['UNL 95', 'UNL 98', 'Diesel'];
 const UNIT = /^(?:L\.L\.|LBP)$/;
-// Beside the price on the site: an arrow (a picture, a glyph or nothing), and a change of less than a million.
-const ARROW = new RegExp(`^(?:${PICTURE}|[▲▼△▽↑↓►▶])?$`);
-const CHANGE = /^(?:(?:[+-] ?)?(?:(?:[0-9]{1,3},)?[0-9]{3}|0)(?: ?(?:L\.L\.|LBP))?)?$/;
+// Beside the price on the site: an arrow (a picture, a glyph or nothing), and a change under 300,000, far from any price.
+const ARROW = new RegExp(`^(?:${PICTURE}|[▲▼△▽↑↓])?$`);
+const CHANGE = /^(?:(?:[+\-−–] ?)?(?:(?:[12]?[0-9]{1,2},)?[0-9]{3}|0)(?: ?(?:L\.L\.|LBP))?)?$/;
 
 /** The price of each row by its name; null when a row or a cell is not a known one. */
 function prices(rows: string[][]): Map<string, number> | null {
