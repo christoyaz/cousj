@@ -102,7 +102,7 @@ describe('release.yml (design 09 §5.8)', () => {
   it('waits days for the approval, and a second attempt replaces its artifacts', () => {
     for (const found of Object.values(load().flow.jobs))
       for (const step of found.steps.filter((one) => one.uses?.includes('upload-artifact'))) {
-        expect(step.with?.['retention-days']).toBeGreaterThanOrEqual(7);
+        expect(step.with?.['retention-days']).toBe(30);
         expect(step.with?.['overwrite']).toBe(true);
       }
   });
@@ -126,6 +126,58 @@ describe('release.yml (design 09 §5.8)', () => {
       ([, found]) => found.permissions?.['contents'] === 'write',
     );
     expect(writers.map(([name]) => name)).toEqual(['publish-draft']);
+  });
+
+  it('gives each job exactly the rights it needs', () => {
+    const rights = Object.entries(load().flow.jobs).map(([name, found]) => [
+      name,
+      found.permissions,
+    ]);
+    expect(Object.fromEntries(rights)).toEqual({
+      gate: { actions: 'read', contents: 'read' },
+      documents: undefined,
+      security: undefined,
+      build: undefined,
+      sign: { actions: 'read' },
+      'publish-draft': { actions: 'read', contents: 'write' },
+    });
+  });
+
+  it('names in each job only the secrets that job may read', () => {
+    const read = Object.entries(load().flow.jobs).map(([name, found]) => [
+      name,
+      [...JSON.stringify(found).matchAll(/\bsecrets\b[^}]*/g)].map((m) => m[0].trim()),
+    ]);
+    expect(Object.fromEntries(read)).toEqual({
+      gate: [],
+      documents: [],
+      security: [],
+      build: ['secrets.GOOGLE_SERVICES_JSON_B64'],
+      sign: [
+        'secrets.ANDROID_UPLOAD_KEYSTORE_B64',
+        'secrets.ANDROID_KEYSTORE_PASSWORD',
+        'secrets.ANDROID_KEY_ALIAS',
+        'secrets.ANDROID_KEY_PASSWORD',
+      ],
+      'publish-draft': [],
+    });
+  });
+
+  it('runs nothing in the signing job but its own three steps', () => {
+    expect(job('sign').steps.map((step) => step.uses?.split('@')[0] ?? step.name)).toEqual([
+      'The APK of this run',
+      'Sign with the upload key (design 05 §18.1)',
+      'actions/upload-artifact',
+    ]);
+    expect(script('sign')).not.toMatch(/\b(git|curl|wget|bash|sh|source)\b /);
+  });
+
+  it('lets no failure pass, and publishes a security report only from a run that passed', () => {
+    const { text, flow } = load();
+    expect(text).not.toMatch(/continue-on-error|\|\| true/);
+    for (const found of Object.values(flow.jobs))
+      for (const step of found.steps) expect(step).not.toHaveProperty('if');
+    expect(flow.jobs['gate']?.if).toBe("github.repository == 'christoyaz/cousj'");
   });
 
   it('pins every action it does not own by a commit', () => {

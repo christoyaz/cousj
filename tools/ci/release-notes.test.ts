@@ -23,6 +23,13 @@ describe('releaseNotes (design 09 §5.8: the CHANGELOG section of the tag)', () 
     expect(releaseNotes(LOG, 'v1.0.0-rc.1', '1.0.0-rc.1')).toBe('### Added\n\n- the first line');
   });
 
+  it('points to CHANGELOG.md when the section is longer than a release body can be', () => {
+    const long = `## [2.0.0]\n\n${'- a line of the log\n'.repeat(8000)}`;
+    const body = releaseNotes(long, 'v2.0.0', '2.0.0');
+    expect(body.length).toBeLessThan(1000);
+    expect(body).toContain('CHANGELOG-v2.0.0.md');
+  });
+
   it('refuses a tag that is not the version of package.json', () => {
     expect(() => releaseNotes(LOG, 'v1.0.0', '1.0.0-rc.1')).toThrow(/package\.json/);
   });
