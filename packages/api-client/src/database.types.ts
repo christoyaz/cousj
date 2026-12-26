@@ -3030,6 +3030,7 @@ export type Database = {
         Returns: Json;
       };
       admin_settings_history: { Args: { p_key: string }; Returns: Json };
+      admin_stats: { Args: { p_campus_id?: string; p_from: string; p_to: string }; Returns: Json };
       admin_update_settings: { Args: { p_changes: Json; p_reason: string }; Returns: Json };
       admin_upsert_campus: {
         Args: { p_campus: Json; p_expected_updated_at: string; p_reason: string };
