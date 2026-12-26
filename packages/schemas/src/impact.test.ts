@@ -10,6 +10,7 @@ describe('parseImpactSummary', () => {
   it("reads the member's own figures and the commute answer", () => {
     expect(parseImpactSummary(summary)).toEqual({
       mine: { rides: 3, onBoardM: 41_500, co2G: 7_300, litresMl: 3_100, moneyMinor: null },
+      community: null,
       counterfactual: 'not_answered',
     });
   });
@@ -22,13 +23,23 @@ describe('parseImpactSummary', () => {
   it('keeps no figures and no answer as null, never zeros', () => {
     expect(parseImpactSummary({ mine: null, community: null, counterfactual: null })).toEqual({
       mine: null,
+      community: null,
       counterfactual: null,
     });
   });
 
-  it('drops the community block, which no build shows yet', () => {
-    const parsed = parseImpactSummary({ ...summary, community: { rides: 9 } });
-    expect(parsed).not.toHaveProperty('community');
+  it("reads USJ's totals of the semester", () => {
+    const community = { ...mine, rides: 120, on_board_m: 1_400_000, co2_g: 260_000 };
+    expect(parseImpactSummary({ ...summary, community })?.community).toMatchObject({
+      rides: 120,
+      onBoardM: 1_400_000,
+      co2G: 260_000,
+    });
+  });
+
+  it('refuses a community block that is not whole, or not there', () => {
+    expect(parseImpactSummary({ ...summary, community: { rides: 9 } })).toBeNull();
+    expect(parseImpactSummary({ mine, counterfactual: null })).toBeNull();
   });
 
   it.each([
