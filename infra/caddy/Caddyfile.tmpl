@@ -35,14 +35,17 @@
 			request>remote_ip ip_mask 16 32
 			request>client_ip ip_mask 16 32
 			# Caddy's `query { delete * }` deletes only a parameter named "*", so the whole query goes:
-			# it can carry the sign-in code, its state and the Realtime apikey (01 §7.2).
-			request>uri regexp \?.*$ ?redacted
+			# it can carry the sign-in code, its state and the Realtime apikey (01 §7.2). A photo's object name, which
+			# holds its owner's id, goes too (review-log X1-15).
+			request>uri regexp (/avatars/)[^?]*|(\?).*$ ${1}${2}redacted
 			request>headers>Authorization delete
 			request>headers>Apikey delete
 			request>headers>Cookie delete
 			request>headers>Proxy-Authorization delete
 			request>headers>Referer delete
 			request>headers>X-Ops-Token delete
+			# A client's own value: the log holds the id Caddy made (log_append request_id), never one a client chose.
+			request>headers>X-Request-Id delete
 			request>headers>Sb-Forwarded-For delete
 			request>headers>X-Forwarded-For delete
 			resp_headers>Set-Cookie delete
@@ -81,14 +84,17 @@
 			request>remote_ip ip_mask 16 32
 			request>client_ip ip_mask 16 32
 			# Caddy's `query { delete * }` deletes only a parameter named "*", so the whole query goes:
-			# it can carry the sign-in code, its state and the Realtime apikey (01 §7.2).
-			request>uri regexp \?.*$ ?redacted
+			# it can carry the sign-in code, its state and the Realtime apikey (01 §7.2). A photo's object name, which
+			# holds its owner's id, goes too (review-log X1-15).
+			request>uri regexp (/avatars/)[^?]*|(\?).*$ ${1}${2}redacted
 			request>headers>Authorization delete
 			request>headers>Apikey delete
 			request>headers>Cookie delete
 			request>headers>Proxy-Authorization delete
 			request>headers>Referer delete
 			request>headers>X-Ops-Token delete
+			# A client's own value: the log holds the id Caddy made (log_append request_id), never one a client chose.
+			request>headers>X-Request-Id delete
 			request>headers>Sb-Forwarded-For delete
 			request>headers>X-Forwarded-For delete
 			resp_headers>Set-Cookie delete
@@ -140,6 +146,15 @@
 		max_size 64KiB
 	}
 
+	# The request id (08 §15.6, ASVS 16.5.1): one UUID per call, on the answer of every route (the limiter's 429 and
+	# the 404 too), whatever an upstream wrote, readable by the console's browser, and in the access log. The
+	# upstreams get it below, replacing any value a client sent, so one id follows a call through every log.
+	header {
+		X-Request-Id {http.request.uuid}
+		+Access-Control-Expose-Headers "X-Request-Id"
+	}
+	log_append request_id {http.request.uuid}
+
 	# The keyless health URL (01 §7.2): 200 only when Caddy, Envoy and Auth answer; no personal data.
 	@healthz {
 		path /healthz
@@ -150,16 +165,36 @@
 		reverse_proxy api-gw:8000 {
 			header_up apikey {$SUPABASE_PUBLISHABLE_KEY}
 			header_up Sb-Forwarded-For {client_ip}
+			header_up X-Request-Id {http.request.uuid}
+			header_down -X-Request-Id
 			header_down Cache-Control "no-store"
 		}
 	}
 
 	# Only the API's own prefixes are public; Studio, /pg and /analytics never are (01 §5.4.3, §7.2).
+	# send_message, and the request and invite calls (their notes), count a text the word filter refuses and answers it rather than raising (08 §9.4; B39). A
+	# caller's `select` or filter in the query string can still make PostgREST fail after the function ran, which
+	# would roll the count back; the app sends none, so any query string is refused.
+	@send_query {
+		path /rest/v1/rpc/send_message* /rest/v1/rpc/create_ride_request* /rest/v1/rpc/create_invite*
+		expression {query} != ""
+	}
+	handle @send_query {
+		respond 400
+	}
+
+	# The same count and the Accept header: PostgREST fails after the call on a type it cannot write (GeoJSON).
+	@filtered path /rest/v1/rpc/send_message* /rest/v1/rpc/create_ride_request* /rest/v1/rpc/create_invite*
+	request_header @filtered Accept application/json
+
 	@api path /auth/v1/* /rest/v1/* /realtime/v1/* /storage/v1/* /functions/v1/*
 	handle @api {
 		reverse_proxy api-gw:8000 {
 			# Replaces any value the client sent: only Caddy writes it (01 §7.2, PT-RATE-05).
 			header_up Sb-Forwarded-For {client_ip}
+			# Replaces any value the client sent, and drops the upstream's: the site's header above is the one (08 §15.6).
+			header_up X-Request-Id {http.request.uuid}
+			header_down -X-Request-Id
 		}
 	}
 
@@ -169,13 +204,13 @@
 }
 
 # The admin console: its own origin and the CSP of 06 §6.2 (no wss://, no third party). The site body is
-# sites/console.caddy, shared with the local prod-like run (console-local.Caddyfile, B18b), with the API origin
-# as its argument; this edge never sets CSP_UPGRADE, so upgrade-insecure-requests stays. Its files arrive
+# sites/console.caddy, shared with the local prod-like run (console-local.Caddyfile, B18b), with the API and tiles
+# origins as its arguments; this edge never sets CSP_UPGRADE, so upgrade-insecure-requests stays. Its files arrive
 # with B18c; until then the folder is empty and the site answers 404.
 {$EDGE_SITE_SCHEME}console.{$PUBLIC_BASE_DOMAIN} {
 	import edge_tls
 	import access_log
-	import sites/console.caddy https://api.{$PUBLIC_BASE_DOMAIN}
+	import sites/console.caddy https://api.{$PUBLIC_BASE_DOMAIN} https://tiles.{$PUBLIC_BASE_DOMAIN}
 }
 
 # Map tiles, style, glyphs and sprites (01 §9.3); the files arrive with B14a.
@@ -188,11 +223,14 @@
 	file_server
 }
 
-# Public pages: privacy notice, charter, account deletion (01 §7.1); the files arrive with B43.
+# Public pages: privacy notice and charter (01 §7.1; B43). deploy.sh copies them into /srv/www on staging only; the
+# account-deletion page is not served until its wording is decided.
 {$EDGE_SITE_SCHEME}www.{$PUBLIC_BASE_DOMAIN} {
 	import edge_tls
 	import headers
 	import access_log
+	# The pages are text, one same-origin style sheet and links (tools/www/build.test.ts): nothing else may load.
+	header Content-Security-Policy "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	root * /srv/www
 	file_server
 }

@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(125);
+select plan(127);
 set local search_path = "$user", public, extensions;
 
 -- What a statement raises, as {state, message, detail (parsed), hint}; {"state": "none"} when it raises nothing.
@@ -286,8 +286,8 @@ select is((select array_agg(e ->> 'type' order by (e ->> 'id')::bigint) from cla
   array['request.created', 'invite.created', 'invite.accepted'], 'in id order');
 select is((select array_agg(k order by k) from claimed as c, jsonb_array_elements(c.v) as e, jsonb_object_keys(e) as k
     where (e ->> 'id')::bigint = (pg_temp.outbox('b13:claim:1')).id),
-  array['attempt', 'collapse_key', 'deep_link', 'generic_key', 'id', 'notification_id', 'priority', 'tokens', 'type'],
-  'a claimed row carries ids, keys and tokens, never the inbox ctx (03 §3.20: generic text only)');
+  array['attempt', 'collapse_key', 'deep_link', 'generic_key', 'id', 'notification_id', 'priority', 'role', 'tokens', 'trip_at', 'type'],
+  'a claimed row carries ids, keys, tokens and the trip''s time and role (B34), never the inbox ctx (03 §3.20)');
 select is((select e -> 'tokens' -> 0 ->> 'token' from claimed as c, jsonb_array_elements(c.v) as e
     where (e ->> 'id')::bigint = (pg_temp.outbox('b13:claim:1')).id),
   'ExponentPushToken[b13-req]', 'with the recipient''s tokens');
@@ -411,8 +411,10 @@ select is((select jsonb_build_object('status', o.status, 'attempts', o.attempts,
   '{"status": "sent", "attempts": 2, "error": null}', 'the row is sent, as claim B delivered it');
 
 -- svc.push_receipts_due and svc.prune_push_token (03 §3.20 steps 4-5): tickets sent 15 to 30 minutes ago, once.
+-- The devices registered before these pushes were sent (this transaction registered them at now()).
+update public.push_tokens set last_seen_at = now() - interval '1 day';
 update private.notification_outbox set sent_at = now() - interval '20 minutes' where dedupe_key = 'b13:fifty:1';
-update private.notification_outbox set sent_at = now() - interval '40 minutes' where dedupe_key = 'b13:fifty:2';
+update private.notification_outbox set sent_at = now() - interval '70 minutes' where dedupe_key = 'b13:fifty:2';
 update private.notification_outbox set sent_at = now() - interval '5 minutes' where dedupe_key <> 'b13:fifty:1'
   and dedupe_key <> 'b13:fifty:2';
 select is(pg_temp.run_as('svc', $$select svc.push_receipts_due()$$),
@@ -425,7 +427,17 @@ select is((select count(*) from jsonb_array_elements(pg_temp.run_as('svc', $$sel
     where e ->> 'ticket_id' = 'tk-' || (pg_temp.outbox('b13:fifty:8')).id), 1::bigint,
   'a ticket sent 32 minutes ago is still due (the windows overlap by 5 minutes)');
 select is(private.job_push_receipts(now()), 2, 'and the job counts it with the 20-minute one (the same window)');
+-- A run Expo failed (503, a time-out): the next one, 15 minutes later, still reads its tickets.
+update private.notification_outbox set sent_at = now() - interval '50 minutes' where dedupe_key = 'b13:fifty:8';
+select is(array[(select count(*) from jsonb_array_elements(pg_temp.run_as('svc', $$select svc.push_receipts_due()$$)) as e
+      where e ->> 'ticket_id' = 'tk-' || (pg_temp.outbox('b13:fifty:8')).id), private.job_push_receipts(now())::bigint],
+  array[1, 2]::bigint[], 'a ticket sent 50 minutes ago is still due, and the job wakes for it');
 update private.notification_outbox set sent_at = now() - interval '5 minutes' where dedupe_key = 'b13:fifty:8';
+-- The app registered the same token again after the push: the old receipt says nothing about it any more.
+update public.push_tokens set last_seen_at = now() - interval '2 minutes' where token = 'ExponentPushToken[b13-unr]';
+select is(pg_temp.run_as('svc', $$select svc.push_receipts_due()$$), '[]',
+  'a token seen since the push was sent is not judged by that push''s receipt');
+update public.push_tokens set last_seen_at = now() - interval '1 day' where token = 'ExponentPushToken[b13-unr]';
 select is(pg_temp.run_as('svc', $$select to_jsonb(svc.prune_push_token('ExponentPushToken[b13-unr]'))$$), 'true',
   'DeviceNotRegistered prunes the token');
 select is(pg_temp.run_as('svc', $$select to_jsonb(svc.prune_push_token('ExponentPushToken[b13-unr]'))$$), 'false',
@@ -435,8 +447,8 @@ select is(pg_temp.run_as('svc', $$select svc.push_receipts_due()$$), '[]', 'a ti
 -- ---------------------------------------------------------------------------------------------------------
 -- The wake (01 §10.1, row 16 of 01 §4 amended): pg_net to the Edge Function, only when Vault holds the
 -- address and the secret, with a signed timestamp instead of the secret itself.
-select is(pg_temp.error_of($$select private.call_function('trip-quote')$$), pg_temp.invalid('name', 'catalogue'),
-  'only notify-dispatch and push-receipts are woken');
+select is(pg_temp.error_of($$select private.call_function('trip-quotes')$$), pg_temp.invalid('name', 'catalogue'),
+  'only the names of the catalogue are woken (notify-dispatch, push-receipts, export-sweep, trip-quote)');
 select ok(private.call_function('notify-dispatch') is null, 'without Vault entries nothing is queued');
 select is(pg_temp.queued('notify-dispatch'), 0::bigint, 'and the queue is empty');
 select vault.create_secret('ftp://functions.test', 'internal_functions_url', 'B13a pgTAP only; rolled back');

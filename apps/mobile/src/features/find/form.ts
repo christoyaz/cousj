@@ -4,6 +4,7 @@
 // campus, the point, the day and the time are set. The days and instants are Beirut's (the publish feature's helpers).
 import type { TripDirection } from '../../ui';
 import { beirutDate, beirutInstant, type LocalDate } from '../publish';
+import { searchableDay } from './search-window';
 
 /** 05 M22 and 07 §5.2: before 12:00 in Beirut a search goes to the campus, from noon it leaves it. */
 const NOON = '12:00';
@@ -17,6 +18,8 @@ export interface FindForm {
   day: LocalDate;
   /** "HH:MM", Beirut: the time to arrive by (to the campus) or to leave at (from it). */
   time: string | null;
+  /** The "Every week" switch on the chosen day (05 M22, S0-90): the trip page offers the request with it on. */
+  weekly: boolean;
 }
 
 /** A point and its label, as M17 confirms it. Personal data: kept in memory only, never logged. */
@@ -33,10 +36,14 @@ export type FindFormAction =
   /** The member's last used point (05 M22 Accept), offered once it is read: it never replaces a chosen point. */
   | { type: 'prefill'; place: FindPlace }
   | { type: 'day'; day: LocalDate }
-  | { type: 'time'; time: string };
+  | { type: 'time'; time: string }
+  | { type: 'weekly'; weekly: boolean };
+
+/** The points the app filled in by itself (home, or the last used one): a swap of direction drops them. */
+const filledIn = new WeakSet<FindPlace>();
 
 /**
- * Today in Beirut, and the campus and point the caller already has. The direction is the one the caller gives (the
+ * Today in Beirut (tomorrow once today has no time left to search for), and the campus and point the caller already has. The direction is the one the caller gives (the
  * route's link, or the one chosen earlier in the session: 05 M22), else the direction of the hour.
  */
 export function initialFindForm(
@@ -50,8 +57,9 @@ export function initialFindForm(
     campusId,
     direction: direction ?? (now < beirutInstant(today, NOON) ? 'to_campus' : 'from_campus'),
     place,
-    day: today,
+    day: searchableDay(now),
     time: null,
+    weekly: false,
   };
 }
 
@@ -62,15 +70,27 @@ export function findFormReducer(form: FindForm, action: FindFormAction): FindFor
     case 'direction':
       return action.direction === form.direction
         ? form
-        : { ...form, direction: action.direction, time: null };
+        : {
+            ...form,
+            direction: action.direction,
+            time: null,
+            place: form.place !== null && filledIn.has(form.place) ? null : form.place,
+          };
     case 'place':
       return { ...form, place: action.place };
-    case 'prefill':
-      return form.place === null ? { ...form, place: action.place } : form;
+    case 'prefill': {
+      if (form.place !== null) return form;
+      // A copy, so that marking it never marks the caller's own object.
+      const place = { ...action.place };
+      filledIn.add(place);
+      return { ...form, place };
+    }
     case 'day':
       return { ...form, day: action.day };
     case 'time':
       return { ...form, time: action.time };
+    case 'weekly':
+      return { ...form, weekly: action.weekly };
   }
 }
 

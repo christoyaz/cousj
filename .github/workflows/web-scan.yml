@@ -1,0 +1,66 @@
+# web-scan (design 08 §18.1; 09 §5.4 `zap`; B50): every Sunday, ZAP against a local stack on the runner, and testssl
+# with ZAP's listening scan against our staging host. No secret; the targets are constants of
+# tools/security/web-scan.ts; only counts and grades are printed and nothing is uploaded, since the repository is
+# public. Variables switch the jobs on, off by default: WEB_SCAN for the local job on the schedule, WEB_SCAN_STAGING for
+# the staging job always. A red scheduled run on main stops the line.
+name: web-scan
+
+on:
+  schedule:
+    - cron: '0 5 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-scan
+  cancel-in-progress: false
+
+jobs:
+  local:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.WEB_SCAN == 'on' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The stack's ports 54320 to 54329 lie in Linux's range for outgoing connections, so a connection of an earlier
+      # step (an image pull, the install) could hold one when Docker binds it (tools/ci/stack-ports.test.ts).
+      - name: Keep the stack's ports free
+        run: |
+          set -euo pipefail
+          sudo ss -tanpH '( sport >= :54320 and sport <= :54329 )'
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
+      - uses: $/.github/actions/setup-pnpm
+
+      - name: The local stack and the demo data, so a member can sign in (design 01 §5.2.2)
+        run: |
+          set -euo pipefail
+          pnpm dev:up
+          pnpm demo:reset --target local
+
+      - name: ZAP on the local console and API
+        run: node tools/security/web-scan.ts local
+
+  staging:
+    if: >-
+      vars.WEB_SCAN_STAGING == 'on' &&
+      github.repository == 'christoyaz/cousj' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: testssl and ZAP's listening scan on our staging host
+        run: node tools/security/web-scan.ts staging

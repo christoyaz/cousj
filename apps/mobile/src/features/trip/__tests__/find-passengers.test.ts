@@ -45,6 +45,11 @@ describe('selectedPinId', () => {
 });
 
 describe('pinAreas', () => {
+  it("labels each area with the screen's words for the time", () => {
+    const [area] = pinAreas([pin('a')], 'a', (time) => `by ${time}`);
+    expect(area?.label).toBe(`by ${pinTime(pin('a'))}`);
+  });
+
   it('draws each pin as its area, with the time for its label and the chosen one selected', () => {
     const areas = pinAreas(
       [

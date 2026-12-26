@@ -51,6 +51,8 @@ const head = {
   target: person,
   reporter: person,
   assigned_to: person,
+  // 08 §9.4: a report the system filed itself has no reporter. Absent from a server that predates the mark.
+  automatic: z.boolean().default(false),
 };
 
 export interface ReportRow {
@@ -63,6 +65,8 @@ export interface ReportRow {
   createdAt: string;
   target: ReportPerson;
   reporter: ReportPerson;
+  /** Filed by the system, not by a member: the console says so in the reporter's place. */
+  automatic: boolean;
   assignedTo: ReportPerson;
 }
 
@@ -77,6 +81,7 @@ function headOf(value: z.infer<z.ZodObject<typeof head>>): ReportRow {
     createdAt: value.created_at,
     target: value.target,
     reporter: value.reporter,
+    automatic: value.automatic,
     assignedTo: value.assigned_to,
   };
 }
@@ -176,7 +181,11 @@ const detail = z.object({
   updated_at: at,
   closed_at: at.nullable(),
   has_conversation: z.boolean(),
+  trip_id: z.uuid().nullable().optional(),
   evidence: z.unknown(),
+  // Only on a report with no target (the account is gone): whether an identity code waits for the decision, and
+  // whether a ban decided on this report stands.
+  departed: z.object({ code_waiting: z.boolean(), ban_in_force: z.boolean() }).optional(),
   target_history: z.object({
     account_status: z.string().nullable(),
     reports_received_12m: z.number().int().nonnegative(),
@@ -207,8 +216,12 @@ export interface ReportDetail extends ReportRow {
   updatedAt: string;
   closedAt: string | null;
   hasConversation: boolean;
+  /** The trip the report names, if any. */
+  tripId: string | null;
   /** The snapshot as filed, or null when it is not schema 1. */
   evidence: ReportEvidence | null;
+  /** For a member whose account is gone (B43); null for a member who is here. */
+  departed: { codeWaiting: boolean; banInForce: boolean } | null;
   targetHistory: {
     accountStatus: string | null;
     reportsReceived12m: number;
@@ -235,7 +248,12 @@ export function parseReportDetail(answer: unknown): ReportDetail | null {
     updatedAt: v.updated_at,
     closedAt: v.closed_at,
     hasConversation: v.has_conversation,
+    tripId: v.trip_id ?? null,
     evidence: readEvidence(v.evidence),
+    departed:
+      v.departed === undefined
+        ? null
+        : { codeWaiting: v.departed.code_waiting, banInForce: v.departed.ban_in_force },
     targetHistory: {
       accountStatus: v.target_history.account_status,
       reportsReceived12m: v.target_history.reports_received_12m,
@@ -350,4 +368,54 @@ export function parseRemovedMessage(answer: unknown): RemovedMessage | null {
   return parsed.success
     ? { actionId: parsed.data.action_id, messageId: String(parsed.data.message_id) }
     : null;
+}
+
+const securityCancel = z.object({
+  action_id: z.uuid(),
+  trips_cancelled: z.number().int().nonnegative(),
+  bookings_cancelled: z.number().int().nonnegative(),
+  requests_cancelled: z.number().int().nonnegative(),
+});
+
+/** What admin_security_cancel answers: how much it cancelled. */
+export interface SecurityCancel {
+  actionId: string;
+  tripsCancelled: number;
+  bookingsCancelled: number;
+  requestsCancelled: number;
+}
+
+export function parseSecurityCancel(answer: unknown): SecurityCancel | null {
+  const parsed = securityCancel.safeParse(answer);
+  if (!parsed.success) return null;
+  const v = parsed.data;
+  return {
+    actionId: v.action_id,
+    tripsCancelled: v.trips_cancelled,
+    bookingsCancelled: v.bookings_cancelled,
+    requestsCancelled: v.requests_cancelled,
+  };
+}
+
+const departedSanction = z.object({
+  report_id: z.uuid(),
+  action: z.enum(['warn', 'suspend_7d', 'suspend_30d', 'ban']),
+  ends_at: at.nullable(),
+});
+
+/** What admin_sanction_departed answers: the decision on a report about a member whose account is gone. */
+export function parseDepartedSanction(answer: unknown) {
+  const parsed = departedSanction.safeParse(answer);
+  if (!parsed.success) return null;
+  const v = parsed.data;
+  return { reportId: v.report_id, action: v.action, endsAt: v.ends_at };
+}
+
+const departedLift = z.object({ report_id: z.uuid(), still_banned: z.boolean() });
+
+/** What admin_lift_departed_ban answers; `stillBanned` when another decision or an older ban still holds. */
+export function parseDepartedLift(answer: unknown) {
+  const parsed = departedLift.safeParse(answer);
+  if (!parsed.success) return null;
+  return { reportId: parsed.data.report_id, stillBanned: parsed.data.still_banned };
 }

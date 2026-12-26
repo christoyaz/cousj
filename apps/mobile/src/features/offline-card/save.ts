@@ -2,7 +2,7 @@
 // features.offline_card is on, one get_trip per booked trip leaving within 24 h. Best effort: it never rejects, and
 // nothing is logged.
 import {
-  getFeature,
+  getFeatureFlag,
   getTrip,
   type DriverTrip,
   type MyTrip,
@@ -123,7 +123,7 @@ const productionPorts: SavePorts = {
     const call = new AbortController();
     const timer = setTimeout(() => call.abort(), TIMEOUT_MS);
     try {
-      return (await getFeature(getSupabase(), 'offline_card', call.signal)).data;
+      return (await getFeatureFlag(getSupabase(), 'offline_card', call.signal)).data;
     } finally {
       clearTimeout(timer);
     }

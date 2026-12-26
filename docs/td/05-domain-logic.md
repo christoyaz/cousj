@@ -6,7 +6,7 @@ The rules live in PostgreSQL functions; the app only asks. The design is [03](..
 
 ## State machines
 
-Allowed moves are held in `private.check_transition`, enforced by a trigger on `trips`, `trip_stops`, `ride_requests`, `bookings`, `reports`, `trip_series` and `data_exports` (latest version: `20261222040000_b43_data_export_request.sql`). Any other move raises `invalid_state`. `passenger_requests` and `disputes` have no such trigger; their functions check the state.
+Allowed moves are held in `private.check_transition`, enforced by a trigger on `trips`, `trip_stops`, `ride_requests`, `bookings`, `reports`, `trip_series`, `series_bookings` and `data_exports` (latest version: `20261224211000_b37_series_bookings.sql`). Any other move raises `invalid_state`. `passenger_requests` and `disputes` have no such trigger; their functions check the state.
 
 ### Trip
 
@@ -48,7 +48,7 @@ A trip is completed only when the contest window has passed, no booking is still
 | Dispute                | open → decided or withdrawn                                                                                                                             |
 | Data export            | requested → building or failed; building → ready or failed; ready → expired                                                                             |
 
-A suspension pauses a series and a ban ends it; it also ends when its end date passes. An account deletion request ends all of the member's series; no other member function pauses or ends one, and cancelling is per date only: the `weekly` and `series_future` scopes of `cancel_trip` answer `not_available` (weekly bookings: step B37).
+A suspension pauses a series and a ban ends it; it also ends when its end date passes. An account deletion request ends all of the member's series. The driver can pause, resume or end one of their own series with `pause_trip_series`, `resume_trip_series` and `end_trip_series` (of these the app calls only the last, from the cancel sheet; `supabase/migrations/20261222670000_b29_series_manage.sql`, `supabase/tests/database/80-series-manage.test.sql`). Pausing and ending can also cancel the trips not yet departed, under the late-cancellation rules, with one push per recipient for the whole action. Resuming needs a driver with the current live-location consent and creates the dates inside the publish horizon. Weekly seats on a series are built ([FS-13](../fs/FS-13-weekly-bookings.md)): a standing seat is booked on each new date and follows the series when it pauses, resumes or ends. Edit trip changes a series with `update_trip_series` ("Every Monday"). Skipping or restoring one date (`skip_series_date`, `restore_series_date`) has no screen. The `weekly` and `series_future` scopes of `cancel_trip` are refused.
 
 ## Jobs
 
@@ -63,10 +63,15 @@ pg_cron schedules are in UTC. Each job takes its time as a parameter (`p_now`), 
 | `push-receipts`      | every 15 minutes | Reads push receipts and drops dead tokens                                                                                                                  |
 | `materialise-series` | hourly           | Creates the dates of weekly trips inside the publish horizon                                                                                               |
 | `export-sweep`       | hourly           | Removes export files that are no longer needed                                                                                                             |
+| `fuel-price-fetch`   | hourly           | Wakes the reader of the fuel price page, by day and only while `features.pricing` is on (extra X3, off)                                                    |
+| `complete-deletions` | every 10 minutes | Completes account deletions that are ready                                                                                                                 |
+| `route-retry`        | every 10 minutes | Wakes the route recompute sweep while a future trip's route is stale, estimated or on an old map dataset                                                   |
+| `dst-reanchor`       | 01:45 UTC        | Keeps each repeating trip at its Beirut time after a clock-rule change                                                                                     |
 | `core-invariants`    | 02:15 UTC        | Checks data invariants                                                                                                                                     |
+| `impact-steps`       | 00:25 UTC        | Publishes the next step of USJ's Impact totals (extra X3)                                                                                                  |
 | `privacy-retention`  | 00:15 UTC        | See [04 · Retention](04-data-model.md#retention)                                                                                                           |
 
-The design's `route-retry` and `dst-reanchor` jobs, and the jobs of the extras, are not built.
+Of the extras' jobs, those for ratings, Impact and the fuel price are scheduled; the wallet and comfort jobs are not built.
 
 ## Time rules
 
@@ -120,4 +125,4 @@ A function raises `errcode = 'PTxxx'`, a stable `message` code, a JSON `detail` 
 | 422  | `idempotency_key_reused`                                                                                                                                                                              |
 | 429  | `rate_limited`                                                                                                                                                                                        |
 
-Edge Functions answer in the same shape and add `pin_off_road` and `route_too_short`. Each function's codes are listed with the API in [06](06-api.md).
+Edge Functions answer in the same shape and add `pin_off_road`, `route_too_short` and `upstream_timeout`. Each function's codes are listed with the API in [06](06-api.md).

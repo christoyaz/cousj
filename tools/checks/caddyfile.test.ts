@@ -155,6 +155,10 @@ describe('the TLS mode: ACME by default, STI certificates, or plain HTTP behind 
   });
 });
 
+/** Go's ReplaceAllString, which Caddy's regexp filter uses: every match, `${n}` naming a group. */
+const goReplace = (text: string, pattern: string, replacement: string): string =>
+  text.replace(new RegExp(pattern, 'g'), replacement.replace(/\$\{(\d)\}/g, '$$$1'));
+
 describe('the access log keeps no personal data (01 §7.2, AR-7)', () => {
   const log = code(caddyfile).slice(code(caddyfile).indexOf('(access_log)'));
 
@@ -165,6 +169,7 @@ describe('the access log keeps no personal data (01 §7.2, AR-7)', () => {
     'request>headers>Apikey delete',
     'request>headers>Cookie delete',
     'request>headers>X-Ops-Token delete',
+    'request>headers>X-Request-Id delete',
     'resp_headers>Set-Cookie delete',
   ])('%s', (rule) => {
     expect(log).toContain(rule);
@@ -182,9 +187,24 @@ describe('the access log keeps no personal data (01 §7.2, AR-7)', () => {
       '/realtime/v1/websocket?apikey=k3y&vsn=1.0.0',
       '/rest/v1/trips?select=*&lat=33.9',
     ]) {
-      const logged = uri.replace(new RegExp(pattern), replacement);
+      const logged = goReplace(uri, pattern, replacement);
       expect(logged).not.toMatch(/c0de|st4te|k3y|33\.9|=/);
       expect(logged.startsWith(uri.split('?')[0] ?? '')).toBe(true);
+    }
+  });
+
+  it('keeps no photo object name, and no signed link, of the avatars bucket (review-log X1-15)', () => {
+    const rule = /request>uri regexp (\S+) (\S+)/.exec(log);
+    const [, pattern, replacement] = rule ?? ['', '', ''];
+    const object = '5b000000-0000-4000-8000-000000000001/0a000000-0000-4000-8000-000000000002.jpg';
+    for (const uri of [
+      `/storage/v1/object/sign/avatars/${object}?token=s1gned`,
+      `/storage/v1/object/avatars/${object}`,
+      `/storage/v1/render/image/sign/avatars/${object}?token=s1gned`,
+    ]) {
+      const logged = goReplace(uri, pattern, replacement);
+      expect(logged).not.toMatch(/5b000000|0a000000|s1gned|\.jpg/);
+      expect(logged).toContain('/avatars/redacted');
     }
   });
 
@@ -244,6 +264,31 @@ describe('the api site (01 §7.2)', () => {
     for (const proxy of proxies) expect(proxy).toContain('header_up Sb-Forwarded-For {client_ip}');
   });
 
+  it("gives every call its own request id: the client's is replaced upstream, the answer carries it, the log holds it (08 §15.6)", () => {
+    const proxies = api
+      .split('reverse_proxy api-gw:8000 {')
+      .slice(1)
+      .map((block) => block.slice(0, block.indexOf('\n\t\t}')));
+    // Set, never added: whatever X-Request-Id a client sent never reaches the upstream.
+    for (const proxy of proxies)
+      expect(proxy).toContain('header_up X-Request-Id {http.request.uuid}');
+    for (const proxy of proxies) expect(proxy).not.toMatch(/header_up \+X-Request-Id/);
+    // The upstream's own answer header is dropped, so the answer holds the one id of the site's header.
+    for (const proxy of proxies) expect(proxy).toContain('header_down -X-Request-Id');
+    // On every answer of the site (the limiter's 429 and the 404 too), whatever the upstream wrote; a browser
+    // (the console) may read it.
+    // The block's exact body: a delete or a `defer` added to it would lose the id on the limiter's 429 and a 502.
+    expect(api).toContain(
+      '\n\theader {\n\t\tX-Request-Id {http.request.uuid}\n\t\t+Access-Control-Expose-Headers "X-Request-Id"\n\t}\n',
+    );
+    // log_append at the site, so every route is logged with its id; no later rule undoes a header.
+    expect(api).not.toMatch(
+      /header_up -X-Request-Id|header_up \?X-Request-Id|header \+X-Request-Id/,
+    );
+    expect(api).toContain('+Access-Control-Expose-Headers "X-Request-Id"');
+    expect(api).toContain('log_append request_id {http.request.uuid}');
+  });
+
   it('limits auth, realtime and every API call per full client address', () => {
     expect(api).toContain('events {$EDGE_RATE_AUTH_PER_MIN}');
     expect(api).toContain('events {$EDGE_RATE_REALTIME_PER_MIN}');
@@ -268,12 +313,12 @@ describe('the api site (01 §7.2)', () => {
 describe('the console site (06 §6.2)', () => {
   const console = site(code(caddyfile), 'console');
 
-  it('imports the shared site body with the API origin as its one argument (B18b part 3)', () => {
+  it('imports the shared site body with the API and tiles origins as its arguments (B18b part 3; S0-138)', () => {
     // One body for staging, production and the local prod-like run, so their headers never drift.
     expect(console).toMatch(
-      /^\s*import sites\/console\.caddy https:\/\/api\.\{\$PUBLIC_BASE_DOMAIN\}$/m,
+      /^\s*import sites\/console\.caddy https:\/\/api\.\{\$PUBLIC_BASE_DOMAIN\} https:\/\/tiles\.\{\$PUBLIC_BASE_DOMAIN\}$/m,
     );
-    expect(code(read('infra/caddy/sites/console.caddy'))).not.toMatch(/\{args\[[1-9]/);
+    expect(code(read('infra/caddy/sites/console.caddy'))).not.toMatch(/\{args\[[2-9]/);
   });
 
   it('adds nothing of its own but the access log: no second header, root or file server', () => {
@@ -338,5 +383,53 @@ describe('the Caddy container gets every name the Caddyfile reads', () => {
     const caddy = compose.slice(compose.indexOf('\n  caddy:'), compose.indexOf('\n  keycloak:'));
     expect(services(compose).has('caddy')).toBe(true);
     for (const name of names) expect(caddy).toContain(`      ${String(name)}: `);
+  });
+});
+
+describe('the www site (01 §7.1; B43)', () => {
+  const www = site(code(caddyfile), 'www');
+
+  it('serves the static folder and nothing else', () => {
+    expect(www).toMatch(/^\s*root \* \/srv\/www$/m);
+    expect(www).toMatch(/^\s*file_server$/m);
+    expect(www).not.toMatch(/reverse_proxy|templates|browse|php_fastcgi|handle|rewrite|redir/);
+  });
+
+  it('keeps the shared headers and the access log', () => {
+    expect(www).toContain('import headers');
+    expect(www).toContain('import access_log');
+  });
+
+  it('sends a content policy that allows its own style sheet and nothing else', () => {
+    // The pages hold text, one same-origin style sheet and links: no script, frame, form, image or font. A page
+    // that gained any of them (tools/www/build.test.ts forbids it) would also be refused here by the browser.
+    const policy =
+      "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    expect(www).toContain(`header Content-Security-Policy "${policy}"`);
+    expect(www.match(/Content-Security-Policy/g)).toHaveLength(1);
+    expect(policy).not.toMatch(/unsafe-|\*|data:|http/);
+  });
+});
+
+describe('the word filter cannot be rolled back from the URL (08 §9.4; B39)', () => {
+  const api = site(code(caddyfile), 'api');
+
+  // `handle` runs before a bare `respond` in Caddy's own directive order, wherever each is written, so the
+  // refusal must be a `handle` of its own, before the one that proxies (review round 2).
+  it('refuses any query string on send_message in a handle block ahead of the API proxy', () => {
+    expect(api).toMatch(
+      /@send_query \{\s*path \/rest\/v1\/rpc\/send_message\* \/rest\/v1\/rpc\/create_ride_request\* \/rest\/v1\/rpc\/create_invite\*\s*expression \{query\} != ""\s*\}/,
+    );
+    expect(api).toMatch(/^\s*handle @send_query \{\s*respond 400\s*\}/m);
+    expect(api.indexOf('handle @send_query')).toBeLessThan(api.indexOf('handle @api'));
+  });
+
+  // PostgREST cannot write this function's answer as GeoJSON and fails after it ran, however the type is spelt;
+  // with two Accept headers it takes the first and the database sees the last (targeted check).
+  it('overwrites the Accept header of send_message and of the two calls with a note', () => {
+    expect(api).toMatch(
+      /^\s*@filtered path \/rest\/v1\/rpc\/send_message\* \/rest\/v1\/rpc\/create_ride_request\* \/rest\/v1\/rpc\/create_invite\*$/m,
+    );
+    expect(api).toMatch(/^\s*request_header @filtered Accept application\/json$/m);
   });
 });

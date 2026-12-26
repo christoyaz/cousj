@@ -1,19 +1,20 @@
 # map-01 (05 §19.2; demo scene DS-07, DS-03): a map screen's sheet goes peek, half, full, peek by tapping its handle
 # only (S0-93: no chevron, the handle is the button, "Show more" then "Show less"); the action bar stays visible
 # below the sheet at every height; the map's zoom buttons show at peek and half and not at full. No `swipe`.
-# Covered: M17 (pin picker), M28 (Find passengers) and M36 (trip day, when Home offers it). NOT covered, and why:
-# M23 (results) and M26 (trip detail) draw no three-height sheet on main as of 22 Dec 2026 (they are a list and a
-# card, not AppBottomSheet), so the design's "on M23 and M26" has nothing to assert yet; the "Pickup / Arrives
-# by" peek lines, the driver row at peek and the attribution (a map layer with no accessibility node) are also not
-# asserted. UNVERIFIED: never run on a device. M28 and M36 need the seeded driver (karim.haddad, the default)
+# Covered: M17 (pin picker), M28 (Find passengers) and M36 (trip day, when Home offers it). M23 (results) and M26 (trip
+# detail) are in part 2, map/sheet-heights-results.yaml: they are the passenger's screens and need a search day. Not
+# asserted here: the "Pickup / Arrives by" peek lines, the driver row at peek and the attribution (a map layer with no
+# accessibility node). UNVERIFIED: never run on a device. M28 and M36 need the seeded driver (karim.haddad, the default)
 # with his trip; M36 shows only while Home offers "Open trip day", so that part is skipped at other hours.
 # The sheet's handle steps peek, half, full, peek (AppBottomSheet), so "Show more" reads twice before "Show less".
 appId: app.cousj.dev
 tags:
   - map
+  - ios-signed-in
   - core
   - scene:DS-03
   - scene:DS-07
+  - scene:DS-12
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
@@ -40,14 +41,13 @@ tags:
     id: 'app-bottom-sheet-handle'
 - assertVisible: 'Show more'
 - assertVisible: 'Zoom in'
-# M28: Find passengers, from the driver's own trip on My trips (as find-02 does).
-- openLink: 'cousj-dev://trips'
-- extendedWaitUntil:
-    visible:
-      id: 'trips\.row\..*'
-    timeout: 30000
-- tapOn:
-    id: 'trips\.row\..*'
+# M28: Find passengers, from the driver's trip T1 (tomorrow or later), opened by its link: the first card of My trips is
+# today's trip, which is boarding within a minute of the reset and offers no Find passengers (03 §4.5).
+- runFlow:
+    file: ../common/open-trip.yaml
+    env:
+      TRIP_ID: 'a2800000-0000-4000-8000-000000000001'
+      WAIT_ID: 'trip.driver.sheet'
 - extendedWaitUntil:
     visible:
       id: 'trip.driver.find'
@@ -70,6 +70,13 @@ tags:
 - assertVisible: 'Show more'
 # M36: the trip day, only while Home offers it.
 - openLink: 'cousj-dev://'
+# iOS asks before it opens a link; Android does not, so the step is skipped there.
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'
 - runFlow:
     when:
       visible:

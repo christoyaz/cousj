@@ -19,12 +19,14 @@ Three layers: zod schemas in `packages/schemas` (the app and console also parse 
 
 ## Injection
 
-- The database functions use static SQL; no migration runs a dynamic `EXECUTE` today. CI refuses an `EXECUTE` built by concatenation and requires `format()` with `%I` or `%L` (`tools/checks/sql-conventions.ts`).
+- The database functions use static SQL. The only dynamic `EXECUTE` in the migrations re-creates the audit action catalogue while a migration runs, through `format()` with `%L` (`20261222610000_b20_list_audit.sql`, `20261222630000_b40_report_conversation.sql`). CI refuses an `EXECUTE` built by concatenation and requires `format()` with `%I` or `%L` (`tools/checks/sql-conventions.ts`).
 - The API layer (PostgREST) parameterises queries. The one substring search on member data (staff user search) escapes the `LIKE` wildcards.
 - Semgrep runs on every pull request with its TypeScript, React, secrets and OWASP packs and one project rule file (two rules, both against a direct table write from the console). The other project rules of 08 §15.3 are not written.
-- **SQL-injection test results: none yet.** The dynamic tests (PT-INJ-01..04, ZAP API scan) are not built or run (B50, B99).
+- **Injection attack tests** run on the local stack and in CI (`tools/pentest/inj/pt-inj.int.test.ts`): PT-INJ-01, 03 and 04 are covered on the local stack; 02 is partial. Malformed requests: `tools/pentest/err/pt-err.int.test.ts` (partial). No ZAP run is recorded, and no run against a deployed host (B50, B99).
 
-TODO(docs): the SQL-injection test results (B99).
+The automated cases pass or fail in CI on each change.
+
+TODO(docs): the SQL-injection results of the self-test (B99).
 
 ## Output encoding
 
@@ -37,12 +39,12 @@ TODO(docs): the SQL-injection test results (B99).
 - No Edge Function fetches an address supplied by a member.
 - The routing call goes through `safeFetch` (`packages/net/src/safe-fetch.ts`): an allow-list of origins, plain HTTP only for internal names, no redirects, a 5 s time-out, a 1 MiB cap and a content-type check (`safe-fetch.test.ts`).
 - The other outbound calls (Expo Push, the project's own API and Storage) use `fetch` with a time-out to addresses taken from server configuration, not through `safeFetch`. The design's Semgrep rule that would forbid a raw `fetch` (08 §15.5) is not written.
-- The routing engine (OSRM) has a compose service behind an off profile, with no published port; it runs on no host yet and its container is untested ([ADR 0024](../adr/0024-routing-engine-image.md)).
+- The routing engine (OSRM) has a compose service behind an off profile, with no published port; a graph was installed on staging on 26 December 2026 ([TD chapter 09](../td/09-matching-maps-routing.md), [ADR 0024](../adr/0024-routing-engine-image.md)).
 
 ## Errors
 
 - Database errors carry a stable code and an `errors.<code>` key; a CI test keeps codes and English strings in step (`tools/checks/error-catalogue.test.ts`).
-- Edge Function failures return a code or a bare status without stack or SQL text, and log codes and counts only. There is no `request_id` in answers and no error-tracking service (removed from the project on 15 Dec 2026).
+- Edge Function failures return a code or a bare status without stack or SQL text, and log codes and counts only. API answers carry an `X-Request-Id` made at the edge, and Edge Function error bodies carry it too. There is no error-tracking service (removed from the project on 15 Dec 2026).
 - On failure, database calls roll back and sign-in hooks refuse the token.
 
 ## Deep links
@@ -51,12 +53,12 @@ TODO(docs): the SQL-injection test results (B99).
 
 ## Authentication of the Edge Functions
 
-The gateway's token check is off for the functions (ADR 0017), so each checks its caller: member functions pass the member's token to PostgREST, which verifies it, before acting; scheduled functions require an HMAC-signed header (`_shared/internal-auth.ts`); `ops-health` requires a token.
+The gateway's token check is off for the functions (ADR 0017), so each checks its caller: member functions pass the member's token to PostgREST, which verifies it, before acting; `search-trips` holds no service key and searches with the member’s own token (`supabase/functions/search-trips/`, tests beside it); scheduled functions require an HMAC-signed header (`_shared/internal-auth.ts`); `ops-health` requires a token.
 
 ## Rate limits
 
 Database counters (`private.rl_hit`) return `rate_limited` with the time to wait. Limits are settings (08 §14.2). A call that is refused or fails rolls its count back, so these limits count successful calls; the per-address edge limits ([chapter 7](07-communications-storage-and-secrets.md)) count every request.
 
-Limited today: publishing and editing trips, trip quotes, searching trips and passenger requests, creating ride requests, invites and passenger requests, messages (short window and daily), reports, blocks, consents, data export, push-token registration, staff user search.
+Limited today: publishing and editing trips, trip quotes, searching trips and passenger requests, creating ride requests, invites and passenger requests, contests, live starts per trip, messages (short window and daily), reports, blocks, consents, data export, push-token registration, staff user search.
 
-PT-RATE tests against a deployed host are not run (B99). The sign-in service's own limits are not set by the project's staging configuration and have not been verified.
+Attack tests cover part of the limits on the local stack (`tools/pentest/rate/pt-rate.int.test.ts`; `security/pt-coverage.yaml` says which cases are partial). PT-RATE tests against a deployed host are not run (B99). The sign-in service's own limits are not set by the project's staging configuration and have not been verified.

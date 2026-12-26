@@ -7,12 +7,16 @@
 // S1-People board, S0-39, redrawn S0-60). Never a role (S0-19). The content only: the route wraps it in the
 // sheet (AppBottomSheet, B27) and reads `get_person_card`, or the cached search row for a prospect, whose
 // card has Report alone (05 M35).
+import type { PersonCard } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import type { AppIconName } from '@cousj/design-tokens/icons';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppIcon, AppText, Avatar, VerifiedBadge } from '../../../ui';
+import { ReliabilityCounts } from '../../../ui/ReliabilityCounts';
+import { SheetTitle } from '../../../ui/SheetTitle';
 
 export interface PersonCardScreenProps {
   fullName: string;
@@ -22,10 +26,18 @@ export interface PersonCardScreenProps {
   faculty: string | null;
   /** The context trip's weekday when it belongs to a weekly series ("Monday"); null for a one-off trip. */
   weeklyDays: string | null;
+  /** X4 (07 §12.2 RatingSummary): nothing when null or left out. */
+  rating?: PersonCard['rating'];
+  /** X4 (07 §12.2 ReliabilityCounts): neutral counts, never red, no score. */
+  reliability?: PersonCard['reliability'];
   /** Report (B39); left out where Report does not exist yet, and then no action row is drawn. */
   onReport?: () => void;
   /** Left out for a prospect, who has nothing to block yet (05 M35). */
   onBlock?: () => void;
+  /** As a sheet: its visible Close (a11y P9, G8: no drag-only way out). */
+  onClose?: () => void;
+  /** The driver's car on this trip (X1, review-log X1-11). */
+  car?: ReactNode;
 }
 
 function Line({ icon, text }: { icon: AppIconName; text: string }) {
@@ -45,8 +57,12 @@ export function PersonCardScreen({
   verified,
   faculty,
   weeklyDays,
+  rating,
+  reliability,
   onReport,
   onBlock,
+  onClose,
+  car,
 }: PersonCardScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -58,9 +74,7 @@ export function PersonCardScreen({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['4'] }}>
           <Avatar name={fullName} size="lg" />
           <View style={{ flex: 1, gap: theme.space['1'] }}>
-            <AppText role="screenTitle" style={{ color: theme.colors.onSurface }}>
-              {fullName}
-            </AppText>
+            <SheetTitle title={fullName} />
             {verified ? (
               <View accessible accessibilityLabel={verifiedName}>
                 <VerifiedBadge verified variant="card" />
@@ -68,11 +82,30 @@ export function PersonCardScreen({
             ) : null}
           </View>
         </View>
+        {rating == null ? null : (
+          <View
+            accessible
+            accessibilityLabel={t('ratings.mine.average.a11y', {
+              average: rating.average.toFixed(1),
+              count: rating.count,
+            })}
+          >
+            <Line
+              icon="rating.on"
+              text={t('person.rating', {
+                average: rating.average.toFixed(1),
+                count: rating.count,
+              })}
+            />
+          </View>
+        )}
         <Line icon="usjAccount" text={t('person.signedInWithUsj')} />
         {faculty === null ? null : <Line icon="faculty" text={faculty} />}
+        {car}
         {weeklyDays === null ? null : (
           <Line icon="repeat" text={t('person.drivesThisTrip', { days: weeklyDays })} />
         )}
+        <ReliabilityCounts reliability={reliability} />
       </View>
       {onReport === undefined && onBlock === undefined ? null : (
         <View
@@ -106,6 +139,17 @@ export function PersonCardScreen({
               />
             </View>
           )}
+        </View>
+      )}
+      {onClose === undefined ? null : (
+        <View style={{ paddingHorizontal: tokens.layout.gutter, paddingTop: theme.space['4'] }}>
+          <AppButton
+            variant="tertiary"
+            size="lg"
+            label={t('common.close')}
+            onPress={onClose}
+            testID="person-close"
+          />
         </View>
       )}
     </View>

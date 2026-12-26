@@ -24,6 +24,9 @@ export interface InboxText {
   title: string;
   description?: string;
   descriptionSpoken?: string;
+  /** What staff wrote (to a trip's members, a sanctioned member or a contest's parties), or the app's own advice (a
+   * skipped week); the row shows it whole. */
+  message?: string;
 }
 
 function text(ctx: NotificationCtx, name: string): string | undefined {
@@ -36,6 +39,23 @@ function instant(ctx: NotificationCtx, name: string): Date | undefined {
   if (value === undefined) return undefined;
   const at = new Date(value);
   return Number.isNaN(at.getTime()) ? undefined : at;
+}
+
+const CANCEL_REASONS = {
+  car_problem: tk('trip.cancel.reason.car_problem'),
+  illness: tk('trip.cancel.reason.illness'),
+  schedule_change: tk('trip.cancel.reason.schedule_change'),
+  emergency: tk('trip.cancel.reason.emergency'),
+} as const;
+
+/** The driver's cancel reason (03 BK-10, in ctx when late): their words, else the one picked; "Other" says nothing. */
+function cancelReason(t: TFunction, ctx: NotificationCtx): string | undefined {
+  const words = text(ctx, 'reason_text');
+  if (words !== undefined) return words;
+  const code = text(ctx, 'reason_code');
+  return code !== undefined && Object.hasOwn(CANCEL_REASONS, code)
+    ? t(CANCEL_REASONS[code as keyof typeof CANCEL_REASONS])
+    : undefined;
 }
 
 /** The trip's campus code and direction, when the ctx names a campus of the list. */
@@ -143,7 +163,15 @@ const SENTENCES: Readonly<Record<string, Sentence>> = {
     'wallet',
     tk('notifications.booking.renewal_needs_funds.title'),
   ),
+  'booking.renewal_skipped': trip(
+    'status.warning',
+    tk('notifications.booking.renewal_skipped.title'),
+  ),
   'series_booking.ended': trip('repeat', tk('notifications.series_booking.ended.title')),
+  'series_booking.week_skipped': trip(
+    'repeat',
+    tk('notifications.series_booking.week_skipped.title'),
+  ),
   'reminder.t60': trip('time', tk('notifications.reminder.t60.title')),
   'reminder.t15': trip('time', tk('notifications.reminder.t15.title')),
   'driver.at_pickup': trip('pickup', tk('notifications.driver.at_pickup.title')),
@@ -198,6 +226,10 @@ const SENTENCES: Readonly<Record<string, Sentence>> = {
     'status.error',
     tk('notifications.staff.fuel_price_failed.title'),
   ),
+  'staff.settlement_failed': account(
+    'status.error',
+    tk('notifications.staff.settlement_failed.title'),
+  ),
   'staff.release_blocked': account('held', tk('notifications.staff.release_blocked.title')),
   'staff.wallet_invariants_red': account(
     'status.error',
@@ -208,6 +240,19 @@ const SENTENCES: Readonly<Record<string, Sentence>> = {
     tk('notifications.staff.core_invariants_red.title'),
   ),
 };
+
+/** A skipped week's row (B37 8e-2): the title with the trip's date when the ctx has it, and the second sentence when it applies. */
+function skippedWeek(
+  t: TFunction,
+  ctx: NotificationCtx,
+  plain: InboxText,
+  words: { dated: string; body: string; withBody: boolean },
+): InboxText {
+  const departure = instant(ctx, 'departure_at');
+  const title =
+    departure === undefined ? plain.title : t(words.dated, { date: formatDate(departure) });
+  return words.withBody ? { ...plain, title, message: t(words.body) } : { ...plain, title };
+}
 
 /** The row's icon and words; never throws. */
 export function inboxText(
@@ -235,12 +280,42 @@ export function inboxText(
       return ctx['kind'] === 'invite'
         ? { ...plain, title: t('notifications.invite.withdrawn.title') }
         : plain;
+    case 'booking.renewal_skipped':
+      // 03 §3.6 step 2 as built (B37 8e-2): one sentence for each side that never names a cause; the date from the trip's departure.
+      return skippedWeek(t, ctx, plain, {
+        dated: tk('notifications.booking.renewal_skipped.title.dated'),
+        body: tk('notifications.booking.renewal_skipped.body'),
+        withBody: true,
+      });
+    case 'series_booking.week_skipped':
+      return skippedWeek(t, ctx, plain, {
+        dated: tk('notifications.series_booking.week_skipped.title.dated'),
+        body: tk('notifications.series_booking.week_skipped.body'),
+        withBody: ctx['seat_open'] === true,
+      });
     case 'invite.accepted':
       if (member === undefined) return plain;
       return { ...plain, title: t('notifications.invite.accepted.title', { name: member }) };
     case 'reminder.t60':
     case 'reminder.t15':
       return { ...plain, ...reminder(t, ctx, codes, driver) };
+    case 'trip.route_changed':
+    case 'trip.cancelled': {
+      const departure = instant(ctx, 'departure_at');
+      // The reason first: the title already names the day, and a long second line is cut at its end.
+      const why = type === 'trip.cancelled' ? cancelReason(t, ctx) : undefined;
+      const description =
+        why === undefined
+          ? plain.description
+          : [why, plain.description].filter((part) => part !== undefined).join(' · ');
+      if (driver === undefined || departure === undefined) return { ...plain, description };
+      const params = { driver, day: formatWeekday(departure, 'long') };
+      const title =
+        type === 'trip.cancelled'
+          ? t('notifications.trip.cancelled.title.named', params)
+          : t('notifications.trip.route_changed.title.named', params);
+      return { ...plain, title, description };
+    }
     case 'trip.edited': {
       const departure = instant(ctx, 'departure_at');
       const before = instant(ctx, 'old_departure_at');
@@ -252,8 +327,18 @@ export function inboxText(
               old: formatTime(before),
               new: formatTime(after),
             });
+      // The arrow is not read as words: the spoken line says both times (design a11y-annotations P12).
+      const spoken =
+        before === undefined || after === undefined
+          ? {}
+          : {
+              descriptionSpoken: t('notifications.trip.edited.departure.a11y', {
+                old: formatTime(before),
+                new: formatTime(after),
+              }),
+            };
       if (driver === undefined || departure === undefined) {
-        return { ...plain, description: change };
+        return { ...plain, description: change, ...spoken };
       }
       return {
         ...plain,
@@ -262,7 +347,24 @@ export function inboxText(
           day: formatWeekday(departure, 'long'),
         }),
         description: change === plain.description ? undefined : change,
+        ...spoken,
       };
+    }
+    case 'trip.security_cancelled':
+    case 'moderation.warned':
+    case 'moderation.suspended':
+    case 'moderation.banned':
+      // 06 §9.3 and §5 p_user_message: the moderator's words to the member.
+      return { ...plain, message: text(ctx, 'user_message') };
+    case 'contest.resolved': {
+      // 06 §9.5: the outcome and the message. Both parties get it, so the title does not say "your".
+      const title =
+        ctx['outcome'] === 'accepted'
+          ? t('notifications.contest.resolved.accepted')
+          : ctx['outcome'] === 'not_accepted'
+            ? t('notifications.contest.resolved.notAccepted')
+            : plain.title;
+      return { ...plain, title, message: text(ctx, 'message') };
     }
     default:
       return plain;

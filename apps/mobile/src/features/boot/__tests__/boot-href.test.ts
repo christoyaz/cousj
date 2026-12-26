@@ -72,7 +72,7 @@ const every: [string, BootState][] = [
 describe('isAllowed: the guards of 05 §3.1', () => {
   describe('(public) and auth/callback have no guard', () => {
     it.each(every)(
-      '%s may open the legal texts, Help, Emergency and the auth callback',
+      '%s may open the legal texts, Help, Emergency, the auth callback and the goodbye page',
       (_n, state) => {
         for (const path of [
           '/legal/charter',
@@ -80,6 +80,7 @@ describe('isAllowed: the guards of 05 §3.1', () => {
           '/help',
           '/emergency',
           '/auth/callback',
+          '/auth/goodbye',
         ]) {
           expect([path, isAllowed(state, path)]).toEqual([path, true]);
         }
@@ -206,5 +207,59 @@ describe('isAllowed: the guards of 05 §3.1', () => {
     expect(isAllowed(signedOut, '/helpdesk')).toBe(false);
     expect(isAllowed(suspended, '/privacy-policy')).toBe(false);
     expect(isAllowed(signedOut, '/welcome/extra')).toBe(false);
+  });
+});
+
+describe('the deletion-scheduled state (B43; 03 §3.18)', () => {
+  const scheduled: BootState = {
+    kind: 'deletionScheduled',
+    dueAt: '2027-01-03T09:00:00+00:00',
+    offline: false,
+  };
+  const TRIP = 'a2800000-0000-4000-8000-000000000001';
+
+  it('lands on its page', () => {
+    expect(bootHref(scheduled)).toBe('/deletion-scheduled');
+  });
+
+  it('may stay on its page, the legal texts, help and the day of a trip it still drives, and nowhere else', () => {
+    for (const path of [
+      '/deletion-scheduled',
+      '/legal/privacy_notice',
+      '/help',
+      '/emergency',
+      `/trip/${TRIP}/day`,
+      `/trip/${TRIP}/navigate`,
+    ]) {
+      expect([path, isAllowed(scheduled, path)]).toEqual([path, true]);
+    }
+    for (const path of [
+      '/',
+      '/trips',
+      '/find',
+      '/publish',
+      '/chat/abc',
+      '/notifications',
+      '/profile',
+      '/privacy',
+      '/privacy/export',
+      '/privacy/delete',
+      '/restricted',
+      '/welcome',
+      '/charter',
+      `/trip/${TRIP}`,
+      `/trip/${TRIP}/edit`,
+      `/trip/${TRIP}/passengers`,
+      `/trip/${TRIP}/day/extra`,
+      `/trip/${TRIP}/day/../edit`,
+    ]) {
+      expect([path, isAllowed(scheduled, path)]).toEqual([path, false]);
+    }
+  });
+
+  it('no other state may stay on its page', () => {
+    for (const state of [active, suspended, banned, onboarding, signedOut]) {
+      expect(isAllowed(state, '/deletion-scheduled')).toBe(false);
+    }
   });
 });

@@ -4,7 +4,9 @@
 // day's row with "Every Monday". The rows come as the read model gives them, in its order, and the chips ask
 // the caller for their filter (`list_my_trips`' role). It takes typed props and calls no server; the large
 // title and the empty screen are the tab shell's (B25). A first load draws the chips, "Upcoming" and the
-// Skeleton rows (the M12 loading boards).
+// Skeleton rows (the M12 loading boards). An empty Upcoming keeps the chips, with 07 §5.11's line and, when the
+// caller gives them, Find a ride and Offer a ride under them; Past follows.
+import type { MyTrip } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
 import { tokens } from '@cousj/design-tokens';
 import type { TFunction } from 'i18next';
@@ -12,7 +14,15 @@ import { SectionList, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { calendarDaysBetween, formatTime, formatWeekday, pickupRange } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppText, DateChips, Skeleton, TripRow, type StatusVisual } from '../../../ui';
+import {
+  AppButton,
+  AppText,
+  DateChips,
+  EmptyState,
+  Skeleton,
+  TripRow,
+  type StatusVisual,
+} from '../../../ui';
 import { tripDay } from '../../trip';
 
 export type TripsFilter = 'all' | 'driving' | 'riding';
@@ -34,6 +44,8 @@ export type TripsStatus =
   | 'you_cancelled'
   | 'cancelled_by_driver';
 
+type CancelReason = NonNullable<Extract<MyTrip, { side: 'riding' }>['cancelReason']>;
+
 interface TripsItemBase {
   id: string;
   departsAt: Date;
@@ -45,7 +57,12 @@ interface TripsItemBase {
 
 export type TripsItem = TripsItemBase &
   (
-    | ({ side: 'riding'; driver: { name: string; verified: boolean } } &
+    | ({
+        side: 'riding';
+        driver: { name: string; verified: boolean };
+        /** Why the driver cancelled this seat (05 M12). */
+        cancelReason?: CancelReason;
+      } &
         // A seat to a campus has its pickup times while its stop is live; a cancelled one has none.
         (
           | { direction: 'to_campus'; pickupEtaAt?: Date; promisedPickupAt?: Date }
@@ -67,10 +84,16 @@ export interface TripsListProps {
   /** The caller's clock, for "Today" and "Tomorrow". */
   now: Date;
   onOpenTrip: (id: string) => void;
+  /** The empty Upcoming's actions. */
+  onFindRide?: () => void;
+  onOfferRide?: () => void;
   /** Asks for the next page. */
   onEndReached?: () => void;
   /** A first load with nothing cached: the chips, "Upcoming" and the Skeleton (05 §4.1 S-LOAD). */
   loading?: boolean;
+  /** The rides still open to rating (05 M48); one Rate under its past trip each. */
+  toRate?: readonly { tripId: string; bookingId: string; name: string }[];
+  onRate?: (bookingId: string) => void;
 }
 
 const FILTERS: { filter: TripsFilter; key: string }[] = [
@@ -96,6 +119,15 @@ const STATUS: Record<TripsStatus, Omit<StatusVisual, 'label'> & { key: string }>
   under_review: { ink: 'info', icon: 'status.info', key: tk('trips.status.underReview') },
   you_cancelled: { ink: 'neutral', icon: 'cancel', key: tk('trips.status.youCancelled') },
   cancelled_by_driver: { ink: 'error', icon: 'cancel', key: tk('trips.status.cancelledByDriver') },
+};
+
+// "Cancelled by driver: car problem" (05 M12: a cancelled row says why), one key a reason, never built in code.
+const CANCELLED_BECAUSE: Record<CancelReason, string> = {
+  car_problem: tk('trips.status.cancelledByDriverReason.car_problem'),
+  illness: tk('trips.status.cancelledByDriverReason.illness'),
+  emergency: tk('trips.status.cancelledByDriverReason.emergency'),
+  schedule_change: tk('trips.status.cancelledByDriverReason.schedule_change'),
+  holiday: tk('trips.status.cancelledByDriverReason.holiday'),
 };
 
 const INITIAL = 24;
@@ -147,8 +179,12 @@ export function TripsList({
   past,
   now,
   onOpenTrip,
+  onFindRide,
+  onOfferRide,
   onEndReached,
   loading = false,
+  toRate = [],
+  onRate,
 }: TripsListProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -189,6 +225,21 @@ export function TripsList({
               <Skeleton screen={t('trips.title')} rows={SKELETON_ROWS} testID="trips.skeleton" />
             </View>
           ) : null}
+          {!loading && upcoming.length === 0 ? (
+            <View style={{ paddingVertical: theme.space['6'] }}>
+              {onFindRide !== undefined && onOfferRide !== undefined ? (
+                <EmptyState
+                  icon="tab.trips"
+                  text={t('trips.empty')}
+                  testID="trips.emptyUpcoming"
+                  primary={{ label: t('common.findRide'), onPress: onFindRide }}
+                  secondary={{ label: t('common.offerRide'), onPress: onOfferRide }}
+                />
+              ) : (
+                <EmptyState icon="tab.trips" text={t('trips.empty')} testID="trips.emptyUpcoming" />
+              )}
+            </View>
+          ) : null}
         </View>
       }
       renderSectionHeader={({ section }) => (
@@ -216,6 +267,10 @@ export function TripsList({
       renderItem={({ item, section }) => {
         const isPast = sections.indexOf(section) >= pastFrom;
         const status = STATUS[item.status];
+        const reason =
+          item.side === 'riding' && item.status === 'cancelled_by_driver'
+            ? item.cancelReason
+            : undefined;
         const common = {
           place:
             item.direction === 'to_campus'
@@ -226,7 +281,11 @@ export function TripsList({
             item.weekly === true
               ? t('trips.row.repeat', { day: formatWeekday(item.departsAt, 'long') })
               : undefined,
-          status: { ink: status.ink, icon: status.icon, label: t(status.key) },
+          status: {
+            ink: status.ink,
+            icon: status.icon,
+            label: t(reason === undefined ? status.key : CANCELLED_BECAUSE[reason]),
+          },
           onPress: () => {
             onOpenTrip(item.id);
           },
@@ -255,6 +314,19 @@ export function TripsList({
                 }
               />
             )}
+            {isPast
+              ? toRate
+                  .filter((ride) => ride.tripId === item.id)
+                  .map((ride) => (
+                    <AppButton
+                      key={ride.bookingId}
+                      variant="text"
+                      label={t('wrapup.rate', { name: ride.name })}
+                      onPress={() => onRate?.(ride.bookingId)}
+                      testID={`trips.rate.${ride.bookingId}`}
+                    />
+                  ))
+              : null}
           </View>
         );
       }}

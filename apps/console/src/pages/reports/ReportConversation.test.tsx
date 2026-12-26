@@ -342,6 +342,24 @@ describe('the full conversation on the report page', () => {
     expect(itemAt(list, 2).textContent).toContain('Removed');
   });
 
+  it('reads the report again after a forbidden removal, and marks nothing removed', async () => {
+    let status = 'in_review';
+    const calls = setup({
+      status: () => status,
+      remove: () => {
+        status = 'escalated'; // a colleague escalated it meanwhile
+        return refused('forbidden', 403);
+      },
+    });
+    const list = await openConversation();
+    const reads = named(calls, 'admin_get_report').length;
+    fireEvent.click(within(itemAt(list, 2)).getByRole('button', { name: 'Remove message' }));
+    await confirmWithReason(/remove message/i);
+    await waitFor(() => expect(named(calls, 'admin_get_report')).toHaveLength(reads + 1));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); // the new state has rendered
+    expect(itemAt(list, 2).textContent).not.toContain('Removed');
+  });
+
   it('starts a new removal without the last refusal', async () => {
     setup({ remove: () => refused('forbidden', 403) });
     const list = await openConversation();

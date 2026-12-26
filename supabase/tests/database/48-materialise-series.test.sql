@@ -5,9 +5,11 @@
 -- 07:55) and the fixture holidays (every campus on Wed 30 Jun 2027; FXTC on Tue 29 Jun). Fictitious rows only;
 -- everything rolls back.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(65);
+select plan(70);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.at(p_local text) returns timestamptz
@@ -56,8 +58,10 @@ select is((select x.created_by from public.trip_series_exceptions as x
 select is((select s.materialised_through from public.trip_series as s where s.id = pg_temp.s1()), date '2027-07-02',
   'materialised_through is the last date made');
 select is((select count(*)::int from public.trips as t where t.series_id = pg_temp.s1() and t.status = 'scheduled'
-  and t.driver_id = pg_temp.uid('U-DRV') and t.direction = 'to_campus' and t.seats_total = 3 and t.seats_booked = 0
-  and t.home_label = 'Kaslik' and t.route_version = 1 and not t.detached
+  and t.driver_id = pg_temp.uid('U-DRV') and t.direction = 'to_campus' and t.seats_total = 3
+  -- B37: Monday's occurrence carries U-ACC's standing seat (fixture SB1), renewed in the same run; the others stay empty.
+  and t.seats_booked = (case when t.occurrence_date = date '2027-06-28' then 1 else 0 end)
+  and t.home_label = 'Kaslik' and t.route_version = 1 + t.seats_booked and not t.detached
   and t.campus_id = (select c.id from public.campuses as c where c.code = 'CST')), 4,
   'each is a scheduled trip of the series'' driver, campus, direction, seats and label');
 select is((select array_agg(distinct to_char(t.latest_arrival_at at time zone 'Asia/Beirut', 'HH24:MI')
@@ -69,13 +73,16 @@ select is((select count(*)::int from public.trips as t join public.trip_series a
   where t.series_id = pg_temp.s1() and extensions.st_equals(t.home_pin::extensions.geometry, s.home_pin::extensions.geometry)
     and extensions.st_equals(t.route_line::extensions.geometry, s.route_line::extensions.geometry)
     and t.route_distance_m = 20300 and t.route_duration_s = 1320 and t.base_distance_m = 20300
-    and t.base_duration_s = 1320 and t.route_status = 'ready'), 4,
+    and t.base_duration_s = 1320
+    and t.route_status = (case when t.seats_booked > 0 then 'stale' else 'ready' end)::public.route_status), 4,
   'each carries the series'' pin and base route (copy_series_route)');
 select is((select array_agg(distinct concat_ws(' ', st.seq, st.kind, st.label, st.owner_id = pg_temp.uid('U-DRV'),
     to_char(st.planned_eta_at at time zone 'Asia/Beirut', 'HH24:MI'), st.leg_distance_m, st.status))
   from public.trip_stops as st join public.trips as t on t.id = st.trip_id where t.series_id = pg_temp.s1()),
-  array['0 origin Kaslik t 07:30 pending', '1 destination CST Mar Roukoz 07:52 20300 pending'],
-  'two stops each: the driver''s pin at 07:30, the campus at 07:52');
+  array['0 origin Kaslik t 07:30 pending', '1 destination CST Mar Roukoz 07:52 20300 pending',
+    -- B37: Monday's renewed seat adds the pickup (5 minutes after the departure) and moves the campus stop up one.
+    '1 pickup Zouk Mosbeh f 07:35 pending', '2 destination CST Mar Roukoz 07:52 20300 pending'],
+  'two stops each, the driver''s pin at 07:30 and the campus at 07:52, and Monday''s standing passenger''s pickup between them');
 select is((select count(*)::int from public.trip_stops as st join public.trips as t on t.id = st.trip_id
   join public.campuses as c on c.id = t.campus_id
   where t.series_id = pg_temp.s1() and st.kind = 'destination'
@@ -105,6 +112,9 @@ select is(pg_temp.exc(pg_temp.s1()), array['2027-06-30 holiday_skip', '2027-07-0
   'the dates already made are passed over');
 select is((select s.materialised_through from public.trip_series as s where s.id = pg_temp.s1()), date '2027-07-07',
   'materialised_through moves on');
+-- (B37: Monday's renewed booking, and its conversation, go first)
+delete from public.conversations where booking_id in (select b.id from public.bookings as b join public.trips as t on t.id = b.trip_id where t.series_id = pg_temp.s1());
+delete from public.bookings where trip_id in (select t.id from public.trips as t where t.series_id = pg_temp.s1());
 delete from public.trips where series_id = pg_temp.s1();
 delete from public.trip_series_exceptions where series_id = pg_temp.s1() and kind <> 'skip';
 update public.trip_series set materialised_through = null where id = pg_temp.s1();
@@ -297,9 +307,42 @@ select is((select r.error from private.job_runs as r where r.job = 'materialise-
   'a2900000-0000-4000-8000-000000000004: P0001', 'the run records the series and the SQLSTATE only');
 rollback to savepoint isolation;
 
+-- 10b. job_runs.error is capped at 1000 characters (02): with 30 failing series the run still commits, keeps
+-- the good series' dates, names whole entries only and counts the rest.
+savepoint many_failures;
+insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
+  local_departure_time, local_latest_arrival_time, seats_total, starts_on)
+select ('a2900000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0'))::uuid, s.driver_id, s.campus_id, s.direction,
+  s.home_pin, s.home_label, '{1,2,3,4,5}', '17:00', '17:40', 2, s.starts_on
+from public.trip_series as s, generate_series(1, 30) as n where s.id = pg_temp.s1();
+create function tests.refuse_many_series() returns trigger language plpgsql as $$
+begin
+  if new.series_id::text like 'a2900000-0000-4000-8000-0000000001%' then
+    raise exception using errcode = 'P0001', message = 'planted';
+  end if;
+  return new;
+end;
+$$;
+create trigger refuse_many_series before insert on public.trips
+  for each row execute function tests.refuse_many_series();
+select lives_ok($q$ select private.job_materialise_series(pg_temp.at('2027-06-28 05:00')) $q$,
+  '30 failing series do not fail the run');
+select is(cardinality(pg_temp.occ(pg_temp.s1())), 4, 'the good series keeps its four dates');
+select is((select r.error from private.job_runs as r where r.job = 'materialise-series' order by r.id desc limit 1),
+  (select string_agg('a2900000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0') || ': P0001', '; ' order by n)
+    from generate_series(1, 20) as n) || '; +10 more', 'the first 20 failures are named, the rest counted');
+select is((select r.rows from private.job_runs as r where r.job = 'materialise-series' order by r.id desc limit 1),
+  4, 'and the run finishes with its count');
+rollback to savepoint many_failures;
+
 -- 11. The schedule (03 §6): hourly at :05, UTC.
 select is((select j.schedule || ' ' || j.command from cron.job as j where j.jobname = 'materialise-series'),
   '5 * * * * select private.job_materialise_series(now())', 'materialise-series runs at :05 every hour');
+
+-- 12. The job locks a series without holding back the key-share locks its trips and bookings take (issue 785).
+select ok((select p.prosrc ~ 'for no key update skip locked' from pg_catalog.pg_proc as p
+    where p.oid = 'private.job_materialise_series(timestamptz)'::regprocedure),
+  'the job takes FOR NO KEY UPDATE on the series');
 
 select * from finish();
 rollback;

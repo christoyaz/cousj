@@ -2,6 +2,7 @@
 // moderator line and Send. It takes typed props and calls no server; the modal sheet around it is the host's.
 import { fireEvent, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
 import { ContestSheet } from '../screens/ContestSheet';
 
@@ -143,5 +144,17 @@ describe('ContestSheet', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Road closure' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     expect(onSubmit).toHaveBeenCalledWith({ reasonCode: 'road_closure', note: '' });
+  });
+});
+
+describe('offline (05 §4.1, S-OFF)', () => {
+  beforeEach(() => setConnection({ offline: true }));
+  afterEach(() => resetConnection());
+
+  it('greys sending a contest and says why', async () => {
+    await render();
+    await fireEvent.press(screen.getAllByRole('radio')[0] as ReturnType<typeof screen.getByRole>);
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
   });
 });

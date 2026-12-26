@@ -28,7 +28,9 @@ import {
   TripCard,
   type TripDirection,
 } from '../../../ui';
+import { useAnnounce } from '../../../ui/useAnnounce';
 import { AppBottomSheet, SheetFlatList } from '../../../ui/AppBottomSheet';
+import { OfflineNotice } from '../../connection';
 
 /** One ranked row of `search-trips` (05 M23 Reads), as the screen reads it. */
 export interface SearchResult {
@@ -44,7 +46,12 @@ export interface SearchResult {
 
 export type SearchResultsState =
   | { status: 'loading' }
-  | { status: 'ready'; results: readonly SearchResult[] }
+  | {
+      status: 'ready';
+      results: readonly SearchResult[];
+      /** The server could not refine: its order rests on estimated detours (04 §2.9). */
+      estimated?: boolean;
+    }
   | {
       status: 'error';
       /** The mapped message (05 §4.4), already translated. */
@@ -56,7 +63,7 @@ export interface SearchResultsScreenProps {
   /** The searched campus, from the campuses table. */
   campus: { shortName: string; code: string };
   direction: TripDirection;
-  /** The asked window the server searched (± 30 min around the time). */
+  /** The asked window the server searched (`match.time_window_min` each side of the time). */
   timeWindow: { from: Date; to: Date };
   state: SearchResultsState;
   /** Opens the trip (M26) in prospect mode. */
@@ -99,6 +106,20 @@ export function SearchResultsScreen({
     campus: campus.shortName,
   };
 
+  const count = state.status === 'ready' ? state.results.length : null;
+  // Said on iPhone when the answer arrives (07 §9.2); Android reads the live heading and the live empty line.
+  useAnnounce(
+    count === null
+      ? null
+      : count === 0
+        ? toCampus
+          ? t('find.results.empty.to.a11y', between)
+          : t('find.results.empty.from.a11y', between)
+        : toCampus
+          ? t('find.results.title.to', { count, campus: campus.shortName })
+          : t('find.results.title.from', { count, campus: campus.shortName }),
+  );
+
   let body: ReactNode;
   if (state.status === 'loading') {
     body = (
@@ -130,6 +151,7 @@ export function SearchResultsScreen({
             ? t('find.results.empty.to.a11y', between)
             : t('find.results.empty.from.a11y', between)
         }
+        announce
         testID="results.empty"
       />
     );
@@ -153,6 +175,7 @@ export function SearchResultsScreen({
     <AppText
       role="sectionTitle"
       accessibilityRole="header"
+      accessibilityLiveRegion="polite"
       style={{ color: theme.colors.onSurface }}
     >
       {toCampus
@@ -166,9 +189,15 @@ export function SearchResultsScreen({
       testID={best === undefined ? undefined : 'results.list'}
       style={{ paddingHorizontal: edge, paddingBottom: theme.space['3'], gap: theme.space['3'] }}
     >
+      <OfflineNotice loaded={state.status === 'ready'} />
       {best !== undefined ? (
         <>
           {heading}
+          {state.status === 'ready' && state.estimated === true ? (
+            <AppText role="caption" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t('find.results.detourEstimated')}
+            </AppText>
+          ) : null}
           {card(best, 0)}
         </>
       ) : (
@@ -180,6 +209,7 @@ export function SearchResultsScreen({
     <AppBottomSheet
       // A new sheet when the answer arrives: it opens at its height, which is read once.
       key={results.length > 1 ? 'half' : 'peek'}
+      name={t('sheet.name.results.a11y')}
       testID="results.sheet"
       initialIndex={results.length > 1 ? 1 : 0}
       scrolls={false}

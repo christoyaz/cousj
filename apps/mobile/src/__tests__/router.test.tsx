@@ -65,7 +65,7 @@ jest.mock('../lib/supabase', () => ({
   getSupabase: () => withNoChatsOrTrips(mockBoot().client),
 }));
 // M14 reads `list_conversations` (B35 3b), M12 `list_my_trips` (B36 4b) and M13 `list_ride_requests` (B33): the
-// member of these tests has no chat, no trip and no request, so each answers [].
+// member of these tests has no chat, no trip and no request or request pin, so each answers [].
 // M29 reads `get_ride_request`: this member has no request, so the server's one answer is not_found.
 const NOT_FOUND = {
   data: null,
@@ -77,7 +77,10 @@ const withNoChatsOrTrips = <C extends object>(client: C): C => {
   return {
     ...client,
     rpc: (name: string) =>
-      name === 'list_conversations' || name === 'list_my_trips' || name === 'list_ride_requests'
+      name === 'list_conversations' ||
+      name === 'list_my_trips' ||
+      name === 'list_ride_requests' ||
+      name === 'list_my_passenger_requests'
         ? { abortSignal: () => Promise.resolve({ data: [], error: null, status: 200 }) }
         : name === 'get_ride_request'
           ? { abortSignal: () => Promise.resolve(NOT_FOUND) }
@@ -112,6 +115,7 @@ const ROUTES = {
   '(app)/notifications': Notifications,
   '(app)/pin': Pin,
   '(app)/request/[requestId]': Request,
+  '(app)/find/index': () => <View testID="find-stub" />,
 };
 
 // The build's values as the root layout reads them at boot (B08b): good, unless a test says otherwise.
@@ -181,18 +185,25 @@ describe('the routes (05 §3.2)', () => {
     expect(rendered.getPathname()).toBe('/notifications');
   });
 
-  // 07 §5.11's lines (Chats: 05 M14, S0-119), with their actions once the screens they open exist (My trips:
-  // Find a ride and Offer a ride, B28 with B30's M22; Chats: none); each tab's title is its native header's (a
+  // 07 §5.11's lines (Chats: 05 M14, S0-119), with their actions now that the screens they open exist (My trips:
+  // Find a ride and Offer a ride, B28 with B30's M22; Chats: Find a ride); each tab's title is its native header's (a
   // host component, read by its props); the page is the board's colour.
   it.each([
-    ['/trips', 'trips', 'Trips', 'No trips in the next 7 days.', sys.background, true],
+    [
+      '/trips',
+      'trips',
+      'Trips',
+      'No trips in the next 7 days.',
+      sys.background,
+      ['Find a ride', 'Offer a ride'],
+    ],
     [
       '/chats',
       'chats',
       'Chats',
       'No chats yet. A chat opens when a ride is booked.',
       sys.surface,
-      false,
+      ['Find a ride'],
     ],
   ])(
     'show %s with its title, its empty line and its page colour',
@@ -202,7 +213,7 @@ describe('the routes (05 §3.2)', () => {
       // The tile's glyph is text too, so the line is found inside the state.
       expect(within(await screen.findByTestId(`${id}.empty`)).getByText(line)).toBeOnTheScreen();
       for (const name of ['Find a ride', 'Offer a ride']) {
-        if (actions) expect(screen.getByRole('button', { name })).toBeOnTheScreen();
+        if (actions.includes(name)) expect(screen.getByRole('button', { name })).toBeOnTheScreen();
         else expect(screen.queryByRole('button', { name })).toBeNull();
       }
       expect(screen.getByTestId(id)).toHaveStyle({ backgroundColor: page });
@@ -212,10 +223,9 @@ describe('the routes (05 §3.2)', () => {
     },
   );
 
-  // M13 itself (B33), not a shell: until B33's database part reads `list_ride_requests`, the tab shows
-  // M13's empty state (05 M13; the S2-Welcome board's drawing, S0-59) with no Find a ride, since M22 has no
-  // route until B30 and a dead link is not allowed (05 M13, 07 §5.11 as amended Sat 28 Nov 2026).
-  it('show /requests as M13 with its title, its empty line, no action and its page colour', async () => {
+  // M13 itself (B33), not a shell: its empty state (05 M13; the S2-Welcome board's drawing, S0-59) with
+  // Find a ride, which opens M22 (B30).
+  it('show /requests as M13 with its title, its empty line, Find a ride and its page colour', async () => {
     const rendered = renderRouter(ROUTES, { initialUrl: '/requests' });
     await Promise.resolve(rendered);
     expect(
@@ -223,12 +233,20 @@ describe('the routes (05 §3.2)', () => {
         'No requests. Requests you send and invites you receive appear here.',
       ),
     ).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Find a ride' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Find a ride' })).toBeOnTheScreen();
     expect(screen.queryByText('To answer')).toBeNull();
     expect(screen.getByTestId('requests')).toHaveStyle({ backgroundColor: sys.background });
     expect(nativeHeader('Requests')).toBeDefined();
     expect(screen.getByRole('tab', { name: 'Requests', selected: true })).toBeOnTheScreen();
     expect(rendered.getPathname()).toBe('/requests');
+  });
+
+  it.each(['/requests', '/chats'])('open M22 from Find a ride on the empty %s', async (path) => {
+    const rendered = renderRouter(ROUTES, { initialUrl: path });
+    await Promise.resolve(rendered);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Find a ride' }));
+    expect(await screen.findByTestId('find-stub')).toBeOnTheScreen();
+    expect(rendered.getPathname()).toBe('/find');
   });
 
   // M29 (B33 Z3): the route file re-exports the screen; a request this member cannot see is the closed state.

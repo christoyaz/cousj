@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(72);
+select plan(74);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -151,7 +151,9 @@ select is((select v #>> '{probe,request}' from ok1), '(accepted,t,t)', 'RQ1 is a
 select is((select v #> '{probe,inbox}' from ok1), jsonb_build_array(jsonb_build_object('type', 'request.accepted', 'ctx',
     jsonb_build_object('request_id', 'a3100000-0000-4000-8000-000000000001', 'trip_id', 'a2800000-0000-4000-8000-000000000001',
       'booking_id', (select v #>> '{ok,booking_id}' from ok1), 'campus_id', (select c.id from public.campuses as c where c.code = 'CST'),
-      'direction', 'to_campus'))), 'U-REQ is told: request.accepted with its ids, no coordinate');
+      'direction', 'to_campus', 'departure_at', (select to_char(t.departure_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from public.trips as t
+      where t.id = 'a2800000-0000-4000-8000-000000000001')))),
+  'U-REQ is told: request.accepted with its ids, no coordinate');
 select is((select v #> '{probe,outbox}' from ok1), '["push.trip_update"]'::jsonb, 'as a push with the generic text key');
 select is((select v #> '{probe,broadcast}' from ok1), '[{"trip_id": "a2800000-0000-4000-8000-000000000001", "edit_seq": 1, "route_version": 3}]'::jsonb,
   'trip: carries trip.updated with the new route version, ids and counters only (id is realtime.send''s own)');
@@ -319,7 +321,8 @@ select 'a3100000-0000-4000-8000-0000000000f3', 'request', t.id, pg_temp.uid('U-U
   'SRID=4326;POINT(35.6176 33.9708)', 'Jounieh highway exit', t.departure_at - interval '15 minutes'
 from public.trips as t where t.id = 'a2800000-0000-4000-8000-0000000000f3';
 -- RQ2's quote: the start, U-UNR's pickup, U-ACC's moved p_b1 later with p_shift listed, the campus.
-create function pg_temp.q2(p_b1 interval default '0', p_shift int default null, p_breaks boolean default false) returns uuid
+create function pg_temp.q2(p_b1 interval default '0', p_shift int default null, p_breaks boolean default false,
+  p_direct int default null, p_provider text default 'osrm') returns uuid
 language sql as $$
   select (svc.store_route_quote(jsonb_build_object(
     'mode', 'insert', 'trip_id', t.id, 'route_version', t.route_version, 'subject_request_id', 'a3100000-0000-4000-8000-0000000000f3',
@@ -343,7 +346,7 @@ language sql as $$
       else interval '0' end) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'breaks_promise', p_breaks,
     'late_by_s', case when p_breaks then 300 end,
     'shifts', case when p_shift is null then '[]'::jsonb else jsonb_build_array(jsonb_build_object('stop_id', b.id, 'shift_s', p_shift)) end,
-    'provider', 'osrm')) ->> 'quote_id')::uuid
+    'direct_distance_m', p_direct, 'provider', p_provider)) ->> 'quote_id')::uuid
   from public.trips as t
   join public.trip_stops as o on o.trip_id = t.id and o.kind = 'origin'
   join public.trip_stops as b on b.trip_id = t.id and b.kind = 'pickup' and b.status = 'pending'
@@ -377,6 +380,13 @@ select is((select case when jsonb_typeof(r -> 'detail') = 'object' then row(
     where t.id = 'a2800000-0000-4000-8000-0000000000f3'),
   '(t,t,300,3)', 'with the campus ETA, the promise and how late, nothing else (03 §1.3, §3.7)');
 select is(pg_temp.out(pg_temp.rq2(pg_temp.q2(p_breaks => true), true)), 'accepted', 'acknowledged, it is accepted (T-ST-3)');
+-- B72 (04 §3.3.4, §8.1): the new seat keeps the passenger's own pin ↔ campus distance, never an estimate (04 §3.7).
+select is(pg_temp.rq2(pg_temp.q2(p_direct => 20300), p_probe => $$select to_jsonb(b.direct_distance_m) from public.bookings as b
+    where b.ride_request_id = 'a3100000-0000-4000-8000-0000000000f3'$$) -> 'probe', '20300'::jsonb,
+  'the booking keeps the quote''s direct distance');
+select is(pg_temp.rq2(pg_temp.q2(p_direct => 20300, p_provider => 'fallback'), p_probe => $$select to_jsonb(b.direct_distance_m is null)
+    from public.bookings as b where b.ride_request_id = 'a3100000-0000-4000-8000-0000000000f3'$$) -> 'probe', 'true'::jsonb,
+  'an estimated distance is not kept');
 select is(pg_temp.rq2(pg_temp.q2(interval '301 seconds', 301), p_probe => pg_temp.acc_probe()) -> 'probe',
   '{"promise": 961, "eta": 961, "free_until": true, "told": 1}'::jsonb,
   'U-ACC''s pickup 301 s later: promised later, a free cancel until departure, told trip.route_changed (T-ST-4, DL-3)');
@@ -620,17 +630,22 @@ select is(pg_temp.as_text('U-DRV', $s$select public.get_trip('a2800000-0000-4000
   'the driver still reads T9''s new line, through the spur, with get_trip');
 select is(pg_temp.requester_eta(), 'no estimated pickup, no route, requester',
   'after it, U-PIN gets no estimated pickup, which would be measured on the new line (waits for the student, doc item 19 (f))');
--- On T2 (version 1, no rider's stop, found with its line above): a removed pickup has no circle, so the trip leaves
--- search (fail closed); a version above 1 alone, with no rider's stop, keeps the whole line.
+-- On T2 (version 1, no rider's stop, found with its line above): a removed pickup leaves the route stale (as
+-- private.release_booking does), so search shows the straight line between T2's two ends; a version above 1 alone,
+-- with no rider's stop, keeps the whole line.
 insert into public.trip_stops (trip_id, seq, kind, owner_id, booking_id, point, label, planned_eta_at, promised_at, status)
 select t.id, 1, 'pickup', b.passenger_id, b.id, 'SRID=4326;POINT(35.6176 33.9708)', b.pickup_label,
   t.departure_at + interval '11 minutes', t.departure_at + interval '11 minutes', 'removed'
 from public.trips as t join public.bookings as b on b.id = 'a3300000-0000-4000-8000-000000000003'
 where t.id = 'a2800000-0000-4000-8000-000000000002';
-select is(pg_temp.searched('a2800000-0000-4000-8000-000000000002', st_y(m.p), st_x(m.p), '08:00'), 'not found',
-  'version 1 with a removed pickup: the trip leaves search')
-from public.trips as t cross join lateral (select st_lineinterpolatepoint(t.route_line::geometry, 0.5) as p) as m
+update public.trips set route_status = 'stale' where id = 'a2800000-0000-4000-8000-000000000002';
+select is(pg_temp.searched('a2800000-0000-4000-8000-000000000002', st_y(m.p), st_x(m.p), '08:00'),
+  'found, ' || st_asencodedpolyline(st_makeline(t.home_pin::geometry, c.location::geometry), 5),
+  'version 1 with a removed pickup: the trip stays in search, with the straight line between its ends')
+from public.trips as t join public.campuses as c on c.id = t.campus_id
+cross join lateral (select st_lineinterpolatepoint(st_makeline(t.home_pin::geometry, c.location::geometry), 0.5) as p) as m
 where t.id = 'a2800000-0000-4000-8000-000000000002';
+update public.trips set route_status = 'ready' where id = 'a2800000-0000-4000-8000-000000000002';
 delete from public.trip_stops where booking_id = 'a3300000-0000-4000-8000-000000000003';
 update public.trips set route_version = 2 where id = 'a2800000-0000-4000-8000-000000000002';
 select is(pg_temp.searched('a2800000-0000-4000-8000-000000000002', st_y(m.p), st_x(m.p), '08:00'),

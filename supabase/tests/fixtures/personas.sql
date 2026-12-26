@@ -52,6 +52,17 @@ from tests.personas as p where p.user_id is not null;
 insert into private.identity_links (user_id, provider, issuer, tid, oid, email)
 select p.user_id, 'keycloak', 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev', p.tid, p.oid, p.email
 from tests.personas as p where p.user_id is not null;
+-- Each of those sessions stands in GoTrue's table, and the staff personas have a verified authenticator
+-- (06 §4.5): the staff guard reads both.
+insert into auth.sessions (id, user_id, created_at, updated_at, aal)
+select p.session_id, p.user_id, now(), now(), case when p.code in ('MOD', 'ADM') then 'aal2' else 'aal1' end::auth.aal_level
+from tests.personas as p where p.session_id is not null
+union all
+select p.stale_session_id, p.user_id, now(), now(), 'aal2'::auth.aal_level
+from tests.personas as p where p.stale_session_id is not null;
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+select gen_random_uuid(), p.user_id, 'CoUSJ console', 'totp', 'verified', now(), now()
+from tests.personas as p where p.code in ('MOD', 'ADM');
 -- Every member's session has a fresh SSO; ADM also has one 11 minutes old (the 10-minute step-up fails).
 insert into private.session_sso (session_id, user_id, sso_at)
 select p.session_id, p.user_id, now() from tests.personas as p where p.session_id is not null
@@ -110,6 +121,9 @@ insert into public.places (name, kind, location, locality, district, active) val
 insert into public.holidays (local_date, campus_id, name, kind) values ('2027-06-30', null, 'Fixture day off', 'usj');
 insert into public.holidays (local_date, campus_id, name, kind)
 select '2027-06-29', c.id, 'Fixture closure', 'closure' from public.campuses as c where c.code = 'FXTC';
+-- B44: a day far ahead that never passes, for the matrix's delete call.
+insert into public.holidays (local_date, campus_id, name, kind)
+select current_date + 3100, c.id, 'Matrix fixture day', 'closure' from public.campuses as c where c.code = 'FXTC';
 
 -- B11b (02 §6.13.1, §6.13.2): a finished idempotency key of U-DRV and a rate-limit counter.
 insert into private.idempotency_keys (user_id, key, rpc, args_hash, response)
@@ -128,6 +142,9 @@ select 'a1300000-0000-4000-8000-000000000002', p.user_id, 'request.accepted', '{
 from tests.personas as p where p.code = 'U-ACC';
 insert into public.push_tokens (user_id, token, platform, app_version)
 select p.user_id, 'ExponentPushToken[fixture-u-drv]', 'android', '1.0.0' from tests.personas as p where p.code = 'U-DRV';
+-- B93: U-DRV has saved its notification switches (all still on), so the table has a row the policies can be read against.
+insert into public.notification_preferences (member_id)
+select p.user_id from tests.personas as p where p.code = 'U-DRV';
 insert into private.notification_outbox (notification_id, recipient_id, event_type, generic_key, priority, dedupe_key)
 select 'a1300000-0000-4000-8000-000000000001', p.user_id, 'request.created', 'push.request', 'high',
   'fixture:request.created' from tests.personas as p where p.code = 'U-DRV';
@@ -158,6 +175,24 @@ from public.trips as t where t.id::text like 'a2800000-%'
 union all
 select t.id, 1, 'destination', null, c.location, c.short_name, t.planned_arrival_at
 from public.trips as t join public.campuses as c on c.id = t.campus_id where t.id::text like 'a2800000-%';
+
+-- B57 part 1 (02 §6.11, §12.1; 08 §7.1): U-DRV's car V1 and an archived one, and a car of the suspended U-SUS, on two
+-- fixture models (one retired). Sentinel X plates; fictitious figures.
+insert into public.vehicle_models (slug, make, model, model_year_from, model_year_to, powertrain, fuel_grade, category,
+  consumption_source, source_cycle, l_per_100km, co2_g_per_km, dataset_version, licence_note, active)
+values ('fixture-hatch', 'Fixture', 'Hatch', 2015, 2024, 'ice', 'ron95', 'small_city', 'category', 'category', 7.0, 164,
+  'fixture', 'Fictitious test row.', true),
+  ('fixture-retired', 'Fixture', 'Retired', 2001, 2005, 'ice', 'ron95', 'compact', 'category', 'category', 7.7, 181,
+  'fixture', 'Fictitious test row.', false);
+insert into public.vehicles (id, owner_id, vehicle_model_id, model_year, colour, plate, is_default, archived_at)
+select v.id::uuid, p.user_id, m.id, 2020, v.colour, v.plate, v.is_default, v.archived_at
+from (values
+  ('a5700000-0000-4000-8000-000000000001', 'U-DRV', 'grey', 'X100001', true, null::timestamptz),
+  ('a5700000-0000-4000-8000-000000000002', 'U-DRV', 'red', 'X200002', false, now() - interval '1 month'),
+  ('a5700000-0000-4000-8000-000000000003', 'U-SUS', 'blue', 'X300003', true, null)
+) as v (id, code, colour, plate, is_default, archived_at)
+join tests.personas as p on p.code = v.code
+join public.vehicle_models as m on m.slug = 'fixture-hatch';
 
 -- B31 part 1a (02 §12.1): RQ1, U-REQ's pending request on T1 from a public corner (Jounieh's highway exit, never
 -- a home), expiring at least(departure − 15 min, now + 12 h) (03 DL-11). B31's planted removed pickup on T1, that a
@@ -327,7 +362,7 @@ values (pg_catalog.sha256('fixture:omar.zein'::bytea), 'a4000000-0000-4000-8000-
 
 -- B29 part 1a (02 §12.1): U-DRV's series S1, to CST every weekday at 07:30, at CST by 07:55, 3 seats, from the
 -- Kaslik corner with Q0's base route (20.3 km, 22 min), started on Mon 30 Nov 2026 (a fixed date, so the job's
--- tests at 2027 instants never expire). U-ACC's standing booking SB1 comes with series_bookings (B37).
+-- tests at 2027 instants never expire). U-ACC's standing booking SB1 is below, with series_bookings (B37).
 insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label, weekdays,
   local_departure_time, local_latest_arrival_time, seats_total, starts_on, route_line, route_distance_m,
   route_duration_s)
@@ -341,6 +376,18 @@ from tests.personas as p join public.campuses as c on c.code = 'CST' where p.cod
 insert into public.trip_series_exceptions (series_id, local_date, kind, created_by)
 select 'a2900000-0000-4000-8000-000000000001', '2027-07-05', 'skip', p.user_id
 from tests.personas as p where p.code = 'U-DRV';
+
+-- B29 part 3 (02 §6.3.3): one wall-time row, on T1, so the matrix has a row nobody may read (the trips triggers
+-- write them for series occurrences only, and the fixture has none). Written as the owner.
+insert into private.series_trip_times (trip_id, local_departure, local_latest_arrival)
+select t.id, t.departure_at at time zone 'Asia/Beirut', t.latest_arrival_at at time zone 'Asia/Beirut'
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+-- B37 part 1 (02 §6.4.4, §12.1): SB1, U-ACC's standing Monday on S1, picked up at Zouk Mosbeh 5 minutes after the
+-- departure (a fixed row, no instant makes it stale); the driver is the series' driver.
+insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_label, pickup_offset_s)
+select 'a3700000-0000-4000-8000-000000000001', 'a2900000-0000-4000-8000-000000000001', acc.user_id, drv.user_id, 1,
+  'Zouk Mosbeh', 300
+from tests.personas as acc, tests.personas as drv where acc.code = 'U-ACC' and drv.code = 'U-DRV';
 
 -- B15 slice (02 §6.4.2): Q0, U-DRV's publish quote from the Kaslik corner to CST, 10 minutes valid. Written as
 -- the owner, as svc.store_route_quote would write it; nobody but the server reads it. It is for the departure
@@ -414,6 +461,9 @@ join public.trip_stops as b on b.trip_id = t.id and b.kind = 'pickup' and b.stat
 join public.trip_stops as d on d.trip_id = t.id and d.kind = 'destination'
 where t.id = 'a2800000-0000-4000-8000-000000000001';
 
+-- A closed day of a past semester (B72, 02 §6.11.7), so the matrix proves nobody reads one.
+insert into private.impact_steps (semester, closed_through) values ('2026-02-01', '2026-02-10');
+
 -- B28 part 2a (03 §4.2 step 11; the student, Sat 28 Nov 2026): publishing needs the current live-location
 -- consent, so the fixtures publish a live_location@v2 notice, a PLACEHOLDER text (the real one is the
 -- student's, doc item 7), and U-DRV grants it.
@@ -425,6 +475,11 @@ insert into public.consents (user_id, purpose, action, text_version)
 select p.user_id, 'live_location', 'grant', 'live_location@v2' from tests.personas as p where p.code = 'U-DRV';
 -- B15 part 4a (02 §6.2.4): one cached route, the Kaslik corner to CST, as svc.store_route writes it. Nobody but
 -- the server reads it.
+-- 02 S0-124b: U-PAST's home point (a fictitious place), the one row the home-point reads are denied.
+insert into private.home_points (user_id, location)
+select p.user_id, extensions.st_setsrid(extensions.st_makepoint(35.62, 33.98), 4326)::extensions.geography
+from tests.personas as p where p.code = 'U-PAST';
+
 insert into private.route_cache (key, route_line, distance_m, duration_s, legs, source)
 select repeat('e', 64),
   extensions.st_makeline(extensions.st_geomfromtext('POINT(35.6267 33.9817)', 4326), c.location::extensions.geometry)::extensions.geography,
@@ -458,6 +513,59 @@ insert into public.data_exports (id, user_id, status, requested_at, next_allowed
 select 'e4300000-0000-4000-8000-000000000004', p.user_id, 'requested', now() - interval '1 minute',
   now() - interval '1 second'
 from tests.personas as p where p.code = 'U-DRV';
+
+-- B69 part 1 (02 §6.11.3 to §6.11.5): one row of each status in the three price tables, with made-up prices, a made-up
+-- hash and dates of 2025, away from the seeded rows. Members read the approved and superseded ones.
+insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, source_url, raw_sha256, status,
+  decided_at, reason)
+select 'ron95', x.price, x.day::date, 'ipt', 'https://prices.example.test/fuel', repeat('a', 64),
+  x.status::public.price_status, case when x.status <> 'pending' then now() end, 'Fixture row.'
+from (values (1000000, '2025-01-07', 'superseded'), (1100000, '2025-01-14', 'approved'),
+  (1200000, '2025-01-21', 'pending'), (1300000, '2025-01-28', 'rejected')) as x (price, day, status);
+insert into public.electricity_prices (tier, period_month, price_lbp_per_kwh, source_url, status, reason)
+select 'urban_below_700m', x.day::date, 40000, 'https://prices.example.test/power', x.status::public.price_status,
+  'Fixture row.'
+from (values ('2025-01-01', 'superseded'), ('2025-02-01', 'approved'), ('2025-03-01', 'pending'),
+  ('2025-04-01', 'rejected')) as x (day, status);
+insert into public.fx_rates (rate_lbp_per_usd, effective_on, source_url, status, reason)
+select 90000, x.day::date, 'https://prices.example.test/rate', x.status::public.price_status, 'Fixture row.'
+from (values ('2025-01-01', 'superseded'), ('2025-02-01', 'approved'), ('2025-03-01', 'pending'),
+  ('2025-04-01', 'rejected')) as x (day, status);
+
+-- B75 part 1 (02 §6.9.1): RA1, U-ACC's rating of U-DRV on B1, not revealed; RA2, U-DRV's of U-CXL on bx, revealed. Planted
+-- for the matrix's ratings rows (the writer is submit_rating).
+insert into public.ratings (id, booking_id, trip_id, rater_id, ratee_id, ratee_role, stars, window_closes_at, revealed_at)
+select v.id::uuid, b.id, b.trip_id, x.user_id, y.user_id, v.role::public.trip_role, 5, now() + interval '7 days', v.revealed
+from (values ('a3b00000-0000-4000-8000-000000000001', 'a3300000-0000-4000-8000-000000000001', 'U-ACC', 'U-DRV', 'driver',
+    null::timestamptz),
+  ('a3b00000-0000-4000-8000-000000000002', 'a3300000-0000-4000-8000-000000000002', 'U-DRV', 'U-CXL', 'passenger', now()))
+  as v (id, booking, rater, ratee, role, revealed)
+join public.bookings as b on b.id = v.booking::uuid
+join tests.personas as x on x.code = v.rater
+join tests.personas as y on y.code = v.ratee;
+-- IR1 (B72, 02 §6.11.7): B1's frozen Impact USJ figure, for who may read it. The figures are golden I1's.
+insert into public.impact_records (booking_id, trip_id, campus_id, occurred_on, on_board_m, direct_m,
+  detour_share_m, s_p, l_cf_per_100km, k, litres_avoided_ml, co2_avoided_g, method_version)
+select b.id, b.trip_id, t.campus_id, (t.departure_at at time zone 'Asia/Beirut')::date, 20300, 20300, 0, 1, 6.8796, 1.14,
+  1592, 3738, 'v1'
+from public.bookings as b join public.trips as t on t.id = b.trip_id
+where b.id = 'a3300000-0000-4000-8000-000000000001';
+
+-- B43 part 5b (03 §3.18): a member who asked to delete their account 11 days ago and has nothing left, so svc.delete_account's
+-- matrix call can succeed. Not a persona: no session, no role, no row in tests.personas, so no generated test calls as them.
+insert into auth.users (id, email, raw_app_meta_data)
+values ('b4300000-0000-4000-8000-0000000000de', 'qzx.wvk@net.demo.usj.test', '{"provider": "keycloak"}');
+insert into public.profiles (id, first_name, last_name, badge)
+values ('b4300000-0000-4000-8000-0000000000de', 'Qzx', 'Wvk', 'student');
+insert into public.profile_private (user_id, account_status, onboarded_at, badge_source, deletion_requested_at)
+values ('b4300000-0000-4000-8000-0000000000de', 'active', now() - interval '30 days', 'idp_role', now() - interval '11 days');
+-- Onboarded like every persona: the age attestation and the two consents of the published texts, so that a migration that
+-- re-runs complete_onboarding for each onboarded member (the demo legal texts, B45) leaves this member onboarded.
+insert into public.attestations (user_id, kind, text_version)
+values ('b4300000-0000-4000-8000-0000000000de', 'age_18_plus', 'age_18_plus@v1');
+insert into public.consents (user_id, purpose, action, text_version)
+select 'b4300000-0000-4000-8000-0000000000de', c.purpose::public.consent_purpose, 'grant', c.version
+from (values ('charter', 'charter@v1'), ('privacy_notice', 'privacy@v1')) as c (purpose, version);
 
 -- The canary (08 §7.5): the harness's own table, with RLS on and no policy and no grant, as the matrix
 -- says. In the canary run the test-only supabase/canary/canary-wrong-policy.sql has created it first, with

@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(104);
+select plan(106);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -338,6 +338,23 @@ select is((select count(*) from private.audit_log where action = 'user.view')::t
   (current_setting('cousj.before_view')::int + 1)::text, 'a refused read writes no row');
 select is(pg_temp.detail('U-UNR', 'U-DRV') ->> 'message', 'forbidden', 'a member may not read the detail');
 select is(pg_temp.detail('MOD', 'U-DRV', true) ->> 'message', 'mfa_required', 'a session before MFA may not read it');
+
+-- 11. 02 §6.8.1's counting rule: a driver's marks count once per trip (three passengers reporting one missed trip are
+-- one no-show), a passenger's count one each.
+delete from public.disputes;
+delete from public.reliability_events where user_id in (pg_temp.uid('U-DRV'), pg_temp.uid('U-ACC'));
+insert into public.reliability_events (user_id, role, kind, trip_id, booking_id, minutes_late, status)
+select pg_temp.uid(x.code), x.role::public.trip_role, x.kind::public.reliability_kind,
+  'a2800000-0000-4000-8000-000000000001', b.id::uuid, case when x.kind = 'late_arrival' then 9 end, 'confirmed'
+from (values ('U-DRV', 'driver'), ('U-ACC', 'passenger')) as x0 (code, role)
+cross join lateral (select x0.code, x0.role, k.kind from (values ('no_show'), ('late_cancel'), ('late_arrival')) as k (kind)) as x
+cross join (values ('a3300000-0000-4000-8000-000000000001'), ('a3300000-0000-4000-8000-000000000002')) as b (id);
+select is(pg_temp.detail('MOD', 'U-DRV') -> 'reliability',
+  '{"no_shows": 1, "window_months": 12, "late_arrivals": 1, "late_cancellations": 1}'::jsonb,
+  'two marks of one kind on one trip are one for the driver');
+select is(pg_temp.detail('MOD', 'U-ACC') -> 'reliability',
+  '{"no_shows": 2, "window_months": 12, "late_arrivals": 2, "late_cancellations": 2}'::jsonb,
+  'and two for a passenger');
 
 select * from finish();
 rollback;

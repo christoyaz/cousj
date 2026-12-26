@@ -22,6 +22,8 @@ export interface QueuedTap {
   tripId: string;
   /** The trip-wide Arrived: not sent once a tap before it was refused. */
   wholeTrip?: boolean;
+  /** Changes nothing the trip page shows (a quick reply): its delivery does not read the trip again. */
+  quiet?: boolean;
   send: (eventId: string, signal: AbortSignal) => Promise<RpcResult<unknown>>;
 }
 
@@ -38,11 +40,19 @@ export interface TripTaps {
   waiting: boolean;
   /** Why the server refused a tap of this trip. */
   refused: AppError | null;
+  /** The refused tap was a quiet one (a quick reply), which says nothing about the trip itself. */
+  refusedQuiet: boolean;
   /** Taps of this trip that got through so far: the screen reads the trip again when it moves. */
   delivered: number;
 }
 
-const NONE: TripTaps = { sending: false, waiting: false, refused: null, delivered: 0 };
+const NONE: TripTaps = {
+  sending: false,
+  waiting: false,
+  refused: null,
+  refusedQuiet: false,
+  delivered: 0,
+};
 
 let queue: Entry[] = [];
 /** The event id of a refused tap, so the same tap asked again keeps it (03 §1.4). */
@@ -120,11 +130,17 @@ async function sendAll(): Promise<void> {
       changed(tap.tripId, {});
     } else if (error === null) {
       refusedIds.delete(tap.key);
-      changed(tap.tripId, { delivered: (trips.get(tap.tripId) ?? NONE).delivered + 1 });
+      changed(
+        tap.tripId,
+        tap.quiet === true ? {} : { delivered: (trips.get(tap.tripId) ?? NONE).delivered + 1 },
+      );
     } else {
       refusedIds.set(tap.key, tap.eventId);
       queue = queue.filter((other) => !(other.wholeTrip && other.tripId === tap.tripId));
-      changed(tap.tripId, { refused: { code: error.code, params: error.params ?? {} } });
+      changed(tap.tripId, {
+        refused: { code: error.code, params: error.params ?? {} },
+        refusedQuiet: tap.quiet === true,
+      });
     }
   }
   if (queue.length === 0) rest();
