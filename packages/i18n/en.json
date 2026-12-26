@@ -1786,6 +1786,7 @@
   "settings.limits.search_per_day.help": "The most ride searches one account may run in a day.",
   "settings.limits.trip_edits_per_day.help": "The most changes one trip or weekly series may have in a day.",
   "settings.limits.trips_per_day.help": "The most trips one driver may publish in a day. A repeating trip counts once.",
+  "settings.limits.uploads_per_day.help": "The most profile photo uploads one member may make in a day.",
   "settings.limits.vehicle_saves_per_day.help": "The most times one account may add or change a car in a day.",
   "settings.map.glyphs_url.help": "The address of the map's letter shapes.",
   "settings.map.sprite_url.help": "The address of the map's icons.",

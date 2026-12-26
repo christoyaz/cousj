@@ -472,3 +472,6 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_set_notification_preferences_p_requests boolean, p_trip_changes boolean, p_reminders boolean, p_messages boolean, p_saved_rides boolean
     reason: the same template for saving the caller's own switches (notification_preferences has no client write), proved by the same pgTAP file (B93)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_remove_avatar_
+    reason: by design (review-log X1-10), a member removes their own profile photo through this SECURITY DEFINER RPC since profiles has no client write; it takes no argument, the caller is auth.uid() and not deleted, proved by supabase/tests/database/91-avatar.test.sql (B58)

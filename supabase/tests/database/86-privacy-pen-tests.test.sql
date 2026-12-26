@@ -41,6 +41,7 @@ select ok((select count(*) from pg_temp.own_tables()) > 40, 'the catalogue query
 --   notification_outbox, push_tokens  the delivery copy of a notification, and device tokens
 --   route_quotes                      route calculations, with the points used
 --   data_exports                      the export requests themselves
+--   storage_deletions                 object names waiting for their deletion
 --   rate_limit_counters               how often a member did something, by member id
 --   pickup_codes                      a booking's boarding code
 --   banned_subjects                   the one-way fingerprint of a banned identity
@@ -57,7 +58,7 @@ select set_eq(
   $$ select t from pg_temp.own_tables() as t
      where pg_temp.export_source() !~ (replace(t, '.', '\.') || '\M') $$,
   array['private.session_sso', 'private.idempotency_keys', 'private.notification_outbox', 'private.route_quotes',
-    'public.push_tokens', 'public.data_exports', 'private.rate_limit_counters', 'private.pickup_codes',
+    'public.push_tokens', 'public.data_exports', 'private.storage_deletions', 'private.rate_limit_counters', 'private.pickup_codes',
     'private.banned_subjects', 'public.app_settings', 'public.holidays', 'public.legal_documents',
     'private.series_trip_times',
     'private.canary', 'private.job_runs', 'private.route_cache', 'private.impact_steps', 'public.faculties', 'public.places',

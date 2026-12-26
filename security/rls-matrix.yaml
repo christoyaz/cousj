@@ -99,6 +99,7 @@ tables:
       updated_at: { select: [] }
       home_campus_id: { select: [] } # B11a: only get_my_profile() returns it (02 §6.1.1, S0-124; drafted by Claude)
       verified_at: { select: [] } # B26: the Verified milestone; members get the boolean only (02 §5.5, S0-38)
+      avatar_path: { select: [] } # B58: the photo's object name, for the server only (review-log X1-9)
   public.profile_private: # B09, 02 §6.1.2
     rls: required
     rows:
@@ -381,6 +382,14 @@ tables:
     select:
       any_row: []
   private.series_trip_times: # 02 §6.3.3: system only; the trips triggers write it, dst-reanchor reads it
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
+  private.storage_deletions: # B58, review-log X1-10: system only; a trigger writes it, the media job empties it
     rls: required
     policies: none
     grants: none

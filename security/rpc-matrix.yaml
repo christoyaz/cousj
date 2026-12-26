@@ -2772,6 +2772,43 @@ rpcs:
     others: invalid_input # vehicles not_available, after the caller check
     rules:
       not_linked_blocked_or_a_suspended_or_banned_owner: not_found
+  # B58 (review-log X1-8, X1-10): the photo. The rules are proven by supabase/tests/database/91-avatar.test.sql.
+  remove_avatar:
+    call: 'public.remove_avatar()'
+    allow: [
+        U-DRV,
+        U-ACC,
+        U-REQ,
+        U-INV,
+        U-PIN,
+        U-UNR,
+        U-BLK,
+        U-PAST,
+        U-CXL,
+        U-NEW,
+        U-SUS,
+        U-BAN,
+        MOD,
+        ADM,
+      ] # every member not deleted
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: account_inactive
+  svc.avatar_upload_begin: # media-upload's first call; refused while features.vehicles is off, as seeded
+    call: 'svc.avatar_upload_begin(:U-ACC)'
+    allow: []
+    deny:
+      anon: '42501'
+      svc: invalid_input
+    others: '42501'
+  svc.set_avatar:
+    call: "svc.set_avatar(:U-ACC, 'x')"
+    allow: []
+    deny:
+      anon: '42501'
+      svc: invalid_input
+    others: '42501'
 
 private:
   # Internal helpers (02 §5.1): the owner only, for SECURITY DEFINER RPCs, hooks and jobs.
@@ -3150,6 +3187,7 @@ private:
     - private.keep_series_date() # B29: trigger, refuses moving a weekly series occurrence to another date
     - private.refuse_inactive_author() # B47: trigger, refuses the signed-in author's own new trip, series, request or pin once suspended or banned
     - private.profiles_drop_cars() # B57: trigger, a deleted profile's cars go before it
+    - private.profiles_queue_photo() # B58: trigger, a photo no profile holds any more goes to the deletion queue
     - private.assert_own_car(uuid, uuid) # B57: the car a publish names is the caller's, and the extra is on
     - private.trips_take_series_car() # B57: trigger, a series' trip takes the series' car
     - private.publish_price_mode(text, bigint, uuid) # B70: the price choice a publish may name

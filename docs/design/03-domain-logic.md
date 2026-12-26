@@ -100,7 +100,7 @@ grant execute on function public.accept_ride_request(uuid, uuid, boolean, uuid) 
 
 Suspended or banned members may still call: the privacy-centre reads, `get_deletion_blockers`, `export-my-data`, `delete-my-account`, `mark_notifications_read`, `start_withdrawal`, `open_contest` on their own past bookings, and the trip-day calls needed to finish a trip already in progress (`report_arrival`, `confirm_arrival`). *Amended Sat 28 Nov 2026 (B25; the student's answer of the same day in the chat, "Yes, their own data"):* also `list_notifications` and `get_unread_counts`, the inbox's reads beside `mark_notifications_read`, so they refuse no more than the table's own-rows policy does (the `public.notifications` row of `security/rls-matrix.yaml` reads own rows in any account state); like it, they refuse only a member being deleted (`assert_not_deleted`). The reason of a suspension or a ban is shown by M09, from `get_my_account_state` (05 M09), not by the inbox.
 
-*Amended Sat 28 Nov 2026 (B26; the student's answer of the same day in the chat, "Yes, their own data"; decisions log):* the list also holds `get_my_profile` and `list_faculties`, which check only `assert_not_deleted`: the first reads the member's own data (T-VER-6: a suspended member still reads its own mark) and the second reference rows every member may already select, and a banned member can already export all of its data.
+*Amended Sat 28 Nov 2026 (B26; the student's answer of the same day in the chat, "Yes, their own data"; decisions log):* the list also holds `get_my_profile` and `list_faculties`, which check only `assert_not_deleted`: the first reads the member's own data (T-VER-6: a suspended member still reads its own mark) and the second reference rows every member may already select, and a banned member can already export all of its data. *Amended Sat 26 Dec 2026 (B58):* `remove_avatar` too checks only `assert_not_deleted`, so a suspended or banned member, or one whose deletion is scheduled, can still take their own photo down (removal only, never a new photo; decided Sat 26 Dec 2026 under the student's delegation, decisions log).
 
 ### 1.3 Error model
 - Raise with `using errcode = 'PTxxx', message = '<code>', detail = '<json>', hint = 'errors.<code>'`. PostgREST turns `PTxyz` into HTTP status `xyz` [V] and returns `code`, `message`, `details` and `hint` in the body [V]. The `message` is a stable machine code; the app maps `hint` to an English i18n string.
@@ -233,6 +233,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `moderation.denylist` (staff, editable; *as built, B35 part 2c*) | [] | — | 08 §9.4, send_message |
 | `limits.trips_per_day` / `limits.reports_per_day` / `limits.exports_per_day` | 10 / 10 / 1 | — | rate limits |
 | `limits.quotes_per_min` | 30 | — | `trip-quote` (§4.3; added Tue 15 Dec 2026, B15 part 3c) |
+| `limits.uploads_per_day` | 10 | — | `svc.avatar_upload_begin`, a Beirut day (08 §14.2; added Thu 24 Dec 2026, B58; X1) |
 | `limits.vehicle_saves_per_day` | 20 | — | `upsert_vehicle`, a Beirut day (08 §14.2; added Thu 24 Dec 2026, B57 part 2; X1) |
 | `wallet.enabled` | false | true | kill switch §3.19 |
 | `wallet.legal.max_balance_minor` / `wallet.legal.max_inflow_month_minor` | 300000 / 1000000 (US$3,000 / US$10,000, BD 13790 Art. 35) [V, 10 §1.3] | — | read-only |
