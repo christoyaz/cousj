@@ -19,7 +19,8 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- `features.ratings` is on. It is off today: turning it on waits for a new privacy notice version, a legal text only the student approves, and for a migration that makes the setting editable in the console. While it is off, `submit_rating` refuses, the lists are empty and no card carries a rating or a count.
+- To rate: the member was the driver or the passenger of a seat that was completed, `ratings.window` has not closed, and neither side has blocked the other.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +28,16 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+1. After arrival the wrap-up (M40) offers "Rate <name>"; `ratings.prompt_after_arrival` later, each side that has not rated gets `rating.requested`.
+2. On M48 the member gives 1 to 5 stars, optionally "What went well?" tags, and taps Done.
+3. The rating stays hidden. When the other side rates the same seat, both are revealed and each side gets `rating.revealed`.
+4. A member reads their own figures and reliability counts on M49. Others see them on the person card, on a searched ride's driver card and, as counts, on a driver's requests.
+
+Alternative flows:
+
+- After 1 or 2 stars the app offers a private report to a moderator.
+- If only one side rates, the rating stays hidden for good.
+- Staff see a member's average, count and tags on the console's member page (C05).
 
 <!-- /hand:flows -->
 
@@ -35,7 +45,13 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- Double-blind: the rated person can read a rating only once it is revealed.
+- One rating per rater per seat, within `ratings.window` (7 days) of the seat's completion.
+- A passenger can be tagged only Punctual or Friendly; a driver also Safe driving or Clean car.
+- A member's own average appears from `ratings.min_for_average` (3) revealed ratings.
+- Others see an average and count that move only when at least 3 more revealed ratings exist, so they are not up to the minute. Known limit: two of the three may come from the same person.
+- Reliability counts (late cancellations, no-shows, late arrivals) cover `reliability.window` (12 months). Nothing happens automatically because of them or of a rating.
+- A rating never removes the Verified mark.
 
 <!-- /hand:rules -->
 
@@ -43,7 +59,14 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+```mermaid
+stateDiagram-v2
+  [*] --> Open: seat completed
+  Open --> Hidden: one side rates
+  Hidden --> Revealed: the other side rates within the window
+  Open --> Closed: window passes
+  Hidden --> Closed: window passes (stays hidden)
+```
 
 <!-- /hand:states -->
 
@@ -59,6 +82,6 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+`invalid_input` (stars, tags, or the extra is off), `not_found` (not the caller's seat, or a block between the two), `invalid_state` (the seat is not completed), `too_late` (the window has closed), `duplicate_request` (already rated). Rate limits: none of their own.
 
 <!-- /hand:errors -->
