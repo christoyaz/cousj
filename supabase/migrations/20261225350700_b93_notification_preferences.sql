@@ -44,6 +44,7 @@ as $$
 $$;
 revoke all on function private.push_muted(uuid, text, jsonb) from public, anon, authenticated, service_role;
 
+-- replaces: private.emit 20261225349900
 create or replace function private.emit(
   p_event_type text, p_recipient_id uuid, p_ctx jsonb, p_dedupe_key text, p_not_before timestamptz default now(),
   p_push_key text default null)
@@ -205,6 +206,7 @@ comment on function public.set_notification_preferences(boolean, boolean, boolea
   'B93, 05 M65: saves the caller''s notification switches; null keeps a switch.';
 
 -- 03 §4.13, 08 §20.10: the data export holds the switches (private.export_data as 20261225349400 left it, plus one key).
+-- replaces: private.export_data 20261225349400
 create or replace function private.export_data(p_uid uuid) returns jsonb
 language sql stable set search_path = ''
 as $$
