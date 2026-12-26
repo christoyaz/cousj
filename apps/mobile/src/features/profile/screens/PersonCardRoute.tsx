@@ -55,7 +55,11 @@ export function PersonCardRoute() {
         weeklyDays={null}
         rating={card.rating}
         reliability={card.reliability}
-        car={tripId === null ? null : <TripCar tripId={tripId} onlyDriver={userId} onCard />}
+        car={
+          tripId === null ? null : (
+            <TripCar key={`${userId}:${tripId}`} tripId={tripId} onlyDriver={userId} onCard />
+          )
+        }
         onReport={() => router.push(`/report/new?subject=user&id=${card.id}`)}
         onBlock={() => router.push(`/block/${card.id}`)}
       />

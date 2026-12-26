@@ -6,7 +6,7 @@ Extra X1, piece 11 of B57: the trip's car on the trip page, the driver's card an
 
 ### Added
 
-- B57: a trip's car under its driver, with the plate only when the server gives it (behind `features.vehicles`, off).
+- B57: a trip's car under its driver, with the plate only when the server gives it (behind `features.vehicles`, off). Not for a prospect yet (05 M35 notes as built).
 
 ## AI-USAGE
 
