@@ -19,7 +19,11 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Only the car details are built. **The profile photo is not built** (B58): there is no upload, no photo column or bucket, and no M45 screen. Everything below is about cars.
+
+- `features.vehicles` is on. It is seeded off and no migration has made it editable, so today nobody can turn it on. While it is off, the car calls answer `invalid_input` (`not_available`), a publish or an edit that names a car is refused, and the app offers no car row.
+- The caller is an active member (onboarded; not suspended, banned or scheduled for deletion, except as `private.assert_active_member` allows).
+- The car list holds the eight category rows only. The full model list is not seeded (review-log X1-14), so a search finds no real model yet.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +31,15 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+**Add or edit a car (M46, M47).** M46 My cars opens from Profile's "My cars" row, the Car row of Edit profile, or M19. It lists the caller's cars, the default first, with model, year, colour and the caller's own plate. M47 takes the model (search from 2 characters) or, under "My model isn't listed", one of eight categories; then the year, a colour, the plate and the Default car switch. Save adds or changes the car. The first car is the default. An existing car can be removed after a confirm; the oldest car left becomes the default if the removed one was.
+
+**Publish with a car (M19, M20).** M19 shows the default car and opens My cars (or the new-car form when there is none). M20 names the car, and the publish sends it. A weekly trip's later dates take the series' car. A car is not required to publish.
+
+**Change a ride's car (M30, Edit trip).** The driver picks another of their cars, for one day (only while the trip is scheduled) or for the dates a weekly trip still has to make. The screen offers no "no car" choice; the database allows it.
+
+**Who sees it.** The car line (colour and car) shows on the passenger's trip page (M26) and trip day, and on the driver's card (M35, the sheet on the trip page, or the person page opened for that trip). The details shared from the emergency screen name it too. Search rows and trip cards show no car (review-log X1-11). A trip with no car, the extra off or a failed read shows nothing.
+
+**Console (B59, first part).** The member page (C03) has a Vehicle block: the listed cars with make, model, year, colour and the masked plate, the default first. It is absent while the flag is off. The vehicle review queue is not built (it comes with X3's review status), and neither is photo removal.
 
 <!-- /hand:flows -->
 
@@ -35,7 +47,22 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Value |
+| --- | --- |
+| Flag | `features.vehicles`, default `false` |
+| Saves per member per Beirut day | `limits.vehicle_saves_per_day`, default `20` |
+| Active cars per member | at most 3 (fixed in `upsert_vehicle`) |
+| Plate | stored without spaces, upper case: one letter and one to six digits |
+| Year | inside the model's range (the form accepts 2000 to 2030) |
+| Colour | one of twelve named colours |
+| Model | exactly one of a listed model or one of eight categories; no consumption is typed by hand |
+
+- The default switch only moves the default to a car; it never unsets it.
+- A car used by a trip that is not over (or ended less than an hour ago), or by a series that has not ended, keeps its model and plate. Its year and colour can change.
+- A car used by a scheduled, boarding or in-progress trip, or by a series that has not ended, cannot be removed.
+- **Plate privacy.** No client role can read the plate column. The owner gets it from `list_my_vehicles`. `get_trip_vehicle` gives it to the driver and to a confirmed, boarded or completed passenger while the trip is scheduled, boarding or in progress, and up to one hour after it ends. Other members linked to the trip get make, model and colour. A member not linked to the trip, a blocked pair, or a suspended or banned caller or driver gets `not_found`. The console gets only the masked plate.
+- The share card takes the car from `get_trip_vehicle`; if that refuses, the card stays without a car.
+- A removed car is archived and deleted twelve Beirut months later. Deleting an account deletes its cars; the 12-month pseudonymisation takes the car off old trips. The data export includes the cars.
 
 <!-- /hand:rules -->
 
@@ -43,7 +70,12 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Thing | States |
+| --- | --- |
+| Car | active (at most one of them the default); archived (hidden from others once nobody may read its plate, then deleted after twelve months) |
+| My cars (M46) | loading; error with Try again; empty with "Add a car"; list, with "Add a car" until there are three |
+| Car form (M47) | new or edit; searching; no model found; search failed; saving; refused (the message stays on the form); car gone |
+| Extra off | no car rows in the app; a direct link to M46 shows the plain error |
 
 <!-- /hand:states -->
 
@@ -59,6 +91,17 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `account_inactive` | the caller is not an active member (the car list, search, save and remove) |
+| `invalid_input` | `not_available` while the flag is off; a bad search text, model, category, year, colour or plate; a `vehicle_id` that is not the caller's active car |
+| `not_found` | a car that is not the caller's; `get_trip_vehicle` for someone who may not see the trip's car |
+| `limit_reached` | a fourth active car (`max: 3`) |
+| `vehicle_in_use` | changing the model or plate of, or removing, a car a ride still uses |
+| `rate_limited` | more than `limits.vehicle_saves_per_day` saves in a day |
+| `idempotency_key_reused` | the same request id sent with other details to `upsert_vehicle` |
+| `invalid_state` | changing the car of a single trip that is no longer scheduled |
+
+Only saving a car is rate-limited. The model search, the reads and removal have no limit of their own. `limits.uploads_per_day`, listed in the settings row above, belongs to the photo upload, which is not built.
 
 <!-- /hand:errors -->
