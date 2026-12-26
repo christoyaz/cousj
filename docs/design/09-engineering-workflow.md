@@ -1152,6 +1152,8 @@ On a `v*` tag created by the student, after approval in the `release` environmen
 3. `pnpm docs:pdf` (every deliverable), the licence report, the SBOM, `pnpm security:all` on the tagged SHA;
 4. create a **draft** GitHub Release with the APK, the PDFs, the SBOM, the security report archive and the CHANGELOG section. The student publishes it.
 
+*Note as built (Sat 26 Dec 2026, B110):* the workflow is written and has not run yet. A first job refuses a tag that is off `main`, is not `v<version of package.json>`, has no CHANGELOG section for that version, or has no green `compose-smoke` run on its commit (run it by hand on that commit first). The APK is built with no environment, and a separate `sign` job, the only one in the environment `release`, signs it with `apksigner`: it checks out and installs nothing, so no code of the repository or of a package runs next to the upload key. The build also needs the repository secret `GOOGLE_SERVICES_JSON_B64` and the public variables `STAGING_SUPABASE_URL`, `STAGING_SUPABASE_PUBLISHABLE_KEY`, `STAGING_IDP_END_SESSION_URL` and, optionally, `APP_AUTHORS`.
+
 ### 5.9 Caching
 
 | Cache | Key | Used by |
@@ -1221,6 +1223,7 @@ The host and service secrets are 01 §6.3's inventory. CI holds only these:
 | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_IDP_END_SESSION_URL` (optional; none of these three is secret), and for the signed-in run `MAESTRO_PERSONA_PASSWORD` (a member persona) | the Codemagic app's variable group `ios_lane` (added Thu 24 Dec 2026, B06) | `codemagic.yaml` |
 | `EXPO_TOKEN` | environment `eas-build` (*amended Thu 24 Dec 2026*) | `eas-android-build.yml` (and `ios-fallback.yml` if written) |
 | `ANDROID_UPLOAD_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | environment `release` | `release.yml` |
+| `GOOGLE_SERVICES_JSON_B64` *(added Sat 26 Dec 2026, B110)* | repository secret | `release.yml`, the build job |
 
 Every variable any code reads is listed in its `.env.example` (01 §6.2) with a comment; `env:check` fails otherwise. Claude never reads or writes a real `.env`.
 
