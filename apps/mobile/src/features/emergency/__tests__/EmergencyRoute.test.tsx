@@ -103,7 +103,7 @@ describe('EmergencyRoute (05 M50)', () => {
     return view;
   }
 
-  it.each(['network', 'timeout', 'edge_blocked'])(
+  it.each(['network', 'timeout', 'edge_blocked', 'unknown'])(
     'shares the card read when the screen opened if the server is then out of reach (%s)',
     async (code) => {
       mockCard.mockResolvedValueOnce({ data: card, error: null });
