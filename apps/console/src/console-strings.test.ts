@@ -17,13 +17,26 @@ const made = {
   'trip.status.open': 'H',
   'chat.quickReply.hello': 'I',
   'chat.title': 'J',
+  'console.a.nest': 'You have $t(seat.count, {"count": 2})',
+  'seat.count_one': 'K',
+  'seat.count_other': '$t(seat.word) x',
+  'seat.word': 'L',
 };
 const keys = (source: string) => Object.keys(consoleStrings(made, [source]));
-const ALWAYS = ['console.a.title', 'errors.some_code', 'settings.x.y.help'];
+const ALWAYS = [
+  'console.a.title',
+  'errors.some_code',
+  'settings.x.y.help',
+  'console.a.nest',
+  'seat.count_one',
+  'seat.count_other',
+  'seat.word',
+];
+const sorted = (list: string[]) => [...list].sort();
 
 describe('the console’s strings', () => {
-  it('always keeps its own keys and the families only the server names', () => {
-    expect(keys('')).toEqual(ALWAYS);
+  it('always keeps its own keys, what they nest, and the families only the server names', () => {
+    expect(sorted(keys(''))).toEqual(sorted(ALWAYS));
   });
 
   it.each([
@@ -31,8 +44,9 @@ describe('the console’s strings', () => {
     ["t('trip.count', { count })", ['trip.count_one', 'trip.count_other']],
     ['const key = `trip.status.${status}`;', ['trip.status.open']],
     ["t('chat.quickReply.' + code)", ['chat.quickReply.hello']],
+    ["const START = 'trip.status.';", ['trip.status.open']],
   ])('keeps what %s asks for', (source, expected) => {
-    expect(keys(source)).toEqual([...ALWAYS, ...expected]);
+    expect(sorted(keys(source))).toEqual(sorted([...ALWAYS, ...expected]));
   });
 
   it('has every key a call of the console asks for, on the real catalogue', () => {

@@ -12,18 +12,23 @@ type Catalogue = Record<string, string>;
 
 const PLURAL = /_(?:zero|one|two|few|many|other)$/u;
 const LITERAL = /['"`]([A-Za-z][\w.]*\.[\w.]+)['"`]/gu;
-// `chat.quickReply.${code}` or 'chat.quickReply.' + code.
-const STARTS = [/`((?:[A-Za-z]\w*\.)+[\w.]*)\$\{/gu, /['"]((?:[A-Za-z]\w*\.)+)['"]\s*\+/gu];
+// `chat.quickReply.${code}`, or 'chat.quickReply.' written on its own to be joined to later.
+const STARTS = [/`((?:[A-Za-z]\w*\.)+[\w.]*)\$\{/gu, /['"]((?:[A-Za-z]\w*\.)+)['"]/gu];
+// A sentence that takes another one in: $t(key) or $t(key, options).
+const NESTED = /\$t\(\s*([\w.]+)/gu;
 
-/** The code whose keys count: the console's and the shared packages', tests left out. */
-export function consoleSources(root: string = join(import.meta.dirname, '../../..')): string[] {
+/** The files whose keys count: the console's and the shared packages', tests left out. */
+export function consoleSourceFiles(root: string = join(import.meta.dirname, '../../..')): string[] {
   const folders = ['apps/console/src', 'packages/api-client/src', 'packages/schemas/src'];
   return folders.flatMap((folder) =>
     readdirSync(join(root, folder), { recursive: true, encoding: 'utf8' })
       .filter((file) => /\.tsx?$/u.test(file) && !/\.test\.tsx?$/u.test(file))
-      .map((file) => readFileSync(join(root, folder, file), 'utf8')),
+      .map((file) => join(root, folder, file)),
   );
 }
+
+export const consoleSources = (): string[] =>
+  consoleSourceFiles().map((file) => readFileSync(file, 'utf8'));
 
 export function consoleStrings(catalogue: Catalogue, sources: readonly string[]): Catalogue {
   const groups = new Set(Object.keys(catalogue).map((key) => key.split('.')[0]));
@@ -43,7 +48,17 @@ export function consoleStrings(catalogue: Catalogue, sources: readonly string[])
     written.has(key) ||
     (key.startsWith('settings.') && key.endsWith('.help')) ||
     [...families].some((family) => key.startsWith(family));
-  return Object.fromEntries(Object.entries(catalogue).filter(([key]) => kept(key)));
+  const names = new Set(Object.keys(catalogue).filter(kept));
+  // A Set keeps being walked as it grows, so a sentence nested in a nested one comes too.
+  for (const name of names) {
+    for (const match of (catalogue[name] as string).matchAll(NESTED)) {
+      const inner = match[1] as string;
+      for (const key of Object.keys(catalogue)) {
+        if (key === inner || key.replace(PLURAL, '') === inner) names.add(key);
+      }
+    }
+  }
+  return Object.fromEntries(Object.entries(catalogue).filter(([key]) => names.has(key)));
 }
 
 /** The Vite plugin: en.json as the console carries it, before Vite reads it as a module. */
@@ -51,9 +66,11 @@ export function ownStrings() {
   return {
     name: 'console-strings',
     enforce: 'pre' as const,
-    transform(code: string, id: string) {
+    transform(this: { addWatchFile(file: string): void }, code: string, id: string) {
       if (!/[\\/]i18n[\\/]en\.json$/u.test(id)) return null;
       const catalogue = JSON.parse(code) as Catalogue;
+      // The dev server works the set out again when one of these changes.
+      for (const file of consoleSourceFiles()) this.addWatchFile(file);
       return { code: JSON.stringify(consoleStrings(catalogue, consoleSources())), map: null };
     },
   };
