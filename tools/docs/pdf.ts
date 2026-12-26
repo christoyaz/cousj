@@ -4,7 +4,7 @@
 // deliverable adds it to DOCUMENTS, with its « Synthèse » page (09 §9.4). Needs Docker running.
 // Usage: node tools/docs/pdf.ts
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, statSync } from 'node:fs';
+import { mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { read, repoRoot } from '../checks/lib/repo.ts';
 
@@ -22,12 +22,95 @@ export interface PdfDocument {
   output: string;
 }
 
+/** A folder's chapter files by name: not its README, its card template or a dated run record. */
+function chapters(folder: string): string[] {
+  return readdirSync(join(repoRoot, 'docs', folder))
+    .filter(
+      (name) =>
+        name.endsWith('.md') && !/^(README|_template)\.md$|^(dry-run|transcript)-/.test(name),
+    )
+    .filter((name) => name !== 'synthese.fr.md')
+    .sort();
+}
+
+/** The « Synthèse » after the cover (09 §9.4), then the chapters. */
+const deliverable = (folder: string, names = chapters(folder)): string[] =>
+  ['synthese.fr.md', ...names].map((name) => `docs/${folder}/${name}`);
+
+/** DG chapter 14 is `waf-integration.md` (09 §9.2): it reads between chapters 13 and 15. */
+function deploymentChapters(): string[] {
+  const names = chapters('dg').filter((name) => name !== 'waf-integration.md');
+  names.splice(names.indexOf('15-operations-and-maintenance.md'), 0, 'waf-integration.md');
+  return names;
+}
+
+/** 09 §9.1: the configuration reference sits inside the TD, the IG and the DG. */
+const CONFIG_REFERENCE = 'docs/generated/config-reference.md';
+
 export const DOCUMENTS: PdfDocument[] = [
   {
     sources: ['docs/README.md'],
     title: 'CoUSJ documentation index',
     subtitle: 'Guide de lecture',
     output: 'CoUSJ-Documentation-Index-Guide-de-lecture',
+  },
+  {
+    sources: [...deliverable('td'), CONFIG_REFERENCE],
+    title: 'CoUSJ technical documentation',
+    subtitle: 'Documentation technique',
+    output: 'CoUSJ-Technical-Documentation',
+  },
+  {
+    sources: [...deliverable('ig'), CONFIG_REFERENCE],
+    title: 'CoUSJ installation guide',
+    subtitle: "Guide d'installation",
+    output: 'CoUSJ-Installation-Guide',
+  },
+  {
+    sources: [...deliverable('dg', deploymentChapters()), CONFIG_REFERENCE],
+    title: 'CoUSJ deployment and operations guide',
+    subtitle: "Guide de déploiement et d'exploitation",
+    output: 'CoUSJ-Deployment-and-Operations-Guide',
+  },
+  {
+    sources: deliverable('ug'),
+    title: 'CoUSJ user guide',
+    subtitle: 'Guide utilisateur',
+    output: 'CoUSJ-User-Guide',
+  },
+  {
+    sources: ['docs/ug/synthese.fr.md'],
+    title: 'CoUSJ quick start',
+    subtitle: 'Démarrage rapide',
+    output: 'CoUSJ-Demarrage-rapide',
+  },
+  {
+    sources: deliverable('sd'),
+    title: 'CoUSJ security and privacy dossier',
+    subtitle: 'Dossier de sécurité et de protection des données',
+    output: 'CoUSJ-Security-and-Privacy-Dossier',
+  },
+  {
+    sources: deliverable('fs'),
+    title: 'CoUSJ functional specification',
+    subtitle: 'Spécification fonctionnelle',
+    output: 'CoUSJ-Functional-Specification',
+  },
+  {
+    sources: deliverable('ag'),
+    title: 'CoUSJ administration and moderation guide',
+    subtitle: "Guide d'administration et de modération",
+    output: 'CoUSJ-Administration-and-Moderation-Guide',
+  },
+  {
+    sources: deliverable('handover', [
+      'handover-plan.md',
+      'accounts-inventory.md',
+      'first-week-for-sti.md',
+    ]),
+    title: 'CoUSJ handover plan',
+    subtitle: 'Plan de passation',
+    output: 'CoUSJ-Handover-Plan',
   },
 ];
 
@@ -46,10 +129,12 @@ export function pandocArgs(doc: PdfDocument, build: Build): string[] {
   const folders = [...new Set(doc.sources.map((source) => posix.dirname(source)))];
   return [
     ...doc.sources,
-    '--from=markdown',
+    // No raw TeX and no math: either would run TeX, and Lua, from a chapter.
+    '--from=markdown-raw_tex-raw_attribute-yaml_metadata_block-tex_math_dollars',
     '--pdf-engine=lualatex',
     '--include-in-header=tools/docs/pdf-header.tex',
     '--lua-filter=tools/docs/pdf-tables.lua',
+    '--lua-filter=tools/docs/pdf-code.lua',
     `--resource-path=${folders.join(':')}`,
     '--toc',
     '--toc-depth=2',
@@ -102,7 +187,9 @@ function main(): void {
         ...user,
         '--network=none',
         '--env=TEXMFVAR=/tmp/texmf-var',
-        `--volume=${repoRoot.replace(/[\\/]$/, '')}:/data`,
+        // The repository is read-only to the container; it writes only its PDFs.
+        `--volume=${repoRoot.replace(/[\\/]$/, '')}:/data:ro`,
+        `--volume=${join(repoRoot, 'dist', 'docs')}:/data/dist/docs`,
         '--workdir=/data',
         PANDOC_IMAGE,
         ...pandocArgs(doc, build),

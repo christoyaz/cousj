@@ -14,12 +14,12 @@ phones, console, web pages
           ▼
    Caddy  ── TLS, routing, headers, rate limits, redacted logs
           │
-          ├─► Envoy (api-gw) ─► Auth (GoTrue) · REST (PostgREST) · Realtime · Storage · Edge Functions
+          ├─→ Envoy (api-gw) ─→ Auth (GoTrue) · REST (PostgREST) · Realtime · Storage · Edge Functions
           │                                   │
           │                                   ▼
           │                         PostgreSQL 17 (the only database)
-          ├─► static files: the console, the public pages, the map files
-          └─► Keycloak (staging only: the stand-in for USJ's Microsoft sign-in)
+          ├─→ static files: the console, the public pages, the map files
+          └─→ Keycloak (staging only: the stand-in for USJ's Microsoft sign-in)
 ```
 
 Three of the design's principles (design 01 §1) shape the deployment: TLS on every hop that leaves a host (inside one host, containers talk on a private Docker network); no coordinate or personal data in a URL; and the routing service is never exposed publicly.
