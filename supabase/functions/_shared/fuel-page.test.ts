@@ -923,3 +923,22 @@ Deno.test('many calendars, or what starts like one, are read in one pass', () =>
     assert.ok(performance.now() - started < 3000, name);
   }
 });
+
+// Review of that change: nested starts read the same long text again, and a left-out calendar parted its two sides.
+Deno.test('a left-out calendar parts nothing, and nested ones are read once', () => {
+  const calendar = FILTER.slice(
+    FILTER.indexOf('<table id="o"'),
+    FILTER.lastIndexOf('<input type="hidden" name="a"'),
+  );
+  refused({
+    'a figure around a calendar': layoutPage({ later: `<p>2,9${calendar}45,000</p>` }),
+    'a title around a calendar': layoutPage({
+      later: `<div>Weekly Fuel Prices ${calendar}02 / 10 / 2026</div>`,
+    }),
+  });
+  const start = '<table><caption><span>Calendar';
+  const later = `${start.repeat(200)}${'a '.repeat(950_000)}${'</table>'.repeat(200)}`;
+  const started = performance.now();
+  parseFuelPage(layoutPage({ later }));
+  assert.ok(performance.now() - started < 3000);
+});
