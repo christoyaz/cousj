@@ -3154,6 +3154,7 @@ private:
     - private.role_split(jsonb) # B95, 06 §9.14: the role split with its small cells hidden
     - private.small_count(bigint, boolean) # B95, 06 §9.14: a count from 1 to 4 as "<5"
     - private.place_key(text, text) # B94, review-log X7-5: one spelling for a place name and a query
+    - private.searchable_places() # B94: the named places and town names search_places() reads
     - private.sanction_trips(uuid, timestamp with time zone) # the trips a suspension ending then cancels
     - private.sanction_seats(uuid, timestamp with time zone) # the seats it cancels
     - private.sanction_impact(uuid, timestamp with time zone) # the preview's counts

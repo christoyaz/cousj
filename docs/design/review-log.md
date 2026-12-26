@@ -120,7 +120,8 @@ this pass** (07 §12.6 item 4, S0-161: they had no artboard): M69 and M70, Andro
   at most 8 results, each a label and its area, never an address.
   *As built Sat 26 Dec 2026 (B94; decisions log):* the town and village names are not a `places` kind but their own
   table, `private.place_names`, so no other reader of `places` changes; the answer still calls them `locality`.
-  Names are also matched with hyphens and apostrophes folded, then by close spelling.
+  Names are also matched with hyphens and apostrophes folded, then by close spelling. No index is used: a search
+  reads the whole list (about 2,100 rows once the towns are loaded).
 - The localities are curated rows we seed from our own OpenStreetMap extract (the one the tiles and OSRM already
   use) at build time, with the ODbL attribution the About page already carries and a licence line for the derived
   data; no geocoder is called at run time, so no member input leaves our servers. Picking a result moves the map;

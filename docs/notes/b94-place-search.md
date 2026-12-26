@@ -30,5 +30,5 @@ B94 (X7): place-name search, the database part: `search_places` and the town-nam
 steps:
   B94:
     status: in-progress
-    notes: 'database on main; the app search bar, the demo town names and a device check are left'
+    notes: 'database on main; the app search bar, the demo town names (skip those already in places) and a device check are left'
 ```

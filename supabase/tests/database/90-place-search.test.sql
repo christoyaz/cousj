@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(40);
+select plan(43);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.run_as(p_code text, p_sql text) returns jsonb
@@ -149,6 +149,15 @@ select ok(pg_temp.run_as('MOD', 'select public.admin_list_places()')::text !~ '"
 delete from private.rate_limit_counters;
 select pg_temp.search('zeb quarry') from generate_series(1, 60);
 select is(pg_temp.search('zeb quarry') ->> 'message', 'rate_limited', 'the 61st search in a minute is refused');
+select is(jsonb_typeof(pg_temp.search('zeb quarry', 'U-DRV')), 'array', 'the limit is each member''s own');
+select is(pg_temp.search(U&'ze\0001b', 'U-DRV') ->> 'message', 'invalid_input', 'a control character is refused');
+insert into private.place_names (id, name, location, locality, district)
+select v.id::uuid, 'Hh Twin', extensions.st_setsrid(extensions.st_makepoint(35.61, 33.91), 4326)::extensions.geography,
+  'Hh', 'Metn'
+from (values ('b9400000-0000-4000-8000-0000000000e2'), ('b9400000-0000-4000-8000-0000000000e1')) as v (id);
+select is(jsonb_path_query_array(pg_temp.search('hh twin', 'U-DRV'), '$[*].id'),
+  '["b9400000-0000-4000-8000-0000000000e1", "b9400000-0000-4000-8000-0000000000e2"]'::jsonb,
+  'two of the same name come in the same order every time');
 
 select * from finish();
 rollback;
