@@ -896,3 +896,26 @@ Deno.test('a caption with its hidden span, and arrows to other months, are read'
   const filter = `${FILTER}<table><caption><a href="#">&lt;&lt;</a> <span>September</span> 2026<span style="display:none">12 / 2025</span></caption></table>`;
   assert.deepEqual(parseFuelPage(layoutPage({ filter })), EXPECTED);
 });
+
+// The check after round 2: only what surely shows nothing is left out of the filter's text.
+Deno.test('text of a styled element in the filter is judged like any other', () => {
+  const extra = (html: string) => layoutPage({ filter: `${FILTER}${html}` });
+  const cell = (attribute: string, text: string) =>
+    extra(`<table><tr><td ${attribute}>${text}</td></tr></table>`);
+  refused({
+    'a date in a styled label': extra('<label style="font-size:14px">25/12/2026</label>'),
+    'words in a styled label': extra('<label style="font-size:14px">Previous list</label>'),
+    'a date in a cell with a width': cell('style="width:14%"', '25/12/2026'),
+    'a date in a cell with a ground': cell('bgcolor="#ffffff"', 'Valid from 25/12/2026'),
+    'half a date in a styled span': extra(
+      '<label>25<span style="font-size:14px">/12/2026</span></label>',
+    ),
+    'a style that shows after all': extra(
+      '<label><span style="display:none;display:block">25/12/2026</span></label>',
+    ),
+    'raised digits': extra('<label>²⁵/¹²/²⁰²⁶</label>'),
+    'dashes between cells': extra(
+      '<table><tr><td>25</td><td>–</td><td>12</td><td>&comma;</td><td>26</td></tr></table>',
+    ),
+  });
+});
