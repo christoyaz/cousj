@@ -17,6 +17,7 @@ Extra X1 before its flag: the emergency share text names the trip's car.
 
 ## decisions-log
 
-| Date            | Id     | Decision                                                                                                                                         | Affects        |
-| --------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| Sat 26 Dec 2026 | B57-15 | The share card takes the car from `get_trip_vehicle`, so who sees it and the plate is one rule; a car it refuses is left out and the card stays. | Design 03 §4.7 |
+| Date            | Id     | Decision                                                                                                                                                                                     | Affects        |
+| --------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| Sat 26 Dec 2026 | B57-15 | The share card takes the car from `get_trip_vehicle`, so who sees it and the plate is one rule; a car it refuses is left out and the card stays.                                             | Design 03 §4.7 |
+| Sat 26 Dec 2026 | B57-16 | The emergency feature reads `vehicles/car` and `vehicles/keys` directly, not the index (an exception to design 05's rule): the index loops back to the emergency screen and loads half made. | App            |
