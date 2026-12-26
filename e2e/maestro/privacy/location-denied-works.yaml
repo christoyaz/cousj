@@ -1,22 +1,19 @@
 # priv-01 (05 §19.2): the whole find-then-request path with location denied: the point is placed by a tap on the map
 # after "Not now" on the map's location explainer, the search runs, and a seat is asked for; no location prompt shows.
-# start-dev-client.yaml denies the Android location permission. Run it signed in as the passenger:
-# MAESTRO_PERSONA_USERNAME=maya.khoury. SEARCH_DAY (REQUIRED, the day chip's text, e.g. "Mon 28 Dec") is given with
-# `maestro test -e`, as for find-01; SEARCH_HOUR / SEARCH_MINUTE default to 08:05. State it needs: `pnpm demo:reset`,
-# then a trip of Karim Haddad's on SEARCH_DAY that Maya has not booked (see find-01). A second run needs a reset.
+# start-dev-client.yaml denies the Android location permission. Run it as a passenger with no seat on the
+# trip, as find/search-request.yaml does: MAESTRO_PERSONA_USERNAME=rana.nassar, and SEARCH_DAY (REQUIRED, the day chip's
+# text); SEARCH_HOUR / SEARCH_MINUTE default to 08:05. The Android lane gives both (tools/ci/maestro-run.ts flowEnv).
+# State it needs: `pnpm demo:reset --target local`. A second run needs a reset.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026. Android only
 # (set-time.yaml cannot set the iOS wheels). Not covered: a "common spot" instead of a map tap.
-# Not in the `core` suite: the Android lane gives it no SEARCH_DAY (tools/ci/maestro-run.ts).
 appId: app.cousj.dev
 tags:
   - privacy
+  - core
+  - scene:DS-11
 ---
 - runFlow: ../common/start-dev-client.yaml
-# Signs in as this persona itself: the Android lane runs each flow with no persona given.
-- runFlow:
-    file: ../common/sign-in.yaml
-    env:
-      PERSONA_USERNAME: maya.khoury
+- runFlow: ../common/sign-in.yaml
 - assertTrue:
     condition: ${typeof SEARCH_DAY !== 'undefined' && !!SEARCH_DAY}
     label: 'SEARCH_DAY was given (maestro test -e SEARCH_DAY="Mon 28 Dec")'
