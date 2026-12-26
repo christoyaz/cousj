@@ -129,3 +129,29 @@ as $$
     ('staff.wallet_invariants_red', 'push.staff', 'normal'), ('staff.core_invariants_red', 'push.staff', 'normal')
   ) as c (event, key, priority) on c.event = e.event
 $$;
+
+-- 03 §3.20: it is muted by "Trip changes", as booking.renewal_skipped is. 20261225352100's text with the one type added.
+-- replaces: private.push_muted 20261225352100
+create or replace function private.push_muted(p_uid uuid, p_event text, p_ctx jsonb) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select private.feature('notification_preferences') and coalesce((
+    select not case
+      when p_event in ('request.created', 'invite.created', 'invite.accepted', 'invite.declined', 'invite.expired')
+        then p.requests
+      when p_event in ('request.accepted', 'request.declined', 'request.expired', 'request.cancelled',
+          'trip.edited', 'trip.route_changed', 'trip.cancelled', 'trip.started', 'booking.cancelled_by_passenger',
+          'booking.removed_by_driver', 'booking.cancelled_by_system', 'booking.renewal_skipped',
+          'booking.renewed_price_up', 'series_booking.ended', 'driver.at_pickup',
+          'arrival.recorded', 'contest.resolved')
+        or (p_event = 'late_arrival.marked' and p_ctx ->> 'side' = 'passenger')
+        then p.trip_changes
+      when p_event in ('reminder.t60', 'reminder.t15', 'rating.requested') then p.reminders
+      when p_event = 'message.new' then p.messages
+      when p_event = 'saved_search.match' then p.saved_rides
+      else true
+    end
+    from public.notification_preferences as p
+    where p.member_id = p_uid), false)
+$$;
+revoke all on function private.push_muted(uuid, text, jsonb) from public, anon, authenticated, service_role;
