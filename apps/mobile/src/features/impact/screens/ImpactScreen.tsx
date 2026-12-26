@@ -11,7 +11,15 @@ import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppText, Divider, ErrorState, RadioRow, Skeleton } from '../../../ui';
+import {
+  AppButton,
+  AppText,
+  Divider,
+  ErrorState,
+  RadioRow,
+  Skeleton,
+  useAnnounce,
+} from '../../../ui';
 import { co2Amount, kmAmount, litresAmount, usdAmount } from '../format';
 import type { ImpactState } from '../queries';
 
@@ -146,6 +154,9 @@ export function ImpactScreen({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [explained, setExplained] = useState(false);
+  const failure = saveError === null ? null : errorText({ code: saveError.code }, REF);
+  // iOS has no live regions: a failed save is announced (07 §9.2).
+  useAnnounce(failure === null ? null : t(failure.key, failure.params));
   const page = {
     flexGrow: 1,
     padding: tokens.layout.gutter,
@@ -171,7 +182,6 @@ export function ImpactScreen({
     );
   }
   const text = { color: theme.colors.onSurface, paddingHorizontal: tokens.layout.gutter };
-  const failure = saveError === null ? null : errorText({ code: saveError.code }, REF);
   const chosen = state.counterfactual;
   return (
     <ScrollView
