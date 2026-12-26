@@ -189,6 +189,8 @@ delete from public.reliability_events where trip_id = 'a2800000-0000-4000-8000-0
 select set_config('cousj.retention_job', 'on', true);
 delete from public.arrival_events where trip_id = 'a2800000-0000-4000-8000-000000000001';
 select set_config('cousj.retention_job', '', true);
+-- B72: and B1's Impact USJ figure (IR1, restrict too).
+delete from public.impact_records where trip_id = 'a2800000-0000-4000-8000-000000000001';
 -- B38 part 1d: and T1's dispute (DP1, restrict too).
 delete from public.disputes where trip_id = 'a2800000-0000-4000-8000-000000000001';
 delete from public.ratings where trip_id = 'a2800000-0000-4000-8000-000000000001'; -- B75: RA1, RA2 (restrict too)

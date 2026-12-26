@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-52 tables in the schemas `public`, `private`, `svc` and `wallet`, 96 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+54 tables in the schemas `public`, `private`, `svc` and `wallet`, 99 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -55,6 +55,10 @@ erDiagram
     text email_domain
     timestamptz first_seen_at
     timestamptz last_sso_at
+  }
+  private_impact_steps {
+    date semester PK
+    date closed_through PK
   }
   private_job_runs {
     int8 id PK
@@ -224,6 +228,7 @@ erDiagram
     timestamptz pickup_code_at "nullable"
     int4 late_by_s "nullable"
     uuid series_booking_id FK "nullable"
+    int4 direct_distance_m "nullable"
   }
   public_campuses {
     uuid id PK
@@ -358,6 +363,23 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  public_impact_records {
+    uuid booking_id PK, FK
+    uuid trip_id FK
+    uuid campus_id FK
+    date occurred_on
+    int4 on_board_m
+    int4 direct_m
+    int4 detour_share_m
+    numeric s_p
+    numeric l_cf_per_100km "nullable"
+    numeric k
+    int4 litres_avoided_ml
+    int4 co2_avoided_g
+    int8 money_saved_minor "nullable"
+    text method_version
+    timestamptz created_at
+  }
   public_legal_documents {
     uuid id PK
     legal_document_kind kind UK
@@ -490,6 +512,7 @@ erDiagram
     int4 rating_count
     numeric public_rating_avg "nullable"
     int4 public_rating_count
+    commute_counterfactual commute_counterfactual
   }
   public_profiles {
     uuid id PK, FK
@@ -798,6 +821,9 @@ erDiagram
   public_profiles |o--o{ public_fx_rates : "fx_rates_decided_by_fkey"
   public_campuses |o--o{ public_holidays : "holidays_campus_id_fkey"
   public_profiles |o--o{ public_holidays : "holidays_created_by_fkey"
+  public_bookings ||--o| public_impact_records : "impact_records_booking_id_fkey"
+  public_campuses ||--o{ public_impact_records : "impact_records_campus_id_fkey"
+  public_trips ||--o{ public_impact_records : "impact_records_trip_id_fkey"
   public_profiles |o--o{ public_legal_documents : "legal_documents_created_by_fkey"
   public_profiles |o--o{ public_live_sessions : "live_sessions_driver_id_fkey"
   public_trips ||--o{ public_live_sessions : "live_sessions_trip_id_fkey"

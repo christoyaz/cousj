@@ -7652,3 +7652,212 @@ entries:
     retention_job: 'private.job_privacy_retention, its location sub-step (08 §20.7; B43): the row deleted 30 days after ended_at; set null when the car is deleted'
     on_account_deletion: 'deleted with the account (cascade; the series is ended first, 03 §3.18)'
     tag: X1
+  - table: public.impact_records
+    column: booking_id
+    purpose: 'the completed seat the figure belongs to'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: trip_id
+    purpose: 'its trip'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: campus_id
+    purpose: 'its campus, for per-campus totals'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: occurred_on
+    purpose: 'the local date of the trip, for totals by period'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: on_board_m
+    purpose: 'metres travelled on board (km shared)'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: direct_m
+    purpose: 'metres from the pickup or drop-off pin to the campus by road'
+    sensitivity: M
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: detour_share_m
+    purpose: 'this seats share of the drivers detour'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: s_p
+    purpose: 'how the answer about travelling without CoUSJ weighs'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: l_cf_per_100km
+    purpose: 'the fuel use of the car not driven'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: k
+    purpose: 'the peak-hour factor applied'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: litres_avoided_ml
+    purpose: 'estimated fuel not burnt'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: co2_avoided_g
+    purpose: 'estimated CO2 avoided'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: money_saved_minor
+    purpose: 'estimated value of the fuel not bought; null until fuel prices exist'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: method_version
+    purpose: 'the version of the calculation'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: public.impact_records
+    column: created_at
+    purpose: 'when the figure was frozen'
+    sensitivity: P
+    source: system
+    visible_to: ['self (the passenger)', 'aggregate']
+    legal_basis: membership
+    retention: 'kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7)'
+    retention_job: 'private.job_pseudonymise_history (it takes the member ids off the booking at 12 months)'
+    on_account_deletion: 'kept, no longer linked to a member once the booking is pseudonymised (08 §20.4)'
+    tag: X3
+  - table: private.impact_steps
+    column: semester
+    purpose: 'the first day of a semester (1 September or 1 February) with published Impact totals'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'the current semester only (02 §6.11.7)'
+    retention_job: 'private.job_close_impact_steps deletes past semesters, nightly (03 §6)'
+    on_account_deletion: 'kept: it holds no member id, and it must not move when a member leaves'
+    tag: X3
+  - table: private.impact_steps
+    column: closed_through
+    purpose: "the last day whose rides are in USJ's published Impact totals"
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'the current semester only (02 §6.11.7)'
+    retention_job: 'private.job_close_impact_steps deletes past semesters, nightly (03 §6)'
+    on_account_deletion: 'kept: it holds no member id, and it must not move when a member leaves'
+    tag: X3
+  - table: public.bookings
+    column: direct_distance_m
+    purpose: 'metres from the passenger pin to the campus by road, for Impact USJ; never an estimate'
+    sensitivity: M
+    source: system
+    visible_to: [self (the passenger), the driver of the trip]
+    legal_basis: membership
+    retention: 'with the booking'
+    retention_job: none
+    on_account_deletion: 'pseudonymised with the booking (08 §20.4)'
+    tag: X3
+  - table: public.profile_private
+    column: commute_counterfactual
+    purpose: 'the optional answer to how the member would travel without CoUSJ (04 §8.1)'
+    sensitivity: P
+    source: member
+    visible_to: [self]
+    legal_basis: membership
+    retention: 'account lifetime'
+    retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
+    on_account_deletion: 'delete'
+    tag: X3

@@ -445,3 +445,9 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_my_rating_summary_
     reason: by design (03 §1.1; 05 M49), a member reads their own rating average, tag counts and reliability counts through this SECURITY DEFINER RPC since other members' ratings and marks are not theirs to read directly; no argument, only the caller's own, behind features.ratings, proved by 87-rating-summary and the generated matrix (B76)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_impact_summary_
+    reason: by design (02 §7.1; 05 M15b), an active member reads its own impact figures and USJ's totals; SECURITY DEFINER so that a block does not hide the member's own past seat, the own part filters on auth.uid(), the totals move only in stored steps that keep 5 or more passengers from anyone who drove or ever had a booking on one of their trips, it returns sums only and nothing while features.pricing is off, proved by supabase/tests/database/83-impact-mine.test.sql, 83-impact-summary.test.sql and the generated matrix (B72)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_set_commute_counterfactual_p_answer text
+    reason: by design (04 §8.1; 02 DM-1), profile_private has no client write, so an active member stores its own commute answer here; it takes one listed value, updates auth.uid()'s row only and refuses while features.pricing is off, proved by the same pgTAP file (B72)

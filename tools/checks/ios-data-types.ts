@@ -55,7 +55,7 @@ export const IOS_DATA_TYPES: Record<string, string[]> = {
   // Faculty, home campus, the role badge, the declarations, consents, blocks and settings.
   OtherDataTypes: list({
     profiles: 'faculty_code home_campus_id badge',
-    profile_private: 'locale accept_invites deletion_requested_at',
+    profile_private: 'locale accept_invites commute_counterfactual deletion_requested_at',
     attestations: 'user_id kind withdrawn_at',
     consents: 'purpose action',
     blocks: 'blocker_id blocked_id created_at',

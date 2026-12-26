@@ -458,6 +458,9 @@ join public.trip_stops as b on b.trip_id = t.id and b.kind = 'pickup' and b.stat
 join public.trip_stops as d on d.trip_id = t.id and d.kind = 'destination'
 where t.id = 'a2800000-0000-4000-8000-000000000001';
 
+-- A closed day of a past semester (B72, 02 §6.11.7), so the matrix proves nobody reads one.
+insert into private.impact_steps (semester, closed_through) values ('2026-02-01', '2026-02-10');
+
 -- B28 part 2a (03 §4.2 step 11; the student, Sat 28 Nov 2026): publishing needs the current live-location
 -- consent, so the fixtures publish a live_location@v2 notice, a PLACEHOLDER text (the real one is the
 -- student's, doc item 7), and U-DRV grants it.
@@ -537,6 +540,13 @@ from (values ('a3b00000-0000-4000-8000-000000000001', 'a3300000-0000-4000-8000-0
 join public.bookings as b on b.id = v.booking::uuid
 join tests.personas as x on x.code = v.rater
 join tests.personas as y on y.code = v.ratee;
+-- IR1 (B72, 02 §6.11.7): B1's frozen Impact USJ figure, for who may read it. The figures are golden I1's.
+insert into public.impact_records (booking_id, trip_id, campus_id, occurred_on, on_board_m, direct_m,
+  detour_share_m, s_p, l_cf_per_100km, k, litres_avoided_ml, co2_avoided_g, method_version)
+select b.id, b.trip_id, t.campus_id, (t.departure_at at time zone 'Asia/Beirut')::date, 20300, 20300, 0, 1, 6.8796, 1.14,
+  1592, 3738, 'v1'
+from public.bookings as b join public.trips as t on t.id = b.trip_id
+where b.id = 'a3300000-0000-4000-8000-000000000001';
 
 -- B43 part 5b (03 §3.18): a member who asked to delete their account 11 days ago and has nothing left, so svc.delete_account's
 -- matrix call can succeed. Not a persona: no session, no role, no row in tests.personas, so no generated test calls as them.
