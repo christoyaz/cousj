@@ -1,5 +1,5 @@
 // M15b "Your impact" (05 M15b, 04 §8.1, §8.2): the member's figures, each an estimate, "Not available yet" when
-// there is none, the commute question and the way it is calculated. No all-of-USJ block: the server gives none.
+// there is none, the commute question and the way it is calculated. All of USJ this semester shows when the server gives totals.
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
@@ -8,7 +8,7 @@ import { ImpactScreen, type ImpactScreenProps } from '../screens/ImpactScreen';
 const MINE = { rides: 3, onBoardM: 41_500, co2G: 7_300, litresMl: 3_100, moneyMinor: null };
 
 const props: ImpactScreenProps = {
-  state: { status: 'ready', mine: MINE, counterfactual: 'not_answered' },
+  state: { status: 'ready', mine: MINE, counterfactual: 'not_answered', community: null },
   saving: false,
   saveError: null,
   onAnswer: jest.fn(),
@@ -38,11 +38,68 @@ describe('ImpactScreen (M15b)', () => {
     expect(screen.queryByText(/carbon neutral|zero emission|all of USJ|together/iu)).toBeNull();
   });
 
+  const USJ = {
+    rides: 120,
+    onBoardM: 1_400_000,
+    co2G: 260_000,
+    litresMl: 110_000,
+    moneyMinor: null,
+  };
+
+  it("shows two figures for all of USJ this semester, told apart from the member's own", async () => {
+    await renderWithI18n(
+      <ImpactScreen
+        {...props}
+        state={{ status: 'ready', mine: MINE, counterfactual: null, community: USJ }}
+      />,
+    );
+    expect(screen.getByRole('header', { name: 'All of USJ this semester' })).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('All of USJ this semester, Distance shared, about 1,400 km'),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('All of USJ this semester, CO₂ saved, about 260.0 kg'),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText('Distance shared, about 42 km')).toBeOnTheScreen();
+    expect(screen.getAllByText(/estimates/u)).toHaveLength(1);
+  });
+
+  it('shows the totals, said to be estimates, to a member with no ride of their own', async () => {
+    await renderWithI18n(
+      <ImpactScreen
+        {...props}
+        state={{ status: 'ready', mine: null, counterfactual: null, community: USJ }}
+      />,
+    );
+    expect(screen.getByText('Not available yet')).toBeOnTheScreen();
+    expect(screen.getByText(/estimates/u)).toBeOnTheScreen();
+  });
+
+  it('says in "How is this calculated?" whose rides the totals cover', async () => {
+    const state = { status: 'ready', mine: MINE, counterfactual: null } as const;
+    const view = await renderWithI18n(
+      <ImpactScreen {...props} state={{ ...state, community: USJ }} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'How is this calculated?' }));
+    expect(screen.getByText(/^Your figures cover the rides you took/u)).toBeOnTheScreen();
+    expect(screen.getByText(/^All of USJ: every member's counted rides/u)).toBeOnTheScreen();
+
+    await view.unmount();
+    await renderWithI18n(<ImpactScreen {...props} state={{ ...state, community: null }} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'How is this calculated?' }));
+    expect(screen.queryByText(/^All of USJ:/u)).toBeNull();
+  });
+
   it('shows money saved only when there is a figure', async () => {
     await renderWithI18n(
       <ImpactScreen
         {...props}
-        state={{ status: 'ready', mine: { ...MINE, moneyMinor: 1_480 }, counterfactual: null }}
+        state={{
+          status: 'ready',
+          mine: { ...MINE, moneyMinor: 1_480 },
+          counterfactual: null,
+          community: null,
+        }}
       />,
     );
     expect(screen.getByLabelText('Money saved, about US$15')).toBeOnTheScreen();
@@ -50,7 +107,10 @@ describe('ImpactScreen (M15b)', () => {
 
   it('with no figures says "Not available yet", never zeros, and still asks the question', async () => {
     await renderWithI18n(
-      <ImpactScreen {...props} state={{ status: 'ready', mine: null, counterfactual: null }} />,
+      <ImpactScreen
+        {...props}
+        state={{ status: 'ready', mine: null, counterfactual: null, community: null }}
+      />,
     );
     expect(screen.getByText('Not available yet')).toBeOnTheScreen();
     expect(visibleTexts().join(' ')).not.toMatch(/\b0(\.0)? ?(km|kg|litres)?\b/u);
@@ -62,7 +122,7 @@ describe('ImpactScreen (M15b)', () => {
     await renderWithI18n(
       <ImpactScreen
         {...props}
-        state={{ status: 'ready', mine: MINE, counterfactual: 'dropped_off' }}
+        state={{ status: 'ready', mine: MINE, counterfactual: 'dropped_off', community: null }}
       />,
     );
     expect(
@@ -78,7 +138,10 @@ describe('ImpactScreen (M15b)', () => {
 
   it.each(ANSWERS)('"%s" sends %s', async (name, value) => {
     await renderWithI18n(
-      <ImpactScreen {...props} state={{ status: 'ready', mine: MINE, counterfactual: null }} />,
+      <ImpactScreen
+        {...props}
+        state={{ status: 'ready', mine: MINE, counterfactual: null, community: null }}
+      />,
     );
     await fireEvent.press(screen.getByRole('radio', { name }));
     expect(props.onAnswer).toHaveBeenCalledWith(value);

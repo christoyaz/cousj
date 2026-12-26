@@ -1,7 +1,7 @@
 // M15b "Your impact" (05 M15b, S0-130; 04 §8.1, §8.2): the member's own figures, each said to be an estimate and
 // read as one text, "Not available yet" when there is none (never zeros), money only when there is a figure; the
 // optional question about the trip without CoUSJ, changed here; and "How is this calculated?", which opens the
-// factors and their sources in place. No all-of-USJ block yet: the server's totals are a later part of this page. A pure screen
+// factors and their sources in place. When the server gives totals, two of them for all of USJ this semester. A pure screen
 // fed by props. The factors in the text are the server's of today (B72-1): they change with B69-B71.
 import type { CommuteCounterfactual, MyImpact, ReadError } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
@@ -88,6 +88,53 @@ function Figures({ mine }: { mine: MyImpact }) {
   );
 }
 
+/** USJ's totals of the semester: two figures, told apart from the member's own when read aloud. */
+function Community({ totals, estimates }: { totals: MyImpact; estimates: boolean }) {
+  const theme = useAppTheme();
+  const { t } = useTranslation();
+  const co2 = co2Amount(totals.co2G);
+  const title = t('impact.usj.title');
+  const line = {
+    color: theme.colors.onSurfaceVariant,
+    paddingHorizontal: tokens.layout.gutter,
+  };
+  const figures: [string, string][] = [
+    [t('impact.distance'), t('impact.distance.value', { value: kmAmount(totals.onBoardM) })],
+    [t('impact.co2'), t(CO2[co2.unit], { value: co2.value })],
+  ];
+  return (
+    <View>
+      <AppText
+        role="sectionTitle"
+        accessibilityRole="header"
+        style={{ color: theme.colors.onSurface, paddingHorizontal: tokens.layout.gutter }}
+      >
+        {title}
+      </AppText>
+      {figures.map(([label, value]) => (
+        <View
+          key={label}
+          accessible
+          accessibilityLabel={t('impact.usj.figure.a11y', { title, label, value })}
+          style={{ paddingVertical: theme.space['2'], paddingHorizontal: tokens.layout.gutter }}
+        >
+          <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+            {label}
+          </AppText>
+          <AppText role="cardTitle" style={{ color: theme.colors.onSurface }}>
+            {value}
+          </AppText>
+        </View>
+      ))}
+      {estimates ? (
+        <AppText role="secondary" style={line}>
+          {t('impact.estimates')}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
 export function ImpactScreen({
   state,
   saving,
@@ -138,6 +185,13 @@ export function ImpactScreen({
         </AppText>
       ) : (
         <Figures mine={state.mine} />
+      )}
+      {state.community === null ? null : (
+        <>
+          <Divider />
+          {/* The line under the member's own figures already says it. */}
+          <Community totals={state.community} estimates={state.mine === null} />
+        </>
       )}
       <Divider />
       <View>
@@ -193,6 +247,7 @@ export function ImpactScreen({
             ...(state.mine !== null && state.mine.moneyMinor !== null
               ? [t('impact.how.money')]
               : []),
+            ...(state.community !== null ? [t('impact.how.usj')] : []),
           ].map((line) => (
             <AppText key={line} role="secondary" style={text}>
               {line}

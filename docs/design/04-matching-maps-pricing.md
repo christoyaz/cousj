@@ -892,6 +892,7 @@ language plpgsql stable security definer set search_path = '' as $$ ... $$;   --
 4. **Hard checks → `rejected`** (kept and visible): every grade within 500,000–10,000,000; the date not in the future and newer than the last approved; `ron98 ≥ ron95`; diesel within ± 50 % of 95 [research 11 §1.6].
 5. **Otherwise `pending`**, with soft-check notes: |Δ| > 5 % against the last approved; diesel more than ± 25 % from 95; a single source; a backfill; no decision number.
 6. **Every pending row needs one admin approval** (no auto-apply: two agreeing sources almost never exist while the Ministry lags; PLAN D68). About two approvals a week [V, research 11]. RPCs (admin role, audited): `admin_approve_fuel_price(p_id, p_reason)`, `admin_reject_fuel_price(p_id, p_reason)` (reason required), `admin_enter_fuel_price(p_grade, p_price_lbp_per_20l, p_effective_on, p_source_url, p_decision_no, p_reason)` (manual entry; the source URL is required).
+   - **As built (B69, 26 Dec 2026):** `admin_enter_fuel_price` approves at once and supersedes the approved row of that grade and date; it runs the reader's value checks against the other grades' latest approved prices, not the two date rules (decisions B69-1).
 7. On approval, the grade's previous approved row becomes `superseded`; prices not yet locked follow from that moment.
 8. **Staleness:** a console badge when the last approved table is more than 7 days old.
 9. **Fixtures:** the real anomalies (« 143,300 » on 15 Dec 2025; 98 below 95 on 2 Jan 2026 [V, research 11 §1.3]) and today's IPT HTML.

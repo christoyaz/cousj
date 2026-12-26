@@ -86,6 +86,7 @@ erDiagram
     text last_error "nullable"
     timestamptz created_at
     timestamptz sent_at "nullable"
+    bool bulk
   }
   private_pickup_codes {
     uuid booking_id PK, FK
@@ -323,12 +324,12 @@ erDiagram
   }
   public_fuel_prices {
     int8 id PK
-    fuel_grade grade UK
+    fuel_grade grade
     int8 price_lbp_per_20l
     int8 price_lbp_per_l
-    date effective_on UK
+    date effective_on
     text decision_no "nullable"
-    price_source source UK
+    price_source source
     text source_url
     text raw_sha256
     jsonb cross_checks

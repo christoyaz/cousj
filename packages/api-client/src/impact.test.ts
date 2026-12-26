@@ -31,7 +31,7 @@ describe('getImpactSummary', () => {
   it('calls get_impact_summary and parses the answer', async () => {
     const { client, calls } = rpcClient(ok({ mine: null, community: null, counterfactual: null }));
     expect(await getImpactSummary(client, signal())).toEqual({
-      data: { mine: null, counterfactual: null },
+      data: { mine: null, community: null, counterfactual: null },
       error: null,
     });
     expect(calls).toEqual([{ name: 'get_impact_summary', args: undefined }]);

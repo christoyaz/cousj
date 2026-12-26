@@ -940,13 +940,14 @@ fi
 
 # The demo's legal texts (B43). Their migrations publish only where app.env says staging or local, and on a new host
 # every migration ran above, before it was set: so they are asked again here, in a new session that reads it, each in
-# its own transaction (two notices must not share a publication time). They publish nothing in production, and nothing
-# that is already there: the first texts only where there is no charter and no notice at all, so that this never puts a
+# its own transaction (two notices must not share a publication time), in the order of their versions. They publish
+# nothing in production, and nothing that is already there: the first texts only where there is no charter and no notice at all, so that this never puts a
 # first version over a later one.
 psql_as postgres <<'SQL'
 select private.publish_demo_legal_texts()
   where not exists (select 1 from public.legal_documents as d where d.kind in ('charter', 'privacy_notice'));
 select private.publish_demo_privacy_v2();
+select private.publish_demo_privacy_v3();
 SQL
 
 # The Vault entries Postgres needs (01 §6.3; 08 §13.3): the internal functions' address and secret for

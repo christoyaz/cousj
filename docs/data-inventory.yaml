@@ -1787,6 +1787,17 @@ entries:
     retention_job: private.job_retention_notifications
     on_account_deletion: delete
     tag: P1
+  - table: private.notification_outbox
+    column: bulk
+    purpose: true when the push stands for several events of one bulk operation, so its text names no one trip (03 §3.20)
+    sensitivity: X
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: sent, dead and cancelled rows 7 days after they end (02 §6.6.2)
+    retention_job: private.job_retention_notifications
+    on_account_deletion: delete
+    tag: P1
   - table: public.push_tokens
     column: id
     purpose: the token row, named in the outbox tickets
