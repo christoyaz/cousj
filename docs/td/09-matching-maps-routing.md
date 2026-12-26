@@ -3,7 +3,7 @@
 > Sources: design 04. Written at: B51 (core), B105 (complete).
 > Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
-The design is [design 04](../design/04-matching-maps-pricing.md). The largest difference today: **no deployed host runs a routing engine.** The code, a graph build tool, a compose service, the host's graph install and a workflow that builds and sends the graph are on main ([ADR 0024](../adr/0024-routing-engine-image.md)), but the repository records no run of that workflow and no graph on a host. `OSRM_URL` is empty in `infra/compose/staging.plain.env`, so until a graph is installed `trip-quote` takes its fallback and every route is a straight-line estimate (step B15).
+The design is [design 04](../design/04-matching-maps-pricing.md). Staging has run a routing engine since 26 December 2026 (graph below). The code, graph build tool, compose service, host install and the workflow are on main ([ADR 0024](../adr/0024-routing-engine-image.md)). On a host without a graph, `OSRM_URL` stays empty, `trip-quote` takes its fallback and every route is a straight-line estimate (step B15).
 
 ## Areas and campuses
 
@@ -32,13 +32,13 @@ The routing engine, as on main:
 | Callers      | `trip-quote`, `eta-live`, and the liveness probe of `ops-health`                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Workflow     | `.github/workflows/route-data.yml` (4th of each month, or by hand): builds the graph, asks it two golden routes and the 12 routes of `golden/routes.json` (each within 10 % of its recorded distance), and checks every campus is near a road and reachable (`tools/osrm/check.ts`, `check.test.ts`), reports its size, packs it. It sends it to staging only while the repository variable `ROUTE_DATA_SEND` is `on` (`tools/ci/route-data.test.ts`). A staging deploy that meets the upload's lock tries again |
 
-The `route-retry` job (every ten minutes) wakes the route recompute sweep while a trip's route needs one (step B36). The repository records no run of the container on a host; [ADR 0024](../adr/0024-routing-engine-image.md), "What is not proven", lists what was not proven when it was written. CI does not run OSRM.
+The `route-retry` job (every ten minutes) wakes the route recompute sweep while a trip's route needs one (step B36). The container has run on staging since 26 December 2026; [ADR 0024](../adr/0024-routing-engine-image.md), "What is not proven", lists what was not proven when it was written. CI does not run OSRM.
 
 Live ETAs (step B38b): the `eta-live` function returns the drive time and stop kind of each leg, the hour's traffic factor and the pickup dwell to the driver of an active live session (`supabase/functions/eta-live/handler.ts`, `handler.test.ts`). While sharing, the driver's app calls it every 60 s or 500 m and broadcasts the arrival times (`apps/mobile/src/features/live/live-eta.ts`, `live-eta.test.ts`); the passenger's trip-day screen shows them as a live pickup range and "Running late" (`PassengerDayScreen.tsx`); other screens keep planned times. With no route server running it answers `route_unavailable` and no times are sent.
 
 ## Search and ranking
 
-`public.search_trips` is SQL only (latest form: `supabase/migrations/20261222270000_b29_series_weekdays.sql`). It returns at most `match.max_results` (20) trips that:
+`public.search_trips` is SQL only (latest form: `supabase/migrations/20261225349100_b76_read_ratings.sql`). It returns at most `match.max_results` (20) trips that:
 
 - are scheduled, to or from the chosen active campus, and still open to requests;
 - fit the needed time within `match.time_window_min` (30 minutes): latest arrival to campus, departure from campus;
@@ -49,7 +49,7 @@ Ranking is by estimated detour, then time difference, then departure. The detour
 
 The app searches through the `search-trips` Edge Function and reads the RPC itself if the function cannot answer (`packages/api-client/src/search.ts`). The function runs `search_trips` with the member's token, asks `trip-quote` to refine the first ten rows, and ranks by the detour in whole buckets, then time difference, departure and trip id (`supabase/functions/search-trips/rank.ts`, `rank.test.ts`). A candidate missing from a refined answer is dropped, and rows past the first ten keep their order. If the refine gives nothing usable, the rows come back as `search_trips` gave them (`estimates_only`).
 
-Not built yet (step B30): the served refine mode. The calculation exists (`trip-quote/refine.ts`, `refine.test.ts`), but `trip-quote` does not serve it yet, so every search is `estimates_only` today. The "Detour estimated" caption is not built either. A routed insertion is computed when the driver quotes one request (`trip-quote` mode `insert`, `insert.ts`). No timing of the function on a host is recorded.
+`trip-quote` serves the refine mode: one OSRM table call over the pin and the public points, nothing stored, `estimates_only` past its 4 s budget (`trip-quote/handler.test.ts`). Estimated results carry the caption "Detour estimated". The same mode refines a driver's passenger pins (`refine-pins.test.ts`). A routed insertion is computed when the driver quotes one request (`trip-quote` mode `insert`, `insert.ts`). Staging timings without the refinement are in [the search timing record](../perf/matching.md); none with it.
 
 ## What a searcher sees
 

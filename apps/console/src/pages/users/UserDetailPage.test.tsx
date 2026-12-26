@@ -190,6 +190,42 @@ describe('UserDetailPage', () => {
     expect(region.textContent).toContain('2');
   });
 
+  it('shows the car block only when the server sends cars (X1)', async () => {
+    setup();
+    await block(t('console.users.block.reliability'));
+    expect(screen.queryByRole('region', { name: t('console.users.block.vehicle') })).toBeNull();
+    cleanup();
+    setup(() => ok({ ...detail, vehicles: [] }));
+    const region = await block(t('console.users.block.vehicle'));
+    expect(region.textContent).toContain(t('console.users.vehicle.none'));
+  });
+
+  it('shows each car with its colour and masked plate, and marks the default one', async () => {
+    const car = (model: string, colour: string, plate: string, main: boolean) => ({
+      make: 'Testmake',
+      model,
+      year: 2018,
+      colour,
+      plate_hint: plate,
+      default: main,
+    });
+    const vehicles = [car('First', 'white', '•• 01', true), car('Second', 'blue', '•• 02', false)];
+    setup(() => ok({ ...detail, vehicles }));
+    const region = await block(t('console.users.block.vehicle'));
+    const rows = [...region.querySelectorAll('dt')].map((dt) => [
+      dt.textContent,
+      dt.nextElementSibling?.textContent,
+    ]);
+    expect(rows).toEqual([
+      ['Car', 'Testmake First, 2018 (default)'],
+      ['Colour', 'White'],
+      ['Plate', '•• 01'],
+      ['Car', 'Testmake Second, 2018'],
+      ['Colour', 'Blue'],
+      ['Plate', '•• 02'],
+    ]);
+  });
+
   it('shows the staff roles, or says there is none', async () => {
     setup();
     expect(within(await block('Staff roles')).getByText('Moderator')).toBeTruthy();

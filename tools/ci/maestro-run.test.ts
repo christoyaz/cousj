@@ -168,6 +168,20 @@ describe('what a flow is given', () => {
     expect(flowSql('requests/accept-with-warning.yaml')).toBeUndefined();
   });
 
+  // notif-01 needs a trip change in the passenger's inbox, and each attempt starts from a fresh reset, so no earlier
+  // flow can leave one there: the driver edits the seed's T1 (Maya rides it) through the app's own RPC.
+  it('leaves a trip change in the inbox before the inbox flow', () => {
+    const sql = flowSql('notifications/inbox-routes.yaml') ?? '';
+    for (const part of [
+      'public.update_trip(',
+      'karim.haddad@net.demo.usj.test',
+      'maya.khoury@net.demo.usj.test',
+      'set local role authenticated',
+      'raise exception',
+    ])
+      expect(sql).toContain(part);
+  });
+
   // Extras ship switched off; their flows turn the flag on in the local database, which the next reset undoes.
   it.each([
     ['e4/double-blind.yaml', 'features.ratings'],
