@@ -296,6 +296,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.fuel_price_check(date, bigint, bigint, bigint, date)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.fuel_price_check(date, bigint, bigint, bigint, date)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.fuel_price_check(date, bigint, bigint, bigint, date)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.decide_fuel_price(uuid, bigint, text, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.decide_fuel_price(uuid, bigint, text, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.decide_fuel_price(uuid, bigint, text, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.fuel_price_rows(bigint[])', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.fuel_price_rows(bigint[])', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.fuel_price_rows(bigint[])', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_route_retry(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_route_retry(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_route_retry(timestamp with time zone)', false);
@@ -797,6 +803,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.bookings_settle_resolved()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.bookings_settle_resolved()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.bookings_settle_resolved()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.patch_price(jsonb, price_mode, bigint)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.patch_price(jsonb, price_mode, bigint)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.patch_price(jsonb, price_mode, bigint)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.store_trip_quote(jsonb, text, text[])', false);

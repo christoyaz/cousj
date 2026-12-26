@@ -56,7 +56,11 @@ function holidays(): Set<string> {
 export function flowEnv(file: string, now: Date): Record<string, string> {
   if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
   // Its second persona signs in on the same browser (its header).
-  if (file === 'arrival/contest-no-show.yaml' || file === 'e4/double-blind.yaml')
+  if (
+    ['arrival/contest-no-show.yaml', 'e4/double-blind.yaml', 'find/post-pin-invited.yaml'].includes(
+      file,
+    )
+  )
     return { CLEAR_CHROME: 'yes' };
   if (
     [
@@ -166,12 +170,42 @@ $$;
 `;
 
 /**
+ * find-02 and find-03 need a request pin that no seed holds: Rana posts one, through create_passenger_request as
+ * herself, for the CST and at the arrival day and time of the given trip of Karim. For find-02 that trip is T1 (to
+ * CST), so his sheet offers her. For find-03 it is T2 (to CSM): only the campus differs, so his sheet must not.
+ */
+function cstPinSql(tripId: string): string {
+  return `do $$
+declare
+  v_passenger uuid := (select id from auth.users where email = 'rana.nassar@net.demo.usj.test');
+  v_campus uuid := (select id from public.campuses where code = 'CST');
+  v_arrival timestamp;
+begin
+  select coalesce(t.latest_arrival_at, t.planned_arrival_at) at time zone 'Asia/Beirut' into v_arrival
+  from public.trips as t where t.id = '${tripId}';
+  if not found then
+    raise exception 'the seed has no trip ${tripId}';
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_passenger, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.create_passenger_request('to_campus', v_campus, 33.908, 35.58, 'Jal el Dib',
+    v_arrival::date, v_arrival::time);
+  reset role;
+end
+$$;
+`;
+}
+
+/**
  * SQL run on the local database after the reset and before the flow (its header says why); only with --reset.
  * No flow can wait out a request's life (03 RQ-5), so the trip tick's expiry job runs with a later p_now. An extra
  * ships switched off, so its flow turns its flag on; the next flow's reset turns it off again.
  */
 export function flowSql(file: string): string | undefined {
   if (file === 'notifications/inbox-routes.yaml') return TRIP_CHANGE_SQL;
+  if (file === 'find/post-pin-invited.yaml')
+    return cstPinSql('a2800000-0000-4000-8000-000000000001');
+  if (file === 'find/two-campuses.yaml') return cstPinSql('a2800000-0000-4000-8000-000000000002');
   if (file === 'requests/expired.yaml')
     return "select private.job_expire_requests(now() + interval '3 days');\n";
   const flag = FLOW_FLAGS[file];
@@ -192,6 +226,7 @@ export function flowTimeoutMs(file: string): number {
     'find/campus-separation.yaml',
     'requests/auto-withdraw.yaml',
     'e4/double-blind.yaml',
+    'find/post-pin-invited.yaml',
   ].includes(file)
     ? 900_000
     : 600_000;

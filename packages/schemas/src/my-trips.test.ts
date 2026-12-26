@@ -254,6 +254,14 @@ describe('parseTripChange', () => {
     expect(parseTripChange({ ...change, fields: car })?.fields).toEqual(car);
   });
 
+  it('keeps a change of the cost share choice alone, so it is not read as changed back', () => {
+    const choice = [
+      { name: 'price_cap_minor', old: null, new: 300 },
+      { name: 'price_mode', old: 'auto', new: 'lowered' },
+    ];
+    expect(parseTripChange({ ...change, fields: choice })?.fields).toEqual(choice);
+  });
+
   it('reads a change whose merged fields all came back to their old value as an empty list', () => {
     expect(parseTripChange({ ...change, fields: [] })?.fields).toEqual([]);
   });
