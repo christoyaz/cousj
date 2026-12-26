@@ -35,7 +35,7 @@ as $$
 $$;
 revoke all on function private.seat_price(uuid, integer, timestamptz, uuid) from public, anon, authenticated, service_role;
 
--- 06 §12: one alert to each active admin that a seat could not be priced; one per seat and admin. It never raises:
+-- x3 §3.3: one alert to each active admin that a seat could not be priced; one per seat and admin. It never raises:
 -- the caller is inside an arrival, an interruption or a decision that must go through.
 create function private.alert_settlement(p_booking_id uuid) returns void
 language plpgsql volatile security definer set search_path = ''
@@ -197,8 +197,13 @@ begin
     return null;
   end if;
   if new.status in ('driver_no_show', 'cancelled_by_system') then
-    update public.bookings as b set price_final_minor = null
-    where b.id = new.id and b.price_final_minor is not null;
+    begin
+      update public.bookings as b set price_final_minor = null
+      where b.id = new.id and b.price_final_minor is not null;
+    exception when others then
+      raise warning 'settlement of booking %: %', new.id, sqlstate;
+      perform private.alert_settlement(new.id);
+    end;
   elsif new.status in ('completed', 'no_show') then
     begin
       -- No divisor yet, or none that counted a seat: it is set now, this seat included.
@@ -219,7 +224,7 @@ create trigger bookings_settle_resolved after update of status on public.booking
   for each row when (old.status = 'disputed' and new.status is distinct from old.status)
   execute function private.bookings_settle_resolved();
 
--- 06 §12 as amended (B70): staff.settlement_failed. Copied whole from 20261225348900 with the one event added.
+-- 03 §3.20 as amended (B70): staff.settlement_failed. Copied whole from 20261225348900 with the one event added.
 -- replaces: private.push_catalogue 20261225348900
 create or replace function private.push_catalogue(p_event text) returns jsonb
 language sql immutable parallel safe set search_path = ''

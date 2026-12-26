@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(36);
+select plan(42);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -276,6 +276,56 @@ select is((select count(*)::integer from public.notifications as n where n.type 
 select is((select auth.uid()), pg_temp.uid('ADM'), 'and is still the one acting afterwards');
 select set_config('request.jwt.claims', '', true);
 drop trigger cousj_test_boom on public.bookings;
+
+-- A dispute decided after an interruption.
+update public.vehicle_models set l_per_100km = 15.6810 where slug = 'fixture-hatch';
+select pg_temp.trip(19);
+select pg_temp.start(19);
+select pg_temp.set_seat(19, 'U-PIN', 'completed');
+select pg_temp.set_trip(19, 'cancelled');
+select pg_temp.set_seat(19, 'U-INV', 'disputed');
+set constraints all immediate;
+set constraints all deferred;
+select pg_temp.set_seat(19, 'U-INV', 'completed');
+select is(pg_temp.finals(19), '230|230', 'interrupted: the on-board seat settles at its decision');
+
+-- A newer table between the stop and the decision: the booking's rows are read, and a kept amount stays.
+select pg_temp.trip(18);
+select pg_temp.start(18);
+select pg_temp.set_seat(18, 'U-PIN', 'no_show');
+select pg_temp.set_seat(18, 'U-INV', 'disputed');
+select pg_temp.set_trip(18, 'arrived');
+select is(pg_temp.finals(18), '230|-', 'a passenger no-show at arrival shares the cost and pays');
+update public.fuel_prices set status = 'superseded' where status = 'approved';
+select svc.ingest_fuel_price('2026-10-02', 2000000, 2012000, 1950000, repeat('d', 64));
+update public.fuel_prices set status = 'approved', decided_at = now() where effective_on = '2026-10-02';
+select pg_temp.set_seat(18, 'U-INV', 'completed');
+select is(pg_temp.finals(18), '230|230', 'settled from the rows of the booking, not the newer table');
+update public.app_settings set value = 'false' where key = 'features.pricing';
+select pg_temp.set_seat(18, 'U-PIN', 'disputed');
+select pg_temp.set_seat(18, 'U-PIN', 'no_show');
+select is(pg_temp.finals(18), '230|230', 'a kept amount is not priced again');
+update public.app_settings set value = 'true' where key = 'features.pricing';
+
+-- A fault while the divisor is set never stops the arrival.
+create function public.cousj_test_divisor() returns trigger
+language plpgsql as $$
+begin
+  raise exception 'boom';
+end;
+$$;
+select pg_temp.trip(20);
+select pg_temp.start(20);
+create trigger cousj_test_divisor before update of final_paid_seats on public.trips
+  for each row execute function public.cousj_test_divisor();
+select pg_temp.set_seat(20, 'U-PIN', 'completed');
+select pg_temp.set_seat(20, 'U-INV', 'completed');
+delete from public.notifications where type = 'staff.settlement_failed';
+select pg_temp.set_trip(20, 'arrived');
+select is((pg_temp.t(20)).status::text || '|' || pg_temp.finals(20), 'arrived|-|-', 'a divisor fault: the trip arrives');
+select is((select count(*)::integer from public.notifications as n where n.type = 'staff.settlement_failed'), 2,
+  'and each finished seat is alerted');
+drop trigger cousj_test_divisor on public.trips;
 
 -- With pricing off every amount is zero, and nothing is raised.
 update public.app_settings set value = 'false' where key = 'features.pricing';
