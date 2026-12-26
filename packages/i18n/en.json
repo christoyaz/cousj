@@ -1197,6 +1197,7 @@
   "notifications.booking.removed_by_driver.title": "Your seat was cancelled",
   "notifications.booking.cancelled_by_system.title": "A booking was cancelled, no fee",
   "notifications.booking.renewed.title": "Seat renewed",
+  "notifications.booking.renewed_price_up.title": "Your weekly seat's cost share went up",
   "notifications.booking.renewal_needs_funds.title": "Top up to renew your seat",
   "notifications.booking.renewal_skipped.title": "Your weekly seat couldn't be booked",
   "notifications.booking.renewal_skipped.title.dated": "Your weekly seat on {{date}} couldn't be booked",
