@@ -6,8 +6,8 @@ The brief is met by the core. The extras are planned after the core quality gate
 
 ## How the flags stand
 
-- The eleven extra flags are rows of `app_settings`, seeded `false` in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only until their step opens them ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)); so far only `features.urgence` ([`20261225347600_b79_urgence_switch.sql`](../../supabase/migrations/20261225347600_b79_urgence_switch.sql)) and `features.ratings` ([`20261225350200_b77_ratings_switch.sql`](../../supabase/migrations/20261225350200_b77_ratings_switch.sql)) have been.
-- The twelfth flag, `features.live_location`, is **not an extra**. Live location is part of the core; the flag is `true` and editable, so an admin can switch sharing off.
+- The extra flags are rows of `app_settings`, seeded `false`, most of them in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only until their step opens them ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)); so far only `features.urgence` ([`20261225347600_b79_urgence_switch.sql`](../../supabase/migrations/20261225347600_b79_urgence_switch.sql)) and `features.ratings` ([`20261225350200_b77_ratings_switch.sql`](../../supabase/migrations/20261225350200_b77_ratings_switch.sql)) have been.
+- One more flag, `features.live_location`, is **not an extra**. Live location is part of the core; the flag is `true` and editable, so an admin can switch sharing off.
 - X2 has no flag. The design governs it with a setting `traffic.provider`; that row does not exist yet, and the code always uses `none`.
 - Why not enabled: the extras start only after the core quality gate (B55), and no mini-gate has passed ([steps.md](../steps.md)).
 
@@ -41,7 +41,7 @@ Flag `features.wallet`. Not built yet (steps B81 to B88): no ledger, no MockWall
 
 ## X7 · Comforts
 
-Not built yet (steps B89 to B97).
+Partly built (B93, B95), switched off: the per-type notification settings (database and the app's screen) and the database side of the console's operational numbers. The rest is not built yet (steps B89 to B97).
 
 | Comfort                                 | Flag                                | Design   |
 | --------------------------------------- | ----------------------------------- | -------- |
@@ -50,7 +50,7 @@ Not built yet (steps B89 to B97).
 | Group chat                              | `features.group_chat`               | 05       |
 | Per-type notification settings          | `features.notification_preferences` | 05       |
 | Place-name search (curated places only) | `features.place_search`             | 08 §23   |
-| Admin statistics page                   | none                                | 06 §9.14 |
+| Admin statistics page                   | `features.admin_stats`              | 06 §9.14 |
 | Offline trip card                       | `features.offline_card`             | 05 §9.3  |
 
 TODO(docs): one full sub-chapter for each extra that ships, at its mini-gate (B60, B67, B73, B77, B80, B88, B97).
