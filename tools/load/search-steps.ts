@@ -227,6 +227,7 @@ export async function runSearchSteps(planned: SearchPlan, deps: Deps): Promise<R
   // members of steps 1 and 2 are still searching for the first time.
   const probe = planned.members.at(-1) ?? first;
   let listed = 0;
+  let refused: number | null = null;
   try {
     const response = await deps.fetcher(`${planned.api}/functions/v1/search-trips`, {
       method: 'POST',
@@ -235,11 +236,15 @@ export async function runSearchSteps(planned: SearchPlan, deps: Deps): Promise<R
     });
     const parsed = (await response.json()) as { results?: unknown } | null;
     if (response.status === 200 && Array.isArray(parsed?.results)) listed = parsed.results.length;
+    else refused = response.status;
   } catch {
     throw new RunRefused('the first search could not be read');
   }
   if (listed === 0) {
-    const halted = 'the first search returned no trip: reset the demo data first';
+    const halted =
+      refused === null
+        ? 'the first search returned no trip: reset the demo data first'
+        : `the first search was not a good answer (${String(refused)})`;
     deps.log(halted);
     return { steps: [], halted };
   }

@@ -469,7 +469,8 @@ describe('runSearchSteps', () => {
       log: () => undefined,
     });
     expect(out.steps).toEqual([]);
-    expect(out.halted).toMatch(/the first search returned no trip/);
+    expect(out.halted).toMatch(/the first search was not a good answer \(500\)/);
+    expect(out.halted).not.toMatch(/reset/);
   });
 
   it('counts the answers that returned a trip, and goes on while a step has any', async () => {

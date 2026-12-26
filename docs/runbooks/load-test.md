@@ -66,7 +66,10 @@ Christo allows that size and the runner is changed.
 What it answers: how much a member's first search costs when 5, 10 and then 20 members search at once, and which part of the
 host bends. `tools/load/search-steps.ts`: 5 members search at once, 150 s of quiet, 10 at once, 150 s of quiet, 20 at once, 10 s,
 the same 20 again (the warm reading); about 5 and a half minutes. One search per member per step, to the `search-trips` function as the
-app does. It refuses anything but `https://api.cousj-staging.duckdns.org`, the backup and nightly windows, a token file inside
+app does. Before step 1 the last member of the file makes one search: with no good answer, or no trip in it, no step starts
+(the matching demo trip is dated the day after a demo reset, so reset the data the same Beirut day). Each step prints how
+many of its searches returned a trip and stops if none did; a driver does not see their own trip, so one short of the step
+size is expected. It refuses anything but `https://api.cousj-staging.duckdns.org`, the backup and nightly windows, a token file inside
 the repository, fewer than 20 members and any member who is not an invented demo persona, and it needs `COUSJ_STEPS_GO=yes`
 (set only after the coordinator and Christo said go, with the start time told to Christo first). It looks at the clock before every step and halts if a quiet window has begun, refuses a start whose end would reach
 one, stops when more than 1 % of the answers of the run so far (from 10 answers) were not a good 200, or at once when a whole
