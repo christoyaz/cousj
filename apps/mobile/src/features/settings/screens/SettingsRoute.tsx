@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import type { NavApp } from '../../trip';
 import { phonePorts, type PhonePorts } from '../phone-ports';
-import { useNotificationPreferences } from '../queries';
+import { useNotificationTypesRow } from '../queries';
 import { SettingsScreen, type PhoneState } from './SettingsScreen';
 
 const NOTIFICATION_STATE = {
@@ -37,7 +37,7 @@ export function SettingsRoute({ ports = phonePorts }: { ports?: PhonePorts } = {
   const [location, setLocation] = useState<PhoneState | null>(null);
   const [navApp, setNavAppState] = useState<NavApp | null>(null);
 
-  const types = useNotificationPreferences();
+  const types = useNotificationTypesRow();
   const refreshTypes = types.refresh;
 
   const readStates = useCallback(() => {
@@ -80,7 +80,7 @@ export function SettingsRoute({ ports = phonePorts }: { ports?: PhonePorts } = {
       location={location}
       navApp={navApp}
       android={ports.android}
-      notificationTypes={types.query.status === 'ready'}
+      notificationTypes={types.shown}
       emergency={emergency}
       onOpenPhoneSettings={ports.openSettings}
       onChooseNavApp={(app) => {

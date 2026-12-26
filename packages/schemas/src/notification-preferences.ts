@@ -1,5 +1,5 @@
 // get_notification_preferences() and set_notification_preferences()'s answer (B93; 05 M65; review-log X7-4):
-// M65's five switches, all booleans. Built by 20261223130000_b93_notification_preferences.sql. A missing or
+// M65's five switches, all booleans. Built by 20261225352100_b93_notification_preferences.sql. A missing or
 // mistyped switch is null.
 import { z } from 'zod';
 

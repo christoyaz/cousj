@@ -1,53 +1,68 @@
 // The settings pages' calls (05 §2: screens call hooks from here, never Supabase), through @cousj/api-client and
-// parsed by @cousj/schemas, each under the 10 s limit of 05 §4.4. M65's switches exist only while the server
-// answers them (features.notification_preferences), so M64 reads them too to decide whether to show its row.
+// parsed by @cousj/schemas, each under the 10 s limit of 05 §4.4.
 import {
+  getFeatureFlag,
   getNotificationPreferences,
   setNotificationPreferences,
   type NotificationPreferences,
-  type RpcResult,
 } from '@cousj/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadAgainAfterFailure } from '../../lib/retry-read';
 import { getSupabase } from '../../lib/supabase';
-
-export const SETTINGS_TIMEOUT_MS = 10_000;
+import { withinLimit } from '../../lib/within-limit';
 
 export type PreferencesQuery =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'ready'; switches: NotificationPreferences };
 
-async function withTimeout(
-  call: (signal: AbortSignal) => Promise<RpcResult<NotificationPreferences>>,
-): Promise<NotificationPreferences | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SETTINGS_TIMEOUT_MS);
-  try {
-    const result = await call(controller.signal);
-    return result.error === null ? result.data : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-const read = () => withTimeout((signal) => getNotificationPreferences(getSupabase(), signal));
-
-function same(a: NotificationPreferences, b: NotificationPreferences): boolean {
-  return (
-    a.requests === b.requests &&
-    a.tripChanges === b.tripChanges &&
-    a.reminders === b.reminders &&
-    a.messages === b.messages &&
-    a.savedRides === b.savedRides
+async function read(): Promise<NotificationPreferences | null> {
+  const result = await withinLimit(
+    (signal) => getNotificationPreferences(getSupabase(), signal),
+    new AbortController(),
   );
+  return result.error === null ? result.data : null;
 }
 
 /**
- * The caller's switches, ways to read them again, and one save at a time: the switch moves at once. A save with no
- * good answer may still have reached the server, so the switches are read again; they go back only if that read
- * fails too.
+ * Whether M64 shows the "Notification types" row (features.notification_preferences, 05 §4.5). A lost read changes
+ * nothing shown, and is tried twice more by itself (lib/retry-read); `refresh` reads again, as on a return.
+ */
+export function useNotificationTypesRow(): { shown: boolean; refresh: () => void } {
+  const [shown, setShown] = useState(false);
+  const [asked, setAsked] = useState(0);
+  const [failedAt, setFailedAt] = useState<number | null>(null);
+  const retry = useReadAgainAfterFailure(failedAt, String(asked));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let live = true;
+    void withinLimit(
+      (signal) => getFeatureFlag(getSupabase(), 'notification_preferences', signal),
+      controller,
+    ).then((result) => {
+      if (!live) return;
+      setFailedAt(result.error === null ? null : retry);
+      if (result.error === null) setShown(result.data);
+    });
+    return () => {
+      live = false;
+      controller.abort();
+    };
+  }, [asked, retry]);
+
+  const refresh = useCallback(() => {
+    setFailedAt(null);
+    setAsked((count) => count + 1);
+  }, []);
+
+  return { shown, refresh };
+}
+
+/**
+ * The caller's switches, a way to read them again, and one save at a time: only the switch pressed is sent, and it
+ * moves at once. A save with no good answer may still have reached the server, so the switches are read again; the
+ * one pressed goes back only if that read fails too.
  */
 export function useNotificationPreferences(): {
   query: PreferencesQuery;
@@ -55,9 +70,7 @@ export function useNotificationPreferences(): {
   saveFailed: boolean;
   /** Reads again from the start, with the loading state (M65's retry). */
   reload: () => void;
-  /** Reads again quietly: what is shown stays unless the new read succeeds. */
-  refresh: () => void;
-  save: (next: NotificationPreferences) => void;
+  save: (key: keyof NotificationPreferences, on: boolean) => void;
 } {
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState<PreferencesQuery>({ status: 'loading' });
@@ -69,20 +82,12 @@ export function useNotificationPreferences(): {
   useEffect(() => {
     let live = true;
     void read().then((switches) => {
-      if (!live) return;
-      setQuery((shown) => {
-        if (switches !== null) return { status: 'ready', switches };
-        return shown.status === 'ready' ? shown : { status: 'error' };
-      });
+      if (live) setQuery(switches === null ? { status: 'error' } : { status: 'ready', switches });
     });
     return () => {
       live = false;
     };
   }, [attempt]);
-
-  const refresh = useCallback(() => {
-    if (!busy.current) setAttempt((count) => count + 1);
-  }, []);
 
   const reload = useCallback(() => {
     setQuery({ status: 'loading' });
@@ -90,26 +95,28 @@ export function useNotificationPreferences(): {
   }, []);
 
   const save = useCallback(
-    (next: NotificationPreferences) => {
+    (key: keyof NotificationPreferences, on: boolean) => {
       if (busy.current || query.status !== 'ready') return;
       const before = query.switches;
       busy.current = true;
       setSaving(true);
       setSaveFailed(false);
-      setQuery({ status: 'ready', switches: next });
+      setQuery({ status: 'ready', switches: { ...before, [key]: on } });
       void (async () => {
-        const saved = await withTimeout((signal) =>
-          setNotificationPreferences(getSupabase(), next, signal),
+        const result = await withinLimit(
+          (signal) => setNotificationPreferences(getSupabase(), { [key]: on }, signal),
+          new AbortController(),
         );
+        const saved = result.error === null ? result.data : null;
         const stored = saved ?? (await read());
         busy.current = false;
         setSaving(false);
-        setSaveFailed(saved === null && (stored === null || !same(stored, next)));
+        setSaveFailed(saved === null && stored?.[key] !== on);
         setQuery({ status: 'ready', switches: stored ?? before });
       })();
     },
     [query],
   );
 
-  return { query, saving, saveFailed, reload, refresh, save };
+  return { query, saving, saveFailed, reload, save };
 }

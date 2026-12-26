@@ -7,15 +7,17 @@ import { useEffect } from 'react';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useConnection } from '../../../lib/connection';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton, AppText, ErrorState, Skeleton, SwitchRow } from '../../../ui';
+import { OfflineNotice } from '../../connection';
 import type { PreferencesQuery } from '../queries';
 
 export interface NotificationPreferencesScreenProps {
   query: PreferencesQuery;
   saving: boolean;
   saveFailed: boolean;
-  onChange: (switches: NotificationPreferences) => void;
+  onChange: (key: keyof NotificationPreferences, on: boolean) => void;
   onRetry: () => void;
   onBack: () => void;
   /** "Get help" on the error state opens M67 (05 §4.1). */
@@ -42,6 +44,7 @@ export function NotificationPreferencesScreen({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top } = useSafeAreaInsets();
+  const { offline } = useConnection();
   const title = t('settings.types.title');
   const failure = t('settings.types.saveFailed');
 
@@ -72,6 +75,7 @@ export function NotificationPreferencesScreen({
           {title}
         </AppText>
       </View>
+      <OfflineNotice loaded={query.status === 'ready'} />
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: theme.space['4'],
@@ -96,11 +100,16 @@ export function NotificationPreferencesScreen({
                 key={key}
                 label={t(label)}
                 checked={query.switches[key]}
-                disabled={saving}
-                onChange={(on) => onChange({ ...query.switches, [key]: on })}
+                disabled={saving || offline}
+                onChange={(on) => onChange(key, on)}
                 testID={`settings-types-${key}`}
               />
             ))}
+            {offline ? (
+              <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+                {t('states.offline.short')}
+              </AppText>
+            ) : null}
             <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
               {t('settings.types.always')}
             </AppText>

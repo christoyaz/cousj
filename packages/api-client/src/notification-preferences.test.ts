@@ -36,6 +36,18 @@ describe('the notification switches (B93; 05 M65)', () => {
     expect(client.rpc).toHaveBeenCalledWith('get_notification_preferences');
   });
 
+  it('sends null for a switch not named, so the server keeps it', async () => {
+    const client = fake({ data: WIRE, error: null, status: 200 });
+    await setNotificationPreferences(client, { messages: false }, signal);
+    expect(client.rpc).toHaveBeenCalledWith('set_notification_preferences', {
+      p_requests: null,
+      p_trip_changes: null,
+      p_reminders: null,
+      p_messages: false,
+      p_saved_rides: null,
+    });
+  });
+
   it('saves all five under the server names and reads what was saved', async () => {
     const client = fake({ data: WIRE, error: null, status: 200 });
     expect(await setNotificationPreferences(client, SWITCHES, signal)).toEqual({

@@ -2,6 +2,7 @@
 // switch back and says so; a failed read shows the error state with a retry.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
 import { NotificationPreferencesRoute } from '../screens/NotificationPreferencesRoute';
 
@@ -35,6 +36,7 @@ describe('NotificationPreferencesRoute (M65)', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     jest.useRealTimers();
+    resetConnection();
   });
 
   const toggle = (name: string) => screen.getByRole('switch', { name });
@@ -55,26 +57,64 @@ describe('NotificationPreferencesRoute (M65)', () => {
     expect(screen.getByText('Safety and account notices always come through.')).toBeOnTheScreen();
   });
 
-  it('saves a press and keeps what the server answered', async () => {
-    // Another phone turned Reminders off meanwhile: the screen shows the server's answer, not the press.
-    mockRpc.mockImplementation((name: string) =>
-      ok(
-        name === 'set_notification_preferences'
-          ? { ...ALL_ON, messages: false, reminders: false }
-          : ALL_ON,
-      ),
-    );
+  /** The function's own rule: a null argument keeps the switch as it is. */
+  const server = (stored: typeof ALL_ON) => (name: string, args?: unknown) => {
+    if (name === 'set_notification_preferences') {
+      for (const [arg, value] of Object.entries(args as Record<string, boolean | null>)) {
+        if (value !== null) stored[arg.slice(2) as keyof typeof ALL_ON] = value;
+      }
+    }
+    return ok({ ...stored });
+  };
+
+  it('saves only the switch pressed, so a change from another phone stays', async () => {
+    const stored = { ...ALL_ON };
+    mockRpc.mockImplementation(server(stored));
     await renderWithI18n(<NotificationPreferencesRoute />);
-    await fireEvent.press(await screen.findByRole('switch', { name: 'Messages' }));
+    await screen.findByRole('switch', { name: 'Messages' });
+    // Another phone turns Reminders off while this page is open.
+    stored.reminders = false;
+    await fireEvent.press(toggle('Messages'));
     expect(saves()[0]).toEqual({
-      p_requests: true,
-      p_trip_changes: true,
-      p_reminders: true,
+      p_requests: null,
+      p_trip_changes: null,
+      p_reminders: null,
       p_messages: false,
-      p_saved_rides: true,
+      p_saved_rides: null,
     });
     await waitFor(() => expect(toggle('Reminders before a trip')).not.toBeChecked());
     expect(toggle('Messages')).not.toBeChecked();
+    expect(stored.reminders).toBe(false);
+  });
+
+  it('gives up after 10 seconds on a call that never settles', async () => {
+    jest.useFakeTimers();
+    let reads = 0;
+    mockRpc.mockImplementation((name: string) => {
+      if (name === 'set_notification_preferences') return new Promise(() => undefined);
+      reads += 1;
+      return reads === 1 ? ok(ALL_ON) : fail();
+    });
+    await renderWithI18n(<NotificationPreferencesRoute />);
+    await fireEvent.press(await screen.findByRole('switch', { name: 'Messages' }));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(toggle('Messages')).toBeEnabled();
+    expect(screen.getByText("Couldn't save. Try again.")).toBeOnTheScreen();
+  });
+
+  it('offline, says so and takes no press (05 S-OFF)', async () => {
+    mockRpc.mockImplementation(() => ok(ALL_ON));
+    await renderWithI18n(<NotificationPreferencesRoute />);
+    await screen.findByRole('switch', { name: 'Messages' });
+    await act(() => setConnection({ offline: true }));
+    expect(toggle('Messages')).toBeDisabled();
+    expect(screen.getByText("You're offline.")).toBeOnTheScreen();
+    await fireEvent.press(toggle('Messages'));
+    expect(saves()).toHaveLength(0);
+    await act(() => setConnection({ offline: false }));
+    expect(toggle('Messages')).toBeEnabled();
   });
 
   it('moves the switch at once and takes no second press while the save runs', async () => {

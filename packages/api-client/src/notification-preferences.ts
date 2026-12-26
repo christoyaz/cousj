@@ -36,20 +36,22 @@ export async function getNotificationPreferences(
   );
 }
 
-/** Saves all five switches and answers what was saved. */
+/** Saves the switches given, leaves the others as the server has them (null), and answers all five. */
 export async function setNotificationPreferences(
   client: SaveNotificationPreferencesClient,
-  switches: NotificationPreferences,
+  changes: Partial<NotificationPreferences>,
   signal: AbortSignal,
 ): Promise<RpcResult<NotificationPreferences>> {
+  // The generated types give every argument as non-null; the function takes null and keeps that switch.
+  const kept = null as unknown as boolean;
   return settle(
     await client
       .rpc('set_notification_preferences', {
-        p_requests: switches.requests,
-        p_trip_changes: switches.tripChanges,
-        p_reminders: switches.reminders,
-        p_messages: switches.messages,
-        p_saved_rides: switches.savedRides,
+        p_requests: changes.requests ?? kept,
+        p_trip_changes: changes.tripChanges ?? kept,
+        p_reminders: changes.reminders ?? kept,
+        p_messages: changes.messages ?? kept,
+        p_saved_rides: changes.savedRides ?? kept,
       })
       .abortSignal(signal),
     signal,

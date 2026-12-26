@@ -9,13 +9,21 @@ import type { PhonePorts } from '../phone-ports';
 
 jest.mock('../../../lib/push-native', () => ({ expoPushPort: () => ({}) }));
 
-// X7's per-type switches: the row shows only when the server answers them (its flag is on).
-const mockRpc = jest.fn();
+// X7's per-type switches: the row shows only while features.notification_preferences is on.
+const mockFlag = jest.fn();
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
-    rpc: (name: string) => ({ abortSignal: () => mockRpc(name) as Promise<unknown> }),
+    from: () => ({
+      select: () => ({
+        eq: (_column: string, key: string) => ({
+          abortSignal: () => ({ maybeSingle: () => mockFlag(key) as Promise<unknown> }),
+        }),
+      }),
+    }),
   }),
 }));
+const flag = (value: boolean) => ({ data: { value }, error: null, status: 200 });
+const lost = { data: null, error: { code: '', message: 'network' }, status: 0 };
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -37,68 +45,63 @@ function ports(over: Partial<PhonePorts> = {}): PhonePorts {
 }
 
 describe('SettingsRoute (M64)', () => {
-  beforeEach(() =>
-    mockRpc.mockResolvedValue({
-      data: null,
-      error: { code: 'PT400', message: 'invalid_input' },
-      status: 400,
-    }),
-  );
+  beforeEach(() => mockFlag.mockReset().mockResolvedValue(flag(false)));
   afterEach(() => jest.restoreAllMocks());
 
-  it('hides the notification types while the server refuses them (flag off)', async () => {
-    await renderWithI18n(<SettingsRoute ports={ports()} />);
-    await screen.findByRole('button', { name: 'Location, On' });
-    expect(screen.queryByRole('button', { name: 'Notification types' })).toBeNull();
-  });
-
-  it('shows the notification types once the server answers them, and opens M65', async () => {
-    mockRpc.mockResolvedValue({
-      data: {
-        requests: true,
-        trip_changes: true,
-        reminders: true,
-        messages: true,
-        saved_rides: true,
-      },
-      error: null,
-      status: 200,
-    });
-    await renderWithI18n(<SettingsRoute ports={ports()} />);
-    await fireEvent.press(await screen.findByRole('button', { name: 'Notification types' }));
-    expect(mockPush).toHaveBeenCalledWith('/settings/notifications');
-  });
-
-  it('reads the types again when the app comes back, and keeps a row already shown', async () => {
+  const row = () => screen.queryByRole('button', { name: 'Notification types' });
+  /** The app's state listeners, to bring it back to the front by hand. */
+  function resumable(): () => Promise<void> {
     const listeners: ((state: AppStateStatus) => void)[] = [];
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
       listeners.push(handler);
       return { remove: jest.fn() };
     });
-    const resume = () =>
+    return () =>
       act(async () => {
         listeners.forEach((listener) => listener('active'));
         await Promise.resolve();
       });
+  }
+
+  it('hides the notification types while their flag is off', async () => {
     await renderWithI18n(<SettingsRoute ports={ports()} />);
     await screen.findByRole('button', { name: 'Location, On' });
-    expect(screen.queryByRole('button', { name: 'Notification types' })).toBeNull();
-    mockRpc.mockResolvedValue({
-      data: {
-        requests: true,
-        trip_changes: true,
-        reminders: true,
-        messages: true,
-        saved_rides: true,
-      },
-      error: null,
-      status: 200,
+    expect(mockFlag).toHaveBeenCalledWith('features.notification_preferences');
+    expect(row()).toBeNull();
+  });
+
+  it('shows the notification types while the flag is on, and opens M65', async () => {
+    mockFlag.mockResolvedValue(flag(true));
+    await renderWithI18n(<SettingsRoute ports={ports()} />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Notification types' }));
+    expect(mockPush).toHaveBeenCalledWith('/settings/notifications');
+  });
+
+  it('follows the flag when the app comes back, and keeps the row through a lost read', async () => {
+    const resume = resumable();
+    await renderWithI18n(<SettingsRoute ports={ports()} />);
+    await screen.findByRole('button', { name: 'Location, On' });
+    mockFlag.mockResolvedValue(flag(true));
+    await resume();
+    expect(row()).toBeOnTheScreen();
+    mockFlag.mockResolvedValue(lost);
+    await resume();
+    expect(row()).toBeOnTheScreen();
+    mockFlag.mockResolvedValue(flag(false));
+    await resume();
+    expect(row()).toBeNull();
+  });
+
+  it('tries a lost first read again by itself', async () => {
+    jest.useFakeTimers();
+    mockFlag.mockResolvedValueOnce(lost).mockResolvedValue(flag(true));
+    await renderWithI18n(<SettingsRoute ports={ports()} />);
+    expect(row()).toBeNull();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(4_000);
     });
-    await resume();
-    expect(screen.getByRole('button', { name: 'Notification types' })).toBeOnTheScreen();
-    mockRpc.mockResolvedValue({ data: null, error: { message: 'offline' }, status: 0 });
-    await resume();
-    expect(screen.getByRole('button', { name: 'Notification types' })).toBeOnTheScreen();
+    expect(row()).toBeOnTheScreen();
+    jest.useRealTimers();
   });
 
   it('reads the phone states and opens the phone settings from a row', async () => {
