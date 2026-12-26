@@ -47,6 +47,7 @@ describe('bookedSoon', () => {
       riding('later', { departsAt: '2026-12-22T04:00:01+00:00' }),
       riding('gone', { departsAt: '2026-12-20T03:59:00+00:00' }),
       riding('arrived', { tripStatus: 'completed' }),
+      driving('there', { tripStatus: 'arrived' }),
       driving('mine'),
       driving('empty', { passengers: 0 }),
       driving('off', { status: 'cancelled', tripStatus: 'cancelled' }),
