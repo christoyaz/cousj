@@ -282,10 +282,10 @@ select is(pg_temp.error_of('select private.setting(''no.such_key'')') - 'detail'
 -- 03 §1.2 feature: true only when features.<name> is true; every flag is false until its step ships.
 select is(
   (select array_agg(s.key order by s.key) from public.app_settings as s where s.key like 'features.%'),
-  array['features.group_chat', 'features.instant_booking', 'features.live_location', 'features.notification_preferences',
+  array['features.admin_stats', 'features.group_chat', 'features.instant_booking', 'features.live_location', 'features.notification_preferences',
     'features.offline_card', 'features.place_search', 'features.pricing', 'features.ratings', 'features.saved_searches',
     'features.urgence', 'features.vehicles', 'features.wallet'],
-  'the 12 features.* rows of 03 §1.6 exist');
+  'the 13 features.* rows of 03 §1.6 exist');
 select is(
   (select count(*)::int from public.app_settings as s
    where s.key like 'features.%' and s.key <> 'features.live_location'
@@ -432,8 +432,8 @@ select is(
    where s.visibility = 'member' and s.key not like 'fixture.%'),
   array['cancel.driver_late_before', 'cancel.driver_reason_max_chars', 'cancel.grace_after_accept_min',
     'cancel.passenger_late_before', 'cancel.passenger_late_fee_pct', 'chat.max_chars', 'contest.window',
-    'features.group_chat', 'features.instant_booking', 'features.live_location', 'features.notification_preferences',
-    'features.offline_card', 'features.place_search', 'features.pricing', 'features.ratings', 'features.saved_searches',
+    'features.admin_stats', 'features.group_chat', 'features.instant_booking', 'features.live_location',
+    'features.notification_preferences', 'features.offline_card', 'features.place_search', 'features.pricing', 'features.ratings', 'features.saved_searches',
     'features.urgence', 'features.vehicles', 'features.wallet', 'late.full_refund_after_s', 'late.grace_s',
     'late.half_refund_pct', 'late.reevaluate_window', 'noshow.absent_after_pickup', 'noshow.driver_report_after_pickup',
     'profile', 'ratings.min_for_average', 'ratings.prompt_after_arrival', 'ratings.window', 'request.note_max_chars',
