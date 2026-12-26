@@ -50,6 +50,8 @@ function carried(row: MyTrip, old: OfflineCard): OfflineCard {
   return {
     ...old,
     ...times,
+    // The list hides a driver the page may still name (a sanction, a block).
+    driverName: row.driver === null ? null : old.driverName,
     pickupAt: row.pickupEtaAt ?? old.pickupAt,
     promisedAt: row.promisedPickupAt ?? old.promisedAt,
   };

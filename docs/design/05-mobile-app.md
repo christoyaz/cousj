@@ -191,7 +191,7 @@
 | `expo-file-system` + `expo-sharing` | SDK 57 | "Download my data" | Core |
 | `expo-image` | SDK 57 | avatar and car photos | X1 |
 | `expo-image-picker` + `expo-image-manipulator` | SDK 57 | photo pick/crop; re-encoding strips EXIF (incl. GPS) | X1 |
-| `@tanstack/react-query-persist-client` + `@tanstack/query-async-storage-persister` | 5.104.x | encrypted offline trip card | X7 |
+| `@tanstack/react-query-persist-client` + `@tanstack/query-async-storage-persister` | 5.104.x | not used: the offline trip card is written through `LargeSecureStore` (§9.3, B96 as built) | X7 |
 
 **Dev dependencies:** `typescript` (strict), `jest-expo`, `@testing-library/react-native`, `eslint-config-expo`, `eslint-plugin-react-native-a11y`, a no-literal-strings rule (`react/jsx-no-literals` scoped to JSX text), `prettier`, `i18next-cli` (key extraction and completeness check). *Amended Sun 18 Oct 2026 (S0-156, B04a): `i18next-cli` is replaced by `tools/checks/i18n.ts` and `react/jsx-no-literals` by ESLint's `no-restricted-syntax` (09 §2.6 as amended).*
 
