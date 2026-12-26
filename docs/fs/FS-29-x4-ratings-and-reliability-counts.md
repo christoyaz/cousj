@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-- `features.ratings` is on. It is off today: turning it on waits for a new privacy notice version, a legal text only the student approves, and for a migration that makes the setting editable in the console. While it is off, `submit_rating` refuses, the lists are empty and no card carries a rating or a count.
+- `features.ratings` is on. It is off today: turning it on waits for a new privacy notice version, a legal text only the student approves. An admin then switches it on from the console. While it is off, `submit_rating` refuses, the lists are empty and no card carries a rating or a count.
 - To rate: the member was the driver or the passenger of a seat that was completed, `ratings.window` has not closed, and neither side has blocked the other.
 
 <!-- /hand:preconditions -->

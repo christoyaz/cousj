@@ -170,3 +170,36 @@ describe('what eas.json may ask of Expo', () => {
     );
   });
 });
+
+// The first build in Expo (26 Dec 2026) failed at install: its image had Node 22 and another pnpm, and
+// pnpm-workspace.yaml sets engineStrict. Each profile therefore names both, held to the repository's own pins.
+describe('the Node and pnpm that Expo builds with', () => {
+  const file = (path: string): string => readFileSync(join(repoRoot, path), 'utf8');
+  const profiles = Object.entries(
+    (
+      JSON.parse(file('apps/mobile/eas.json')) as {
+        build: Record<string, { node?: string; pnpm?: string }>;
+      }
+    ).build,
+  );
+  const root = JSON.parse(file('package.json')) as {
+    engines: { node: string };
+    packageManager: string;
+  };
+  const number = (version: string): number[] => version.split('.').map(Number);
+  const order = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true });
+
+  it.each(profiles)('%s pins an exact Node that .nvmrc and engines allow', (_name, profile) => {
+    const node = profile.node ?? '';
+    expect(node).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(number(node)[0]).toBe(Number(file('.nvmrc').trim()));
+    const range = /^>=(\d+\.\d+) <(\d+)$/.exec(root.engines.node);
+    expect(range, 'the shape of engines.node this test reads').not.toBeNull();
+    expect(order(node, `${range?.[1] ?? ''}.0`)).toBeGreaterThanOrEqual(0);
+    expect(number(node)[0]).toBeLessThan(Number(range?.[2]));
+  });
+
+  it.each(profiles)('%s pins the pnpm of packageManager', (_name, profile) => {
+    expect(`pnpm@${profile.pnpm ?? ''}`).toBe(root.packageManager.split('+')[0]);
+  });
+});

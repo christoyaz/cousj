@@ -357,6 +357,8 @@ describe('RequestRoute (M29)', () => {
       await screen.findByRole('button', { name: 'Maya Khoury, Verified, asks for a seat' }),
     );
     await waitFor(() => expect(rendered.getPathname()).toBe(`/person/${MAYA.id}`));
+    // With the trip, so a driver's card can show its car (05 M35).
+    expect(rendered.getSearchParams()['context']).toMatch(/^trip:[0-9a-f-]{36}$/u);
     expect(await screen.findByTestId('person-stub')).toBeOnTheScreen();
   });
 

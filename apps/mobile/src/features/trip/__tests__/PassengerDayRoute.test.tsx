@@ -676,6 +676,21 @@ describe('TripDayRoute for a booked passenger', () => {
     });
   });
 
+  it("says the driver's car under the driver (05 M36 peek, X1)", async () => {
+    serve({
+      get_trip_vehicle: () =>
+        ok({
+          make: 'Zephyrine',
+          model: 'Moulin',
+          category: 'family_sedan',
+          colour: 'grey',
+          plate: 'X424242',
+        }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Grey Zephyrine Moulin · X 424242')).toBeOnTheScreen();
+  });
+
   it('opens the driver person card from the driver row', async () => {
     mockNow = at('07:50');
     mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
@@ -683,7 +698,7 @@ describe('TripDayRoute for a booked passenger', () => {
     await fireEvent.press(await screen.findByRole('button', { name: /^Maya Khoury/ }));
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/person/[userId]',
-      params: { userId: DRIVER },
+      params: { userId: DRIVER, context: `trip:${TRIP}` },
     });
   });
 });

@@ -282,7 +282,11 @@ export function RequestRoute() {
           // Not while an answer is on its way or sent: the card would be pushed over this page, and the answer's
           // own navigation (a replace) would then replace the card instead of this page.
           if (answered.current || sending.current) return;
-          router.push({ pathname: '/person/[userId]', params: { userId: otherId } });
+          // The trip goes along, so a driver's card shows that trip's car (05 M35, X1).
+          router.push({
+            pathname: '/person/[userId]',
+            params: { userId: otherId, context: `trip:${query.request.trip.id}` },
+          });
         };
   const invite = toInviteToQuote(query.request);
   if (invite !== null) {

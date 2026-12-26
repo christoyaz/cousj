@@ -15,6 +15,7 @@ import { ErrorState, Skeleton } from '../../../ui';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { endLiveSharing } from '../../live/live-start';
 import { useLiveCar } from '../../live/useLiveCar';
+import { TripCar } from '../../vehicles';
 import { driverDay } from '../trip-day-driver';
 import { passengerDay } from '../trip-day-passenger';
 import { useNow } from '../useNow';
@@ -77,8 +78,15 @@ function PassengerDayRoute({
           pickupCode={pickupCode}
           car={car}
           focused={focused}
+          // the plate goes with the seat: read again when the seat's status changes
+          vehicle={<TripCar key={trip.myBooking.status} tripId={trip.id} />}
           onBack={() => router.back()}
-          onDriver={(userId) => router.push({ pathname: '/person/[userId]', params: { userId } })}
+          onDriver={(userId) =>
+            router.push({
+              pathname: '/person/[userId]',
+              params: { userId, context: `trip:${trip.id}` },
+            })
+          }
           onMessage={(conversationId) =>
             router.push({ pathname: '/chat/[conversationId]', params: { conversationId } })
           }
