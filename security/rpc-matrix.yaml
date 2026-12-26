@@ -2329,6 +2329,25 @@ rpcs:
     deny:
       anon: '42501'
     others: '42501'
+  # B69 part 3 (04 §7.7.1, S0-139; 02 §6.11.3 "No DML (svc.ingest_fuel_price ...)"): drafted by Claude from 02 §1.3's
+  # service_role row. Only the Edge Function fuel-price-fetch calls them; their rules are proven by the hand-written
+  # supabase/tests/database/85-fuel-ingest.test.sql. The price is made up.
+  svc.ingest_fuel_price:
+    call: "svc.ingest_fuel_price('2026-01-06', 2000000, 2010000, 1900000, repeat('b', 64))"
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules:
+      missing_value_or_bad_hash: invalid_input
+  svc.fuel_fetch_failed:
+    call: "svc.fuel_fetch_failed('timeout')"
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules:
+      not_a_code: invalid_input
   # B15 slice (03 §1.1, §3.7, §4.3; 02 §6.4.2): drafted by Claude from 03 §4.3's service-RPC table ("trip-quote |
   # Validates the shape and inserts the immutable quote"). The rules rows are proven by the hand-written
   # supabase/tests/database/18-route-quotes.test.sql. The call is a valid publish quote of U-DRV, to CST.
@@ -2665,6 +2684,7 @@ private:
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
     - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
+    - private.alert_fuel_price(text, text) # B69 part 3, 06 §9.12: tells every admin that a fuel price or its fetch failed
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
     # B75, 02 §6.9.1: the aggregate over revealed ratings, run inside submit_rating.
     - private.refresh_rating(uuid)
