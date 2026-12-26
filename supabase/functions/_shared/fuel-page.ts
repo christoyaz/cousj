@@ -7,7 +7,7 @@
 // table only a few plain elements stand, with no inline style but a few harmless ones and no colour or ground
 // attribute. The rest of the page is judged by shape: it holds no figure of a fuel price's size (millions, grouped or
 // of seven digits and more), no entity this reader cannot decode, no other table naming a fuel, no fuel name followed
-// by a price and no "weekly fuel price" title with a figure near it. HTML a browser would read otherwise than this reader is
+// by a price and no "weekly fuel price" title with a figure near it. Attribute values are not judged. HTML a browser would read otherwise than this reader is
 // refused too. Hiding by a style sheet, a class or a script is not seen. The figures read are not judged here: the
 // hard checks are svc.ingest_fuel_price's. No HTML is kept or rendered; the page is read in one pass, so a hostile one
 // costs no more than its size.
@@ -38,7 +38,6 @@ const RAW = new Set([
   'textarea',
   'title',
   'noscript',
-  'template',
   'iframe',
   'noembed',
   'noframes',
@@ -191,7 +190,9 @@ function tokens(html: string): Token[] | null {
   const out: Token[] = [];
   let at = 0;
   // Inside <svg> or <math> a browser reads the content of a <style> and the like as markup.
-  let foreign = 0;
+  const roots: string[] = [];
+  // Where the open <template> began. Its content is read as HTML, to find where it ends, then dropped.
+  let template: number | null = null;
   while (at < html.length) {
     const next = html.indexOf('<', at);
     if (next !== at) {
@@ -225,27 +226,38 @@ function tokens(html: string): Token[] | null {
     at = rest.end;
     const name = (tag[2] ?? '').toLowerCase();
     const open = tag[1] === '';
-    if (open && name === 'plaintext') return null;
+    // A browser shows nothing of a page it takes as frames.
+    if (open && (name === 'plaintext' || name === 'frameset')) return null;
     const root = name === 'svg' || name === 'math';
-    if (foreign > 0 && LEAVES_FOREIGN.has(name) && (open || name === 'p' || name === 'br')) {
+    if (roots.length > 0 && LEAVES_FOREIGN.has(name) && (open || name === 'p' || name === 'br')) {
       return null;
     }
     // There, and only there, "<path/>" is a whole element.
-    if (open && rest.selfClosed && (root || foreign > 0)) {
+    if (open && rest.selfClosed && (root || roots.length > 0)) {
       out.push({ kind: 'open', name, hidden: rest.hidden }, { kind: 'close', name });
       continue;
     }
-    if (root) foreign = Math.max(0, foreign + (open ? 1 : -1));
-    // It would show what stands in the template, in place of what is read here.
-    if (name === 'template' && rest.shadow) return null;
+    if (root && open) roots.push(name);
+    // The end tag of the other root is ignored by a browser, which stays inside this one.
+    else if (root && roots.length > 0 && roots.pop() !== name) return null;
+    if (name === 'template') {
+      // A shadow root would show what stands in the template, in place of what is read here.
+      if (rest.shadow || roots.length > 0 || (open && template !== null)) return null;
+      if (open) template = out.push({ kind: 'open', name, hidden: rest.hidden });
+      else {
+        if (template !== null) out.splice(template);
+        template = null;
+        out.push({ kind: 'close', name });
+      }
+      continue;
+    }
     if (open && RAW.has(name)) {
-      if (foreign > 0) return null;
-      const close = new RegExp(`</${name}[\\s>/]`, 'gi');
+      if (roots.length > 0) return null;
+      // Only HTML's own white space ends the name in an end tag.
+      const close = new RegExp(`</${name}[\\t\\n\\f\\r />]`, 'gi');
       close.lastIndex = at;
       const end = close.exec(html);
       if (end === null) return null;
-      // A template in a template ends later than its first end tag.
-      if (name === 'template' && /<template[\s/>]/i.test(html.slice(at, end.index))) return null;
       // After "<!--", a "<script" makes a browser pass over the next "</script>".
       const script = name === 'script' ? html.slice(at, end.index) : '';
       if (script.includes('<!--') && /<script/i.test(script)) return null;
@@ -264,7 +276,7 @@ function tokens(html: string): Token[] | null {
     if (open && hidden && (name === 'html' || name === 'body')) return null;
     out.push(open ? { kind: 'open', name, hidden } : { kind: 'close', name });
   }
-  return out;
+  return template === null ? out : null;
 }
 
 /** A text as a reader sees it: hard spaces are spaces, runs of them one. Other entities stay, and match nothing. */
@@ -377,7 +389,7 @@ const FUEL_PRICE =
   /(?:UNL ?9[58]|unleaded(?: ?9[58])?|diesel)[^0-9]{0,30}[0-9]{1,3}(?:,[0-9]{3})+/i;
 const DATED_TITLE = /weekly\W*fuel\W*price[^]{0,40}?\p{Nd}/iu;
 // A figure of a fuel price's size: millions grouped by commas, dots, spaces or the like, or seven digits and more.
-const MILLIONS = /\p{Nd}{1,3}(?: ?[,.'’٬ ] ?\p{Nd}{3}){2,}|\p{Nd}{7}/u;
+const MILLIONS = /\p{Nd}{1,3}(?: ?[,.'’٬· ] ?\p{Nd}{3}){2,}|\p{Nd}{7}/u;
 
 // The named entities decoded outside what is read; none of them is a digit.
 const ENTITIES: Readonly<Record<string, string>> = {
@@ -390,7 +402,8 @@ const ENTITIES: Readonly<Record<string, string>> = {
 
 /** A text with its entities decoded; null when one of them is not surely read. */
 function decoded(text: string): string | null {
-  let unsure = false;
+  // A browser reads these without their ';' too: one shows nothing, one parts a figure.
+  let unsure = /&shy|&middot(?!;)/i.test(text);
   const out = text
     // A browser reads these without their ';' too.
     .replace(/&(?:#[xX]([0-9a-fA-F]+)|#([0-9]+)|nbsp);?/g, (_, hex?: string, decimal?: string) => {
@@ -467,6 +480,9 @@ const WITHIN = new Set([
 const UNSEEN = new Set([
   ...['del', 's', 'strike', 'details', 'dialog', 'canvas', 'video', 'object'],
   ...['select', 'option', 'svg', 'math', 'bdo'],
+  ...['audio', 'datalist', 'meter', 'progress', 'rp'],
+  // Misnested, a browser carries its colour on past where it closes.
+  'font',
 ]);
 
 /**
@@ -477,6 +493,8 @@ const UNSEEN = new Set([
 function plain(list: Token[], first: number, table: number, last: number): boolean {
   const open: { name: string; unseen: boolean }[] = [];
   const count = new Map<string, number>();
+  // How many of the open elements are unseen, kept so that no tag costs a walk of the stack.
+  let unseenOpen = 0;
   const around = () => open.every((element) => AROUND.has(element.name) && !element.unseen);
   for (const [index, token] of list.entries()) {
     if (index > last) break;
@@ -491,6 +509,7 @@ function plain(list: Token[], first: number, table: number, last: number): boole
       if (index >= first && (unseen || !known)) return false;
       if (VOID.has(token.name)) continue;
       open.push({ name: token.name, unseen });
+      if (unseen) unseenOpen += 1;
       count.set(token.name, (count.get(token.name) ?? 0) + 1);
       continue;
     }
@@ -498,9 +517,11 @@ function plain(list: Token[], first: number, table: number, last: number): boole
     if (token.name === 'html' || token.name === 'body' || !count.get(token.name)) continue;
     let element = open.pop();
     const misplaced = element?.name !== token.name;
+    // A browser may ignore it, so nothing hidden that is still open may be taken as closed by it.
+    if (misplaced && unseenOpen > 0) return false;
     while (element !== undefined) {
       count.set(element.name, (count.get(element.name) ?? 1) - 1);
-      if (misplaced && element.unseen) return false;
+      if (element.unseen) unseenOpen -= 1;
       if (element.name === token.name) break;
       element = open.pop();
     }
