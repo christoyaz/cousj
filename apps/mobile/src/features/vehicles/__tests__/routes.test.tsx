@@ -7,6 +7,7 @@ import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/re
 import { renderWithI18n } from '../../../test/render';
 import { CarFormRoute } from '../screens/CarFormRoute';
 import { MyCarsRoute } from '../screens/MyCarsRoute';
+import { SEARCH_DELAY_MS, useModelSearch } from '../useModelSearch';
 import { useMyVehicles } from '../useMyVehicles';
 
 const mockRouter = {
@@ -23,7 +24,10 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void | (() => void)) =>
     jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]),
 }));
-jest.mock('expo-crypto', () => ({ randomUUID: () => '00000001-0000-4000-8000-000000000000' }));
+let mockKeys = 0;
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => `0000000${++mockKeys}-0000-4000-8000-000000000000`,
+}));
 jest.mock('../../../lib/supabase', () => ({ getSupabase: () => ({}) }));
 
 const CAR = {
@@ -56,6 +60,7 @@ const refused = (code: string, params: object = {}) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockKeys = 0;
   mockId = 'new';
   mockList.mockReturnValue(ok([CAR]));
   mockSearch.mockReturnValue(ok([]));
@@ -192,5 +197,136 @@ describe('CarFormRoute under the ribbon', () => {
     const view = draw.mock.contexts.at(-1) as { props: { keyboardVerticalOffset?: number } };
     expect(view.props.keyboardVerticalOffset).toBe(72);
     draw.mockRestore();
+  });
+});
+
+describe('CarFormRoute: what a tap sends, and what stays', () => {
+  async function fill() {
+    await fireEvent.press(screen.getByRole('button', { name: "My model isn't listed" }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Compact' }));
+    await act(() => fireEvent.changeText(screen.getByLabelText('Year'), '2019'));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Blue' }));
+    await act(() => fireEvent.changeText(screen.getByLabelText('Plate'), 'X5'));
+  }
+  const save = () => fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  const keys = () => mockSave.mock.calls.map(([, input]) => input['clientRequestId']);
+
+  it('keeps one key for a retry and makes a new one after an edit', async () => {
+    mockSave.mockReturnValue(refused('unknown'));
+    await renderWithI18n(<CarFormRoute />);
+    await fill();
+    await save();
+    await save();
+    await act(() => fireEvent.changeText(screen.getByLabelText('Plate'), 'X6'));
+    await save();
+    const [first, again, edited] = keys();
+    expect(again).toBe(first);
+    expect(edited).not.toBe(first);
+  });
+
+  it('stays on the form when the removal is refused', async () => {
+    mockId = CAR.id;
+    mockDelete.mockReturnValue(refused('vehicle_in_use'));
+    await renderWithI18n(<CarFormRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove this car' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove' }));
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeOnTheScreen();
+  });
+
+  it('says the car is gone when a save finds none', async () => {
+    mockSave.mockReturnValue(refused('not_found'));
+    await renderWithI18n(<CarFormRoute />);
+    await fill();
+    await save();
+    expect(screen.getByText("This car isn't here any more.")).toBeOnTheScreen();
+  });
+
+  it('stays usable when the call itself fails', async () => {
+    mockSave.mockImplementation(() => Promise.reject(new Error('lost')));
+    await renderWithI18n(<CarFormRoute />);
+    await fill();
+    await save();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('takes no second tap while a save is under way', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    mockSave.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await renderWithI18n(<CarFormRoute />);
+    await fill();
+    await save();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeBusy();
+    await act(() => answer({ data: CAR, error: null }));
+  });
+
+  it('hides Back from the screen reader while the removal is asked', async () => {
+    mockId = CAR.id;
+    await renderWithI18n(<CarFormRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove this car' }));
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Back' })).toBeOnTheScreen();
+  });
+
+  it('searches what is typed and saves the model picked', async () => {
+    mockSearch.mockReturnValue(
+      ok([
+        { id: 7, make: 'Zephyrine', model: 'Moulin', variant: null, yearFrom: 2018, yearTo: 2022 },
+      ]),
+    );
+    mockSave.mockReturnValue(ok(CAR));
+    await renderWithI18n(<CarFormRoute />);
+    await act(() => fireEvent.changeText(screen.getByLabelText('Make or model'), 'mou'));
+    await fireEvent.press(await screen.findByRole('button', { name: /Zephyrine Moulin/u }));
+    await act(() => fireEvent.changeText(screen.getByLabelText('Year'), '2020'));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Blue' }));
+    await act(() => fireEvent.changeText(screen.getByLabelText('Plate'), 'X5'));
+    await save();
+    expect(mockSave.mock.calls[0]?.[1]).toMatchObject({ modelId: 7, fallbackCategory: null });
+  });
+});
+
+describe('useModelSearch', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+  const wait = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+  const found = (name: string) => ({ id: 1, make: name });
+
+  it('asks once, after the typing pauses', async () => {
+    const { result } = await renderHook(() => useModelSearch());
+    await act(() => result.current.search('mo', null));
+    await wait(SEARCH_DELAY_MS - 1);
+    await act(() => result.current.search('mou', 2020));
+    await wait(SEARCH_DELAY_MS - 1);
+    expect(mockSearch).not.toHaveBeenCalled();
+    await wait(1);
+    expect(mockSearch).toHaveBeenCalledTimes(1);
+    expect((mockSearch.mock.calls[0] as unknown[])[1]).toEqual({ query: 'mou', year: 2020 });
+  });
+
+  it('lets only the newest query answer', async () => {
+    let late: (value: unknown) => void = () => undefined;
+    mockSearch.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    mockSearch.mockReturnValueOnce(ok([found('New')]));
+    const { result } = await renderHook(() => useModelSearch());
+    await act(() => result.current.search('old', null));
+    await wait(SEARCH_DELAY_MS);
+    await act(() => result.current.search('new', null));
+    await wait(SEARCH_DELAY_MS);
+    await act(() => late({ data: [found('Old')], error: null }));
+    expect(result.current.results).toEqual([found('New')]);
+  });
+
+  it('says a failure is one, and an emptied field clears', async () => {
+    mockSearch.mockReturnValueOnce(refused('unknown'));
+    const { result } = await renderHook(() => useModelSearch());
+    await act(() => result.current.search('mou', null));
+    expect(result.current.searching).toBe(true);
+    await wait(SEARCH_DELAY_MS);
+    expect(result.current).toMatchObject({ failed: true, searching: false, results: [] });
+    await act(() => result.current.search('', null));
+    expect(result.current).toMatchObject({ failed: false, searching: false, results: [] });
   });
 });

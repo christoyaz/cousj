@@ -31,6 +31,7 @@ export function CarFormRoute() {
   const { results, searching, failed, search } = useModelSearch();
   const write = useWrite();
   const [error, setError] = useState<AppError | null>(null);
+  const [asking, setAsking] = useState(false);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -88,6 +89,7 @@ export function CarFormRoute() {
         onSearch={search}
         onSave={save}
         onDelete={id === null ? undefined : () => remove(id)}
+        onAsking={setAsking}
       />
     );
   } else if (state.status === 'loading') {
@@ -116,8 +118,15 @@ export function CarFormRoute() {
         title={id === null ? t('vehicles.form.add.title') : t('vehicles.form.edit.title')}
         onBack={goBack}
         testID="profile-vehicle"
+        barHidden={asking}
+        ownsBottomInset={(id === null && state.status !== 'off') || car !== null}
       >
-        <OfflineNotice loaded={state.status === 'ready'} />
+        <View
+          accessibilityElementsHidden={asking}
+          importantForAccessibility={asking ? 'no-hide-descendants' : 'auto'}
+        >
+          <OfflineNotice loaded={state.status === 'ready'} />
+        </View>
         <View style={{ flex: 1 }}>{body}</View>
       </ListPageFrame>
     </KeyboardAvoidingView>
