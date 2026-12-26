@@ -3,11 +3,14 @@
 // the server; the screen writes it in Beirut time. The other member carries only the full name and the
 // boolean `verified` (S0-35): no role, no e-mail.
 import type { TripDirection } from '../../ui';
+import type { Reliability } from '../../ui/ReliabilityCounts';
 
 export interface OtherMember {
   /** The full name from the IdP (05 §4.3 Names). */
   name: string;
   verified: boolean;
+  /** X4 (05 M29, M32), absent while ratings are off. */
+  reliability?: Reliability;
 }
 
 export interface TripRef {

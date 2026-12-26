@@ -54,6 +54,7 @@ export function toRequestToQuote(request: RideRequestDetail): RequestToQuote | n
     otherMember: {
       name: `${otherMember.firstName} ${otherMember.lastName}`,
       verified: otherMember.verified,
+      ...(otherMember.reliability === undefined ? {} : { reliability: otherMember.reliability }),
     },
     trip: {
       departureAt: trip.departureAt,
@@ -82,6 +83,7 @@ export function toInviteToQuote(request: RideRequestDetail): InviteToQuote | nul
     otherMember: {
       name: `${otherMember.firstName} ${otherMember.lastName}`,
       verified: otherMember.verified,
+      ...(otherMember.reliability === undefined ? {} : { reliability: otherMember.reliability }),
     },
     trip: {
       departureAt: trip.departureAt,
