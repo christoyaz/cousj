@@ -75,6 +75,19 @@ describe('ImpactScreen (M15b)', () => {
     expect(screen.getByText(/estimates/u)).toBeOnTheScreen();
   });
 
+  it('says in "How is this calculated?" whose rides the totals cover', async () => {
+    const state = { status: 'ready', mine: MINE, counterfactual: null } as const;
+    const view = await renderWithI18n(
+      <ImpactScreen {...props} state={{ ...state, community: USJ }} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'How is this calculated?' }));
+    expect(screen.getByText(/^Your figures cover the rides you took/u)).toBeOnTheScreen();
+    expect(screen.getByText(/^All of USJ: every member's counted rides/u)).toBeOnTheScreen();
+
+    await view.rerender(<ImpactScreen {...props} state={{ ...state, community: null }} />);
+    expect(screen.queryByText(/^All of USJ:/u)).toBeNull();
+  });
+
   it('shows money saved only when there is a figure', async () => {
     await renderWithI18n(
       <ImpactScreen
