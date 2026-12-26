@@ -14,6 +14,8 @@ tags:
   - core
   - scene:DS-11
 ---
+# T1's day is noted now, just after the reset: two sign-ins later it may be past midnight (Beirut winter time).
+- evalScript: '${var at = Math.floor((Date.now() + 2 * 3600 * 1000) / 86400000) + 1; if (new Date(at * 86400000).getUTCDay() == 1) { at = at + 1 } output.t1 = at}'
 - runFlow: ../common/start-dev-client.yaml
 - runFlow:
     file: ../common/sign-in.yaml
@@ -55,7 +57,7 @@ tags:
     env:
       PERSONA_USERNAME: 'rana.nassar'
       CLEAR_CHROME: 'yes'
-- evalScript: "${var t = new Date(Date.now() + 2 * 3600 * 1000); var day = new Date(t.getTime() + 86400 * 1000); var ahead = 1; if (day.getUTCDay() == 1) { day = new Date(day.getTime() + 86400 * 1000); ahead = 2 } output.day = ahead == 1 ? 'Tomorrow' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][day.getUTCDay()] + ',? ' + day.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][day.getUTCMonth()]}"
+- evalScript: "${var t = new Date(Date.now() + 2 * 3600 * 1000); var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; var at = Math.floor(t.getTime() / 86400000); var d = new Date(output.t1 * 86400000); output.day = output.t1 == at ? 'Today' : output.t1 == at + 1 ? 'Tomorrow' : days[d.getUTCDay()] + ',? ' + d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}"
 # The picker opens at Rana's recent pin, so the point is confirmed as it stands, once it has moved there from the
 # central start it draws before the recent pins load.
 - runFlow:

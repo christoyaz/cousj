@@ -7,16 +7,18 @@
 // and uses this one read: it reads no second copy of the member, and a change of the account (here or on the Sanctions
 // page) makes the next view read it again. An admin also gets "Manage roles" under the panel, a link to the Staff page
 // (§9.6), where roles are granted and revoked. The Sanctions block and the report links come from the same read
-// (UserHistory.tsx); the X blocks (vehicle, ratings, wallet) are later parts. The server decides who may read and who
-// may act.
+// (UserHistory.tsx); the Ratings block (X4) shows when the server sends it; the other X blocks (vehicle, wallet) are
+// later parts. The server decides who may read and who may act.
 import { adminGetUser, type UserDetail } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { tk } from '@cousj/i18n';
 import { Link, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
+import { AuditTrail } from '../../components/AuditTrail';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { Button } from '../../components/ui/Button';
@@ -153,6 +155,7 @@ function Detail({ member }: { member: UserDetail }) {
               {reliability.late_arrivals}
             </Row>
           </Block>
+          {member.ratings === null ? null : <RatingsBlock ratings={member.ratings} />}
           <Block title={t('console.users.block.blocks')}>
             <Row label={t('console.users.blocks.system')}>{member.blocks.system_cancellations}</Row>
           </Block>
@@ -167,6 +170,7 @@ function Detail({ member }: { member: UserDetail }) {
               </ul>
             )}
           </Block>
+          <AuditTrail entity="user" id={member.user_id} />
         </div>
         <div className="grid gap-4 lg:sticky lg:top-4">
           <Block title={t('console.users.decide.title')}>
@@ -193,5 +197,34 @@ function Detail({ member }: { member: UserDetail }) {
         </div>
       </div>
     </>
+  );
+}
+
+const RATING_TAGS = [
+  ['punctual', tk('console.users.ratings.punctual')],
+  ['safe_driving', tk('console.users.ratings.safeDriving')],
+  ['friendly', tk('console.users.ratings.friendly')],
+  ['clean_car', tk('console.users.ratings.cleanCar')],
+] as const;
+
+/** 06 §9.5 Ratings (X4): the average from the third rating, the count and the tag counts. */
+function RatingsBlock({ ratings }: { ratings: NonNullable<UserDetail['ratings']> }) {
+  const { t } = useTranslation();
+  return (
+    <Block title={t('console.users.block.ratings')}>
+      <Row label={t('console.users.ratings.average')}>
+        {ratings.average === null
+          ? t('console.users.ratings.noAverage')
+          : t('console.users.ratings.outOf', { average: ratings.average.toFixed(1) })}
+      </Row>
+      <Row label={t('console.users.ratings.count')}>{ratings.count}</Row>
+      {RATING_TAGS.map(([tag, label]) =>
+        (ratings.tags[tag] ?? 0) === 0 ? null : (
+          <Row key={tag} label={t(label)}>
+            {ratings.tags[tag]}
+          </Row>
+        ),
+      )}
+    </Block>
   );
 }

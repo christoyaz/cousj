@@ -33,7 +33,7 @@ _Made by `pnpm docs:screenshots` from a local stack with the fictitious demo dat
 | **Reopen**                     | actioned or dismissed; admin only | back in review, or escalated if it had been                         |
 | **Warn or suspend the member** | in review; escalated: admin only  | the report closes as Actioned and the reporter is told              |
 
-For a report with a conversation, **View full conversation** shows it (the newest 500 messages) after you give a reason; the read is recorded. While the report is in review (escalated: admin only), **Remove message** hides one member message, with a reason: both members stop seeing it, its author is told and staff can still read it. A staff member's message, or a report about a staff member, needs an admin. You cannot do either on a report you are a party to.
+For a report with a conversation, **View full conversation** shows it (the newest 500 messages) after you give a reason; the read is recorded. While the report is in review (escalated: admin only), **Remove message**, in that conversation and on the messages captured with the report, hides one member message, with a reason: both members stop seeing it, its author is told and staff can still read it. A staff member's message, or a report about a staff member, needs an admin. You cannot do either on a report you are a party to.
 
 ![A report in review with its evidence snapshot, history, audit trail and decision panels](img/03-report-detail.png)
 
@@ -41,13 +41,15 @@ _Made by `pnpm docs:screenshots` from a local stack with the fictitious demo dat
 
 ## Sanctions
 
-The page suggests a next step; you may choose any step, with your reason. Before you confirm, it shows **What this step does** (trips and bookings cancelled, passengers affected, repeating trips paused, reports closed). You may add a message to the member; they never see your reason.
+The page suggests a next step; you may choose any step, with your reason. Before you confirm, it shows **What this step does** (trips and bookings cancelled, passengers affected, repeating trips paused, reports closed). You may add a message to the member; they never see your reason. For a suspension or a ban you must also pick **Reason shown to the member** (unsafe driving, harassment, false information, repeated no-shows, or other); the member's restricted page shows that category.
 
 | Step                                 | Who                  | Effect                                                                                                                                                                            |
 | ------------------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Warn this member**                 | moderator            | restricts nothing; the member is told                                                                                                                                             |
 | **Suspend for 7 days** / **30 days** | moderator            | cancels their trips and seats that leave before the end date; ends by itself                                                                                                      |
 | **Ban this member** (type `BAN`)     | admin, fresh sign-in | no end; every ride function refused (the member can still sign in, sees **Account closed** and can download their data), future trips and bookings cancelled, staff roles removed |
+
+A suspension or a ban also ends the member's sessions, so they have to sign in again.
 
 **Lift this suspension** (moderator) or **Lift this ban** (admin) ends it. Cancelled trips and removed staff roles are not restored.
 

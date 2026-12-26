@@ -4,9 +4,10 @@ B68: the design pass for extra X3 (`docs/design/x3-pricing-impact.md`): what B69
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                  |
-| --------------- | ---- | ---------------------------------------------------------------------------------------------- |
-| Thu 24 Dec 2026 | B68  | Cloud thread (Claude Sonnet 5.6): the X3 design pass, read against `main` and the X3 branches. |
+| Date            | Step | What was done                                                                                        |
+| --------------- | ---- | ---------------------------------------------------------------------------------------------------- |
+| Thu 24 Dec 2026 | B68  | Cloud thread (Claude Sonnet 5.6): the X3 design pass, read against `main` and the X3 branches.       |
+| Sat 26 Dec 2026 | B68  | Cloud thread (Claude Sonnet 5.6): closed the open settlement fault and wrote in the pricing answers. |
 
 ## decisions-log
 
@@ -21,6 +22,8 @@ B68: the design pass for extra X3 (`docs/design/x3-pricing-impact.md`): what B69
 | Thu 24 Dec 2026 | B68 | Decided by Claude (technical): the app reads amounts through `get_trip_prices`, `get_trip_price_breakdown` and `preview_seat_share`, so `search_trips`, `get_trip` and `list_my_trips` are not re-created for X3.                                                                                                                                                                                               | x3-pricing-impact §4.1             |
 | Thu 24 Dec 2026 | B68 | Decided by Claude (pricing design): the divisor `final_paid_seats` counts `completed`, `no_show` and `disputed` seats when the trip stops running (arrival or interruption). Amends 03 §2's `price_final_minor` row, which counted `completed` and `no_show` only; A could pay the price of one and B a second amount over the ceiling. A seat never counted takes only what the ceiling and energy cost leave. | x3-pricing-impact §3.3             |
 | Thu 24 Dec 2026 | B68 | Decided by Claude (technical): a settlement fault is caught per seat (warning and an admin alert), never blocking arrival; a past time's rows include superseded ones; the car review acts only on a changed model.                                                                                                                                                                                             | x3-pricing-impact §3.2, §3.3, §4.3 |
+| Sat 26 Dec 2026 | B68 | Decided by Claude (pricing design): a seat the divisor never counted also leaves room for every counted seat still without its final price; `bookings.price_counted` marks the counted seats; the ceiling-and-energy bound holds for every late settlement. Closes the open fault (G5: 195 before, 135 after).                                                                                                  | x3-pricing-impact §3.3             |
+| Sat 26 Dec 2026 | B68 | The PC manager for the student: keep the held-table calls; no snapshot download; no member-typed consumption; console impact per semester only; amounts say « indicative ».                                                                                                                                                                                                                                     | x3-pricing-impact §8               |
 
 ## steps-status
 

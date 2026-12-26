@@ -68,8 +68,8 @@ The S13-Ops board: tabs Fuel, Electricity, Exchange rate, Cost-share rules.
 - **Fuel:** the price in use with its date, then past weeks, read only. A badge: "Up to date", "Older than 7 days",
   "Fetch failed since {{date}}" or "Held for review". A held table is shown above the history with its change in %,
   and **Approve** / **Reject** with a reason. One button, "Enter a price", opens the form of the manual override.
-- **Download snapshot** on a fetched row (06 §9.12): a `storage.objects` select policy on `fuel-snapshots` for admins,
-  then a signed URL with the download option, so the page is saved as a file and never rendered.
+- **No snapshot download** (§8, Q5): the saved page stays in the `fuel-snapshots` bucket as evidence, and no storage
+  select policy is added for it.
 - **Electricity, Exchange rate:** the history and one form each. Electricity warns after 45 days without a new month.
 - **Cost-share rules:** 06 §9.12's fields, the preview under them, "Freeze prices" as the frozen-row select, one save
   with a reason.
@@ -93,13 +93,13 @@ Nothing is added before something writes it (B70's decision).
 | --- | --- |
 | `trips`, `trip_series` | `price_mode` (default `auto`), `price_cap_minor` |
 | `trips` | `peak_applied`, `final_paid_seats` |
+| `bookings` (settlement) | `price_counted` (boolean, default false): the seat is in the trip's divisor (§3.3) |
 | `ride_requests` | `price_seen_minor` |
 | `bookings` | `price_locked_minor`, `price_final_minor`, `pricing_settings_version`, `fuel_price_id`, `electricity_price_id`, `fx_rate_id` |
 
 02's four row-id columns on `trips` are not added: the booking holds the frozen rows.
-`vehicles.declared_l_per_100km` (02 §6.11.2, nullable, lower than the model's figure only) stays in scope until §8 Q5
-is answered: the formula takes `least(model figure, declared)`. No screen writes it: M47 allows no free-text
-consumption (05, PR-2), so a field there waits for the same answer.
+`vehicles.declared_l_per_100km` (02 §6.11.2) is cut (§8, Q5): no member types a consumption, so the column is never
+added.
 
 Each column gets its inventory row and matrix cells. Who reads them:
 
@@ -112,8 +112,7 @@ Each column gets its inventory row and matrix cells. Who reads them:
 ### 3.2 The two price functions
 
 - `private.seat_price(p_trip_id, p_passengers, p_at, p_booking_id uuid default null)` reads the trip (distance,
-  `peak_applied`, mode, cap) and its car, and calls `seat_price_for`. The consumption is the model's figure, or the
-  car's lower `declared_l_per_100km` while that column stays in scope (§8 Q5); if Q5 cuts it, the model's figure only.
+  `peak_applied`, mode, cap) and its car, and calls `seat_price_for`. The consumption is the model's figure.
   - Pending review: until B71, a category fallback model (`is_category_default`); after it,
     `vehicles.review_status = 'pending'`.
   - A car with `review_status = 'rejected'` gives 0, `breakdown.unavailable = 'vehicle_rejected'`.
@@ -202,15 +201,19 @@ text, with the two texts compared in its critique:
   0. The ceiling and the energy cost are those of this seat's rows (energy in cents:
   `floor(energy_cost_lbp × 100 / fx_lbp_per_usd)`). A counted seat is not cut when the seats share their rows. G1: A
   paid 165, B gets 85, not 100.
-- **Open fault, not yet decided (found by the last critique, 24 Dec; settle it before this part is built).** The bound
-  above reserves nothing for a counted seat that is still `disputed`. On G5 (ceiling 138), with A completed, B disputed
-  and a contested `driver_no_show` C resolved before B, the total is 195. Proposed fix: for an uncounted seat, also
-  subtract `least(locked, seat_price(d))` for each counted seat still `disputed` without a `price_final`; test both
-  orders of resolution.
+- **Which seats were counted.** `private.settle_trip_prices` sets `bookings.price_counted` on every seat it puts in the
+  divisor, the `disputed` ones included. A zero or null divisor frozen at a resolution marks its seats the same way.
+- **What is held back for a counted seat (decided Sat 26 Dec 2026).** A counted seat without a `price_final` whose
+  status is `disputed`, `completed` or `no_show` still has its share to come. A seat that was not counted takes that
+  into account: its `bound − the other seats' price_final` also subtracts, for each such seat,
+  `least(its locked, seat_price(d, its rows))`. Without this, G5 (ceiling 138) with A completed, B disputed and a
+  contested `driver_no_show` C resolved before B totalled 195; with it C takes 5 and the total is 135, in either order.
+- **The bound holds for every late settlement**, counted seats too, so that a seat cleared by one resolution and
+  contested again cannot push the total past it once another seat has taken its room.
 - **Tests:** for a `passenger_no_show` and for a conflicting claim, resolved to `completed` and to `no_show`, with
   other riders and alone; resolved to `driver_no_show` and `cancelled_by_system` (null); resolved before arrival
   (settled once, at arrival). A completed and B disputed on G1 and G5: the settled total stays at or under the ceiling,
-  and on G1 (above the minimum) at or under the energy cost. The `driver_no_show` contest on both. An interruption
+  and on G1 (above the minimum) at or under the energy cost. The `driver_no_show` contest on both, and on G5 with B still disputed, C and B resolved in both orders. An interruption
   with A completed and B on board: `breakdown` settles A at the price of two, then B; `other` settles A at the price of
   one. A seat whose settlement raises leaves the trip `arrived`, the other seats settled and one alert (deferred
   trigger tests use `set constraints all immediate`).
@@ -333,7 +336,7 @@ order follows the reading order; checked by the page's axe run.
 app's figure and the console's are equal by construction (06 §9.14's acceptance). Money with any unpriced ride, and
 everything before the first step: "Not available yet". X7 adds the operational tables to the same page.
 
-**Waits for the student (§8, Q2):** 06 §9.14 also gives period presets and a campus filter. A free date range lets two
+**Per semester only (§8, Q2):** no period presets and no campus filter, unlike 06 §9.14. A free date range lets two
 reads be subtracted to one rider's figures, which is what the stored steps prevent.
 
 ## 6. Re-check of the boards against the built core
@@ -373,8 +376,7 @@ The scene expects all-of-USJ figures and "from each ride's distance and car". Th
 | B | build item 1 only and change the script's sentence to "from each ride's distance" (the student's) | one app part |
 | C | keep the script and show neither | the scene stays "not met" |
 
-A is recommended: both are already designed, and the sentence becomes true. Saying "and car" before item 2 is not an
-option.
+**Decided: A** (§8, Q1). Saying "and car" before item 2 is not an option.
 
 ### 7.3 B73
 
@@ -383,17 +385,20 @@ admin turns it on in staging; G1 and G2 reproduced on staging with `admin_previe
 (`e3/price-lower-free.yaml`: suggestion, lower, no raise, breakdown, "Your impact" with the USJ totals); C12 and C13
 Playwright and axe; core suite; UG, TD and SD sections; clip; remaining-work note. The tag `v0.6.0` is the student's.
 
-## 8. Questions for the student
+## 8. The questions, and their answers
 
-| # | Question | Recommended |
+The PC manager answered for the student on Sat 26 Dec 2026 (a comment on PR 1145).
+
+| # | Question | Answer |
 | --- | --- | --- |
-| Q1 | DS-X3-2: build the missing parts, or change the scene? | build (§7.2 A) |
-| Q2 | C14's Impact block: the published semester totals only, or periods and campuses with a new small-group design? | semester only for the competition |
-| Q3 | Who reads IPT's real page, and may the demo show an admin-entered table if nobody can? | a PC session reads it; else the admin entry, and M57's line changes in the script |
-| Q4 | Legal texts: does the privacy notice mention Impact USJ and the cost share, and does USJ's legal service confirm the ceiling (02 DQ-1)? | add one notice line each; ask USJ, keep "indicative" wording meanwhile |
-| Q5 | Cut any of these three from v1? (a) `admin_approve_fuel_price` / `admin_reject_fuel_price`; (b) C12's "Download snapshot" (a storage policy); (c) `vehicles.declared_l_per_100km` (no screen may take a typed consumption). All three stay in scope until answered. | keep (a): a held table needs a decision, and a manual entry would be the only other way. Cut (b) and (c): the snapshot stays as evidence in the bucket, and (c) has no screen |
+| Q1 | DS-X3-2: build the missing parts, or change the scene? | Build them (§7.2 A). The script stays. |
+| Q2 | C14's Impact block: semester totals only, or periods and campuses with a new small-group design? | Per semester only, no filters. |
+| Q3 | Who reads IPT's real page? | The PC manager read it once. The reader is being fitted to that shape; an admin entry is the fallback. |
+| Q4 | Legal texts and the ceiling | Amounts say "indicative" until the student has an answer on the ceiling. The privacy sentence and the contact with USJ legal are the student's. |
+| Q5 | Cut the held-table calls, the snapshot download or the declared consumption? | Keep approve and reject. No snapshot download. No member-typed consumption. |
 
-No new kind of personal data: every column above is in design 02, or is the steps table the student already accepted.
+No new kind of personal data: every column above is in design 02, or is the steps table the student already accepted,
+or is `bookings.price_counted`, a settlement mark that the booking's status already implied at the time.
 No money moves and no paid service is added.
 
 ## 9. Where this file amends the designs

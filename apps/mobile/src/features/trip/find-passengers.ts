@@ -22,12 +22,16 @@ export function selectedPinId(pins: readonly PassengerPin[], chosen: string | nu
 }
 
 /** The areas RouteMap draws, one per pin. The caller memoizes the result: a new array rebuilds every ring. */
-export function pinAreas(pins: readonly PassengerPin[], selected: string | null): PinArea[] {
+export function pinAreas(
+  pins: readonly PassengerPin[],
+  selected: string | null,
+  arriveBy: (time: string) => string = (time) => time,
+): PinArea[] {
   return pins.map((p) => ({
     id: p.id,
     centre: { lat: p.area.centre.lat, lng: p.area.centre.lng },
     radiusM: p.area.radiusM,
-    label: pinTime(p),
+    label: p.timeKind === 'arrive_by' ? arriveBy(pinTime(p)) : pinTime(p),
     selected: p.id === selected,
   }));
 }

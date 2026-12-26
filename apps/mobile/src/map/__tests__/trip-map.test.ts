@@ -136,6 +136,25 @@ describe('searchTripMap (M23 and a prospect on M26)', () => {
     expect(JSON.stringify(map)).not.toContain(String(OTHER.lat));
   });
 
+  it("gives each other row its grey line, its driver's start and its chip (07 §5.3)", () => {
+    const other = search({ tripId: 't2' });
+    const map = searchTripMap([search(), other], 't1', 'CST', MINE, (t) => `chip ${t.tripId}`);
+    expect(map?.others).toEqual([{ at: KASLIK, parts: [decodePolyline(PART_A)], text: 'chip t2' }]);
+  });
+
+  it("puts another row's circle at the far end from the campus, with no chip for no time", () => {
+    const home = search({
+      tripId: 't2',
+      direction: 'from_campus',
+      stops: [
+        { type: 'end', ...end('origin', CST) },
+        { type: 'end', ...end('destination', OTHER) },
+      ] as unknown as SearchTrip['stops'],
+    });
+    const map = searchTripMap([search(), home], 't1', 'CST', MINE, () => undefined);
+    expect(map?.others).toEqual([{ at: OTHER, parts: [decodePolyline(PART_A)] }]);
+  });
+
   it('with nothing selected, only the campus and my point; the campus comes from any row', () => {
     const map = searchTripMap([search()], null, 'CST', MINE);
     expect(map?.parts).toEqual([]);

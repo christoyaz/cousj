@@ -4,21 +4,27 @@
 // profile), then the rows grouped under their headers, and Sign out alone at the end: a row with the logout
 // icon and the label in red, no fill and no chevron, as the S11-Profile board draws it. No role
 // (S0-19, S0-37) and no "New" tag (S0-35). "Your rides" holds only extras (My cars X1, Ratings X4, Wallet
-// X6, Your impact X3), all off, so the group is not drawn yet. The large title "Profile" is the tab's top
+// X6, Your impact X3); the group is drawn once one of them is on, "Your impact" behind features.pricing with the
+// member's CO₂ figure under it (S0-130). The large title "Profile" is the tab's top
 // bar. ProfileTab (ProfileTab.tsx) feeds it from useMyProfile and confirms Sign out in a sheet.
 import { tokens } from '@cousj/design-tokens';
+import { tk } from '@cousj/i18n';
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { co2Amount, type ImpactRow } from '../../impact';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppIcon, AppText, Avatar, ListRow, VerifiedBadge } from '../../../ui';
 import { OfflineNotice } from '../../connection';
 
 export type ProfileDestination =
   | 'editProfile'
+  | 'ratings'
+  | 'impact'
   | 'privacyCentre'
   | 'blockedMembers'
   | 'myReports'
+  | 'myCars'
   | 'settings'
   | 'help'
   | 'charter';
@@ -32,13 +38,25 @@ export interface ProfileScreenProps {
   onOpen: (destination: ProfileDestination) => void;
   /** App-only sign-out (Q85, option A): the route confirms and signs out. */
   onSignOut: () => void;
+  /** X1: the extra is on, so "Your rides" shows My cars. */
+  showCars?: boolean;
+  /** features.ratings is on: "Your rides" has the Ratings & reliability row (X4). */
+  ratings?: boolean;
+  /** "Your impact" (X3); left out while features.pricing is not on: no row (S-FLAG). */
+  impact?: ImpactRow;
 }
 
 interface Row {
   destination: ProfileDestination;
   title: string;
   icon?: AppIconName;
+  supporting?: string;
 }
+
+const CO2_ROW = {
+  kg: tk('profile.row.impact.co2.kg'),
+  t: tk('profile.row.impact.co2.t'),
+} as const;
 
 export function ProfileScreen({
   fullName,
@@ -46,10 +64,56 @@ export function ProfileScreen({
   faculty,
   onOpen,
   onSignOut,
+  showCars = false,
+  ratings = false,
+  impact,
 }: ProfileScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  let co2: string | undefined;
+  if (impact?.co2G === null) co2 = t('impact.unavailable');
+  else if (impact?.co2G !== undefined) {
+    const { value, unit } = co2Amount(impact.co2G);
+    co2 = t(CO2_ROW[unit], { value });
+  }
   const groups: { title: string; rows: Row[] }[] = [
+    ...(showCars || ratings || impact !== undefined
+      ? [
+          {
+            title: t('profile.section.rides'),
+            rows: [
+              ...(showCars
+                ? [
+                    {
+                      destination: 'myCars' as const,
+                      title: t('profile.row.cars'),
+                      icon: 'car.details' as const,
+                    },
+                  ]
+                : []),
+              ...(ratings
+                ? [
+                    {
+                      destination: 'ratings' as const,
+                      title: t('profile.row.ratings'),
+                      icon: 'rating.off' as const,
+                    },
+                  ]
+                : []),
+              ...(impact !== undefined
+                ? [
+                    {
+                      destination: 'impact' as const,
+                      title: t('profile.row.impact'),
+                      icon: 'impact' as const,
+                      supporting: co2,
+                    },
+                  ]
+                : []),
+            ],
+          },
+        ]
+      : []),
     {
       title: t('profile.section.privacySafety'),
       rows: [
@@ -128,6 +192,7 @@ export function ProfileScreen({
             <ListRow
               key={row.destination}
               title={row.title}
+              supporting={row.supporting}
               leading={row.icon === undefined ? undefined : <AppIcon name={row.icon} />}
               onPress={() => onOpen(row.destination)}
               testID={`profile-row-${row.destination}`}

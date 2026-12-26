@@ -1,12 +1,14 @@
 // M17 Pin picker (05 M17, §4.9; 07 PinPlacer; S0-92, S0-93, S0-100; B27): the map moves under a fixed centre
 // pin; a tap recentres it; the sheet shows the place and the drive time, the privacy tip and "Use my location";
 // "Confirm this point" stays in the bar below the sheet. The screen draws what its route gives it.
+import { AccessibilityInfo } from 'react-native';
 import BottomSheet from '@gorhom/bottom-sheet';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ref } from 'react';
 import { type ImageStyle, Platform, StyleSheet } from 'react-native';
+import type { PinPurpose } from '../../../lib/pin-result';
 import { PIN_TIP_OFFSET } from '../../../map/route-layers';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { PinPickerScreen, type PinPickerScreenProps } from '../screens/PinPickerScreen';
@@ -127,6 +129,30 @@ describe('the pin and the tip', () => {
     expect(screen.queryByText(DEPARTURE_HINT)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: /About this point/ }));
     expect(onOpenTip).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the pin's name for a screen reader", () => {
+  // A new purpose does not compile until it is named here.
+  const NAMES: Record<PinPurpose, string> = {
+    departure: 'Departure point',
+    destination: 'Destination',
+    pickup: 'Pickup point',
+    dropoff: 'Drop-off point',
+    home: 'Home point',
+  };
+  const ready = { status: 'ready', label: 'Kaslik', driveS: 600, snapM: 0 } as const;
+  const cases = (Object.keys(NAMES) as PinPurpose[]).flatMap((purpose) =>
+    (['to_campus', 'from_campus'] as const).map((direction) => [purpose, direction] as const),
+  );
+
+  it.each(cases)('names the %s pin, %s, and shows no key', async (purpose, direction) => {
+    await renderWithI18n(<PinPickerScreen {...props({ purpose, direction, check: ready })} />);
+    expect(
+      screen.getByRole('button', { name: `${NAMES[purpose]}, near Kaslik` }),
+    ).toBeOnTheScreen();
+    // A key the catalogue lacks is shown as itself, in a text or in an accessible name.
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(/"pin\.[a-z_]+\.[\w.]+"/);
   });
 });
 
@@ -369,4 +395,12 @@ describe('Common spots and Recent (05 M17: the tools at half height)', () => {
     expect(screen.queryByRole('header', { name: 'Common spots' })).toBeNull();
     expect(screen.queryByRole('header', { name: 'Recent' })).toBeNull();
   });
+});
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await renderWithI18n(<PinPickerScreen {...props()} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Your point, (half|full) height$/));
 });

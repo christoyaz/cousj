@@ -132,6 +132,7 @@ export type {
   ReportListRow,
   ReportSource,
   ReportStatus,
+  SecurityCancel,
 } from '@cousj/schemas';
 export {
   adminAssignReport,
@@ -142,6 +143,7 @@ export {
   adminListReports,
   adminRemoveMessage,
   adminReopenReport,
+  adminSecurityCancel,
   DEFAULT_REPORT_STATUSES,
   REPORT_CATEGORIES,
   REPORT_SOURCES,
@@ -154,6 +156,8 @@ export {
   type ReportConversationClient,
   type ReportFilter,
   type ReportListRequest,
+  type SecurityCancelClient,
+  type SecurityCancelRequest,
 } from './src/console-reports.ts';
 export type { PushRegistration, PushUnregistration } from '@cousj/schemas';
 export {
@@ -300,15 +304,18 @@ export type { DeletionBlocker, DeletionRequest } from '@cousj/schemas';
 // B43: the privacy centre's reads.
 export {
   getDataExport,
+  getPrivacySummary,
   listMyConsents,
   requestDataExport,
   signDataExport,
   type ConsentsClient,
   type DataExportClient,
   type ExportFunctionClient,
+  type PrivacySummaryClient,
 } from './src/privacy.ts';
 export type {
   Consent,
+  PrivacySummary,
   ConsentListPurpose,
   DataExportRead,
   DataExportRow,
@@ -435,20 +442,27 @@ export type {
   TripChange,
   TripChangeAcknowledged,
   TripChangeField,
+  TripSeries,
   TripUpdated,
+  WeeklySeat,
 } from '@cousj/schemas';
 export { DRIVER_CANCEL_REASONS } from '@cousj/schemas';
 export {
   acknowledgeTripChange,
   cancelBooking,
   cancelTrip,
+  endTripSeries,
   getCancelTerms,
+  getWeeklySeat,
   getLastTripChange,
+  getTripSeries,
+  updateTripSeries,
   listMyTrips,
   removePassenger,
   updateTrip,
   type CancelTripInput,
   type RemovePassengerInput,
+  type SeriesPatch,
   type MyTripsClient,
   type MyTripsRole,
   type TripPatch,
@@ -547,6 +561,25 @@ export {
   type CreateReportInput,
   type SafetyClient,
 } from './src/safety.ts';
+// B57: the car calls (M46, M47).
+export type {
+  TripVehicle,
+  Vehicle,
+  VehicleCategory,
+  VehicleColour,
+  VehicleModelOption,
+} from '@cousj/schemas';
+export { VEHICLE_CATEGORIES, VEHICLE_COLOURS, VEHICLE_PLATE } from '@cousj/schemas';
+export {
+  deleteVehicle,
+  getTripVehicle,
+  listMyVehicles,
+  searchVehicleModels,
+  upsertVehicle,
+  type UpsertVehicleInput,
+  type TripVehicleClient,
+  type VehicleClient,
+} from './src/vehicles.ts';
 // B38: the trip day's two reads (the driver's stops left, M40's wrap-up).
 export type {
   NavigationStop,
@@ -653,6 +686,20 @@ export {
   type UpsertCampusInput,
   type UpsertPlaceInput,
 } from './src/admin-campuses.ts';
+// C08 (B44): the console's calendar calls.
+export type { HolidayRow, HolidaySaved } from '@cousj/schemas';
+export {
+  adminDeleteHoliday,
+  adminListHolidays,
+  adminPreviewHoliday,
+  adminUpsertHoliday,
+  type DeleteHolidayInput,
+  type HolidayClient,
+  type HolidayFields,
+  type HolidayKind,
+  type PreviewHolidayInput,
+  type SaveHolidayInput,
+} from './src/admin-holidays.ts';
 // B41: the console's Staff list.
 export type { RoleGranted, RoleRevoked, StaffMember } from '@cousj/schemas';
 export {
@@ -671,3 +718,22 @@ export {
   type GetUserClient,
   type SearchUsersClient,
 } from './src/admin-users.ts';
+export { getEmergencySettings, getTripShareCard } from './src/emergency.ts';
+// X4 ratings (B75): the rides still to rate, and one rating.
+export type {
+  PendingRating,
+  RatedRole,
+  RatingSubmitted,
+  RatingSummary,
+  RatingTag,
+} from '@cousj/schemas';
+export { DRIVER_RATING_TAGS, PASSENGER_RATING_TAGS } from '@cousj/schemas';
+export {
+  getMyRatingSummary,
+  listPendingRatings,
+  submitRating,
+  type RatingsClient,
+  type SubmitRatingInput,
+} from './src/ratings.ts';
+export * from './src/impact.ts';
+export * from './src/feature-flags.ts';

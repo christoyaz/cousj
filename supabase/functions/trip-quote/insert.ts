@@ -224,11 +224,18 @@ export async function insertQuote(
   const points = stops.map((x) => x.point);
   const sequence = (at: number): LngLat[] => [...points.slice(0, at), pin, ...points.slice(at)];
   const positions = Array.from({ length: stops.length - 1 }, (_, i) => i + 1);
-  // The leg into stops[k] as stored, or the straight line: where one is missing, and where a removed stop leaves a gap
-  // in the seqs, since the stored leg then starts at that stop.
+  // The leg into stops[k] as stored, or the straight line: where one is missing, where a removed stop leaves a gap in
+  // the seqs (the stored leg then starts at that stop), and where the stop before it has no legs of its own (a renewed
+  // seat's stop is inserted with none, private.renew_series_bookings: the stored leg was measured from the stop before
+  // the insertion). The origin, k - 1 = 0, has none by nature. The same rule as edit.ts's. It also prices the detour
+  // baseline when OSRM finds no route through the current stops although a pin position routes (below).
   const keptLeg = (k: number): Leg => {
     const x = stops[k]!;
-    if (x.seq === stops[k - 1]!.seq + 1 && x.leg_distance_m !== null && x.leg_duration_s !== null)
+    const before = stops[k - 1]!;
+    const measured =
+      x.seq === before.seq + 1 &&
+      (k === 1 || (before.leg_distance_m !== null && before.leg_duration_s !== null));
+    if (measured && x.leg_distance_m !== null && x.leg_duration_s !== null)
       return { distanceM: x.leg_distance_m, durationS: x.leg_duration_s };
     return fallbackLeg(points[k - 1]!, points[k]!);
   };

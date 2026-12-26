@@ -16,7 +16,9 @@ export function useContestWindow(wanted: boolean): number | null {
     let live = true;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), CONTEST_WINDOW_READ_TIMEOUT_MS);
-    void getContestWindow(getSupabase(), controller.signal)
+    // A client that cannot be made or has no tables is also only "not known".
+    void Promise.resolve()
+      .then(() => getContestWindow(getSupabase(), controller.signal))
       .then(
         (result) => {
           if (live && result.error === null) setMinutes(result.data);

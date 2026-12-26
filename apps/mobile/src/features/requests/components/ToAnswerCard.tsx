@@ -13,6 +13,7 @@ import { useAppTheme } from '../../../theme/theme';
 import { AppIcon, AppText, Card } from '../../../ui';
 import { formatDate, formatSpokenDate, formatTime } from '../../../lib/time';
 import type { ToAnswerItem } from '../types';
+import { ReliabilityCounts, useReliabilityWords } from '../../../ui/ReliabilityCounts';
 import { MemberRow } from './parts';
 
 interface Lines {
@@ -108,12 +109,14 @@ export function ToAnswerCard({ item, onOpen }: { item: ToAnswerItem; onOpen: () 
   const { t } = useTranslation();
   const { otherMember } = item;
   const { asked, askedSpoken, effect, effectSpoken, late, lateSpoken } = useLines(item);
+  const counts = useReliabilityWords(otherMember.reliability);
   const name = [
     otherMember.name,
     otherMember.verified ? t('common.verified') : undefined,
     askedSpoken,
     effectSpoken,
     lateSpoken,
+    ...counts,
   ]
     .filter((part) => part !== undefined)
     .join(', ');
@@ -152,6 +155,7 @@ export function ToAnswerCard({ item, onOpen }: { item: ToAnswerItem; onOpen: () 
               </AppText>
             </View>
           )}
+          <ReliabilityCounts reliability={otherMember.reliability} />
         </MemberRow>
         <AppIcon name="chevron.next" testID={`to-answer-${item.id}-chevron`} />
       </View>

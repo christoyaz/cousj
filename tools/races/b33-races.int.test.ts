@@ -26,14 +26,14 @@ const member = (n: number): string => id(n);
 const trip = (n: number): string => id(1000 + n);
 const request = (n: number): string => id(2000 + n);
 const quote = (n: number): string => id(3000 + n);
-const MEMBERS = Array.from({ length: 50 }, (_, i) => member(i + 1));
+const MEMBERS = Array.from({ length: 55 }, (_, i) => member(i + 1));
 
 /** One database session held open: each run() sends SQL and resolves with its output once it has finished. */
 class Session {
   private readonly proc: ChildProcessWithoutNullStreams;
   private out = '';
   private err = '';
-  private waiting: ((text: string) => void) | null = null;
+  private waiting: ((text: string, error: string) => void) | null = null;
   readonly name: string;
 
   constructor(name: string) {
@@ -53,32 +53,37 @@ class Session {
     this.proc.stderr.setEncoding('utf8');
     this.proc.stdout.on('data', (chunk: string) => {
       this.out += chunk;
-      const at = this.out.indexOf(END);
-      if (at >= 0 && this.waiting !== null) {
-        const text = this.out.slice(0, at).trim();
-        this.out = this.out.slice(at + END.length).replace(/^\r?\n/, '');
-        const resolve = this.waiting;
-        this.waiting = null;
-        resolve(text);
-      }
+      this.settle();
     });
     this.proc.stderr.on('data', (chunk: string) => {
       this.err += chunk;
+      this.settle();
     });
+  }
+
+  /** The two pipes arrive in either order, so a run is over only once the marker has come through both. */
+  private settle(): void {
+    const at = this.out.indexOf(END);
+    const errAt = this.err.indexOf(END);
+    if (at < 0 || errAt < 0 || this.waiting === null) return;
+    const text = this.out.slice(0, at).trim();
+    const error = this.err.slice(0, errAt).trim();
+    this.out = this.out.slice(at + END.length).replace(/^\r?\n/, '');
+    this.err = this.err.slice(errAt + END.length).replace(/^\r?\n/, '');
+    const done = this.waiting;
+    this.waiting = null;
+    done(text, error);
   }
 
   /** Sends SQL; resolves with what it printed. A database error is a test fault here, so it rejects. */
   run(sql: string): Promise<string> {
     if (this.waiting !== null) throw new Error(`${this.name}: a run is still pending`);
     return new Promise((resolve, reject) => {
-      this.waiting = (text) => {
-        if (this.err !== '') {
-          const err = this.err;
-          this.err = '';
-          reject(new Error(`${this.name}: ${err}`));
-        } else resolve(text);
+      this.waiting = (text, error) => {
+        if (error !== '') reject(new Error(`${this.name}: ${error}`));
+        else resolve(text);
       };
-      this.proc.stdin.write(`${sql}\n\\echo ${END}\n`);
+      this.proc.stdin.write(`${sql}\n\\warn ${END}\n\\echo ${END}\n`);
     });
   }
 
@@ -275,6 +280,7 @@ delete from public.notifications where user_id::text like 'b33a0000-%';
 delete from private.idempotency_keys where user_id::text like 'b33a0000-%';
 delete from private.rate_limit_counters where subject like 'b33a0000-%';
 delete from private.route_quotes where requested_by::text like 'b33a0000-%';
+delete from public.passenger_requests where passenger_id::text like 'b33a0000-%';
 delete from public.ride_requests where passenger_id::text like 'b33a0000-%'
   or trip_id in (select t.id from public.trips as t where t.driver_id::text like 'b33a0000-%');
 delete from public.bookings where passenger_id::text like 'b33a0000-%'
@@ -306,6 +312,27 @@ commit;`);
 }
 
 const owner = (sql: string): string => psql(sql).trim();
+
+// The publish quote is made for this departure: publish_trip refuses a quote whose first stop leaves at another
+// time (step 6b, the B28 quote-departure check, 20261215080000).
+const departure =
+  "(((now() at time zone 'Asia/Beirut')::date + 3 + time '18:40') at time zone 'Asia/Beirut')";
+const publish = (car?: string): string => `select public.publish_trip(p_direction => 'to_campus',
+  p_campus_id => (select id from public.campuses where code = 'CST'), p_pin_lat => 33.9817, p_pin_lng => 35.6267,
+  p_departure_at => ${departure},
+  p_latest_arrival_at => ((now() at time zone 'Asia/Beirut')::date + 3 + time '19:20') at time zone 'Asia/Beirut',
+  p_seats => 3::smallint, p_route_quote_id => '${quote(100)}'${car === undefined ? '' : `, p_vehicle_id => '${car}'`})`;
+const publishQuote = (driver: string): string => `
+insert into private.route_quotes (id, mode, requested_by, inputs_hash, stops, route_line, distance_m, duration_s,
+detour_m, detour_s, provider, base_distance_m, base_duration_s, expires_at)
+select '${quote(100)}', 'publish', '${driver}', repeat('c', 64), jsonb_build_array(
+  jsonb_build_object('seq', 0, 'kind', 'origin', 'point', '[35.6267, 33.9817]'::jsonb, 'label', 'Kaslik', 'eta_at', ${departure}),
+  jsonb_build_object('seq', 1, 'kind', 'destination', 'point',
+    jsonb_build_array(extensions.st_x(c.location::extensions.geometry), extensions.st_y(c.location::extensions.geometry)),
+    'label', c.short_name, 'eta_at', ${departure} + interval '22 minutes')),
+extensions.st_makeline(extensions.st_setsrid(extensions.st_makepoint(35.6267, 33.9817), 4326), c.location::extensions.geometry)::extensions.geography,
+20300, 1320, 0, 0, 'osrm', 20300, 1320, now() + interval '10 minutes'
+from public.campuses as c where c.code = 'CST';`;
 
 describe('B33 races (03 §1.8, §5; T-RACE)', () => {
   const sessions: Session[] = [];
@@ -461,27 +488,6 @@ describe('B33 races (03 §1.8, §5; T-RACE)', () => {
   // Member 21 drives trip 9 from CST at 17:00 (window to 17:55) with member 22's request, whose quote ends at 18:30
   // (window to 19:00), and publishes a trip to CST at 18:40 (its checked range from 18:10): it meets the longer
   // window only. Both calls take the driver's lock (03 §1.8 level 4), so the second sees the first's trip.
-  // The publish quote is made for this departure: publish_trip refuses a quote whose first stop leaves at another
-  // time (step 6b, the B28 quote-departure check, 20261215080000).
-  const departure =
-    "(((now() at time zone 'Asia/Beirut')::date + 3 + time '18:40') at time zone 'Asia/Beirut')";
-  const publish = (): string => `select public.publish_trip(p_direction => 'to_campus',
-    p_campus_id => (select id from public.campuses where code = 'CST'), p_pin_lat => 33.9817, p_pin_lng => 35.6267,
-    p_departure_at => ${departure},
-    p_latest_arrival_at => ((now() at time zone 'Asia/Beirut')::date + 3 + time '19:20') at time zone 'Asia/Beirut',
-    p_seats => 3::smallint, p_route_quote_id => '${quote(100)}')`;
-  const publishQuote = (driver: string): string => `
-insert into private.route_quotes (id, mode, requested_by, inputs_hash, stops, route_line, distance_m, duration_s,
-  detour_m, detour_s, provider, base_distance_m, base_duration_s, expires_at)
-select '${quote(100)}', 'publish', '${driver}', repeat('c', 64), jsonb_build_array(
-    jsonb_build_object('seq', 0, 'kind', 'origin', 'point', '[35.6267, 33.9817]'::jsonb, 'label', 'Kaslik', 'eta_at', ${departure}),
-    jsonb_build_object('seq', 1, 'kind', 'destination', 'point',
-      jsonb_build_array(extensions.st_x(c.location::extensions.geometry), extensions.st_y(c.location::extensions.geometry)),
-      'label', c.short_name, 'eta_at', ${departure} + interval '22 minutes')),
-  extensions.st_makeline(extensions.st_setsrid(extensions.st_makepoint(35.6267, 33.9817), 4326), c.location::extensions.geometry)::extensions.geography,
-  20300, 1320, 0, 0, 'osrm', 20300, 1320, now() + interval '10 minutes'
-from public.campuses as c where c.code = 'CST';`;
-
   it('an accept that lengthens a from-campus window, then a publish that meets it: booking_conflict, never 23P01', async () => {
     psql(
       ownerSql.trip(9, member(21), 'from_campus', 3, '17:00') +
@@ -719,6 +725,60 @@ end $c$;`);
     ).toBe(request(15));
   });
 
+  // B47: a ban that commits while the member's own call waits. The call passed its account check before the
+  // ban, so only a check made after the wait can refuse it.
+  async function banThen(
+    uid: string,
+    tag: string,
+    sql: string,
+    waits: RegExp = new RegExp('^Lock/advisory$'),
+  ): Promise<Record<string, unknown>> {
+    const ban = open(`${tag}-a`);
+    const b = open(`${tag}-b`);
+    await ban.beginOwner();
+    await ban.run(`select private.suspend_effects('${uid}', 'infinity', now());`);
+    await b.begin(uid);
+    const pending = b.call(sql);
+    expect(await waitingOnLock(`${tag}-b`, pending)).toMatch(waits);
+    await ban.commit();
+    const r = await pending;
+    await b.commit();
+    return r;
+  }
+
+  it('a ride request sent while the ban commits: account_inactive, no request', async () => {
+    psql(ownerSql.trip(20, member(51), 'to_campus', 4, '07:30'));
+    const r = await banThen(
+      member(52),
+      's20',
+      `select public.create_ride_request('${trip(20)}', 33.9708, 35.6176, 'Jounieh highway exit')`,
+    );
+    expect(outcome(r)).toBe('account_inactive');
+    expect(
+      owner(`select count(*) from public.ride_requests where passenger_id = '${member(52)}';`),
+    ).toBe('0');
+  });
+
+  it('a pin posted while the ban commits: account_inactive, no pin', async () => {
+    const r = await banThen(
+      member(53),
+      's21',
+      `select public.create_passenger_request('to_campus', (select id from public.campuses where code = 'CST'),
+        33.9708, 35.6176, 'Jounieh highway exit', (now() at time zone 'Asia/Beirut')::date + 4, '08:00')`,
+    );
+    expect(outcome(r)).toBe('account_inactive');
+    expect(
+      owner(`select count(*) from public.passenger_requests where passenger_id = '${member(53)}';`),
+    ).toBe('0');
+  });
+
+  it('a trip published while the ban commits: account_inactive, no trip', async () => {
+    psql(publishQuote(member(54)).replaceAll(quote(100), quote(102)));
+    const r = await banThen(member(54), 's22', publish().replace(quote(100), quote(102)));
+    expect(outcome(r)).toBe('account_inactive');
+    expect(owner(`select count(*) from public.trips where driver_id = '${member(54)}';`)).toBe('0');
+  });
+
   // B40: a suspension takes every user lock it needs in ascending id (03 §1.8 level 4), as a cancel does. P drives a
   // trip carrying Q and holds a seat, after the suspension ends, on another driver's trip that carries Q too. Q's id
   // is the lower one: a suspension that locked P first would hold P and want Q while the cancel holds Q and wants P.
@@ -797,12 +857,21 @@ update public.trips set seats_booked = 1 where id = '${trip(95)}';`,
     // Both are settled below; a deadlock victim must not surface as an unhandled rejection meanwhile.
     suspended.catch(() => undefined);
     expect(await waitingOnLock('s43-suspend', suspended)).toBe('Lock/advisory');
+    const settled = suspended.then(
+      () => 'done',
+      (e: unknown) => String(e),
+    );
     await gate.commit();
     const answer = await accepted;
     await accepts.commit();
-    await suspended;
-    await suspension.commit();
+    // The accept gave the suspended member a seat while the suspension waited: it stops whole, never as a deadlock
+    // victim, and the next try ends that seat too.
+    expect(await settled).toMatch(/invalid_state/);
     expect(outcome(answer)).toBe('accepted');
+    owner(`select private.suspend_effects('${p}', now() + interval '7 days', now());`);
+    expect(owner(`select status from public.bookings where trip_id = '${trip(94)}';`)).toBe(
+      'cancelled_by_system',
+    );
   });
 
   it('suspension against a cancel of a series trip: the series lock does not deadlock the foreign key check', async () => {
@@ -836,6 +905,28 @@ update public.trips set seats_booked = 1 where id = '${trip(95)}';`,
     await suspended;
     await suspension.commit();
     expect(owner(`select status from public.trips where id = '${trip(92)}';`)).toBe('cancelled');
+  });
+
+  // A seat accepted while a suspension waits for the member's lock is on a trip it did not lock: it stops whole.
+  it('a suspension stops when a seat appeared while it waited for a lock', async () => {
+    const [d, p] = [member(31), member(32)];
+    psql(ownerSql.trip(96, d, 'to_campus', 5, '07:30') + ownerSql.request(96, 96, p));
+    const accepts = open('s44-accept');
+    await accepts.begin(d);
+    const answer = await accepts.call(accept(request(96), quote(96)));
+    expect(outcome(answer)).toBe('accepted');
+    const suspension = open('s44-suspend');
+    await suspension.beginOwner();
+    const suspended = suspension.run(
+      `select private.suspend_effects('${p}', now() + interval '7 days', now());`,
+    );
+    const refused = expect(suspended).rejects.toThrow(/invalid_state/);
+    expect(await waitingOnLock('s44-suspend', suspended)).toBe('Lock/advisory');
+    await accepts.commit();
+    await refused;
+    expect(owner(`select status from public.bookings where trip_id = '${trip(96)}';`)).toBe(
+      'confirmed',
+    );
   });
 
   // Issue #785 (03 §1.8): a run over two series holds the first while it waits for the second driver's lock, which
@@ -889,4 +980,110 @@ select private.materialise_series('${id(4002)}', now());`);
     await cancel.commit();
     expect([outcome(answer), await runDone]).toEqual(['ok', 'made']);
   });
+});
+
+// B57 (extra X1, review-log X1-7): two saves at once never pass the three-car cap: the second waits on the member's
+// lock. The flag, the model and the cars are removed again.
+describe('B57: car saves of one member are serialised (03 §1.8 level 4)', () => {
+  const owner = member(50);
+  const clean = (): void => {
+    psql(`delete from public.vehicles where owner_id = '${owner}';
+delete from public.vehicle_models where slug = 'b57-race';
+delete from private.idempotency_keys where user_id = '${owner}';
+delete from private.rate_limit_counters where subject like '${owner}%';
+update public.app_settings set value = 'false' where key = 'features.vehicles';`);
+  };
+  afterAll(() => {
+    clean();
+    cleanUp();
+  });
+
+  const car = id(4001);
+  const oneCar = (): void => {
+    cleanUp();
+    psql(ownerSql.members());
+    clean();
+    psql(`update public.app_settings set value = 'true' where key = 'features.vehicles';
+insert into public.vehicle_models (slug, make, model, model_year_from, model_year_to, powertrain, fuel_grade, category,
+  consumption_source, source_cycle, l_per_100km, dataset_version, licence_note)
+values ('b57-race', 'Fixture', 'Race', 2000, 2030, 'ice', 'ron95', 'compact', 'epa', 'epa_label', 6, 'fixture',
+  'Fictitious test row.');
+insert into public.vehicles (id, owner_id, vehicle_model_id, model_year, colour, plate, seats_max, is_default)
+select '${car}', '${owner}', m.id, 2020, 'grey', 'X1', 4, true from public.vehicle_models as m where m.slug = 'b57-race';
+${publishQuote(owner)}`);
+  };
+  async function inTurn(first: string, second: string): Promise<string[]> {
+    const a = new Session('car-a');
+    const b = new Session('car-b');
+    try {
+      await a.begin(owner);
+      const r1 = await a.call(first);
+      await b.begin(owner);
+      const pending = b.call(second);
+      expect(await waitingOnLock('car-b', pending)).toBe('Lock/advisory');
+      await a.commit();
+      const r2 = await pending;
+      await b.commit();
+      return [outcome(r1), outcome(r2)];
+    } finally {
+      await a.close();
+      await b.close();
+    }
+  }
+
+  it('a car deleted while a ride is being published with it: the delete waits, then vehicle_in_use', async () => {
+    oneCar();
+    expect(await inTurn(publish(car), `select public.delete_vehicle('${car}')`)).toEqual([
+      'ok',
+      'vehicle_in_use',
+    ]);
+  });
+
+  it('a ride published while its car is being deleted: the publish waits, then refuses the car', async () => {
+    oneCar();
+    expect(await inTurn(`select public.delete_vehicle('${car}')`, publish(car))).toEqual([
+      'ok',
+      'invalid_input',
+    ]);
+    expect(psql(`select count(*) from public.trips where driver_id = '${owner}';`).trim()).toBe(
+      '0',
+    );
+  });
+
+  it('a fourth car cannot slip in beside a third', async () => {
+    cleanUp();
+    psql(ownerSql.members());
+    clean();
+    psql(`update public.app_settings set value = 'true' where key = 'features.vehicles';
+insert into public.vehicle_models (slug, make, model, model_year_from, model_year_to, powertrain, fuel_grade, category,
+  consumption_source, source_cycle, l_per_100km, dataset_version, licence_note)
+values ('b57-race', 'Fixture', 'Race', 2000, 2030, 'ice', 'ron95', 'compact', 'epa', 'epa_label', 6, 'fixture',
+  'Fictitious test row.');
+insert into public.vehicles (owner_id, vehicle_model_id, model_year, colour, plate, seats_max, is_default)
+select '${owner}', m.id, 2020, 'grey', 'X' || n, 4, n = 1
+from public.vehicle_models as m, generate_series(1, 2) as n where m.slug = 'b57-race';`);
+    const save = (plate: string): string =>
+      `select public.upsert_vehicle(null, (select id from public.vehicle_models where slug = 'b57-race'), null, 2020,
+        'grey', '${plate}', false, null)`;
+    const first = new Session('cars-a');
+    const second = new Session('cars-b');
+    try {
+      await first.begin(owner);
+      await second.begin(owner);
+      expect(await first.call(save('X3'))).toHaveProperty('ok');
+      const pending = second.call(save('X4'));
+      expect(await waitingOnLock('cars-b', pending)).toBe('Lock/advisory');
+      await first.commit();
+      expect(outcome(await pending)).toBe('limit_reached');
+      await second.commit();
+      expect(
+        psql(
+          `select count(*) from public.vehicles where owner_id = '${owner}' and archived_at is null;`,
+        ).trim(),
+      ).toBe('3');
+    } finally {
+      await first.close();
+      await second.close();
+    }
+  }, 60_000);
 });

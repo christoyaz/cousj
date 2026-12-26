@@ -36,11 +36,15 @@ export function ReportRoute() {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ subject?: string | string[]; id?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    subject?: string | string[];
+    id?: string | string[];
+    from?: string;
+  }>();
   // Only a member can be reported from here. Anything else asks usePersonCard for no one: it answers notFound.
   const userId = params.subject === 'user' && typeof params.id === 'string' ? params.id : '';
   const { query, retry } = usePersonCard(userId);
-  const report = useReportMember('profile');
+  const report = useReportMember(params.from === 'rating' ? 'rating' : 'profile');
   const [open, setOpen] = useState(true);
   const [filed, setFiled] = useState<Filed | null>(null);
 

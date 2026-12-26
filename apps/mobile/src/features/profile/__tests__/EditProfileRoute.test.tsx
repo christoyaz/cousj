@@ -80,6 +80,12 @@ jest.mock('../../campuses', () => ({
   useActiveCampuses: () => ({ query: mockCampuses as CampusesQuery, retry: mockRetryCampuses }),
 }));
 
+let mockCars: unknown = { status: 'off' };
+jest.mock('../../vehicles', () => ({
+  ...jest.requireActual<object>('../../vehicles'),
+  useMyVehicles: () => ({ state: mockCars, retry: jest.fn() }),
+}));
+
 const save = jest.fn<Promise<MyProfile | null>, [unknown]>();
 
 beforeEach(() => {
@@ -93,6 +99,7 @@ beforeEach(() => {
   save.mockResolvedValue(MAYA);
   mockSave = { busy: false, error: null, save };
   mockHome = { status: 'loading' };
+  mockCars = { status: 'off' };
   mockSaveHome.mockResolvedValue(true);
 });
 
@@ -317,5 +324,44 @@ describe('EditProfileRoute: the home point (02 S0-124b)', () => {
     await renderWithI18n(<EditProfileRoute />);
     await fireEvent.press(screen.getByRole('button', { name: 'Remove home point' }));
     expect(await screen.findByText("Couldn't save your home point. Try again.")).toBeOnTheScreen();
+  });
+});
+
+describe('EditProfileRoute: the Car row (05 S0-129)', () => {
+  const car = (id: string, model: string, colour: string, isDefault: boolean) => ({
+    id,
+    make: 'Zephyrine',
+    model,
+    category: 'compact',
+    colour,
+    isDefault,
+  });
+
+  it('shows the default car and opens My cars', async () => {
+    mockCars = {
+      status: 'ready',
+      cars: [car('a', 'Moulin', 'red', false), car('b', 'Brise', 'grey', true)],
+    };
+    await renderWithI18n(<EditProfileRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Car, Zephyrine Brise, Grey' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/profile/vehicles');
+  });
+
+  it.each(['off', 'loading', 'error'])(
+    'has no row while the cars’ read says %s',
+    async (status) => {
+      mockCars = { status };
+      await renderWithI18n(<EditProfileRoute />);
+      expect(screen.queryByRole('button', { name: /^Car/u })).toBeNull();
+    },
+  );
+
+  it('shows the first car when none is the default, by its category when the model is not listed', async () => {
+    mockCars = {
+      status: 'ready',
+      cars: [{ ...car('a', 'x', 'red', false), make: 'Other' }, car('b', 'Brise', 'grey', false)],
+    };
+    await renderWithI18n(<EditProfileRoute />);
+    expect(screen.getByRole('button', { name: 'Car, Compact, Red' })).toBeOnTheScreen();
   });
 });

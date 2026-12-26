@@ -13,7 +13,7 @@
 // `sheet=wrapUp` (a notice's tap) the wrap-up (M40, with the contest) opens over a finished trip, or over a trip
 // under way for the passenger marked absent on it, or over an interrupted trip on which a seat had completed.
 import { tokens } from '@cousj/design-tokens';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,9 +22,12 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton, ErrorState, Skeleton, StatusStrip } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
+import { useLivePickupAt } from '../useLivePickupAt';
 import { useRequesterRefresh } from '../useRequesterRefresh';
 import { useTrip } from '../useTrip';
+import { useNow } from '../useNow';
 import { useTripTopic } from '../useTripTopic';
+import { EmergencyButton, emergencyEntry } from '../../emergency';
 import { DayStatePage } from './DayStatePage';
 import { DriverTripPage } from './DriverTripPage';
 import { PassengerTrip } from './PassengerTrip';
@@ -63,6 +66,8 @@ function FloatingBack({ onBack }: { onBack: () => void }) {
 export function TripRoute() {
   const { t } = useTranslation();
   const router = useRouter();
+  // Ticks, so Emergency appears at T-60 on a page left open (05 M26).
+  const now = useNow();
   const {
     tripId = '',
     show,
@@ -70,6 +75,12 @@ export function TripRoute() {
   } = useLocalSearchParams<{ tripId?: string; show?: string; sheet?: string }>();
   // A later read with no answer keeps the page and says so (05 §4.1 S-ERR).
   const { query, refetch, stale } = useTrip(tripId, { keepOnFailure: true });
+  // The driver's live time at my pickup (B38b). Not on a page kept after a failed re-read: it may number the stops
+  // as they were.
+  const livePickupAt = useLivePickupAt(
+    !stale && query.status === 'ready' && query.trip.relation === 'passenger' ? query.trip : null,
+    new Date(),
+  );
   // The page as it was when a write worked: while it is still the one shown, the strip says the change is saved.
   const [writtenOn, setWrittenOn] = useState<object | null>(null);
   // Only the trip's driver and a booked passenger are let into the topic (08 §6.8); the first read says which.
@@ -85,6 +96,8 @@ export function TripRoute() {
   // Done on the wrap-up is kept for the trip it was pressed on, so a re-read does not open it again.
   const [closedFor, setClosedFor] = useState<string | null>(null);
 
+  // The wrap-up steps back while M48 (or any screen over this one) is up, as on the trip day.
+  const away = !useIsFocused();
   // Back opens Home when there is no history (a link from a notice).
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -117,6 +130,8 @@ export function TripRoute() {
     refetch();
   };
   const saved = writtenOn === query;
+  // A read answered after the write: the request the passenger view sent is now the server's to say.
+  const readSinceWrite = writtenOn !== null && !saved;
   const notice = stale ? (
     <StatusStrip
       kind="error"
@@ -146,11 +161,22 @@ export function TripRoute() {
           onClosed={refetch}
           notice={notice}
           unreadWrite={stale && saved}
+          readSinceWrite={readSinceWrite}
           showDriver={show === 'driver'}
           openChanges={sheet === 'changes'}
+          livePickupAt={livePickupAt}
         />
       )}
       <FloatingBack onBack={goBack} />
+      {query.status === 'ready' && query.trip.relation === 'driver' ? (
+        <EmergencyButton tripId={tripId} entry={emergencyEntry(query.trip, now)} />
+      ) : null}
+      {query.status === 'ready' && query.trip.relation === 'passenger' ? (
+        <EmergencyButton
+          tripId={tripId}
+          entry={emergencyEntry(query.trip, now, query.trip.myBooking.status)}
+        />
+      ) : null}
     </View>
   );
   // A notice about the arrival, a no-show or a contest asks for M40 here (05 §3.2): the driver and a booked
@@ -176,7 +202,7 @@ export function TripRoute() {
       ? trip.myBooking.status === 'completed'
       : trip.seats.some((seat) => seat.status === 'completed');
   if (!opensWrapUp(trip.status, absent || driverMarked, completedSeat)) return view;
-  const closed = closedFor === tripId;
+  const closed = closedFor === tripId || away;
   return (
     <>
       <View style={{ flex: 1 }} {...(closed ? {} : hiddenFromAccessibility)}>
@@ -194,6 +220,7 @@ export function TripRoute() {
         review={review}
         completedSeat={completedSeat}
         onDone={() => setClosedFor(tripId)}
+        onRate={(bookingId) => router.push(`/rate/${bookingId}`)}
       />
     </>
   );

@@ -29,6 +29,7 @@ import { TripDayScreen } from './TripDayScreen';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { passengerSeatMarked } from '../trip-wrap-up';
 import { hasWrapUp, opensWrapUp, WrapUpHost } from './WrapUpHost';
+import { EmergencyButton, emergencyEntry, useEmergency } from '../../emergency';
 
 const REF = 'M36';
 
@@ -40,7 +41,7 @@ function PassengerDayRoute({
 }: {
   trip: PassengerDayPage;
   onChanged: () => void;
-  wrapUp: { closed: boolean; onDone: () => void };
+  wrapUp: { closed: boolean; onDone: () => void; onRate: (bookingId: string) => void };
 }) {
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
@@ -82,6 +83,7 @@ function PassengerDayRoute({
             router.push({ pathname: '/chat/[conversationId]', params: { conversationId } })
           }
         />
+        <EmergencyButton tripId={tripId} entry={emergencyEntry(trip, now, trip.myBooking.status)} />
       </View>
       <WrapUpHost
         tripId={trip.id}
@@ -95,12 +97,14 @@ function PassengerDayRoute({
         review={trip.myBooking.status === 'disputed'}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
+        onRate={wrapUp.onRate}
       />
     </>
   );
 }
 
 export function TripDayRoute() {
+  const urgence = useEmergency().status === 'on';
   const { t } = useTranslation();
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
@@ -111,7 +115,12 @@ export function TripDayRoute() {
   const wrapUpClosed = wrapUpClosedFor === tripId;
   // A notice tapped over the day opens M26 with its own sheet: this one steps back meanwhile, so there is one.
   const away = !useIsFocused();
-  const wrapUp = { closed: wrapUpClosed || away, onDone: () => setWrapUpClosedFor(tripId) };
+  // The wrap-up also steps back while M48 is open, and comes back with the riders still to rate.
+  const wrapUp = {
+    closed: wrapUpClosed || away,
+    onDone: () => setWrapUpClosedFor(tripId),
+    onRate: (bookingId: string) => router.push(`/rate/${bookingId}`),
+  };
   const now = useNow();
   const actions = useTripDayActions(tripId, refetch);
   useTripTopic(tripId, refetch);
@@ -188,9 +197,18 @@ export function TripDayRoute() {
           now={now}
           actions={actions}
           onChanged={refetch}
+          // 03 TR-7: an accident or an emergency opens M50. The trip is over, so there is none to share.
+          onInterrupted={(reason) => {
+            if (urgence && (reason === 'accident' || reason === 'emergency')) {
+              router.push('/emergency');
+            }
+          }}
           onBack={() => router.back()}
           onNavigate={() =>
             router.push({ pathname: '/trip/[tripId]/navigate', params: { tripId: query.trip.id } })
+          }
+          overlay={
+            <EmergencyButton tripId={query.trip.id} entry={emergencyEntry(query.trip, now)} />
           }
         />
       </View>
@@ -203,6 +221,7 @@ export function TripDayRoute() {
         campus={query.trip.campus.shortName}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
+        onRate={wrapUp.onRate}
       />
       {actions.consent === null ? null : (
         <LiveConsentHost

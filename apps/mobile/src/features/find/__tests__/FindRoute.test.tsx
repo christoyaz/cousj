@@ -169,6 +169,21 @@ describe('FindRoute (M22 wired)', () => {
     expect(search?.place.label).toBe(POINT.label);
   });
 
+  // 05 M22 (S0-90): the search carries the "Every week" switch; search_trips has no such parameter.
+  it('keeps the Every week choice with the search, and sends the server nothing for it', async () => {
+    mockParams = { campus: CXA };
+    await renderWithI18n(<FindRoute />);
+    putPinResult('pickup', POINT);
+    putPinResult('dropoff', POINT);
+    await act(() => mockFocus?.());
+    await screen.findByText(POINT.label);
+    await setTime('2026-12-16T05:55:00Z');
+    await fireEvent.press(screen.getByRole('switch', { name: 'Every week' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Search' }));
+    expect(currentSearch()?.weekly).toBe(true);
+    expect(currentSearch()?.query).not.toHaveProperty('weekly');
+  });
+
   // Review (Tue 15 Dec 2026): a double tap on Search is one search (search_trips is rate-limited, 08 §14.2).
   it('opens the results once for a double tap on Search, and again after coming back', async () => {
     mockParams = { campus: CXA };
@@ -462,5 +477,50 @@ describe('FindRoute: times the server refuses, and Back from the campus list', (
     });
     expect(screen.getByText('That time has passed. Choose a later one.')).toBeOnTheScreen();
     expect(searchButton()).toBeDisabled();
+  });
+});
+
+// The window of search_trips is 05:00–22:59 Beirut (03 DL-6): a form left open into the evening.
+describe('FindRoute: the last searchable time of today passes while the page is open', () => {
+  const open = async () => {
+    mockParams = { campus: CXA, direction: 'to_campus' };
+    mockPickup = POINT;
+    mockCampuses = { status: 'ready', campuses: CAMPUSES };
+    forgetFind();
+    jest.useFakeTimers({
+      now: new Date('2026-12-16T20:50:00Z'), // 22:50 in Beirut
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+    });
+    await renderWithI18n(<FindRoute />);
+  };
+  const later = () =>
+    act(() => {
+      jest.advanceTimersByTime(20 * 60_000);
+    });
+  const chosen = (name: string) => screen.queryByRole('radio', { name, checked: true });
+  afterEach(() => jest.useRealTimers());
+
+  it('moves a day the member did not choose to tomorrow', async () => {
+    await open();
+    expect(chosen('Today')).not.toBeNull();
+    await later();
+    // Past 23:00 the same day: today is still a chip, no longer the chosen one.
+    expect(chosen('Tomorrow')).not.toBeNull();
+  });
+
+  it('keeps the day the member chose', async () => {
+    await open();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Tomorrow' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Today' }));
+    await later();
+    expect(chosen('Today')).not.toBeNull();
+  });
+
+  it('keeps the day under a time the member chose', async () => {
+    await open();
+    await setTime('2026-12-16T20:55:00Z'); // 22:55 today
+    await later();
+    expect(chosen('Today')).not.toBeNull();
+    expect(screen.getByText('That time has passed. Choose a later one.')).toBeOnTheScreen();
   });
 });

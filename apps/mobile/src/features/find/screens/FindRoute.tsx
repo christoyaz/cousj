@@ -18,6 +18,7 @@ import { useActiveCampuses } from '../../campuses';
 import { useHomePlace } from '../../pin';
 import { FindTopBar } from '../components/FindTopBar';
 import { canSearch, findFormReducer, initialFindForm, type FindFormAction } from '../form';
+import { searchableDay } from '../search-window';
 import { useRecentCampuses, useRecentPickup } from '../search-queries';
 import { rememberDirection, rememberedDirection, startSearch } from '../session';
 import { WhereToScreen } from './WhereToScreen';
@@ -56,10 +57,19 @@ export function FindRoute() {
     ),
   );
   // A direction the member chooses is remembered for the session; the hour's default is not a choice.
+  const dayChosen = useRef(false);
   const dispatch = useCallback((action: FindFormAction) => {
+    if (action.type === 'day') dayChosen.current = true;
     if (action.type === 'direction') rememberDirection(action.direction);
     dispatchForm(action);
   }, []);
+  // A day the member did not choose moves on once it has no time left; one under a chosen time stays.
+  useEffect(() => {
+    const day = searchableDay(now);
+    if (!dayChosen.current && form.time === null && form.day < day) {
+      dispatchForm({ type: 'day', day });
+    }
+  }, [now, form.day, form.time]);
   const [choosingCampus, setChoosingCampus] = useState(false);
   const lastPoint = useRecentPickup();
   const { query: campuses, retry } = useActiveCampuses();
@@ -143,6 +153,7 @@ export function FindRoute() {
         },
         campus: { shortName: campus.short_name, code: campus.code },
         place: form.place,
+        weekly: form.weekly,
       });
       router.push('/find/results');
     };

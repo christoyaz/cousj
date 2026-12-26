@@ -32,6 +32,15 @@ jest.mock('expo-router', () => ({
 }));
 let mockQuery: HomeQuery = { status: 'loading' };
 let mockBell = 0;
+// The rides still to rate (X4): none while features.ratings is off.
+let mockRides: { bookingId: string }[] = [];
+const mockPendingAsked: unknown[][] = [];
+jest.mock('../../ratings/usePendingRatings', () => ({
+  usePendingRatings: (...args: unknown[]) => {
+    mockPendingAsked.push(args);
+    return { query: { status: 'ready', rides: mockRides }, refetch: jest.fn() };
+  },
+}));
 const READ_AT = new Date('2026-12-15T16:00:00Z');
 // The own profile, which says whether the first run's About you is still owed (about-you-required.test.ts).
 let mockProfile: unknown = { kind: 'loading' };
@@ -47,6 +56,18 @@ jest.mock('../../boot', () => ({
   useBoot: () => ({ state: { kind: 'active', offline: false }, retry: jest.fn() }),
 }));
 jest.mock('../home-queries', () => ({ useHome: () => mockQuery, useHomeBell: () => mockBell }));
+// The live pickup time of the next ride has its own test (useNextPickupAt.test.tsx).
+let mockLiveAt: Date | undefined;
+let mockLiveAskedFor: unknown;
+jest.mock('../useNextPickupAt', () => ({
+  useNextPickupAt: (next: unknown) => {
+    mockLiveAskedFor = next;
+    return mockLiveAt;
+  },
+}));
+afterEach(() => {
+  mockLiveAt = undefined;
+});
 // The campuses' points and the map that draws them (CampusesMap has its own test): a stub that gives a campus's id
 // when one is tapped.
 let mockPoints:
@@ -185,6 +206,7 @@ const render = async () => {
 describe('HomeScreen (M11)', () => {
   beforeEach(() => {
     mockPush.mockReset();
+    mockRides = [];
     mockQuery = { status: 'loading' };
     mockBell = 0;
     mockPoints = { status: 'loading' };
@@ -507,6 +529,33 @@ describe('HomeScreen (M11)', () => {
     expect(mockPush.mock.calls).toEqual([['/requests']]);
   });
 
+  it('a ride to rate: the line says so and opens its rating (X4)', async () => {
+    mockRides = [{ bookingId: 'b1' }, { bookingId: 'b2' }];
+    mockQuery = {
+      status: 'ready',
+      readAt: READ_AT,
+      home: { ...driving, next: null, attention: none },
+    };
+    await render();
+    // Read with Home, and again with each new read of it (the key).
+    expect(mockPendingAsked.at(-1)).toEqual([true, String(READ_AT.getTime())]);
+    await fireEvent.press(screen.getByRole('button', { name: /2 rides to rate/ }));
+    expect(mockPush.mock.calls).toEqual([['/rate/b1']]);
+  });
+
+  it('a ride to rate beside another kind: both on the line, the sheet row opens the rating', async () => {
+    mockRides = [{ bookingId: 'b1' }];
+    mockQuery = {
+      status: 'ready',
+      readAt: READ_AT,
+      home: { ...driving, next: null, attention: { ...none, invites: 1 } },
+    };
+    await render();
+    await fireEvent.press(screen.getByRole('button', { name: /1 invite · 1 ride to rate/ }));
+    await fireEvent.press(screen.getByRole('button', { name: '1 ride to rate' }));
+    expect(mockPush.mock.calls).toEqual([['/rate/b1']]);
+  });
+
   it('several kinds: one line joined by " · ", then a list sheet whose rows open their pages', async () => {
     mockQuery = {
       status: 'ready',
@@ -557,5 +606,43 @@ describe('Home on iOS: "Map unavailable" is said (05 M11 S0-88)', () => {
     mockFocused = false;
     await renderWithI18n(<HomeScreen />);
     expect(said).toEqual([]);
+  });
+});
+
+describe('a failed refresh of Home (05 §4.1 S-ERR; S0-71)', () => {
+  const stale = (retry: () => void): HomeQuery => ({
+    status: 'ready',
+    readAt: READ_AT,
+    home: riding,
+    refresh: { retry, retrying: false },
+  });
+
+  it('says "Couldn\'t refresh." with Try again above the next ride', async () => {
+    const retry = jest.fn();
+    mockQuery = stale(retry);
+    await render();
+    await fireEvent.press(screen.getByRole('button', { name: /Couldn't refresh.*Try again/ }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves it to the offline strip while offline', async () => {
+    mockQuery = stale(jest.fn());
+    await act(() => setConnection({ offline: true }));
+    await render();
+    expect(screen.getByText(/You're offline/)).toBeOnTheScreen();
+    expect(screen.queryByText("Couldn't refresh.")).toBeNull();
+  });
+});
+
+// B38b (05 M11, §4.3 Pickup range): the next ride's card shows the live pickup once there is one.
+describe('HomeScreen, the live pickup range', () => {
+  it('draws the range around the live time, not the planned one', async () => {
+    mockQuery = { status: 'ready', home: riding, readAt: NOW };
+    mockLiveAt = new Date('2026-12-16T05:52:00Z');
+    await render();
+    expect(mockLiveAskedFor).toBe(riding.next);
+    // 07:52 in Beirut, give or take 2 min; planned would be 07:39 to 07:43
+    expect(screen.getByText('07:50\u2009\u2060\u2013\u2009\u206007:54')).toBeOnTheScreen();
+    expect(screen.queryByText('07:39\u2009\u2060\u2013\u2009\u206007:43')).toBeNull();
   });
 });

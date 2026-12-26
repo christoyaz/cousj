@@ -33,6 +33,10 @@ jest.mock('../../../lib/buildInfo', () => ({ getBuildInfo: () => mockInfo }));
 /** The Back button's icon, drawn as a character and hidden from screen readers. */
 const BACK_GLYPH = '\u{f004d}';
 
+/** What docs/AI-USAGE.md records, in one line. */
+const AI_USE =
+  'Built with AI assistance: Claude Code, as the AI pair, wrote design, code, tests and documents, and other AI tools reviewed changes.';
+
 describe('AboutScreen (M66b): version, build, commit, environment, map credits, licences, Back', () => {
   beforeEach(() => {
     Object.assign(mockInfo, {
@@ -41,6 +45,7 @@ describe('AboutScreen (M66b): version, build, commit, environment, map credits, 
       commit: 'abc1234',
       environment: 'development',
     });
+    delete process.env.EXPO_PUBLIC_AUTHORS;
   });
 
   it('has a Back button that goes back, or to the start when opened first (07 §5.12)', async () => {
@@ -115,6 +120,7 @@ describe('AboutScreen (M66b): version, build, commit, environment, map credits, 
       'OpenFreeMap © OpenMapTiles Data from OpenStreetMap',
       'Map style adapted from OSM Liberty (CC BY 4.0)',
       'Open-source licences',
+      AI_USE,
       'Report a problem or a person to privacy@demo.usj.test. We answer within 2 working days.',
     ]);
   });
@@ -135,6 +141,34 @@ describe('AboutScreen (M66b): version, build, commit, environment, map credits, 
       screen.getByRole('link', { name: 'OpenFreeMap © OpenMapTiles Data from OpenStreetMap' }),
     ).toBeOnTheScreen();
     expect(screen.getByText('Map style adapted from OSM Liberty (CC BY 4.0)')).toBeOnTheScreen();
+  });
+
+  it('says that AI was used to build it (05 M66b, the AI-use line)', async () => {
+    await renderWithI18n(<AboutScreen />);
+    expect(screen.getByText(AI_USE)).toBeOnTheScreen();
+  });
+
+  it('names the authors the build was given, as written (05 M66b)', async () => {
+    process.env.EXPO_PUBLIC_AUTHORS = " Demo O'Author & Sample Person ";
+    await renderWithI18n(<AboutScreen />);
+    expect(screen.getByText("Made by Demo O'Author & Sample Person")).toBeOnTheScreen();
+  });
+
+  it.each([undefined, '', '   '])(
+    'has no authors line when the build names none (%j)',
+    async (value) => {
+      if (value !== undefined) process.env.EXPO_PUBLIC_AUTHORS = value;
+      await renderWithI18n(<AboutScreen />);
+      expect(screen.queryByText(/^Made by/)).toBeNull();
+    },
+  );
+
+  it('words the authors line with a key too (05 §13.2)', async () => {
+    // digits only, so the pseudo-locale's check can tell the name from a hard-coded word
+    process.env.EXPO_PUBLIC_AUTHORS = '42';
+    await renderWithI18n(<AboutScreen />, { pseudo: true });
+    const line = visibleTexts().find((text) => text.includes('42'));
+    expect(line).toMatch(/^\[[^A-Za-z]*42[^A-Za-z]*\]$/);
   });
 
   it('opens the licences in place: each library, and the map style notices (07 §6.1)', async () => {

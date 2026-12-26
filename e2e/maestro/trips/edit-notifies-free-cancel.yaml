@@ -2,7 +2,7 @@
 # change and cancels for free. One flow, two sides, chosen by TRIPS_SIDE (`maestro test -e TRIPS_SIDE=passenger`;
 # `pnpm e2e:android` passes none, so it runs the driver's side). Driver side (the sign-in sub-flow's default persona
 # karim.haddad): T1's page, Edit trip, a new note, Save changes; the page says one passenger will be told. Passenger
-# side (MAESTRO_PERSONA_USERNAME=maya.khoury, after the driver's run): the bell, the "Trip changed" notice, which
+# side (MAESTRO_PERSONA_USERNAME=maya.khoury, after the driver's run): the bell, the trip-change notice, which
 # opens the trip with the change sheet over it (M32), then Cancel for free, which opens the cancel sheet on the
 # server's terms (free for a change: when the trip is days away the late strip is absent either way, so the flow does not
 # prove the edit made it free) and cancels. The edit is the note (or the seats): the departure time is not
@@ -68,8 +68,8 @@ tags:
             id: 'inbox.list'
           timeout: 30000
       - takeScreenshot: trips-01-inbox
-      # "Karim Haddad changed Thursday's trip": the day is the trip's own.
-      - tapOn: '.*Trip changed.*'
+      # "Karim Haddad changed Thursday's trip": the day is the trip's own, so it is not spelt out.
+      - tapOn: ".*changed .*'s trip.*"
       - extendedWaitUntil:
           visible:
             id: 'trip.changes.sheet'
