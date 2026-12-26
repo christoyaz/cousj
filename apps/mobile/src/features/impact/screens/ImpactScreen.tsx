@@ -247,6 +247,7 @@ export function ImpactScreen({
             ...(state.mine !== null && state.mine.moneyMinor !== null
               ? [t('impact.how.money')]
               : []),
+            ...(state.community !== null ? [t('impact.how.usj')] : []),
           ].map((line) => (
             <AppText key={line} role="secondary" style={text}>
               {line}
