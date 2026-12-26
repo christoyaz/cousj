@@ -16,7 +16,9 @@ create table private.audit_bridges (
   checkpoint_id bigint not null references private.audit_checkpoints (id),
   row_id bigint not null,
   row_hash bytea not null,
-  after_id bigint
+  after_id bigint,
+  after_hash bytea, -- that row's own hash: nothing else in the chain commits to it once the gap is made
+  check ((after_id is null) = (after_hash is null))
 );
 create index audit_bridges_row on private.audit_bridges (row_id);
 create index audit_bridges_checkpoint on private.audit_bridges (checkpoint_id);
@@ -56,7 +58,8 @@ as $$
   where c.row_hash <> c.expected
     or (c.prev_hash <> coalesce(c.previous, decode(repeat('00', 32), 'hex'))
       and not exists (select 1 from private.audit_bridges as b
-        where b.row_id = c.id and b.row_hash = c.row_hash and b.after_id is not distinct from c.previous_id))
+        where b.row_id = c.id and b.row_hash = c.row_hash and b.after_id is not distinct from c.previous_id
+          and b.after_hash is not distinct from c.previous))
   union all
   select k.head_id, 'tail'
   from (select x.head_id, x.head_hash from private.audit_checkpoints as x order by x.id desc limit 1) as k
@@ -98,11 +101,12 @@ begin
   values (p_now, v_head, v_head_hash, v_rows)
   returning id into v_checkpoint;
   -- Before the removal: the kept rows that lose their predecessor, and the kept row each one will then follow.
-  insert into private.audit_bridges (checkpoint_id, row_id, row_hash, after_id)
-  select v_checkpoint, c.id, c.row_hash,
-    (select pg_catalog.max(k.id) from private.audit_log as k where k.id < c.id and k.id <> all (v_doomed))
+  insert into private.audit_bridges (checkpoint_id, row_id, row_hash, after_id, after_hash)
+  select v_checkpoint, c.id, c.row_hash, k.id, k.row_hash
   from (select a.id, a.row_hash, pg_catalog.lag(a.id) over (order by a.id) as previous_id
     from private.audit_log as a where a.id <= v_head) as c
+  left join lateral (select x.id, x.row_hash from private.audit_log as x
+    where x.id < c.id and x.id <> all (v_doomed) order by x.id desc limit 1) as k on true
   where c.id <> all (v_doomed) and c.previous_id = any (v_doomed);
 
   if v_rows > 0 then
@@ -116,20 +120,124 @@ $$;
 revoke all on function private.purge_audit_log(timestamptz) from public, anon, authenticated, service_role;
 
 -- replaces 20261225342420's text: the job_runs removal, and now the audit log's. Returns the rows deleted.
--- replaces: private.job_retention_audit 20261225342420
-create or replace function private.job_retention_audit(p_now timestamptz default now()) returns integer
+-- The nightly job gains the audit removal as a step of its own, so a broken chain stops only that step.
+-- replaces: private.job_privacy_retention 20261225348300
+create or replace function private.job_privacy_retention(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare
-  v_rows integer;
+  v_run bigint;
+  v_rows integer := 0;
+  v_step integer;
+  v_error text;
 begin
-  -- Never this run's own row (it started after the transaction did), which a later p_now would otherwise take.
-  delete from private.job_runs as j
-  where j.started_at <= p_now - interval '2160 hours' and j.started_at < pg_catalog.now();
-  get diagnostics v_rows = row_count;
-  return v_rows + private.purge_audit_log(p_now);
+  insert into private.job_runs (job, started_at) values ('privacy-retention', pg_catalog.clock_timestamp())
+  returning id into v_run;
+  begin
+    v_step := private.job_retention_exports(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_exports: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_signin_log(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_signin_log: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_chat(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_chat: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_consents(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_consents: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_requests(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_requests: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_locations(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_locations: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_trip_events(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_trip_events: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_notifications(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_notifications: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_moderation(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_moderation: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_reliability(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_reliability: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_audit(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_audit: ' || sqlstate);
+  end;
+  begin
+    v_step := private.purge_audit_log(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_audit_log: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_reference(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_reference: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_pseudonymise_history(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_history: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_standing_seats(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_standing_seats: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_retention_vehicles(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'retention_vehicles: ' || sqlstate);
+  end;
+  begin
+    v_step := private.job_purge_counters(p_now);
+    v_rows := v_rows + v_step;
+  exception when others then
+    v_error := concat_ws('; ', v_error, 'purge_counters: ' || sqlstate);
+  end;
+  update private.job_runs as r set finished_at = pg_catalog.clock_timestamp(), rows = v_rows, error = v_error
+  where r.id = v_run;
+  return v_rows;
 end;
 $$;
-revoke all on function private.job_retention_audit(timestamptz) from public, anon, authenticated, service_role;
-comment on function private.job_retention_audit(timestamptz) is
-  'Nightly privacy-retention step (02 §10.1): job_runs rows older than 90 days, then audit rows older than 12 months (money actions and the newest row stay) with a checkpoint of the chain head. Returns the rows deleted.';
+revoke all on function private.job_privacy_retention(timestamptz) from public, anon, authenticated, service_role;

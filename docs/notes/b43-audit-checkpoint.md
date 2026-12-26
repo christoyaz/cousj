@@ -3,11 +3,12 @@
 B43, the carried item of 12 Nov 2026: the audit log's 12-month removal and the checkpoint that closes the gap B03c
 left (a hash chain alone cannot show rows missing from its end).
 
-`private.purge_audit_log` runs inside the nightly audit step. It removes rows older than 12 months, keeps money
+`private.purge_audit_log` is its own step of the nightly `privacy-retention` job. It removes rows older than 12 months, keeps money
 actions (`wallet.*`, none yet) and the newest row, and writes a checkpoint of the chain's head every night. Where it
 leaves a gap it records the kept row and the kept row now before it, so `private.verify_audit_chain()` accepts its
 own gaps and reports any other, a removed first row and a shortened end (`tail`) included. A chain that does not
-verify is left untouched and the run records the error.
+verify is left untouched and the run records `retention_audit_log: PT409`, the other steps going on. There is no
+repair by hand: the person on call keeps the database and its backups as evidence and asks the student.
 
 What it cannot see: rows removed from the end since the last nightly checkpoint, and anyone with the database owner's
 rights who rewrites the checkpoints too. Backups hold the only copy outside the database.
