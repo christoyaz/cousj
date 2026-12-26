@@ -41,7 +41,7 @@ Flag `features.wallet`. Not built yet (steps B81 to B88): no ledger, no MockWall
 
 ## X7 · Comforts
 
-Not built yet (steps B89 to B97).
+Partly built (B93, B95), switched off: the per-type notification settings (database and the app's screen) and the database side of the console's operational numbers. The rest is not built yet (steps B89 to B97).
 
 | Comfort                                 | Flag                                | Design   |
 | --------------------------------------- | ----------------------------------- | -------- |

@@ -44,7 +44,7 @@ The permission sheet (M07) asks only after a sent ride request or a published tr
 Not built or not proven:
 
 - No push has been recorded as received on a phone (step B13c is open). (no test)
-- Notification preferences are an extra: the database part is built and switched off; the app has no settings screen yet. (`database/87-notification-preferences.test.sql`)
+- Notification preferences are an extra: the database part and the app's switches screen are built and switched off; no device run. (`database/87-notification-preferences.test.sql`, `NotificationPreferencesRoute.test.tsx`)
 
 <!-- /hand:flows -->
 
