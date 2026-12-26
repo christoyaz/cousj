@@ -63,6 +63,20 @@ describe('PersonCardRoute: M35', () => {
     expect(screen.getByText('Faculty of Testing')).toBeOnTheScreen();
   });
 
+  it('passes the counts and the average of the card to the screen (B76)', async () => {
+    reads({
+      status: 'ready',
+      card: {
+        ...MAYA,
+        rating: { average: 5, count: 3 },
+        reliability: { lateCancellations: 0, noShows: 1, lateArrivals: 0 },
+      },
+    });
+    await renderWithI18n(<PersonCardRoute />);
+    expect(screen.getByText('5.0 (3)')).toBeOnTheScreen();
+    expect(screen.getByText('1 no-show')).toBeOnTheScreen();
+  });
+
   it('shows nothing in place of Verified and the faculty when there are none, and never a role', async () => {
     reads({
       status: 'ready',

@@ -918,6 +918,30 @@ describe('PassengerTrip, the driver card (05 M35, S0-112)', () => {
     );
   });
 
+  it('shows the counts and the average the driver card read carries (B76)', async () => {
+    mockCard.mockReturnValue({
+      status: 'ready',
+      card: {
+        id: DRIVER,
+        faculty: null,
+        rating: { average: 4.5, count: 3 },
+        reliability: { lateCancellations: 0, noShows: 0, lateArrivals: 1 },
+      },
+    });
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={booked}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+        showDriver
+      />,
+    );
+    expect(screen.getByText('4.5 (3)')).toBeOnTheScreen();
+    expect(screen.getByText('1 late arrival')).toBeOnTheScreen();
+  });
+
   it.each([
     ['a booked passenger', booked],
     ['a requester', page],

@@ -175,3 +175,28 @@ it('draws no Close as a screen of its own, which has Back', async () => {
   await renderWithI18n(<PersonCardScreen {...KARIM} />);
   expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
 });
+
+// B76 (X4; 07 §12.2 RatingSummary and ReliabilityCounts).
+describe('PersonCardScreen: ratings and reliability', () => {
+  const reliability = { lateCancellations: 1, noShows: 0, lateArrivals: 2 };
+
+  it('shows the average with its count as one focus stop', async () => {
+    await renderWithI18n(<PersonCardScreen {...KARIM} rating={{ average: 4.67, count: 6 }} />);
+    const line = screen.getByLabelText('Average 4.7 out of 5, 6 ratings');
+    expect(line.props.accessible).toBe(true);
+    expect(within(line).getByText('4.7 (6)')).toBeOnTheScreen();
+  });
+
+  it('says each count in words, zeros included', async () => {
+    await renderWithI18n(<PersonCardScreen {...KARIM} reliability={reliability} />);
+    expect(screen.getByText('1 late cancellation')).toBeOnTheScreen();
+    expect(screen.getByText('0 no-shows')).toBeOnTheScreen();
+    expect(screen.getByText('2 late arrivals')).toBeOnTheScreen();
+  });
+
+  it('shows neither line without them: no "New", no zero average', async () => {
+    await renderWithI18n(<PersonCardScreen {...KARIM} rating={null} />);
+    expect(screen.queryByText(/\(\d+\)|no-shows|late arrivals|New/u)).toBeNull();
+    expect(screen.queryByLabelText(/Average/u)).toBeNull();
+  });
+});
