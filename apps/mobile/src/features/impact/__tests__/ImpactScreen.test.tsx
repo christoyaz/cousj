@@ -84,7 +84,9 @@ describe('ImpactScreen (M15b)', () => {
     expect(screen.getByText(/^Your figures cover the rides you took/u)).toBeOnTheScreen();
     expect(screen.getByText(/^All of USJ: every member's counted rides/u)).toBeOnTheScreen();
 
-    await view.rerender(<ImpactScreen {...props} state={{ ...state, community: null }} />);
+    await view.unmount();
+    await renderWithI18n(<ImpactScreen {...props} state={{ ...state, community: null }} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'How is this calculated?' }));
     expect(screen.queryByText(/^All of USJ:/u)).toBeNull();
   });
 
