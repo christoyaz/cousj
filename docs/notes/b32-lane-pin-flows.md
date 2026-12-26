@@ -8,6 +8,7 @@ The two request-pin phone flows (find-02, find-03) made able to run on the Andro
 
 - B32: `find/post-pin-invited` and `find/two-campuses` can now run on the Android lane: the lane posts the pin they
   need, and find-02 has both halves (the driver invites, the passenger accepts).
+- B28: the publish flow also runs for the second core campus (`publish/one-day-to-second-campus`, CSH).
 
 ## AI-USAGE
 
