@@ -1,27 +1,27 @@
 -- B15 (design 02 §14.4; 04 §3.3.6): the public places (the pin picker's common spots and the pin hint) as a
 -- migration, so every deployed host has them. Until now only the demo seed loaded them, which never runs in
--- production. Town centres, neighbourhoods, exits and roundabouts only: never a home and never a campus gate.
+-- production. Town centres, neighbourhoods, squares and exits only: never a home and never a campus gate.
 -- Idempotent and never an overwrite: a host that already has a place of the same id or name (staging, after a demo
--- reset) keeps its row. Generated from tools/seed (placesSql); tools/checks/place-seed.test.ts holds the rows.
+-- reset) keeps its row. Generated from tools/seed (placesSql; four town points are the OpenStreetMap nodes, not the demo's); tools/checks/place-seed.test.ts holds the rows.
 -- Map data (c) OpenStreetMap contributors, ODbL 1.0.
 insert into public.places (id, name, kind, location, locality, district)
 select v.id, v.name, v.kind, v.location, v.locality, v.district
 from (values
   ('dad22ca9-82e4-4e72-821c-804fa4e9c8cd'::uuid, 'Kaslik exit', 'highway_exit'::public.place_kind, 'SRID=4326;POINT(35.6267 33.9817)'::geography, 'Kaslik', 'Kesrouan'),
   ('5fb3ee53-920b-4568-8f7e-36502eb68621'::uuid, 'Ghazir', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.662 34.017)'::geography, 'Ghazir', 'Kesrouan'),
-  ('e542c6b7-5100-46a7-840a-610bb872f36b'::uuid, 'Zouk Mosbeh', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.6125 33.968)'::geography, 'Zouk Mosbeh', 'Kesrouan'),
+  ('e542c6b7-5100-46a7-840a-610bb872f36b'::uuid, 'Zouk Mosbeh', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.6152 33.9559)'::geography, 'Zouk Mosbeh', 'Kesrouan'),
   ('50a7538d-8736-453c-85e9-a32e26f2be43'::uuid, 'Nahr el Kalb', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.5985 33.956)'::geography, 'Nahr el Kalb', 'Metn'),
   ('b7ac0571-e4de-43a4-8f74-90e7f9023f1f'::uuid, 'Dbayeh exit', 'highway_exit'::public.place_kind, 'SRID=4326;POINT(35.588 33.938)'::geography, 'Dbayeh', 'Metn'),
   ('b37420ae-bb16-407b-8671-aa0eb85644eb'::uuid, 'Antelias square', 'meeting_point'::public.place_kind, 'SRID=4326;POINT(35.585 33.915)'::geography, 'Antelias', 'Metn'),
   ('2ac83aa2-78cf-481a-881f-1d270fd33ab1'::uuid, 'Jal el Dib', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.58 33.908)'::geography, 'Jal el Dib', 'Metn'),
   ('5340740c-d8aa-42b5-86e0-2c2fddc38f8a'::uuid, 'Zalka', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.57 33.898)'::geography, 'Zalka', 'Metn'),
-  ('c0c68c99-6954-4f9e-827b-da07875620a3'::uuid, 'Jdeideh', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.56 33.88)'::geography, 'Jdeideh', 'Metn'),
+  ('c0c68c99-6954-4f9e-827b-da07875620a3'::uuid, 'Jdeideh', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.5704 33.8922)'::geography, 'Jdeideh', 'Metn'),
   ('d4ba4f26-a354-4730-895a-3b5c7ade88a7'::uuid, 'Dora', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.548 33.897)'::geography, 'Dora', 'Metn'),
   ('7962d2dc-6e53-4b6c-88b1-f280f33c4820'::uuid, 'Sassine, Achrafieh', 'meeting_point'::public.place_kind, 'SRID=4326;POINT(35.524 33.887)'::geography, 'Achrafieh', 'Beirut'),
   ('784141dd-f38c-421b-8130-5d89f40d3579'::uuid, 'Hazmieh', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.54 33.855)'::geography, 'Hazmieh', 'Baabda'),
   ('1babe373-a7df-4850-8bab-c35a365ec06f'::uuid, 'Furn el Chebbak', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.525 33.868)'::geography, 'Furn el Chebbak', 'Baabda'),
-  ('f8e3fc0c-a200-4c1f-8298-748ba93603bb'::uuid, 'Mansourieh', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.578 33.862)'::geography, 'Mansourieh', 'Metn'),
-  ('8cd32e5b-e3a0-456b-862d-3ffce569b1f8'::uuid, 'Beit Mery', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.598 33.857)'::geography, 'Beit Mery', 'Metn'),
+  ('f8e3fc0c-a200-4c1f-8298-748ba93603bb'::uuid, 'Mansourieh', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.5665 33.8575)'::geography, 'Mansourieh', 'Metn'),
+  ('8cd32e5b-e3a0-456b-862d-3ffce569b1f8'::uuid, 'Beit Mery', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.6033 33.8663)'::geography, 'Beit Mery', 'Metn'),
   ('bf1aa376-146c-402c-89c7-6298eb3fd733'::uuid, 'Broummana', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.628 33.883)'::geography, 'Broummana', 'Metn'),
   ('8a06b085-4544-4989-8e11-e87d363f4b1c'::uuid, 'Tripoli, Al Tal square', 'meeting_point'::public.place_kind, 'SRID=4326;POINT(35.834 34.4367)'::geography, 'Tripoli', 'Tripoli'),
   ('03b9b158-5396-4775-8a26-3466a3417f20'::uuid, 'Bahsas', 'landmark'::public.place_kind, 'SRID=4326;POINT(35.8255 34.418)'::geography, 'Bahsas', 'Tripoli'),

@@ -8,10 +8,10 @@ import { demoPlaces, placesSql } from '../seed/seed.ts';
 import { read, repoRoot } from './lib/repo.ts';
 
 const folder = 'supabase/migrations';
-const migrations = readdirSync(join(repoRoot, folder))
+const files = readdirSync(join(repoRoot, folder))
   .filter((f) => f.endsWith('_reference_places.sql'))
-  .map((f) => read(`${folder}/${f}`))
-  .join('\n');
+  .map((f) => read(`${folder}/${f}`));
+const migrations = files.join('\n');
 
 describe('the reference places migration', () => {
   const rows = placesSql()
@@ -28,10 +28,28 @@ describe('the reference places migration', () => {
   });
 
   it('never overwrites a place a host already has, and writes places only', () => {
-    expect(migrations).toContain('where not exists');
-    expect(migrations).toContain('on conflict (id) do nothing;');
-    const sql = migrations.replace(/--.*$/gmu, '');
-    expect(sql).not.toMatch(/\b(?:update|delete|truncate|drop|alter)\b/iu);
-    expect(sql.match(/insert into \S+/gu)).toEqual(['insert into public.places']);
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      expect(file).toContain('where not exists');
+      expect(file).toContain('on conflict (id) do nothing;');
+      const sql = file.replace(/--.*$/gmu, '');
+      expect(sql).not.toMatch(/\b(?:update|delete|truncate|drop|alter)\b/iu);
+      expect(new Set(sql.match(/insert into \S+/gu))).toEqual(
+        new Set(['insert into public.places']),
+      );
+    }
+  });
+
+  // The demo's own town points are approximate (demo.json); where one is over 1 km from the OpenStreetMap place
+  // node of its name, a real server gets the node's point.
+  it.each([
+    ['Zouk Mosbeh', 35.6152, 33.9559],
+    ['Jdeideh', 35.5704, 33.8922],
+    ['Mansourieh', 35.5665, 33.8575],
+    ['Beit Mery', 35.6033, 33.8663],
+  ])('puts %s on its OpenStreetMap place node', (name, lon, lat) => {
+    expect(rows.find((row) => row.includes(`'${name}'`))).toContain(
+      `POINT(${String(lon)} ${String(lat)})`,
+    );
   });
 });
