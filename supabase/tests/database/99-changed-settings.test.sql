@@ -90,11 +90,13 @@ select pg_temp.set('trip.publish_horizon', '5');
 select is(pg_temp.publish(interval '6 days'), 'horizon_exceeded horizon', 'trip.publish_horizon 5: refused');
 select pg_temp.set('trip.publish_horizon', '7');
 
--- 3. trip.min_lead (minutes, 15): an edit's new departure (update_trip). The same departure, now + 20 min.
-create function pg_temp.edit_to_in_20_min() returns text
+-- 3. trip.min_lead (minutes, 15): an edit's new departure (update_trip). The same departure, tomorrow at 12:00 in
+-- Beirut (12 to 36 hours ahead at any time of day, and its promise stays on the same date).
+create function pg_temp.edit_to_noon_tomorrow() returns text
 language plpgsql as $$
 declare
-  v_dep constant timestamptz := now() + interval '20 minutes';
+  v_dep constant timestamptz :=
+    ((now() at time zone 'Asia/Beirut')::date + 1 + time '12:00') at time zone 'Asia/Beirut';
   v_shift interval;
 begin
   select v_dep - departure_at into v_shift from public.trips where id = 'a2800000-0000-4000-8000-000000000001';
@@ -117,9 +119,9 @@ begin
 end;
 $$;
 
-select is(pg_temp.edit_to_in_20_min(), 'ok', 'trip.min_lead 15: a departure moved to 20 min from now');
-select pg_temp.set('trip.min_lead', '30');
-select is(pg_temp.edit_to_in_20_min(), 'horizon_exceeded min_lead', 'trip.min_lead 30: refused');
+select is(pg_temp.edit_to_noon_tomorrow(), 'ok', 'trip.min_lead 15: a departure moved to noon tomorrow');
+select pg_temp.set('trip.min_lead', '2220');
+select is(pg_temp.edit_to_noon_tomorrow(), 'horizon_exceeded min_lead', 'trip.min_lead 2220 (37 hours): refused');
 select pg_temp.set('trip.min_lead', '15');
 
 -- 4. cancel.passenger_late_before (hours, 2). private.booking_rule reads the booking's snapshot first and today's
