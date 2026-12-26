@@ -3712,7 +3712,7 @@ entries:
 
   - table: private.route_cache
     column: key
-    purpose: 'sha256 of the profile, the rounded stop coordinates, the time bucket and the OSRM dataset version; reveals no coordinate'
+    purpose: 'sha256 of the profile, the rounded stop coordinates and the OSRM dataset version; reveals no coordinate'
     sensitivity: M
     source: derived
     visible_to: [system]
