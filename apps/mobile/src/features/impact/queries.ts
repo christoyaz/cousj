@@ -18,7 +18,12 @@ import { withinLimit } from '../../lib/within-limit';
 export type ImpactState =
   | { status: 'loading' }
   | { status: 'error'; retrying?: boolean }
-  | { status: 'ready'; mine: MyImpact | null; counterfactual: CommuteCounterfactual | null };
+  | {
+      status: 'ready';
+      mine: MyImpact | null;
+      community: MyImpact | null;
+      counterfactual: CommuteCounterfactual | null;
+    };
 
 const read = (controller: AbortController) =>
   withinLimit((signal) => getImpactSummary(getSupabase(), signal), controller);
