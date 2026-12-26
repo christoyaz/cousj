@@ -66,6 +66,7 @@ async function call(world: World = {}) {
       if (rpc === 'fuel_fetch_failed') return world.failed?.() ?? Response.json(true);
       return world.ingest?.() ?? Response.json({ outcome: 'approved', new: true, cited: true });
     }
+    const ageOf = (file: string) => (files.get(file) === 'before' ? (world.ageMs ?? 0) : 0);
     if (url.pathname === '/storage/v1/object/list/fuel-snapshots') {
       if (world.listing !== undefined) return world.listing();
       const { prefix } = (await request.json()) as { prefix: string };
@@ -80,7 +81,8 @@ async function call(world: World = {}) {
         Array.from(names, ([name, folder]) => ({
           name,
           id: folder ? null : name,
-          created_at: folder ? null : new Date(NOW - (world.ageMs ?? 0)).toISOString(),
+          // A file of this run is new; one that was there before is as old as the test says.
+          created_at: folder ? null : new Date(NOW - ageOf(`${under}${name}`)).toISOString(),
         })),
       );
     }
@@ -426,4 +428,9 @@ Deno.test('a page that was already gone counts as removed', async () => {
     remove: () => Response.json({ statusCode: '404' }, { status: 400 }),
   });
   assert.equal(run.lines[1], '{"fn":"fuel-price-fetch","pruned":1,"left":0}');
+});
+
+Deno.test('a page stored lately is kept, by the time the storage gives for it', async () => {
+  const run = await call({ stored: [OLD_PAGE], ageMs: 0 });
+  assert.equal(run.files.has(OLD_PAGE), true);
 });

@@ -9,9 +9,6 @@ export const MAX_PRUNED = 50;
 /** Failures are counted apart, so a few pages that will not go do not hide the ones after them. */
 export const MAX_FAILED = 5;
 export const MAX_RUN_MS = 30_000;
-/** A page is stored about when its table takes effect: a folder this much after the cut-off is not opened yet. */
-const FOLDER_MARGIN_MS = 31 * 86_400_000;
-
 export interface Entry {
   name: string;
   folder: boolean;
@@ -50,8 +47,6 @@ export async function prune(
 ): Promise<Pruned> {
   const started = clock();
   const cutoff = cutoffOf(now);
-  const newestOld = new Date(cutoff + FOLDER_MARGIN_MS).toISOString().slice(0, 10);
-  const today = new Date(now).toISOString().slice(0, 10);
   const pruned: Pruned = { removed: 0, failed: 0 };
   const folders = async (prefix: string, shape: RegExp): Promise<string[]> =>
     (await storage.list(prefix))
@@ -59,8 +54,8 @@ export async function prune(
       .map((entry) => entry.name);
   for (const source of await folders('', SOURCE)) {
     for (const date of await folders(source, DATE)) {
-      // A recent table's folder is not opened. One dated after today is: its date may be a mistyped year.
-      if (date > newestOld && date <= today) continue;
+      // Every folder is opened: its date is the page's own word, and a mistyped one must not keep a page.
+      if (clock() - started >= MAX_RUN_MS) return pruned;
       let files: Entry[];
       try {
         files = await storage.list(`${source}/${date}`);

@@ -56,8 +56,6 @@ Deno.test('removes the pages stored before that, of every source, and no other',
   const run = memory({ [old]: OLD, [sheet]: OLD, [young]: NEW, [stored]: NEW });
   assert.deepEqual(await prune(run.storage, NOW), { removed: 2, failed: 0 });
   assert.deepEqual([...run.left.keys()].sort(), [stored, young].sort());
-  // A folder of recent tables is not even opened.
-  assert.ok(!run.listed.includes('ipt/2027-02-26'));
 });
 
 Deno.test('leaves alone what it did not name, and a file whose age is unknown', async () => {
@@ -80,14 +78,11 @@ Deno.test('one run removes a bounded number, and counts what could not be remove
   assert.equal(run.left.size, 5);
 });
 
-Deno.test(
-  'a folder dated after today is opened: a mistyped year does not keep a page',
-  async () => {
-    const typo = `ipt/2062-09-25/${hash(1)}.html`;
-    const run = memory({ [typo]: OLD });
-    assert.deepEqual(await prune(run.storage, NOW), { removed: 1, failed: 0 });
-  },
-);
+Deno.test('a folder dated far after today is opened too', async () => {
+  const typo = `ipt/2062-09-25/${hash(1)}.html`;
+  const run = memory({ [typo]: OLD });
+  assert.deepEqual(await prune(run.storage, NOW), { removed: 1, failed: 0 });
+});
 
 Deno.test('pages that will not go do not hide the ones after them, up to a few', async () => {
   const stuck = [1, 2].map((n) => `ipt/2026-01-02/${hash(n)}.html`);
@@ -114,6 +109,25 @@ Deno.test('a run stops when its time is used up', async () => {
   const files = Object.fromEntries([1, 2, 3].map((n) => [`ipt/2026-01-09/${hash(n)}.html`, OLD]));
   const run = memory(files);
   let clock = 0;
-  const tick = () => (clock += MAX_RUN_MS / 2);
+  const tick = () => (clock += MAX_RUN_MS / 3);
   assert.deepEqual(await prune(run.storage, NOW, tick), { removed: 1, failed: 0 });
+});
+
+Deno.test(
+  'every folder is opened: the age of a page is what the storage says, not its date',
+  async () => {
+    const nextYear = `ipt/2027-09-25/${hash(1)}.html`;
+    const run = memory({ [nextYear]: OLD });
+    assert.deepEqual(await prune(run.storage, NOW), { removed: 1, failed: 0 });
+  },
+);
+
+Deno.test('the time limit also ends a run that only lists', async () => {
+  const run = memory(
+    Object.fromEntries([1, 2, 3, 4].map((n) => [`ipt/2027-02-0${n}/${hash(n)}.html`, NEW])),
+  );
+  let clock = 0;
+  const tick = () => (clock += MAX_RUN_MS / 2);
+  await prune(run.storage, NOW, tick);
+  assert.deepEqual(run.listed, ['', 'ipt', 'ipt/2027-02-01']);
 });
