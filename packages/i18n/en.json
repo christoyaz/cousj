@@ -1019,7 +1019,7 @@
   "console.stats.roles.psg": "PSG staff",
   "console.stats.roles.student": "Studying",
   "console.stats.roles.teacher": "Teaching",
-  "console.stats.roles.title": "Members by role",
+  "console.stats.roles.title": "Members by role today",
   "console.stats.roles.unset": "No role",
   "console.stats.sanctions.ban": "Bans",
   "console.stats.sanctions.suspend": "Suspensions",

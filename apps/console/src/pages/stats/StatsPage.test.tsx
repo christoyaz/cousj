@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   asStaff,
@@ -167,6 +168,19 @@ describe('StatsPage', () => {
     });
   });
 
+  it('says so when a later read fails, beside the numbers it still has', async () => {
+    let reads = 0;
+    setup(() => (++reads === 1 ? ok(stats()) : refused('forbidden', 403)));
+    await screen.findByRole('table', { name: 'By campus' });
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await screen.findByRole('alert')).toBeDefined();
+    expect(screen.getByRole('table', { name: 'By campus' })).toBeDefined();
+    focusManager.setFocused(undefined);
+  });
+
   it('marks a closed campus in the table', async () => {
     setup(() => ok(stats({ by_campus: [row, closedRow] })));
     const campuses = await screen.findByRole('table', { name: 'By campus' });
@@ -285,7 +299,7 @@ describe('StatsPage', () => {
     });
     expect(value(members, 'All members')).toBe('41');
     expect(value(members, 'Active drivers')).toBe('< 5');
-    const roles = screen.getByRole('table', { name: 'Members by role' });
+    const roles = screen.getByRole('table', { name: 'Members by role today' });
     expect(value(roles, 'Studying')).toBe('Hidden');
     expect(value(roles, 'Teaching')).toBe('< 5');
     expect(value(screen.getByRole('table', { name: 'Seats' }), 'Fill rate')).toBe('37%');
@@ -314,7 +328,7 @@ describe('StatsPage', () => {
     );
     const members = await screen.findByRole('table', { name: 'Members' });
     expect(value(members, 'All members')).toBe('Not shown');
-    expect(screen.queryByRole('table', { name: 'Members by role' })).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Members by role today' })).toBeNull();
     expect(
       screen.getByText('The split by role is not shown here, so that no one can be singled out.'),
     ).toBeDefined();

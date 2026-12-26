@@ -117,6 +117,14 @@ function Stats() {
       ? listed
       : [...listed, { ...picked, sort: listed.length }];
 
+  // Shown beside the numbers too: a later read that fails must not leave old ones looking current.
+  let failure = null;
+  if (query.isError) {
+    const code =
+      'code' in query.error && typeof query.error.code === 'string' ? query.error.code : 'unknown';
+    failure = <ErrorMessage code={code} reference={reference} />;
+  }
+
   let body;
   if (!valid) {
     body = (
@@ -125,11 +133,14 @@ function Stats() {
       </p>
     );
   } else if (query.data !== undefined) {
-    body = <Numbers stats={query.data} />;
-  } else if (query.isError) {
-    const code =
-      'code' in query.error && typeof query.error.code === 'string' ? query.error.code : 'unknown';
-    body = <ErrorMessage code={code} reference={reference} />;
+    body = (
+      <>
+        {failure}
+        <Numbers stats={query.data} />
+      </>
+    );
+  } else {
+    body = failure ?? undefined;
   }
 
   const date = (end: keyof Period) => (
