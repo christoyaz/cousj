@@ -62,6 +62,7 @@ export * from './src/admin-holidays.ts';
 export * from './src/admin-reports.ts';
 export * from './src/admin-disputes.ts';
 export * from './src/admin-overview.ts';
+export * from './src/admin-stats.ts';
 export * from './src/admin-sanctions.ts';
 export * from './src/admin-settings.ts';
 // B45: the console's reference data.
