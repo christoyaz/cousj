@@ -38,7 +38,7 @@ function catalogue(): Entry[] {
 }
 
 // 03 §3.20, amended Sat 28 Nov 2026 (B25): an X3 staff event the catalogue's list lacks.
-const AMENDED = ['staff.fuel_price_failed'];
+const AMENDED = ['staff.fuel_price_failed', 'staff.settlement_failed'];
 
 // 03 §3.20's trip events, by family.
 const TRIP_EVENT =

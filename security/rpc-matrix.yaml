@@ -3055,6 +3055,13 @@ private:
     - private.assert_price_cap(uuid) # B70: a lowered price is not above the suggestion
     - private.trips_take_series_price() # B70: trigger, a series' trip takes the series' price choice
     - private.trips_lock_reprice() # B70: trigger, an edit that changes a price input lowers the live seats' locks
+    # B70 part 2c, x3-pricing-impact §3.3: what each seat cost when the trip stopped; triggers and their helpers.
+    - private.alert_settlement(uuid)
+    - private.freeze_trip_price(uuid)
+    - private.settle_seat(uuid)
+    - private.settle_trip_prices(uuid)
+    - private.trips_settle_prices()
+    - private.bookings_settle_resolved()
     - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
     - private.trip_quote_context(uuid, timestamp with time zone, text[]) # B36: the trip, its live stops and the context around a departure, for trips in the given states; no API role runs it
     - private.recompute_candidates(timestamp with time zone, integer) # B36: the trips whose route needs a recompute at p_now (the sweep and the retry job); no API role runs it
