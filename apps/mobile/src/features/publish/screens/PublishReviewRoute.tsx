@@ -21,11 +21,13 @@ import type { AppError } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
 import { TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
+import { useFeatureFlag } from '../../../lib/feature-flags';
 import { useCampusPoints } from '../../campuses';
+import { useCarLine, useMyVehicles } from '../../vehicles';
 import { repeatFirstDay } from '../form';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { PageSnackbar } from '../components/PageSnackbar';
-import { isCampusClosed, publishErrorText } from '../publish-error';
+import { isCampusClosed, isCarRefused, publishErrorText } from '../publish-error';
 import { usePublishFlow, type PublishFlowDeps } from '../publish-flow';
 import { DEFAULT_PUBLISH_RULES, seriesInput, tripInput } from '../publish-server';
 import { usePublishDraft } from '../PublishDraftProvider';
@@ -47,9 +49,21 @@ export function PublishReviewRoute() {
   const router = useRouter();
   const { t } = useTranslation();
   const theme = useAppTheme();
-  const { form, campuses, retryCampuses, quote, fresh, unanswered, setPublished } =
+  const { form, dispatch, campuses, retryCampuses, quote, fresh, unanswered, setPublished } =
     usePublishDraft();
   const campusPoints = useCampusPoints();
+  // The car M19 put in the draft, which the publish sends (X1).
+  const { state: myCars, retry: retryCars } = useMyVehicles();
+  const carLine = useCarLine();
+  const car =
+    myCars.status === 'ready' ? myCars.cars.find(({ id }) => id === form.vehicleId) : undefined;
+  const chosenCar = (form.vehicleId ?? null) !== null;
+  const carUnread = chosenCar && (myCars.status === 'loading' || myCars.status === 'error');
+  // A car deleted meanwhile, or the extra gone off: M19 chooses again. An unanswered publish still goes again.
+  const carGone =
+    chosenCar &&
+    (myCars.status === 'off' || (myCars.status === 'ready' && car === undefined)) &&
+    unanswered.read() === null;
   const now = useClock();
 
   const deps = useMemo<PublishFlowDeps>(
@@ -77,6 +91,20 @@ export function PublishReviewRoute() {
   const flow = usePublishFlow(deps);
   const { state, reset } = flow;
 
+  // Next can be pressed before the cars arrive on M19: the default car is then taken here, and shown.
+  const flag = useFeatureFlag('vehicles').state;
+  // Never under a publish already going: the draft it sends must be the one its retry sends.
+  const settled = state.step === 'idle' || state.step === 'failed';
+  const noCar = !chosenCar && flag !== 'off' && unanswered.read() === null;
+  const late =
+    settled && noCar && myCars.status === 'ready'
+      ? myCars.cars.find((c) => c.isDefault)?.id
+      : undefined;
+  useEffect(() => {
+    if (late !== undefined) dispatch({ type: 'car', vehicleId: late });
+  }, [late, dispatch]);
+  const carComing = noCar && flag === 'on' && myCars.status === 'loading';
+
   // Each outcome leads on once, whatever else re-renders the page.
   const handled = useRef<typeof state | null>(null);
   useEffect(() => {
@@ -101,6 +129,9 @@ export function PublishReviewRoute() {
   useEffect(() => {
     if (failed !== null && isCampusClosed(failed)) retryCampuses();
   }, [failed, retryCampuses]);
+  useEffect(() => {
+    if (failed !== null && isCarRefused(failed)) retryCars();
+  }, [failed, retryCars]);
 
   const listed =
     campuses.status === 'ready'
@@ -147,6 +178,12 @@ export function PublishReviewRoute() {
           form={form}
           firstDay={repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES)}
           campus={campus}
+          {...(car === undefined ? {} : { car: carLine(car) })}
+          carUnread={carUnread || carGone || carComing}
+          {...(carGone ? { onCarGone: () => router.back() } : {})}
+          {...((chosenCar || (noCar && flag === 'on')) && myCars.status === 'error'
+            ? { onCarsRetry: retryCars }
+            : {})}
           map={
             mapData === null || mapData.parts.length === 0 || route === null ? null : (
               <View
