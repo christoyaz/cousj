@@ -51,6 +51,7 @@ function stats(extra: Record<string, unknown> = {}) {
     reliability: { late_cancel: '<5', no_show: 0, late_arrival: 0 },
     reports: { opened: '<5', closed: 0, median_first_action_h: 2.5 },
     sanctions: { warn: 0, suspend: 0, ban: 0 },
+    impact: null,
     by_campus: [row],
     ...extra,
   };
@@ -179,6 +180,41 @@ describe('StatsPage', () => {
     expect(await screen.findByRole('alert')).toBeDefined();
     expect(screen.getByRole('table', { name: 'By campus' })).toBeDefined();
     focusManager.setFocused(undefined);
+  });
+
+  it('shows USJ impact as published, rounded as the app rounds it, apart from the filters', async () => {
+    const totals = {
+      rides: 42,
+      on_board_m: 1_234_600,
+      co2_g: 96_049,
+      litres_ml: 40_900,
+      money_minor: 3849,
+    };
+    setup(() => ok(stats({ impact: { since: '2026-09-01', through: '2026-12-27', totals } })));
+    const block = await screen.findByRole('region', { name: /Impact USJ/ });
+    expect(block.textContent).toContain('since 1 Sep 2026');
+    expect(block.textContent).toContain('Published up to 27 Dec 2026');
+    const table = within(block).getByRole('table');
+    expect(value(table, 'Rides shared')).toBe('42');
+    expect(value(table, 'Distance shared')).toBe('about 1,235 km');
+    expect(value(table, 'CO₂ saved, estimate')).toBe('about 96.0 kg');
+    expect(value(table, 'Money saved')).toBe('about US$38');
+    expect(within(block).getByText('How is this calculated?')).toBeDefined();
+  });
+
+  it('says impact figures are not available yet, never zero', async () => {
+    setup(() => ok(stats({ impact: { since: '2026-09-01', through: null, totals: null } })));
+    const block = await screen.findByRole('region', { name: /Impact USJ/ });
+    const table = within(block).getByRole('table');
+    for (const name of ['Rides shared', 'Distance shared', 'CO₂ saved, estimate', 'Money saved'])
+      expect(value(table, name)).toBe('Not available yet');
+    expect(block.textContent).not.toContain('Published up to');
+  });
+
+  it('has no impact block while pricing is off', async () => {
+    setup(() => ok(stats({ impact: null })));
+    await screen.findByRole('table', { name: 'By campus' });
+    expect(screen.queryByRole('region', { name: /Impact USJ/ })).toBeNull();
   });
 
   it('marks a closed campus in the table', async () => {
