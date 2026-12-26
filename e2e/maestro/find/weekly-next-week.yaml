@@ -2,7 +2,9 @@
 # holds a weekly seat finds next week's ride under Trips without asking again. State it needs: a reset, then the weekly
 # seat and the materialiser run a week ahead, which the Android lane does itself (tools/ci/maestro-run.ts flowSql).
 # Rana Nassar has no other ride in the seed, so a row here is that seat's. Asking for the weekly seat and accepting it
-# is find/weekly-request.yaml.
+# is find/weekly-request.yaml. The row's week is not checked on screen: the hourly job (minute 5) also books this
+# week's trips for the seat, so a run that crosses it may show this week's ride first; the setup is what proves next
+# week's booking.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 26 Dec 2026.
 appId: app.cousj.dev
 tags:

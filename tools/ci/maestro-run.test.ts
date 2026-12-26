@@ -249,6 +249,7 @@ describe('what a flow is given', () => {
       'rana.nassar@net.demo.usj.test',
       "private.job_materialise_series(now() + interval '7 days')",
       'series_booking_id is not null',
+      "window_start_at > now() + interval '7 days'",
       'raise exception',
     ])
       expect(sql).toContain(part);
