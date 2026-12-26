@@ -2615,6 +2615,32 @@ rpcs:
       a_fourth_active_car: limit_reached
       past_limits_vehicle_saves_per_day: rate_limited
       a_key_reused_with_other_values: idempotency_key_reused
+  delete_vehicle: # X1-7: the owner archives a car
+    call: "public.delete_vehicle('a5700000-0000-4000-8000-000000000001')"
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/90-vehicle-delete-trip-car.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      another_members_or_an_unknown_car: not_found
+      used_by_a_coming_or_running_ride_or_a_series_not_ended: vehicle_in_use
+  get_trip_vehicle: # X1-2: the trip's car; the plate only to the driver and a confirmed, boarded or completed passenger, to the end + 1 h
+    call: "public.get_trip_vehicle('a2800000-0000-4000-8000-000000000001')"
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/90-vehicle-delete-trip-car.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: not_found
+      U-SUS: not_found
+      U-BAN: not_found
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      not_linked_blocked_or_a_suspended_or_banned_owner: not_found
+
 private:
   # Internal helpers (02 §5.1): the owner only, for SECURITY DEFINER RPCs, hooks and jobs.
   owner_only:

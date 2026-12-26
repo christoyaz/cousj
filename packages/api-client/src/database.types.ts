@@ -2936,6 +2936,7 @@ export type Database = {
         Args: { p_client_request_id?: string; p_request_id: string };
         Returns: Json;
       };
+      delete_vehicle: { Args: { p_id: string }; Returns: Json };
       end_series_booking: { Args: { p_series_booking_id: string }; Returns: Json };
       end_trip_series: {
         Args: {
@@ -2976,6 +2977,7 @@ export type Database = {
       get_trip: { Args: { p_trip_id: string }; Returns: Json };
       get_trip_series: { Args: { p_series_id: string }; Returns: Json };
       get_trip_share_card: { Args: { p_trip_id: string }; Returns: Json };
+      get_trip_vehicle: { Args: { p_trip_id: string }; Returns: Json };
       get_trip_wrap_up: { Args: { p_trip_id: string }; Returns: Json };
       get_unread_counts: { Args: Record<PropertyKey, never>; Returns: Json };
       interrupt_trip: {
