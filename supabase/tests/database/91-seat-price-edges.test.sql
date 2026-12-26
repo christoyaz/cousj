@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(11);
+select plan(13);
 set local search_path = "$user", public, extensions;
 
 update public.app_settings set value = 'true' where key = 'features.pricing';
@@ -68,6 +68,12 @@ values (now() + interval '1 hour', '[{"days": [7], "start": "10:00", "end": "11:
 select ok(not pg_temp.peak('2027-07-04 10:15', 600), 'a version of later does not set the windows yet');
 select ok(pg_temp.peak('2027-07-04 10:15', 600, now() + interval '1 hour'), 'and does from its time: a Sunday window');
 select ok(not pg_temp.peak('2027-07-05 10:15', 600, now() + interval '1 hour'), 'which a Monday does not meet');
+
+
+-- 6. The session's time zone changes nothing: Cairo skips midnight on 30 Apr 2027.
+set local time zone 'Africa/Cairo';
+select ok(pg_temp.peak('2027-04-30 06:45', 1500), 'a morning drive meets the window in another session time zone');
+select ok(not pg_temp.peak('2027-04-30 09:45', 1500), 'and one after the window still does not');
 
 select * from finish();
 rollback;
