@@ -1,5 +1,5 @@
 # priv-01 (05 §19.2): the whole find-then-request path with location denied: the point is placed by a tap on the map
-# after "Not now" on the map's location explainer, the search runs, and a seat is asked for; no location prompt shows.
+# (after "Not now" on the map's location explainer, when it shows), the search runs, and a seat is asked for; no location prompt shows.
 # start-dev-client.yaml denies the Android location permission. Run it as a passenger with no seat on the
 # trip, as find/search-request.yaml does: MAESTRO_PERSONA_USERNAME=rana.nassar, and SEARCH_DAY (REQUIRED, the day chip's
 # text); SEARCH_HOUR / SEARCH_MINUTE default to 08:05. The Android lane gives both (tools/ci/maestro-run.ts flowEnv).
@@ -68,6 +68,10 @@ tags:
       id: 'trip.driver.sheet'
     timeout: 30000
 - back
+- extendedWaitUntil:
+    notVisible:
+      id: 'trip.driver.sheet'
+    timeout: 30000
 - extendedWaitUntil:
     visible:
       id: 'trip.sheet'
