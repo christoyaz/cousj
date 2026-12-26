@@ -86,6 +86,17 @@ describe('TripChangeSheet (M32)', () => {
     expect(screen.getByRole('button', { name: 'Keep my seat' })).toBeOnTheScreen();
   });
 
+  it('says the car changed, and not that the trip was changed back', async () => {
+    const fields: TripChange['fields'] = [{ name: 'vehicle_id', old: null, new: null }];
+    await renderWithI18n(
+      <TripChangeSheet {...props({ query: { status: 'ready', change: { ...change, fields } } })} />,
+    );
+    expect(screen.getByText('The driver changed the car.')).toBeOnTheScreen();
+    expect(screen.queryByText('The driver changed other details of the trip.')).toBeNull();
+    expect(screen.queryByText('The driver changed the trip, then changed it back.')).toBeNull();
+    expect(screen.queryByTestId('trip.changes.row')).toBeNull();
+  });
+
   it('says the trip was changed back when no field is left, with no row on a trip from campus', async () => {
     await renderWithI18n(
       <TripChangeSheet
