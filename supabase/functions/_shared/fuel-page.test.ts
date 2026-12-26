@@ -647,3 +647,24 @@ Deno.test(
     });
   },
 );
+
+Deno.test('a misplaced end tag under an element whose content is not shown gives no table', () => {
+  const pages: Record<string, string> = {};
+  for (const name of ['audio', 'datalist', 'meter', 'progress', 'rp']) {
+    pages[`a span across ${name}`] = syntheticPage({
+      heading: `<span><div><${name}></span>${HEADING}`,
+      table: `${table()}</${name}></div>`,
+    });
+    pages[`a ${name} across a marquee`] = syntheticPage({
+      heading: `<div><${name}><marquee></div>${HEADING}`,
+      table: `${table()}</marquee></${name}>`,
+    });
+  }
+  pages['a white font carried over'] = syntheticPage({
+    heading: `<p><font color="white"></p>${HEADING}`,
+  });
+  pages['a middle dot without its semicolon'] = syntheticPage({
+    table: `${table()}<p>2&middot945&middot000</p>`,
+  });
+  refused(pages);
+});
