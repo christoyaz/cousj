@@ -118,8 +118,9 @@ jest.mock('../../../map', () => ({
 // M19's car row (B57) reads the driver's cars: off unless a test says, so no call joins the count.
 let mockCars: object = { status: 'off' };
 const mockCarsRetry = jest.fn();
+let mockFlag = 'on';
 jest.mock('../../../lib/feature-flags', () => ({
-  useFeatureFlag: () => ({ state: 'on', retry: jest.fn() }),
+  useFeatureFlag: () => ({ state: mockFlag, retry: jest.fn() }),
 }));
 jest.mock('../../vehicles', () => ({
   ...jest.requireActual<object>('../../vehicles'),
@@ -252,6 +253,7 @@ beforeEach(() => {
   mockMoves.length = 0;
   mockParams = {};
   mockCars = { status: 'off' };
+  mockFlag = 'on';
   mockNotice = { status: 'ready', document: NOTICE };
   mockMap.mockClear();
   mockCampusPoints = {
@@ -518,6 +520,39 @@ describe('M20 wired', () => {
     await renderIn(<PublishReviewRoute />, filled());
     expect(await screen.findByText('Grey Zephyrine Moulin')).toBeOnTheScreen();
     expect(seen()?.vehicleId).toBe('car-9');
+  });
+
+  it('leaves the draft alone while a publish is going, though the cars arrive', async () => {
+    mockFlag = 'loading';
+    mockCars = { status: 'loading' };
+    let answer: (value: ReturnType<typeof quoteOf>) => void = () => undefined;
+    quoter.mockImplementation(
+      () =>
+        new Promise((done) => {
+          answer = done;
+        }),
+    );
+    await renderIn(<PublishReviewRoute />, filled());
+    const car = { make: 'Zephyrine', model: 'Moulin', category: 'compact', colour: 'grey' };
+    mockCars = { status: 'ready', cars: [{ ...car, id: 'car-9', isDefault: true }] };
+    await fireEvent.press(publish());
+    await settleQuote();
+    await act(async () => {
+      answer(quoteOf(QUOTE_ID, 600_000));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('publish_trip'));
+    const sent = mockCalls.find(({ name }) => name === 'publish_trip')?.args;
+    expect(sent).not.toHaveProperty('p_vehicle_id');
+    // Nor does the draft change: a retry after a lost answer sends what was sent.
+    expect(seen()?.vehicleId).toBeUndefined();
+  });
+
+  it('says the cars could not be read when Next came before them', async () => {
+    mockCars = { status: 'error' };
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(screen.getByTestId('publish-car-error'));
+    expect(mockCarsRetry).toHaveBeenCalled();
   });
 
   it('holds Publish while a car may still be coming', async () => {

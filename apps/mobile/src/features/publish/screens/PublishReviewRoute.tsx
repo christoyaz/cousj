@@ -64,15 +64,6 @@ export function PublishReviewRoute() {
     chosenCar &&
     (myCars.status === 'off' || (myCars.status === 'ready' && car === undefined)) &&
     unanswered.read() === null;
-  // Next can be pressed before the cars arrive on M19: the default car is then taken here, and shown.
-  const flag = useFeatureFlag('vehicles').state;
-  const noCar = !chosenCar && flag !== 'off' && unanswered.read() === null;
-  const late =
-    noCar && myCars.status === 'ready' ? myCars.cars.find((c) => c.isDefault)?.id : undefined;
-  useEffect(() => {
-    if (late !== undefined) dispatch({ type: 'car', vehicleId: late });
-  }, [late, dispatch]);
-  const carComing = noCar && flag === 'on' && myCars.status === 'loading';
   const now = useClock();
 
   const deps = useMemo<PublishFlowDeps>(
@@ -99,6 +90,20 @@ export function PublishReviewRoute() {
   );
   const flow = usePublishFlow(deps);
   const { state, reset } = flow;
+
+  // Next can be pressed before the cars arrive on M19: the default car is then taken here, and shown.
+  const flag = useFeatureFlag('vehicles').state;
+  // Never under a publish already going: the draft it sends must be the one its retry sends.
+  const settled = state.step === 'idle' || state.step === 'failed';
+  const noCar = !chosenCar && flag !== 'off' && unanswered.read() === null;
+  const late =
+    settled && noCar && myCars.status === 'ready'
+      ? myCars.cars.find((c) => c.isDefault)?.id
+      : undefined;
+  useEffect(() => {
+    if (late !== undefined) dispatch({ type: 'car', vehicleId: late });
+  }, [late, dispatch]);
+  const carComing = noCar && flag === 'on' && myCars.status === 'loading';
 
   // Each outcome leads on once, whatever else re-renders the page.
   const handled = useRef<typeof state | null>(null);
@@ -176,7 +181,9 @@ export function PublishReviewRoute() {
           {...(car === undefined ? {} : { car: carLine(car) })}
           carUnread={carUnread || carGone || carComing}
           {...(carGone ? { onCarGone: () => router.back() } : {})}
-          {...(chosenCar && myCars.status === 'error' ? { onCarsRetry: retryCars } : {})}
+          {...((chosenCar || (noCar && flag === 'on')) && myCars.status === 'error'
+            ? { onCarsRetry: retryCars }
+            : {})}
           map={
             mapData === null || mapData.parts.length === 0 || route === null ? null : (
               <View
