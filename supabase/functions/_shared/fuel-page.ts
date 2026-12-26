@@ -430,16 +430,17 @@ const FILTER_CHILDREN: Readonly<Record<string, readonly string[]>> = {
 };
 const MONTH =
   '(?:January|February|March|April|May|June|July|August|September|October|November|December) 20[0-9]{2}';
-const MONTH_ONLY = new RegExp(`^${MONTH}$`);
-const CAPTION = new RegExp(`^(?:Calendar|Title and navigation|${MONTH})$`);
-/** Whether `text` may stand in the element `name`, itself in `parent`. */
-function filterText(name: string, parent: string, text: string): boolean {
-  if (name === 'label') return text === 'Filter';
-  if (name === 'span') return parent === 'caption' && CAPTION.test(text);
-  if (name === 'th') return /^(?:Title and navigation|[MTWFS]|[0-9]{1,2})$/.test(text);
-  if (name === 'td') return MONTH_ONLY.test(text);
-  return name === 'a' && /^(?:&lt;(?:&lt;)?|&gt;(?:&gt;)?|[0-9]{1,2})$/.test(text);
-}
+const DAY = '(?:[1-9]|[12][0-9]|3[01])';
+const WEEK = '(?:[1-9]|[1-4][0-9]|5[0-3])';
+/**
+ * Everything the filter says, element by element in order, parted by "|": the label, the two calendars' titles, the
+ * arrows around the month, the month again over the days, the week days, then four to six weeks. So no text of it can
+ * stand for a date of its own.
+ */
+const CALENDAR = new RegExp(
+  `^Filter\\|Calendar\\|Title and navigation\\|Title and navigation\\|&lt;&lt;\\|&lt;\\|(${MONTH})\\|&gt;\\|&gt;&gt;` +
+    `\\|\\1\\|M\\|T\\|W\\|T\\|F\\|S\\|S(?:\\|${WEEK}(?:\\|${DAY}){7}){4,6}$`,
+);
 
 /**
  * The end of the date filter when one stands first after the heading: a <div> that closes before the price table at
@@ -463,26 +464,37 @@ function filterEnd(list: Token[], from: number, table: number): number | null {
   }
   // Still open at the table: a wrapper of it, which `plain` judges.
   if (end === -1) return -1;
-  const open: string[] = [];
+  // Each open element, with its own text (comments part no word) and how many elements it holds.
+  const open: { name: string; text: string; children: number }[] = [];
+  const said: string[] = [];
   for (let index = start; index <= end; index += 1) {
     const token = list[index];
     if (token === undefined) return null;
-    const name = open.at(-1) ?? '';
+    const element = open.at(-1);
     if (token.kind === 'text') {
-      const text = shown(token.text);
-      if (text !== '' && !filterText(name, open.at(-2) ?? '', text)) return null;
+      if (element !== undefined) element.text += token.text;
     } else if (token.kind === 'close') {
-      if (open.pop() !== token.name) return null;
+      if (element === undefined || element.name !== token.name) return null;
+      open.pop();
+      const text = shown(element.text);
+      // An element that holds others says nothing of its own.
+      if (text !== '' && element.children > 0) return null;
+      if (text !== '') said.push(text);
     } else {
-      if (open.length > 0 && !FILTER_CHILDREN[name]?.includes(token.name)) return null;
-      if (token.name !== 'input') open.push(token.name);
+      if (element !== undefined) {
+        if (!FILTER_CHILDREN[element.name]?.includes(token.name)) return null;
+        // A cell holds one link or one table, never two figures side by side.
+        if (element.name === 'td' && element.children > 0) return null;
+        element.children += 1;
+      }
+      if (token.name !== 'input') open.push({ name: token.name, text: '', children: 0 });
       // A text field shows its value; a hidden one shows nothing.
       else if (token.type !== 'hidden' && (token.type !== 'text' || token.valued)) return null;
       // Bounded, as the real filter is shallow.
       if (open.length > 24) return null;
     }
   }
-  return open.length === 0 ? end : null;
+  return open.length === 0 && CALENDAR.test(said.join('|')) ? end : null;
 }
 
 const FUEL = /UNL ?9[58]|unleaded|diesel|mazout|gasoil|essence|benzine|octane/i;
