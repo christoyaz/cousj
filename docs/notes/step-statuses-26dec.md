@@ -101,7 +101,7 @@ steps:
     notes: 'Reminders and lock-screen text on main. Only the phone screenshot is owed.'
   B35:
     status: done
-    notes: 'Chat on main; chat-01 and chat-02 passed on the emulator (runs 51832363317, 51526829793).'
+    notes: 'Chat on main. Emulator: chat-01 passed in run 51832363317 (run red on edit-time only), chat-02 in 51526829793 (branch, 24 Dec).'
   B36:
     status: in-progress
     notes: 'All built. trips-01 and trips-02 passed on the emulator; trips-03 has never run.'
@@ -124,11 +124,11 @@ steps:
     status: done
     notes: 'Report, block, filter counter, automatic report, send cap and note filter on main; safe-01 passed.'
   B40:
-    status: done
-    notes: 'Reports, sanctions and safety cancel on main. A closed report keeps legal_hold by design.'
+    status: in-progress
+    notes: 'Reports, sanctions and safety cancel on main; legal_hold stays by design. Left: console controls to sanction a deleted member and lift that ban.'
   B43:
     status: in-progress
-    notes: 'Delete screen, export and retention on main. Missing: delete-settle-first flow, PT-PRIV-02 rest, audit checkpoint, web page.'
+    notes: 'Delete screen, export and retention on main. Missing: delete-settle-first flow, PT-PRIV-02 rest, audit checkpoint, public delete-account page (wording: student).'
   B44:
     status: done
     notes: 'Campuses, gates and calendar pages with their calls and browser specs on main.'
@@ -167,7 +167,7 @@ steps:
     notes: 'Core deck is on main; gate record of 24 Dec is stale. Tape, student yes and tag owed.'
   B56:
     status: done
-    notes: 'Design pass signed in docs/design/review-log.md on 15 Dec.'
+    notes: 'X1 design re-check signed in the review log by Claude under delegation, Tue 15 Dec.'
   B57:
     status: in-progress
     notes: 'Car tables, calls, screens and publish built, switched off. Left: model seed, share card, change car on a ride, e1-01.'
@@ -212,7 +212,7 @@ steps:
     notes: 'Design and boards on a branch; hallway test and signature owed; parked until Sunday.'
   B89:
     status: done
-    notes: 'Design pass signed in docs/design/review-log.md on 15 Dec.'
+    notes: 'X7 design pass signed in the review log by Claude under delegation, Tue 15 Dec; M69 and M70 boards drawn.'
   B91:
     status: in-progress
     notes: 'Built on unmerged step/b91 branches; nothing on main yet.'
