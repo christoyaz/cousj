@@ -326,6 +326,8 @@ const changeField = z.union([
     new: z.string().nullable(),
   }),
   z.object({ name: z.literal('home_pin_moved_m'), old: z.null(), new: count }),
+  z.object({ name: z.literal('price_mode'), old: text, new: text }),
+  z.object({ name: z.literal('price_cap_minor'), old: count.nullable(), new: count.nullable() }),
 ]);
 const KNOWN_FIELDS = new Set([
   'departure_at',
@@ -335,6 +337,8 @@ const KNOWN_FIELDS = new Set([
   'home_label',
   'home_pin_moved_m',
   'vehicle_id',
+  'price_mode',
+  'price_cap_minor',
 ]);
 
 const change = z.object({

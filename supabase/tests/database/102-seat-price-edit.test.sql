@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(26);
+select plan(30);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -82,6 +82,7 @@ select is(pg_temp.choice() || ' ' || pg_temp.locked(), 'lowered 300 300', 'and t
 select is((select c.fields ? 'price_cap_minor' and c.fields ? 'price_mode' from public.trip_changes as c
   where c.trip_id = 'a2800000-0000-4000-8000-000000000001' order by c.edit_seq desc limit 1), true,
   'the change is recorded for the riders');
+select is(pg_temp.upd('{"price_cap_minor": 250.4}'), 'invalid_input step', 'a figure is whole');
 select is(pg_temp.upd('{"price_cap_minor": 350}'), 'invalid_input price_increase', 'never up again');
 select is(pg_temp.upd('{"price_mode": "auto"}'), 'invalid_input price_increase', 'nor back to automatic');
 select is(pg_temp.upd('{"price_cap_minor": 200}'), 'ok', 'lower still, naming the figure only');
@@ -124,6 +125,10 @@ select is(pg_temp.series('{"price_mode": "lowered", "price_cap_minor": 200}'), '
 select is((select s.price_mode::text || ' ' || s.price_cap_minor from public.trip_series as s
   where s.id = 'a2900000-0000-4000-8000-000000000001'), 'lowered 200', 'kept on the series');
 select is(pg_temp.series('{"price_cap_minor": 250}'), 'invalid_input price_increase', 'and never up');
+select is(pg_temp.series('{"price_cap_minor": 1e400}'), 'invalid_input step', 'nor a number past any price');
+select is(pg_temp.series('{"price_cap_minor": 150}'), 'ok', 'lower again, naming the figure only');
+select is((select s.price_cap_minor || ' ' || s.edit_seq from public.trip_series as s
+  where s.id = 'a2900000-0000-4000-8000-000000000001'), '150 3', 'the figure and the version move');
 
 select ok(not has_function_privilege('authenticated', 'private.patch_price(jsonb, public.price_mode, bigint)',
   'execute'), 'no client calls the rule');
