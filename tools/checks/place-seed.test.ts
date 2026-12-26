@@ -13,12 +13,12 @@ const files = readdirSync(join(repoRoot, folder))
   .map((f) => read(`${folder}/${f}`));
 const migrations = files.join('\n');
 
-describe('the reference places migration', () => {
-  const rows = placesSql()
-    .split('\n')
-    .filter((line) => line.startsWith('  ('))
-    .map((line) => line.replace(/,$/u, ''));
+const rows = placesSql()
+  .split('\n')
+  .filter((line) => line.startsWith('  ('))
+  .map((line) => line.replace(/,$/u, ''));
 
+describe('the reference places migration', () => {
   it('has one row in the seed for every place', () => {
     expect(rows).toHaveLength(demoPlaces().length);
   });
@@ -51,5 +51,39 @@ describe('the reference places migration', () => {
     expect(rows.find((row) => row.includes(`'${name}'`))).toContain(
       `POINT(${String(lon)} ${String(lat)})`,
     );
+  });
+});
+
+// A host seeded before 20261225350500 (staging) holds four towns at the demo's earlier, approximate points, and the
+// reference migration leaves a place it already has. A later migration moves them, and only those still there: a
+// point an administrator has edited since is left.
+describe('the town points migration', () => {
+  const file = readdirSync(join(repoRoot, folder)).find((f) => f.endsWith('_b15_town_points.sql'));
+  const sql = file === undefined ? '' : read(`${folder}/${file}`).replace(/--.*$/gmu, '');
+
+  it.each([
+    ['e542c6b7-5100-46a7-840a-610bb872f36b', 'Zouk Mosbeh', '35.6125 33.968', '35.6152 33.9559'],
+    ['c0c68c99-6954-4f9e-827b-da07875620a3', 'Jdeideh', '35.56 33.88', '35.5704 33.8922'],
+    ['f8e3fc0c-a200-4c1f-8298-748ba93603bb', 'Mansourieh', '35.578 33.862', '35.5665 33.8575'],
+    ['8cd32e5b-e3a0-456b-862d-3ffce569b1f8', 'Beit Mery', '35.598 33.857', '35.6033 33.8663'],
+  ])(
+    'moves %s (%s) from its earlier point to the one the table now takes',
+    (id, name, was, now) => {
+      expect(sql).toContain(
+        `('${id}'::uuid, 'SRID=4326;POINT(${was})'::extensions.geography, 'SRID=4326;POINT(${now})'::extensions.geography)`,
+      );
+      expect(rows.find((row) => row.includes(`'${name}'`))).toContain(`('${id}'::uuid`);
+      expect(rows.find((row) => row.includes(`'${name}'`))).toContain(`POINT(${now})`);
+    },
+  );
+
+  it('writes the location of a place still at its earlier point, and nothing else', () => {
+    expect(sql).toContain('set location = v.new_location');
+    expect(sql).toMatch(
+      /where p\.id = v\.id\s+and extensions\.st_dwithin\(p\.location, v\.old_location, 1\)/u,
+    );
+    expect(sql.match(/\b(?:update|insert into|delete|truncate|drop|alter)\b/giu)).toEqual([
+      'update',
+    ]);
   });
 });
