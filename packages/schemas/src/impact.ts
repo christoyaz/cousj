@@ -1,7 +1,7 @@
-// get_impact_summary() and set_commute_counterfactual(p_answer) (20261223280000_b72_impact_mine.sql; 04 §8,
+// get_impact_summary() and set_commute_counterfactual(p_answer) (20261225349500_b72_impact_mine.sql; 04 §8,
 // 05 M15b): the member's own figures, null where there is none (never zero), and the answer to "Without
-// CoUSJ, how would you usually make this trip?". `community` is null today and is dropped here: no build shows
-// USJ's totals yet (decisions log, B72-2), so their shape is read when they come.
+// CoUSJ, how would you usually make this trip?". `community` (USJ's totals, 20261225349600) is dropped here:
+// the page does not show them yet, so their shape is read with the block that does (05 M15b).
 import { z } from 'zod';
 
 /** The server's enum commute_counterfactual (04 §8.1), in the page's order. */

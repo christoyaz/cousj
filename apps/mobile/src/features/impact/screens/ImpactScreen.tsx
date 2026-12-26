@@ -1,7 +1,7 @@
 // M15b "Your impact" (05 M15b, S0-130; 04 §8.1, §8.2): the member's own figures, each said to be an estimate and
 // read as one text, "Not available yet" when there is none (never zeros), money only when there is a figure; the
 // optional question about the trip without CoUSJ, changed here; and "How is this calculated?", which opens the
-// factors and their sources in place. No all-of-USJ block: the server gives no totals yet (B72-2). A pure screen
+// factors and their sources in place. No all-of-USJ block yet: the server's totals are a later part of this page. A pure screen
 // fed by props. The factors in the text are the server's of today (B72-1): they change with B69-B71.
 import type { CommuteCounterfactual, MyImpact, ReadError } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
