@@ -5,7 +5,7 @@
 // has no such key.
 // Account state and staff roles stay text, so the page labels a value this build does not know generically.
 import { z } from 'zod';
-import { VEHICLE_COLOURS, VEHICLE_PLATE } from './vehicles.ts';
+import { VEHICLE_COLOURS } from './vehicles.ts';
 
 const count = z.number().int().nonnegative();
 /** A Beirut date as the server writes it: "2026-12-17" (day) or "2026-09" (month). */
@@ -103,7 +103,7 @@ const detail = z.object({
     })
     .nullable()
     .default(null),
-  // Null while features.vehicles is off (an older answer has none). Staff read the whole plate (06 §9.5).
+  // Null while features.vehicles is off (an older answer has none). Staff get the masked plate only (review-log X1-2).
   vehicles: z
     .array(
       z.object({
@@ -111,7 +111,7 @@ const detail = z.object({
         model: z.string(),
         year: z.int(),
         colour: z.enum(VEHICLE_COLOURS),
-        plate: z.string().regex(VEHICLE_PLATE),
+        plate_hint: z.string(),
         default: z.boolean(),
       }),
     )

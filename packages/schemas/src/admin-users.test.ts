@@ -64,13 +64,13 @@ describe('parseAdminUserSearch', () => {
 });
 
 describe('parseAdminUserDetail', () => {
-  it('reads the cars with their plate; none is null, a malformed car is refused (B59)', () => {
+  it('reads the cars with their masked plate, never a whole one; none is null, a malformed car is refused (B59)', () => {
     const car = {
       make: 'Testmake',
       model: 'First',
       year: 2018,
       colour: 'white',
-      plate: 'X100001',
+      plate_hint: '•• 01',
       default: true,
     };
     expect(parseAdminUserDetail({ ...detail, vehicles: [car] })?.vehicles).toEqual([car]);
@@ -78,7 +78,9 @@ describe('parseAdminUserDetail', () => {
     expect(parseAdminUserDetail(detail)?.vehicles).toBeNull();
     expect(parseAdminUserDetail({ ...detail, vehicles: null })?.vehicles).toBeNull();
     expect(parseAdminUserDetail({ ...detail, vehicles: [{ ...car, colour: 'pink' }] })).toBeNull();
-    expect(parseAdminUserDetail({ ...detail, vehicles: [{ ...car, plate: 7 }] })).toBeNull();
+    expect(parseAdminUserDetail({ ...detail, vehicles: [{ ...car, plate_hint: 7 }] })).toBeNull();
+    const whole = parseAdminUserDetail({ ...detail, vehicles: [{ ...car, plate: 'X100001' }] });
+    expect(whole?.vehicles).toEqual([car]);
   });
 
   it('reads the ratings; none is null, a value out of range is refused (B76)', () => {

@@ -663,7 +663,7 @@ Late cancellations are not contestable (APP-CONCEPT §2 gives a contest only for
 | Reports | received and filed: counts, links to reports | Core |
 | Reliability | late cancellations, no-shows, late arrivals (12-month window, 03 `reliability.window`) | Core (counts recorded) / X4 (shown on ride cards) |
 | Blocks | count of system cancellations caused by this member's blocks (03 DL-9); never who was blocked | Core |
-| Vehicle | model, colour, plate, review status *(as built Sat 26 Dec 2026, B59: `admin_get_user`'s `vehicles` key, the listed cars with make, model, year, colour and the whole plate, the default first; null while `features.vehicles` is off; the review status comes with X3)* | X1 |
+| Vehicle | model, colour, plate, review status *(as built Sat 26 Dec 2026, B59: `admin_get_user`'s `vehicles` key, the listed cars with make, model, year, colour and the masked plate `plate_hint` (review-log X1-2), the default first; null while `features.vehicles` is off; the review status comes with X3)* | X1 |
 | Ratings | average (after 3), count, tag counts *(as built Thu 24 Dec 2026, B76: `admin_get_user`'s `ratings` key, null while `features.ratings` is off; tags from revealed ratings only)* | X4 |
 | Wallet | "Open in ledger explorer" button: navigates to `/wallet/ledger` with the user id in router state, never in the query string | X6, admin |
 | Roles | current staff roles | Core |

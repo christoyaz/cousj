@@ -1,5 +1,5 @@
--- B59, extra X1 (06 §9.5): the member detail gains the Vehicle block: the member's listed cars with the plate, for
--- staff, inside the audited user.view read. Null while features.vehicles is off. The review status the design also
+-- B59, extra X1 (06 §9.5): the member detail gains the Vehicle block: the member's listed cars with the masked plate
+-- (review-log X1-2: the console gets plate_hint, never the plate), for staff, inside the audited user.view read. Null while features.vehicles is off. The review status the design also
 -- lists comes with X3, which adds the column. The function body is main's newest with that one key.
 -- replaces: public.admin_get_user 20261225348500
 
@@ -8,7 +8,7 @@ language sql stable set search_path = ''
 as $$
   select case when private.feature('vehicles') then coalesce((
     select jsonb_agg(jsonb_build_object('make', m.make, 'model', m.model, 'year', v.model_year, 'colour', v.colour,
-        'plate', v.plate, 'default', v.is_default)
+        'plate_hint', v.plate_hint, 'default', v.is_default)
       order by v.is_default desc, v.created_at, v.id)
     from public.vehicles as v
     join public.vehicle_models as m on m.id = v.vehicle_model_id
@@ -134,4 +134,4 @@ $function$;
 revoke all on function public.admin_get_user(uuid) from public, anon, service_role;
 grant execute on function public.admin_get_user(uuid) to authenticated;
 comment on function public.admin_get_user(uuid) is
-  'Staff member detail (06 §9.5): moderator or admin with MFA; the e-mail key for an admin only; verified and the staff-only verified_on; the cars with their full plate while features.vehicles is on; the id of the sanction that stands now (active_action_id); the 20 newest report links each way and the confirmed no-show, late-cancellation and late-arrival counts of the reliability window; the 50 newest moderation rows (reason and actor withheld on the caller''s own page and when the decision closed a report the caller is a party to); no badge, no location; audited as user.view.';
+  'Staff member detail (06 §9.5): moderator or admin with MFA; the e-mail key for an admin only; verified and the staff-only verified_on; the cars with their masked plate while features.vehicles is on; the id of the sanction that stands now (active_action_id); the 20 newest report links each way and the confirmed no-show, late-cancellation and late-arrival counts of the reliability window; the 50 newest moderation rows (reason and actor withheld on the caller''s own page and when the decision closed a report the caller is a party to); no badge, no location; audited as user.view.';

@@ -217,16 +217,12 @@ function VehicleBlock({ vehicles }: { vehicles: NonNullable<UserDetail['vehicles
       {vehicles.map((car, index) => (
         <div key={index} className="grid gap-1">
           <Row label={t('console.users.vehicle.car')}>
-            {t(car.default ? 'console.users.vehicle.nameDefault' : 'console.users.vehicle.name', {
-              make: car.make,
-              model: car.model,
-              year: car.year,
-            })}
+            {car.default
+              ? t('console.users.vehicle.nameDefault', car)
+              : t('console.users.vehicle.name', car)}
           </Row>
           <Row label={t('console.users.vehicle.colour')}>{t(`vehicles.colour.${car.colour}`)}</Row>
-          <Row label={t('console.users.vehicle.plate')}>
-            <span dir="ltr">{car.plate}</span>
-          </Row>
+          <Row label={t('console.users.vehicle.plate')}>{car.plate_hint}</Row>
         </div>
       ))}
     </Block>

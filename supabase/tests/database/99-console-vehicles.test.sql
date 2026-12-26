@@ -1,5 +1,5 @@
 -- B59 (design 06 §9.5 Vehicle block, extra X1): admin_get_user carries the member's cars (make, model, year, colour,
--- plate) while features.vehicles is on, else null. Fictitious personas and sentinel X plates; everything rolls back.
+-- masked plate, review-log X1-2) while features.vehicles is on, else null. Fictitious personas and sentinel X plates; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
@@ -43,8 +43,8 @@ update public.app_settings set value = 'false' where key = 'features.vehicles';
 select is(pg_temp.cars('MOD', 'U-DRV'), 'null'::jsonb, 'flag off: no cars');
 update public.app_settings set value = 'true' where key = 'features.vehicles';
 select is(pg_temp.cars('MOD', 'U-DRV'), '[
-    {"make": "Testmake", "model": "First", "year": 2018, "colour": "white", "plate": "X100001", "default": true},
-    {"make": "Testmake", "model": "Second", "year": 2020, "colour": "blue", "plate": "X200002", "default": false}
+    {"make": "Testmake", "model": "First", "year": 2018, "colour": "white", "plate_hint": "•• 01", "default": true},
+    {"make": "Testmake", "model": "Second", "year": 2020, "colour": "blue", "plate_hint": "•• 02", "default": false}
   ]'::jsonb, 'the listed cars, the default first, a removed car never');
 select is(jsonb_array_length(pg_temp.cars('ADM', 'U-DRV')), 2, 'an admin reads them too');
 select is(pg_temp.cars('MOD', 'U-ACC'), '[]'::jsonb, 'no car: an empty list');

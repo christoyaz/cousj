@@ -200,19 +200,16 @@ describe('UserDetailPage', () => {
     expect(region.textContent).toContain(t('console.users.vehicle.none'));
   });
 
-  it('shows each car with its colour and plate, and marks the default one', async () => {
+  it('shows each car with its colour and masked plate, and marks the default one', async () => {
     const car = (model: string, colour: string, plate: string, main: boolean) => ({
       make: 'Testmake',
       model,
       year: 2018,
       colour,
-      plate,
+      plate_hint: plate,
       default: main,
     });
-    const vehicles = [
-      car('First', 'white', 'X100001', true),
-      car('Second', 'blue', 'X200002', false),
-    ];
+    const vehicles = [car('First', 'white', '•• 01', true), car('Second', 'blue', '•• 02', false)];
     setup(() => ok({ ...detail, vehicles }));
     const region = await block(t('console.users.block.vehicle'));
     const rows = [...region.querySelectorAll('dt')].map((dt) => [
@@ -222,10 +219,10 @@ describe('UserDetailPage', () => {
     expect(rows).toEqual([
       ['Car', 'Testmake First, 2018 (default)'],
       ['Colour', 'White'],
-      ['Plate', 'X100001'],
+      ['Plate', '•• 01'],
       ['Car', 'Testmake Second, 2018'],
       ['Colour', 'Blue'],
-      ['Plate', 'X200002'],
+      ['Plate', '•• 02'],
     ]);
   });
 
