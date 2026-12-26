@@ -216,7 +216,8 @@ begin
   from public.trip_series as s cross join lateral unnest(s.weekdays) as d(weekday)
   where s.driver_id = v_driver and s.direction = 'to_campus';
   perform private.job_materialise_series(now() + interval '7 days');
-  if not exists (select from public.bookings where passenger_id = v_passenger and status = 'confirmed') then
+  if not exists (select from public.bookings where passenger_id = v_passenger and status = 'confirmed'
+    and series_booking_id is not null and window_start_at > now() + interval '7 days') then
     raise exception 'the weekly seat made no booking a week ahead';
   end if;
 end

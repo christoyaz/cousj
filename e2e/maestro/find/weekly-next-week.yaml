@@ -20,6 +20,6 @@ tags:
       id: 'trips'
     timeout: 30000
 - scrollUntilVisible:
-    element: 'To CST.*, Pickup between \d\d:\d\d and \d\d:\d\d, Karim Haddad.*'
+    element: 'To CST.*, Pickup between \d\d:\d\d and \d\d:\d\d, Karim Haddad.*Confirmed.*'
     timeout: 30000
 - takeScreenshot: find-weekly-next-week
