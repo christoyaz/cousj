@@ -4621,6 +4621,19 @@ describe(
       },
     );
 
+    it('refuses one file whose name is two of the allowed names on two lines', () => {
+      // The list of names is compared line by line: a name with a line break must not pass for two files.
+      const c = consoleHost();
+      published(c, CURRENT);
+      const { 'www/index.html': _home, 'www/site.css': _style, ...rest } = wwwFiles('B');
+      const run = c.deploy(
+        c.repo.commit('B', { ...rest, 'www/index.html\nsite.css': '<p>x</p>\n' }),
+      );
+      expect(run.status).toBe(1);
+      expect(run.out).toContain('the public pages folder holds a name with a line break');
+      expect(files(join(dirname(c.live), 'www'))).toEqual([]);
+    });
+
     it('puts the previous public pages back when the link switch fails after they went live', () => {
       const c = consoleHost();
       published(c, CURRENT);
