@@ -62,15 +62,16 @@ create function svc.set_avatar(p_uid uuid, p_path text) returns void
 language plpgsql volatile security definer set search_path = ''
 as $$
 begin
+  -- Locked before the checks, so a ban, a removal or a deletion still committing is seen by them.
+  perform 1 from public.profiles as p where p.id = p_uid for no key update;
   perform private.assert_active_member(p_uid);
   perform private.assert_vehicles_on();
   if p_path is null or p_path !~ ('^' || p_uid::text
     || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$') then
     perform private.invalid_input('path', 'format');
   end if;
-  -- A queued object is on its way out: a late or repeated call never makes it the photo again. The row is locked
-  -- first, so a removal still committing is seen.
-  perform 1 from public.profiles as p where p.id = p_uid for no key update;
+  -- A queued object is on its way out: while its row is queued, a late or repeated call never makes it the photo
+  -- again.
   if exists (select 1 from private.storage_deletions as d where d.bucket = 'avatars' and d.path = p_path) then
     perform private.invalid_input('path', 'format');
   end if;
