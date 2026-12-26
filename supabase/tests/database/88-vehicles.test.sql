@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(63);
+select plan(69);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.columns_of(p_table regclass) returns text[]
@@ -150,6 +150,8 @@ select is(pg_temp.state_of($$update public.vehicles set archived_at = null, is_d
 select is(pg_temp.state_of($$update public.vehicles set is_default = true
   where id = 'a5700000-0000-4000-8000-000000000002'$$), 'ok', 'an archived car does not count');
 select has_trigger('public', 'vehicles', 'vehicles_touch', 'updated_at is kept');
+select ok(pg_temp.has_index('trips', '%(vehicle_id) WHERE (vehicle_id IS NOT NULL)'), 'a deleted car finds its trips by index');
+select ok(pg_temp.has_index('trip_series', '%(vehicle_id) WHERE (vehicle_id IS NOT NULL)'), 'and its series');
 
 -- 7. Grants (X1-2): no client role reads a plate, whole or masked.
 select is((select array_agg(a.attname::text order by a.attnum) from pg_catalog.pg_attribute as a
@@ -222,6 +224,27 @@ where id = 'a2800000-0000-4000-8000-000000000002';
 select lives_ok($$select private.job_pseudonymise_history(now() + interval '13 months')$$, 'the history job runs');
 select is((select concat_ws(' ', count(driver_id), count(vehicle_id)) from public.trips
   where id = 'a2800000-0000-4000-8000-000000000002'), '0 0', 'no driver and no car are left on the old trip');
+
+-- A trip already without its driver still loses a car it holds.
+update public.trips set vehicle_id = 'a5700000-0000-4000-8000-000000000001'
+where id = 'a2800000-0000-4000-8000-000000000002';
+select lives_ok($$select private.job_pseudonymise_history(now() + interval '13 months')$$, 'the history job runs again');
+select is((select vehicle_id from public.trips where id = 'a2800000-0000-4000-8000-000000000002'), null,
+  'the car alone makes a trip due');
+
+-- 12. The twelve months are Beirut calendar months: across the clock change the same wall time, not the same instant.
+insert into public.vehicles (id, owner_id, vehicle_model_id, model_year, colour, plate, archived_at)
+select 'a5700000-0000-4000-8000-000000000009', p.user_id, m.id, 2020, 'white', 'X900009', '2026-03-28 09:30Z'
+from tests.personas as p, public.vehicle_models as m where p.code = 'U-DRV' and m.slug = 'fixture-hatch';
+select is(private.job_retention_vehicles('2027-03-28 12:00 Asia/Beirut'), 1,
+  'archived half an hour before the Beirut cutoff, after the UTC one');
+
+-- The export names a weekly ride's car.
+update public.trip_series set vehicle_id = 'a5700000-0000-4000-8000-000000000001'
+where id = 'a2900000-0000-4000-8000-000000000001';
+select is((select e.series ->> 'vehicle_id' from jsonb_array_elements(private.export_data(
+    (select user_id from tests.personas where code = 'U-DRV')) -> 'trip_series') as e (series)
+  where e.series ->> 'vehicle_id' is not null), 'a5700000-0000-4000-8000-000000000001', 'the series keeps its car in the export');
 
 select * from finish();
 rollback;

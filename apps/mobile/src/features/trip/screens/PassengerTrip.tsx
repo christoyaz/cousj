@@ -329,6 +329,8 @@ function DriverCard({
       verified={driver.verified}
       faculty={query.status === 'ready' ? (query.card.faculty?.name ?? null) : null}
       weeklyDays={weeklyDays}
+      rating={query.status === 'ready' ? query.card.rating : undefined}
+      reliability={query.status === 'ready' ? query.card.reliability : undefined}
       onClose={onLeave}
       {...(driverId === null
         ? {}

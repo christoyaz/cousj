@@ -10,6 +10,7 @@ Extra X1, piece 4 of B57: the app's typed calls for cars (no screen yet).
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                          |
-| --------------- | ---- | ---------------------------------------------------------------------- |
-| Fri 25 Dec 2026 | B57  | Cloud thread (Claude Sonnet): car schemas and api-client calls, tests. |
+| Date            | Step | What was done                                                                |
+| --------------- | ---- | ---------------------------------------------------------------------------- |
+| Fri 25 Dec 2026 | B57  | Cloud thread (Claude Sonnet): car schemas and api-client calls, tests.       |
+| Sat 26 Dec 2026 | B57  | Cloud thread (Claude Sonnet): main merged; the branch holds the client only. |

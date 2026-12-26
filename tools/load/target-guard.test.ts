@@ -160,21 +160,37 @@ describe('the pattern inside the k6 script', () => {
 describe('the signed-in k6 script', () => {
   const script = (): string => readFileSync(`${repoRoot}load/k6/signed-in.js`, 'utf8');
 
-  it('refuses every target but the local stack, and knows no staging host at all in this part', () => {
+  it('refuses every target but the local stack, and our staging API only for the staging profile', () => {
     expect(script()).toContain('^http:\\/\\/(?:127\\.0\\.0\\.1|localhost|\\[::1\\]):\\d{1,5}$');
-    expect(script()).not.toMatch(/duckdns/);
-    expect(script()).toMatch(/if \(!ALLOWED_TARGET\.test\(BASE_URL\)\) \{\s*throw new Error\(/);
+    // One staging origin, compared whole, and only with PROFILE=staging: no pattern that a look-alike host could match.
+    expect(script()).toContain("const STAGING_ORIGIN = 'https://api.cousj-staging.duckdns.org';");
+    expect(script()).toContain("PROFILE === 'staging' && BASE_URL === STAGING_ORIGIN");
+    expect(script().match(/duckdns/g)).toHaveLength(1);
   });
 
   it('follows no redirect, counts a rate-limited answer apart and fails the run on any other answer', () => {
     expect(script()).toMatch(/redirects:\s*0/);
-    expect(script()).toMatch(/checks: \['rate>0\.995'\]/);
+    expect(script()).toMatch(/checks:\s*CHECKS/);
+    expect(script()).toMatch(/: \['rate>0\.995'\]/);
     expect(script()).toMatch(/rate_limited/);
+  });
+
+  it('stops a staging run above 1 % failed requests or failed checks, by k6 itself', () => {
+    expect(script()).toMatch(/threshold: 'rate<0\.01', \.\.\.ABORT/);
+    expect(script()).toMatch(/threshold: 'rate>0\.99', \.\.\.ABORT/);
   });
 
   it('reads the signed-in members from the token file the runner mounts, and from nowhere else', () => {
     expect(script()).toContain('/tokens/tokens.json');
-    expect(script()).not.toMatch(/console\./);
+  });
+
+  it('logs only console.error lines of a status and a slice of an answer body, never a token or the key', () => {
+    const calls = script().match(/console\.\w+\([^;]*;/gs) ?? [];
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) {
+      expect(call).toMatch(/^console\.error\(/);
+      expect(call).not.toMatch(/token|KEY|apikey|authorization/i);
+    }
   });
 });
 
@@ -194,5 +210,23 @@ describe('the Realtime k6 script', () => {
   it('fails the run when a join is refused or too slow (design 01 §15.2: join under 1 s)', () => {
     expect(script()).toMatch(/join_ms:\s*\['p\(95\)<1000'\]/);
     expect(script()).toMatch(/join_failed:\s*\['count==0'\]/);
+  });
+});
+
+describe('the live-location k6 script', () => {
+  const script = (): string => readFileSync(`${repoRoot}load/k6/live.js`, 'utf8');
+
+  it('refuses every target but the local stack by itself: no staging host in its pattern', () => {
+    expect(script()).toContain('^http:\\/\\/(?:127\\.0\\.0\\.1|localhost|\\[::1\\]):\\d{1,5}$');
+    expect(script()).not.toContain('duckdns');
+  });
+
+  it('reads the mounted files only, joins private topics and fails the run on a lost position or a refused join', () => {
+    expect(script()).toContain('/tokens/tokens.json');
+    expect(script()).toContain('/tokens/live.json');
+    expect(script()).toMatch(/private:\s*true/);
+    expect(script()).toMatch(/pos_missed:\s*\['count==0'\]/);
+    expect(script()).toMatch(/join_failed:\s*\['count==0'\]/);
+    expect(script()).toMatch(/delivery_ms:\s*\['p\(95\)<1000'\]/);
   });
 });

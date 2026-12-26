@@ -10,7 +10,14 @@ create type public.vehicle_powertrain as enum ('ice', 'hev', 'phev', 'bev');
 create type public.vehicle_category as enum ('small_city', 'compact', 'family_sedan', 'compact_suv', 'pickup',
   'large_suv', 'hybrid', 'electric');
 create type public.consumption_source as enum ('epa', 'ademe', 'category');
-create type public.fuel_grade as enum ('ron95', 'ron98', 'diesel');
+-- fuel_grade also comes with X3's price tables (B69), which landed first: the same three values either way.
+do $$
+begin
+  create type public.fuel_grade as enum ('ron95', 'ron98', 'diesel');
+exception when duplicate_object then
+  null;
+end;
+$$;
 
 -- 02 §6.11.1: reference data, seeded by migration. No free-text consumption.
 create table public.vehicle_models (
@@ -87,6 +94,9 @@ grant select (id, owner_id, vehicle_model_id, model_year, colour) on public.vehi
 alter table public.trip_series add column vehicle_id uuid references public.vehicles (id) on delete set null;
 alter table public.trips add column vehicle_id uuid references public.vehicles (id) on delete set null;
 grant select (vehicle_id) on public.trips to authenticated;
+-- For the set null when a car is deleted.
+create index trip_series_vehicle_idx on public.trip_series (vehicle_id) where vehicle_id is not null;
+create index trips_vehicle_idx on public.trips (vehicle_id) where vehicle_id is not null;
 
 -- 02 §10.1: an archived car is deleted twelve Beirut calendar months later; its trips keep no car.
 create function private.job_retention_vehicles(p_now timestamptz) returns integer

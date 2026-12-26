@@ -145,3 +145,40 @@ describe('parseFaculties', () => {
     }
   });
 });
+
+// B76 (X4): with features.ratings on, the card also carries the counts and the grouped average.
+describe('parsePersonCard: ratings and reliability', () => {
+  const card = {
+    id: '5b000000-0000-4000-8000-000000000001',
+    first_name: 'Karim',
+    last_name: 'Haddad',
+    verified: true,
+    faculty: null,
+    is_demo: false,
+  };
+  const reliability = { late_cancellations: 1, no_shows: 0, late_arrivals: 2 };
+
+  it('leaves both out when the server sends neither (the extra is off)', () => {
+    const parsed = parsePersonCard(card);
+    expect(parsed).not.toHaveProperty('reliability');
+    expect(parsed).not.toHaveProperty('rating');
+  });
+
+  it('reads the counts and the average', () => {
+    expect(
+      parsePersonCard({ ...card, reliability, rating: { average: 4.67, count: 6 } }),
+    ).toMatchObject({
+      reliability: { lateCancellations: 1, noShows: 0, lateArrivals: 2 },
+      rating: { average: 4.67, count: 6 },
+    });
+  });
+
+  it('reads a null average as none yet', () => {
+    expect(parsePersonCard({ ...card, reliability, rating: null })).toMatchObject({ rating: null });
+  });
+
+  it('refuses counts that are no counts and an average out of range', () => {
+    expect(parsePersonCard({ ...card, reliability: { ...reliability, no_shows: -1 } })).toBeNull();
+    expect(parsePersonCard({ ...card, rating: { average: 6, count: 3 } })).toBeNull();
+  });
+});
