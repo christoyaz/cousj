@@ -119,23 +119,33 @@ export async function routeDistances(
   base: string,
   routes: readonly Route[],
   fetch: Fetch,
-): Promise<string[]> {
+): Promise<{ lines: string[]; problems: string[] }> {
   const lines: string[] = [];
-  for (const { id, from, to } of routes) {
+  const problems: string[] = [];
+  for (const { id, from, to, expected_km, tolerance_pct } of routes) {
     const pair = `${String(from.lon)},${String(from.lat)};${String(to.lon)},${String(to.lat)}`;
     let distance: string;
+    let km: number | undefined;
     try {
       const answer = (await (
         await fetch(`${base}/route/v1/driving/${pair}?overview=false`)
       ).json()) as Answer;
       const metres = answer.code === 'Ok' ? answer.routes?.[0]?.distance : undefined;
-      distance = metres === undefined ? 'no route' : `${(metres / 1000).toFixed(1)} km`;
+      km = metres === undefined ? undefined : metres / 1000;
+      distance = km === undefined ? 'no route' : `${km.toFixed(1)} km`;
     } catch {
       distance = 'no answer';
     }
     lines.push(`${id}: ${distance}`);
+    if (expected_km === null) continue;
+    // 09 §4.7. A graph that fails here is not sent.
+    const slack = (expected_km * tolerance_pct) / 100;
+    if (km === undefined || Math.abs(km - expected_km) > slack + 1e-9)
+      problems.push(
+        `${id}: ${distance}, recorded ${String(expected_km)} km (±${String(tolerance_pct)} %)`,
+      );
   }
-  return lines;
+  return { lines, problems };
 }
 
 export function percentile95(times: readonly number[]): number {
@@ -301,8 +311,8 @@ async function main(): Promise<void> {
     const file = await routeDistances(base, routeFile(), (url) => fetch(url));
     const load = await loadGraph(base, (url) => fetch(url));
     const leaks = await logLeaks(base, (url) => fetch(url), containerLog);
-    const problems = [...golden.problems, ...load.problems, ...leaks.problems];
-    const lines = [...golden.lines, ...file, ...load.lines, ...leaks.lines];
+    const problems = [...golden.problems, ...file.problems, ...load.problems, ...leaks.problems];
+    const lines = [...golden.lines, ...file.lines, ...load.lines, ...leaks.lines];
     const memory = docker(['stats', '--no-stream', '--format', '{{.MemUsage}}', CONTAINER]);
     const report = [
       `Graph on disk: ${(bytes / 1048576).toFixed(0)} MiB`,
