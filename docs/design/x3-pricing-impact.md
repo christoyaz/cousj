@@ -128,7 +128,7 @@ Each column gets its inventory row and matrix cells. Who reads them:
   `seat_price_for` as built on B70 reads `approved` (or the frozen row) only, which is right for "now": the past-time
   read is this rule, in one helper per table. Test: a fuel table landing between arrival and completion leaves the
   impact record on the table of arrival, and the fallback row of an older `confirmed_at` is the one of that day.
-- Until the divisor is set, the car's consumption and the driver's choice are the current ones; `least(locked, …)` keeps
+- Until the trip stops, the car's consumption and the driver's choice are the current ones; `least(locked, …)` keeps
   an accepted seat from rising. After the trip stops, the frozen figures of §3.3.
 
 ### 3.3 Wiring: triggers first
