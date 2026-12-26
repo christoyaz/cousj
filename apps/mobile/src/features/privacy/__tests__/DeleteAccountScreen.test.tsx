@@ -6,6 +6,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
+import { TopOffset } from '../../../ui/RibbonFrame';
 import { DeleteAccountScreen, type DeleteAccountScreenProps } from '../screens/DeleteAccountScreen';
 
 const TRIP = 'a2800000-0000-4000-8000-000000000001';
@@ -169,6 +170,21 @@ describe('DeleteAccountScreen and the keyboard', () => {
     Platform.OS = before;
     const view = draw.mock.contexts.at(-1) as { props: { behavior?: string } };
     expect(view.props.behavior).toBe('padding');
+    draw.mockRestore();
+  });
+});
+
+describe('DeleteAccountScreen under the ribbon', () => {
+  // Without it the keyboard covers part of the delete button on the builds that carry the ribbon.
+  it('counts what the ribbon takes when it clears the keyboard (05 §4.7)', async () => {
+    const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+    await renderWithI18n(
+      <TopOffset.Provider value={72}>
+        <DeleteAccountScreen {...props()} />
+      </TopOffset.Provider>,
+    );
+    const view = draw.mock.contexts.at(-1) as { props: { keyboardVerticalOffset?: number } };
+    expect(view.props.keyboardVerticalOffset).toBe(72);
     draw.mockRestore();
   });
 });
