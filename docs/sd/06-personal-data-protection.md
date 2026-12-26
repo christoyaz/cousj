@@ -38,7 +38,7 @@ The article-by-article design is 08 §20.3. Built today: purpose per column in t
 
 ## Data inventory
 
-The source of truth is [`docs/data-inventory.yaml`](../data-inventory.yaml): one entry per column, for 55 tables in the `public` and `private` schemas, with purpose, sensitivity, source, who sees it, legal basis, retention, the job that enforces it and what happens on deletion. CI fails on a column without an entry. A retention or deletion value in that file states the intent; where the job is named as "to add", nothing runs yet; `svc.delete_account` runs for a requested deletion.
+The source of truth is [`docs/data-inventory.yaml`](../data-inventory.yaml): one entry per column, for 54 tables in the `public` and `private` schemas, with purpose, sensitivity, source, who sees it, legal basis, retention, the job that enforces it and what happens on deletion. CI fails on a column without an entry. A retention or deletion value in that file states the intent; where the job is named as "to add", nothing runs yet; `svc.delete_account` runs for a requested deletion.
 
 The inventory as tables, one per database table, is in [docs/generated/data-inventory.md](../generated/data-inventory.md). `tools/docs/inventory.ts` generates it (`pnpm docs:gen`), and `pnpm docs:check` fails when it is stale.
 

@@ -30,7 +30,7 @@ The migrations insert 126 keys. Counted on 26 Dec 2026 by reading the `insert in
 | `request` (6), `match` (6), `route` (6), `invite` (4), `pin` (3)                                                  | requests, search and matching, routing, invitations, passenger pins                                      |
 | `chat` (5), `cancel` (5), `moderation` (5), `noshow` (2), `contest` (1), `late` (4), `arrival` (4), `release` (2) | the ride rules                                                                                           |
 | `series` (2), `notify` (2), `eta` (2), `reliability` (1), `ratings` (3), `visibility` (2)                         | repeating trips, notifications, ETA model, other                                                         |
-| `app` (3), `map` (4), `auth` (1), `profile` (1), `support` (1)                                                    | app version and maintenance, tile URLs, sign-in provider, timing profile, support contact                |
+| `app` (3), `map` (4), `auth` (1), `profile` (1), `support` (1), `urgence` (1)                                     | app version and maintenance, tile URLs, sign-in provider, timing profile, support contact                |
 
 Defaults and their meanings are listed in [design 03 §1.6](../design/03-domain-logic.md). A generated settings reference (design 09 §9.3) is **not built yet**: there is no `tools/docs/settings.ts`, and the [configuration reference](../generated/config-reference.md) does not list the settings' defaults.
 

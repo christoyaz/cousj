@@ -39,7 +39,7 @@ TODO(docs): the SQL-injection results of the self-test (B99).
 - No Edge Function fetches an address supplied by a member.
 - The routing call goes through `safeFetch` (`packages/net/src/safe-fetch.ts`): an allow-list of origins, plain HTTP only for internal names, no redirects, a 5 s time-out, a 1 MiB cap and a content-type check (`safe-fetch.test.ts`).
 - The other outbound calls (Expo Push, the project's own API and Storage) use `fetch` with a time-out to addresses taken from server configuration, not through `safeFetch`. The design's Semgrep rule that would forbid a raw `fetch` (08 §15.5) is not written.
-- The routing engine (OSRM) has a compose service behind an off profile, with no published port; it runs on no host yet and its container is untested ([ADR 0024](../adr/0024-routing-engine-image.md)).
+- The routing engine (OSRM) has a compose service behind an off profile, with no published port; a graph was installed on staging on 26 December 2026 ([TD chapter 09](../td/09-matching-maps-routing.md), [ADR 0024](../adr/0024-routing-engine-image.md)).
 
 ## Errors
 

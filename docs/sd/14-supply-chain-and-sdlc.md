@@ -29,9 +29,9 @@ Design: [08 §18](../design/08-security-privacy.md) and [09](../design/09-engine
 | Database           | migrations from scratch, pgTAP including the generated RLS matrix, matrix coverage, data-inventory check, no test objects in a deployed-style database, a canary that must fail            |
 | Services           | Edge Function tests, integration tests (Realtime topics), identity-provider tests, console end-to-end with Playwright and axe                                                              |
 
-Nightly (`nightly.yml`): gitleaks over the whole history, osv-scanner, zizmor, and the pull-request suite when `main` moved. Weekly: docs PDFs and an iOS simulator run (`weekly.yml`), the test WAF (`waf-lane.yml`) and a fresh install of the host stack (`compose-smoke.yml`). The ZAP/testssl workflow is off by default.
+Nightly (`nightly.yml`): gitleaks over the whole history, osv-scanner, zizmor, and the pull-request suite when `main` moved. Weekly: docs PDFs and an iOS simulator run (`weekly.yml`), the test WAF (`waf-lane.yml`, scheduled) and a fresh install of the host stack (`compose-smoke.yml`). The ZAP/testssl workflow is off by default.
 
-No Android end-to-end run is part of the merge gate. A workflow started by hand runs the Maestro flows of `e2e/maestro/` on an emulator (`.github/workflows/android-e2e.yml`); some flows have passed on an emulator (Actions runs 51526829793 and 51526886920, Thu 24 Dec 2026, on branches); the whole set has not. The test WAF runs weekly (`waf-lane.yml`) and by hand. An Android build in Expo can be started by hand (`eas-android-build.yml`, `tools/ci/eas-build.test.ts`); no run is recorded here.
+No Android end-to-end run is part of the merge gate. A workflow started by hand runs the Maestro flows of `e2e/maestro/` on an emulator (`.github/workflows/android-e2e.yml`); some flows have passed on an emulator (Actions runs 51526829793 and 51526886920, Thu 24 Dec 2026, on branches); the whole set has not. The test WAF is scheduled weekly (`waf-lane.yml`) and also run by hand. An Android build in Expo can be started by hand (`eas-android-build.yml`, `tools/ci/eas-build.test.ts`); no run is recorded here.
 
 ## Pipeline and supply-chain hardening
 

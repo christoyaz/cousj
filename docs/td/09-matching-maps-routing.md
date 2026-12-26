@@ -49,7 +49,7 @@ Ranking is by estimated detour, then time difference, then departure. The detour
 
 The app searches through the `search-trips` Edge Function and reads the RPC itself if the function cannot answer (`packages/api-client/src/search.ts`). The function runs `search_trips` with the member's token, asks `trip-quote` to refine the first ten rows, and ranks by the detour in whole buckets, then time difference, departure and trip id (`supabase/functions/search-trips/rank.ts`, `rank.test.ts`). A candidate missing from a refined answer is dropped, and rows past the first ten keep their order. If the refine gives nothing usable, the rows come back as `search_trips` gave them (`estimates_only`).
 
-`trip-quote` serves the refine mode: one OSRM table call over the pin and the public points, nothing stored, `estimates_only` past its 4 s budget (`refine.test.ts`). Estimated results carry the caption "Detour estimated". The same mode refines a driver's passenger pins (`refine-pins.test.ts`). A routed insertion is computed when the driver quotes one request (`trip-quote` mode `insert`, `insert.ts`). Staging timings without the refinement are in [the search timing record](../perf/matching.md); none with it.
+`trip-quote` serves the refine mode: one OSRM table call over the pin and the public points, nothing stored, `estimates_only` past its 4 s budget (`trip-quote/handler.test.ts`). Estimated results carry the caption "Detour estimated". The same mode refines a driver's passenger pins (`refine-pins.test.ts`). A routed insertion is computed when the driver quotes one request (`trip-quote` mode `insert`, `insert.ts`). Staging timings without the refinement are in [the search timing record](../perf/matching.md); none with it.
 
 ## What a searcher sees
 

@@ -10,7 +10,7 @@ The plan for STI's testers and for the project's own self-test. The case catalog
 
 - In: the project's local stack; its own staging host; the app builds (Android APK, iOS simulator build).
 - Out, never tested: USJ systems (tenant, websites, mail); Microsoft, Google, Apple and Expo services; public map servers; any traffic, fuel-price or payment provider.
-- Cases for features not on `main` (wallet, pricing, photo storage, ratings) are not applicable until built.
+- Cases for features not on `main` or switched off (wallet, pricing, photo storage, ratings) are not applicable until built and switched on.
 
 ## Rules of engagement
 

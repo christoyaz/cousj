@@ -116,6 +116,6 @@ Server messages carry identifiers and states, not message text or positions. Tes
 
 ## Storage
 
-One private bucket, `exports`, holds a member's own data export. Only the export function writes it, with the server key; the member gets a signed, expiring link. Photo upload and its buckets (extra 1) are not built.
+A second private bucket, `fuel-snapshots` (extra 3, off), holds copies of fetched price pages and no member data. The private bucket `exports` holds a member's own data export. Only the export function writes it, with the server key; the member gets a signed, expiring link. Photo upload and its buckets (extra 1) are not built.
 
 TODO(docs): generated permission matrix and matrix results, B106.

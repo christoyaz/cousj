@@ -8,7 +8,7 @@
 
 In scope: the mobile app, the staff console, the database with its functions and policies, the Edge Functions, the deployment files and the build pipeline. Out of scope: USJ's Microsoft tenant, USJ's network and WAF, the phone's operating system, and the third-party map applications the app can hand a route to.
 
-Version 1 covers trips between a member's area and one USJ campus. A passenger joins a trip a driver already makes. Money and photos are not built. Pricing, ratings and vehicles are built in part or whole and switched off; their chapters say so.
+Version 1 covers trips between a member's area and one USJ campus. A passenger joins a trip a driver already makes. Money and photos are not built. Pricing, ratings and vehicles are built in part or whole and switched off.
 
 ## Components
 
@@ -31,7 +31,7 @@ flowchart LR
 | GoTrue (Auth)  | Sign-in, sessions, the two auth hooks                                                                                                            | the same file; `supabase/config.toml`                                                                   |
 | PostgREST      | The data API: reads under RLS, writes through functions                                                                                          | `supabase/migrations/`                                                                                  |
 | Realtime       | Private channels: notifications, trip, chat and live position                                                                                    | `infra/realtime/tenant.json`                                                                            |
-| Storage        | One private bucket today, `exports`                                                                                                              | `supabase/migrations/*_b43_data_export_request.sql`                                                     |
+| Storage        | `exports`, and `fuel-snapshots` (extra 3, off)                                                                                                   | `supabase/migrations/*_b43_data_export_request.sql`, `*_b69_pricing_settings.sql`                       |
 | Edge Functions | `trip-quote`, `search-trips`, `eta-live`, `export-my-data`, `export-sweep`, `fuel-price-fetch`, `notify-dispatch`, `push-receipts`, `ops-health` | `supabase/functions/`                                                                                   |
 | Postgres 17    | Data, rules, scheduled jobs                                                                                                                      | `supabase/migrations/`                                                                                  |
 | Keycloak       | Test identity provider (local, CI, staging only)                                                                                                 | `infra/keycloak/`                                                                                       |
