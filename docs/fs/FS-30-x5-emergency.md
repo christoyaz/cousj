@@ -19,7 +19,9 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- `features.urgence` is on. It is off today: the student turns it on at the X5 mini-gate, then an admin switches it on from the console. While it is off, no Emergency button or row shows and `get_trip_share_card` refuses.
+- The calls need no account and no network once the phone has read the flag once.
+- Share trip details needs an active member who is the driver, or a passenger with a confirmed or boarded seat, of a scheduled, boarding or running trip.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +29,15 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+1. The member taps the Emergency button of a trip page (from 60 minutes before departure), the Emergency row in Settings, or the link on the "update required" page (M50).
+2. M50 shows three call cards: Police 112, Red Cross 140, Civil Defence 125. A tap hands the number to the phone's dialler; nothing is dialled by the app.
+3. From a trip, **Share trip details** opens the phone's share sheet with text only: the driver's name or the passengers' names, the place and times, and a short trip reference.
+
+Alternative flows:
+
+- No dialler (iOS simulator): the app says to call the number.
+- Interrupting a trip for an accident or an emergency opens M50.
+- With no network, Share sends the card the phone read while it had one. A phone first opened offline says it could not get the details.
 
 <!-- /hand:flows -->
 
@@ -35,7 +45,10 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- `urgence.numbers`: 112 first, at most 8 numbers, each with an https source and a "checked on" date; an admin edits it on C10.
+- CoUSJ does not monitor trips and calls nobody. The word "SOS" is never used.
+- The share card is never written to disk, is forgotten at sign-out and is dropped when the server refuses it. No live-location link exists.
+- The car is not in the text yet (X1).
 
 <!-- /hand:rules -->
 
@@ -43,7 +56,7 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Off (nothing shows) → on (flag read, kept on the phone). The share card has no states of its own.
 
 <!-- /hand:states -->
 
@@ -59,6 +72,6 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+`not_found` (not the caller's trip, or a block between the two), `invalid_input` (the extra is off), `invalid_state` (the trip or the seat is over). On the screen each reads "We couldn't get the trip details. You can still call." Rate limits: none of their own.
 
 <!-- /hand:errors -->

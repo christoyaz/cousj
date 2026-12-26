@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(42);
+select plan(44);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -155,6 +155,19 @@ set local session_replication_role = replica;
 update public.bookings set status = 'no_show', status_before_dispute = null where id = pg_temp.b(1);
 set local session_replication_role = origin;
 select matches(pg_temp.run_as('U-DRV', pg_temp.rate_sql(1, 4)), '^PT409:invalid_state', 'T-RAT-2: a no-show');
+
+-- 03 T-VER-6, the rating part (B75's done-when; S0-38): the worst rating both ways leaves the Verified mark as it was.
+delete from public.ratings;
+select pg_temp.complete(1, interval '1 hour');
+set local session_replication_role = replica;
+update public.profiles set verified_at = '2026-01-01T08:00:00Z'
+where id in (pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV'));
+set local session_replication_role = origin;
+select is(pg_temp.run_as('U-ACC', pg_temp.rate_sql(1, 1)) || pg_temp.run_as('U-DRV', pg_temp.rate_sql(1, 1)), 'okok',
+  'T-VER-6: both sides give one star');
+select is((select count(*)::int from public.profiles as p
+  where p.id in (pg_temp.uid('U-ACC'), pg_temp.uid('U-DRV')) and p.verified_at = '2026-01-01T08:00:00Z'), 2,
+  'T-VER-6: and both keep the mark');
 
 -- 08 §20.7: after 12 months a rating no longer says which ride or who gave it; the ratee's total stays.
 delete from public.ratings;
