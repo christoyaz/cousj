@@ -8,17 +8,19 @@
 // unavailable and invite_stale outcomes, and invalid_state, trip_full or not_found from either write. route_changed and quote_expired stay S-STALE in RequestAnswer and InviteAnswer. get_ride_request carries no role:
 // only To answer cards open this route, and a passenger on a sent request's id gets a refused quote.
 import { quoteInsert, quoteInviteForRequest } from '@cousj/api-client';
+import { tokens } from '@cousj/design-tokens';
 import type { RideRequestDetail } from '@cousj/schemas';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useReadAgain } from '../../../lib/app-active';
 import { OfflineNoticeAtTop } from '../../connection';
 import type { AppError } from '../../../lib/errors';
 import { errorText } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
 import { useAppTheme } from '../../../theme/theme';
-import { EmptyState, ErrorState } from '../../../ui';
+import { EmptyState, ErrorState, Skeleton } from '../../../ui';
 import { useAnnounce } from '../../../ui/useAnnounce';
 import { useTrip } from '../../trip/useTrip';
 import { useRideRequest } from '../request-query';
@@ -52,6 +54,7 @@ export function toRequestToQuote(request: RideRequestDetail): RequestToQuote | n
     otherMember: {
       name: `${otherMember.firstName} ${otherMember.lastName}`,
       verified: otherMember.verified,
+      ...(otherMember.reliability === undefined ? {} : { reliability: otherMember.reliability }),
     },
     trip: {
       departureAt: trip.departureAt,
@@ -60,6 +63,7 @@ export function toRequestToQuote(request: RideRequestDetail): RequestToQuote | n
       direction: trip.direction,
     },
     stopLabel: request.pickup.label,
+    ...(request.scope === 'weekly' ? { weekly: true as const } : {}),
     ...(request.pickup.point === null ? {} : { stopPoint: request.pickup.point }),
     // The promise is a to-campus line only (03): from a campus the screen never reads it.
     promiseAt: trip.latestArrivalAt ?? trip.departureAt,
@@ -79,6 +83,7 @@ export function toInviteToQuote(request: RideRequestDetail): InviteToQuote | nul
     otherMember: {
       name: `${otherMember.firstName} ${otherMember.lastName}`,
       verified: otherMember.verified,
+      ...(otherMember.reliability === undefined ? {} : { reliability: otherMember.reliability }),
     },
     trip: {
       departureAt: trip.departureAt,
@@ -99,7 +104,7 @@ export function RequestRoute() {
   const params = useLocalSearchParams<{ requestId?: string | string[] }>();
   // A list or no value is no id: useRideRequest answers notFound for it without a call.
   const requestId = typeof params.requestId === 'string' ? params.requestId : '';
-  const { query, retry } = useRideRequest(requestId);
+  const { query, retry, refresh } = useRideRequest(requestId);
   const { accept: sendAccept, decline: sendDecline, declining } = useAnswerRequest(requestId);
   const [outcome, setOutcome] = useState<'left' | 'closed' | 'stale' | null>(null);
   const [declineError, setDeclineError] = useState<AppError | undefined>(undefined);
@@ -107,6 +112,24 @@ export function RequestRoute() {
   const answered = useRef(false);
   /** An accept or a decline is on its way: the other cannot start in the same frame (two taps before a render). */
   const sending = useRef(false);
+  /** What this page tried to answer: a later read that finds it answered that way is my own answer arriving. */
+  const [tried, setTried] = useState<'accepted' | 'declined' | null>(null);
+  // 05 §7.2: ['request', id] is read again on a notification and on the return to the front (a withdrawn request
+  // must not keep Accept); never on mount, and not while my own answer is on its way: a read asked for then is
+  // made once the answer is in (`sent`).
+  const missed = useRef(false);
+  const readAgain = useCallback(() => {
+    if (sending.current) missed.current = true;
+    else refresh();
+  }, [refresh]);
+  useReadAgain(readAgain);
+  const sent = useCallback(() => {
+    sending.current = false;
+    if (missed.current) refresh();
+    missed.current = false;
+  }, [refresh]);
+  // A page covered by another (the person card) neither speaks nor navigates: a replace would act on that one.
+  const focused = useIsFocused();
 
   const toRequests = useCallback(() => router.replace('/requests'), [router]);
   const finish = useCallback((next: 'left' | 'closed' | 'stale', to?: () => void) => {
@@ -130,15 +153,22 @@ export function RequestRoute() {
     async (input: AcceptWithQuote): Promise<AppError | null> => {
       if (answered.current || sending.current) return null;
       sending.current = true;
+      setTried('accepted');
       setDeclineError(undefined);
       let result;
       try {
         result = await sendAccept(input);
       } finally {
-        sending.current = false;
+        sent();
       }
       if (result === null || answered.current) return null;
-      if (!result.ok && !CLOSED_CODES.has(result.error.code)) return result.error;
+      // A weekly request whose weekly trip is gone stays pending: the driver can still decline it (B37).
+      if (
+        !result.ok &&
+        (!CLOSED_CODES.has(result.error.code) || result.error.params?.['field'] === 'series')
+      ) {
+        return result.error;
+      }
       if (result.ok && result.outcome === 'accepted') {
         // The page is left for the trip: say what happened (05 §14 4.1.3).
         AccessibilityInfo.announceForAccessibilityWithOptions(
@@ -153,35 +183,52 @@ export function RequestRoute() {
       }
       return null;
     },
-    [sendAccept, finish, router, tripId, invited, t],
+    [sendAccept, sent, finish, router, tripId, invited, t],
   );
 
   const onDecline = useCallback(() => {
     if (answered.current || sending.current) return;
     sending.current = true;
+    setTried('declined');
     setDeclineError(undefined);
     void sendDecline().then((result) => {
-      sending.current = false;
+      sent();
       if (result === null || answered.current) return;
       if (result.ok) finish('left', toRequests);
       else if (CLOSED_CODES.has(result.error.code)) finish('closed');
       else setDeclineError(result.error);
     });
-  }, [sendDecline, finish, toRequests]);
+  }, [sendDecline, sent, finish, toRequests]);
+
+  // An answer of mine that got no answer, found made by a later read: it went through, as if it had answered.
+  const mine = query.status === 'ready' && tried !== null && query.request.status === tried;
+  useEffect(() => {
+    if (!mine || !focused || answered.current) return;
+    answered.current = true;
+    if (tried === 'accepted') {
+      // As when the answer arrives at once: the page is left, so say what happened (05 §14 4.1.3).
+      AccessibilityInfo.announceForAccessibilityWithOptions(
+        invited ? t('request.detail.accepted.invite') : t('request.detail.accepted'),
+        { queue: true },
+      );
+      router.replace(`/trip/${tripId}`);
+    } else toRequests();
+  }, [mine, focused, tried, tripId, invited, t, router, toRequests]);
 
   // The closed state takes the page's place without a tap, so it is said (05 §14 4.1.3).
   const noLongerPending =
     query.status === 'ready' &&
     toInviteToQuote(query.request) === null &&
     toRequestToQuote(query.request) === null;
+  // Not my own answer arriving late: that one leaves the page.
   const isClosed =
     outcome === 'closed' ||
     outcome === 'stale' ||
     query.status === 'notFound' ||
-    (outcome !== 'left' && noLongerPending);
+    (outcome !== 'left' && !mine && noLongerPending);
   const closedText =
     outcome === 'stale' ? t('request.closed.invite.stale') : t('request.closed.text');
-  useAnnounce(isClosed ? closedText : null);
+  useAnnounce(isClosed && focused ? closedText : null);
 
   const page = { flex: 1, backgroundColor: theme.colors.surface } as const;
   const closed = (
@@ -197,6 +244,7 @@ export function RequestRoute() {
     </View>
   );
 
+  if (mine && outcome !== 'closed' && outcome !== 'stale') return <View style={page} />;
   if (outcome === 'closed' || outcome === 'stale' || query.status === 'notFound') return closed;
   // Answered: the route is leaving, and nothing on this page can send again.
   if (outcome === 'left') return <View style={page} />;
@@ -205,6 +253,9 @@ export function RequestRoute() {
     return (
       <View style={{ ...page }}>
         <OfflineNoticeAtTop loaded={false} />
+        <View style={{ padding: tokens.layout.gutter }}>
+          <Skeleton screen={t('requests.title')} rows={3} />
+        </View>
       </View>
     );
   }
@@ -231,7 +282,11 @@ export function RequestRoute() {
           // Not while an answer is on its way or sent: the card would be pushed over this page, and the answer's
           // own navigation (a replace) would then replace the card instead of this page.
           if (answered.current || sending.current) return;
-          router.push({ pathname: '/person/[userId]', params: { userId: otherId } });
+          // The trip goes along, so a driver's card shows that trip's car (05 M35, X1).
+          router.push({
+            pathname: '/person/[userId]',
+            params: { userId: otherId, context: `trip:${query.request.trip.id}` },
+          });
         };
   const invite = toInviteToQuote(query.request);
   if (invite !== null) {

@@ -42,11 +42,19 @@ What is built:
 
 The Audit log page (`/audit`, C11, `apps/console/src/pages/audit/AuditPage.tsx`) calls it; the sidebar links it for admins only. (`AuditPage.test.tsx`, `Shell.test.tsx`)
 
-Not built yet (B20): the audit export, and a retention job for the trail. `private.verify_audit_chain()` exists but no job calls it. (no test)
+Rows older than 12 months are removed each night, money actions (`wallet.*`) and the newest row excepted, behind a checkpoint of the hash chain; a chain that does not verify is left untouched. (`99-audit-checkpoint`)
 
-The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP on (`supabase/config.toml`). These pages are exercised by component tests and by Playwright against a fake staff API (`apps/console/e2e/`). One more spec, run by hand, signs in for real and checks the Overview only (`apps/console/e2e-stack/`).
+Not built yet (B20): the audit export. (no test)
 
-TODO(docs): the C11 page flows in full, B20.
+The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP on (`supabase/config.toml`). These pages are exercised by component tests and by Playwright against a fake staff API (`apps/console/e2e/`). More specs, run in CI on a local stack, sign in for real (`apps/console/e2e-stack/`); none of them opens the audit page.
+
+On the Audit log page an admin:
+
+1. Sees the newest entries of the last seven days (Beirut dates), and asks for the next page. (`AuditPage.test.tsx`)
+2. Narrows them by first and last date, staff member, action type, kind of entity and entity id. Nothing is read until Apply, because each read is itself audited; coming back to the window does not read again. The page refuses a range that is out of order or longer than a year before asking. The filters are not put in the address. (`AuditPage.test.tsx`)
+3. Opens a row to read the full reason and the change as plain text, with a link to the report, member, contest, campus or settings page it concerns. A withheld row names nobody and offers no change. (`AuditPage.test.tsx`)
+
+Entries that name a report or contest deleted by the retention job are left out or withheld. (`90-retention-reports`, `84-retention-records`)
 
 <!-- /hand:flows -->
 

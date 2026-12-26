@@ -1,18 +1,25 @@
 // B36's typed calls (03 §4.2, §4.6; 05 M12, M30, M31, M32; 09 §2.6): each is one call under the caller's abort
 // signal, sends only what the member chose (never a fee or a price), and refuses an answer about another booking
 // or trip than the one sent.
+import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import {
   acknowledgeTripChange,
   cancelBooking,
   cancelTrip,
+  endTripSeries,
+  getTripCarId,
+  getTripSeries,
+  updateTripSeries,
   getCancelTerms,
   getLastTripChange,
+  getWeeklySeat,
   listMyTrips,
   removePassenger,
   updateTrip,
   type MyTripsClient,
 } from '../index.ts';
+import type { Database } from './database.types.ts';
 
 type Answer = () => Promise<{ data: unknown; error: unknown; status: number }>;
 
@@ -145,6 +152,34 @@ describe('getCancelTerms', () => {
   });
 });
 
+describe('getWeeklySeat', () => {
+  const answer = {
+    free: true,
+    reason: 'window',
+    counts_as_late: false,
+    fee_minor: null,
+    reason_required: false,
+    passengers_affected: null,
+    weekly: { series_booking_id: OTHER, weekday: 3 },
+  };
+
+  it('asks the weekly terms of the booking and reads the standing seat', async () => {
+    const { client, sent } = rpcClient(ok(answer));
+    const result = await getWeeklySeat(client, BOOKING, signal());
+    expect(sent[0]).toMatchObject({
+      name: 'get_cancel_terms',
+      args: { p_booking_id: BOOKING, p_scope: 'weekly' },
+    });
+    expect(result.data).toEqual({ seat: { seriesBookingId: OTHER, weekday: 3 } });
+  });
+
+  it('refuses an answer with no standing seat in it', async () => {
+    const { client } = rpcClient(ok({ ...answer, weekly: null }));
+    const result = await getWeeklySeat(client, BOOKING, signal());
+    expect(result.error?.code).toBe('unknown');
+  });
+});
+
 describe('cancelBooking', () => {
   const done = {
     booking_id: BOOKING,
@@ -166,6 +201,17 @@ describe('cancelBooking', () => {
       p_ack_late: true,
       p_client_request_id: IDEMPOTENCY,
     });
+    expect(result.data).toEqual({ bookingId: BOOKING, late: false });
+  });
+
+  it('sends the weekly scope when the weekly seat stops too', async () => {
+    const { client, sent } = rpcClient(ok({ ...done, weekly: true }));
+    const result = await cancelBooking(
+      client,
+      { bookingId: BOOKING, ackLate: false, clientRequestId: IDEMPOTENCY, weekly: true },
+      signal(),
+    );
+    expect(sent[0]?.args).toMatchObject({ p_scope: 'weekly' });
     expect(result.data).toEqual({ bookingId: BOOKING, late: false });
   });
 
@@ -373,5 +419,180 @@ describe('the last change and its acknowledgement', () => {
       (await acknowledgeTripChange(behind.client, { bookingId: BOOKING, editSeq: 3 }, signal()))
         .error?.code,
     ).toBe('unknown');
+  });
+});
+
+describe('endTripSeries', () => {
+  const SERIES = '5e6f7a8b-9c0d-4e1f-8a3b-4c5d6e7f8a9b';
+  const done = {
+    series_id: SERIES,
+    status: 'ended',
+    cancelled_trip_ids: [],
+    late: false,
+    refunded_bookings: 0,
+  };
+  const input = {
+    seriesId: SERIES,
+    reasonCode: null,
+    reasonText: '',
+    ackLate: false,
+    clientRequestId: IDEMPOTENCY,
+  };
+
+  it('ends the series and cancels its trips, even when none were left', async () => {
+    const { client, sent } = rpcClient(ok(done));
+    const result = await endTripSeries(client, input, signal());
+    expect(result.data).toEqual({
+      seriesId: SERIES,
+      tripIds: [],
+      late: false,
+      refundedBookings: 0,
+    });
+    expect(sent[0]).toMatchObject({
+      name: 'end_trip_series',
+      args: {
+        p_series_id: SERIES,
+        p_cancel_materialised: true,
+        p_ack_late: false,
+        p_client_request_id: IDEMPOTENCY,
+      },
+    });
+  });
+
+  it('refuses an answer about another series', async () => {
+    const { client } = rpcClient(ok({ ...done, series_id: OTHER }));
+    expect((await endTripSeries(client, input, signal())).error).not.toBeNull();
+  });
+});
+
+describe('getTripSeries', () => {
+  it("selects that trip's series, its days and status only, as a table read", async () => {
+    const urls: string[] = [];
+    const client = createClient<Database>('http://127.0.0.1:54321', 'publishable-key-placeholder', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        fetch: (request) => {
+          urls.push(request instanceof Request ? request.url : request.toString());
+          return Promise.resolve(
+            new Response(JSON.stringify([{ series: null }]), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        },
+      },
+    });
+    const result = await getTripSeries(client, TRIP, signal());
+    expect(result.data).toEqual({ series: null });
+    const url = new URL(urls[0] ?? '');
+    expect(url.pathname).toBe('/rest/v1/trips');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      select:
+        'series:trip_series(id,weekdays,status,edit_seq,local_departure_time,local_latest_arrival_time,seats_total,notes,vehicle_id)',
+      id: `eq.${TRIP}`,
+      limit: '1',
+    });
+  });
+});
+
+describe('updateTripSeries', () => {
+  const SERIES_ID = '8a2b4c6d-1e3f-4a5b-9c7d-0e1f2a3b4c5d';
+  const input = {
+    seriesId: SERIES_ID,
+    expectedEditSeq: 7,
+    patch: { departureTime: '07:40', latestArrivalTime: '08:20', seatsTotal: 2, notes: null },
+    clientRequestId: '11111111-2222-4333-8444-555555555555',
+  };
+  const done = { series_id: SERIES_ID, edit_seq: 8, made_trip_ids: [] };
+
+  it("sends only the fields given, under the server's names", async () => {
+    const { client, sent } = rpcClient(ok(done));
+    const result = await updateTripSeries(client, input, signal());
+    expect(result.data).toEqual({ seriesId: SERIES_ID, editSeq: 8 });
+    expect(sent[0]).toMatchObject({
+      name: 'update_trip_series',
+      args: {
+        p_series_id: SERIES_ID,
+        p_expected_edit_seq: 7,
+        p_patch: {
+          departure_time: '07:40',
+          latest_arrival_time: '08:20',
+          seats_total: 2,
+          notes: null,
+        },
+        p_client_request_id: input.clientRequestId,
+      },
+    });
+  });
+
+  it('leaves out what did not change and refuses an answer about another series', async () => {
+    const { client, sent } = rpcClient(ok({ ...done, series_id: TRIP }));
+    const result = await updateTripSeries(client, { ...input, patch: { seatsTotal: 1 } }, signal());
+    expect(result.error).not.toBeNull();
+    expect((sent[0] as { args: { p_patch: unknown } }).args.p_patch).toEqual({ seats_total: 1 });
+  });
+});
+
+describe('the car of an edit (B57, X1)', () => {
+  const CAR = 'c5700000-0000-4000-8000-000000000001';
+
+  it('sends a chosen car as vehicle_id, on a trip and on the weeks to come', async () => {
+    const trip = rpcClient(ok({ trip_ids: [TRIP], edit_seq: 5, notified: 0 }));
+    await updateTrip(
+      trip.client,
+      {
+        tripId: TRIP,
+        expectedEditSeq: 4,
+        patch: { vehicleId: CAR },
+        routeQuoteId: null,
+        ackLateRisk: false,
+        clientRequestId: IDEMPOTENCY,
+      },
+      signal(),
+    );
+    expect(trip.sent[0]?.args).toMatchObject({ p_patch: { vehicle_id: CAR } });
+
+    const series = rpcClient(ok({ series_id: TRIP, edit_seq: 8, made_trip_ids: [] }));
+    await updateTripSeries(
+      series.client,
+      {
+        seriesId: TRIP,
+        expectedEditSeq: 7,
+        patch: { vehicleId: CAR },
+        clientRequestId: IDEMPOTENCY,
+      },
+      signal(),
+    );
+    expect(series.sent[0]?.args).toMatchObject({ p_patch: { vehicle_id: CAR } });
+  });
+
+  it.each([
+    [[{ vehicle_id: CAR }], { vehicleId: CAR }],
+    [[{ vehicle_id: null }], { vehicleId: null }],
+  ])("reads the car id on one of the caller's trips", async (rows, data) => {
+    const urls: string[] = [];
+    const client = createClient<Database>('http://127.0.0.1:54321', 'publishable-key-placeholder', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        fetch: (request) => {
+          urls.push(request instanceof Request ? request.url : request.toString());
+          return Promise.resolve(
+            new Response(JSON.stringify(rows), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        },
+      },
+    });
+    const result = await getTripCarId(client, TRIP, signal());
+    expect(result.data).toEqual(data);
+    const url = new URL(urls[0] ?? '');
+    expect(url.pathname).toBe('/rest/v1/trips');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      select: 'vehicle_id',
+      id: `eq.${TRIP}`,
+      limit: '1',
+    });
   });
 });

@@ -11,6 +11,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { formatTime } from '../../../lib/time';
 import { errorText, type AppError } from '../../../lib/errors';
 import { searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
@@ -21,7 +22,7 @@ import { usePostRequest } from '../usePostRequest';
 import { currentSearch, rememberResults, type FindSearch } from '../session';
 import { FindTopBar } from '../components/FindTopBar';
 import { PostRequestSheet } from './PostRequestSheet';
-import { FIND_HORIZON_DAYS } from './WhereToScreen';
+import { FIND_HORIZON_DAYS } from '../search-window';
 import {
   SearchResultsScreen,
   type SearchResult,
@@ -76,12 +77,22 @@ function Results({ search }: { search: FindSearch }) {
       trips === null
         ? null
         : searchTripMap(
-            trips,
+            trips.filter((trip) => toResult(trip) !== null),
             trips.map(toResult).find((row) => row !== null)?.tripId ?? null,
             search.campus.code,
             search.place,
+            // The pickup estimate at my point, or when it leaves the campus; never the driver's start time.
+            (trip) => {
+              if (trip.direction === 'from_campus') {
+                const time = formatTime(new Date(trip.departureAt));
+                return t('map.chip.leaves', { code: search.campus.code, time });
+              }
+              return trip.estPickupEtaAt === null
+                ? undefined
+                : t('map.chip.pickup', { time: formatTime(new Date(trip.estPickupEtaAt)) });
+            },
           ),
-    [trips, search],
+    [trips, search, t],
   );
 
   const onPost = ({ note }: { note: string }) => {
@@ -182,8 +193,12 @@ function postErrorText(error: AppError) {
 }
 
 /** errors.horizon_exceeded is the driver's sentence ("Trips can be published…"): a passenger's search and post
- * get their own. A time already passed keeps errorText's. */
+ * get their own. A time already passed keeps errorText's. `not_found` on the campus is a campus closed since it
+ * was chosen, not a trip (03 `search_trips`). */
 function findErrorText(error: AppError, ref: string) {
+  if (error.code === 'not_found' && error.params?.['field'] === 'campus_id') {
+    return { key: tk('find.error.campusClosed'), params: {} };
+  }
   if (error.code === 'horizon_exceeded' && error.params?.['rule'] !== 'past') {
     const days = error.params?.['days'];
     return {

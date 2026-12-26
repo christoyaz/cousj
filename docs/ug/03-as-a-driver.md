@@ -10,7 +10,7 @@ You offer a trip you already make: from your area to a USJ campus, or from a cam
 
 Tap **Offer a ride** on **Home**. The offer has three short pages ("1 of 3" to "3 of 3"):
 
-1. **Route and time.** Choose the campus and the direction (to the campus, or from it), then place your departure pin: a nearby corner or a landmark rather than your front door (see the pin help in chapter 02). Unlike a passenger's pickup pin, your departure pin is shown **exactly** to people searching for your trip. Pick the day (today and the next seven days) and the times:
+1. **Route and time.** Choose the campus and the direction (to the campus, or from it), then place your departure pin (for a ride to a campus, a saved **Home** point fills it in, chapter 01): a nearby corner or a landmark rather than your front door (see the pin help in chapter 02). Unlike a passenger's pickup pin, your departure pin is shown **exactly** to people searching for your trip. Pick the day (today and the next seven days) and the times:
    - **To a campus:** **Leave at** and **At <campus> by**. The second one is your **promise**: the latest you will arrive. The page shows how long the drive usually takes at that hour ("Usually 35 min at this hour").
    - **From a campus:** **Leave <campus> at**.
 2. **Seats.** One to four seats (three by default).
@@ -20,15 +20,15 @@ A trip must be published at least 30 minutes before it leaves, and no more than 
 
 When the trip is published you can **Find passengers now** or **Add the return trip**.
 
-> **Built on `main`:** the three pages, the publish, the "Trip is published" page. **Not built yet:** the car, the cost share and instant booking rows (extras), and the route map on the review page.
+> **Built on `main`:** the three pages, the publish, the "Trip is published" page. **Not built yet:** the cost share and instant booking rows (extras), and the route map on the review page. The car row is built but switched off (chapter 06).
 
 ### Repeating trips
 
 Anyone who finds one of a repeating trip's dates sees which weekdays you make it.
 
-On the first page, switch on **Every week** to publish the same trip each week on the same weekday ("Every Monday · holidays are skipped"). New dates appear as they come within seven days. A holiday is skipped for you, and you are told. A passenger's request is for one date; weekly seats (B37) are **not built yet**.
+On the first page, switch on **Every week** to publish the same trip each week on the same weekday ("Every Monday · holidays are skipped"). New dates appear as they come within seven days. A holiday is skipped for you, and you are told. A passenger can ask for one date or for every week. When a request asks for every week, its page says so; accepting it books that date and then each new week, until the passenger stops the seat or your weekly trip ends. **Edit trip** on a repeating trip asks whether to change only that date or every week. Every week changes the times, seats and note of that date and of dates added later; other dates already made stay as they are.
 
-> **Built on `main`:** the **Every week** switch and its summary on the review and published pages. **Not built yet:** stopping a repeating trip from the app, or cancelling "every week from now on"; **Cancel trip** cancels the one date you opened.
+> **Built on `main`:** the **Every week** switch and its summary on the review and published pages. **Cancel trip** on a repeating trip asks whether to cancel only that date or every week from now on, which stops the weekly trip. **Not built yet:** pausing a repeating trip.
 
 ## 3.2 The time promise
 
@@ -36,7 +36,7 @@ For a trip to a campus, your promise is the arrival time you commit to. Every re
 
 ## 3.3 Requests
 
-A badge on the **Requests** tab counts the requests to answer; Home says "2 requests to answer". Open the tab: **To answer** lists them, **Sent** is for your own requests as a passenger, **History** for the closed ones.
+A badge on the **Requests** tab counts the requests to answer; Home says "2 requests to answer". Open the tab: **To answer** lists them, **Sent** is for your own requests as a passenger and the invites you sent ("Your invite"), **History** for the closed ones.
 
 Open a request to see who asks (name, **✓ Verified** mark if earned, their optional note), the map with the new stop, the detour in minutes and the new arrival time. Then **Accept** or **Decline**. The numbers come from a fresh calculation when the page opens; if the trip changed while you looked, the page says _This trip changed while you were looking_ and recalculates, so you answer on current numbers. Unanswered requests expire on their own before departure.
 
@@ -50,12 +50,13 @@ On your trip page, **Find passengers** (also **Find passengers now** right after
 
 ## 3.4 Edit or cancel
 
-Open your trip from **Trips** (the **Driving** filter). The driver's page lists the passengers and seats left, a **requests waiting** row, **Find passengers**, **Edit trip** and **Cancel trip**.
+Open your trip from **Trips** (the **Driving** filter). From one hour before departure it has **Open trip day** (chapter 04). The driver's page lists the passengers and seats left, a **requests waiting** row, **Find passengers**, **Edit trip** and **Cancel trip**.
 
 - **Edit trip** (only before the trip starts boarding): change **Seats** (never below the seats booked) and the **Note for passengers**, then **Save changes**. You can also change **Leave at** and, to a campus, **At <campus> by**. A new time is checked first; if you would reach the campus after your promise, the app asks **Save anyway?** Your start or end place is shown but cannot be changed in the app yet; to change it, cancel the trip and publish a new one. With passengers booked, the page says how many "will be told and can cancel for free".
+- **Remove a passenger:** until the trip is under way, each confirmed passenger has a red **Remove** row with their name. The sheet says what it means and that they will be told; if the removal counts as late, you choose a reason. Confirm with **Remove passenger**, or **Keep passenger**.
 - **Cancel trip:** the sheet says how many passengers will be told, and whether the cancellation counts as late on your record. If it is late, you must choose a reason (car problem, emergency, illness, schedule change, other) and may add a few words that passengers see. Tap **Cancel trip** to confirm or **Keep my trip**. A cancellation less than 12 hours before departure with passengers booked counts as late.
 
-> **Built on `main`:** both screens. **Not built yet:** changing the pin, and removing one passenger.
+> **Built on `main`:** both screens. **Not built yet:** changing the pin.
 
 ## 3.5 Navigate
 

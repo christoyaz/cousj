@@ -33,11 +33,13 @@ Direct dependencies; licences as printed by `pnpm licenses list` on 23 Dec 2026.
 | Expo SDK 57 modules, React 19, React Native 0.86, expo-router, react-native-paper, reanimated, gesture-handler, screens, safe-area-context, worklets, MapLibre React Native 11.4.0, `@gorhom/bottom-sheet`, async-storage, datetimepicker | MIT                        |
 | supabase-js, TanStack Query, zod, i18next, react-i18next                                                                                                                                                                                  | MIT                        |
 | Console: react-router, Radix dialog and toast, clsx, tailwind-merge, get-nonce                                                                                                                                                            | MIT                        |
+| Console map preview: maplibre-gl, pmtiles                                                                                                                                                                                                 | BSD-3-Clause               |
 | Console: class-variance-authority · lucide-react · Inter font (`@fontsource-variable/inter`)                                                                                                                                              | Apache-2.0 · ISC · OFL-1.1 |
+| Mobile: Inter font (`@expo-google-fonts/inter`)                                                                                                                                                                                           | MIT AND OFL-1.1            |
 
 ## The licence check
 
-[`tools/checks/licences.ts`](../../tools/checks/licences.ts) runs in every pull request. It accepts OSI-approved licences and ODbL-1.0, CC-BY-4.0, CC0-1.0 and OFL-1.1; it refuses GPL, AGPL and LGPL in the app or console bundles. On 23 Dec 2026 it reported `OK (865 packages, 604 shipped in the app or the console)`.
+[`tools/checks/licences.ts`](../../tools/checks/licences.ts) runs in every pull request. It accepts OSI-approved licences and ODbL-1.0, CC-BY-4.0, CC0-1.0 and OFL-1.1; it refuses GPL, AGPL and LGPL in the app or console bundles. On 23 Dec 2026 it reported `OK (865 packages, 604 shipped in the app or the console)`. That shipped count left out what the apps ship through workspace packages; since 24 Dec 2026 it is counted (the report below lists what ships).
 
 It checks npm packages only, not container images, and it does not check that each external host has a register row.
 
@@ -49,7 +51,7 @@ Exceptions ([`security/licence-exceptions.yaml`](../../security/licence-exceptio
 | Semgrep image | LGPL-2.1 engine; the image also holds a proprietary binary | CI only; only the LGPL engine runs                                        |
 | splinter SQL  | none stated                                                | database advisor, fetched at a pinned commit in CI, never copied          |
 
-A generated licence report (design 09 §9.3) is **not built yet**; `pnpm -r licenses list --prod` lists the production licences. A software bill of materials comes from `pnpm sbom` ([ADR 0004](../adr/0004-sbom-tool.md)).
+The generated licence report (design 09 §9.3) is [`docs/generated/licences.md`](../generated/licences.md): a dated snapshot of the production npm packages, written by hand with `node tools/docs/licences.ts` after `pnpm install`, not checked for drift. It does not cover container images, Deno imports, native libraries or development dependencies. A software bill of materials comes from `pnpm sbom` ([ADR 0004](../adr/0004-sbom-tool.md)).
 
 ## Map data, style, fonts and icons
 
@@ -62,19 +64,20 @@ A generated licence report (design 09 §9.3) is **not built yet**; `pnpm -r lice
 
 ## External services
 
-| Service                                                            | Class                                      | Data it sees                  | Exit path                                                                      |
-| ------------------------------------------------------------------ | ------------------------------------------ | ----------------------------- | ------------------------------------------------------------------------------ |
-| Microsoft Entra ID (USJ's tenant, production; not connected today) | free service to us                         | name, e-mail, directory ids   | required by the brief; Keycloak outside production                             |
-| Expo push service                                                  | free service                               | push token, a generic text    | direct FCM and APNs (designed, not built); the in-app inbox works without push |
-| Firebase Cloud Messaging, Apple Push                               | free service; Apple needs the paid program | token, generic payload        | none: platform-imposed                                                         |
-| EAS Build, Codemagic                                               | free tiers                                 | source code                   | local Gradle build; Xcode on a Mac                                             |
-| GitHub and Actions                                                 | free through the student plan              | source code, CI logs          | the git history moves to another forge; workflows need porting                 |
-| Google Cloud free trial (staging host)                             | free trial credit                          | fictitious data only          | any Ubuntu VM with the same compose                                            |
-| Azure for Students (backup storage)                                | free credit                                | encrypted backups             | any restic back end                                                            |
-| DuckDNS, Let's Encrypt                                             | free                                       | host name and address         | `sslip.io`; STI's certificates                                                 |
-| Geofabrik download                                                 | free                                       | nothing sent                  | any OSM extract                                                                |
-| Mapbox (extra X2)                                                  | paid beyond a free tier                    | not used: no adapter is built | the free ETA model (built)                                                     |
-| Licensed wallet partner (extra X6)                                 | paid, USJ's contract                       | not used: no wallet is built  | —                                                                              |
+| Service                                                            | Class                                      | Data it sees                                                      | Exit path                                                                      |
+| ------------------------------------------------------------------ | ------------------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Microsoft Entra ID (USJ's tenant, production; not connected today) | free service to us                         | name, e-mail, directory ids                                       | required by the brief; Keycloak outside production                             |
+| Expo push service                                                  | free service                               | push token, a generic text                                        | direct FCM and APNs (designed, not built); the in-app inbox works without push |
+| IPT fuel price page (extra X3)                                     | free                                       | nothing about members; not called while `features.pricing` is off | manual entry by an admin (database call)                                       |
+| Firebase Cloud Messaging, Apple Push                               | free service; Apple needs the paid program | token, generic payload                                            | none: platform-imposed                                                         |
+| EAS Build, Codemagic                                               | free tiers                                 | source code                                                       | local Gradle build; Xcode on a Mac                                             |
+| GitHub and Actions                                                 | free through the student plan              | source code, CI logs                                              | the git history moves to another forge; workflows need porting                 |
+| Google Cloud free trial (staging host)                             | free trial credit                          | fictitious data only                                              | any Ubuntu VM with the same compose                                            |
+| Azure for Students (backup storage)                                | free credit                                | encrypted backups                                                 | any restic back end                                                            |
+| DuckDNS, Let's Encrypt                                             | free                                       | host name and address                                             | `sslip.io`; STI's certificates                                                 |
+| Geofabrik download                                                 | free                                       | nothing sent                                                      | any OSM extract                                                                |
+| Mapbox (extra X2)                                                  | paid beyond a free tier                    | not used: no adapter is built                                     | the free ETA model (built)                                                     |
+| Licensed wallet partner (extra X6)                                 | paid, USJ's contract                       | not used: no wallet is built                                      | —                                                                              |
 
 ## Costs
 

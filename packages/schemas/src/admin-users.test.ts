@@ -64,6 +64,34 @@ describe('parseAdminUserSearch', () => {
 });
 
 describe('parseAdminUserDetail', () => {
+  it('reads the cars with their masked plate, never a whole one; none is null, a malformed car is refused (B59)', () => {
+    const car = {
+      make: 'Testmake',
+      model: 'First',
+      year: 2018,
+      colour: 'white',
+      plate_hint: '•• 01',
+      default: true,
+    };
+    expect(parseAdminUserDetail({ ...detail, vehicles: [car] })?.vehicles).toEqual([car]);
+    expect(parseAdminUserDetail({ ...detail, vehicles: [] })?.vehicles).toEqual([]);
+    expect(parseAdminUserDetail(detail)?.vehicles).toBeNull();
+    expect(parseAdminUserDetail({ ...detail, vehicles: null })?.vehicles).toBeNull();
+    expect(parseAdminUserDetail({ ...detail, vehicles: [{ ...car, colour: 'pink' }] })).toBeNull();
+    expect(parseAdminUserDetail({ ...detail, vehicles: [{ ...car, plate_hint: 7 }] })).toBeNull();
+    const whole = parseAdminUserDetail({ ...detail, vehicles: [{ ...car, plate: 'X100001' }] });
+    expect(whole?.vehicles).toEqual([car]);
+  });
+
+  it('reads the ratings; none is null, a value out of range is refused (B76)', () => {
+    const ratings = { average: 4.5, count: 3, tags: { punctual: 2 } };
+    expect(parseAdminUserDetail({ ...detail, ratings })?.ratings).toEqual(ratings);
+    expect(parseAdminUserDetail(detail)?.ratings).toBeNull();
+    expect(parseAdminUserDetail({ ...detail, ratings: null })?.ratings).toBeNull();
+    expect(parseAdminUserDetail({ ...detail, ratings: { ...ratings, average: 6 } })).toBeNull();
+    expect(parseAdminUserDetail({ ...detail, ratings: { ...ratings, count: -1 } })).toBeNull();
+  });
+
   it('keeps every block a moderator reads, with no e-mail', () => {
     const parsed = parseAdminUserDetail(detail);
     expect(parsed).toMatchObject({

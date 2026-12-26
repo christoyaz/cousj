@@ -13,7 +13,7 @@ export interface InterruptTripHostProps {
   tripId: string;
   visible: boolean;
   onClose: () => void;
-  onDone: () => void;
+  onDone: (reason: InterruptReason) => void;
 }
 
 export function InterruptTripHost({ tripId, visible, onClose, onDone }: InterruptTripHostProps) {
@@ -30,7 +30,7 @@ export function InterruptTripHost({ tripId, visible, onClose, onDone }: Interrup
       setRefusal(null);
       const result = await interrupt(input);
       if (result === null) return;
-      if (result.ok) onDone();
+      if (result.ok) onDone(input.reason);
       else setRefusal(errorText(result.error, REF));
     },
     [interrupt, onDone],

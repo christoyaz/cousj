@@ -10,7 +10,7 @@
 | Screens | M12, M22, M27, M31 |
 | Console pages | — |
 | Settings | — |
-| Notifications | booking.renewed, series_booking.ended |
+| Notifications | booking.renewed, booking.renewed_price_up, booking.renewal_skipped, series_booking.week_skipped, series_booking.ended |
 | Test flows | — |
 | Brief and addendum rows | F-07, F-08, F-09, O-12, ADD-DOC-FEAT |
 | Status | designed |
@@ -19,9 +19,11 @@
 
 <!-- hand:preconditions -->
 
-Not built yet (step B37). The database has repeating trips (FS-05) but no standing weekly seat: there is no `series_bookings` table.
+Tests cited below: `database/` is `supabase/tests/database/`; `*/__tests__/` paths are under `apps/mobile/src/features/`.
 
-TODO(docs): preconditions of a weekly booking, B37
+- A weekly seat is asked for on one date of a repeating trip (FS-05). That date must still belong to an active series, and its Beirut weekday must be one the series runs on. (`database/84-weekly-request.test.sql`)
+- The caller meets the rules of an ordinary seat request (FS-07) and holds no active or paused weekly seat on that series and weekday. (`database/84-weekly-request.test.sql`)
+- The trip page offers the switch when this trip's weekday is one of the series' weekdays. (`trip/__tests__/PassengerTrip.test.tsx`)
 
 <!-- /hand:preconditions -->
 
@@ -29,9 +31,23 @@ TODO(docs): preconditions of a weekly booking, B37
 
 <!-- hand:flows -->
 
-Not built yet (step B37). A passenger books each date of a repeating trip on its own (FS-07). `create_ride_request` with scope `weekly` answers `invalid_input` (`not_available`), and the cancel RPCs refuse the scope `weekly` the same way. The trip page shows the weekdays of a series (FS-05). (`database/24-request-rpcs.test.sql`, `database/36-cancel.test.sql`, `database/38-trip-edits.test.sql` for the refusals)
+Tests cited below: `database/` is `supabase/tests/database/`; `*/__tests__/` paths are under `apps/mobile/src/features/`.
 
-TODO(docs): request, renewal, pause and end flows, B37
+**Ask.** The request sheet (M27) offers "Every Monday". It starts off, unless the search was made with "Every week" on; that search switch does not filter the results. The server takes the weekday from the trip's date, not from the app. (`trip/__tests__/RequestSeatSheet.test.tsx`, `database/84-weekly-request.test.sql`)
+
+**Accept.** The driver's request page says the request is for every week (M29). Accepting books this date and makes the standing seat in the same step. If the series has ended or paused, or the date has left it, the accept is refused and the request stays pending, so the driver can still decline it. A driver who accepts one date does not accept it weekly by another route: passenger invites are for one date only (FS-10). (`database/84-weekly-accept.test.sql`, `requests/__tests__/RequestRoute.test.tsx`; invites: no test)
+
+**Renew.** When a new date of the series is created, the server books each active seat of that weekday on it, puts the pickup on the route and sends the passenger an inbox notice (`booking.renewed`). A seat made after a date already exists is filled in by the next hourly run. A week is skipped for one passenger when the trip is full, the passenger has something else at that time or a ride for that need that day, is suspended, or the driver moved that date to another time the same day. Both sides are then told, with no cause (`booking.renewal_skipped` to the passenger, `series_booking.week_skipped` to the driver). Nobody is told when a block stands, the passenger already has a booking on that trip (also one they cancelled), the driver skipped the date, it is a holiday, or the date was moved to another day. A skipped week is not queued. (`database/87-series-renewal.test.sql`, `database/87-series-renewal-cases.test.sql`, `database/88-series-renewal-notices.test.sql`)
+
+**Cancel one date.** "Cancel my seat" asks "Only Mon 12 Oct" or "Stop my weekly seat". The first cancels that booking; the seat stays and later dates are still booked. (`database/89-weekly-cancel.test.sql`, `trip/__tests__/PassengerTrip.test.tsx`)
+
+**Stop the seat.** "Stop my weekly seat" cancels that date and ends the seat: no new week is booked, and weeks already booked stay until they are cancelled. The driver is told (`series_booking.ended`). The choice appears once the server has answered that this booking belongs to a live seat. (`database/89-weekly-cancel.test.sql`, `trip/__tests__/PassengerTrip.test.tsx`)
+
+**The driver.** A driver stops a weekly trip from the trip's cancel sheet, which ends the series (FS-05) and with it every seat on it; each passenger is told. Removing one passenger in the app cancels that date only. The server also lets a driver end one passenger's seat (`remove_passenger` with scope `weekly`, or `end_series_booking`), but no screen does it. (`database/85-series-hooks.test.sql`, `database/89-weekly-cancel.test.sql`, `database/89-seat-ending.test.sql`, `trip/__tests__/TripRoute.test.tsx`; the missing screen: no test)
+
+**The series changes.** A paused series pauses its seats. A resumed series brings them back, except where a block stands or a member is no longer allowed (a suspended passenger's seat does come back, but nothing is booked for a passenger who is not an active member). An ended series ends its seats and tells the passengers. (`database/85-series-hooks.test.sql`, `database/94-passenger-sanction-seats.test.sql`)
+
+**Sanctions and deletion.** A sanction on a driver pauses or ends their series (FS-05), and the seats follow. A ban on a passenger ends their seats; the driver is told the seat ended, not why. A suspension leaves a passenger's seat as it is. Account deletion ends the member's seats; a deleted passenger's seat rows are removed. (`database/94-passenger-sanction-seats.test.sql`, `database/87-deletion-coverage.test.sql`)
 
 <!-- /hand:flows -->
 
@@ -39,16 +55,17 @@ TODO(docs): request, renewal, pause and end flows, B37
 
 <!-- hand:rules -->
 
-The settings below exist in the migrations but no code uses them for a weekly seat. (no test)
+| Rule | `app_settings` key and default |
+| --- | --- |
+| A seat is one passenger, one series and one weekday; only one can be active or paused at a time | (`database/83-series-bookings.test.sql`) |
+| A renewed booking made inside the late window, or filled in afterwards, can be cancelled free until departure | `cancel.passenger_late_before` = 2 h (`database/87-series-renewal-cases.test.sql`) |
+| Ending a seat is always free; it cancels no booking by itself (the weekly cancel cancels the date it was opened on) | (`database/89-seat-ending.test.sql`, `database/89-weekly-cancel.test.sql`) |
+| The pickup of an ended seat is removed 30 days after it ends, and the seat is deleted 12 months after | fixed in the job (`database/88-series-retention.test.sql`) |
+| A member's data export lists their standing seats; a driver's copy holds no passenger and no pickup | (`database/88-series-retention.test.sql`) |
 
-| `app_settings` key | Default | Planned use |
-| --- | --- | --- |
-| `series.max_unfunded_renewals` | 2 | wallet extra (step B37 with X6) |
-| `series.renewal_funds_deadline` | 12 h | wallet extra |
+Block, pin, note and request limits are those of FS-07. No money moves. `series.max_unfunded_renewals` (2) and `series.renewal_funds_deadline` (12 h) are for the wallet extra and nothing reads them for a weekly seat. (no test)
 
-The design is in [design 03 §3.6](../design/03-domain-logic.md); it is a plan, not the behaviour of `main`.
-
-TODO(docs): renewal rules as built, B37
+The design is in [design 03 §3.6](../design/03-domain-logic.md).
 
 <!-- /hand:rules -->
 
@@ -56,9 +73,17 @@ TODO(docs): renewal rules as built, B37
 
 <!-- hand:states -->
 
-Not built yet (step B37): no weekly-seat states exist.
+```mermaid
+stateDiagram-v2
+  [*] --> active: the driver accepts a weekly request
+  active --> paused: the series pauses
+  paused --> active: the series resumes
+  active --> ended
+  paused --> ended
+  ended --> [*]
+```
 
-TODO(docs): state diagram, B37
+A seat ends by the passenger or the driver (`ended_by_passenger`, `ended_by_driver`), or with the series (`series_ended`). An ended seat never comes back; the passenger can ask again. The state is kept in `series_bookings.status`. (`database/83-series-bookings.test.sql`, `database/85-series-hooks.test.sql`)
 
 <!-- /hand:states -->
 
@@ -74,8 +99,14 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-Today only `invalid_input` with rule `not_available` for scope `weekly`. (`database/24-request-rpcs.test.sql`)
+| Code | When |
+| --- | --- |
+| `invalid_input` `scope` `not_available` | The date cannot be asked for weekly. The app says it no longer repeats weekly. (`database/84-weekly-request.test.sql`) |
+| `booking_conflict` | The caller already holds a weekly seat on that series and weekday. (`database/84-weekly-request.test.sql`) |
+| `invalid_state` `series` | Accept: the series no longer runs that date. The request stays pending. (`database/84-weekly-accept.test.sql`) |
+| `invalid_input` `scope` `not_weekly` | A weekly cancel or removal of a booking with no live seat. (`database/89-weekly-cancel.test.sql`) |
+| `not_found` | Reading or ending a seat the caller is no part of, or across a block. Ending an ended seat succeeds and changes nothing. (`database/89-seat-ending.test.sql`) |
 
-TODO(docs): codes and limits of the weekly flow, B37
+The other codes and the request limits are those of FS-07 and FS-09.
 
 <!-- /hand:errors -->

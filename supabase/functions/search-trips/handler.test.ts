@@ -15,6 +15,7 @@ const TOKEN = 'Bearer member.token.value';
 const CONFIG: SearchTripsConfig = {
   supabaseUrl: 'http://api.test',
   publicKey: 'pub-key',
+  osrmUrl: 'http://osrm:5000',
 };
 const id = (n: number) => `7a000000-0000-4000-8000-0000000000${String(10 + n)}`;
 const row = (n: number, over: Partial<SearchRow> = {}): SearchRow => ({
@@ -278,7 +279,7 @@ Deno.test('method, token, size and configuration come before anything else', asy
   assert.equal((await handler(post(body(), { authorization: 'Bearer a b' }))).status, 401);
   assert.equal((await handler(post('x'.repeat(5_000)))).status, 400);
   const bare = searchTripsHandler({
-    config: { supabaseUrl: undefined, publicKey: 'k' },
+    config: { ...CONFIG, supabaseUrl: undefined },
     fetch: api.fetcher,
     log: () => undefined,
   });
@@ -414,14 +415,14 @@ Deno.test(
   'a missing key or url is not_configured; a trailing slash on the url is dropped',
   async () => {
     for (const config of [
-      { supabaseUrl: 'http://api.test', publicKey: undefined },
-      { supabaseUrl: 'http://api.test', publicKey: '' },
-      { supabaseUrl: undefined, publicKey: 'k' },
+      { ...CONFIG, publicKey: undefined },
+      { ...CONFIG, publicKey: '' },
+      { ...CONFIG, supabaseUrl: undefined },
     ]) {
       assert.equal((await run(body(), fake(), config)).response.status, 500);
     }
     const api = fake({ rows: [row(0)] });
-    await run(body(), api, { supabaseUrl: 'http://api.test//', publicKey: 'k' });
+    await run(body(), api, { ...CONFIG, supabaseUrl: 'http://api.test//' });
     assert.deepEqual(
       api.calls.map((c) => c.url),
       ['http://api.test/rest/v1/rpc/search_trips', 'http://api.test/functions/v1/trip-quote'],
@@ -472,6 +473,30 @@ Deno.test(
     });
     assert.deepEqual(logs, ['search-trips: upstream_timeout 504']);
     assert.deepEqual(calls, []);
+  },
+);
+
+Deno.test(
+  'routing on: the rows are sent to the refine; off (no OSRM_URL): no refine call at all',
+  async () => {
+    const rows = [row(1), row(2)];
+    const on = fake({ rows });
+    await run(body(), on);
+    assert.deepEqual(
+      on.calls.map((c) => c.url.split('/').pop()),
+      ['search_trips', 'trip-quote'],
+    );
+    for (const osrmUrl of [undefined, '']) {
+      const off = fake({ rows });
+      const got = await run(body(), off, { ...CONFIG, osrmUrl });
+      assert.equal(got.response.status, 200);
+      assert.deepEqual(await got.response.json(), { mode: 'estimates_only', results: rows });
+      assert.deepEqual(
+        off.calls.map((c) => c.url.split('/').pop()),
+        ['search_trips'],
+      );
+      assert.deepEqual(got.logs, ['search-trips: ok_estimates_only 200']);
+    }
   },
 );
 

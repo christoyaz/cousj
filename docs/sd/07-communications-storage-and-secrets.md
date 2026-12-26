@@ -26,7 +26,7 @@ Tests: `tools/checks/caddyfile.test.ts`, `console-site.test.ts`, and the Playwri
 
 ## WAF compatibility and USJ's security mechanisms
 
-**Compatibility with USJ’s WAF is not yet shown.** The test WAF lane is partly built (B50a parts 1 and 2): Caddy with Coraza and the OWASP CRS 4.25.3 in front of the edge configuration, with a stand-in for the API (`pnpm waf:test`, `tools/waf/lane.int.test.ts`) or in front of the real local stack (`infra/waf/docker-compose.stack.yml`), run by hand ([ADR 0026](../adr/0026-test-waf.md)). It blocks when set to block (the default only logs), and its scoped exclusions are in `infra/waf/cousj-exclusions.conf`. On a developer machine, the integration and sign-in suites passed through it in front of the local stack, in detection mode and in blocking mode at paranoia levels 1 and 2 ([annex J](annex-j-security-test-plan.md)); Coraza does not inspect WebSocket frames. The lane is not part of CI. Not built or not shown: the `waf-*` staging names, any run on staging, the app and console screens through the WAF, the WebSocket cases (PT-WAF-05, PT-WS-01) and PT-EDGE-01 against a server. USJ’s WAF product is unknown; "F5" is an inference (08 §16.6), and compatibility with it can only be claimed after STI tests it.
+**Compatibility with USJ’s WAF is not yet shown.** The test WAF lane is partly built (B50a parts 1 and 2): Caddy with Coraza and the OWASP CRS 4.25.3 in front of the edge configuration, with a stand-in for the API (`pnpm waf:test`, `tools/waf/lane.int.test.ts`) or in front of the real local stack (`infra/waf/docker-compose.stack.yml`), run by hand or by the weekly `waf-lane` workflow ([ADR 0026](../adr/0026-test-waf.md)). It blocks when set to block (the default only logs), and its scoped exclusions are in `infra/waf/cousj-exclusions.conf`. On a developer machine, the integration and sign-in suites passed through it in front of the local stack, in detection mode and in blocking mode at paranoia levels 1 and 2 ([annex J](annex-j-security-test-plan.md)); Coraza does not inspect WebSocket frames. The workflow is not a required check, and no run of it is recorded here. Not built or not shown: the `waf-*` staging names, any run on staging, the app and console screens through the WAF, the WebSocket cases (PT-WAF-05, PT-WS-01) and PT-EDGE-01 against a server. USJ’s WAF product is unknown; "F5" is an inference (08 §16.6), and compatibility with it can only be claimed after STI tests it.
 
 Already in place: the edge can trust a named front proxy for the client address (`TRUSTED_PROXY_CIDRS`); the app turns a block page or other non-JSON answer into the error `edge_blocked` (`apps/mobile/src/features/pin/pin-check.ts` and others); no server rule depends on a WAF.
 
@@ -80,7 +80,7 @@ Rules: no secret in the repository or in the app. The app holds only the publish
 
 The deploy key runs one forced command on the host, which accepts only a commit of `main` or one of a few fixed requests (console rollback, test push, map data) (ADR 0020; `infra/scripts/deploy.sh`, `tools/checks/host-scripts.test.ts`).
 
-**Rotation:** the runbook RB-03 is not written (B100). The design's periods and handover owners are 08 §17.1; rotate everything at once if CI may be compromised (08 §17.2).
+**Rotation:** the runbook [RB-03](../runbooks/rotation.md) has never been run. The design's periods and handover owners are 08 §17.1; rotate everything at once if CI may be compromised (08 §17.2).
 
 ## Deliberately not done
 

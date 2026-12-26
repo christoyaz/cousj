@@ -12,7 +12,7 @@
 // campus yet and a campus list that cannot be read.
 import type { Campus, LegalDocument } from '@cousj/api-client';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { BackHandler } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform } from 'react-native';
 import {
   createElement,
   Fragment,
@@ -34,10 +34,17 @@ import { PublishSeatsRoute } from '../screens/PublishSeatsRoute';
 import { formatDate } from '../../../lib/time';
 
 // The notifications sheet is the push lane's (its own suites prove when it opens); here only that the page draws it.
-const mockPrompt = jest.fn<undefined, [{ show: boolean; context: string }]>();
+type PromptProps = { show: boolean; context: string; onVisibleChange?: (open: boolean) => void };
+const mockPrompt = jest.fn<undefined, [PromptProps]>();
+/** Set by a test to draw the sheet as open. */
+let mockPromptOpen = false;
 jest.mock('../../notifications/NotificationsPromptHost', () => ({
-  NotificationsPromptHost: (props: { show: boolean; context: string }) => {
+  NotificationsPromptHost: (props: PromptProps) => {
     mockPrompt(props);
+    const { onVisibleChange } = props;
+    jest.requireActual<typeof import('react')>('react').useEffect(() => {
+      if (mockPromptOpen) onVisibleChange?.(true);
+    }, [onVisibleChange]);
     return null;
   },
 }));
@@ -50,6 +57,8 @@ let mockRespond: (call: Call) => Promise<Answer>;
 /** The keys Publish takes, when a test tells them apart; else the one below. */
 let mockKeys: string[] = [];
 const mockRetryCampuses = jest.fn();
+/** False while another page of the stack covers the one drawn. */
+let mockFocused = true;
 let mockCampuses: object;
 const mockPush = jest.fn<undefined, [unknown]>();
 const mockReplace = jest.fn<undefined, [unknown]>();
@@ -106,6 +115,17 @@ jest.mock('../../../map', () => ({
     return react.createElement(View, { testID: 'm20-map' });
   },
 }));
+// M19's car row (B57) reads the driver's cars: off unless a test says, so no call joins the count.
+let mockCars: object = { status: 'off' };
+const mockCarsRetry = jest.fn();
+let mockFlag = 'on';
+jest.mock('../../../lib/feature-flags', () => ({
+  useFeatureFlag: () => ({ state: mockFlag, retry: jest.fn() }),
+}));
+jest.mock('../../vehicles', () => ({
+  ...jest.requireActual<object>('../../vehicles'),
+  useMyVehicles: () => ({ state: mockCars, retry: mockCarsRetry }),
+}));
 jest.mock('expo-crypto', () => ({
   ...jest.requireActual<object>('expo-crypto'),
   randomUUID: () => mockKeys.shift() ?? '7f9c2b1e-4a3d-4e5f-8a6b-9c0d1e2f3a4b',
@@ -129,6 +149,7 @@ jest.mock('expo-router', () => ({
     },
   }),
   useLocalSearchParams: () => mockParams,
+  useIsFocused: () => mockFocused,
   useFocusEffect: (effect: () => void) => {
     jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
   },
@@ -199,6 +220,14 @@ function DraftProbe() {
   return null;
 }
 
+/** Whether the screen reader is kept off this node (07 a11y-annotations P9). */
+function behindHidden(node: ReturnType<typeof screen.getByRole>): boolean {
+  for (let n: typeof node | null = node; n !== null; n = n.parent) {
+    if (n.props['importantForAccessibility'] === 'no-hide-descendants') return true;
+  }
+  return false;
+}
+
 function renderIn(page: ReactNode, initialForm?: PublishForm) {
   return renderWithI18n(
     <PublishDraftProvider quoter={quoter} initialForm={initialForm}>
@@ -212,6 +241,7 @@ const sent = () => mockCalls.map(({ name, args }) => ({ name, args }));
 
 beforeEach(() => {
   mockKeys = [];
+  mockFocused = true;
   mockRetryCampuses.mockClear();
   mockCampuses = { status: 'ready', campuses: [mockCampus] };
   mockCalls.length = 0;
@@ -222,6 +252,8 @@ beforeEach(() => {
   mockDismissAll.mockClear();
   mockMoves.length = 0;
   mockParams = {};
+  mockCars = { status: 'off' };
+  mockFlag = 'on';
   mockNotice = { status: 'ready', document: NOTICE };
   mockMap.mockClear();
   mockCampusPoints = {
@@ -442,6 +474,94 @@ describe('M20 wired', () => {
     ]);
   });
 
+  // B57 (05 M20): the review names the car the publish sends.
+  it('names the chosen car on the review', async () => {
+    const car = { make: 'Zephyrine', model: 'Moulin', category: 'family_sedan', colour: 'grey' };
+    mockCars = {
+      status: 'ready',
+      cars: [
+        { ...car, id: 'car-1', model: 'Autre' },
+        { ...car, id: 'car-2' },
+      ],
+    };
+    await renderIn(<PublishReviewRoute />, filled({ vehicleId: 'car-2' }));
+    expect(screen.getByText('Grey Zephyrine Moulin')).toBeOnTheScreen();
+  });
+
+  it.each([{ status: 'loading' }, { status: 'error' }])(
+    'holds Publish while the chosen car cannot be shown: $status',
+    async (state) => {
+      mockCars = state;
+      await renderIn(<PublishReviewRoute />, filled({ vehicleId: 'car-2' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+      expect(mockCalls.filter(({ name }) => name === 'publish_trip')).toEqual([]);
+      expect(screen.queryByTestId('publish-car-error') !== null).toBe(state.status === 'error');
+      if (state.status === 'error') {
+        await fireEvent.press(screen.getByTestId('publish-car-error'));
+        expect(mockCarsRetry).toHaveBeenCalled();
+      }
+    },
+  );
+
+  it.each([{ status: 'ready', cars: [] }, { status: 'off' }])(
+    'holds Publish and says so when the chosen car cannot be sent: $status',
+    async (state) => {
+      mockCars = state;
+      await renderIn(<PublishReviewRoute />, filled({ vehicleId: 'car-2' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+      expect(mockCalls.filter(({ name }) => name === 'publish_trip')).toEqual([]);
+      expect(screen.getByRole('button', { name: /That car isn't available/ })).toBeOnTheScreen();
+    },
+  );
+
+  it('takes the default car on the review when Next came before the cars', async () => {
+    const car = { make: 'Zephyrine', model: 'Moulin', category: 'compact', colour: 'grey' };
+    mockCars = { status: 'ready', cars: [{ ...car, id: 'car-9', isDefault: true }] };
+    await renderIn(<PublishReviewRoute />, filled());
+    expect(await screen.findByText('Grey Zephyrine Moulin')).toBeOnTheScreen();
+    expect(seen()?.vehicleId).toBe('car-9');
+  });
+
+  it('leaves the draft alone while a publish is going, though the cars arrive', async () => {
+    mockFlag = 'loading';
+    mockCars = { status: 'loading' };
+    let answer: (value: ReturnType<typeof quoteOf>) => void = () => undefined;
+    quoter.mockImplementation(
+      () =>
+        new Promise((done) => {
+          answer = done;
+        }),
+    );
+    await renderIn(<PublishReviewRoute />, filled());
+    const car = { make: 'Zephyrine', model: 'Moulin', category: 'compact', colour: 'grey' };
+    mockCars = { status: 'ready', cars: [{ ...car, id: 'car-9', isDefault: true }] };
+    await fireEvent.press(publish());
+    await settleQuote();
+    await act(async () => {
+      answer(quoteOf(QUOTE_ID, 600_000));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('publish_trip'));
+    const sent = mockCalls.find(({ name }) => name === 'publish_trip')?.args;
+    expect(sent).not.toHaveProperty('p_vehicle_id');
+    // Nor does the draft change: a retry after a lost answer sends what was sent.
+    expect(seen()?.vehicleId).toBeUndefined();
+  });
+
+  it('says the cars could not be read when Next came before them', async () => {
+    mockCars = { status: 'error' };
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(screen.getByTestId('publish-car-error'));
+    expect(mockCarsRetry).toHaveBeenCalled();
+  });
+
+  it('holds Publish while a car may still be coming', async () => {
+    mockCars = { status: 'loading' };
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(publish());
+    expect(mockCalls.filter(({ name }) => name === 'publish_trip')).toEqual([]);
+  });
+
   // B29 (DS-02): "Every week" publishes a series: the repeat and no one-off time. The quote is the draft's, for
   // the first day at the time of day, so the server finds its first stop leaving at the repeat's time.
   it('publishes a weekly trip with the repeat and no instant', async () => {
@@ -514,6 +634,17 @@ describe('M20 wired', () => {
     expect(keys).toEqual([IDEMPOTENCY, IDEMPOTENCY]);
   });
 
+  it('hides the review from the screen reader while the consent sheet is over it', async () => {
+    mockRespond = () => Promise.resolve(raised('live_consent_required', 409));
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(publish());
+    await screen.findByText(NOTICE.bodyMd, { includeHiddenElements: true });
+    const behind = screen.getByRole('button', { name: 'Publish', includeHiddenElements: true });
+    expect(behindHidden(behind)).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+    expect(behindHidden(publish())).toBe(false);
+  });
+
   it('records nothing and publishes nothing more with Not now', async () => {
     mockRespond = () => Promise.resolve(raised('live_consent_required', 409));
     await renderIn(<PublishReviewRoute />, filled());
@@ -529,6 +660,17 @@ describe('M20 wired', () => {
     await renderIn(<PublishReviewRoute />, filled());
     await fireEvent.press(publish());
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/driver'));
+  });
+
+  it('says to choose the car again when the server refuses it, and reads the cars', async () => {
+    mockRespond = () =>
+      Promise.resolve(raised('invalid_input', 400, { field: 'vehicle_id', rule: 'not_found' }));
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(publish());
+    expect(
+      await screen.findByText("That car isn't available. Go back to choose your car."),
+    ).toBeOnTheScreen();
+    expect(mockCarsRetry).toHaveBeenCalled();
   });
 
   it('shows another refusal as a snackbar with its sentence', async () => {
@@ -569,6 +711,22 @@ describe('M21 wired', () => {
     expect(mockPrompt).toHaveBeenCalledWith(
       expect.objectContaining({ show: true, context: 'publish' }),
     );
+  });
+
+  it('hides the page from the screen reader while the notifications sheet is over it', async () => {
+    mockPromptOpen = true;
+    await renderIn(
+      <>
+        <PublishReviewRoute />
+        <PublishDoneRoute />
+      </>,
+      filled(),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    await screen.findByText('Your trip is published', { includeHiddenElements: true });
+    mockPromptOpen = false;
+    const done = screen.getByRole('button', { name: 'Done', includeHiddenElements: true });
+    expect(behindHidden(done)).toBe(true);
   });
 
   it("opens the trip's page with Done", async () => {
@@ -887,6 +1045,27 @@ describe('M16: the point, the campus and the quote', () => {
       expect(button('Next')).toBeDisabled();
       await fireEvent.press(button('Try again'));
       await waitFor(() => expect(button('Next')).toBeEnabled());
+    },
+  );
+
+  it.each([true, false])(
+    'on iPhone says a failed quote only from the page in front (in front: %s)',
+    async (inFront) => {
+      mockFocused = inFront;
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      const said = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+        .mockImplementation(() => undefined);
+      // The spy of the case before is the same one: its calls are not this case's.
+      said.mockClear();
+      quoter.mockResolvedValueOnce({
+        data: null,
+        error: { code: 'network', params: {}, hint: null, status: 0 },
+      });
+      await renderIn(<PublishRouteRoute />, filled());
+      await settleQuote();
+      expect(said.mock.calls.length > 0).toBe(inFront);
+      jest.restoreAllMocks();
     },
   );
 

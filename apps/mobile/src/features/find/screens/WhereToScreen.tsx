@@ -2,12 +2,13 @@
 // campus step is the CampusPicker (search, Recent, All campuses) and no bar; a tap on a campus moves the
 // same page on to the trip step: the passenger's RouteCard (its campus row brings the campus step back),
 // the day chips (today and the 7 days after it, 05 M22), the time of the direction ("Arrive at {{campus}}
-// by" or "Leave {{campus}} at") and Search in the bar, off until the campus, the point, the day and the time
-// are set. A campus that is no longer in the active rows is not shown: the campus step comes back. Fed by
-// props: the form and its dispatch, the active campuses, the recent ones and the clock; the point comes
-// from M17 (B27) and Search hands the form to the caller, which calls `search-trips` (the server ranks).
+// by" or "Leave {{campus}} at"), the "Every week" switch (S0-90; no line under it, S0-142b) and Search in
+// the bar, off until the campus, the point, the day and the time are set. A campus that is no longer in the
+// active rows is not shown: the campus step comes back. Fed by props: the form and its dispatch, the active
+// campuses, the recent ones and the clock; the point comes from M17 (B27) and Search hands the form to the
+// caller, which calls `search-trips` (the server ranks).
 // Not built here, waiting (decisions log, Sat 28 Nov 2026): the top bar "Where to?" with Back (07's
-// `AppTopBar`), the "Every week" switch (no switch in `src/ui`), Saved rides (X7, off) and Search's icon.
+// `AppTopBar`), Saved rides (X7, off) and Search's icon.
 import { tokens } from '@cousj/design-tokens';
 import { useState, type Dispatch } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -19,16 +20,15 @@ import {
   CampusPicker,
   DateChips,
   RouteCard,
+  SwitchRow,
   TimeField,
   type CampusOption,
 } from '../../../ui';
-import { beirutInstant, publishDays } from '../../publish';
+import { beirutInstant, LOCAL_TIME_WINDOW, outsideWindow, publishDays } from '../../publish';
+import { FIND_HORIZON_DAYS, searchPickerStart } from '../search-window';
 import { canSearch, type FindForm, type FindFormAction } from '../form';
 
-/** 05 M22: the date is today or one of the 7 days after it. */
-export const FIND_HORIZON_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const PICKER_LEAD_MS = 5 * 60 * 1000;
 
 export interface WhereToScreenProps {
   form: FindForm;
@@ -95,8 +95,8 @@ export function WhereToScreen({
           : formatDate(beirutInstant(day, '12:00')),
   }));
 
-  // search_trips takes a time from now to the horizon, 7 × 24 h ahead (03 §4.4), and refuses any other: said here,
-  // so the last day's later times and today's past ones are never sent.
+  // search_trips takes a time from now to the horizon, 7 × 24 h ahead (03 §4.4), inside the local window (DL-6), and
+  // refuses any other: said here, so none of them is ever sent.
   const needed = form.time === null ? null : beirutInstant(form.day, form.time);
   const latest = new Date(now.getTime() + FIND_HORIZON_DAYS * DAY_MS);
   const timeError =
@@ -104,9 +104,11 @@ export function WhereToScreen({
       ? undefined
       : needed < now
         ? t('find.trip.time.past')
-        : needed > latest
-          ? t('find.trip.time.latest', { time: formatTime(latest) })
-          : undefined;
+        : outsideWindow(needed, LOCAL_TIME_WINDOW)
+          ? t('publish.time.outsideWindow', LOCAL_TIME_WINDOW)
+          : needed > latest
+            ? t('find.trip.time.latest', { time: formatTime(latest) })
+            : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
@@ -136,15 +138,20 @@ export function WhereToScreen({
               : t('trip.time.leaveCampusAt.label', { campus: campus.short_name })
           }
           value={form.time}
-          // With no time yet the picker starts a little ahead: the current minute is already past for today.
           pickerStart={
             form.time === null
-              ? new Date(now.getTime() + PICKER_LEAD_MS)
+              ? searchPickerStart(form.day, now)
               : beirutInstant(form.day, form.time)
           }
           onChange={(time) => dispatch({ type: 'time', time })}
           error={timeError}
           testID="find.time"
+        />
+        <SwitchRow
+          label={t('common.everyWeek')}
+          checked={form.weekly}
+          onChange={(weekly) => dispatch({ type: 'weekly', weekly })}
+          testID="find.weekly"
         />
       </ScrollView>
       <ActionBar

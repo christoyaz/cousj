@@ -29,6 +29,8 @@ jest.mock('expo-router', () => ({
     }, [effect]);
   },
 }));
+// The live pickup time of the next ride has its own test (useNextPickupAt.test.tsx).
+jest.mock('../useNextPickupAt', () => ({ useNextPickupAt: () => undefined }));
 jest.mock('../../profile', () => ({
   useMyProfile: () => ({ state: { kind: 'loading' }, retry: jest.fn() }),
   useFaculties: () => ({ query: { status: 'loading' }, retry: jest.fn() }),

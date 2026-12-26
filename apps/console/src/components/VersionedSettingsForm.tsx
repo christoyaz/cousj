@@ -10,6 +10,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { draftOf, parseDraft, showValue, type Draft } from '../pages/settings/draft';
 import { takeLostFocus } from './focus';
+import { SETTING_HELP } from './setting-help';
 import { ReasonDialog, type ReasonResult } from './ReasonDialog';
 import { Button } from './ui/Button';
 import { Input, Textarea } from './ui/Field';
@@ -229,10 +230,8 @@ function SettingField({
   const schema = row.value_schema;
   const issue = parsed.issue;
   const unit = typeof schema['unit'] === 'string' ? schema['unit'] : null;
-  const help =
-    row.description_key !== null && i18n.exists(row.description_key)
-      ? t(row.description_key)
-      : null;
+  const helpKey = SETTING_HELP.get(row.description_key ?? '');
+  const help = helpKey !== undefined && i18n.exists(helpKey) ? t(helpKey) : null;
   const disabled = !row.editable;
   // The bounds show before a mistake (06 §8.2), on their own line.
   const bounds = [

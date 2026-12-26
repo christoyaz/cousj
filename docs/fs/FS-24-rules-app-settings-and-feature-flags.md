@@ -9,7 +9,7 @@
 | Steps | B45 |
 | Screens | — |
 | Console pages | C09, C10 |
-| Settings | profile, auth.provider, app.min_version, app.maintenance, app.environment_label, map.tiles_source, map.tiles_url, map.glyphs_url, map.sprite_url, support.contact_email, eta.tod_factors, features.live_location, features.vehicles, features.pricing, features.ratings, features.urgence, features.instant_booking, features.saved_searches, features.group_chat, features.notification_preferences, features.place_search, features.offline_card |
+| Settings | profile, auth.provider, app.min_version, app.maintenance, app.environment_label, map.tiles_source, map.tiles_url, map.glyphs_url, map.sprite_url, support.contact_email, eta.tod_factors, features.live_location, features.vehicles, features.pricing, features.ratings, features.urgence, features.instant_booking, features.saved_searches, features.group_chat, features.notification_preferences, features.place_search, features.offline_card, features.admin_stats |
 | Notifications | — |
 | Test flows | config.spec |
 | Brief and addendum rows | ADD-DOC-FEAT |
@@ -51,7 +51,7 @@ The default of every key is in the migrations that create it; the registry is th
 - `late.grace_s` must be less than `late.full_refund_after_s`. (`70-admin-settings`)
 - Outside production only: an empty support address, `auth.provider = keycloak`, `profile = demo`. (`71-settings-history-rules`)
 - `auth.*` and `wallet.*` keys need a fresh sign-in (`wallet.step_up_max_age`, default 10 min). (`70-admin-settings`)
-- Of the `features.*` flags only `features.live_location` is editable (shipped on: the privacy kill switch). The others ship `false` and read-only until their step (`features.wallet`, `features.pricing`, `features.ratings`, `features.urgence`, `features.vehicles`, `features.instant_booking`, `features.saved_searches`, `features.group_chat`, `features.notification_preferences`, `features.place_search`, `features.offline_card`). (`74-live-switch-on`)
+- Of the `features.*` flags only `features.live_location` (shipped on: the privacy kill switch), `features.urgence` (shipped off, since B79) and `features.ratings` (shipped off, since B77) are editable. The others ship `false` and read-only until their step (`features.wallet`, `features.pricing`, `features.vehicles`, `features.instant_booking`, `features.saved_searches`, `features.group_chat`, `features.notification_preferences`, `features.place_search`, `features.offline_card`). (`74-live-switch-on`, `88-urgence-switch-on`, `98-ratings-switch-on`)
 - Turning live location off ends every active session at once. (`74-live-switch-on`, `52-live-ends`)
 
 <!-- /hand:rules -->

@@ -1,15 +1,17 @@
 // The public pages of B43 (design 01 §7.1, 08 §20.8, §20.11): the privacy notice and the charter as static pages
 // on www.<domain>, word for word what the app publishes (the latest `publish_legal_document` text in the
 // migrations). A changed published text turns these tests red until `pnpm www:gen` is run and the diff is read.
-// The account-deletion page is NOT reachable: its wording is the student's decision, so only a frame exists,
-// outside the folder a deploy copies. Checks are by content, not by trusting the generator.
+// The account-deletion page is NOT reachable: its wording is decided (PC manager for the student, Sat 26 Dec 2026),
+// but it is published only with the Play listing, so it stays outside the folder a deploy copies. Checks are by content, not by trusting the generator.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   FRAME_PAGES,
   PAGES,
-  renderFrame,
+  contactAddress,
+  generatedFiles,
+  noticeParagraph,
   renderIndex,
   renderPage,
   siteCss,
@@ -74,11 +76,12 @@ const MIGRATIONS_ABOUT_LEGAL_TEXTS = [
   '20261223135000_b45_reference_data.sql',
   '20261223137000_b45_demo_legal_texts.sql',
   '20261224205000_b43_demo_privacy_v2.sql',
+  '20261225347100_b43_demo_privacy_v3.sql',
 ];
 
 describe('the copy kept with the security documents', () => {
   it('is the published privacy notice, word for word', () => {
-    const copy = readFileSync(join(ROOT, 'docs/sd/published/privacy-v2.md'), 'utf8');
+    const copy = readFileSync(join(ROOT, 'docs/sd/published/privacy-v3.md'), 'utf8');
     expect(copy).toBe(published.get('privacy_notice')?.bodyMd);
   });
 });
@@ -114,7 +117,11 @@ describe('www/ holds exactly the public pages', () => {
   it.each(PAGES)('$path is the generator output for the latest published text', (page) => {
     const text = published.get(page.kind);
     expect(text).toBeDefined();
-    const expected = renderPage({ title: text?.title ?? '', bodyMd: text?.bodyMd ?? '' });
+    const expected = renderPage({
+      title: text?.title ?? '',
+      bodyMd: text?.bodyMd ?? '',
+      version: text?.version ?? '',
+    });
     expect(readFileSync(join(WWW, page.path), 'utf8')).toBe(expected);
   });
 
@@ -122,6 +129,16 @@ describe('www/ holds exactly the public pages', () => {
     const text = published.get(page.kind) ?? { title: '', bodyMd: '' };
     const html = readFileSync(join(WWW, page.path), 'utf8');
     expect(visibleText(html)).toBe(`${text.title} ${plainWords(text.bodyMd)}`);
+  });
+
+  it.each(PAGES)('$path names the version it was made from, for the deploy to compare', (page) => {
+    // deploy.sh reads this line and installs the pages only while the database's latest published version of
+    // each text is the one named here, so what is live stays when the database holds a newer text.
+    const text = published.get(page.kind);
+    const html = readFileSync(join(WWW, page.path), 'utf8');
+    expect(text?.version).toMatch(/^[a-z0-9_]+@v[0-9]+$/);
+    expect(html).toContain(`<meta name="cousj-legal-version" content="${text?.version ?? ''}">`);
+    expect(html.match(/cousj-legal-version/g)).toHaveLength(1);
   });
 
   it('the index and the style sheet are the generator output', () => {
@@ -176,7 +193,7 @@ describe('a public page runs nothing and reaches nowhere else', () => {
   });
 });
 
-describe("the account-deletion page is not reachable (the wording is the student's to decide)", () => {
+describe("the account-deletion page is not reachable (published with the Play listing only)", () => {
   it('is not under www/, so a deploy never copies it and the site answers 404', () => {
     const all = files(WWW).join('\n');
     expect(all).not.toMatch(/delete/iu);
@@ -192,13 +209,67 @@ describe("the account-deletion page is not reachable (the wording is the student
     expect(pending).toEqual(FRAME_PAGES.map((frame) => frame.path));
   });
 
-  it('has a frame outside www/ with a placeholder line and no wording of its own', () => {
+  it('has its page outside www/, with the decided wording and the address the privacy notice gives', () => {
     expect(FRAME_PAGES).toEqual([{ path: 'www-pending/delete-account/index.html' }]);
     const frame = join(ROOT, FRAME_PAGES[0].path);
     expect(statSync(frame).isFile()).toBe(true);
-    expect(readFileSync(frame, 'utf8')).toBe(renderFrame());
-    expect(visibleText(readFileSync(frame, 'utf8'))).toBe(
-      'Delete your account The text of this page is not published yet.',
+    const html = readFileSync(frame, 'utf8');
+    expect(html).toBe(generatedFiles(join(ROOT, 'supabase/migrations')).get(FRAME_PAGES[0].path));
+    expect(visibleText(html)).toBe(
+      [
+        "Delete your account CoUSJ is a carpool app for the USJ community.",
+        "This is the competition version:",
+        "a student project, meant to hold invented data only, with test accounts.",
+        "This text is a draft:",
+        "USJ has not approved it.",
+        "In the app Delete your account in Profile, Privacy centre, \"Delete my account\".",
+        "You may be asked to sign in again to confirm.",
+        "It cannot be undone.",
+        "If you no longer have the app If you no longer have the app, install it again, sign in and delete your account there.",
+        "If you cannot, write to privacy@demo.usj.test.",
+        "What happens What happens at once.",
+        "You are signed out on every phone, and nothing new can be started from the account.",
+        "Trips you offer that have not started are cancelled and the passengers are told, with no fee and no mark.",
+        "Seats you booked that have not started are cancelled.",
+        "Your ride requests, pins and weekly trips end.",
+        "A trip you are on right now keeps going until it ends;",
+        "if you drive it, you can finish it.",
+        "When it is done.",
+        "Your account is deleted within 10 days of your request, and never before the seventh day.",
+        "The app shows the date.",
+        "Three things can make it later than the tenth day, only until they end:",
+        "a trip in progress, a seat of yours that is under a disagreement staff have not decided, and a late arrival or no-show that you or the other person can still contest.",
+        "What is deleted, and what stays.",
+        "Deleted:",
+        "your account and sign-in, your profile (name, faculty, home campus), your saved home point (it goes the moment you ask, not at the end), your blocks, push addresses, notifications, the messages you sent (a copy attached to a report stays with the report), your records of cancellations, no-shows and late arrivals, and the sign-in service's own log entries about you.",
+        "The exact points of your own trips and of your ride requests are removed.",
+        "What stays:",
+        "finished trips and bookings, without your name (the privacy notice says what happens to them after 12 months);",
+        "reports and disagreements involving you, which stay for staff without your name on the record (a copy of what was filed, with names as filed, stays inside a report until it is deleted, 12 months after it is closed);",
+        "moderators' decisions;",
+        "your consent records, without your name, marked withdrawn, for 12 months as proof;",
+        "and records of who did what, which hold only a number that points to nobody.",
+        "If a report about you is still open, a suspension is still running or you are banned, we keep a one-way code, with no name and no e-mail, so a new account cannot start while it stands.",
+        "The code is removed within an hour after that.",
+        "No e-mail is sent.",
+        "Copies in backups are replaced as the privacy notice says.",
+      ].join(' '),
     );
+  });
+
+  it('says what happens, when and what stays in the privacy notice\'s own words', () => {
+    const notice = publishedTexts(join(ROOT, 'supabase/migrations')).get('privacy_notice');
+    const page = visibleText(readFileSync(join(ROOT, FRAME_PAGES[0].path), 'utf8'));
+    const words = (notice?.bodyMd ?? '').replaceAll('**', '').replace(/\s+/gu, ' ');
+    for (const opening of ['What happens at once.', 'When it is done.']) {
+      const paragraph = noticeParagraph(notice?.bodyMd ?? '', opening).replaceAll('**', '');
+      expect(page).toContain(paragraph);
+      expect(words).toContain(paragraph);
+    }
+    expect(() => noticeParagraph(notice?.bodyMd ?? '', 'No such paragraph')).toThrow(/no paragraph/u);
+  });
+
+  it('takes no address it cannot find: a notice without the contact line stops the build', () => {
+    expect(() => contactAddress('A notice with no contact line.')).toThrow(/no address for requests/u);
   });
 });

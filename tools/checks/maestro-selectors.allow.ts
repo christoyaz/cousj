@@ -33,10 +33,17 @@ export const ALLOW: Allow[] = [
     'Léa',
     'Charbel Moussa',
     'Rami Kassab',
+    'Rana Nassar',
     'Rita',
+    'Christelle Saliba',
     'Omar',
   ),
-  ...because('a place of the seed, as the pin page names it', 'Kaslik', 'Zouk Mosbeh'),
+  ...because(
+    'a place of the seed, as the pin page names it',
+    'Kaslik',
+    'Zouk Mosbeh',
+    'Jal el Dib',
+  ),
   ...because(
     'a campus of the campuses table',
     'CST',
@@ -67,4 +74,11 @@ export const ALLOW: Allow[] = [
     '(?i).*\\b(nudge|move the pin (up|down|left|right))\\b.*',
   ),
   ...because('a text that never shows, used only to wait', 'wait-only-never-shown'),
+  ...because(
+    "the fixed pieces of the Google Maps link the e2e build shows under its ribbon (Navigate's googleMapsUrl in features/trip/navigate.ts; a URL, not app text)",
+    'https://www.google.com/maps/dir/',
+    'api=',
+    '&destination=',
+    '&travelmode=driving&dir_action=navigate&waypoints=',
+  ),
 ];

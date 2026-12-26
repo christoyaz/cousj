@@ -13,10 +13,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join, matchesGlob, posix } from 'node:path';
+import { delimiter, dirname, join, matchesGlob, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { SPLINTER_CACHE, SPLINTER_SHA256, SPLINTER_URL } from '../checks/advisors.ts';
 import { LOCAL_CLIENT_SECRET } from '../keycloak/realm.ts';
 import { DEFAULT_LAN_IP, stackEnv } from '../dev/lan-env.ts';
 import { decide, RUNNING_LIMIT_MS } from './ci-ok.ts';
@@ -59,11 +60,22 @@ const PINNED: [path: string, name: string, body: string][] = [
     'idp:test',
     'pnpm --filter @cousj/tools exec vitest run --config vitest.idp.config.ts',
   ],
+  // B50a: waf-lane.yml runs the WAF lane's own cases every week.
+  [
+    'package.json',
+    'waf:test',
+    'pnpm --filter @cousj/tools exec vitest run --config vitest.waf.config.ts',
+  ],
   // B01b flaky lane (#100): the worker count lives in apps/mobile/jest.config.js (50% of the cores in CI, 2 on a PC
   // plus a memory limit) and is pinned by tools/checks/jest-config.test.ts, so the script carries no --maxWorkers.
   ['apps/mobile/package.json', 'test', 'jest --ci --coverage'],
   // B01b review round 2: every other script that a workflow runs, directly or through another script.
-  ['package.json', 'lint', 'eslint . --max-warnings 0'],
+  // ESLint ran out of Node's default 4 GB heap on the runners (25 Dec), so the script raises the limit.
+  [
+    'package.json',
+    'lint',
+    'node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js . --max-warnings 0',
+  ],
   ['package.json', 'format:check', 'prettier --check .'],
   [
     'package.json',
@@ -590,19 +602,25 @@ describe('CI caches: a pull request run restores only, a run on main saves', () 
 
   // Each save comes after the step whose output it keeps, so a failed install, Gradle merge or test run saves
   // nothing (a step's default `if` adds success()).
+  // A job with several caches names the one a row is about by its path.
   it.each([
-    ['.github/actions/setup-pnpm/action.yml', '(composite)', 'pnpm install --frozen-lockfile'],
-    ['.github/workflows/pr-checks.yml', 'static', 'pnpm native-guard'],
-    ['.github/workflows/pr-checks.yml', 'unit', 'pnpm test'],
-    ['.github/workflows/pr-checks.yml', 'db', 'pnpm e2e:console'],
-    ['.github/workflows/main-caches.yml', 'gradle', 'pnpm native-guard'],
-  ])('%s %s: restores before `%s` and saves after it', (file, job, run) => {
+    ['.github/actions/setup-pnpm/action.yml', '(composite)', 'pnpm install --frozen-lockfile', ''],
+    ['.github/workflows/pr-checks.yml', 'static', 'pnpm native-guard', ''],
+    ['.github/workflows/pr-checks.yml', 'unit', 'pnpm test', ''],
+    ['.github/workflows/pr-checks.yml', 'db', 'pnpm e2e:console', '~/.cache/ms-playwright'],
+    ['.github/workflows/pr-checks.yml', 'db', 'pnpm db:advisors', 'node_modules/.cache/splinter'],
+    ['.github/workflows/main-caches.yml', 'gradle', 'pnpm native-guard', ''],
+  ])('%s %s: restores before `%s` and saves after it', (file, job, run, path) => {
     const steps = owners.find((owner) => owner.file === file && owner.job === job)?.steps ?? [];
     const runAt = steps.findIndex((step) => step.run === run);
-    const restoreAt = steps.findIndex((step) =>
-      (step.uses ?? '').startsWith('actions/cache/restore@'),
-    );
-    const saveAt = steps.findIndex((step) => (step.uses ?? '').startsWith('actions/cache/save@'));
+    const of = (kind: string) =>
+      steps.findIndex(
+        (step) =>
+          (step.uses ?? '').startsWith(`actions/cache/${kind}@`) &&
+          (path === '' || step.with?.['path'] === path),
+      );
+    const restoreAt = of('restore');
+    const saveAt = of('save');
     expect(restoreAt).toBeGreaterThanOrEqual(0);
     expect(runAt).toBeGreaterThan(restoreAt);
     expect(saveAt).toBeGreaterThan(runAt);
@@ -633,6 +651,62 @@ describe('CI caches: a pull request run restores only, a run on main saves', () 
         }
       }
     }
+  });
+});
+
+// Sat 26 Dec 2026 (B03a): db:advisors failed three times in two days because splinter.sql answered HTTP 503, each
+// time after every real check had passed. The db job keeps the pinned file between runs; advisors.ts still checks
+// its SHA-256 on every use, so a restored file is trusted no further than a downloaded one.
+describe('splinter.sql is kept between runs (design 09 §4.14)', () => {
+  type Step = {
+    id?: string;
+    uses?: string;
+    if?: string;
+    run?: string;
+    with?: Record<string, unknown>;
+  };
+  const db = (
+    parse(repoFile('.github/workflows/pr-checks.yml')) as {
+      jobs: Record<string, { env?: Record<string, string>; steps?: Step[] }>;
+    }
+  ).jobs['db'];
+  const steps = db?.steps ?? [];
+  const restoreAt = steps.findIndex((step) => step.id === 'splinter-cache');
+  const restore = steps[restoreAt];
+  const saveAt = steps.findIndex((step) =>
+    (step.if ?? '').includes('steps.splinter-cache.outputs.cache-hit'),
+  );
+  const advisorsAt = steps.findIndex((step) => step.run === 'pnpm db:advisors');
+
+  it('is restored after the checkout and the install, before db:advisors, and saved after it', () => {
+    // A restore before the checkout would be wiped by it, with the save still skipped as a cache hit.
+    const setupAt = steps.findIndex((step) =>
+      (step.uses ?? '').endsWith('/.github/actions/setup-pnpm'),
+    );
+    expect(setupAt).toBeGreaterThanOrEqual(0);
+    expect(restoreAt).toBeGreaterThan(setupAt);
+    expect(restore?.uses).toMatch(/^actions\/cache\/restore@[0-9a-f]{40}$/);
+    expect(advisorsAt).toBeGreaterThan(restoreAt);
+    // Saved at once: a later step of the job that fails must not lose the file the check has just verified.
+    expect(saveAt).toBe(advisorsAt + 1);
+    expect(steps[saveAt]?.uses).toMatch(/^actions\/cache\/save@[0-9a-f]{40}$/);
+  });
+
+  it('is keyed on the pinned commit and checksum of advisors.ts, with no fallback key', () => {
+    const commit = /\/splinter\/([0-9a-f]{40})\/splinter\.sql$/.exec(SPLINTER_URL)?.[1] ?? '';
+    expect(commit).toHaveLength(40);
+    // The key as the runner reads it: each `env.NAME` filled in from the job's env.
+    const written = typeof restore?.with?.['key'] === 'string' ? restore.with['key'] : '';
+    const key = written.replace(
+      /\$\{\{ env\.(\w+) \}\}/g,
+      (_, name: string) => db?.env?.[name] ?? '',
+    );
+    expect(key).toBe(`splinter-${commit}-${SPLINTER_SHA256}`);
+    expect(restore?.with).not.toHaveProperty('restore-keys');
+  });
+
+  it('holds the folder advisors.ts reads', () => {
+    expect(restore?.with?.['path']).toBe(dirname(SPLINTER_CACHE));
   });
 });
 
@@ -1579,7 +1653,7 @@ describe('the B13b Edge Functions in CI (design 09 §2, §5.2, §5.11; 01 §4 ro
 
   it('exposes svc to PostgREST, and the push functions take the signed header, not a user JWT', () => {
     expect(sections.get('api')?.get('schemas')).toBe('["public", "graphql_public", "svc"]');
-    for (const name of ['notify-dispatch', 'push-receipts', 'export-sweep']) {
+    for (const name of ['notify-dispatch', 'push-receipts', 'export-sweep', 'fuel-price-fetch']) {
       expect(sections.get(`functions.${name}`)?.get('verify_jwt')).toBe('false');
     }
     const secrets = sections.get('edge_runtime.secrets');
@@ -1590,6 +1664,7 @@ describe('the B13b Edge Functions in CI (design 09 §2, §5.2, §5.11; 01 §4 ro
 
   it.each([
     'supabase/functions/notify-dispatch/index.ts',
+    'supabase/functions/fuel-price-fetch/index.ts',
     'supabase/functions/_shared/internal-auth.ts',
     'packages/push/src/expo.ts',
     'packages/push/src/fake-expo-server.ts',
@@ -2194,7 +2269,10 @@ describe('the nightly runs the pull request suite on main (branches need not be 
     const gate = nightly.jobs['gate'];
     expect(gate?.needs).toBeUndefined();
     expect(gate?.if).toBeUndefined();
-    expect(gate?.outputs).toEqual({ run: '${{ steps.decide.outputs.run }}' });
+    expect(gate?.outputs).toEqual({
+      run: '${{ steps.decide.outputs.run }}',
+      api: '${{ steps.api.outputs.level }}',
+    });
     const steps = gate?.steps ?? [];
     const decide = steps.find((step) => step.id === 'decide');
     expect(decide?.run).toBe('node tools/ci/nightly-gate.ts');
@@ -2246,10 +2324,39 @@ describe('the nightly runs the pull request suite on main (branches need not be 
     expect(prChecks.on['workflow_call'] ?? null).toBeNull();
   });
 
+  // B21: the Android flows each night (design 09 §5.3, §5.6). Off until the student sets the variable
+  // ANDROID_NIGHTLY, once runs by hand have passed on API 34 and 36: a red scheduled run on main stops the line.
+  it('runs the Android flows only when the variable is on and the gate says to run', () => {
+    const android = nightly.jobs['android-e2e'];
+    expect(android?.uses).toBe('./.github/workflows/android-e2e.yml');
+    expect(android?.needs).toBe('gate');
+    expect(android?.if).toBe(
+      "${{ !cancelled() && vars.ANDROID_NIGHTLY == 'on' && needs.gate.outputs.run != 'false' }}",
+    );
+    expect(android?.with).toEqual({
+      suite: 'core',
+      'api-level': "${{ needs.gate.outputs.api || '34' }}",
+    });
+    expect(android?.permissions).toEqual({ contents: 'read' });
+    expect(android).not.toHaveProperty('secrets');
+  });
+
+  it('runs them on API 34 on odd days of the month and API 36 on even ones', () => {
+    const api = nightly.jobs['gate']?.steps?.find((step) => step.id === 'api');
+    expect(api?.run?.trim()).toBe(
+      [
+        'case "$(date -u +%d)" in',
+        '  *[13579]) echo "level=34" >> "$GITHUB_OUTPUT" ;;',
+        '  *) echo "level=36" >> "$GITHUB_OUTPUT" ;;',
+        'esac',
+      ].join('\n'),
+    );
+  });
+
   // actionlint 1.7.12 refuses zizmor's `$/` form in a reusable workflow call, so the calls keep `./` with one
-  // inline ignore of self-repository each, on those lines only (nightly's and weekly's): no other zizmor finding may
+  // inline ignore of self-repository each, on those lines only (nightly's two and weekly's): no other zizmor finding may
   // be silenced in .github.
-  it('silences zizmor only as self-repository on the two call lines (nightly, weekly), and nowhere else in .github', () => {
+  it('silences zizmor only as self-repository on the three call lines (nightly, weekly), and nowhere else in .github', () => {
     const found: string[] = [];
     const visit = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -2269,7 +2376,10 @@ describe('the nightly runs the pull request suite on main (branches need not be 
     // B06 adds the weekly run's call of ios-sim.yml: the same line, the same reason, one more place.
     expect(found).toEqual([
       'nightly.yml: uses: ./.github/workflows/pr-checks.yml # zizmor: ignore[self-repository]',
+      'nightly.yml: uses: ./.github/workflows/android-e2e.yml # zizmor: ignore[self-repository]',
       'weekly.yml: uses: ./.github/workflows/ios-sim.yml # zizmor: ignore[self-repository]',
+      // B21 adds the weekly run's call of android-e2e.yml: the same line, the same reason.
+      'weekly.yml: uses: ./.github/workflows/android-e2e.yml # zizmor: ignore[self-repository]',
     ]);
   });
 
@@ -2326,8 +2436,12 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
   const at = (match: (step: Step) => boolean): number => steps.findIndex(match);
   const run = at((step) => step.run === 'pnpm e2e:console');
   const install = at((step) => (step.run ?? '').includes('playwright install'));
-  const restore = at((step) => (step.uses ?? '').startsWith('actions/cache/restore@'));
-  const save = at((step) => (step.uses ?? '').startsWith('actions/cache/save@'));
+  // The browsers' cache by its path: db holds another cache besides (splinter.sql, B03a, Sat 26 Dec 2026).
+  const BROWSER_CACHE = '~/.cache/ms-playwright';
+  const restore = at(
+    (step) => step.with?.['path'] === BROWSER_CACHE && /restore@/.test(step.uses ?? ''),
+  );
+  const save = at((step) => step.with?.['path'] === BROWSER_CACHE && /save@/.test(step.uses ?? ''));
   const BROWSERS =
     "${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && " +
     "'chromium,firefox,webkit' || 'chromium' }}";
@@ -2336,6 +2450,23 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
     expect(run).toBeGreaterThan(at((step) => step.run === 'pnpm idp:test'));
     expect(steps[run]).not.toHaveProperty('if');
     expect(steps[run]).not.toHaveProperty('continue-on-error');
+  });
+
+  // B46: the seeded sign-in specs (apps/console/e2e-stack).
+  it('loads the demo seed and runs the seeded specs after it, as a step that can fail the job', () => {
+    const seeded = at((step) => (step.run ?? '').includes('playwright.stack.config.ts'));
+    expect(seeded).toBeGreaterThan(run);
+    expect(steps[seeded]?.run).toBe(
+      'pnpm demo:reset --target local\npnpm e2e:console -- --config playwright.stack.config.ts\n',
+    );
+    // Pinned whole: a stray variable (BASH_ENV, CONSOLE_E2E_URL) can silence the step.
+    expect(steps[seeded]?.env).toEqual({
+      KEYCLOAK_ISSUER_URL: 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev',
+      GOTRUE_CALLBACK_URL: 'http://api.127.0.0.1.sslip.io:54321/auth/v1/callback',
+    });
+    expect(steps[seeded]).not.toHaveProperty('if');
+    expect(steps[seeded]).not.toHaveProperty('shell');
+    expect(steps[seeded]).not.toHaveProperty('continue-on-error');
   });
 
   it('runs Chromium on a pull request and a merge group, and all three browsers on the nightly', () => {
@@ -2403,8 +2534,22 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
     expect(aptSave).toBeGreaterThan(run);
   });
 
-  it('leaves the other cache steps of db alone: two restores and two saves, and the jobs are these', () => {
-    expect(steps.filter((step) => (step.uses ?? '').startsWith('actions/cache/')).length).toBe(4);
+  it('has no other cache step in db than these three pairs, and the jobs are these', () => {
+    const cached = (kind: string) =>
+      steps
+        .filter((step) => (step.uses ?? '').startsWith(`actions/cache/${kind}@`))
+        .map((step) => step.with?.['path']);
+    expect(steps.filter((step) => (step.uses ?? '').startsWith('actions/cache')).length).toBe(6);
+    expect(cached('restore')).toEqual([
+      'node_modules/.cache/splinter',
+      '~/.cache/ms-playwright',
+      '~/.cache/playwright-apt',
+    ]);
+    expect(cached('save')).toEqual([
+      'node_modules/.cache/splinter',
+      '~/.cache/ms-playwright',
+      '~/.cache/playwright-apt',
+    ]);
     const jobs = (
       parse(repoFile('.github/workflows/pr-checks.yml')) as {
         jobs: Record<string, { needs?: string[] }>;
@@ -2557,7 +2702,12 @@ describe('codemagic.yaml, the workflow ios-sim-lane (design 09 §5.5; ADR 0003)'
       {
         instance_type?: string;
         max_build_duration?: number;
-        environment?: { xcode?: unknown; node?: unknown; vars?: Record<string, string> };
+        environment?: {
+          xcode?: unknown;
+          node?: unknown;
+          groups?: string[];
+          vars?: Record<string, string>;
+        };
         triggering?: { events?: unknown[] };
         scripts?: { name: string; script: string }[];
         artifacts?: string[];
@@ -2567,12 +2717,42 @@ describe('codemagic.yaml, the workflow ios-sim-lane (design 09 §5.5; ADR 0003)'
   const codemagic = (): Codemagic => parse(repoFile('codemagic.yaml')) as Codemagic;
   const workflow = () => codemagic().workflows['ios-sim-lane'];
 
-  it('is the one workflow, on the M2 Mac mini, within 60 minutes, never started by a push', () => {
-    expect(Object.keys(codemagic().workflows)).toEqual(['ios-sim-lane']);
-    expect(workflow()?.instance_type).toBe('mac_mini_m2');
-    expect(workflow()?.max_build_duration).toBeLessThanOrEqual(60);
-    expect(workflow()?.triggering?.events).toEqual([]);
+  // Two workflows since the signed-in suite (B06): each is held to the same machine, cap and no-push rule.
+  it('has two workflows, each on the M2 Mac mini, within 60 minutes, never started by a push', () => {
+    expect(Object.keys(codemagic().workflows)).toEqual(['ios-sim-lane', 'ios-sim-signed-in']);
+    for (const each of Object.values(codemagic().workflows)) {
+      expect(each.instance_type).toBe('mac_mini_m2');
+      expect(each.max_build_duration).toBeLessThanOrEqual(60);
+      expect(each.triggering?.events).toEqual([]);
+      expect(String(each.environment?.xcode)).toBe('26.6');
+      expect(String(each.environment?.node)).toBe('24');
+    }
     expect(workflow()?.environment?.vars).toMatchObject({ APP_ENV: 'e2e', SUITE: 'ios-evidence' });
+    // The signed-in run is the staging app: staging allows its sign-in callback.
+    expect(codemagic().workflows['ios-sim-signed-in']?.environment?.vars).toMatchObject({
+      APP_ENV: 'staging',
+      SUITE: 'ios-signed-in',
+    });
+  });
+
+  // 09 §5.5: the staging values come from the student's Codemagic group. None is written here: a value in
+  // `vars` could override the group's (Codemagic documents no order between the two).
+  it('reads the app values from the ios_lane group, and writes none of them', () => {
+    expect(workflow()?.environment?.groups).toEqual(['ios_lane']);
+    const names = Object.keys(workflow()?.environment?.vars ?? {});
+    expect(names.filter((name) => name.startsWith('EXPO_PUBLIC_'))).toEqual([]);
+  });
+
+  it('stops before the install when a value the app needs is missing: free minutes are few', () => {
+    const scripts = (workflow()?.scripts ?? []).map((script) => script.script);
+    const check = scripts.findIndex((script) =>
+      ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'].every((name) =>
+        script.includes(`: "\${${name}:?`),
+      ),
+    );
+    const install = scripts.findIndex((script) => script.includes('pnpm install'));
+    expect(check).toBeGreaterThanOrEqual(0);
+    expect(check).toBeLessThan(install);
   });
 
   it('selects Xcode 26.6 and asserts it before anything else (BUILD-STEPS B06)', () => {
@@ -2702,7 +2882,11 @@ describe('the database jobs: db and integration run every check the one db job r
     expect(unknown).toEqual([
       "Keep the stack's ports free",
       ...(job === 'db'
-        ? ["Playwright's browsers and their system packages (design 06 §13.3)"]
+        ? [
+            "Playwright's browsers and their system packages (design 06 §13.3)",
+            // Pinned whole by the console-e2e block above (B46).
+            'Console sign-in and the demo seed (e2e-stack)',
+          ]
         : []),
       'Keycloak and GoTrue logs',
       'Realtime logs',

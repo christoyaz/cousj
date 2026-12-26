@@ -6,7 +6,9 @@
 // run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
-// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map test] [--out <folder>]
+// --suite sweep is the campus sweep (campus-sweep.ts): find-01 once per active campus of the seeded database (with
+// --reset: the step that keeps every campus findable at any hour runs after it).
+// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map test] [--font-scale <x.y>] [--out <folder>]
 import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -20,7 +22,17 @@ import {
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse, parseAllDocuments } from 'yaml';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
+import { psql } from '../security/db.ts';
+import {
+  parseSweepRows,
+  splitSweepFile,
+  SWEEP_PREPARE_SQL,
+  SWEEP_SQL,
+  sweepEnv,
+  sweepFlows,
+} from './campus-sweep.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
 import { CRASHED } from './maestro-crash.ts';
 import { TEST_MAP_URL } from './test-map.ts';
@@ -31,30 +43,197 @@ const FIRST = ['trips/edit-notifies-free-cancel.yaml', 'trips/late-passenger-can
 /** Chrome keeps Keycloak's session, and Keycloak refuses a second persona in the same browser. */
 export const CLEAR_BROWSER = ['shell', 'pm', 'clear', 'com.android.chrome'];
 
+/** The seeded holidays, from the migration that seeds them (every date written in it). */
+function holidays(): Set<string> {
+  const sql = readFileSync(
+    join(repoRoot, 'supabase/migrations/20261222160000_b23_reference_rows.sql'),
+    'utf8',
+  );
+  return new Set(sql.match(/(?<=')20\d\d-\d\d-\d\d(?=')/g) ?? []);
+}
+
 /** The flows that need another persona than the driver, or a value only the run knows (their headers). */
 export function flowEnv(file: string, now: Date): Record<string, string> {
   if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
   // Its second persona signs in on the same browser (its header).
-  if (file === 'arrival/contest-no-show.yaml') return { CLEAR_CHROME: 'yes' };
-  if (file !== 'find/search-request.yaml') return {};
+  if (
+    [
+      'arrival/contest-no-show.yaml',
+      'e4/double-blind.yaml',
+      'find/post-pin-invited.yaml',
+      'tripday/absent.yaml',
+    ].includes(file)
+  )
+    return { CLEAR_CHROME: 'yes' };
+  if (
+    [
+      'requests/declined.yaml',
+      'requests/withdrawn.yaml',
+      'requests/expired.yaml',
+      'requests/auto-withdraw.yaml',
+    ].includes(file)
+  )
+    return { CLEAR_CHROME: 'yes' };
+  const campuses = file === 'find/campus-separation.yaml';
+  const weekly = file === 'find/weekly-request.yaml';
+  // map-01 part 2 and priv-01 need the same passenger and day as the search.
+  const searches = [
+    'find/search-request.yaml',
+    'map/sheet-heights-results.yaml',
+    'privacy/location-denied-works.yaml',
+  ];
+  if (!searches.includes(file) && !campuses && !weekly) return {};
   // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
   // today in Beirut that is not a Monday (02 §14.2). Maya holds a seat on it, so Rana searches: no seat, and a recent
-  // pin on Karim's way, which is where the pin picker opens.
+  // pin on Karim's way, which is where the pin picker opens. The campus flow also searches the day of his T2 (to
+  // CSM), the next such day. The weekly flow takes a day of his seeded weekly trip (Tuesday to Friday,
+  // demo-series.json S1) after T2's: on T1 and T2 the one-off trips leave the series no trip, and on a seeded holiday
+  // it makes none.
   const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
-  const then = new Date(`${today}T12:00:00Z`);
-  then.setUTCDate(then.getUTCDate() + 1);
-  const skipped = then.getUTCDay() === 1;
-  if (skipped) then.setUTCDate(then.getUTCDate() + 1);
-  // The app names tomorrow "Tomorrow", and writes a later day as lib/time's formatDate does, with the device's own
-  // punctuation, so the comma is optional (Maestro reads a regex).
-  const day = new Intl.DateTimeFormat('en-GB', {
+  const first = notMondayAfter(new Date(`${today}T12:00:00Z`));
+  const env = {
+    PERSONA_USERNAME: 'rana.nassar',
+    SEARCH_DAY: first.tomorrow ? 'Tomorrow' : dayChip(first.date),
+  };
+  if (weekly) {
+    const day = weeklyDay(notMondayAfter(first.date).date);
+    return { ...env, SEARCH_DAY: dayChip(day) };
+  }
+  // It signs in once for each search, on the same browser.
+  return campuses
+    ? { ...env, SECOND_DAY: dayChip(notMondayAfter(first.date).date), CLEAR_CHROME: 'yes' }
+    : env;
+}
+
+/** The first Tuesday to Friday after `day` that is no seeded holiday. */
+function weeklyDay(day: Date): Date {
+  const date = new Date(day);
+  const closed = holidays();
+  do date.setUTCDate(date.getUTCDate() + 1);
+  while (
+    date.getUTCDay() < 2 ||
+    date.getUTCDay() > 5 ||
+    closed.has(date.toISOString().slice(0, 10))
+  );
+  return date;
+}
+
+/** The next day that is not a Monday, and whether it is the very next one. */
+function notMondayAfter(day: Date): { date: Date; tomorrow: boolean } {
+  const date = new Date(day);
+  date.setUTCDate(date.getUTCDate() + 1);
+  const skipped = date.getUTCDay() === 1;
+  if (skipped) date.setUTCDate(date.getUTCDate() + 1);
+  return { date, tomorrow: !skipped };
+}
+
+/**
+ * A later day's chip, as lib/time's formatDate writes it, with the device's own punctuation, so the comma is optional
+ * (Maestro reads a regex). The app names the first day after today "Tomorrow" instead.
+ */
+function dayChip(date: Date): string {
+  return new Intl.DateTimeFormat('en-GB', {
     timeZone: 'UTC',
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-  }).format(then);
-  const written = day.replace(/^(\w+),? /, '$1,? ');
-  return { PERSONA_USERNAME: 'rana.nassar', SEARCH_DAY: skipped ? written : 'Tomorrow' };
+  })
+    .format(date)
+    .replace(/^(\w+),? /, '$1,? ');
+}
+
+/**
+ * notif-01 opens a trip-change notice, and no earlier flow can leave one (each attempt starts from a reset): Karim
+ * edits the note of his next trip that Maya rides, through update_trip as himself. Today's trip, which leaves within
+ * minutes, is skipped. It fails in words when the seed holds no such trip.
+ */
+const TRIP_CHANGE_SQL = `do $$
+declare
+  v_driver uuid := (select id from auth.users where email = 'karim.haddad@net.demo.usj.test');
+  v_passenger uuid := (select id from auth.users where email = 'maya.khoury@net.demo.usj.test');
+  v_trip uuid;
+  v_seq integer;
+begin
+  select t.id, t.edit_seq into v_trip, v_seq
+  from public.trips as t
+  join public.bookings as b on b.trip_id = t.id
+  where t.driver_id = v_driver and b.passenger_id = v_passenger and b.status = 'confirmed'
+    and t.departure_at > now() + interval '1 hour'
+  order by t.departure_at
+  limit 1;
+  if not found then
+    raise exception 'no trip of Karim with Maya an hour or more away';
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_driver, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.update_trip(v_trip, v_seq, '{"notes": "Meet at the Kaslik exit sign"}'::jsonb);
+  reset role;
+end
+$$;
+`;
+
+/**
+ * find-02 and find-03 need a request pin that no seed holds: Rana posts one, through create_passenger_request as
+ * herself, for the CST and at the arrival day and time of the given trip of Karim. For find-02 that trip is T1 (to
+ * CST), so his sheet offers her. For find-03 it is T2 (to CSM): only the campus differs, so his sheet must not.
+ */
+function cstPinSql(tripId: string): string {
+  return `do $$
+declare
+  v_passenger uuid := (select id from auth.users where email = 'rana.nassar@net.demo.usj.test');
+  v_campus uuid := (select id from public.campuses where code = 'CST');
+  v_arrival timestamp;
+begin
+  select coalesce(t.latest_arrival_at, t.planned_arrival_at) at time zone 'Asia/Beirut' into v_arrival
+  from public.trips as t where t.id = '${tripId}';
+  if not found then
+    raise exception 'the seed has no trip ${tripId}';
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_passenger, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.create_passenger_request('to_campus', v_campus, 33.908, 35.58, 'Jal el Dib',
+    v_arrival::date, v_arrival::time);
+  reset role;
+end
+$$;
+`;
+}
+
+/**
+ * SQL run on the local database after the reset and before the flow (its header says why); only with --reset.
+ * No flow can wait out a request's life (03 RQ-5), so the trip tick's expiry job runs with a later p_now. An extra
+ * ships switched off, so its flow turns its flag on; the next flow's reset turns it off again.
+ */
+export function flowSql(file: string): string | undefined {
+  if (file === 'notifications/inbox-routes.yaml') return TRIP_CHANGE_SQL;
+  if (file === 'find/post-pin-invited.yaml')
+    return cstPinSql('a2800000-0000-4000-8000-000000000001');
+  if (file === 'find/two-campuses.yaml') return cstPinSql('a2800000-0000-4000-8000-000000000002');
+  if (file === 'requests/expired.yaml')
+    return "select private.job_expire_requests(now() + interval '3 days');\n";
+  const flag = FLOW_FLAGS[file];
+  return flag === undefined
+    ? undefined
+    : `update public.app_settings set value = 'true' where key = '${flag}';\n`;
+}
+
+const FLOW_FLAGS: Record<string, string> = {
+  'e4/double-blind.yaml': 'features.ratings',
+  'e5/emergency.yaml': 'features.urgence',
+};
+
+/** How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each. */
+export function flowTimeoutMs(file: string): number {
+  // Three searches or five sign-ins take longer than the usual flow.
+  return [
+    'find/campus-separation.yaml',
+    'requests/auto-withdraw.yaml',
+    'e4/double-blind.yaml',
+    'find/post-pin-invited.yaml',
+    'tripday/absent.yaml',
+  ].includes(file)
+    ? 900_000
+    : 600_000;
 }
 
 /**
@@ -74,7 +253,7 @@ export const RESET_ARGS = [
 /** The local stack's database pointed at the test map (test-map.ts); a reset empties the URLs again. */
 export const MAP_SETTING_ARGS = [
   'exec',
-  'supabase_db_cousj',
+  DB_CONTAINER,
   'psql',
   '-U',
   'postgres',
@@ -124,6 +303,8 @@ export interface Options {
   part?: Part;
   /** The map to set after each reset: a run with no tile server draws no map otherwise. */
   map?: 'test';
+  /** The device's font scale, put back after the one flow that needs 2.0. */
+  fontScale: string;
 }
 
 /** One of the runs that share a suite side by side: every flow is in exactly one. */
@@ -161,6 +342,7 @@ export function parseArgs(argv: string[]): Options {
     out: 'out',
     reset: false,
     minutes: 60,
+    fontScale: '1.0',
   };
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i];
@@ -184,7 +366,8 @@ export function parseArgs(argv: string[]): Options {
       const [number, of] = value.split('/').map(Number) as [number, number];
       if (number > of) fail(`no such part: ${value}`);
       options.part = { number, of };
-    } else fail(`unknown argument or value: ${String(name)} ${value}`);
+    } else if (name === '--font-scale' && /^[12]\.[0-9]$/.test(value)) options.fontScale = value;
+    else fail(`unknown argument or value: ${String(name)} ${value}`);
   }
   if (options.suite === '') fail('name the suite: --suite <tag>');
   return options;
@@ -304,8 +487,11 @@ export function runSuite(input: {
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   const folder = join(repoRoot, 'e2e/maestro');
-  const flows = readFlows(folder);
-  const quarantine = parseQuarantine(readFileSync(join(folder, 'quarantine.yaml'), 'utf8'), flows);
+  const files = readFlows(folder);
+  const quarantine = parseQuarantine(readFileSync(join(folder, 'quarantine.yaml'), 'utf8'), files);
+  const sweepRows = (): ReturnType<typeof parseSweepRows> => parseSweepRows(psql(SWEEP_SQL).trim());
+  // The sweep's flows are one find-01 for each campus, not the tagged files.
+  const flows = options.suite === 'sweep' ? sweepFlows(sweepRows()) : files;
   async function maestroBinary(): Promise<string> {
     const given = process.env['MAESTRO_BIN'];
     if (given !== undefined && given !== '') return given;
@@ -335,7 +521,8 @@ async function main(): Promise<void> {
 
   const crashes: string[] = [];
   const attempt = (file: string, number: number): boolean | 'crashed' => {
-    const name = `${file.replace(/\.yaml$/, '').replaceAll('/', '-')}-${String(number)}`;
+    const { path, campus } = splitSweepFile(file);
+    const name = `${file.replace(/\.yaml/, '').replaceAll(/[/#]/g, '-')}-${String(number)}`;
     // Through lan-env, as dev:up starts the stack: the reset restarts services that read the issuer.
     if (
       options.reset &&
@@ -344,6 +531,15 @@ async function main(): Promise<void> {
     ) {
       console.error(`maestro-run: the demo reset before ${name} failed`);
       return false;
+    }
+    const sql = campus === undefined ? flowSql(path) : SWEEP_PREPARE_SQL;
+    if (options.reset && sql !== undefined) {
+      try {
+        psql(sql);
+      } catch {
+        console.error(`maestro-run: the SQL step before ${name} failed`);
+        return false;
+      }
     }
     if (
       wantsMap(flows.find((f) => f.file === file) ?? { file, tags: [] }, options.map) &&
@@ -362,10 +558,18 @@ async function main(): Promise<void> {
     const remote = `/sdcard/rec/${name}`;
     if (options.record)
       spawn('adb', ['shell', recordScript(remote)], { stdio: 'ignore', detached: true }).unref();
-    const given = Object.entries(flowEnv(file, new Date())).flatMap(([k, v]) => [
-      '-e',
-      `${k}=${v}`,
-    ]);
+    // Read after the reset, which dates the trips.
+    let values: Record<string, string>;
+    try {
+      const row = campus === undefined ? undefined : sweepRows().find((r) => r.campus === campus);
+      if (campus !== undefined && row === undefined)
+        throw new Error(`${campus} is no active campus now`);
+      values = row === undefined ? flowEnv(path, new Date()) : sweepEnv(row, new Date());
+    } catch (error) {
+      console.error(`maestro-run: ${name}: ${String(error)}`);
+      return false;
+    }
+    const given = Object.entries(values).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
     const crashFile = join(out, 'crash', `${name}.txt`);
     const result = spawnSync(
       process.execPath,
@@ -383,17 +587,17 @@ async function main(): Promise<void> {
         join(out, 'debug', name),
         // Without this Maestro writes under a hidden .maestro folder, which the artifact upload drops.
         '--flatten-debug-output',
-        join(folder, file),
+        join(folder, path),
       ],
       // takeScreenshot writes into the debug folder, or relative to this one when there is none.
       {
         cwd: join(out, 'screenshots'),
         env: maestroEnv(process.env),
         stdio: 'inherit',
-        timeout: 600_000,
+        timeout: flowTimeoutMs(path),
       },
     );
-    if (large) fontScale('1.0');
+    if (large) fontScale(options.fontScale);
     if (options.record) {
       // The stop mark ends the loop; SIGINT lets the running part close its file, then it is pulled.
       adb([

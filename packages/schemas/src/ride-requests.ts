@@ -3,6 +3,7 @@
 // faculty, e-mail or price). Another member is their id, full name and `verified`, or null when the server hides
 // them. A malformed answer, or one that breaks the table's own checks, is null.
 import { z } from 'zod';
+import { memberRatingsShape, toMemberRatings, type MemberRatings } from './member-ratings.ts';
 import { TRIP_DIRECTIONS, type LatLng, type TripDirection } from './search.ts';
 import { TRIP_STATUSES, type TripStatus } from './trip.ts';
 
@@ -24,7 +25,7 @@ export const RIDE_REQUEST_STATUSES = [
 export type RideRequestStatus = (typeof RIDE_REQUEST_STATUSES)[number];
 
 /** Another member as a ride context shows them (02 §7.1): the full name and the mark. */
-export interface RideRequestMember {
+export interface RideRequestMember extends MemberRatings {
   id: string;
   firstName: string;
   lastName: string;
@@ -84,7 +85,13 @@ const count = z.int().min(0);
 const latLng = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
 
 const member = z
-  .object({ id: z.uuid(), first_name: text, last_name: text, verified: z.boolean() })
+  .object({
+    id: z.uuid(),
+    first_name: text,
+    last_name: text,
+    verified: z.boolean(),
+    ...memberRatingsShape,
+  })
   .nullable();
 
 const trip = z
@@ -138,7 +145,13 @@ const detail = z
 const toMember = (m: z.infer<typeof member>): RideRequestMember | null =>
   m === null
     ? null
-    : { id: m.id, firstName: m.first_name, lastName: m.last_name, verified: m.verified };
+    : {
+        id: m.id,
+        firstName: m.first_name,
+        lastName: m.last_name,
+        verified: m.verified,
+        ...toMemberRatings(m),
+      };
 
 const toTrip = (t: z.infer<typeof trip>): RideRequestTrip => ({
   id: t.id,

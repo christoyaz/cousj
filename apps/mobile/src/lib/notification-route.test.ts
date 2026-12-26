@@ -42,6 +42,7 @@ const SERIES_TYPES = [
   'series.holiday_skipped',
   'series.conflict_skipped',
   'series_booking.ended',
+  'series_booking.week_skipped',
 ];
 
 const table: [type: string, result: LinkResult][] = [
@@ -72,8 +73,11 @@ const table: [type: string, result: LinkResult][] = [
   ['booking.removed_by_driver', ok(trip)],
   ['booking.cancelled_by_system', ok(trip)],
   ['booking.renewed', ok(trip)],
+  ['booking.renewed_price_up', ok(trip)],
   ['booking.renewal_needs_funds', ok(trip)],
+  ['booking.renewal_skipped', ok(trip)],
   ['series_booking.ended', ok(trip)],
+  ['series_booking.week_skipped', ok(trip)],
   ['reminder.t60', ok(day)],
   ['reminder.t15', ok(day)],
   ['message.new', ok({ pathname: '/chat/[conversationId]', params: { conversationId: CHAT } })],
@@ -113,9 +117,9 @@ describe('notificationRoute', () => {
     expect(notificationRoute(type, IDS)).toStrictEqual(result);
   });
 
-  it('covers the 59 member types of 03 §3.20 and 05 §11, and no other', () => {
+  it('covers the 62 member types of 03 §3.20 and 05 §11, and no other', () => {
     expect([...NOTIFICATION_TYPES].sort()).toStrictEqual(table.map(([type]) => type).sort());
-    expect(NOTIFICATION_TYPES).toHaveLength(59);
+    expect(NOTIFICATION_TYPES).toHaveLength(62);
   });
 
   it('a sheet marker sits beside the route, never in its params', () => {

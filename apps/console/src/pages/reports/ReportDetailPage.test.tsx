@@ -103,6 +103,14 @@ describe('ReportDetailPage', () => {
     );
   });
 
+  it('shows the reporter of a report the system filed itself as Automatic', async () => {
+    const { client } = fakeClient(() => ok(report({ reporter: null, automatic: true })));
+    renderPage(client, routes, `/reports/${ID}`);
+    const header = await screen.findByRole('region', { name: 'Report' });
+    expect(within(header).getByText('Automatic')).toBeTruthy();
+    expect(within(header).queryByText('Deleted member')).toBeNull();
+  });
+
   it('shows the evidence snapshot: the trip with its stop labels, the messages and the request note', async () => {
     const { client } = fakeClient(() => ok(report()));
     renderPage(client, routes, `/reports/${ID}`);
@@ -168,6 +176,25 @@ describe('ReportDetailPage', () => {
     renderPage(client, routes, `/reports/${ID}`);
     await screen.findByRole('heading', { level: 1, name: 'Harassment' });
     expect(screen.getAllByText(MARKUP)).toHaveLength(5);
+    expect(document.querySelector('img')).toBeNull();
+  });
+
+  it("draws a stop's label, a member's own words, as plain text (PT-XSS-02)", async () => {
+    const base = report();
+    const { client } = fakeClient(() =>
+      ok(
+        report({
+          evidence: {
+            ...base.evidence,
+            trip: { ...base.evidence.trip, stops: [{ seq: 1, label: MARKUP }] },
+          },
+        }),
+      ),
+    );
+    renderPage(client, routes, `/reports/${ID}`);
+    const evidence = await screen.findByRole('region', { name: 'Evidence snapshot' });
+    const items = within(evidence).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toContain(MARKUP);
     expect(document.querySelector('img')).toBeNull();
   });
 

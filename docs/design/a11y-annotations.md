@@ -103,6 +103,7 @@ Each screen: headings (in order), focus order, the controls that need more than 
 ### M13 · Requests and invites (S8-Requests)
 - Headings: "Requests" (1) → "To answer", "Sent", "History" (2, marked [B]).
 - Focus order: P1 → title → To answer cards → Sent cards (each card, then its own button) → History → P2.
+- X4 (B76, off): on a pending request's card and its detail, the other member's reliability counts are read with the card, when there are any.
 - Request card: `button` "Maya Khoury, Verified, asks for a seat. Monday 12 October, to CST. Adds 3 minutes, at CST 07:55." hint "Opens the request" [P]; the late line is part of the name: "3 minutes after your 07:55" [V]. Sent card: `text` or `button` with the status word ("Waiting for invites", "Pending"); "Remove my request" / "Withdraw" `button`s of their own [V].
 - Copy fix before keys: thin spaces in "07:44 – 07:48" (checklist M13).
 
@@ -193,6 +194,8 @@ Each screen: headings (in order), focus order, the controls that need more than 
 
 ### M29 · Request / invite detail (S8-Accept)
 - Headings: "Maya Khoury asks for a seat" / "Karim Haddad invites you" (sheet header) [P].
+  *As built Thu 24 Dec 2026 (B102):* where the name opens the person card (M35) it is read as a `button`, not a
+  header.
   *Proposed Sat 28 Nov 2026 (B33, as built):* a verified persona's header reads the Verified form, one
   sentence per variant (§0; 07 §9.2): "Maya Khoury, Verified, asks for a seat" (as the M13 card,
   :106) and "Karim Haddad, Verified, invites you"; the plain sentences stay for a member without the mark.

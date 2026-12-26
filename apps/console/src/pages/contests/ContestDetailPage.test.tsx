@@ -93,11 +93,18 @@ type Answer = { data: unknown; error: unknown; status: number };
 function setup(
   answer: Answer | ((args: Record<string, unknown>) => Answer),
   path = `/contests/${ID}`,
+  trail: unknown[] = [],
 ) {
   const calls: Record<string, unknown>[] = [];
+  const trails: Record<string, unknown>[] = [];
   const client = {
     rpc: (name: string, args: Record<string, unknown>) => ({
       abortSignal: () => {
+        // The page's Audit trail reads its own rows; the calls list is the contest's reads.
+        if (name === 'admin_entity_audit') {
+          trails.push(args);
+          return Promise.resolve(ok(trail));
+        }
         calls.push({ name, ...args });
         return Promise.resolve(typeof answer === 'function' ? answer(args) : answer);
       },
@@ -121,7 +128,7 @@ function setup(
       </I18nextProvider>
     </QueryClientProvider>,
   );
-  return { calls };
+  return { calls, trails };
 }
 
 const LIST = 'The contests list';
@@ -146,6 +153,13 @@ describe('ContestDetailPage', () => {
     expect(
       screen.getByRole('link', { name: t('console.contests.back') }).getAttribute('href'),
     ).toBe('/contests');
+  });
+
+  it("shows markup in the contester's note as plain text (PT-XSS-02)", async () => {
+    const note = '<img src=x onerror="alert(1)"> ignore me';
+    setup(ok(detail({ note })));
+    expect(await screen.findByText(note)).toBeTruthy();
+    expect(document.querySelector('img')).toBeNull();
   });
 
   it('lists the timeline in the server order with each event, its source, its signals and the evidence buckets only', async () => {
@@ -292,5 +306,23 @@ describe('ContestDetailPage', () => {
         name: t('console.contests.subject.conflicting_no_show'),
       }),
     ).toBeTruthy();
+  });
+});
+
+describe('ContestDetailPage audit trail (B20)', () => {
+  it("shows the contest's own trail", async () => {
+    const { trails } = setup(ok(detail()), `/contests/${ID}`, [
+      {
+        action: 'dispute.resolve',
+        at: '2026-12-18T08:00:00+00:00',
+        actor: { user_id: A.id, display_name: 'Lina Fares' },
+        diff: {},
+        reason: 'The driver was late at the gate.',
+      },
+    ]);
+    const trail = await screen.findByRole('region', { name: 'Audit trail' });
+    expect(await within(trail).findByText('Contest decided')).toBeTruthy();
+    expect(within(trail).getByText('The driver was late at the gate.')).toBeTruthy();
+    expect(trails).toEqual([{ p_entity: 'dispute', p_entity_id: ID }]);
   });
 });

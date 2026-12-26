@@ -100,7 +100,7 @@ this pass** (07 §12.6 item 4, S0-161: they had no artboard): M69 and M70, Andro
 - A switch maps event types (not generic keys, which some types share), listed in 03 §3.20 with B93: requests =
   `request.created`, `invite.*`, `booking.instant_created`; trip changes = `request.accepted`, `request.declined`,
   `request.expired`, `request.cancelled`, `trip.edited`, `trip.route_changed`, `trip.cancelled`, `trip.started`,
-  `booking.cancelled_by_passenger`, `booking.removed_by_driver`, `series_booking.ended`, `driver.at_pickup`,
+  `booking.cancelled_by_passenger`, `booking.removed_by_driver`, `booking.cancelled_by_system`, `booking.renewal_skipped`, `series_booking.ended`, `driver.at_pickup`,
   `arrival.recorded`, `contest.resolved`, `late_arrival.marked` (to passengers); reminders = `reminder.t60`, `reminder.t15`, `rating.requested`; messages = `message.new`; saved rides =
   `saved_search.match`; wallet = `wallet.*`. Never muted: every `push.action_needed` event (`noshow.marked`,
   `driver_no_show.reported`, `late_arrival.marked` to the driver, `contest.opened`, `trip.holiday_prompt`, the funds prompts), every
@@ -137,6 +137,7 @@ later. Built with the console lane.
 
 **X7-8 · Flags.** Each comfort behind its `features.*` key (seeded in b11b, `editable = false`); each step's
 migration sets its key `editable = true`; all stay OFF until G-X7 (B97) turns them on in staging.
+*Amended Thu 24 Dec 2026 (B93; decisions log):* a step's migration leaves its key not editable; the B97 gate migration makes it editable and turns it on.
 
 ### Boards drawn by this pass
 

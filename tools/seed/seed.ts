@@ -10,6 +10,7 @@ import { extrasSql } from './seed-extras.ts';
 import { ridesSql } from './seed-rides.ts';
 import { safetySql } from './seed-safety.ts';
 import { marksSql } from './seed-marks.ts';
+import { ratingsSql } from './seed-ratings.ts';
 import { seriesSql } from './seed-series.ts';
 
 type Group = 'student' | 'teacher' | 'psg';
@@ -117,6 +118,7 @@ const data = JSON.parse(read('supabase/seed/demo.json')) as DemoData;
 /** The reference places beyond the demo layer's points (02 §14.4): public places with their own points (ODbL). */
 const reference = JSON.parse(read('supabase/seed/demo-places.json')) as {
   places: (PlaceSpec & { lon: number; lat: number })[];
+  corrected: Record<string, Point>;
 };
 const personaFile = JSON.parse(read('packages/test-fixtures/personas.json')) as {
   tenant: string;
@@ -246,7 +248,7 @@ export function placesSql(): string {
       `${lit(p.id)}::uuid`,
       lit(p.name),
       `${lit(p.kind)}::public.place_kind`,
-      `${pointSql(p.point)}::geography`,
+      `${pointSql(reference.corrected[p.name] ?? p.point)}::geography`,
       lit(p.locality),
       lit(p.district),
     ]),
@@ -536,7 +538,7 @@ ${rows(
       lit(m.sub),
       `'privacy_notice'::public.consent_purpose`,
       `'grant'::public.consent_action`,
-      lit('privacy@v2'),
+      lit('privacy@v3'),
       at(-30 * DAY_MS),
     ],
   ]),
@@ -602,6 +604,7 @@ where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[])
   out.push(seriesSql(plan, now));
   out.push(safetySql(plan, now));
   out.push(marksSql(plan, now));
+  out.push(ratingsSql(plan, now));
   out.push(extrasSql(plan, now));
   return out.join('\n');
 }

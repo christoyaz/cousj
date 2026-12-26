@@ -21,6 +21,8 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
   place nodes of the same names, read from OpenFreeMap's vector tiles (fetched 24 Dec 2026), rounded to four
   decimals. © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright. This data is under
   the Open Database License 1.0, not the Apache License, Version 2.0.
+  The `corrected` points of four towns in the same file (read 26 Dec 2026) are such points too, and the migration
+  `supabase/migrations/20261225351500_b15_reference_places.sql` holds them and the 30 places under the same licence.
 - Map style (B14a): `apps/mobile/assets/map/cousj-light.json`, built by `tools/map-style/` from its pinned
   copy `tools/map-style/liberty.upstream.json`, is adapted from OpenFreeMap's Liberty style
   (hyperknot/openfreemap-styles, MIT, Copyright (c) 2023 Zsolt Ero), a fork of OSM Liberty (maputnik/osm-liberty), itself a fork of the
@@ -35,7 +37,8 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
   © OpenStreetMap contributors © OpenMapTiles.
 In the repository only, not shipped in the app: the vendored AI-assistant skills in `.claude/skills`
 (B04d): `expo-router`, Copyright (c) 2025-present 650 Industries, Inc. (aka Expo), MIT; `react-native-testing`,
-Copyright (c) 2018 Callstack and Rally Health, MIT. Each folder holds its LICENSE file.
+Copyright (c) 2018 Callstack and Rally Health, MIT; `expo-animation` (from expo/skills), Copyright (c) 2026 Emil
+Kowalski, MIT. Each folder holds its LICENSE file.
 
 Expected entries, as the design plans them:
 - Map data: OpenStreetMap contributors, Open Database License (ODbL) 1.0 (the seed's campus data, above).

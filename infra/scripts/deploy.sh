@@ -15,7 +15,7 @@
 # Steps: fetch the commit and refuse it unless it is on main → preflight.sh → check its host files → build its console
 # → a pre-deploy dump → the
 # database (Keycloak's own database and role, the migrations, the settings, the Vault entries, the Realtime
-# tenant, pg_net closed to members) → the functions → `up -d --wait` → smoke.sh → its host files and console installed → the `current` link.
+# tenant, pg_net closed to members) → the functions → `up -d --wait` → smoke.sh → its host files, console and (on staging) public pages installed → the `current` link.
 # Once the database is touched, any failure (a step, a refused value, the smoke test) puts the previous
 # release back and fails the run; a first deploy that fails stops the stack, its data kept (01 §5.4.5:
 # migrations are forward-only, so a rollback never needs a down-migration; a bad one is fixed forward or
@@ -541,6 +541,76 @@ rollback_console() {
   log 'the previous console is back (a second console-rollback goes forward again)'
 }
 
+# --- The public pages (B43): the release's www/, copied into Caddy's www folder on staging only ---
+# The pages are made from the migrations' published texts (pnpm www:gen), and each text's page names the version it
+# shows. The demo texts are staging's own: production is given none, so nothing is copied there. Before a copy the
+# database is asked for the latest published version of the two texts, and pages that show an older one are not
+# installed, and what is live stays (a text published on the console after the pages were made is not new in the
+# migrations: the pages follow only once a migration carries the same version and words). The list
+# below is the whole of www/ (tools/checks/host-scripts.test.ts holds it to the folder): the account-deletion page is
+# not in it, and a file outside it refuses the deploy.
+WWW_FILES=(charter/index.html index.html privacy/index.html site.css)
+
+# www_stage: checks the release's www/ and copies it to $COUSJ_ROOT/www-incoming. Returns 1, with the reason logged,
+# when the pages are not to be installed; dies on a release whose www/ holds more than WWW_FILES or a link.
+www_stage() {
+  local src="$release/www" incoming="$COUSJ_ROOT/www-incoming" got want answer pair kind page version
+  if [[ "$app_env" != staging ]]; then
+    log "public pages: not installed (APP_ENV=$app_env)"
+    return 1
+  fi
+  if [[ ! -d "$src" && ! -L "$src" ]]; then
+    log 'public pages: this release has none'
+    return 1
+  fi
+  [[ ! -L "$src" ]] || die 'the public pages folder is a link'
+  [[ -z "$(find "$src" -mindepth 1 ! -type f ! -type d -print -quit)" ]] ||
+    die 'the public pages folder holds something that is neither a file nor a folder'
+  [[ -z "$(find "$src" -mindepth 1 -name $'*\n*' -print -quit)" ]] ||
+    die 'the public pages folder holds a name with a line break'
+  got="$(cd "$src" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)"
+  want="$(printf '%s\n' "${WWW_FILES[@]}" | LC_ALL=C sort)"
+  [[ "$got" == "$want" ]] || die "the public pages folder holds files other than the allowed ones (${WWW_FILES[*]})"
+  answer="$(psql_as postgres -At -c "select distinct on (kind) kind::text || ' ' || version from public.legal_documents where kind in ('privacy_notice', 'charter') and published_at <= now() order by kind, published_at desc")" ||
+    die 'the published texts could not be read from the database'
+  for pair in 'privacy_notice privacy/index.html' 'charter charter/index.html'; do
+    kind="${pair%% *}"
+    page="${pair#* }"
+    version="$(sed -n 's/^<meta name="cousj-legal-version" content="\([a-z0-9_]*@v[0-9]*\)">$/\1/p' "$src/$page")"
+    if ! grep -qx "$kind $version" <<<"$answer"; then
+      log "public pages: not installed: the database's latest $kind is not the one the page shows (${version:-none})"
+      return 1
+    fi
+  done
+  rm -rf "$incoming" || die 'the staged public pages of an earlier deploy could not be removed'
+  mkdir -p "$incoming" || die 'the public pages could not be staged'
+  cp -a "$src/." "$incoming/" || die 'the public pages could not be copied'
+  chown -R 0:0 "$incoming" 2>/dev/null || true
+  chmod -R u+rwX,go+rX,go-w,a-s,a-t "$incoming" || die 'the staged public pages could not be given their modes'
+}
+
+# www_swap: the live folder's contents go to www-previous, the staged pages take their place. Caddy mounts the folder
+# itself, so it is emptied and refilled in place, as the console's is.
+www_swap() {
+  local live="$data_dir/www" prev="$COUSJ_ROOT/www-previous" incoming="$COUSJ_ROOT/www-incoming"
+  mkdir -p "$live"
+  rm -rf "$prev.new"
+  mkdir -p "$prev.new"
+  cp -a "$live/." "$prev.new/" || die 'the live public pages could not be saved: nothing was changed'
+  if ! console_fill "$incoming" "$live"; then
+    find "$live" -mindepth 1 -delete || true
+    cp -a "$prev.new/." "$live/" || die "the public pages could not be installed and the previous ones could not be put back: copy $prev.new/. to $live/ by hand"
+    rm -rf "$prev.new"
+    die 'the public pages could not be installed; the previous ones are back'
+  fi
+  rm -rf "$prev" || true
+  if ! mv -T "$prev.new" "$prev"; then
+    find "$live" -mindepth 1 -delete || true
+    cp -a "$prev.new/." "$live/" || die "the previous public pages could not be kept or put back: copy $prev.new/. to $live/ by hand"
+    die 'the previous public pages could not be kept; they are back'
+  fi
+}
+
 # --- 1. The release: only a commit of main, fetched by its full sha over HTTPS (the repository is public) ---
 fetch_release() {
   local repo="$COUSJ_ROOT/repo.git" dir="$COUSJ_ROOT/releases/$sha"
@@ -709,6 +779,7 @@ stage_functions() {
 }
 
 console_installed=0
+www_installed=0
 # From here on, a failure of any kind rolls back (the EXIT trap; `die` and a failed command alike).
 on_exit() {
   local status=$?
@@ -719,6 +790,9 @@ on_exit() {
   host_restore || log 'the previous host scripts and timers could not all be restored'
   if [[ "$console_installed" == 1 ]]; then
     (console_swap "$COUSJ_ROOT/console-previous") || log 'the previous console could not be put back: run console-rollback'
+  fi
+  if [[ "$www_installed" == 1 ]]; then
+    (console_fill "$COUSJ_ROOT/www-previous" "$data_dir/www") || log "the previous public pages could not be put back: copy $COUSJ_ROOT/www-previous/. to $data_dir/www/ by hand"
   fi
   if [[ -n "$previous" ]]; then
     log "rolling back to $(basename "$previous")"
@@ -928,15 +1002,26 @@ alter database postgres set app.auth_allowed_tids = :'tids';
 alter database postgres set app.auth_allowed_email_domains = :'domains';
 SQL
 
+# The provider the app and the console open (01 §6.2: auth.provider). It is seeded keycloak, which production refuses,
+# so no administrator could sign in to change it: preflight holds AUTH_PROVIDER to azure there. Production only:
+# staging keeps what is saved.
+if [[ "$app_env" == production ]]; then
+  psql_as supabase_admin -v provider="$(env_get AUTH_PROVIDER)" <<'SQL'
+update public.app_settings set value = to_jsonb(:'provider'::text)
+  where key = 'auth.provider' and value is distinct from to_jsonb(:'provider'::text);
+SQL
+fi
+
 # The demo's legal texts (B43). Their migrations publish only where app.env says staging or local, and on a new host
 # every migration ran above, before it was set: so they are asked again here, in a new session that reads it, each in
-# its own transaction (two notices must not share a publication time). They publish nothing in production, and nothing
-# that is already there: the first texts only where there is no charter and no notice at all, so that this never puts a
+# its own transaction (two notices must not share a publication time), in the order of their versions. They publish
+# nothing in production, and nothing that is already there: the first texts only where there is no charter and no notice at all, so that this never puts a
 # first version over a later one.
 psql_as postgres <<'SQL'
 select private.publish_demo_legal_texts()
   where not exists (select 1 from public.legal_documents as d where d.kind in ('charter', 'privacy_notice'));
 select private.publish_demo_privacy_v2();
+select private.publish_demo_privacy_v3();
 SQL
 
 # The Vault entries Postgres needs (01 §6.3; 08 §13.3): the internal functions' address and secret for
@@ -981,12 +1066,21 @@ psql_as supabase_admin <<'SQL'
 do $$
 declare
   worker text := coalesce(nullif(current_setting('pg_net.username', true), ''), 'postgres');
+  -- The database calls its own functions as postgres (private.call_function: push, receipts, export). The revoke
+  -- from public takes that right from it too, so it gets back by name what net.http_post runs, and no other role does.
+  f regprocedure;
 begin
   execute format('grant select, insert, update, delete on net.http_request_queue, net._http_response to %I',
     worker);
   revoke usage on schema net from public, anon, authenticated;
   revoke execute on all functions in schema net from public, anon, authenticated;
   revoke all on net.http_request_queue, net._http_response from public, anon, authenticated;
+  grant usage on schema net to postgres;
+  grant select, insert on net.http_request_queue to postgres;
+  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'net'::regnamespace
+      and p.proname in ('http_post', '_urlencode_string', '_encode_url_with_params_array', 'wake') loop
+    execute format('grant execute on function %s to postgres', f);
+  end loop;
 end $$;
 SQL
 
@@ -1065,6 +1159,11 @@ SQL
 host_install
 console_swap "$COUSJ_ROOT/console-incoming" new
 console_installed=1
+if www_stage; then
+  www_swap
+  www_installed=1
+  log 'public pages installed'
+fi
 ln -sfn "$release" "$COUSJ_ROOT/current.next"
 mv -T "$COUSJ_ROOT/current.next" "$COUSJ_ROOT/current"
 trap - EXIT

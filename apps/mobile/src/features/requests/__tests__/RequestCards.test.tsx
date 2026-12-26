@@ -414,3 +414,24 @@ describe('the cards: every visible string is a key (05 §13.2 pseudo-locale)', (
     ).toEqual([]);
   });
 });
+
+// B76 (X4; 05 M13 "X4 reliability"; 07 §12.2 ReliabilityCounts).
+describe('ToAnswerCard: reliability', () => {
+  const reliability = { lateCancellations: 1, noShows: 0, lateArrivals: 0 };
+  const rated = { ...MAYA, otherMember: { ...MAYA.otherMember, reliability } };
+
+  it("shows the three counts and says them in the row's name", async () => {
+    await renderWithI18n(<ToAnswerCard item={rated} onOpen={jest.fn()} />);
+    expect(screen.getByText('1 late cancellation')).toBeOnTheScreen();
+    expect(screen.getByText('0 no-shows')).toBeOnTheScreen();
+    expect(screen.getByText('0 late arrivals')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: /1 late cancellation, 0 no-shows, 0 late arrivals/u }),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows none without them', async () => {
+    await renderWithI18n(<ToAnswerCard item={MAYA} onOpen={jest.fn()} />);
+    expect(screen.queryByText(/no-shows/u)).toBeNull();
+  });
+});

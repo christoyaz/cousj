@@ -13,6 +13,7 @@ import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useConnection } from '../../../lib/connection';
 import { useAppTheme } from '../../../theme/theme';
 import { formatTime } from '../../../lib/time';
 import {
@@ -26,6 +27,7 @@ import {
 } from '../../../ui';
 import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { tripDay } from '../trip-day';
+import { OfflineNotice, OfflineReason } from '../../connection';
 import type { ProspectStops } from '../prospect-stops';
 
 type SeatStatus = PassengerTrip['myBooking']['status'];
@@ -74,6 +76,8 @@ export interface TripDetailSheetProps {
   onSheetHeight?: (height: number) => void;
   /** The route's word about the page itself (05 §4.1 S-ERR), in the sheet's head. */
   notice?: ReactNode;
+  /** The trip's car line, under the driver row (05 M26; X1). */
+  car?: ReactNode;
 }
 
 export function TripDetailSheet({
@@ -84,10 +88,12 @@ export function TripDetailSheet({
   stops,
   onSheetHeight,
   notice,
+  car,
 }: TripDetailSheetProps) {
   const theme = useAppTheme();
   const { bottom } = useSafeAreaInsets();
   const { t } = useTranslation();
+  const { offline } = useConnection();
   const campus = trip.campus.shortName;
   const titleOf = (date: string) =>
     trip.direction === 'to_campus'
@@ -101,6 +107,7 @@ export function TripDetailSheet({
             label: t('trip.actions.withdrawRequest'),
             onPress: viewer.onWithdraw,
             loading: viewer.withdrawing ?? false,
+            disabled: offline,
             variant: 'tertiary' as const,
           }
         : viewer.role === 'booked' && viewer.onMessage !== undefined
@@ -143,6 +150,8 @@ export function TripDetailSheet({
           {titleOf(tripDay(t, trip.departureAt, now))}
         </AppText>
         {notice}
+        <OfflineNotice loaded />
+        {viewer.role === 'requested' ? <OfflineReason /> : null}
         {viewer.role === 'requested' ? (
           <StatusStrip kind="info" icon="time" text={t('trip.state.requestPending')} />
         ) : null}
@@ -166,6 +175,7 @@ export function TripDetailSheet({
         )}
       </View>
       <TripCard {...trip} onDriverPress={onDriverPress} testID="trip.card" />
+      {car}
     </View>
   );
   return (

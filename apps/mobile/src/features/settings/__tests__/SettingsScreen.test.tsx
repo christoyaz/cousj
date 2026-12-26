@@ -1,6 +1,8 @@
 // M64 Settings (05 M64 as amended by S0-125; B26): two groups, "On this phone" (Notifications and Location with
 // the phone's state, Navigation app, Language) and "About CoUSJ" (Privacy notice, About). Emergency numbers is
 // X5's and stays out while its flag is off. Queried by role and name.
+import type { ViewStyle } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { SettingsScreen, type SettingsScreenProps } from '../screens/SettingsScreen';
@@ -60,6 +62,21 @@ describe('SettingsScreen (M64)', () => {
     expect(screen.getByRole('button', { name: 'Navigation app, Waze' })).toBeOnTheScreen();
   });
 
+  it('takes the page behind the app choice away from the screen reader (a11y P9)', async () => {
+    await renderWithI18n(<SettingsScreen {...props({ navApp: 'waze' })} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Navigation app, Waze' }));
+    expect(screen.queryByRole('button', { name: 'Navigation app, Waze' })).toBeNull();
+  });
+
+  it('closes the app choice from its Close button, changing nothing', async () => {
+    const p = props({ navApp: 'waze' });
+    await renderWithI18n(<SettingsScreen {...p} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Navigation app, Waze' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(p.onChooseNavApp).not.toHaveBeenCalled();
+  });
+
   it('opens the app choice: four radios on Android, the chosen one checked; choosing saves and closes', async () => {
     const p = props({ navApp: 'waze' });
     await renderWithI18n(<SettingsScreen {...p} />);
@@ -117,5 +134,28 @@ describe('SettingsScreen (M64)', () => {
     }
     const about = within(screen.getByTestId('settings-about-group'));
     expect(about.getAllByRole('button')).toHaveLength(2);
+  });
+
+  it('shows Emergency numbers only while X5 is on', async () => {
+    const off = await renderWithI18n(<SettingsScreen {...props()} />);
+    expect(screen.queryByRole('button', { name: /Emergency numbers/ })).not.toBeOnTheScreen();
+    await off.unmount();
+    const p = props({ emergency: true });
+    await renderWithI18n(<SettingsScreen {...p} />);
+    await fireEvent.press(screen.getByRole('button', { name: /Emergency numbers/ }));
+    expect(p.onOpen).toHaveBeenCalledWith('emergency');
+  });
+});
+
+describe('SettingsScreen, the navigation app choices (07 §9.4)', () => {
+  it('gives every choice 48 dp to touch', async () => {
+    // The chip is 32 dp with 8 dp of slop, which Android clips at the group's edge: the group gives it room
+    // above and below, and 16 dp between rows keeps one row's slop off the next (07 §9.4).
+    await renderWithI18n(<SettingsScreen {...props()} />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Navigation app/u }));
+    const style = StyleSheet.flatten(
+      screen.getByTestId('settings-navApp-group').props.style as ViewStyle,
+    );
+    expect(style).toMatchObject({ paddingVertical: 8, gap: 16 });
   });
 });
