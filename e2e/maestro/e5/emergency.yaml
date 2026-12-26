@@ -8,8 +8,8 @@
 # Android lane does both itself (tools/ci/maestro-run.ts flowSql).
 # The airplane part is sure to cut the app off only when the phone reaches the stack over the network (COUSJ_LAN_IP, as
 # off-01); over adb, as on the Android lane, it may still reach it.
-# Not covered: the Settings and "update required" entries, the passenger's shared text. NOT PASSED YET: one emulator
-# run got as far as the dialler (51971329344, 26 Dec 2026); the steps after it have never run.
+# Not covered: the Settings and "update required" entries, the passenger's shared text. Passed on the Android
+# emulator lane (run 51978602027, 26 Dec 2026); never run on a phone or iOS.
 appId: app.cousj.dev
 tags:
   - emergency

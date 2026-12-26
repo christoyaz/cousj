@@ -334,6 +334,54 @@ rpcs:
     rules:
       reason_outside_10_to_500: reason_required
       a_value_that_fails_a_check: fuel_price_invalid
+  admin_list_fuel_prices: # 06 §9.12: the fuel tab; admin only, MFA
+    call: 'public.admin_list_fuel_prices()'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      a_page_size_outside_1_to_52: invalid_input
+  admin_approve_fuel_price: # 06 §9.12: the decision on a held fuel table; admin only, MFA
+    call: "public.admin_approve_fuel_price(900001, 'matrix check of the held price approve')"
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_row_already_decided: invalid_state
+      unknown_row: not_found
+      a_newer_price_in_use: stale_price
+      a_table_that_no_longer_passes: fuel_price_invalid
+  admin_reject_fuel_price: # 06 §9.12: the decision on a held fuel table; admin only, MFA
+    call: "public.admin_reject_fuel_price(900001, 'matrix check of the held price reject')"
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_row_already_decided: invalid_state
+      unknown_row: not_found
   admin_delete_holiday: # 06 §9.8: delete a calendar row; admin only, MFA, a reason
     call: "public.admin_delete_holiday((select id from public.holidays where name = 'Matrix fixture day' limit 1), 'matrix check of the holiday delete')"
     allow: [ADM]
@@ -747,6 +795,37 @@ rpcs:
     others: '42501'
     rules:
       token_too_long_or_missing: invalid_input
+  # B93 (X7; review-log X7-4; 05 M65): the member's own notification switches, behind
+  # features.notification_preferences (off as shipped, so an active member is refused). The rules rows are proven by
+  # supabase/tests/database/87-notification-preferences.test.sql.
+  get_notification_preferences:
+    call: 'public.get_notification_preferences()'
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: invalid_input # feature_off: not_available
+    rules:
+      feature_off: invalid_input
+      no_row_yet: ok # every switch on, nothing written
+      account_deleting: account_inactive
+  set_notification_preferences:
+    call: 'public.set_notification_preferences(null, null, null, null, null)'
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: invalid_input # feature_off: not_available
+    rules:
+      feature_off: invalid_input
+      null_argument: ok # that switch is kept as it is
+      account_deleting: account_inactive
   # B24 part a (03 §1.2, §4.1, §8.1 T-SEC-4; 02 §6.1.5, §6.1.7; 08 §5.10): the first-run writes. The student's
   # answers of Sat 28 Nov 2026 (Q84) decide the cells: a suspended or banned member may still confirm the age and
   # accept the charter (a); faculty and campus never block (c). The rest follows 03 §4.1's auth column. Every
@@ -2756,6 +2835,7 @@ private:
     # (owner)"): the event catalogue, the wake of an Edge Function through pg_net, the outbox's insert trigger
     # and the two jobs.
     - private.push_catalogue(text)
+    - private.push_muted(uuid, text, jsonb) # B93: private.emit's read of the recipient's switches
     - private.call_function(text)
     - private.outbox_wake()
     - private.job_outbox_sweep(timestamp with time zone)
@@ -2795,6 +2875,8 @@ private:
     - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
     - private.alert_fuel_price(text, text) # B69 part 3, 06 §9.12: tells every admin that a fuel price or its fetch failed
     - private.fuel_price_check(date, bigint, bigint, bigint, date) # B69, 04 §7.7.1: the checks on a price's values, shared by the reader and the manual entry
+    - private.decide_fuel_price(uuid, bigint, text, boolean) # B69, 06 §9.12: approve or reject a held table
+    - private.fuel_price_rows(bigint[]) # B69, the rows as admin_list_fuel_prices shows them
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
     # B70 part 1, 04 §7.1, §7.4: one seat's price, and the rush-hour rule; definer RPCs and jobs call them, no client.
     - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint)
@@ -3056,6 +3138,14 @@ private:
     - private.assert_price_cap(uuid) # B70: a lowered price is not above the suggestion
     - private.trips_take_series_price() # B70: trigger, a series' trip takes the series' price choice
     - private.trips_lock_reprice() # B70: trigger, an edit that changes a price input lowers the live seats' locks
+    # B70 part 2c, x3-pricing-impact §3.3: what each seat cost when the trip stopped; triggers and their helpers.
+    - private.alert_settlement(uuid)
+    - private.freeze_trip_price(uuid)
+    - private.settle_seat(uuid)
+    - private.settle_trip_prices(uuid)
+    - private.trips_settle_prices()
+    - private.bookings_settle_resolved()
+    - private.patch_price(jsonb, price_mode, bigint) # B70: the price choice an edit leaves, downwards only
     - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
     - private.trip_quote_context(uuid, timestamp with time zone, text[]) # B36: the trip, its live stops and the context around a departure, for trips in the given states; no API role runs it
     - private.recompute_candidates(timestamp with time zone, integer) # B36: the trips whose route needs a recompute at p_now (the sweep and the retry job); no API role runs it

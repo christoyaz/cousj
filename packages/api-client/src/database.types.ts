@@ -229,6 +229,8 @@ export type Database = {
           pickup_label: string;
           pickup_offset_s: number | null;
           pickup_stop_id: string | null;
+          price_counted: boolean;
+          price_final_minor: number | null;
           price_locked_minor: number | null;
           pricing_settings_version: number | null;
           ride_request_id: string | null;
@@ -273,6 +275,8 @@ export type Database = {
           pickup_label: string;
           pickup_offset_s?: number | null;
           pickup_stop_id?: string | null;
+          price_counted?: boolean;
+          price_final_minor?: number | null;
           price_locked_minor?: number | null;
           pricing_settings_version?: number | null;
           ride_request_id?: string | null;
@@ -316,6 +320,8 @@ export type Database = {
           pickup_label?: string;
           pickup_offset_s?: number | null;
           pickup_stop_id?: string | null;
+          price_counted?: boolean;
+          price_final_minor?: number | null;
           price_locked_minor?: number | null;
           pricing_settings_version?: number | null;
           ride_request_id?: string | null;
@@ -1250,6 +1256,45 @@ export type Database = {
           user_message?: string | null;
         };
         Relationships: [];
+      };
+      notification_preferences: {
+        Row: {
+          member_id: string;
+          messages: boolean;
+          reminders: boolean;
+          requests: boolean;
+          saved_rides: boolean;
+          trip_changes: boolean;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          member_id: string;
+          messages?: boolean;
+          reminders?: boolean;
+          requests?: boolean;
+          saved_rides?: boolean;
+          trip_changes?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          member_id?: string;
+          messages?: boolean;
+          reminders?: boolean;
+          requests?: boolean;
+          saved_rides?: boolean;
+          trip_changes?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'notification_preferences_member_id_fkey';
+            columns: ['member_id'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       notifications: {
         Row: {
@@ -2461,6 +2506,7 @@ export type Database = {
           driver_id: string | null;
           driver_started_at: string | null;
           edit_seq: number;
+          final_paid_seats: number | null;
           home_label: string;
           home_pin: unknown;
           id: string;
@@ -2485,6 +2531,9 @@ export type Database = {
           seats_booked: number;
           seats_total: number;
           series_id: string | null;
+          settle_kwh_per_100km: number | null;
+          settle_l_per_100km: number | null;
+          settle_pending_review: boolean | null;
           started_at: string | null;
           status: Database['public']['Enums']['trip_status'];
           updated_at: string;
@@ -2511,6 +2560,7 @@ export type Database = {
           driver_id?: string | null;
           driver_started_at?: string | null;
           edit_seq?: number;
+          final_paid_seats?: number | null;
           home_label: string;
           home_pin?: unknown;
           id?: string;
@@ -2535,6 +2585,9 @@ export type Database = {
           seats_booked?: number;
           seats_total: number;
           series_id?: string | null;
+          settle_kwh_per_100km?: number | null;
+          settle_l_per_100km?: number | null;
+          settle_pending_review?: boolean | null;
           started_at?: string | null;
           status?: Database['public']['Enums']['trip_status'];
           updated_at?: string;
@@ -2560,6 +2613,7 @@ export type Database = {
           driver_id?: string | null;
           driver_started_at?: string | null;
           edit_seq?: number;
+          final_paid_seats?: number | null;
           home_label?: string;
           home_pin?: unknown;
           id?: string;
@@ -2584,6 +2638,9 @@ export type Database = {
           seats_booked?: number;
           seats_total?: number;
           series_id?: string | null;
+          settle_kwh_per_100km?: number | null;
+          settle_l_per_100km?: number | null;
+          settle_pending_review?: boolean | null;
           started_at?: string | null;
           status?: Database['public']['Enums']['trip_status'];
           updated_at?: string;
@@ -2840,6 +2897,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_approve_fuel_price: {
+        Args: { p_fuel_price_id: number; p_reason: string };
+        Returns: Json;
+      };
       admin_assign_report: { Args: { p_assignee?: string; p_report_id: string }; Returns: Json };
       admin_delete_holiday: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       admin_dismiss_report: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
@@ -2886,6 +2947,7 @@ export type Database = {
         Returns: Json;
       };
       admin_list_faculties: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_fuel_prices: { Args: { p_before?: string; p_limit?: number }; Returns: Json };
       admin_list_holidays: { Args: { p_campus_id?: string }; Returns: Json };
       admin_list_legal_documents: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_places: {
@@ -2909,6 +2971,10 @@ export type Database = {
           p_title: string;
           p_version: string;
         };
+        Returns: Json;
+      };
+      admin_reject_fuel_price: {
+        Args: { p_fuel_price_id: number; p_reason: string };
         Returns: Json;
       };
       admin_remove_message: {
@@ -3122,6 +3188,7 @@ export type Database = {
       get_my_recent_campuses: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_recent_pins: { Args: Record<PropertyKey, never>; Returns: Json };
       get_navigation_stops: { Args: { p_trip_id: string }; Returns: Json };
+      get_notification_preferences: { Args: Record<PropertyKey, never>; Returns: Json };
       get_passenger_request: { Args: { p_passenger_request_id: string }; Returns: Json };
       get_person_card: { Args: { p_user_id: string }; Returns: Json };
       get_pickup_code: { Args: { p_booking_id: string }; Returns: Json };
@@ -3284,6 +3351,16 @@ export type Database = {
       };
       set_commute_counterfactual: { Args: { p_answer: string }; Returns: Json };
       set_my_home_point: { Args: { p_lat: number; p_lng: number }; Returns: Json };
+      set_notification_preferences: {
+        Args: {
+          p_messages: boolean;
+          p_reminders: boolean;
+          p_requests: boolean;
+          p_saved_rides: boolean;
+          p_trip_changes: boolean;
+        };
+        Returns: Json;
+      };
       signal_at_pickup: {
         Args: { p_booking_id: string; p_client_event_id: string };
         Returns: Json;

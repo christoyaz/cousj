@@ -26,6 +26,7 @@ import { DecidePanel, TakeRelease } from './ReportActions';
 import { EvidenceMessages } from './EvidenceMessages';
 import { ReportConversationPanel } from './ReportConversation';
 import { ReportSafetyCancel } from './ReportSafetyCancel';
+import { ReportDeparted } from './ReportDeparted';
 import { ReportSanction } from './ReportSanction';
 import { Reporter } from './Reporter';
 
@@ -221,6 +222,7 @@ function Detail({ d, now }: { d: ReportDetail; now: Date }) {
           <div className="grid gap-4 @3xl:sticky @3xl:top-4">
             <DecidePanel d={d} />
             <ReportSanction d={d} />
+            <ReportDeparted d={d} />
             <ReportSafetyCancel d={d} />
           </div>
         </div>
