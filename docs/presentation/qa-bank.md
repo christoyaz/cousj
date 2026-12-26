@@ -102,7 +102,7 @@ Not proven: nothing stops a member from typing a number. The chat is not end-to-
 
 ### 14. Does it respect Lebanon's Law 81?
 
-It is designed against it, with gaps we state: data export works; account deletion is built on the server (between the seventh and the tenth day after the request, with stated holds), with no app screen and no served web page yet; the privacy notice and the declaration are not final.
+It is designed against it, with gaps we state: data export works; account deletion is built on the server (between the seventh and the tenth day after the request, with stated holds), with its app screen and no served web page yet; the privacy notice and the declaration are not final.
 
 Proof: `docs/sd/06-personal-data-protection.md` (the article table, 2026); `supabase/tests/database/52-export-account.test.sql`, `80-account-deletion-request.test.sql`, `85-deletion-job.test.sql`.
 Not proven: no legal review.
@@ -112,7 +112,8 @@ Not proven: no legal review.
 Chats are deleted after 30 days unless an open report or contest holds them. Old trip history is stripped after 12 months.
 
 Proof: `supabase/tests/database/81-retention-chat.test.sql`, `82-retention-history.test.sql`; `docs/sd/06-personal-data-protection.md` (the 30 days).
-Not proven: the audit log has no purge yet; the jobs have not been watched over real time.
+Audit log rows are removed after 12 months, money actions and the newest row excepted (`supabase/tests/database/99-audit-checkpoint.test.sql`).
+Not proven: the jobs have not been watched over real time.
 
 ### 16. Is any real data used?
 

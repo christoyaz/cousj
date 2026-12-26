@@ -21,8 +21,10 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
   place nodes of the same names, read from OpenFreeMap's vector tiles (fetched 24 Dec 2026), rounded to four
   decimals. © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright. This data is under
   the Open Database License 1.0, not the Apache License, Version 2.0.
-  The `corrected` points of four towns in the same file (read 26 Dec 2026) are such points too, and the migration
-  `supabase/migrations/20261225351500_b15_reference_places.sql` holds them and the 30 places under the same licence.
+  The points of Jdeideh and Beit Mery in `supabase/seed/demo.json` and the `corrected` points of Mansourieh and
+  Zouk Mosbeh in `demo-places.json` are such points too (read 26 Dec 2026), and the migrations
+  `supabase/migrations/20261225351500_b15_reference_places.sql` and `20261225353700_b15_town_points.sql` hold them
+  and the 30 places under the same licence.
 - Map style (B14a): `apps/mobile/assets/map/cousj-light.json`, built by `tools/map-style/` from its pinned
   copy `tools/map-style/liberty.upstream.json`, is adapted from OpenFreeMap's Liberty style
   (hyperknot/openfreemap-styles, MIT, Copyright (c) 2023 Zsolt Ero), a fork of OSM Liberty (maputnik/osm-liberty), itself a fork of the
@@ -35,6 +37,10 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
 - Console map preview (B44): MapLibre GL JS (`maplibre-gl`, BSD 3-Clause License) and `pmtiles` (BSD 3-Clause
   License, Protomaps) are shipped in the console's build (ADR 0025). The preview shows the attribution
   © OpenStreetMap contributors © OpenMapTiles.
+- Vehicle consumption data (B57): `tools/data/sources/ademe-cars.csv` and `supabase/seed/vehicle_models.csv` come
+  from ADEME's « ADEME - Car Labelling » dataset (https://data.ademe.fr/datasets/ademe-car-labelling), data of
+  15 Dec 2026, Licence Ouverte / Etalab 2.0. Changed by CoUSJ: trimmed to the listed models, and the published
+  figures multiplied by 1.20. This data is under that licence, not the Apache License, Version 2.0.
 In the repository only, not shipped in the app: the vendored AI-assistant skills in `.claude/skills`
 (B04d): `expo-router`, Copyright (c) 2025-present 650 Industries, Inc. (aka Expo), MIT; `react-native-testing`,
 Copyright (c) 2018 Callstack and Rally Health, MIT; `expo-animation` (from expo/skills), Copyright (c) 2026 Emil
