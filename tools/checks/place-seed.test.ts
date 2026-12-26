@@ -4,7 +4,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { demoPlaces, placesSql, pointNamed } from '../seed/seed.ts';
+import { demoPlaces, placesSql, pointNamed, seededPoint, keptPlacesSql } from '../seed/seed.ts';
 import { read, repoRoot } from './lib/repo.ts';
 
 const folder = 'supabase/migrations';
@@ -91,5 +91,42 @@ describe('the town points migration', () => {
     expect(sql.match(/\b(?:update|insert into|delete|truncate|drop|alter)\b/giu)).toEqual([
       'update',
     ]);
+  });
+});
+
+// The app names a pin by the locality of the nearest place (svc.pin_context), so after a load of the demo data each
+// town's own demo point must still read as that town (the demo script names Zouk Mosbeh).
+describe('the names of the demo pins', () => {
+  const metres = (a: [number, number], b: [number, number]): number => {
+    const rad = Math.PI / 180;
+    const x = (b[0] - a[0]) * rad * Math.cos(((a[1] + b[1]) / 2) * rad);
+    return Math.hypot(x, (b[1] - a[1]) * rad) * 6_371_000;
+  };
+  const places = demoPlaces().map((p) => ({ ...p, at: seededPoint(p) }));
+  const own = demoPlaces().filter((p) => {
+    try {
+      pointNamed(p.name);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  it('covers the towns of the demo', () => {
+    expect(own.map((p) => p.name)).toEqual(expect.arrayContaining(['Zouk Mosbeh', 'Mansourieh']));
+  });
+
+  it.each(own.map((p) => [p.name, p.locality] as const))('reads %s as %s', (name, locality) => {
+    const pin = pointNamed(name);
+    const nearest = places
+      .map((p) => ({ locality: p.locality, d: metres(pin, p.at) }))
+      .sort((a, b) => a.d - b.d)[0];
+    expect(nearest?.locality).toBe(locality);
+  });
+
+  it('puts a moved town back where its seeded trips expect it', () => {
+    expect(keptPlacesSql()).toMatch(
+      /update public\.places set location = 'SRID=4326;POINT\(35\.6125 33\.968\)'[^;]*e542c6b7-5100-46a7-840a-610bb872f36b/u,
+    );
   });
 });
