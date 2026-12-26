@@ -451,3 +451,6 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_set_commute_counterfactual_p_answer text
     reason: by design (04 §8.1; 02 DM-1), profile_private has no client write, so an active member stores its own commute answer here; it takes one listed value, updates auth.uid()'s row only and refuses while features.pricing is off, proved by the same pgTAP file (B72)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_enter_fuel_price_p_grade public.fuel_grade, p_price_lbp_per_20l bigint, p_effective_on date, p_source_url text, p_decision_no text, p_reason text
+    reason: by design (06 §9.12; 04 §7.7.1), an admin types a fuel price since no table has a client write; SECURITY DEFINER behind private.require_staff('admin') with MFA and a reason, audited, proved by supabase/tests/database/92-fuel-entry.test.sql
