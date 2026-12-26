@@ -146,30 +146,30 @@ steps:
     notes: Phone clip and device notes recorded (#59).
   B05:
     status: in-progress
-    notes: Token package done; B05b still lacks the component gallery and its screenshots.
+    notes: Token package done. B05b lacks the gallery screenshot flow on main and its font 2.0 run.
   B05a:
     status: done
     pr: 71
     notes: Token package merged (#71).
   B05b:
     status: in-progress
-    notes: 'No dev gallery route, gallery flow or four-setting screenshots; bundled Inter font also absent. Primitives, strips and states are on main.'
+    notes: 'Gallery and Inter font on main. Missing: screenshot flow (step/b05b-gallery-shots), a pass at font 2.0, UD-READY item 3.'
   B06:
     status: in-progress
-    notes: 'ios-fallback.yml not built (waits for the student answer on B06b); Codemagic run, video, minutes and tinted icon shot owed.'
+    notes: 'Lane, iOS suites and variables on main; no Codemagic run yet (student). ios-fallback.yml waits for the B06b answer.'
   B07:
     status: done
     pr: 53
     notes: Keycloak realm merged (#53).
   B08:
     status: in-progress
-    notes: Code on main; only a phone run or the student is missing. All code on main; only the B08b phone sign-in and sign-out clip is missing.
+    notes: Code on main; sign-in and sign-out passed on the emulator. Only the phone clip is missing.
   B08a:
     status: done
     pr: 76
     notes: Sign-in plumbing merged (#76).
   B08b:
-    notes: 'Code on main; only a phone run or the student is missing. Screens done; sign-in, sign-out, refused flows passed on emulator 24 Dec (run 51593884949, fix branch). Missing: phone run and clip.'
+    notes: 'Code on main; sign-in and sign-out passed on the emulator. Only the phone clip is missing.'
     status: in-progress
   B09:
     status: done
@@ -200,7 +200,7 @@ steps:
     notes: 'Realtime plumbing merged (#94) with integration run recorded.'
   B13:
     status: in-progress
-    notes: Code on main; only a phone run or the student is missing. Schema and dispatch merged; only B13c device work left.
+    notes: Schema and dispatch merged. Only the B13c phone check is left.
   B13a:
     status: done
     pr: 96
@@ -210,20 +210,20 @@ steps:
     pr: 97
     notes: 'Dispatch functions and fake push server merged (#97).'
   B13c:
-    notes: 'Code on main; only a phone run or the student is missing. Student push credentials and Firebase file variable, then push clip, lock-screen shot and p95 on phone.'
+    notes: 'Code on main. Missing: push clip, lock-screen shot and p95 from a phone.'
     status: in-progress
   B14:
     status: in-progress
-    notes: Tiles pipeline done; map chips and numbered stops, plus device screenshots, still missing.
+    notes: 'Map, markers and chips on main. Missing: attribution assertion, third-party-request record, phone and iOS checks.'
   B14a:
     status: done
     notes: 'Tiles and style tools on main; first real Lebanon build ran and was sent to staging 24 Dec (map-data run 51611411290).'
   B14b:
     status: in-progress
-    notes: 'Chip drawing module, numbered stops, time and campus chips not built; reference screenshots, S-UI-2, phone and iOS map checks owed.'
+    notes: 'Chips, numbered stops and clusters on main. Missing: phone and iOS screenshots and checks.'
   B15:
     status: in-progress
-    notes: 'The route-retry job is built (B36 part 5c). No edge-fetch-safe Semgrep rule, no routing log proof (PT-LOG-01). Graph built 24 Dec but not sent to staging.'
+    notes: 'Route retry, fetch check, log proof, golden check merged; graph on staging 26 Dec. Left: seeded places and routes.'
   B16a:
     status: done
     notes: 'Production compose, Caddy, host scripts, ops-health and sign-in settings checks on main.'
@@ -242,40 +242,40 @@ steps:
     status: done
   B23:
     status: in-progress
-    notes: '30 places and golden routes landed. Pinned route_cache rows, production refusal of seeded database (T-SEED), and timed staging reset are absent.'
+    notes: 'Production refusal and nightly reset workflow merged. Missing: pinned route_cache rows, reset key, timed staging reset.'
   B24:
-    status: in-progress
-    notes: 'Code on main; only a phone run or the student is missing. Screens and RPCs on main. Only onb-01 run missing: flow exists, no recorded passing run.'
+    status: done
+    notes: 'onb-01 passed on the emulator, 24 and 25 Dec.'
   B25:
     status: in-progress
-    notes: 'Code on main; only a phone run or the student is missing. Inbox, push prompt, routing on main. Missing: notif-01 and link-01 runs, staging push clip on phone.'
+    notes: 'link-01 passed on the emulator. Missing: notif-01 run and a staging push on the phone.'
   B26:
     status: in-progress
-    notes: 'About page still version and build only: no authors, licences, map credits, logo or AI-use line (M66b). TalkBack notes owed.'
+    notes: 'About has credits, licences, authors and AI line. Missing: TalkBack notes (phone); USJ logo waits for USJ files.'
   B27:
     status: in-progress
-    notes: 'pin-01, priv-01 and map-01 runs owed.'
+    notes: 'pin-01 and map-01 M17 passed 25 Dec. priv-01 has no lane setup and has not run.'
   B28:
     status: in-progress
-    notes: 'pub-01 has no iOS path; Android runs for two campuses owed.'
+    notes: 'pub-01 passed on Android for one campus. Missing: second-campus run and the iOS lane run.'
   B30:
     status: in-progress
-    notes: 'trip-quote has no refine mode, so search detours stay estimates. EXPLAIN and p95 records absent; find-01, home-01 not run.'
+    notes: 'Refine mode on main; find-01 and home-01 passed. Missing: p95 record, map-01 M23 run, find-03 search run.'
   B31:
     status: in-progress
-    notes: 'The M26 part of map-01 is not written; find-01 run owed. RU-EXP not named in any test.'
+    notes: 'find-01 request passed; RU-EXP tested. Missing: map-01 M26 (flow written, no lane setup).'
   B34:
     status: in-progress
-    notes: 'Code on main; only a phone run or the student is missing. Reminders and lock-screen text on main. Missing: lock-screen screenshot from a phone.'
+    notes: 'Reminders and lock-screen text on main. Only the phone screenshot is owed.'
   B35:
-    status: in-progress
-    notes: 'Code on main; only a phone run or the student is missing. Chat on main. Missing: chat-01 and chat-02 runs. RU-CHAT not named in tests.'
+    status: done
+    notes: 'Chat on main. Emulator: chat-01 passed in run 51832363317 (run red on edit-time only), chat-02 in 51526829793 (branch, 24 Dec).'
   B36:
     status: in-progress
-    notes: 'Route recompute (svc.apply_route_recompute), remove-passenger screen and weekly scope choice on edit and cancel sheets are absent; trips flows unrun.'
+    notes: 'All built. trips-01 and trips-02 passed on the emulator; trips-03 has never run.'
   B38:
     status: in-progress
-    notes: 'map-01 flow parts for M23 and M26 written (never run on a device); the URL logger of day-02 is on step/b38-nav-url-logger, a workflow-file change that waits for a merge by the student or the PC manager; day-01, day-02, arr-01, arr-02 runs and the S-NAV-1 spike owed.'
+    notes: 'Screens on main; day-02 and arr-01 passed. Owed: day-01, arr-02, map-01 part 2 runs and the S-NAV-1 spike.'
   B62:
     notes: 'Retired id: moved to B38a on 8 Oct, so no work is owed here. Exclude from counts.'
     status: planned
@@ -293,61 +293,61 @@ steps:
     status: planned
   AT-3:
     status: in-progress
-    notes: 'Brand tokens, app icon and splash on main; screenshots and user guide images not regenerated.'
+    notes: 'Brand, icon, splash on main. Open: console screenshots and amendment now; member images need an emulator run.'
   B33:
     status: in-progress
-    notes: 'Accept and decline built. Flow req-02 (auto-withdraw) is written and has not run on a device; req-01 passed on the emulator in android-e2e run 51633323061 (24 Dec, docs/rcm.yaml).'
+    notes: 'req-01 passed; req-02 written and wired, not yet run.'
   B39:
-    status: in-progress
-    notes: 'Report and block landed. Community filter hit counter, automatic report after three hits, refused-send cap and request-note filter absent; safe-01 unrun.'
+    status: done
+    notes: 'Report, block, filter counter, automatic report, send cap and note filter on main; safe-01 passed.'
   B32:
     status: in-progress
-    notes: 'App calls pin refine but trip-quote refuses that mode: server context and function part absent. find-02, find-03 also unrun.'
+    notes: 'Pin refine on main. Missing: find-02 passenger half, find-03 CSM flow setup, both runs.'
   B19:
     status: in-progress
-    notes: 'Code on main; only a phone run or the student is missing. Code and sign-out test (stand-in provider) on main; Keycloak logout page still to be seen on staging.'
+    notes: 'Code and browser tests on main. Only the staging logout page and session record are missing.'
   B43:
     status: in-progress
-    notes: 'Delete account pages and route, privacy summary, served delete-account web page, T-VER-7, PT-PRIV-02, priv-03 absent.'
+    notes: 'Delete screen, export and retention on main. Missing: delete-settle-first flow, PT-PRIV-02 rest, audit checkpoint, public delete-account page (wording: student).'
   B29:
-    status: in-progress
-    notes: 'Missing: update_trip_series and its screen scope, dst-reanchor job, list_my_series, get_trip_series.'
+    status: done
+    notes: 'All series calls and dst-reanchor on main; pub-02 passed on the emulator.'
   B38a:
     status: in-progress
-    notes: 'Sharing code on main. Log search for coordinates (log-grep, PT-LIVE-05) not built. Also day-03 run and iOS video owed.'
+    notes: 'Sharing on main; day-03 passed. Owed: log search of route, proxy and database sinks, iOS video.'
   B42:
     status: done
     notes: 'Contest RPCs, C04 pages and browser spec on main.'
   B47:
     status: in-progress
-    notes: Limits for contests and live starts, and the search flag's server part (the console page is later); T-CAMP-6 and search EXPLAIN evidence absent; campus sweep never run.
+    notes: 'Limits, deep links, T-CAMP tests, search plan, campus sweep done. Owed: off-01, a11y-02, spoofed-header run.'
   B38b:
     status: in-progress
-    notes: 'Live range on the trip day, Home next ride and trip page. OSRM on staging unverified.'
+    notes: 'Live range on trip day, Home and trip page. Missing: ETA source label and airplane-mode check.'
   B40:
-    notes: 'Safety cancel built (server call and console panel). A closed report keeps legal_hold by design; the retention job purges the chat on time (03 §3.17).'
+    notes: 'Reports, sanctions and safety cancel on main; legal_hold stays by design. Left: console controls to sanction a deleted member and lift that ban.'
     status: in-progress
   B38c:
     status: in-progress
-    notes: 'Code on main; only a phone run or the student is missing. Detector, marks, 15-minute replacement on main. Missing: day-04 and day-05 runs, real geofence run on a phone.'
+    notes: 'Detector and late marks on main. day-04 and day-05 never run; a real geofence run on a phone is owed.'
   B99:
     status: planned
-    notes: Self-pentest after the freeze not started; no pentest report. Local pentest tools belong to B50.
+    notes: 'Run waits for the freeze. Open now: WAF blocking mode, Annex J, report skeleton. No report yet.'
   B100:
     status: in-progress
-    notes: 'Edge rate limit module, preflight, the runbooks and the maintenance calendar exist; most runbooks have never been run. Missing: release.md, production-mode smoke, scans, staging walk-throughs.'
+    notes: 'Runbooks and calendar exist, most never run. Open: release.md, Trivy pin, production-mode smoke, scans, walk-throughs.'
   B101:
     status: in-progress
-    notes: 'part 1 landed: the k6 runner, the own-hosts-only guard, the k6 script and a public-config smoke on the local stack; open: the signed-in morning peak, Realtime connections, EXPLAIN plans, a staging run (Christo knows first)'
+    notes: 'k6 runners and staging reads on main. Open: publish p95, staging run against targets, memory, TD report.'
   B102:
     status: in-progress
-    notes: 'Some labelling and screen-reader fixes landed. Missing: full pass of core screens, TalkBack and font-scale runs, results table in the TD.'
+    notes: 'Some labelling fixes landed. Missing: full pass, TalkBack and font-scale runs, results table in the TD.'
   B17:
     status: in-progress
-    notes: 'No weekly compose-smoke (PT-RATE-06) or nightly log-grep (PT-LOG-01). Alert e-mail and restore drill on host unrecorded.'
+    notes: 'compose-smoke passes; nightly log search built but off. Missing: alert e-mail record and host restore drill.'
   B46:
     status: done
-    notes: 'Overview on main; stack spec checks seed counts, passed 3 of 3 locally (PR 808); CI does not run it.'
+    notes: 'Overview on main; CI runs the seeded console spec.'
   B16b:
     status: done
     notes: 'Deploy workflow and preflight on main, deploying after each merge.'
@@ -356,64 +356,64 @@ steps:
     notes: 'Users and Staff pages, Manage roles link and browser specs on main.'
   B45:
     status: in-progress
-    notes: 'Rules, settings and reference pages on main. Shared bounds fixtures for Vitest and pgTAP (06 section 11) not found.'
+    notes: 'Rules, settings, reference pages and bounds fixtures on main. Golden changed-setting cases not found.'
   B20:
-    status: in-progress
-    notes: 'Audit page and catalogue test done; campus, place and legal-text saves lack a test that exactly one audit row is written.'
+    status: done
+    notes: 'Each staff save writes one audit row (pgTAP); member and contest trails on the console.'
   B44:
-    status: in-progress
-    notes: 'Campuses, gates and the calendar (page C08 and the holiday calls) are built. Missing: places other than campus gates.'
+    status: done
+    notes: 'Campuses, gates and calendar pages with their calls and browser specs on main.'
   B50:
     status: in-progress
-    notes: 'Attack script landed. ZAP, testssl, MobSF, committed report pack, finding dispositions and unbuilt pentest rows are missing.'
+    notes: 'Attack script, pentest suites and MobSF on main. Open: partial rows, PT-BOPLA-04, web scan, candidate scan.'
   B21:
     status: in-progress
-    notes: 'Nightly Android, changed and log-grep jobs, android-compat, pseudo-locale, F3 ADR not built; no three green nights, iOS auth-01 video or measured minutes.'
+    notes: 'Nightly, compat, pseudo-locale and ADR 0033 on main; Android nightly off. Missing: 3 green nights, iOS video, minutes in the TD.'
   B22:
     status: in-progress
-    notes: 'Gate record drafted only; depends on B21. Container name still copied across tools; device, staging and iOS checks, nightly lane, student sign-off and tag open.'
+    notes: 'Gate record drafted and out of date; device, staging and iOS checks, sign-off and tag open.'
   B51:
     status: in-progress
-    notes: 'TD and SD chapters drafted but still hold unfilled sections; generated parts and student review open.'
+    notes: 'TD and SD drafts on main with TODO(docs) left; student review owed.'
   B52:
     status: in-progress
-    notes: 'Guide drafts on main. User guide has no screenshots; install guide not followed on the PC; docs index check open.'
+    notes: 'Guide drafts and console screenshots on main. Missing: member screenshots, index rows, PC install.'
   B16:
     status: in-progress
-    notes: Host and deploy work; staging checks of B16c not built or run.
+    notes: Host and deploy done; only the B16c checks are left.
   B16c:
     status: in-progress
-    notes: No staging Realtime non-member, testssl or PT-RATE-05 check, no S-EDGE-1 or RAM record; phone sign-in clip owed.
+    notes: 'Staging checks built, not run. Missing: testssl, outsider and rate runs, RAM and S-EDGE-1 records, phone sign-in clip.'
   B37:
     status: in-progress
-    notes: Table, ending and weekly cancel landed. Nothing lets a passenger book a weekly seat or renews it; no app choice, no every-Monday flow.
+    notes: Weekly request, accept, renewal and stop on main. Flow never run and lacks the next-week check.
   B48:
     status: in-progress
-    notes: No G-C record, grouped dependency pass, store-policy check or iOS evidence; depends on open core steps; student sign-off and tag.
+    notes: 'G-C record and store checks drafted. Missing: deps/g-c pass, whole verify, iOS evidence, sign-off and tag.'
   B49:
     status: in-progress
-    notes: No scheduled Android run on API 34 and 36, no three green nights, iOS videos or full start-up baseline.
+    notes: Size baseline recorded (JS over budget). No Android nightly yet, no three green nights, iOS videos or timing.
   B50a:
     status: in-progress
-    notes: WAF config, local test and drafts on main. Weekly waf-lane job, PT-LOG-01 and two staging detection runs absent.
+    notes: 'WAF lane and weekly job on main; one detection run. Owed: second run, findings, PT-WAF-05, waf staging names.'
   B55:
     status: in-progress
-    notes: Gate record drafted only. Demo tape, core deck v0, student yes and tag absent.
+    notes: Core deck is on main; gate record of 24 Dec is stale. Tape, student yes and tag owed.
   B56:
     status: done
-    notes: X1 design re-check signed in the review log under delegation, Tue 15 Dec.
+    notes: X1 design re-check signed in the review log by Claude under delegation, Tue 15 Dec.
   B58:
     status: in-progress
-    notes: Log redaction landed (#934); the photo work is absent.
+    notes: Only log redaction merged. Upload and photo-link work is on step/b58-photo-db; no M45 screens on main.
   B89:
     status: done
-    notes: X7 design pass signed in the review log, with the M69 and M70 boards drawn.
+    notes: X7 design pass signed in the review log by Claude under delegation, Tue 15 Dec; M69 and M70 boards drawn.
   B104:
     status: in-progress
-    notes: 'Base seed has pins, safety data and Verified histories. Core: density on every campus both ways, two weeks of past commutes. Missing: reset under 30 s (about 65 s on a cloud VM), extras data (ratings, wallet).'
+    notes: 'Campuses, past commutes, ratings seeded. Open: reset under 30 s, car and price scene data.'
   B105:
     status: in-progress
-    notes: 'TD and FS chapters drafted. Missing: remaining unfilled sections in several chapters, PDF build record, sign-off.'
+    notes: 'Chapters drafted. Open: extras FS sections, generated tables, TODOs, PDF builds beyond the docs index, sign-off.'
   B106:
     status: in-progress
     notes: 'SD chapters drafted. Missing: unfilled sections, security results, pentest report, evidence pack, PDF, sign-off.'
@@ -425,25 +425,79 @@ steps:
     notes: 'Deployment guide drafted. Missing: rehearsal on a fresh VM with 06a to 06c, transcript, restore drill, DEP clip, sign-off.'
   B109:
     status: in-progress
-    notes: 'User and admin guides drafted. Missing: extras sections, member screenshots, sign-off.'
+    notes: 'User and admin guides drafted. Open: extras sections, screenshots, FAQ match, sign-off.'
   B112:
     status: in-progress
-    notes: 'Question bank and draft demo script on main. Missing: the deck, timed rehearsals, demo script acceptance.'
+    notes: 'Deck and question bank on main. Open: update for extras, export, rehearsal log, timed rehearsals.'
   B113:
     status: in-progress
-    notes: 'Handover drafts on main. Missing: the dated plan (still unfilled), recorded walkthrough and its link.'
+    notes: 'Three handover drafts on main. Open: finish them, walkthrough script and recording.'
   B69:
     status: in-progress
-    notes: 'part 1: the fuel, electricity and exchange-rate tables'
+    notes: 'Tables, settings, fuel reader, hourly job and manual entry built. Left: other admin calls, C12, jump hold, retention.'
   B79:
     status: in-progress
-    notes: 'database part: the numbers setting and the share card; the screen follows'
+    notes: 'Screen, share card and switch built. Left: interrupt link, offline share, car on the card, e5-01.'
   B57:
     status: in-progress
-    notes: piece 1 (tables, rights, retention, export, deletion) built; calls, model seed and screens to follow
+    notes: 'Car tables, calls, screens and publish built, switched off. Left: model seed, share card, change car on a ride, e1-01.'
   B70:
     status: in-progress
-    notes: part 1 the computation; the trip, the bookings and the wiring are part 2
+    notes: 'Formula and price columns built (#1172); publish choice in #1174. Left: edit, invite, accept, renewal, settlement.'
   B68:
     status: in-progress
-    notes: the design is written; the sign-off the card asks for is the student's
+    notes: Design merged (#1167). Only the sign-off record is left.
+  B53:
+    status: planned
+    notes: Needs testers and a date from the student; no script or findings sheet yet.
+  B61:
+    status: planned
+    notes: Design is on a branch; parked until the student answers on live traffic.
+  B72:
+    status: in-progress
+    notes: 'Records, totals and Your impact built, switched off. Left: money and rush-hour figures, console block, demo data.'
+  B74:
+    status: in-progress
+    notes: Design pass is on step/b74-x4-design, not on main or signed.
+  B75:
+    status: in-progress
+    notes: 'Ratings built, switched off. Left: e4-01 has never run; no Rate on past trips.'
+  B76:
+    status: done
+    notes: Counts, My ratings, person card, request reads and console ratings built, switched off.
+  B77:
+    status: in-progress
+    notes: Gate G-X4 drafted, not passed; needs privacy notice, staging switch, clip and the student's decision.
+  B78:
+    status: in-progress
+    notes: Design pass is on step/b78-x5-design, not on main or signed.
+  B81:
+    status: in-progress
+    notes: Design and boards on a branch; hallway test and signature owed; parked until Sunday.
+  B91:
+    status: in-progress
+    notes: Built on unmerged step/b91 branches; nothing on main yet.
+  B93:
+    status: in-progress
+    notes: Built on an unmerged branch; being landed.
+  B94:
+    status: in-progress
+    notes: Built on unmerged step/b94 branches; waits for the saved-places work (same functions).
+  B95:
+    status: in-progress
+    notes: Built on an unmerged branch (step/b95-admin-stats).
+  B96:
+    status: in-progress
+    notes: Built on unmerged step/b96 branches; nothing on main yet.
+  B98:
+    status: planned
+    notes: Not started. The record can be drafted now; final flags and signature come after Mon 4 Jan.
+  B110:
+    status: planned
+    notes: Not started. release.yml and SBOM can be built now; builds and the student's tag come after the freeze.
+  B111:
+    status: in-progress
+    notes: 'Shot list and security clip script drafted. Open: captions, extras in the shot list, recording after the freeze.'
+  B114:
+    status: planned
+    notes: Not started. Drafts can be written now; submission is the student's.

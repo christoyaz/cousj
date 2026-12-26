@@ -18,7 +18,7 @@ Design: [08 §19](../design/08-security-privacy.md). Operations detail: DG [chap
 | Error tracking                                    | none: no error server ([ADR 0017](../adr/0017-staging-host-and-stack.md))                                                                      |                                 | Not used                                                               |
 | `private.job_runs`                                | job name, times, row counts, SQLSTATE                                                                                                          | 90 days                         | Built                                                                  |
 
-The design's test that searches all logs for e-mails, tokens and coordinates after an end-to-end run (PT-LOG-01) is **not built**. The local test WAF lane checks only its own logs (`tools/waf/lane.int.test.ts`). For the rest, the "no personal data in logs" rule rests on code review.
+The design's test that searches all logs for e-mails, tokens and coordinates after an end-to-end run (PT-LOG-01) is partly built. In CI, a test runs a live trip on the local stack and searches its container logs for messages, labels, tokens, coordinates, names and e-mails (the local sign-in server logs names and e-mails at its local level). A nightly search of staging's logs is built and switched off. Not searched: the route server, proxy logs, database tables and dumps. The local test WAF lane checks only its own logs (`tools/waf/lane.int.test.ts`).
 
 ## The audit log
 
@@ -55,4 +55,4 @@ The runbook [RB-IR](../runbooks/incident.md) is written and **has not been walke
 - Lebanon's Law 81/2018 has no breach-notification duty (08 §19.5); the design adopts 72 hours to inform affected members, following the GDPR benchmark. Who sends the notice is USJ's decision.
 - Report a vulnerability privately as [`SECURITY.md`](../../SECURITY.md) says.
 
-TODO(docs): RB-IR walked on staging (B100); PT-LOG-01 result; audit retention and checkpoint (B43).
+TODO(docs): RB-IR walked on staging (B100); PT-LOG-01 on staging; audit retention and checkpoint (B43).
