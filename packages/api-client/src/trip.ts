@@ -5,8 +5,8 @@
 // error (03 §1.3), a fault on the way (`timeout`, `network`, `edge_blocked`), or the `unknown` error on a
 // malformed answer, which keeps nothing the server sent. The caller owns the time limit and passes its abort
 // signal. publishTrip sends only what the driver chose, the quote and the idempotency key: the server computes
-// the route, the stops and any price (CLAUDE.md, extra 3), and the car, the cost share and instant booking
-// come with B71 and B90; the car is the driver's own (B57). publishSeries (B29) sends the weekly repeat the same way: the weekday, the two
+// the route, the stops and any price (CLAUDE.md, extra 3); the cost share and instant booking come with B71
+// and B90, and the car is the driver's own (B57). publishSeries (B29) sends the weekly repeat the same way: the weekday, the two
 // local times and the first date, never an instant or a date list, since the server makes the dates. The point is personal data: never log the input.
 import {
   parseCampuses,
