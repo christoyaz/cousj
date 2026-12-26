@@ -66,6 +66,7 @@ export * from './src/admin-sanctions.ts';
 export * from './src/admin-settings.ts';
 // B45: the console's reference data.
 export * from './src/admin-reference.ts';
+export * from './src/admin-fuel.ts';
 export * from './src/admin-staff.ts';
 export * from './src/admin-users.ts';
 export * from './src/emergency.ts';

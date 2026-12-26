@@ -704,6 +704,14 @@ export {
   type PreviewHolidayInput,
   type SaveHolidayInput,
 } from './src/admin-holidays.ts';
+// B69: the console's fuel price page.
+export type { FuelDecision, FuelPrices, FuelRow } from '@cousj/schemas';
+export {
+  adminDecideFuelPrice,
+  adminListFuelPrices,
+  type DecideFuelClient,
+  type ListFuelClient,
+} from './src/admin-fuel.ts';
 // B41: the console's Staff list.
 export type { RoleGranted, RoleRevoked, StaffMember } from '@cousj/schemas';
 export {
