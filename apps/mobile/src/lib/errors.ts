@@ -41,6 +41,7 @@ const KEYS = {
   duplicate_holiday: tk('errors.duplicate_holiday'),
   duplicate_request: tk('errors.duplicate_request'),
   forbidden: tk('errors.forbidden'),
+  fuel_price_invalid: tk('errors.fuel_price_invalid'),
   gate_too_far: tk('errors.gate_too_far'),
   horizon_exceeded: tk('errors.horizon_exceeded'),
   idempotency_key_reused: tk('errors.idempotency_key_reused'),
