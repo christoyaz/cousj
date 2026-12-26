@@ -1523,6 +1523,13 @@ describe("EditTripRoute, the ride's car (X1)", () => {
       expect(sent()).toEqual({ seats_total: 4, vehicle_id: ONE });
     });
 
+    it('does not promise a car for a ride that has none chosen', async () => {
+      mockTripCar = null;
+      await chooseWeeks();
+      await screen.findByRole('radio', { name: 'Zephyrine Arc · Grey' });
+      expect(screen.queryByText(/note and car shown here/)).toBeNull();
+    });
+
     it("leaves the weeks' car alone while the cars are not on screen", async () => {
       mockCars = { status: 'error' };
       await chooseWeeks();

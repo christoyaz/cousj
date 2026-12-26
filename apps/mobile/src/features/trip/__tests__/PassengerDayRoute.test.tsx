@@ -243,6 +243,15 @@ describe('TripDayRoute for a booked passenger', () => {
     });
   });
 
+  it('reads the car again once the driver has edited the trip', async () => {
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Pickup');
+    await waitFor(() => expect(calls('get_trip_vehicle')).toHaveLength(1));
+    mockTrip = page({ edit_seq: 1 });
+    await act(() => mockTopicChanged?.());
+    await waitFor(() => expect(calls('get_trip_vehicle')).toHaveLength(2));
+  });
+
   it('shows "On the way · live" once the trip is under way, and no pickup range after my pickup', async () => {
     mockNow = at('07:50');
     mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
