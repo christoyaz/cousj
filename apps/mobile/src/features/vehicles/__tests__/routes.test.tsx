@@ -1,9 +1,9 @@
-// M46 and M47 wired (05 §3.2 `(app)/profile/vehicles`; review-log X1): the list is read, Save sends one
-// upsert_vehicle with a key and goes back, Remove sends delete_vehicle, and a refusal stays on the form. The
-// server calls are fakes. Fictitious values only.
-import { fireEvent, screen } from '@testing-library/react-native';
+// M46 wired (05 §3.2 `(app)/profile/vehicles`; review-log X1): the list is read and a row or Add a car is opened.
+// The server calls are fakes. Fictitious values only.
+import { fireEvent, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { MyCarsRoute } from '../screens/MyCarsRoute';
+import { useMyVehicles } from '../useMyVehicles';
 
 const mockRouter = {
   back: jest.fn(),
@@ -11,15 +11,12 @@ const mockRouter = {
   replace: jest.fn(),
   push: jest.fn(),
 };
-let mockId = 'new';
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => mockRouter,
-  useLocalSearchParams: () => ({ vehicleId: mockId }),
   useFocusEffect: (effect: () => void | (() => void)) =>
     jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]),
 }));
-jest.mock('expo-crypto', () => ({ randomUUID: () => '00000001-0000-4000-8000-000000000000' }));
 jest.mock('../../../lib/supabase', () => ({ getSupabase: () => ({}) }));
 
 const CAR = {
@@ -35,15 +32,9 @@ const CAR = {
   isDefault: true,
 };
 const mockList = jest.fn();
-const mockSave = jest.fn<unknown, [unknown, Record<string, unknown>]>();
-const mockDelete = jest.fn<unknown, [unknown, string]>();
-const mockSearch = jest.fn();
 jest.mock('@cousj/api-client', () => ({
   ...jest.requireActual<object>('@cousj/api-client'),
   listMyVehicles: (...args: unknown[]) => mockList(...args) as unknown,
-  upsertVehicle: (client: unknown, input: Record<string, unknown>) => mockSave(client, input),
-  deleteVehicle: (client: unknown, id: string) => mockDelete(client, id),
-  searchVehicleModels: (...args: unknown[]) => mockSearch(...args) as unknown,
 }));
 
 const ok = (data: unknown) => Promise.resolve({ data, error: null });
@@ -52,9 +43,7 @@ const refused = (code: string, params: object = {}) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockId = 'new';
   mockList.mockReturnValue(ok([CAR]));
-  mockSearch.mockReturnValue(ok([]));
 });
 
 describe('MyCarsRoute', () => {
@@ -64,6 +53,14 @@ describe('MyCarsRoute', () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/profile/vehicles/${CAR.id}`);
     await fireEvent.press(screen.getByRole('button', { name: 'Add a car' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/profile/vehicles/new');
+  });
+
+  it('keeps no car once the server says the extra is off', async () => {
+    mockList.mockReturnValue(
+      refused('invalid_input', { field: 'vehicles', rule: 'not_available' }),
+    );
+    const { result } = await renderHook(() => useMyVehicles());
+    await waitFor(() => expect(result.current.state).toEqual({ status: 'off' }));
   });
 
   it('says the cars could not be read and reads again', async () => {
