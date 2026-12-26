@@ -34,6 +34,11 @@ let mockUnread = 0;
 let mockRatings: unknown[] = [];
 
 import { resetConnection, setConnection } from '../../../lib/connection';
+const mockKeep = jest.fn<Promise<void>, [readonly { tripId: string }[], string, Date]>();
+jest.mock('../../offline-card', () => ({
+  saveOfflineCards: (rows: readonly { tripId: string }[], sides: string, now: Date) =>
+    mockKeep(rows, sides, now),
+}));
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string, args: Call['args']) => ({
@@ -86,6 +91,7 @@ beforeEach(() => {
   mockCalls.length = 0;
   mockRespond = answerUpcoming([]);
   mockUnread = 0;
+  mockKeep.mockReset().mockResolvedValue(undefined);
   mockRatings = [];
 });
 
@@ -179,6 +185,24 @@ describe('TripsScreen (M12) wired to list_my_trips', () => {
     );
     await fireEvent.press(row);
     expect(rendered.getPathname()).toBe(`/trip/${TRIP}`);
+  });
+
+  it('hands what it read to the offline cards, and nothing when a read failed (B96)', async () => {
+    mockRespond = answerUpcoming([drive]);
+    await Promise.resolve(renderTrips());
+    await screen.findByRole('button', { name: /From CST Mar Roukoz/ });
+    expect(mockKeep).toHaveBeenCalledTimes(1);
+    expect(mockKeep.mock.calls[0]?.[0].map((row) => row.tripId)).toEqual([TRIP]);
+    expect(mockKeep.mock.calls[0]?.[1]).toBe('all');
+    await cleanup();
+    mockKeep.mockClear();
+    mockRespond = (call) =>
+      Date.parse(call.args.p_from) >= NOW.getTime() - 1000
+        ? ok([drive])
+        : Promise.resolve({ data: null, error: { message: 'x' }, status: 500 });
+    await Promise.resolve(renderTrips());
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(mockKeep).not.toHaveBeenCalled();
   });
 
   it('asks the server again for the chosen side', async () => {

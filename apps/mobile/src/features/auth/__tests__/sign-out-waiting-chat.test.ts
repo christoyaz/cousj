@@ -13,6 +13,7 @@ const ports: SignOutHerePorts = {
   removeChannels: nothing,
   unregisterPush: nothing,
   removeExport: () => undefined,
+  clearOfflineCards: () => Promise.resolve(),
   auth: { signOut: () => Promise.resolve({ error: null }) },
   revoke: nothing,
   store: { getItem: () => Promise.resolve(null), removeItem: nothing },
