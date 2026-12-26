@@ -3,7 +3,9 @@
 import type { ShareCard } from '@cousj/schemas';
 import type { TFunction } from 'i18next';
 import { formatTime } from '../../lib/time';
-import { CATEGORY_KEYS, COLOUR_KEYS, carName, formatPlate } from '../vehicles';
+// Not the vehicles index: it reaches this feature again through its screens, and the cycle leaves it half loaded.
+import { carName, formatPlate } from '../vehicles/car';
+import { CATEGORY_KEYS, COLOUR_KEYS } from '../vehicles/keys';
 
 /** "Car: Grey Toyota Yaris, plate B 123456.", or null without a car. */
 function carText(car: ShareCard['car'], t: TFunction): string | null {
