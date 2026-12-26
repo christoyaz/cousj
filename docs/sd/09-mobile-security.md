@@ -3,7 +3,7 @@
 > Sources: 08 §24 (chapter 9); 08 §16. Written at: B51 (core), B106 (complete).
 > Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
-The target is MASVS 2.1, level MAS-L1. **This is not yet verified:** no MobSF scan and none of the on-device tests (PT-MOB, PT-DL) have been run. The checks below are on source, configuration and unit tests. iOS behaviour is not verified.
+The target is MASVS 2.1, level MAS-L1. **This is not yet verified:** one MobSF static scan has been run, on a debug-signed staging build, and no on-device test (PT-MOB, PT-DL) has been run. The checks below are on source, configuration and unit tests. iOS behaviour is not verified.
 
 ## MASVS mapping
 
@@ -11,10 +11,10 @@ The target is MASVS 2.1, level MAS-L1. **This is not yet verified:** no MobSF sc
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | STORAGE-1          | Session encrypted with AES-256-GCM, key in Keychain or Keystore ([chapter 7](07-communications-storage-and-secrets.md)) | MobSF, device inspection                                                                                                   |
 | STORAGE-2          | No `console` calls in app code; push texts are generic; Android backup off                                              | `logcat` and lock-screen checks. No build step strips `console` calls.                                                     |
-| CRYPTO-1, 2        | Platform cryptography through `expo-crypto`; no app-held server secret                                                  | Bundle search (PT-MOB-02)                                                                                                  |
+| CRYPTO-1, 2        | Platform cryptography through `expo-crypto`; no app-held server secret                                                  | A test searches the exported Android bundle for secret shapes (PT-MOB-02, partial)                                         |
 | AUTH-1             | Code flow with PKCE (S256) in the system browser; the server decides every permission                                   | PT-AUTH-04 on a device                                                                                                     |
 | AUTH-2             | Not used: no local biometric lock                                                                                       | n/a                                                                                                                        |
-| AUTH-3             | Recent sign-in required for staff functions (`private.require_staff`)                                                   | The deletion request has it in the database; no screen yet (B43)                                                           |
+| AUTH-3             | Recent sign-in required for staff functions (`private.require_staff`)                                                   | The deletion screen asks for a fresh sign-in when the server requires it (component tests)                                 |
 | NETWORK-1          | No cleartext in staging and production; no custom trust configuration there                                             | testssl, MobSF                                                                                                             |
 | NETWORK-2          | Certificate pinning not done, with reasons ([chapter 7](07-communications-storage-and-secrets.md))                      | n/a                                                                                                                        |
 | PLATFORM-1         | Deep links validated ([chapter 8](08-application-security.md))                                                          | Exported components are not checked by a guard; PT-DL-01                                                                   |
@@ -26,7 +26,7 @@ The target is MASVS 2.1, level MAS-L1. **This is not yet verified:** no MobSF sc
 | CODE-4             | zod parsing, function checks and constraints                                                                            |                                                                                                                            |
 | PRIVACY-1          | Foreground location only, asked in context; a refused permission leaves the map usable                                  | Device "location denied" run (a Maestro flow exists, `e2e/maestro/privacy/location-denied-works.yaml`; no run is recorded) |
 | PRIVACY-2          | No tracking or analytics library; iOS manifest declares no tracking                                                     | MobSF tracker section                                                                                                      |
-| PRIVACY-3, 4       | Privacy centre, consents, export                                                                                        | Privacy notice, store labels, deletion screen (B43)                                                                        |
+| PRIVACY-3, 4       | Privacy centre, consents, export                                                                                        | Privacy notice, store labels, web deletion page (B43)                                                                      |
 | Resilience (MAS-R) | Not targeted: no root or jailbreak detection ([chapter 7](07-communications-storage-and-secrets.md))                    | n/a                                                                                                                        |
 
 ## Permissions
@@ -55,6 +55,8 @@ Android builds run in Expo's build service (EAS) with a signing key it manages. 
 
 ## MobSF results
 
-**Not run** (B50; nightly job not built).
+One static scan, Fri 25 Dec 2026, on a staging release APK signed with the debug key; findings and dispositions are in [the record](../../evidence/security/mobsf-android-2026-12-25.md). The release candidate is not scanned. No nightly job.
 
-TODO(docs): the MobSF results and the PT-MOB and PT-DL results (B50, B99).
+PT-MOB-02, 04 and 06 are partly covered by automated tests; PT-MOB-01 and 05 are not local.
+
+TODO(docs): the release-candidate scan and the on-device PT-MOB and PT-DL results (B50, B99).

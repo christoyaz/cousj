@@ -19,14 +19,14 @@ Data goes through `@cousj/api-client` and is parsed with `@cousj/schemas`. Desig
 
 ### Screens
 
-| Group            | Routes                                                                                                     |
-| ---------------- | ---------------------------------------------------------------------------------------------------------- |
-| Entry            | welcome, auth callback, about-you, charter, restricted, update required                                    |
-| Tabs             | home, trips, requests, chats, profile                                                                      |
-| Publish and find | pin picker, publish (index, seats, review, done), find, results                                            |
-| Trip             | trip, edit, passengers, trip day, navigate, request                                                        |
-| Other            | person, chat, notifications, block, report, driver attestation                                             |
-| Account          | profile edit, blocked members, privacy (hub, what we keep, consents, export), settings, about, help, legal |
+| Group            | Routes                                                                                                                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entry            | welcome, auth callback, about-you, charter, restricted, update required                                                                                                                              |
+| Tabs             | home, trips, requests, chats, profile                                                                                                                                                                |
+| Publish and find | pin picker, publish (index, seats, review, done), find, results                                                                                                                                      |
+| Trip             | trip, edit, passengers, trip day, navigate, request                                                                                                                                                  |
+| Other            | person, chat, notifications, block, report, driver attestation                                                                                                                                       |
+| Account          | profile edit, blocked members, privacy (hub, what we keep, consents, export, delete account), My cars and Your impact (both behind flags), deletion scheduled, goodbye, settings, about, help, legal |
 
 The route table of design 05 §3.2 is the plan; `apps/mobile/src/app/` is what exists. The ratings screens are built (M48, M49) but their flag is off; screens for the other extras are described in [11](11-extras.md).
 
@@ -36,7 +36,7 @@ The boot state machine (`features/boot/boot-machine.ts`) chooses signed out, unr
 
 - A cold start offline with a session enters the app from a small cache of the account state (`account-cache.ts`).
 - There is no saved data cache: screens show what they loaded while open.
-- The app knows when the server cannot be reached: a request got no answer, and a health check 3 s later got none either (`lib/connection.ts`, `connection.test.ts`, `connection-session.test.ts`). While it is offline, a strip (`features/connection/OfflineNotice.tsx`, `offline-screens.test.tsx`) shows on Home, Trips, Requests, Chats, a chat, Profile, search and its results, Find passengers, a request, the notifications list and the trip-day screens, with the time of the last answer from the server where the screen has loaded data. Several server actions are greyed while offline, with a reason line (`features/connection/OfflineReason.tsx`). Not built yet: the strip on the trip page and Edit trip, reading a screen again when the network returns, and greying every server action (step B47).
+- The app knows when the server cannot be reached: a request got no answer, and a health check 3 s later got none either (`lib/connection.ts`, `connection.test.ts`, `connection-session.test.ts`). While it is offline, a strip (`features/connection/OfflineNotice.tsx`, `offline-screens.test.tsx`) shows on Home, Trips, Requests, Chats, a chat, Profile, search and its results, Find passengers, a request, the notifications list and the trip-day screens, with the time of the last answer from the server where the screen has loaded data. Several server actions are greyed while offline, with a reason line (`features/connection/OfflineReason.tsx`). Not built yet: the strip on the driver's trip page and Edit trip, reading a screen again when the network returns, and greying every server action (step B47).
 - A chat message that could not be sent waits and is retried with the same id while the screen is open. It is lost if the screen closes.
 - On the trip day, the arrival taps (Arrived, I've arrived, Absent, Driver didn't come) that get no answer wait in memory and are sent when the network is back, retried every 10 s (`features/trip/tap-queue.ts`, `useTripDayActions.test.tsx`). The queue is not kept when the app closes.
 - Publishing, requests, accepts, cancellations, reports and blocks are never queued.
@@ -87,6 +87,6 @@ A static single-page app (`apps/console/`): React, Vite, react-router, TanStack 
 
 `/login`, `/auth/callback`, `/no-access` and `/mfa` sit outside the shell ([chapter 07](07-identity-and-access.md#console-sign-in)).
 
-The shell pages are behind a route guard, with Sign out in the top bar and session timers ([chapter 07](07-identity-and-access.md#console-sign-in)). A page that fails to load shows a Reload button inside the shell (`router.chunk.test.tsx`), each page names itself in the window title and a sidebar count that failed to load is marked unknown (`Shell.test.tsx`). The settings pages keep typed values when another admin saves a different setting and show a failed role read as an error (`SettingsFaults.test.tsx`). Not built yet: the test-mode banner in the shell; the map preview of a campus, and the places page (step B44: the `admin_*` calls for places exist). See [chapter 07](07-identity-and-access.md).
+The shell pages are behind a route guard, with Sign out in the top bar and session timers ([chapter 07](07-identity-and-access.md#console-sign-in)). A page that fails to load shows a Reload button inside the shell (`router.chunk.test.tsx`), each page names itself in the window title and a sidebar count that failed to load is marked unknown (`Shell.test.tsx`). The settings pages keep typed values when another admin saves a different setting and show a failed role read as an error (`SettingsFaults.test.tsx`). Not built yet: the test-mode banner in the shell; the places page (step B44: the `admin_*` calls for places exist). See [chapter 07](07-identity-and-access.md).
 
 Tests: Vitest component tests, and Playwright with axe against a fake staff API (`apps/console/e2e/`), run in CI.

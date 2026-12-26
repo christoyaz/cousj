@@ -290,8 +290,13 @@ describe('the weekly series (B29)', () => {
         latestArrivalTime: null,
         seatsTotal: 3,
         notes: null,
+        vehicleId: null,
       },
     });
+    const car = 'c5700000-0000-4000-8000-000000000001';
+    expect(parseTripSeries([{ series: { ...series, vehicle_id: car } }])?.series?.vehicleId).toBe(
+      car,
+    );
     expect(parseTripSeries([{ series: null }])).toEqual({ series: null });
   });
 
