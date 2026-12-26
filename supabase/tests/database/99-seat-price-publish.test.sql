@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(21);
+select plan(22);
 set local search_path = "$user", public, extensions;
 
 -- The reference holidays could fall inside the week these tests publish; each test names its own.
@@ -225,9 +225,9 @@ create temp table suggestion as
   select q.amount_minor as s from auto, private.seat_price((r #>> '{ok,trip_ids,0}')::uuid, 1) as q;
 select ok((select s from suggestion) >= 110, 'the suggestion leaves room to lower it');
 delete from public.trips where id = (select (r #>> '{ok,trip_ids,0}')::uuid from auto);
-select is(pg_temp.out(pg_temp.go('lowered', (select s from suggestion) + 5)), 'invalid_input max', 'never raised');
+select is(pg_temp.out(pg_temp.go('lowered', (select s from suggestion) + 5)), 'invalid_input price_increase', 'never raised');
 select is(pg_temp.out(pg_temp.go('lowered', (select s from suggestion) - 2)), 'invalid_input step', 'in steps');
-select is(pg_temp.out(pg_temp.go('lowered', 95)), 'invalid_input min', 'not below US$1.00');
+select is(pg_temp.out(pg_temp.go('lowered', 95)), 'invalid_input below_minimum', 'not below US$1.00');
 select is(pg_temp.out(pg_temp.go('lowered', (select s from suggestion))), 'ok', 'the suggestion itself');
 create temp table low as select pg_temp.go('lowered', 100, true, true) as r;
 select is(pg_temp.kept((select r from low)), 'lowered 100', 'the trip keeps the lowered price');
@@ -241,12 +241,18 @@ returns jsonb language sql as $$
     'p_vehicle_id', case when p_car then quote_literal('c5700000-0000-4000-8000-000000000001') else 'null' end), p_keep)
 $$;
 select is(pg_temp.out(pg_temp.week('auto', null, false)), 'vehicle_required', 'a repeat needs a car too');
-select is(pg_temp.out(pg_temp.week('lowered', 9000)), 'invalid_input max', 'a repeat''s price is not raised');
+select is(pg_temp.out(pg_temp.week('lowered', 9000)), 'invalid_input price_increase', 'a repeat''s price is not raised');
 create temp table many as select pg_temp.week('lowered', 100, true, true) as r;
 select is((select s.price_mode || ' ' || s.price_cap_minor from public.trip_series as s
   where s.id = (select (r #>> '{ok,series_id}')::uuid from many)), 'lowered 100', 'the series keeps it');
 select is((select string_agg(distinct t.price_mode || ' ' || t.price_cap_minor, ',') from public.trips as t
   where t.series_id = (select (r #>> '{ok,series_id}')::uuid from many)), 'lowered 100', 'and so does every trip');
+
+-- With no date inside the horizon yet, the figure is still checked, against a rush-hour price of the quoted road.
+select is(pg_temp.out(pg_temp.rcall(pg_temp.rep(jsonb_build_object('starts_on', pg_temp.day(60), 'ends_on', pg_temp.day(70))),
+  jsonb_build_object('p_price_mode', '''lowered''', 'p_price_cap_minor', '9000',
+    'p_vehicle_id', quote_literal('c5700000-0000-4000-8000-000000000001')))),
+  'invalid_input price_increase', 'nor with no date made yet');
 
 -- 6. The helpers are the database's own.
 select ok(not has_function_privilege('authenticated', 'private.publish_price_mode(text, bigint, uuid)', 'execute')

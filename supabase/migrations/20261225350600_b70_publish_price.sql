@@ -39,7 +39,7 @@ begin
     select * into v_rules from public.pricing_settings as s
     where s.effective_from <= now() order by s.version desc limit 1;
     if p_cap_minor < v_rules.min_seat_minor then
-      perform private.invalid_input('price_cap_minor', 'min');
+      perform private.invalid_input('price_cap_minor', 'below_minimum');
     end if;
     if p_cap_minor % v_rules.rounding_step_minor <> 0 then
       perform private.invalid_input('price_cap_minor', 'step');
@@ -63,7 +63,7 @@ begin
   if exists (select 1 from public.trips as t
     cross join lateral private.seat_price(t.id, 1) as q
     where t.id = p_trip_id and q.amount_minor < t.price_cap_minor) then
-    perform private.invalid_input('price_cap_minor', 'max');
+    perform private.invalid_input('price_cap_minor', 'price_increase');
   end if;
 end;
 $$;
@@ -255,10 +255,18 @@ begin
       returning id into v_series_id;
       v_made := private.materialise_series(v_series_id, v_now);
       -- A cap is not above the suggestion of any date made: a rush-hour date suggests more, and each seat still takes
-      -- the lower of the two. With no date made there is nothing to compare with, and the clamp holds by itself.
+      -- the lower of the two. With no date made yet, the quoted road at rush hour is what it is compared with.
       perform private.assert_price_cap((select t.id from public.trips as t
         cross join lateral private.seat_price(t.id, 1, v_now) as q
         where t.id = any (v_made) order by q.amount_minor desc, t.id limit 1));
+      if cardinality(v_made) = 0 and p_price_cap_minor > (select q.amount_minor
+        from (select 1) as one
+        left join public.vehicles as v on v.id = p_vehicle_id
+        left join public.vehicle_models as m on m.id = v.vehicle_model_id
+        cross join lateral private.seat_price_for(v_quote.base_distance_m, m.l_per_100km, m.kwh_per_100km,
+          m.is_category_default, true, 'auto', null, 1, v_now) as q) then
+        perform private.invalid_input('price_cap_minor', 'price_increase');
+      end if;
     exception when check_violation or not_null_violation then
       perform private.invalid_input('trip_series', 'check');
     end;
