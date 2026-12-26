@@ -1,6 +1,6 @@
 -- B70 part 1, extra X3's price of one seat (design 04 §7.1 to §7.4; 03 §2; 08 §11 PR-1, PR-2, PR-6): the formula and
--- the rush-hour rule. private.seat_price(trip, passengers), which reads a trip and its car, comes with the car tables
--- (B57) and hands its figures to private.seat_price_for. Nothing calls either function yet and features.pricing
+-- the rush-hour rule. private.seat_price(trip, passengers), which reads a trip and its car and hands its figures to
+-- private.seat_price_for, comes with B70's trip columns. Nothing calls either function yet and features.pricing
 -- stays off.
 
 -- 02 §4: the driver's choice for a trip. The columns that hold it come with the trip's part.
@@ -176,7 +176,7 @@ begin
   v_to := private.eta_leg_end(p_departure_at, p_base_duration_s) at time zone 'Asia/Beirut';
   return exists (
     select 1
-    from generate_series(v_from::date, v_to::date, interval '1 day') as d (day),
+    from generate_series(v_from::date::timestamp, v_to::date::timestamp, interval '1 day') as d (day),
       jsonb_array_elements(v_rules.peak_windows) as w
     where w -> 'days' @> to_jsonb(extract(isodow from d.day)::integer)
       and v_from < d.day + (w ->> 'end')::interval and v_to >= d.day + (w ->> 'start')::interval
