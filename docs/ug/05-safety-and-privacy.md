@@ -4,7 +4,7 @@
 
 This chapter says what CoUSJ does with your information, what you can control, and what to do when something goes wrong. It starts with what the app shows today and says, section by section, what is not connected yet.
 
-> **Status.** Read in the code on `main`, not run on a phone. **Built:** the Privacy centre, "What CoUSJ keeps about you", Consents, **Download my data**, **Report**, **Block**, **Blocked members**, **My reports**, the person card, Settings, Help & contact, and the suspended or closed account page. **Not built yet:** **Delete my account** (the row is on Profile but opens a "not found" page), and the Emergency screen. This chapter is checked again against the app at B109.
+> **Status.** Read in the code on `main`, not run on a phone. **Built:** the Privacy centre, "What CoUSJ keeps about you", Consents, **Download my data**, **Delete my account**, **Report**, **Block**, **Blocked members**, **My reports**, the person card, Settings, Help & contact, and the suspended or closed account page. **Built, switched off:** the Emergency screen. This chapter is checked again against the app at B109.
 
 ## 5.1 What others see about you
 
@@ -42,7 +42,7 @@ Open **Profile**, then **Privacy centre**, then **Consents**. Each purpose is on
 
 Withdrawing is as easy as giving, and each sheet says what it costs:
 
-- **Withdraw location for pins?** "CoUSJ stops using your location to place pins. Apps can't turn off the phone's permission: to do that too, open Settings."
+- **Withdraw location for pins?** "CoUSJ stops using your location, to place pins and on the home map, until you turn it on again with 'Use my location' on the pin map. Apps can't turn off the phone's permission: to do that too, open Settings."
 - **Stop sharing your live location?** "You won't be able to offer new rides until you accept it again. A trip already under way keeps sharing until it ends."
 
 An app cannot change your phone's permission by itself, so a notification or location permission is switched on or off in your phone's settings; the row opens them for you. The wallet terms appear here only if the wallet extra is on (chapter 06).
@@ -55,18 +55,18 @@ Open **Profile**, then **Privacy centre**. The rows are:
 
 1. **What CoUSJ keeps about you.** A short list with how long each thing is kept:
 
-   | What               | How long                                                                          |
-   | ------------------ | --------------------------------------------------------------------------------- |
-   | Your profile       | While your account exists                                                         |
-   | Trips and bookings | Kept without your name after 12 months                                            |
-   | Chats              | Read-only 7 days after the trip, deleted after 30 days unless a report holds them |
-   | Live position      | Never stored; only a trip's start, end and arrival are recorded                   |
+   | What               | How long                                                                                                                             |
+   | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+   | Your profile       | While your account exists                                                                                                            |
+   | Trips and bookings | Kept without your name after 12 months, unless a report or disagreement is linked to the trip. Some other records can still name you |
+   | Chats              | Read-only 7 days after the trip, deleted after 30 days unless a report or disagreement holds them                                    |
+   | Live position      | Never stored; only a trip's start, end and arrival are recorded                                                                      |
 
 2. **Consents** (5.2).
 3. **Download my data** (below).
 4. **Privacy notice.** The full text, with its version and date.
 5. **Contact the data-protection contact.** Opens your mail app with the support address. The row shows only when the app has an address to show.
-6. **Delete my account**, in red, apart from the others. Not built yet (below).
+6. **Delete my account**, in red, apart from the others (below).
 
 ### Download my data
 
@@ -76,11 +76,12 @@ Tap **Request my data**. The page says "Preparing your file. We'll notify you." 
 
 ### Delete my account
 
-**Not built yet:** the row is there, but it opens a "not found" page. What the design says:
+Open **Profile**, **Privacy centre**, **Delete my account**. The page says what happens. Type your USJ e-mail, then tap **Delete my account**; you may be asked to sign in again. It cannot be undone.
 
-- Seats and trips are cancelled and you are signed out at once; a driver in the middle of a trip can finish it.
-- You get a goodbye message in the app and no e-mail; deletion is done by day 10. An open dispute is kept without your name. A test-wallet balance does not block it.
-- Signing in again later creates a new, empty account.
+- Right away you are signed out on every phone, and rides and seats that have not started are cancelled (no fee, no mark). A trip in progress keeps going; if you drive it, you can finish it.
+- Your account is deleted between the seventh and the tenth day, or later while a trip, a disputed seat or a mark that can still be contested is not over. No e-mail is sent.
+- Finished trips, bookings, reports and moderators' decisions stay without your name; a copy of what was filed in a report keeps names until the report is deleted.
+- If a report about you is still open, a suspension is running or you are banned, a one-way code with no name and no e-mail is kept, so a new account cannot start while it stands.
 
 ## 5.4 Block and report
 
@@ -103,11 +104,11 @@ A moderator reviews every report and the member isn't told who reported. There i
 
 CoUSJ does not monitor trips and has no panic button that calls anyone. If you feel unsafe, **call the emergency services: 112 (police), 140 (Red Cross) or 125 (Civil Defence)**. Then, once you are safe, report the member.
 
-> **Not built yet:** the **Emergency** screen (extra 5): three large call buttons that work with no connection, and a **Share trip details** button that gives your driver's name, the car and the pickup in the phone's share sheet. It will be reachable from the trip pages and from Settings. It is not built. The design says "CoUSJ does not monitor trips. In danger, call 112."
+> **Built, switched off** (extra 5): the **Emergency** screen, with three large call buttons (police, Red Cross, Civil Defence) and, when you open it from a trip, **Share trip details**, which puts the trip's details, such as your driver's name and the pickup, in the phone's share sheet (the car is not included yet). It is reached from the trip pages, from an hour before departure, and from Settings, once an administrator switches it on. It has not been tried on a phone as part of this guide. CoUSJ does not monitor trips. In danger, call 112.
 
 ## 5.6 If your account is suspended or closed
 
-Instead of the app you see **Account suspended** with the end date ("Until 12 Dec"), or **Account closed**. It also names the reason's category (for example unsafe driving) when the moderator's decision has one, never the moderator's written reason. Upcoming trips and bookings were cancelled. Your sign-in is also ended, so the app may ask you to sign in again before it shows this page. The page has **Download my data**, **Delete my account**, **Help & contact** and **Sign out**. **Download my data** works; **Delete my account** opens a "not found" page (5.3).
+Instead of the app you see **Account suspended** with the end date ("Until 12 Dec"), or **Account closed**. It also names the reason's category (for example unsafe driving) when the moderator's decision has one, never the moderator's written reason. Upcoming trips and bookings were cancelled. Your sign-in is also ended, so the app may ask you to sign in again before it shows this page. The page has **Download my data**, **Delete my account**, **Help & contact** and **Sign out**. **Download my data** and **Delete my account** both work (5.3).
 
 ## 5.7 Settings, help and contact
 

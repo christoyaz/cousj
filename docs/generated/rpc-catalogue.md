@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 106.
+Functions: 108.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -56,6 +56,7 @@ Functions: 106.
 | `get_my_recent_campuses` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | — | — |
 | `get_my_recent_pins` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` | — | — |
 | `get_navigation_stops` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | a_trip_that_has_arrived_completed_or_was_cancelled: `invalid_state`; a_stop_of_a_seat_that_boarded_cancelled_or_was_absent_or_a_stop_with_no_point: `ok` | — |
+| `get_notification_preferences` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | feature_off: `invalid_input`; no_row_yet: `ok`; account_deleting: `account_inactive` | — |
 | `get_passenger_request` | U-PIN | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `get_person_card` | U-DRV, U-REQ, U-ACC, U-CXL | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_or_null_member: `not_found` | — |
 | `get_pickup_code` | U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | seat_not_confirmed_or_boarded: `invalid_state`; used_or_locked: `ok` | — |
@@ -107,6 +108,7 @@ Functions: 106.
 | `send_message` | U-DRV, U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | read_only: `invalid_state`; body_and_code: `invalid_input`; code_of_other_side: `invalid_input`; too_many: `rate_limited` | — |
 | `set_commute_counterfactual` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | feature_off: `invalid_input`; answer_not_listed: `invalid_input` | — |
 | `set_my_home_point` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | one_coordinate_only: `invalid_input`; outside_lebanon: `pin_out_of_area` | — |
+| `set_notification_preferences` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | feature_off: `invalid_input`; null_argument: `ok`; account_deleting: `account_inactive` | — |
 | `signal_at_pickup` | none on the fixtures | `42501`: anon, svc; `too_early`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_client_event_id: `invalid_input`; not_the_bookings_driver: `not_found`; booking_not_confirmed: `invalid_state`; before_pickup_minus_15_min: `too_early`; trip_not_boarding_or_in_progress_after_advance: `invalid_state`; same_client_event_id_or_a_second_signal: `ok` | — |
 | `skip_series_date` | U-DRV | `42501`: anon, svc | `not_found` | not_a_date_the_series_runs: `invalid_input`; late_occurrence_without_the_ack: `late_fee_not_acknowledged`; same_key_other_arguments: `idempotency_key_reused` | — |
 | `start_live_session` | none on the fixtures | `42501`: anon, svc; `invalid_state`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | over_limits_live_starts_per_trip: `rate_limited`; not_the_trips_driver: `not_found`; feature_off: `invalid_input`; no_current_live_location_consent: `live_consent_required`; trip_not_in_progress_or_driver_not_started: `invalid_state`; from_campus_with_no_live_seat: `invalid_state`; sharing_window_over: `invalid_state`; session_already_active: `ok` | — |

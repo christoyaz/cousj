@@ -6,7 +6,7 @@
 
 **How do I sign in?** With "Sign in with your USJ account", then a code from an authenticator app (chapter 02). So far this has been run only on a local stack, with a demo staff account.
 
-**What is in the menu?** **Overview**, **Reports**, **Contests**, **Members**, **Sanctions**, **Campuses**, **Rules** and, for admins only, **Staff and roles**, **Audit log** and **App settings**.
+**What is in the menu?** **Overview**, **Reports**, **Contests**, **Members**, **Sanctions**, **Campuses**, **Calendar**, **Rules** and, for admins only, **Staff and roles**, **Audit log** and **App settings**.
 
 **Can I read a member's chats?** No. You see only the messages captured in a report.
 
@@ -20,6 +20,6 @@
 
 **Can I add a holiday or close a campus?** An admin can close a campus on its console page, and can add, edit or delete holidays on the Calendar page (chapter 06).
 
-**A member wants their account deleted.** Not built yet (chapter 09 (f)).
+**A member wants their account deleted.** They do it in the app: **Profile**, **Privacy centre**, **Delete my account**. Staff cannot do it for them (chapter 09 (f)).
 
 **Someone is in danger.** Call the emergency services and follow USJ's procedure. Do not wait for the console.
