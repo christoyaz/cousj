@@ -61,6 +61,7 @@ when `search_trips` returned no rows; a search with any match logs `ok_estimates
 (`supabase/functions/search-trips/handler.ts`, `rank.ts`). This run logged 55 `ok` and no `ok_estimates_only`, so its
 55 searches returned no trips. Its times are those of searches with no match; a search with matches does more work.
 
-The likely reason: `search-steps.ts` searches CFDSS, to campus, **tomorrow** at 07:50. The demo's only such trip is on
-the day after the demo data is reset (`supabase/seed/demo.json`), and the last staging reset in our records is 23 Dec,
-while this run searched 27 Dec. Not checked on the host.
+The likely reason: `search-steps.ts` searches CFDSS, to campus, **tomorrow** at 07:50. The demo's one-off trip that
+matches it is on the day after the demo data is reset (`supabase/seed/demo.json`), and its weekly series for that campus
+and time runs on Tuesdays and Thursdays (`demo-series.json`). The run searched Sunday 27 Dec; the last staging reset in
+our records is 23 Dec, and the nightly reset had not run. Not checked on the host.

@@ -53,7 +53,7 @@ s idle, and 883 and 664 ms after 150 s idle (one sample each).
 
 Also above 800 ms: many members making their first search at the same instant
 (the same record, and [the stepped run of 26 December](../../evidence/load/2026-12-26-staging-stepped-search.md)). Most
-of those searches matched no trip (see the dated corrections in both files), so a search that finds trips costs more. A burst is a real morning, so it is written here.
+of those searches matched no trip (see the dated corrections in both files), so the time of a burst of searches that find trips is not known. A burst is a real morning, so it is written here.
 
 Not measured: the detour refinement through the route server. Every staging figure above was taken before the route
 server ran on staging (26 December, 12:42Z).

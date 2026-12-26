@@ -9,7 +9,7 @@ in the app or the database changes.
 
 - B30: the search timing record (`docs/perf/matching.md`) and the local script that makes it again
   (`load/data/search-p95.sql`): `search_trips` p95 about 5 ms spread over the campuses and about 25 ms on one campus, with 2,016
-  scheduled trips; and dated corrections: most staging search times are those of searches that matched no trip.
+  scheduled trips; and dated corrections: most searches of the two staging bursts through the function (14 of 17, and 55 of 55) matched no trip.
 
 ## AI-USAGE
 
