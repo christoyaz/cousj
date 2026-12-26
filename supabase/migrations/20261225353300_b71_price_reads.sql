@@ -112,7 +112,7 @@ begin
     perform private.invalid_input('p_trip_ids', 'max');
   end if;
   if not private.feature('pricing') then
-    return '[]';
+    return '[]'::jsonb;
   end if;
   perform private.rl_hit('get_trip_prices', v_uid::text,
     (private.setting('limits.price_reads_per_10min') #>> '{}')::integer, interval '10 minutes');
