@@ -45,6 +45,8 @@ export function PersonCardRoute() {
         verified={card.verified}
         faculty={card.faculty === null ? null : card.faculty.name}
         weeklyDays={null}
+        rating={card.rating}
+        reliability={card.reliability}
         onReport={() => router.push(`/report/new?subject=user&id=${card.id}`)}
         onBlock={() => router.push(`/block/${card.id}`)}
       />

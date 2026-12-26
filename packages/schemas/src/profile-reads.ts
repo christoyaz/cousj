@@ -19,6 +19,10 @@ export interface PersonCard {
   verified: boolean;
   faculty: { code: string; name: string } | null;
   isDemo: boolean;
+  /** X4, absent while the extra is off: the counts behind the three neutral lines. */
+  reliability?: { lateCancellations: number; noShows: number; lateArrivals: number };
+  /** X4, absent while the extra is off; null under the server's minimum number of ratings. */
+  rating?: { average: number; count: number } | null;
 }
 
 /** One active faculty, school, institute or PSG service, as M44's picker lists it. */
@@ -42,6 +46,17 @@ const card = z.object({
   verified: z.boolean(),
   faculty: z.object({ code, name }).nullable(),
   is_demo: z.boolean(),
+  reliability: z
+    .object({
+      late_cancellations: z.int().min(0),
+      no_shows: z.int().min(0),
+      late_arrivals: z.int().min(0),
+    })
+    .optional(),
+  rating: z
+    .object({ average: z.number().min(1).max(5), count: z.int().min(1) })
+    .nullable()
+    .optional(),
 });
 
 const faculties = z.array(
@@ -64,6 +79,16 @@ export function parsePersonCard(answer: unknown): PersonCard | null {
     verified: d.verified,
     faculty: d.faculty === null ? null : { code: d.faculty.code, name: d.faculty.name },
     isDemo: d.is_demo,
+    ...(d.reliability === undefined
+      ? {}
+      : {
+          reliability: {
+            lateCancellations: d.reliability.late_cancellations,
+            noShows: d.reliability.no_shows,
+            lateArrivals: d.reliability.late_arrivals,
+          },
+        }),
+    ...(d.rating === undefined ? {} : { rating: d.rating }),
   };
 }
 
