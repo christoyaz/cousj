@@ -11,9 +11,10 @@ Extra X1, piece 2 of B57: find, list, add and edit a car (database only; `featur
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                       |
-| --------------- | ---- | ----------------------------------------------------------------------------------- |
-| Fri 25 Dec 2026 | B57  | Cloud thread (Claude Sonnet): the car calls, category rows, matrices, tests, sweep. |
+| Date            | Step | What was done                                                                          |
+| --------------- | ---- | -------------------------------------------------------------------------------------- |
+| Fri 25 Dec 2026 | B57  | Cloud thread (Claude Sonnet): the car calls, category rows, matrices, tests, sweep.    |
+| Sat 26 Dec 2026 | B57  | Cloud thread (Claude Sonnet): main merged (now 348600, 348700); car calls join PT-INJ. |
 
 ## decisions-log
 
