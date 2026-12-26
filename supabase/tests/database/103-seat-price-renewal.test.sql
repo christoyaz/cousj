@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(15);
+select plan(17);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -55,33 +55,36 @@ update public.app_settings set value = 'true' where key = 'features.pricing';
 select pg_temp.week(1);
 select is(pg_temp.told() || ' ' || pg_temp.free_to_departure(1), '0 false', 'the first week has nothing before it');
 select pg_temp.week(2);
-select is(pg_temp.told(), 0, 'the same figure: nothing');
+select is(pg_temp.told() || ' ' || pg_temp.free_to_departure(2), '0 false', 'the same figure: nothing');
 update public.vehicle_models set l_per_100km = 15.6810 where slug = 'fixture-hatch';
-select pg_temp.week(3);
-select ok((pg_temp.seat(3)).price_locked_minor > (pg_temp.seat(2)).price_locked_minor, 'a dearer week');
+select pg_temp.week(6);
+select ok((pg_temp.seat(6)).price_locked_minor > (pg_temp.seat(2)).price_locked_minor, 'a dearer week');
 select is(pg_temp.told(), 1, 'the passenger is told once');
-select ok(pg_temp.free_to_departure(3), 'and may cancel free until departure');
+select ok(pg_temp.free_to_departure(6), 'and may cancel free until departure');
 select is((select n.user_id::text || ' ' || (n.ctx ->> 'booking_id') from public.notifications as n
-  where n.type = 'booking.renewed_price_up'), pg_temp.uid('U-ACC') || ' ' || (pg_temp.seat(3)).id,
+  where n.type = 'booking.renewed_price_up'), pg_temp.uid('U-ACC') || ' ' || (pg_temp.seat(6)).id,
   'it goes to the passenger and names the seat');
 select ok((select n.ctx::text !~ 'minor|price_|amount' from public.notifications as n
   where n.type = 'booking.renewed_price_up'), 'with no amount');
+select pg_temp.week(7);
+select is(pg_temp.told() || ' ' || pg_temp.free_to_departure(7), '1 false', 'the same dear figure again: nothing');
+-- Week 3 is written after week 6: what it is compared with is read by departure, so week 2.
+select pg_temp.week(3);
+select is(pg_temp.told() || ' ' || pg_temp.free_to_departure(3), '2 true', 'dearer than the week before it');
 update public.vehicle_models set l_per_100km = 6.8796 where slug = 'fixture-hatch';
 select pg_temp.week(4);
-select is(pg_temp.told() || ' ' || pg_temp.free_to_departure(4), '1 false', 'a cheaper week: nothing');
+select is(pg_temp.told() || ' ' || pg_temp.free_to_departure(4), '2 false', 'a cheaper week: nothing');
 update public.vehicle_models set l_per_100km = 15.6810 where slug = 'fixture-hatch';
 select pg_temp.week(5, false);
-select is(pg_temp.told() || ' ' || pg_temp.free_to_departure(5), '1 false', 'a seat of no weekly booking: nothing');
--- The week before a given one is read by departure, not by when its row was written.
-select pg_temp.week(7);
-select is(pg_temp.told(), 2, 'dearer than week 4, the one before it');
-
+select is(pg_temp.told() || ' ' || pg_temp.free_to_departure(5), '2 false', 'a seat of no weekly booking: nothing');
 -- The renewal writes a seat at its own instant, maybe while the passenger is the caller.
 update public.vehicle_models set l_per_100km = 25 where slug = 'fixture-hatch';
 insert into public.push_tokens (user_id, token, platform, app_version)
 values (pg_temp.uid('U-ACC'), 'ExponentPushToken[b70renewal]', 'android', '1.0.0');
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.uid('U-ACC'))::text, true);
 select pg_temp.week(8, true, now() + interval '1 day');
+select is(current_setting('request.jwt.claims'), json_build_object('sub', pg_temp.uid('U-ACC'))::text,
+  'the caller''s claims are kept');
 select set_config('request.jwt.claims', '', true);
 select is(pg_temp.told(), 3, 'told whoever the caller is');
 select is((select o.not_before from private.notification_outbox as o
