@@ -579,7 +579,13 @@ features:
     # M15 holds "Your impact" (S0-130). TODO(docs): the Impact page it opens has no M-id in 05 §3.2.
     screens: [M57, M11, M15, M19, M23, M26, M27, M29]
     console: [C02, C12, C13, C14]
-    settings: [features.pricing]
+    settings:
+      [
+        features.pricing,
+        limits.price_reads_per_10min,
+        limits.price_breakdowns_per_10min,
+        limits.price_previews_per_10min,
+      ]
     notifications: [vehicle.review_decided, staff.fuel_price_pending, staff.fuel_price_failed]
     flows: [e3-01, pricing.spec, vehicles.spec, stats.spec]
     # O-00 for fair pricing (an extra the brief does not list); O-09 to O-11 for Impact USJ (index §8, B72).

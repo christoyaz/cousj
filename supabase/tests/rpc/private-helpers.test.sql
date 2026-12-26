@@ -821,6 +821,15 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.bookings_tell_dearer_week()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.bookings_tell_dearer_week()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.bookings_tell_dearer_week()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.price_visible(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.price_visible(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.price_visible(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.trip_price(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trip_price(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trip_price(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.lbp_of(bigint, bigint)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.lbp_of(bigint, bigint)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.lbp_of(bigint, bigint)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.store_trip_quote(jsonb, text, text[])', false);
