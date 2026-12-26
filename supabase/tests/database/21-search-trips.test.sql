@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(152);
+select plan(154);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -207,6 +207,18 @@ select is((select array_agg(k order by k) from r1, jsonb_object_keys(r1.v) as k)
   'the row''s keys, exactly: no driver id, owner, booking, role, badge, faculty or note, and the weekly rule only as series_weekdays (78)');
 select is((select v -> 'driver' from r1), '{"first_name": "Karim", "last_name": "Haddad", "verified": true}'::jsonb,
   'the driver: the full name and the verified boolean only (S0-35; no id, no date of the mark)');
+-- B76 (05 M23, a prospect's card is built from the search row): with ratings on, the driver also carries the
+-- counts and the grouped public average.
+select pg_temp.set('features.ratings', 'true');
+update public.profile_private set public_rating_avg = 4.50, public_rating_count = 6 where user_id = pg_temp.uid('U-DRV');
+create temp table r1x as
+  select r.x -> 'driver' as d from jsonb_array_elements(pg_temp.s(pg_temp.q('CST', 1, '08:00'))) as r (x)
+  where r.x ->> 'trip_id' = 'a2800000-0000-4000-8000-000000000001';
+select is((select d -> 'rating' from r1x), '{"average": 4.50, "count": 6}'::jsonb,
+  'ratings on: the driver''s grouped average and count');
+select is((select d -> 'reliability' from r1x), '{"late_cancellations": 0, "no_shows": 0, "late_arrivals": 0}'::jsonb,
+  'ratings on: the driver''s counts');
+select pg_temp.set('features.ratings', 'false');
 select is((select row(v ->> 'direction', v ->> 'campus_id', v ->> 'seats_left', v ->> 'home_label', v ->> 'route_version',
     v ->> 'time_delta_s')::text from r1),
   format('(to_campus,%s,3,Kaslik,1,-300)', pg_temp.cid('CST')), 'its direction, campus, seats left, label, version and -300 s');
