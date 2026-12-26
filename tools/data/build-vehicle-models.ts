@@ -361,15 +361,15 @@ export function aliasRows(rows: SeedRow[]): SeedRow[] {
   );
   // Years that follow each other and point at the same twin row are one alias.
   const joined: SeedRow[] = [];
-  for (const row of yearly.sort((a, b) => Number(a.model_year_from) - Number(b.model_year_from))) {
+  for (const row of yearly.sort((a, b) => a.model_year_from - b.model_year_from)) {
     const last = joined.find(
       (r) =>
         r.alias_of === row.alias_of &&
         r.make === row.make &&
         r.model === row.model &&
-        Number(r.model_year_to) + 1 === Number(row.model_year_from),
+        Number(r.model_year_to) + 1 === row.model_year_from,
     );
-    if (last) last.model_year_to = row.model_year_to!;
+    if (last) last.model_year_to = row.model_year_to;
     else joined.push({ ...row });
   }
   return joined.map((r) => ({
