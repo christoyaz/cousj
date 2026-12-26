@@ -38,7 +38,7 @@ key (public by design: the staging console's `/config.js` carries it) is in a fi
 
 Steps (the key stays in the environment, never on a command line):
 
-1. `read -rs COUSJ_LOAD_APIKEY < /tmp/lt/staging-key; export COUSJ_LOAD_APIKEY` (a `;`, not `&&`: a key file without a final newline makes `read` return 1, and `&&` would then skip the export) (the key is never on a command line)
+1. `read -rs COUSJ_LOAD_APIKEY < /tmp/lt/staging-key; export COUSJ_LOAD_APIKEY` (a `;`, not `&&`: a key file without a final newline makes `read` return 1, and `&&` would then skip the export; the key is never on a command line)
 2. `node tools/load/tokens.ts --api https://api.cousj-staging.duckdns.org --out /tmp/lt/staging-tokens.json --count 20`
    (the minter's every hop stays on our staging API and identity provider; the sign-in is the app's own PKCE flow).
    It signs in with the public demo password of the repository. If staging's members have another one the minter stops

@@ -3,8 +3,8 @@
 One run of `tools/load/search-steps.ts` (part of B101, ADR 0032) on our staging host, 08:53:14 to 08:58:28.9Z, through the
 `search-trips` function as the app does. The student's PC manager gave the go on pull request 1137 (08:52Z) and watched the
 host; the limits were the student's of 25 Dec 2026 (07:51Z): at most 20 fictitious members, never staff, reads only, stop above
-1 % failures, token file deleted after the run. Tokens were minted at 08:49 to 08:51Z (20 sign-ins, none refused); the file was
-deleted when the run ended (checked at 08:59Z). No deploy in any of the five states and an empty merge queue at 08:49Z and at
+1 % failures, token file deleted after the run. Tokens were minted at 08:49 to 08:51Z (20 sign-ins, none refused; the same 20 had signed in
+at 06:49 to 06:51Z for the missed slot below); the file was deleted when the run ended (checked at 08:59Z). No deploy in any of the five states and an empty merge queue at 08:49Z and at
 the start. An earlier slot (06:56Z) did not run: the go did not come, the token file was deleted at 07:13Z.
 
 ## What the client saw (times from the machine that ran the tool, so they include the network)
@@ -36,10 +36,17 @@ with step 1 for the cost of a burst, and with run 3 of `2026-12-24-staging-reads
 
 ## Reading
 
-The database's share (78 ms on average) is small beside the 0.6 to 1.6 s the client saw; the rest is the network, the gateway,
-the function and waiting. In step 3 a queue on the host's 2 processors is likely (20 searches at 78 ms are about 0.8 s of work
-for two), but these figures do not prove it: it is likely, not shown. The warm repeat of the same 20 (step 4, median 590 ms,
-10 s after step 3) is faster than step 1.
+The 78 ms is the average of the `search_trips` statement alone. A refined search also asks `trip-quote` for the top rows (routing
+and its own database calls, `supabase/functions/search-trips/handler.ts`), and that time is not in the 78 ms. So the figures say
+that the one search statement is small beside the 0.6 to 1.6 s the client saw, and nothing more about where the rest goes:
+the network, the gateway, the function, the refine and waiting all fit. In step 3 a queue on the host's 2 processors is likely
+(20 searches at 78 ms of elapsed statement time are about 0.8 s for two), but these figures do not prove it: it is likely, not
+shown. The warm repeat of the same 20 (step 4, median 590 ms, 10 s after step 3) has a lower median than step 1 (733 ms), and
+a higher maximum (897 against 846 ms).
+
+The median column is the upper middle value the tool prints; for an even count the usual median is 791.5 (step 2), 1,403
+(step 3) and 585 ms (step 4). Whether step 3 and step 4 were slower or faster than the same 20 members on 24 Dec is not known:
+the member list is the same every time, so the same 20 probably searched then, and these are this run's figures only.
 
 ## Not shown
 
