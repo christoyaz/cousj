@@ -299,6 +299,18 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.seat_price(uuid, integer, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.seat_price(uuid, integer, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.seat_price(uuid, integer, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.trips_peak_applied()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trips_peak_applied()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trips_peak_applied()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.ride_requests_price_seen()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.ride_requests_price_seen()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.ride_requests_price_seen()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.bookings_price_lock()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.bookings_price_lock()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.bookings_price_lock()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_fuel_price_fetch(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_fuel_price_fetch(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_fuel_price_fetch(timestamp with time zone)', false);

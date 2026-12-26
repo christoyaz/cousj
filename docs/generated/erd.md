@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-54 tables in the schemas `public`, `private`, `svc` and `wallet`, 99 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+54 tables in the schemas `public`, `private`, `svc` and `wallet`, 103 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -230,6 +230,11 @@ erDiagram
     int4 late_by_s "nullable"
     uuid series_booking_id FK "nullable"
     int4 direct_distance_m "nullable"
+    int8 price_locked_minor "nullable"
+    int4 pricing_settings_version FK "nullable"
+    int8 fuel_price_id FK "nullable"
+    int8 electricity_price_id FK "nullable"
+    int8 fx_rate_id FK "nullable"
   }
   public_campuses {
     uuid id PK
@@ -613,6 +618,7 @@ erDiagram
     uuid passenger_request_id FK "nullable"
     uuid invite_quote_id "nullable"
     int2 weekly_weekday "nullable"
+    int8 price_seen_minor "nullable"
   }
   public_series_bookings {
     uuid id PK
@@ -739,6 +745,9 @@ erDiagram
     late_status late_status "nullable"
     int4 late_by_s "nullable"
     uuid vehicle_id FK "nullable"
+    price_mode price_mode
+    int8 price_cap_minor "nullable"
+    bool peak_applied "nullable"
   }
   public_user_roles {
     uuid user_id PK, FK
@@ -800,8 +809,12 @@ erDiagram
   public_profiles ||--o{ public_blocks : "blocks_blocked_id_fkey"
   public_profiles ||--o{ public_blocks : "blocks_blocker_id_fkey"
   public_profiles |o--o{ public_bookings : "bookings_driver_id_fkey"
+  public_electricity_prices |o--o{ public_bookings : "bookings_electricity_price_id_fkey"
+  public_fuel_prices |o--o{ public_bookings : "bookings_fuel_price_id_fkey"
+  public_fx_rates |o--o{ public_bookings : "bookings_fx_rate_id_fkey"
   public_profiles |o--o{ public_bookings : "bookings_passenger_id_fkey"
   public_trip_stops |o--o{ public_bookings : "bookings_pickup_stop_id_fkey"
+  public_pricing_settings |o--o{ public_bookings : "bookings_pricing_settings_version_fkey"
   public_ride_requests |o--o| public_bookings : "bookings_ride_request_id_fkey"
   public_series_bookings |o--o{ public_bookings : "bookings_series_booking_id_fkey"
   public_trips ||--o{ public_bookings : "bookings_trip_id_fkey"

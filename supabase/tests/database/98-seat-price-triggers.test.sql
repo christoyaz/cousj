@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(22);
+select plan(21);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -46,9 +46,11 @@ update public.vehicle_models set l_per_100km = 15.6810 where slug = 'fixture-hat
 update public.fuel_prices set status = 'superseded' where status = 'approved';
 update public.fx_rates set status = 'superseded' where status = 'approved' and rate_lbp_per_usd = 90000;
 select svc.ingest_fuel_price('2026-09-25', 2845000, 2863000, 2771000, repeat('c', 64));
-update public.trips set base_distance_m = 20300, base_duration_s = 1320, peak_applied = true,
+update public.trips set base_distance_m = 20300, base_duration_s = 1320,
   vehicle_id = 'a5700000-0000-4000-8000-000000000001'
 where id = 'a2800000-0000-4000-8000-000000000001';
+-- Set apart: writing the duration above froze the rush hour of the fixture's own day, which moves with today.
+update public.trips set peak_applied = true where id = 'a2800000-0000-4000-8000-000000000001';
 
 -- 1. The switch off: everything kept is 0, never null, so it stays free.
 select is(pg_temp.ask('U-REQ'), 0::bigint, 'flag off: a request keeps 0, not the figure given');
@@ -93,6 +95,7 @@ select throws_ok($$update public.trips set price_mode = 'auto' where id = 'a2800
 update public.trips set price_mode = 'auto', price_cap_minor = null where id = 'a2800000-0000-4000-8000-000000000001';
 
 -- 6. No car: free. A category's default model is priced as a car that waits for its review (at 7.7 at most).
+update public.vehicle_models set is_category_default = false where category = 'small_city';
 update public.vehicle_models set is_category_default = true where slug = 'fixture-hatch';
 select is(pg_temp.price(1), (select q.amount_minor from private.seat_price_for(20300, 15.6810, null, true, true,
   'auto', null, 1) as q), 'a category default is capped like a car under review');
