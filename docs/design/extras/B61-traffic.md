@@ -1,75 +1,106 @@
-# X2 · Traffic provider: design pass (B61)
+# X2 · Traffic from our own data: design pass (B61)
 
-Written Thu 24 Dec 2026. Nothing of X2 is built on any branch beyond the empty adapter. **X2 stays on
-`traffic.provider = 'none'`**, and the student's order of 24 Dec is that nothing is built for it now and no account is
-opened. This page is what a later thread needs. 04 §3.6, 02 §6.13.3 and 06 §9.10 stay the design; the corrections
-below are proposals until B61 is signed.
+Rewritten Sat 26 Dec 2026. The student wants X2, so B64, B66 and B67 stay on the plan. No outside traffic provider:
+**nothing here is built until the student says yes to this page.** Where it differs from 04 §3.6, 05 M26 and M36,
+06 §9.10 or DS-X2-1, those stay as written until that yes, and are then corrected in the pull request that builds
+the part.
 
-## Read this first: Mapbox's terms
+## Why no outside provider
 
-The repo's own study (`docs/design/research/map-traffic-feasibility-2026-10-16.md`, dated 16 Oct 2026) found that
-Mapbox Product Terms §2.9.1 make Mapbox's mobile SDKs the only allowed way to reach its services "in mobile
-applications", and calls that the main blocker for this app, which uses MapLibre. A call from our server "does not
-obviously fix this" (marked unverified there). §1.4.1 also asks for the Mapbox logo and attribution, and S0-118b says
-04 D4-7 is to be reconsidered against these terms before it is built. **So the recommendation is to leave X2 at
-`none` for good unless the terms are shown to allow a server-side call.** The study also found that Mapbox lists
-Lebanon for traffic, so the spike (04 §3.6.6) would test quality, not presence.
+Terms as read on 26 Dec 2026 by the person acting for the student (Mapbox Product Terms of 20 Oct 2026), and not
+re-read here: Mapbox §2.9.1 allows only its own mobile SDKs in mobile apps (they send location data to Mapbox),
+§2.10.1 forbids storing results, and §1.2.2 asks a paid licence for vehicle use. Google forbids use with a
+non-Google map and asks for a billing card. The repo's study of 16 Oct 2026
+(`docs/design/research/map-traffic-feasibility-2026-10-16.md`) had found the same main blocker.
 
-## What is on `main`
+## What the student gets
 
-- `supabase/functions/_shared/traffic-provider.ts`: the interface of 04 §3.6.2 and `noneProvider`, which every
-  setting value returns (B15). `eta-live` and `trip-quote` carry no traffic hint.
-- No `traffic.*` settings row, no `private.traffic_api_usage`, no console tile or rows, no "Includes traffic" text.
-- The published demo privacy notice says no traffic service receives the member's data.
+| | What a member sees | Where the number comes from |
+| --- | --- | --- |
+| a | "Usual traffic at this hour: about 12 min extra" on the trip page and the publish summary | Our time-of-day factors (04 §3.4) applied to the route's empty-road times |
+| b | "Slower than usual to CST right now: about 6 min more", from one hour before departure | The pace of several CoUSJ drivers on a live trip to the same campus |
+| c | A **Check traffic** button that opens Google Maps or Waze | Their live traffic, in their app |
+| d | Nothing | The provider slot (`traffic.provider`) stays, set to `none` |
 
-## The frames
+The factors are estimates, not measurements (04 §3.4 marks them as seeds to calibrate), so the screens never call
+(a) measured or live.
 
-B61 asks for a re-check of the frames "drawn in B00", but the demo script (DS-X2-1) says no X2 frame is on the
-canvas, and `C02-default-web.png` has no quota tile. So there is nothing to re-check. Claude's design choice: build
-from 06's text with the existing components: on C02 a tile "Traffic calls this month" (calls per purpose, a banner at
-80 %, admin only, 04 §3.6.4), on C10 the `traffic.*` rows with "Key: set / missing".
+### a. Usual traffic
 
-## Corrections the build needs
+A new read, `get_trip_traffic(p_trip_id)`, for people linked to the trip (same rule as `get_trip`): it walks the
+trip's stops, applies `private.eta_leg_end` to each stored `leg_duration_s` from `departure_at`, and returns the
+difference from the empty-road total (no dwell, no waiting). `trip-quote` returns the same figure for the publish
+summary. Under 3 minutes, nothing is shown.
 
-| Design says                                                     | Problem                                                                                  | Do this instead                                                                                                                          |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| 04: `eta-live` makes the `t_minus_15` call                      | `eta-live` holds no server key, so it can neither read the staff settings nor reserve a call | `trip-quote`, which has one, answers the `t_minus_15` purpose at Start trip; the phone uses the ratio for 10 minutes (04 §5.6)           |
-| 06 §9.10: C10 shows `key_configured`, refuses a missing key     | The database cannot see an Edge Function secret                                          | `trip-quote` records "key seen" with its own time in a private row each time it runs; no row or an old one reads as "unknown", not set   |
-| 04 §3.6.3: per request and per trip limits                      | `traffic_api_usage` has no request id; a publish quote has no trip                       | Use the existing `private.rate_limit_counters` with the request, trip or member as key; `TrafficRequest.tripId` becomes optional         |
-| 04 §3.6.4: check the caps, then call                            | Two calls at once can both pass                                                          | A server-only function counts and inserts the row under a lock (`ok = false` until a second one records the result; it counts either way) |
+### b. Live pace
+
+- The driver's phone already measures its pace (time taken ÷ empty-road time, after 5 minutes of driving, kept
+  between 0.8 and 3; `features/live/live-eta.ts`). While sharing, and only while `traffic.own_live` is on, it sends
+  that **one number** with the session id (`report_live_pace`, driver of an active session only). No coordinate.
+- One row per live session, overwritten each time. A job every 5 minutes takes the rows of the last 10 minutes for
+  each campus and direction and stores their median, rounded to one decimal, **only if at least 3 different drivers
+  contributed**. The job also deletes pace rows older than 15 minutes.
+- Members see only that combined figure, through `get_trip_traffic`, and only as minutes, when it adds 5 minutes or
+  more to the usual figure. A snapshot every 5 minutes, not a sum computed on request, so one car cannot be singled
+  out by asking again as cars join and leave. A driver who is one of exactly 3 learns little: a rounded middle value.
+- **ETAs and the pickup range do not change.** After 5 minutes each driver's own pace already drives them, and a new
+  ETA source would break the strict parser of older app builds. (b) is a warning line, nothing more.
+- **Honest limit:** with few members, 3 drivers live to one campus within 10 minutes will be rare outside the morning
+  peak of a busy campus. Most of the time the line does not show. A campus is reached from several sides, so the
+  figure is rough.
+
+### c. Check traffic
+
+A button on the trip page (and on Trip day before Start trip) opens the existing map-app sheet (`navigate.ts`).
+A passenger's link holds only their own stop and the campus; a driver's holds what Navigate already sends. No other
+member's name, and for a passenger no other member's point. Waze takes one point: the campus, or home from campus
+(the member's own stop).
+
+### d. Provider slot
+
+`noneProvider` stays as it is. No `private.traffic_api_usage`, key, quota tile or Mapbox account. If an allowed
+provider ever appears, 04 §3.6 applies again.
+
+## Privacy
+
+This adds a new kind of data (a driver's pace), so it is the student's decision. Proposed sentence for the privacy
+notice, published before `traffic.own_live` is switched on:
+
+> **Traffic.** While you share your position on a trip you drive, your phone also sends our server one number: how
+> fast or slow you have been driving compared with an empty road. It holds no position. We delete it within about
+> 20 minutes. Others only see one combined figure for a campus and direction, and only when at least 3 drivers
+> contributed. We use no outside traffic service; if you open Google Maps or Waze from CoUSJ, they receive the points
+> of that route and their own privacy rules apply.
+
+"Within about 20 minutes" is only true if backups leave the pace table's rows out; that is part 4. The existing line
+"No traffic, price, payment or advertising service receives your data today" stays true. No new consent is proposed:
+the number holds no position and drivers already consent to live sharing.
 
 ## Build parts, in order
 
-Nothing is built now (the student, 24 Dec). Each part waits for the ones above it.
+Two switches, both off: `traffic.own` (a and c) and `traffic.own_live` (b), readable by members; `traffic.own_live`
+cannot be set below 3 drivers. Sizes are estimates of changed lines. "Critical" means two review rounds.
 
-0. **Terms and account** (the student): confirm Mapbox's terms allow a server-side call; only then open the
-   card-free trial account. Claude never signs up and never reads the token.
-1. **Spike S-TRF-1** (about 80 lines: `tools/spikes/s-trf-1.ts`, `docs/spikes/S-TRF-1.md`): the student runs it with
-   their own token; no staging. If it fails: `none` stays, the cost table says why, DS-X2-1 is a deck line, and
-   whether steps B64, B66 and B67 are dropped is the student's call.
-2. **Database** (about 350 lines, critical): `supabase/migrations/<v>_b64_traffic.sql` (the `traffic.*` rows,
-   `traffic_purpose`, `private.traffic_api_usage`, its 13-month purge, the reserve and record functions, the key-seen
-   row), `security/*-matrix.yaml`, `docs/data-inventory.yaml`, pgTAP.
-3. **Adapter and guard** (about 300 lines, critical): `_shared/traffic-provider.ts` (Mapbox through `safeFetch`, the
-   80 % rule) and its tests with a stubbed fetch, the fallback with no key; `MAPBOX_TOKEN` added by name to
-   `infra/compose/docker-compose.cousj.yml` and both `.env.example` files (the student then sets it); an ADR, licence
-   line and cost row.
-4. **`trip-quote` wiring** (about 300 lines, critical): `publish`, `insertion`, `t_minus_15`, the key-seen write.
-5. **Late-risk push** (about 150 lines, critical): the "Traffic looks heavier than usual" event of 04 §3.5 and its
-   push text.
-6. **App** (about 350 lines): `packages/schemas/src/eta-legs.ts` (`traffic_ratio`), `features/live/live-eta.ts` (uses
-   the ratio), M36's "Includes traffic", the preview sentence on publish and request, `en.json`.
-7. **Console (B66)** (about 300 lines, critical): `apps/console/src/pages/overview` and `settings`, the
-   `key_missing` rule, Playwright and axe. Needs parts 2 and 4.
-8. **Privacy text** (about 60 lines): the sentence of 04 §3.6.5 in a new notice version and in
-   `docs/data-inventory.yaml`. **The student approves it**, and the DPO check 08 §23 X2 names is done, before anyone
-   sets `mapbox` on staging.
-9. **`e2-04`** (about 80 lines, `e2/traffic-hint.yaml`, adapter stubbed). Needs part 6.
-10. **Mini-gate G-X2 (B67)** (about 150 lines, `docs/**`, `evidence/**`): fallback with the key removed, banner at
-    80 %, stop coordinates only, core suite green, `deps/g-x2`, clip, remaining-work note, `traffic.provider` set in
-    staging as S-TRF-1 allows (`none` stays the default). The `v0.5.0` tag is the student's.
+| # | Step | Part and main files | Lines | Waits for |
+| --- | --- | --- | --- | --- |
+| 1 | B64 | Usual traffic: `get_trip_traffic`, `traffic.own`, matrices, pgTAP, schema, api-client, M26 line, `en.json`. Critical | 450 | The student's yes |
+| 2 | B64 | The same figure on the publish summary: `trip-quote`, its schema (app accepts the field first), the summary screen. Critical | 250 | 1 |
+| 3 | B64 | Check traffic button: `navigate.ts`, `NavigateSheet.tsx`, the trip page and Trip day | 200 | 1 |
+| 4 | B64 | Keep pace rows out of backups: the backup script under `infra/scripts/`. Critical, lands alone | 40 | 1 |
+| 5 | B64 | Live pace server: pace table, `report_live_pace`, the snapshot and purge job, `traffic.own_live`, inventory, matrices, pgTAP; `get_trip_traffic` gains the live figure. Critical | 500 | 4 |
+| 6 | B64 | Phone: report the pace from the live task, show the line on M26 and M36. Critical (live location) | 300 | 5 |
+| 7 | B66 | Console: the `traffic.*` rows already appear in App settings; add their labels and the range rule | 80 | 5 |
+| 8 | B64 | Privacy notice, next version, with the sentence above. **The student approves the text** | 60 | 6; before anyone switches `traffic.own_live` on |
+| 9 | B67 | Mini-gate: core suite green, no coordinate stored or sent beyond what exists (test), fewer than 3 drivers shows nothing (test), `deps/g-x2`, docs, clip. The `v0.5.0` tag is the student's | 150 | 1 to 8 |
+
+About 2,000 lines in 9 pull requests. Parts 1 to 3 are useful on their own if (b) is ever dropped.
 
 ## For the student
 
-- X2-a: Mapbox's terms probably forbid this design (see the top). Recommended: keep `none` and do not open an account.
-  The cost is that DS-X2-1 stays a deck line and steps B64, B66 and B67 are not built; only the student can cut them.
+1. **Build X2 as above?** Recommended: yes for a and c. For b, yes only if the warning that rarely shows is worth
+   the new data and about 850 lines; a smaller X2 is a and c (about 900 lines).
+2. **The pace number and its privacy sentence** (only with b). Recommended: accept, with no new consent.
+3. **What B66 and B67 become:** no quota tile and no key, only settings labels and a gate without the 80 % banner.
+   Recommended: accept.
+4. **Demo scene DS-X2-1** must be reworded: it shows the usual-traffic line and Check traffic; the live line needs 3
+   cars at once, so it is told, not shown. Recommended: accept.
