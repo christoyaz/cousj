@@ -30,6 +30,12 @@ import {
   type SessionAnswer,
 } from './boot-fakes';
 
+const mockClearCards = jest.fn(() => Promise.resolve());
+const mockPrune = jest.fn(() => Promise.resolve());
+jest.mock('../../offline-card', () => ({
+  clearOfflineCards: () => mockClearCards(),
+  pruneOfflineCards: () => mockPrune(),
+}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual<object>('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -332,6 +338,17 @@ describe('BootProvider: retry (M01 Try again)', () => {
 });
 
 describe('BootProvider: onAuthStateChange (05 §6.1 "Any time")', () => {
+  it('removes the offline cards on any SIGNED_OUT, and the past ones at start (B96)', async () => {
+    mockClearCards.mockClear();
+    mockPrune.mockClear();
+    const fake = fakeBootClient(none, online());
+    await mount(fake);
+    expect(mockPrune).toHaveBeenCalledTimes(1);
+    expect(mockClearCards).not.toHaveBeenCalled();
+    await act(() => fake.emit('SIGNED_OUT'));
+    expect(mockClearCards).toHaveBeenCalledTimes(1);
+  });
+
   it('SIGNED_OUT runs the boot again and lands on signedOut', async () => {
     const fake = fakeBootClient(present, online());
     await mount(fake);

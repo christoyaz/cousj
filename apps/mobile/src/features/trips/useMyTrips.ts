@@ -9,6 +9,7 @@
 // app is back online the list is read again (§4.1 S-OFF). It also reads again on a notification and on a join of the
 // topic, as Requests and Chats do (05 §8).
 import { listMyTrips, type MyTrip, type RpcResult } from '@cousj/api-client';
+import { saveOfflineCards } from '../offline-card';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -67,7 +68,13 @@ export function useMyTrips(filter: TripsFilter): { query: MyTripsQuery; refetch:
       );
     void Promise.all([read(now, now + UPCOMING_DAYS * DAY_MS), read(now - PAST_DAYS * DAY_MS, now)])
       .then(
-        ([upcoming, past]) => settled(upcoming, past),
+        ([upcoming, past]) => {
+          // X7: keep the offline cards from what was just read (05 §9.3).
+          if (upcoming.error === null && past.error === null) {
+            void saveOfflineCards([...upcoming.data, ...past.data], filter, new Date());
+          }
+          return settled(upcoming, past);
+        },
         (): MyTripsQuery => ({ status: 'error', error: FAILED, retrying: false }),
       )
       .then((query) => {
