@@ -105,6 +105,12 @@ export function CarFormScreen({
   const [isDefault, setDefault] = useState(car?.isDefault ?? false);
   const [asking, setAsking] = useState(false);
   useAnnounce(error);
+  // A search's outcome is said as it changes (05 §14; 07 §9.1).
+  const none = query.trim().length >= 2 && !searching && !searchFailed && results.length === 0;
+  let outcome: string | null = null;
+  if (choice.kind === 'none' && searchFailed) outcome = t('vehicles.form.searchFailed');
+  else if (choice.kind === 'none' && none) outcome = t('vehicles.form.noModel');
+  useAnnounce(outcome);
 
   const year = yearOf(yearText);
   const plate = cleanPlate(plateText);
@@ -159,189 +165,199 @@ export function CarFormScreen({
 
   return (
     <View testID="car-form" style={{ flex: 1, backgroundColor: theme.colors.surface }}>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: tokens.layout.gutter, gap: theme.space['4'] }}
+      {/* While the sheet asks, the form behind it is not read (ConfirmSheet leaves that to its screen). */}
+      <View
+        testID="car-form.body"
+        style={{ flex: 1 }}
+        accessibilityElementsHidden={asking}
+        importantForAccessibility={asking ? 'no-hide-descendants' : 'auto'}
       >
-        {choice.kind === 'model' ? (
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ padding: tokens.layout.gutter, gap: theme.space['4'] }}
+        >
+          {choice.kind === 'model' ? (
+            <View style={{ gap: theme.space['2'] }}>
+              {caption(t('vehicles.form.model'))}
+              <AppText role="cardTitle" style={{ color: theme.colors.onSurface }}>
+                {choice.name}
+              </AppText>
+              <AppButton
+                variant="tertiary"
+                label={t('vehicles.form.change')}
+                disabled={saving}
+                onPress={() => {
+                  setChoice({ kind: 'none' });
+                  // The year may have changed since the list on screen was read.
+                  search(query, yearText);
+                }}
+              />
+            </View>
+          ) : null}
+          {choice.kind === 'none' ? (
+            <View style={{ gap: theme.space['2'] }}>
+              <AppTextField
+                label={t('vehicles.form.model')}
+                value={query}
+                onChangeText={(text) => {
+                  setQuery(text);
+                  search(text, yearText);
+                }}
+                maxLength={60}
+                readOnly={saving}
+              />
+              {results.map((found) => {
+                const name = [carName(found), found.variant].filter(Boolean).join(' ');
+                return (
+                  <ListRow
+                    key={found.id}
+                    disabled={saving}
+                    title={name}
+                    supporting={t('vehicles.form.years', {
+                      from: String(found.yearFrom),
+                      to: String(found.yearTo),
+                    })}
+                    onPress={() =>
+                      setChoice({
+                        kind: 'model',
+                        id: found.id,
+                        name,
+                        years: { from: found.yearFrom, to: found.yearTo },
+                      })
+                    }
+                  />
+                );
+              })}
+              {searchFailed ? (
+                <>
+                  <View accessibilityLiveRegion="polite">
+                    {caption(t('vehicles.form.searchFailed'))}
+                  </View>
+                  <AppButton
+                    variant="tertiary"
+                    label={t('vehicles.form.searchAgain')}
+                    onPress={() => search(query, yearText)}
+                  />
+                </>
+              ) : null}
+              {none ? (
+                <View accessibilityLiveRegion="polite">{caption(t('vehicles.form.noModel'))}</View>
+              ) : null}
+              <AppButton
+                variant="tertiary"
+                label={t('vehicles.form.notListed')}
+                disabled={saving}
+                onPress={() => setChoice({ kind: 'category', category: null })}
+              />
+            </View>
+          ) : null}
+          {choice.kind === 'category' ? (
+            <View style={{ gap: theme.space['2'] }}>
+              {caption(t('vehicles.form.category'))}
+              <View
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t('vehicles.form.category')}
+                style={chips}
+              >
+                {VEHICLE_CATEGORIES.map((item) => (
+                  <ToggleChip
+                    key={item}
+                    kind="radio"
+                    label={t(CATEGORY_KEYS[item])}
+                    checked={category === item}
+                    disabled={saving}
+                    onChange={() => setChoice({ kind: 'category', category: item })}
+                  />
+                ))}
+              </View>
+              <AppButton
+                variant="tertiary"
+                label={t('vehicles.form.search')}
+                disabled={saving}
+                onPress={() => {
+                  setChoice({ kind: 'none' });
+                  search(query, yearText);
+                }}
+              />
+            </View>
+          ) : null}
+          <AppTextField
+            label={t('vehicles.form.year')}
+            value={yearText}
+            keyboardType="number-pad"
+            maxLength={4}
+            readOnly={saving}
+            onChangeText={(text) => {
+              setYearText(text);
+              onEdit?.();
+              if (choice.kind === 'none') search(query, text);
+            }}
+            error={yearError}
+          />
           <View style={{ gap: theme.space['2'] }}>
-            {caption(t('vehicles.form.model'))}
-            <AppText role="cardTitle" style={{ color: theme.colors.onSurface }}>
-              {choice.name}
-            </AppText>
-            <AppButton
-              variant="tertiary"
-              label={t('vehicles.form.change')}
-              disabled={saving}
-              onPress={() => {
-                setChoice({ kind: 'none' });
-                // The year may have changed since the list on screen was read.
-                search(query, yearText);
-              }}
-            />
-          </View>
-        ) : null}
-        {choice.kind === 'none' ? (
-          <View style={{ gap: theme.space['2'] }}>
-            <AppTextField
-              label={t('vehicles.form.model')}
-              value={query}
-              onChangeText={(text) => {
-                setQuery(text);
-                search(text, yearText);
-              }}
-              maxLength={60}
-              readOnly={saving}
-            />
-            {results.map((found) => {
-              const name = [carName(found), found.variant].filter(Boolean).join(' ');
-              return (
-                <ListRow
-                  key={found.id}
-                  disabled={saving}
-                  title={name}
-                  supporting={t('vehicles.form.years', {
-                    from: String(found.yearFrom),
-                    to: String(found.yearTo),
-                  })}
-                  onPress={() =>
-                    setChoice({
-                      kind: 'model',
-                      id: found.id,
-                      name,
-                      years: { from: found.yearFrom, to: found.yearTo },
-                    })
-                  }
-                />
-              );
-            })}
-            {searchFailed ? (
-              <>
-                {caption(t('vehicles.form.searchFailed'))}
-                <AppButton
-                  variant="tertiary"
-                  label={t('vehicles.form.searchAgain')}
-                  onPress={() => search(query, yearText)}
-                />
-              </>
-            ) : null}
-            {query.trim().length >= 2 && !searching && !searchFailed && results.length === 0
-              ? caption(t('vehicles.form.noModel'))
-              : null}
-            <AppButton
-              variant="tertiary"
-              label={t('vehicles.form.notListed')}
-              disabled={saving}
-              onPress={() => setChoice({ kind: 'category', category: null })}
-            />
-          </View>
-        ) : null}
-        {choice.kind === 'category' ? (
-          <View style={{ gap: theme.space['2'] }}>
-            {caption(t('vehicles.form.category'))}
+            {caption(t('vehicles.form.colour'))}
             <View
               accessibilityRole="radiogroup"
-              accessibilityLabel={t('vehicles.form.category')}
+              accessibilityLabel={t('vehicles.form.colour')}
+              testID="car-form.colours"
               style={chips}
             >
-              {VEHICLE_CATEGORIES.map((item) => (
+              {VEHICLE_COLOURS.map((item) => (
                 <ToggleChip
                   key={item}
                   kind="radio"
-                  label={t(CATEGORY_KEYS[item])}
-                  checked={category === item}
+                  label={t(COLOUR_KEYS[item])}
+                  checked={colour === item}
                   disabled={saving}
-                  onChange={() => setChoice({ kind: 'category', category: item })}
+                  onChange={() => setColour(item)}
                 />
               ))}
             </View>
+          </View>
+          <AppTextField
+            label={t('vehicles.form.plate')}
+            value={plateText}
+            maxLength={12}
+            readOnly={saving}
+            onChangeText={setPlateText}
+            helper={t('vehicles.form.plate.help')}
+            error={plateText !== '' && plate === null ? t('vehicles.form.plate.help') : undefined}
+          />
+          {/* The server never unsets a default (X1-7): another car is made the default instead. */}
+          <SwitchRow
+            label={t('vehicles.form.default')}
+            checked={isDefault}
+            onChange={setDefault}
+            disabled={car?.isDefault === true || saving}
+            supporting={car?.isDefault === true ? t('vehicles.form.default.locked') : undefined}
+          />
+          {error === null ? null : (
+            <AppText
+              role="secondary"
+              accessibilityLiveRegion="polite"
+              style={{ color: theme.colors.error }}
+            >
+              {error}
+            </AppText>
+          )}
+          {onDelete === undefined ? null : (
             <AppButton
               variant="tertiary"
-              label={t('vehicles.form.search')}
+              label={t('vehicles.remove')}
               disabled={saving}
-              onPress={() => {
-                setChoice({ kind: 'none' });
-                search(query, yearText);
-              }}
+              onPress={() => setAsking(true)}
             />
-          </View>
-        ) : null}
-        <AppTextField
-          label={t('vehicles.form.year')}
-          value={yearText}
-          keyboardType="number-pad"
-          maxLength={4}
-          readOnly={saving}
-          onChangeText={(text) => {
-            setYearText(text);
-            onEdit?.();
-            if (choice.kind === 'none') search(query, text);
+          )}
+        </ScrollView>
+        <ActionBar
+          primary={{
+            label: t('vehicles.form.save'),
+            onPress: save,
+            disabled: !complete,
+            loading: saving,
           }}
-          error={yearError}
         />
-        <View style={{ gap: theme.space['2'] }}>
-          {caption(t('vehicles.form.colour'))}
-          <View
-            accessibilityRole="radiogroup"
-            accessibilityLabel={t('vehicles.form.colour')}
-            testID="car-form.colours"
-            style={chips}
-          >
-            {VEHICLE_COLOURS.map((item) => (
-              <ToggleChip
-                key={item}
-                kind="radio"
-                label={t(COLOUR_KEYS[item])}
-                checked={colour === item}
-                disabled={saving}
-                onChange={() => setColour(item)}
-              />
-            ))}
-          </View>
-        </View>
-        <AppTextField
-          label={t('vehicles.form.plate')}
-          value={plateText}
-          maxLength={12}
-          readOnly={saving}
-          onChangeText={setPlateText}
-          helper={t('vehicles.form.plate.help')}
-          error={plateText !== '' && plate === null ? t('vehicles.form.plate.help') : undefined}
-        />
-        {/* The server never unsets a default (X1-7): another car is made the default instead. */}
-        <SwitchRow
-          label={t('vehicles.form.default')}
-          checked={isDefault}
-          onChange={setDefault}
-          disabled={car?.isDefault === true || saving}
-          supporting={car?.isDefault === true ? t('vehicles.form.default.locked') : undefined}
-        />
-        {error === null ? null : (
-          <AppText
-            role="secondary"
-            accessibilityLiveRegion="polite"
-            style={{ color: theme.colors.error }}
-          >
-            {error}
-          </AppText>
-        )}
-        {onDelete === undefined ? null : (
-          <AppButton
-            variant="tertiary"
-            label={t('vehicles.remove')}
-            disabled={saving}
-            onPress={() => setAsking(true)}
-          />
-        )}
-      </ScrollView>
-      <ActionBar
-        primary={{
-          label: t('vehicles.form.save'),
-          onPress: save,
-          disabled: !complete,
-          loading: saving,
-        }}
-      />
+      </View>
       <ConfirmSheet
         visible={asking}
         title={t('vehicles.remove.title')}

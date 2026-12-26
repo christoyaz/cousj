@@ -7,6 +7,7 @@ import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { CarFormScreen, type CarFormScreenProps } from '../screens/CarFormScreen';
 
+const YEAR_REFUSED = 'This model was not sold in that year.';
 const MODEL = {
   id: 7,
   make: 'Zephyrine',
@@ -245,5 +246,92 @@ describe('CarFormScreen: accessibility', () => {
     expect(announce).toHaveBeenCalledWith('A refusal.', expect.anything());
     Platform.OS = before;
     announce.mockRestore();
+  });
+});
+
+describe('CarFormScreen: the remove sheet', () => {
+  it('hides the form from the screen reader while it asks, and Cancel removes nothing', async () => {
+    const p = props({ car: CAR, onDelete: jest.fn() });
+    await renderWithI18n(<CarFormScreen {...p} />);
+    await press('Remove this car');
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    await press('Cancel');
+    expect(p.onDelete).not.toHaveBeenCalled();
+    expect(save()).toBeOnTheScreen();
+  });
+
+  it('offers no removal for a new car', async () => {
+    await renderWithI18n(<CarFormScreen {...props()} />);
+    expect(screen.queryByRole('button', { name: 'Remove this car' })).toBeNull();
+  });
+});
+
+describe('CarFormScreen: what an edit changes', () => {
+  it('lets the model be changed, tells the caller, and saves a new default', async () => {
+    const p = props({ car: CAR, onEdit: jest.fn() });
+    await renderWithI18n(<CarFormScreen {...p} />);
+    await press('Change the model');
+    expect(screen.getByLabelText('Make or model')).toBeOnTheScreen();
+    expect(p.onEdit).toHaveBeenCalled();
+    await press("My model isn't listed");
+    await press('Compact', 'radio');
+    await press(/default/iu, 'switch');
+    await press('Save');
+    expect(p.onSave).toHaveBeenCalledWith(expect.objectContaining({ isDefault: true }));
+  });
+
+  it('says the server refused the year', async () => {
+    await renderWithI18n(<CarFormScreen {...props({ car: CAR, yearRefused: true })} />);
+    expect(screen.getByText(YEAR_REFUSED)).toBeOnTheScreen();
+  });
+
+  it.each(['1999', '2031'])('keeps Save off for the year %s', async (year) => {
+    await renderWithI18n(<CarFormScreen {...props({ car: CAR })} />);
+    await type('Year', year);
+    expect(save()).toBeDisabled();
+  });
+
+  it('offers all eight categories and all twelve colours', async () => {
+    await renderWithI18n(<CarFormScreen {...props()} />);
+    await press("My model isn't listed");
+    expect(screen.getAllByRole('radio')).toHaveLength(8 + 12);
+  });
+});
+
+describe('CarFormScreen: a search with nothing to show', () => {
+  it('says nothing about models while it is still searching', async () => {
+    await renderWithI18n(<CarFormScreen {...props({ searching: true })} />);
+    await type('Make or model', 'zed');
+    expect(screen.queryByText('No model found.')).toBeNull();
+  });
+
+  it('says that there is no model, politely', async () => {
+    await renderWithI18n(<CarFormScreen {...props()} />);
+    await type('Make or model', 'zed');
+    let node = screen.getByText('No model found.').parent;
+    while (node !== null && node.props['accessibilityLiveRegion'] === undefined) node = node.parent;
+    expect(node).toHaveProp('accessibilityLiveRegion', 'polite');
+  });
+});
+
+describe('CarFormScreen: what stays quiet', () => {
+  it('tells the caller when the year is changed, so an old refusal can go', async () => {
+    const p = props({ car: CAR, onEdit: jest.fn() });
+    await renderWithI18n(<CarFormScreen {...p} />);
+    await type('Year', '2021');
+    expect(p.onEdit).toHaveBeenCalled();
+  });
+
+  it('says nothing about a missing model above results', async () => {
+    await renderWithI18n(<CarFormScreen {...props({ results: [MODEL] })} />);
+    await type('Make or model', 'mou');
+    expect(screen.queryByText('No model found.')).toBeNull();
+  });
+
+  it('says nothing about a missing model before two letters', async () => {
+    await renderWithI18n(<CarFormScreen {...props()} />);
+    expect(screen.queryByText('No model found.')).toBeNull();
+    await type('Make or model', 'm');
+    expect(screen.queryByText('No model found.')).toBeNull();
   });
 });

@@ -831,7 +831,7 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 |---|---|---|---|
 | `driver_weight` | 0.5 | 0–1, step 0.05 | APP-CONCEPT §2 |
 | `min_seat_minor` | 100 (US$1.00) | 50–500 | APP-CONCEPT §2 |
-| `rounding_step_minor` (always rounded **down**) | 5 (US$0.05) | one of 1, 5, 10, 25 | APP-CONCEPT §2 |
+| `rounding_step_minor` (always rounded **down**) | 5 (US$0.05) | one of 1, 5, 10 (02 §6.11.6) | APP-CONCEPT §2 |
 | `peak_factor` | 1.14 | 1.00–1.50 | research 11 §2.3 |
 | `peak_windows` | Mon–Fri 06:30–09:30 and 15:30–19:00, Asia/Beirut | ≤ 6 windows, start < end, no overlap per day | research 11 §2.3 |
 | `rw_factor_epa` · `rw_factor_wltp` · `rw_factor_nedc` | 1.00 · 1.20 · 1.40 | each 1.00–2.00 | research 11 §2.3 |
@@ -1172,7 +1172,7 @@ Each step starts only when its dependency (another section's step) has merged.
 ---
 
 ## 17. Audit action codes emitted by the console
-`console.access_denied`, `console.session_start`, `audit.view`, `report.view`, `report.assign`, `report.conversation_view`, `report.dismiss`, `report.escalate`, `report.reopen`, `moderation.warn`, `moderation.suspend`, `moderation.ban`, `moderation.lift`, `moderation.remove_message`, `trip.security_cancel`, `content.remove`, `dispute.view`, `dispute.resolve`, `user.search`, `user.view`, `search_flag.view`, `role.grant`, `role.revoke`, `role.bootstrap`, `mfa.reset` (runbook), `campus.create`, `campus.update`, `place.create`, `place.update`, `place.activate`, `place.deactivate`, `calendar.create`, `calendar.update`, `calendar.delete`, `calendar.cancel_day`, `settings.update`, `faculty.upsert`, `legal_document.publish`, `fuel_price.approve`, `fuel_price.reject`, `fuel_price.enter`, `electricity_price.enter`, `fx_rate.enter`, `fx_rate.approve`, `fx_rate.reject`, `pricing.update`, `vehicle_review.approve`, `vehicle_review.downgrade`, `vehicle_review.reject`, `wallet.kill_switch_on`, `wallet.kill_switch_off`, `wallet.withdrawals_pause`, `wallet.withdrawals_resume`, `wallet.invariants_run`, `wallet.release_retry`, `wallet.blocked_refund`, `wallet.adjust`, `wallet.adjust_approve`, `ledger.view`.
+`console.access_denied`, `console.session_start`, `audit.view`, `report.view`, `report.assign`, `report.conversation_view`, `report.dismiss`, `report.escalate`, `report.reopen`, `moderation.warn`, `moderation.suspend`, `moderation.ban`, `moderation.lift`, `moderation.remove_message`, `trip.security_cancel`, `content.remove`, `dispute.view`, `dispute.resolve`, `user.search`, `user.view`, `search_flag.view`, `role.grant`, `role.revoke`, `role.bootstrap`, `mfa.reset` (runbook), `campus.create`, `campus.update`, `place.create`, `place.update`, `place.activate`, `place.deactivate`, `calendar.create`, `calendar.update`, `calendar.delete`, `calendar.cancel_day`, `settings.update`, `faculty.upsert`, `legal_document.publish`, `fuel_price.approve`, `fuel_price.reject`, `fuel_price.enter`, `pricing.fuel_auto_approved` (*B69, Thu 24 Dec 2026: written by the system, as is `fuel_price.reject` for a refused table; S0-139*), `electricity_price.enter`, `fx_rate.enter`, `fx_rate.approve`, `fx_rate.reject`, `pricing.update`, `vehicle_review.approve`, `vehicle_review.downgrade`, `vehicle_review.reject`, `wallet.kill_switch_on`, `wallet.kill_switch_off`, `wallet.withdrawals_pause`, `wallet.withdrawals_resume`, `wallet.invariants_run`, `wallet.release_retry`, `wallet.blocked_refund`, `wallet.adjust`, `wallet.adjust_approve`, `ledger.view`.
 
 ---
 

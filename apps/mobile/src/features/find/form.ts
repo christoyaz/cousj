@@ -4,6 +4,7 @@
 // campus, the point, the day and the time are set. The days and instants are Beirut's (the publish feature's helpers).
 import type { TripDirection } from '../../ui';
 import { beirutDate, beirutInstant, type LocalDate } from '../publish';
+import { searchableDay } from './search-window';
 
 /** 05 M22 and 07 §5.2: before 12:00 in Beirut a search goes to the campus, from noon it leaves it. */
 const NOON = '12:00';
@@ -42,7 +43,7 @@ export type FindFormAction =
 const filledIn = new WeakSet<FindPlace>();
 
 /**
- * Today in Beirut, and the campus and point the caller already has. The direction is the one the caller gives (the
+ * Today in Beirut (tomorrow once today has no time left to search for), and the campus and point the caller already has. The direction is the one the caller gives (the
  * route's link, or the one chosen earlier in the session: 05 M22), else the direction of the hour.
  */
 export function initialFindForm(
@@ -56,7 +57,7 @@ export function initialFindForm(
     campusId,
     direction: direction ?? (now < beirutInstant(today, NOON) ? 'to_campus' : 'from_campus'),
     place,
-    day: today,
+    day: searchableDay(now),
     time: null,
     weekly: false,
   };

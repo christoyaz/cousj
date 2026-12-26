@@ -1364,3 +1364,29 @@ describe('EditTripRoute on a weekly trip (S0-111, DS-06)', () => {
     expect(screen.queryByRole('radio', { name: 'Every Wednesday' })).toBeNull();
   });
 });
+
+// The server takes a departure and a promise from 05:00 to 22:59 Beirut only (03 DL-6): said at the field.
+describe('EditTripRoute and the local time window', () => {
+  const outside = 'Choose a time from 05:00 to 22:59.';
+
+  it.each([
+    ['the departure', () => pickLeave('2026-12-16T21:30:00.000Z')], // 23:30
+    ['the departure, early', () => pickLeave('2026-12-16T02:59:00.000Z')], // 04:59
+    ['the promise', () => pickArrive('2026-12-16T21:00:00.000Z')], // 23:00
+  ])('keeps Save off and says the window for %s', async (_, choose) => {
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await choose();
+    expect(screen.getByText(outside)).toBeOnTheScreen();
+    expect(save()).toBeDisabled();
+    expect(names()).toEqual(['get_trip']);
+  });
+
+  it('takes the last minute of the window', async () => {
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await pickArrive('2026-12-16T20:59:00.000Z'); // 22:59
+    expect(screen.queryByText(outside)).toBeNull();
+    expect(save()).toBeEnabled();
+  });
+});

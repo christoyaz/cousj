@@ -7,6 +7,7 @@
 // `{point, locality}`. Such a stop is read strictly: one with both a centre and a point, or with an owner, a label,
 // a seq or a time, makes the whole answer null, so a screen never draws a passenger's point from an area row.
 import { z } from 'zod';
+import { memberRatingsShape, toMemberRatings, type MemberRatings } from './member-ratings.ts';
 
 /** A trip's direction (02 `trip_direction`). */
 export const TRIP_DIRECTIONS = ['to_campus', 'from_campus'] as const;
@@ -80,7 +81,7 @@ export interface SearchTrip {
    */
   routeParts: readonly string[];
   /** The driver's full name and the earned mark, a boolean only (S0-35); no id. */
-  driver: { firstName: string; lastName: string; verified: boolean };
+  driver: { firstName: string; lastName: string; verified: boolean } & MemberRatings;
   estDetourS: number;
   timeDeltaS: number;
   routeFraction: number;
@@ -176,7 +177,12 @@ const row = z
     series_weekdays: seriesWeekdays,
     route: text.optional(),
     route_parts: z.array(text).min(1).optional(),
-    driver: z.object({ first_name: text, last_name: text, verified: z.boolean() }),
+    driver: z.object({
+      first_name: text,
+      last_name: text,
+      verified: z.boolean(),
+      ...memberRatingsShape,
+    }),
     est_detour_s: z.int().min(0),
     time_delta_s: z.int(),
     route_fraction: z.number().min(0).max(1),
@@ -230,6 +236,7 @@ export function parseSearchTrips(answer: unknown): readonly SearchTrip[] | null 
         firstName: r.driver.first_name,
         lastName: r.driver.last_name,
         verified: r.driver.verified,
+        ...toMemberRatings(r.driver),
       },
       estDetourS: r.est_detour_s,
       timeDeltaS: r.time_delta_s,

@@ -7,7 +7,7 @@
 // "blocked" (05 M68, 08 §6.4). Report and Block push 05 §3.2's M62 and M63; M62 is built (B39), and Block lands on
 // M68 until its route is. The weekly days wait for the context trip's step (05 M35 as built), so the card has none.
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
@@ -45,6 +45,8 @@ export function PersonCardRoute() {
         verified={card.verified}
         faculty={card.faculty === null ? null : card.faculty.name}
         weeklyDays={null}
+        rating={card.rating}
+        reliability={card.reliability}
         onReport={() => router.push(`/report/new?subject=user&id=${card.id}`)}
         onBlock={() => router.push(`/block/${card.id}`)}
       />
@@ -90,7 +92,8 @@ export function PersonCardRoute() {
         />
       </View>
       <OfflineNotice loaded={query.status === 'ready'} />
-      {body}
+      {/* Scrolls: in landscape and at large text the card is taller than the page (05 §1.2). */}
+      <ScrollView testID="person-card-scroll">{body}</ScrollView>
     </View>
   );
 }

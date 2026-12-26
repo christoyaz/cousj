@@ -2,7 +2,7 @@
 // through usePersonCard (the hook has its own suite) and shows the loading, error and not-found states as the
 // other routes do. Fictitious personas only; the hook is a fake, so no client is made.
 import type { PersonCard } from '@cousj/api-client';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import type { PersonCardQuery } from '../profile-reads-queries';
 import { PersonCardRoute } from '../screens/PersonCardRoute';
@@ -61,6 +61,28 @@ describe('PersonCardRoute: M35', () => {
     expect(screen.getByLabelText('Verified. Has completed a trip on CoUSJ')).toBeOnTheScreen();
     expect(screen.getByText('Signed in with a USJ account')).toBeOnTheScreen();
     expect(screen.getByText('Faculty of Testing')).toBeOnTheScreen();
+  });
+
+  it('scrolls the card, so Report and Block stay reachable in landscape and at large text', async () => {
+    reads({ status: 'ready', card: MAYA });
+    await renderWithI18n(<PersonCardRoute />);
+    const scroll = screen.getByTestId('person-card-scroll');
+    expect(within(scroll).getByRole('button', { name: 'Report' })).toBeOnTheScreen();
+    expect(within(scroll).getByRole('button', { name: 'Block' })).toBeOnTheScreen();
+  });
+
+  it('passes the counts and the average of the card to the screen (B76)', async () => {
+    reads({
+      status: 'ready',
+      card: {
+        ...MAYA,
+        rating: { average: 5, count: 3 },
+        reliability: { lateCancellations: 0, noShows: 1, lateArrivals: 0 },
+      },
+    });
+    await renderWithI18n(<PersonCardRoute />);
+    expect(screen.getByText('5.0 (3)')).toBeOnTheScreen();
+    expect(screen.getByText('1 no-show')).toBeOnTheScreen();
   });
 
   it('shows nothing in place of Verified and the faculty when there are none, and never a role', async () => {

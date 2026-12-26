@@ -1,6 +1,7 @@
 # b57-car-form
 
-Extra X1, piece 6 of B57: the car form screen (`features.vehicles` stays off).
+Extra X1, piece 6 of B57: the car form screen (`features.vehicles` stays off). Still owed: the switch shows off for a member's first car,
+which the server makes the default; the route can say so later.
 
 ## CHANGELOG
 

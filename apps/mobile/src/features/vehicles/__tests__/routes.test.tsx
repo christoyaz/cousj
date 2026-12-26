@@ -3,10 +3,11 @@ import { TopOffset } from '../../../ui/RibbonFrame';
 // M46 and M47 wired (05 §3.2 `(app)/profile/vehicles`; review-log X1): the list is read, Save sends one
 // upsert_vehicle with a key and goes back, Remove sends delete_vehicle, and a refusal stays on the form. The
 // server calls are fakes. Fictitious values only.
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { CarFormRoute } from '../screens/CarFormRoute';
 import { MyCarsRoute } from '../screens/MyCarsRoute';
+import { useMyVehicles } from '../useMyVehicles';
 
 const mockRouter = {
   back: jest.fn(),
@@ -67,6 +68,14 @@ describe('MyCarsRoute', () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/profile/vehicles/${CAR.id}`);
     await fireEvent.press(screen.getByRole('button', { name: 'Add a car' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/profile/vehicles/new');
+  });
+
+  it('keeps no car once the server says the extra is off', async () => {
+    mockList.mockReturnValue(
+      refused('invalid_input', { field: 'vehicles', rule: 'not_available' }),
+    );
+    const { result } = await renderHook(() => useMyVehicles());
+    await waitFor(() => expect(result.current.state).toEqual({ status: 'off' }));
   });
 
   it('says the cars could not be read and reads again', async () => {

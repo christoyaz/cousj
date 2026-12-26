@@ -60,6 +60,20 @@ describe('toRequestsState', () => {
     });
   });
 
+  it('keeps the counts the row carries for the other member (B76)', () => {
+    const reliability = { lateCancellations: 1, noShows: 0, lateArrivals: 0 };
+    const state = toRequestsState({
+      toAnswer: [row({ otherMember: { ...MAYA, reliability } })],
+      sent: [],
+      history: [],
+    });
+    expect(state.toAnswer[0]?.otherMember).toEqual({
+      name: 'Maya Khoury',
+      verified: true,
+      reliability,
+    });
+  });
+
   it('maps an invite to me as an invite, its pickup left to M29', () => {
     const state = toRequestsState({
       toAnswer: [row({ kind: 'invite', role: 'passenger' })],

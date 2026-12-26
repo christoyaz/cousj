@@ -174,7 +174,7 @@ Functions: 43.
 
 ## Server functions (`svc`)
 
-Functions: 26.
+Functions: 28.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -185,7 +185,9 @@ Functions: 26.
 | `svc.export_mark_failed` | svc | `42501`: anon | `42501` | unknown_export: `not_found`; ready_expired_or_failed: `invalid_state`; an_error_that_is_not_a_code: `invalid_input` | — |
 | `svc.export_mark_ready` | svc | `42501`: anon | `42501` | unknown_export: `not_found`; not_building: `invalid_state`; a_path_other_than_user_id_slash_export_id_dot_zip: `invalid_input` | — |
 | `svc.export_sweep_keep` | svc | `42501`: anon | `42501` | — | — |
+| `svc.fuel_fetch_failed` | svc | `42501`: anon | `42501` | not_a_code: `invalid_input` | — |
 | `svc.get_trip_for_quote` | svc | `42501`: anon | `42501` | unknown_or_null_trip: `not_found`; arrived_completed_cancelled_or_lapsed: `invalid_state` | — |
+| `svc.ingest_fuel_price` | svc | `42501`: anon | `42501` | missing_value_or_bad_hash: `invalid_input` | — |
 | `svc.insert_quote_context` | svc | `42501`: anon | `42501` | request_missing: `not_found`; request_not_pending: `invalid_state`; trip_not_scheduled: `invalid_state`; trip_full: `seat_unavailable` | — |
 | `svc.invite_quote_context` | svc | `42501`: anon | `42501` | trip_or_pin_missing_or_pin_closed_without_invite: `not_found`; trip_not_scheduled: `invalid_state`; trip_full: `seat_unavailable` | — |
 | `svc.ops_health` | svc | `42501`: anon | `42501` | — | — |
