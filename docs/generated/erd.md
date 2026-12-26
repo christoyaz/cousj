@@ -683,6 +683,8 @@ erDiagram
     timestamptz updated_at
     timestamptz ended_at "nullable"
     uuid vehicle_id FK "nullable"
+    price_mode price_mode
+    int8 price_cap_minor "nullable"
   }
   public_trip_series_exceptions {
     uuid id PK

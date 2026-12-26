@@ -7730,6 +7730,28 @@ entries:
     on_account_deletion: set_null
     tag: X1
   - table: public.trip_series
+    column: price_mode
+    purpose: "the driver's choice of how each seat of the weekly ride is priced"
+    sensitivity: M
+    source: member
+    visible_to: [self (the driver), 'standing passengers (B37)']
+    legal_basis: membership
+    retention: 'deleted 30 days after ended_at with the row (02 §6.3.1)'
+    retention_job: 'private.job_privacy_retention, its location sub-step (08 §20.7; B43): the row deleted 30 days after ended_at'
+    on_account_deletion: 'deleted with the account (cascade; the series is ended first, 03 §3.18)'
+    tag: X3
+  - table: public.trip_series
+    column: price_cap_minor
+    purpose: "the driver's lower price per seat, in cents"
+    sensitivity: M
+    source: member
+    visible_to: [self (the driver), 'standing passengers (B37)']
+    legal_basis: membership
+    retention: 'deleted 30 days after ended_at with the row (02 §6.3.1)'
+    retention_job: 'private.job_privacy_retention, its location sub-step (08 §20.7; B43): the row deleted 30 days after ended_at'
+    on_account_deletion: 'deleted with the account (cascade; the series is ended first, 03 §3.18)'
+    tag: X3
+  - table: public.trip_series
     column: vehicle_id
     purpose: 'the car of the weekly rule'
     sensitivity: M
