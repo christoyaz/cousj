@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(37);
+select plan(52);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -123,6 +123,52 @@ select svc.ingest_fuel_price('2026-10-02', 4100000, 4120000, 4000000, repeat('d'
 select is(pg_temp.breakdown('U-PIN') ->> 'per_seat_minor', '380', 'a seat holder reads the rows of their booking');
 select ok((pg_temp.breakdown('U-ACC') ->> 'per_seat_minor')::bigint > 230, 'anyone else reads today''s');
 
+-- Who else is left out: a trip no longer to be joined, a barred driver's, a seat or a request that is over.
+savepoint outside;
+update public.trips set status = 'boarding', boarding_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.price('U-ACC'), 'nothing', 'a trip that is boarding is not looked at');
+rollback to savepoint outside;
+update public.trips set departure_at = now() - interval '1 minute', latest_arrival_at = now() + interval '1 hour',
+  planned_arrival_at = now() + interval '30 minutes', window_end_at = now() + interval '90 minutes'
+where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.price('U-ACC'), 'nothing', 'nor one whose departure has passed');
+rollback to savepoint outside;
+update public.profile_private set account_status = 'banned' where user_id = pg_temp.uid('U-DRV');
+select is(pg_temp.price('U-ACC'), 'nothing', 'nor a barred driver''s');
+rollback to savepoint outside;
+update public.trips set status = 'boarding', boarding_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
+update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now()
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-PIN') and status = 'confirmed';
+select is(pg_temp.price('U-PIN'), 'nothing', 'a cancelled seat opens nothing');
+rollback to savepoint outside;
+-- A request: what its sender was shown, while it is live.
+update public.ride_requests set price_seen_minor = 205, expires_at = now() + interval '1 hour', status = 'pending'
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-REQ');
+update public.trips set status = 'boarding', boarding_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
+select is((select split_part(pg_temp.price('U-REQ'), ' ', 4)), '205', 'a live request reads the amount it was shown');
+update public.ride_requests set expires_at = now() - interval '1 minute'
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-REQ');
+select is(pg_temp.price('U-REQ'), 'nothing', 'an expired one does not');
+rollback to savepoint outside;
+update public.bookings set status = 'driver_no_show'
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-PIN') and status = 'confirmed';
+select is(split_part(pg_temp.price('U-PIN'), ' ', 2), '0', 'no driver, nothing to share');
+rollback to savepoint outside;
+-- The frozen divisor, whatever the seats say now.
+update public.trips set final_paid_seats = 2, settle_l_per_100km = 15.6810
+where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.breakdown('U-DRV') #>> '{breakdown,passengers}', '2', 'a frozen divisor wins');
+rollback to savepoint outside;
+-- A car changed since the trip stopped, or deleted once it is over, is not named.
+update public.trips set final_paid_seats = 1, settle_l_per_100km = 9.0000
+where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.breakdown('U-PIN') ->> 'car', null, 'a car whose figure changed is not named');
+rollback to savepoint outside;
+update public.trips set status = 'cancelled', cancelled_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
+update public.vehicles set archived_at = now(), is_default = false where id = 'a5700000-0000-4000-8000-000000000001';
+select is(pg_temp.breakdown('U-PIN') ->> 'car', null, 'nor a deleted one');
+rollback to savepoint outside;
+
 -- A stopped trip: the frozen divisor, and the settled seat.
 update public.trips set status = 'boarding', boarding_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
 update public.trips set status = 'in_progress', started_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
@@ -169,12 +215,45 @@ select is(pg_temp.preview('U-DRV', null, '-infinity') #>> '{}', 'invalid_input o
 select is(pg_temp.preview('U-DRV', null, now() + interval '2 years') #>> '{}', 'invalid_input out_of_range',
   'nor years ahead');
 
+-- Peak follows the departure and the direction: a weekday morning to campus, against noon.
+create function pg_temp.at_beirut(p_time time) returns timestamptz
+language sql stable as $$
+  select (min(d)::date + p_time) at time zone 'Asia/Beirut'
+  from generate_series(current_date + 7, current_date + 13, interval '1 day') as d where extract(isodow from d) = 2
+$$;
+select ok((pg_temp.preview('U-DRV', 'a5700000-0000-4000-8000-000000000001', pg_temp.at_beirut('07:30'))
+    ->> 'per_seat_minor')::bigint
+  > (pg_temp.preview('U-DRV', 'a5700000-0000-4000-8000-000000000001', pg_temp.at_beirut('12:00'))
+    ->> 'per_seat_minor')::bigint, 'the morning rush costs more than noon');
+insert into public.vehicles (owner_id, vehicle_model_id, model_year, colour, plate)
+select pg_temp.uid('U-ACC'), v.vehicle_model_id, v.model_year, v.colour, 'X90901'
+from public.vehicles as v where v.id = 'a5700000-0000-4000-8000-000000000001';
+select is(pg_temp.preview('U-DRV', (select v.id from public.vehicles as v where v.plate = 'X90901'),
+  now() + interval '1 day') #>> '{}', 'invalid_input not_found', 'another member''s car is refused');
+savepoint quotes;
+with q as (
+  insert into private.route_quotes (mode, requested_by, inputs_hash, stops, route_line, distance_m, duration_s,
+    detour_m, detour_s, provider, estimated, base_distance_m, base_duration_s, expires_at, created_at)
+  select 'publish', requested_by, inputs_hash, stops, route_line, distance_m, duration_s, detour_m, detour_s,
+    provider, estimated, base_distance_m, base_duration_s, now() - interval '1 minute', now() - interval '1 hour'
+  from private.route_quotes where id = (select id from quote)
+  returning id
+) update quote set id = (select id from q);
+select is(pg_temp.preview('U-DRV', null, now() + interval '1 day') #>> '{}', 'quote_expired p_route_quote_id',
+  'an expired quote is refused');
+rollback to savepoint quotes;
+
 -- The rate limits (x3 §4.1).
 update public.app_settings set value = '1' where key like 'limits.price\_%';
 delete from private.rate_limit_counters;
 select is(pg_temp.price('U-PIN') <> 'nothing', true, 'the first read');
 select is(pg_temp.run('U-PIN', $q$public.get_trip_prices(array[gen_random_uuid()])$q$) #>> '{}', 'rate_limited',
   'the next is limited');
+
+select pg_temp.breakdown('U-PIN') is not null as first;
+select is(pg_temp.breakdown('U-PIN') #>> '{}', 'rate_limited', 'the breakdown is limited');
+select pg_temp.preview('U-DRV', null, now() + interval '1 day') is not null as first;
+select is(pg_temp.preview('U-DRV', null, now() + interval '1 day') #>> '{}', 'rate_limited', 'the preview is limited');
 
 select ok(has_function_privilege('authenticated', 'public.get_trip_prices(uuid[])', 'execute')
   and not has_function_privilege('anon', 'public.get_trip_prices(uuid[])', 'execute'), 'members only');

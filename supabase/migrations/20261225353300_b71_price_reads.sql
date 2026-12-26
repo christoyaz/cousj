@@ -69,8 +69,9 @@ begin
     order by r.created_at desc limit 1;
   end if;
   -- A seat holder is never shown more than they can be charged: their lock caps it (x3 §3.2); no lock is free.
+  -- A rider whose driver did not come is charged nothing (x3 §3.3).
   v_amount := coalesce(v_seat.price_final_minor,
-    case when v_seat.id is null then v_q.amount_minor
+    case when v_seat.status = 'driver_no_show' then 0 when v_seat.id is null then v_q.amount_minor
       else least(coalesce(v_seat.price_locked_minor, 0), v_q.amount_minor) end);
   return jsonb_build_object(
     'trip_id', p_trip_id,
