@@ -121,6 +121,9 @@ values ('FXTC', 'Fixture Campus', 'Fixture Campus', 'Fixture address', 'SRID=432
 insert into public.places (name, kind, location, locality, district, active) values
   ('Fixture corner, Kaslik', 'landmark', 'SRID=4326;POINT(35.6267 33.9817)', 'Kaslik', 'Kesrouan', true),
   ('Fixture old meeting point', 'meeting_point', 'SRID=4326;POINT(35.5600 33.8700)', 'Mkalles', 'Metn', false);
+-- B94: one town name, for the place-name search.
+insert into private.place_names (name, location, locality, district) values
+  ('Fixture town', 'SRID=4326;POINT(35.6500 33.9500)', 'Kesrouan', 'Kesrouan');
 -- B23 part b1 (02 §6.2.3): a fixture day off for every campus and a closure of the fixture campus, on dates the
 -- reference seed does not use.
 insert into public.holidays (local_date, campus_id, name, kind) values ('2027-06-30', null, 'Fixture day off', 'usj');
