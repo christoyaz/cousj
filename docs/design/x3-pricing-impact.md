@@ -74,7 +74,7 @@ The S13-Ops board: tabs Fuel, Electricity, Exchange rate, Cost-share rules.
    gate use an admin entry with its cited source (§7).
 2. Snapshot retention: objects in `fuel-snapshots` over 13 months old are deleted. *As built:* `fuel-price-fetch`
    does it after each of its runs (a SQL job cannot: the files go through the Storage API), so it runs while
-   `features.pricing` is on. Nothing new is stored while it is off.
+   `features.pricing` is on. Nothing new is stored while it is off; pages already stored then stay until it is on again.
 3. The User-Agent's contact address (the student's, already asked).
 4. The jump bound of §2.1 and its held rows.
 

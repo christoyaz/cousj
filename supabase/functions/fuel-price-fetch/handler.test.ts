@@ -418,3 +418,12 @@ Deno.test('a list that fails changes nothing of the run', async () => {
   assert.deepEqual(run.answer, { outcome: 'approved', snapshot: 'kept' });
   assert.equal(run.lines[1], '{"fn":"fuel-price-fetch","error":"prune_failed"}');
 });
+
+Deno.test('a page that was already gone counts as removed', async () => {
+  const run = await call({
+    stored: [OLD_PAGE],
+    ageMs: MONTHS_14,
+    remove: () => Response.json({ statusCode: '404' }, { status: 400 }),
+  });
+  assert.equal(run.lines[1], '{"fn":"fuel-price-fetch","pruned":1,"left":0}');
+});

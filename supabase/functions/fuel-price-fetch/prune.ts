@@ -4,8 +4,11 @@
 // only when the storage says how old it is. A price row keeps its page's hash after the page is gone.
 
 export const KEEP_MONTHS = 13;
-/** A bound on one run, not on retention: the next hour takes the rest. */
+/** Bounds on one run, not on retention: the next hour takes the rest. */
 export const MAX_PRUNED = 50;
+/** Failures are counted apart, so a few pages that will not go do not hide the ones after them. */
+export const MAX_FAILED = 5;
+export const MAX_RUN_MS = 30_000;
 /** A page is stored about when its table takes effect: a folder this much after the cut-off is not opened yet. */
 const FOLDER_MARGIN_MS = 31 * 86_400_000;
 
@@ -40,9 +43,15 @@ const SOURCE = /^[a-z]+$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const PAGE = /^[0-9a-f]{64}\.(html|xls)$/;
 
-export async function prune(storage: PruneStorage, now: number): Promise<Pruned> {
+export async function prune(
+  storage: PruneStorage,
+  now: number,
+  clock: () => number = Date.now,
+): Promise<Pruned> {
+  const started = clock();
   const cutoff = cutoffOf(now);
-  const newestFolder = new Date(cutoff + FOLDER_MARGIN_MS).toISOString().slice(0, 10);
+  const newestOld = new Date(cutoff + FOLDER_MARGIN_MS).toISOString().slice(0, 10);
+  const today = new Date(now).toISOString().slice(0, 10);
   const pruned: Pruned = { removed: 0, failed: 0 };
   const folders = async (prefix: string, shape: RegExp): Promise<string[]> =>
     (await storage.list(prefix))
@@ -50,12 +59,22 @@ export async function prune(storage: PruneStorage, now: number): Promise<Pruned>
       .map((entry) => entry.name);
   for (const source of await folders('', SOURCE)) {
     for (const date of await folders(source, DATE)) {
-      if (date > newestFolder) continue;
-      for (const file of await storage.list(`${source}/${date}`)) {
+      // A recent table's folder is not opened. One dated after today is: its date may be a mistyped year.
+      if (date > newestOld && date <= today) continue;
+      let files: Entry[];
+      try {
+        files = await storage.list(`${source}/${date}`);
+      } catch {
+        pruned.failed += 1;
+        if (pruned.failed >= MAX_FAILED) return pruned;
+        continue;
+      }
+      for (const file of files) {
         if (file.folder || !PAGE.test(file.name) || file.createdAt === null) continue;
         // An unreadable time is NaN, which is never before the cut-off.
         if (!(Date.parse(file.createdAt) < cutoff)) continue;
-        if (pruned.removed + pruned.failed >= MAX_PRUNED) return pruned;
+        if (pruned.removed >= MAX_PRUNED || pruned.failed >= MAX_FAILED) return pruned;
+        if (clock() - started >= MAX_RUN_MS) return pruned;
         if (await storage.remove(`${source}/${date}/${file.name}`)) pruned.removed += 1;
         else pruned.failed += 1;
       }

@@ -1,5 +1,6 @@
 // The Storage REST API of the private bucket fuel-snapshots, with the server's secret key (design 01 §11; B69). Plain
 // fetch with the headers of export-sweep's adapter. Only that bucket is named here.
+import { gone } from '../_shared/storage-gone.ts';
 import type { Entry, PruneStorage } from './prune.ts';
 
 export interface SnapshotOptions {
@@ -83,8 +84,10 @@ export function restSnapshots(options: SnapshotOptions): Snapshots {
     async remove(path) {
       try {
         const response = await call(path, { method: 'DELETE', headers });
-        await response.body?.cancel();
-        return response.ok;
+        // A page that is already gone is what was asked (../_shared/storage-gone.ts).
+        const removed = response.ok || (response.status === 400 && (await gone(response)));
+        if (!response.bodyUsed) await response.body?.cancel();
+        return removed;
       } catch {
         return false;
       }

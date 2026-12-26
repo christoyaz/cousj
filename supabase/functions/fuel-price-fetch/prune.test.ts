@@ -1,6 +1,14 @@
 // The 13 months of the fuel-snapshots bucket (design 01 §11; x3-pricing-impact §2.3; B69). Storage is in memory.
 import assert from 'node:assert/strict';
-import { cutoffOf, MAX_PRUNED, prune, type Entry, type PruneStorage } from './prune.ts';
+import {
+  cutoffOf,
+  MAX_FAILED,
+  MAX_PRUNED,
+  MAX_RUN_MS,
+  prune,
+  type Entry,
+  type PruneStorage,
+} from './prune.ts';
 
 const NOW = Date.parse('2027-03-15T12:00:00Z');
 const OLD = '2026-01-10T08:00:00Z';
@@ -68,6 +76,44 @@ Deno.test('one run removes a bounded number, and counts what could not be remove
   const files: Record<string, string> = {};
   for (let n = 0; n < MAX_PRUNED + 5; n += 1) files[`ipt/2026-01-09/${hash(n)}.html`] = OLD;
   const run = memory(files, [`ipt/2026-01-09/${hash(0)}.html`]);
-  assert.deepEqual(await prune(run.storage, NOW), { removed: MAX_PRUNED - 1, failed: 1 });
-  assert.equal(run.left.size, 6);
+  assert.deepEqual(await prune(run.storage, NOW), { removed: MAX_PRUNED, failed: 1 });
+  assert.equal(run.left.size, 5);
+});
+
+Deno.test(
+  'a folder dated after today is opened: a mistyped year does not keep a page',
+  async () => {
+    const typo = `ipt/2062-09-25/${hash(1)}.html`;
+    const run = memory({ [typo]: OLD });
+    assert.deepEqual(await prune(run.storage, NOW), { removed: 1, failed: 0 });
+  },
+);
+
+Deno.test('pages that will not go do not hide the ones after them, up to a few', async () => {
+  const stuck = [1, 2].map((n) => `ipt/2026-01-02/${hash(n)}.html`);
+  const later = `ipt/2026-01-09/${hash(3)}.html`;
+  const run = memory({ [stuck[0]!]: OLD, [stuck[1]!]: OLD, [later]: OLD }, stuck);
+  assert.deepEqual(await prune(run.storage, NOW), { removed: 1, failed: 2 });
+
+  const many = Array.from({ length: MAX_FAILED + 3 }, (_, n) => `ipt/2026-01-02/${hash(n)}.html`);
+  const all = memory(Object.fromEntries(many.map((path) => [path, OLD])), many);
+  assert.deepEqual(await prune(all.storage, NOW), { removed: 0, failed: MAX_FAILED });
+});
+
+Deno.test('a folder that cannot be read does not stop the others', async () => {
+  const later = `ipt/2026-01-09/${hash(2)}.html`;
+  const run = memory({ [`ipt/2026-01-02/${hash(1)}.html`]: OLD, [later]: OLD });
+  const list = run.storage.list;
+  run.storage.list = (prefix) =>
+    prefix === 'ipt/2026-01-02' ? Promise.reject(new Error('down')) : list(prefix);
+  assert.deepEqual(await prune(run.storage, NOW), { removed: 1, failed: 1 });
+  assert.equal(run.left.has(later), false);
+});
+
+Deno.test('a run stops when its time is used up', async () => {
+  const files = Object.fromEntries([1, 2, 3].map((n) => [`ipt/2026-01-09/${hash(n)}.html`, OLD]));
+  const run = memory(files);
+  let clock = 0;
+  const tick = () => (clock += MAX_RUN_MS / 2);
+  assert.deepEqual(await prune(run.storage, NOW, tick), { removed: 1, failed: 0 });
 });
