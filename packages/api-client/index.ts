@@ -735,3 +735,5 @@ export {
   type RatingsClient,
   type SubmitRatingInput,
 } from './src/ratings.ts';
+export * from './src/impact.ts';
+export * from './src/feature-flags.ts';

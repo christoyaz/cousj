@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { ConfirmSheet, ErrorState, Skeleton } from '../../../ui';
+import { useImpactRow } from '../../impact';
 import { signOutHere } from '../../restricted';
 import { useMyVehicles } from '../../vehicles';
 // From its own file, not the ratings index.
@@ -33,6 +34,7 @@ const SKELETON_ROWS = 6;
 const PATHS: Record<ProfileDestination, string> = {
   editProfile: '/profile/edit',
   ratings: '/profile/ratings',
+  impact: '/profile/impact',
   privacyCentre: '/privacy',
   blockedMembers: '/profile/blocked',
   myReports: '/profile/reports',
@@ -47,6 +49,7 @@ export function ProfileTab() {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const profile = useMyProfile();
+  const impact = useImpactRow();
   const { state } = profile;
   const cars = useMyVehicles();
   const summary = useRatingSummary().query;
@@ -93,6 +96,7 @@ export function ProfileTab() {
         onSignOut={() => setAsking(true)}
         showCars={cars.state.status === 'ready'}
         ratings={ratings}
+        impact={impact ?? undefined}
       />
     );
   } else {
