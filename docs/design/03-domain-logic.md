@@ -725,6 +725,7 @@ Section 02 §6.8.1 stores a mark as `kind` (`late_cancel`, `no_show`, `late_arri
 - Each side rates the other once per booking: 1–5 stars plus positive tags only. Tags for a driver: `punctual`, `safe_driving`, `friendly`, `clean_car`; for a passenger: `punctual`, `friendly`.
 - **Double-blind:** both ratings stay hidden until both exist, then are revealed together (`revealed_at`). A one-sided rating at the window's end stays hidden for good (PLAN §9 L9 default).
 - The average appears once a member has ≥ 3 revealed ratings.
+- *As built Sat 26 Dec 2026 (B76, the card reads; decisions log):* what **other members** see is not the live average. It is a copy (`profile_private.public_rating_avg`, `public_rating_count`) that moves only when at least three more revealed ratings exist than it covers, so three or more move it together and no change of it is one member's stars; with no removal that is every full group of three, oldest first. The member's own summary and the staff detail stay live. No screen or help text says the count is up to the minute. **Known limits:** a rater with two of a group's three ratings can work out the third, as "the average after 3" already allows; a group of equal extremes (5.00 or 1.00) says each of its stars.
 - A rating of 1–2 stars makes the RPC return `offer_report = true`, and the app offers a private report.
 - `rating.requested` at arrival + 30 min (push, moved out of quiet hours).
 

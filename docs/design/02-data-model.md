@@ -487,8 +487,10 @@ create policy profiles_select on public.profiles for select to authenticated usi
 | `locale` | text | no | `'en'` | `in ('en','fr','ar')`; the v1 app offers `en` only (keys kept for French and Arabic) |
 | `accept_invites` | boolean | no | true | drivers may invite me from my pins (section 08 §9.1) |
 | `commute_counterfactual` | commute_counterfactual | no | `'not_answered'` | **X3** Impact USJ: "Without CoUSJ, how would you usually make this trip?" (section 04 §8.1; research 04 §4.2) |
-| `rating_avg` | numeric(3,2) | yes | null | **X4**; revealed ratings only, maintained by the reveal job; shown to others only when `rating_count >= 3` |
+| `rating_avg` | numeric(3,2) | yes | null | **X4**; revealed ratings only, maintained by the reveal job; others never read it: they see `public_rating_avg` |
 | `rating_count` | integer | no | 0 | **X4** |
+| `public_rating_avg` | numeric(3,2) | yes | null | **X4**, B76: the average other members see; moves only when 3 or more further revealed ratings exist (03 §3.14) |
+| `public_rating_count` | integer | no | 0 | **X4**, B76: how many revealed ratings that average covers |
 | `deletion_requested_at` | timestamptz | yes | null | |
 | `created_at`, `updated_at` | timestamptz | no | now() | |
 
@@ -1409,7 +1411,7 @@ create policy disputes_select on public.disputes for select to authenticated usi
 | `created_at` | timestamptz | no | now() | |
 
 - **Keys/indexes:** `unique (booking_id, rater_id)`; `(ratee_id) where revealed_at is not null` (average); `(window_closes_at) where revealed_at is null`.
-- **RLS:** SELECT the ratings I gave and the revealed ratings about me. A member reads their own summary with `get_my_rating_summary()`; others will see the average after ≥ 3 revealed ratings inside ride read models, a later part of B76 (there is no by-id RPC). The aggregate is kept in `profile_private.rating_avg/rating_count`. No DML (`submit_rating`: a booking in `completed`, within the window, once).
+- **RLS:** SELECT the ratings I gave and the revealed ratings about me. A member reads their own summary with `get_my_rating_summary()`; others see the grouped average (03 §3.14) on the person card (`get_person_card`, B76) and, in a later part, on ride read models. The aggregate is kept in `profile_private.rating_avg/rating_count`. No DML (`submit_rating`: a booking in `completed`, within the window, once).
 ```sql
 create policy ratings_select on public.ratings for select to authenticated using (
   rater_id = (select auth.uid())
