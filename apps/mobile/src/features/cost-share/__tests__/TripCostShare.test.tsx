@@ -64,4 +64,23 @@ describe('TripCostShare (M26)', () => {
     expect(screen.queryByTestId('trip.cost_share')).toBeNull();
     expect(screen.queryByText(note)).toBeNull();
   });
+
+  it('tells an asker the most they would pay (M27)', async () => {
+    answer([price]);
+    await renderWithI18n(<TripCostShare tripId="t1" ask />);
+    expect(
+      await screen.findByText('at most US$1.65 (locked when accepted) · about 147,000 LBP'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText(note)).toBeOnTheScreen();
+  });
+
+  it('keeps the locked amount beside a lower one (M29)', async () => {
+    answer([{ ...price, perSeatMinor: 145, lockedMinor: 165 }]);
+    await renderWithI18n(<TripCostShare tripId="t1" />);
+    expect(
+      await screen.findByText(
+        'US$1.45 · drops if others join · about 147,000 LBP · at most US$1.65',
+      ),
+    ).toBeOnTheScreen();
+  });
 });
