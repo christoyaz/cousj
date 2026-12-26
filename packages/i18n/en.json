@@ -1222,6 +1222,7 @@
   "notifications.staff.admin_granted.title": "Admin access granted",
   "notifications.staff.fuel_price_pending.title": "Fuel price to approve",
   "notifications.staff.fuel_price_failed.title": "Fuel price check failed",
+  "notifications.staff.settlement_failed.title": "A seat cost share could not be settled",
   "notifications.staff.release_blocked.title": "Release blocked",
   "notifications.staff.wallet_invariants_red.title": "Wallet check failed",
   "notifications.staff.core_invariants_red.title": "Data check failed",

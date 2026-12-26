@@ -7916,6 +7916,50 @@ entries:
     retention_job: 'none'
     on_account_deletion: 'kept with the trip'
     tag: X3
+  - table: public.trips
+    column: final_paid_seats
+    purpose: 'how many seats shared the cost when the trip stopped'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the trip (02 §6.3.3)'
+    retention_job: 'none'
+    on_account_deletion: 'kept with the trip'
+    tag: X3
+  - table: public.trips
+    column: settle_l_per_100km
+    purpose: 'the fuel figure of the car, kept when the trip stopped'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the trip (02 §6.3.3)'
+    retention_job: 'none'
+    on_account_deletion: 'kept with the trip'
+    tag: X3
+  - table: public.trips
+    column: settle_kwh_per_100km
+    purpose: 'the electricity figure of the car, kept when the trip stopped'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the trip (02 §6.3.3)'
+    retention_job: 'none'
+    on_account_deletion: 'kept with the trip'
+    tag: X3
+  - table: public.trips
+    column: settle_pending_review
+    purpose: 'whether that figure was awaiting review when the trip stopped'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the trip (02 §6.3.3)'
+    retention_job: 'none'
+    on_account_deletion: 'kept with the trip'
+    tag: X3
   - table: public.ride_requests
     column: price_seen_minor
     purpose: 'the price per seat the passenger was shown, in cents'
@@ -7930,6 +7974,28 @@ entries:
   - table: public.bookings
     column: price_locked_minor
     purpose: 'the price per seat locked at acceptance, in cents'
+    sensitivity: M
+    source: derived
+    visible_to: ['self (the passenger)', "the trip's driver"]
+    legal_basis: membership
+    retention: 'kept with the booking (02 §6.4.5)'
+    retention_job: 'none'
+    on_account_deletion: "kept; the member's id on the booking is set null (02 §6.4.5)"
+    tag: X3
+  - table: public.bookings
+    column: price_final_minor
+    purpose: 'what the seat cost in the end, in cents'
+    sensitivity: M
+    source: derived
+    visible_to: ['self (the passenger)', "the trip's driver"]
+    legal_basis: membership
+    retention: 'kept with the booking (02 §6.4.5)'
+    retention_job: 'none'
+    on_account_deletion: "kept; the member's id on the booking is set null (02 §6.4.5)"
+    tag: X3
+  - table: public.bookings
+    column: price_counted
+    purpose: 'whether the seat shared the cost of the trip'
     sensitivity: M
     source: derived
     visible_to: ['self (the passenger)', "the trip's driver"]
