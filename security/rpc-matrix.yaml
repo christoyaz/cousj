@@ -2799,6 +2799,11 @@ private:
     # B70 part 1, 04 §7.1, §7.4: one seat's price, and the rush-hour rule; definer RPCs and jobs call them, no client.
     - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone)
     - private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)
+    # B70 part 2a, x3-pricing-impact §3: one seat of a trip, and the triggers that keep it.
+    - private.seat_price(uuid, integer, timestamp with time zone)
+    - private.trips_peak_applied()
+    - private.ride_requests_price_seen()
+    - private.bookings_price_lock()
     - private.job_fuel_price_fetch(timestamp with time zone) # B69 part 4, 04 §7.7.1: the hourly wake of fuel-price-fetch
     # B75, 02 §6.9.1: the aggregate over revealed ratings, run inside submit_rating.
     - private.refresh_rating(uuid)

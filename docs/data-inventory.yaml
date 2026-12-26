@@ -7861,6 +7861,105 @@ entries:
     retention_job: none
     on_account_deletion: 'pseudonymised with the booking (08 §20.4)'
     tag: X3
+  - table: public.trips
+    column: price_mode
+    purpose: "the driver's choice of how the seat is priced"
+    sensitivity: M
+    source: member
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the trip (02 §6.3.3)'
+    retention_job: 'none'
+    on_account_deletion: 'kept with the trip'
+    tag: X3
+  - table: public.trips
+    column: price_cap_minor
+    purpose: "the driver's lower price per seat, in cents"
+    sensitivity: M
+    source: member
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the trip (02 §6.3.3)'
+    retention_job: 'none'
+    on_account_deletion: 'kept with the trip'
+    tag: X3
+  - table: public.trips
+    column: peak_applied
+    purpose: 'whether the trip is priced for rush hour'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the trip (02 §6.3.3)'
+    retention_job: 'none'
+    on_account_deletion: 'kept with the trip'
+    tag: X3
+  - table: public.ride_requests
+    column: price_seen_minor
+    purpose: 'the price per seat the passenger was shown, in cents'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the request (02 §6.4.3)'
+    retention_job: 'none'
+    on_account_deletion: 'kept with the request'
+    tag: X3
+  - table: public.bookings
+    column: price_locked_minor
+    purpose: 'the price per seat locked at acceptance, in cents'
+    sensitivity: M
+    source: derived
+    visible_to: ['self (the passenger)', "the trip's driver"]
+    legal_basis: membership
+    retention: 'kept with the booking (02 §6.4.5)'
+    retention_job: 'none'
+    on_account_deletion: "kept; the member's id on the booking is set null (02 §6.4.5)"
+    tag: X3
+  - table: public.bookings
+    column: pricing_settings_version
+    purpose: 'the price rules the seat was priced with'
+    sensitivity: M
+    source: derived
+    visible_to: ['self (the passenger)', "the trip's driver"]
+    legal_basis: membership
+    retention: 'kept with the booking (02 §6.4.5)'
+    retention_job: 'none'
+    on_account_deletion: "kept; the member's id on the booking is set null (02 §6.4.5)"
+    tag: X3
+  - table: public.bookings
+    column: fuel_price_id
+    purpose: 'the fuel price row the seat was priced with'
+    sensitivity: M
+    source: derived
+    visible_to: ['self (the passenger)', "the trip's driver"]
+    legal_basis: membership
+    retention: 'kept with the booking (02 §6.4.5)'
+    retention_job: 'none'
+    on_account_deletion: "kept; the member's id on the booking is set null (02 §6.4.5)"
+    tag: X3
+  - table: public.bookings
+    column: electricity_price_id
+    purpose: 'the electricity price row the seat was priced with'
+    sensitivity: M
+    source: derived
+    visible_to: ['self (the passenger)', "the trip's driver"]
+    legal_basis: membership
+    retention: 'kept with the booking (02 §6.4.5)'
+    retention_job: 'none'
+    on_account_deletion: "kept; the member's id on the booking is set null (02 §6.4.5)"
+    tag: X3
+  - table: public.bookings
+    column: fx_rate_id
+    purpose: 'the exchange rate row the seat was priced with'
+    sensitivity: M
+    source: derived
+    visible_to: ['self (the passenger)', "the trip's driver"]
+    legal_basis: membership
+    retention: 'kept with the booking (02 §6.4.5)'
+    retention_job: 'none'
+    on_account_deletion: "kept; the member's id on the booking is set null (02 §6.4.5)"
+    tag: X3
   - table: public.profile_private
     column: commute_counterfactual
     purpose: 'the optional answer to how the member would travel without CoUSJ (04 §8.1)'

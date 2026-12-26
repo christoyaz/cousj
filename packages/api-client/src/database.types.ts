@@ -215,7 +215,10 @@ export type Database = {
           driver_id: string | null;
           driver_no_show_reported_at: string | null;
           edit_seq_seen: number;
+          electricity_price_id: number | null;
           free_cancel_until: string | null;
+          fuel_price_id: number | null;
+          fx_rate_id: number | null;
           id: string;
           late_by_s: number | null;
           late_cancel: boolean | null;
@@ -226,6 +229,8 @@ export type Database = {
           pickup_label: string;
           pickup_offset_s: number | null;
           pickup_stop_id: string | null;
+          price_locked_minor: number | null;
+          pricing_settings_version: number | null;
           ride_request_id: string | null;
           rules_snapshot: NonNullable<Json>;
           series_booking_id: string | null;
@@ -254,7 +259,10 @@ export type Database = {
           driver_id?: string | null;
           driver_no_show_reported_at?: string | null;
           edit_seq_seen: number;
+          electricity_price_id?: number | null;
           free_cancel_until?: string | null;
+          fuel_price_id?: number | null;
+          fx_rate_id?: number | null;
           id?: string;
           late_by_s?: number | null;
           late_cancel?: boolean | null;
@@ -265,6 +273,8 @@ export type Database = {
           pickup_label: string;
           pickup_offset_s?: number | null;
           pickup_stop_id?: string | null;
+          price_locked_minor?: number | null;
+          pricing_settings_version?: number | null;
           ride_request_id?: string | null;
           rules_snapshot?: NonNullable<Json>;
           series_booking_id?: string | null;
@@ -292,7 +302,10 @@ export type Database = {
           driver_id?: string | null;
           driver_no_show_reported_at?: string | null;
           edit_seq_seen?: number;
+          electricity_price_id?: number | null;
           free_cancel_until?: string | null;
+          fuel_price_id?: number | null;
+          fx_rate_id?: number | null;
           id?: string;
           late_by_s?: number | null;
           late_cancel?: boolean | null;
@@ -303,6 +316,8 @@ export type Database = {
           pickup_label?: string;
           pickup_offset_s?: number | null;
           pickup_stop_id?: string | null;
+          price_locked_minor?: number | null;
+          pricing_settings_version?: number | null;
           ride_request_id?: string | null;
           rules_snapshot?: NonNullable<Json>;
           series_booking_id?: string | null;
@@ -322,6 +337,27 @@ export type Database = {
             referencedColumns: ['id'];
           },
           {
+            foreignKeyName: 'bookings_electricity_price_id_fkey';
+            columns: ['electricity_price_id'];
+            isOneToOne: false;
+            referencedRelation: 'electricity_prices';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'bookings_fuel_price_id_fkey';
+            columns: ['fuel_price_id'];
+            isOneToOne: false;
+            referencedRelation: 'fuel_prices';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'bookings_fx_rate_id_fkey';
+            columns: ['fx_rate_id'];
+            isOneToOne: false;
+            referencedRelation: 'fx_rates';
+            referencedColumns: ['id'];
+          },
+          {
             foreignKeyName: 'bookings_passenger_id_fkey';
             columns: ['passenger_id'];
             isOneToOne: false;
@@ -334,6 +370,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'trip_stops';
             referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'bookings_pricing_settings_version_fkey';
+            columns: ['pricing_settings_version'];
+            isOneToOne: false;
+            referencedRelation: 'pricing_settings';
+            referencedColumns: ['version'];
           },
           {
             foreignKeyName: 'bookings_ride_request_id_fkey';
@@ -1934,6 +1977,7 @@ export type Database = {
           pickup_eta_at: string | null;
           pickup_label: string;
           pickup_point: unknown;
+          price_seen_minor: number | null;
           scope: Database['public']['Enums']['request_scope'];
           status: Database['public']['Enums']['ride_request_status'];
           trip_id: string;
@@ -1962,6 +2006,7 @@ export type Database = {
           pickup_eta_at?: string | null;
           pickup_label: string;
           pickup_point?: unknown;
+          price_seen_minor?: number | null;
           scope?: Database['public']['Enums']['request_scope'];
           status?: Database['public']['Enums']['ride_request_status'];
           trip_id: string;
@@ -1989,6 +2034,7 @@ export type Database = {
           pickup_eta_at?: string | null;
           pickup_label?: string;
           pickup_point?: unknown;
+          price_seen_minor?: number | null;
           scope?: Database['public']['Enums']['request_scope'];
           status?: Database['public']['Enums']['ride_request_status'];
           trip_id?: string;
@@ -2421,7 +2467,10 @@ export type Database = {
           occurrence_date: string;
           osrm_dataset_version: string | null;
           payment_mode: Database['public']['Enums']['payment_mode'];
+          peak_applied: boolean | null;
           planned_arrival_at: string | null;
+          price_cap_minor: number | null;
+          price_mode: Database['public']['Enums']['price_mode'];
           route_distance_m: number | null;
           route_duration_s: number | null;
           route_line: unknown;
@@ -2468,7 +2517,10 @@ export type Database = {
           occurrence_date: string;
           osrm_dataset_version?: string | null;
           payment_mode?: Database['public']['Enums']['payment_mode'];
+          peak_applied?: boolean | null;
           planned_arrival_at?: string | null;
+          price_cap_minor?: number | null;
+          price_mode?: Database['public']['Enums']['price_mode'];
           route_distance_m?: number | null;
           route_duration_s?: number | null;
           route_line?: unknown;
@@ -2514,7 +2566,10 @@ export type Database = {
           occurrence_date?: string;
           osrm_dataset_version?: string | null;
           payment_mode?: Database['public']['Enums']['payment_mode'];
+          peak_applied?: boolean | null;
           planned_arrival_at?: string | null;
+          price_cap_minor?: number | null;
+          price_mode?: Database['public']['Enums']['price_mode'];
           route_distance_m?: number | null;
           route_duration_s?: number | null;
           route_line?: unknown;
