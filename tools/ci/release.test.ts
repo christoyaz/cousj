@@ -10,12 +10,14 @@ const FILE = fileURLToPath(new URL('../../.github/workflows/release.yml', import
 interface Step {
   name?: string;
   uses?: string;
+  with?: Record<string, unknown>;
   run?: string;
   env?: Record<string, string>;
 }
 interface Job {
   needs?: string | string[];
   if?: string;
+  outputs?: Record<string, string>;
   environment?: string;
   permissions?: Record<string, string>;
   'timeout-minutes'?: number;
@@ -95,6 +97,24 @@ describe('release.yml (design 09 §5.8)', () => {
     expect(script('documents')).toContain('node tools/checks/licences.ts');
     expect(script('documents')).toContain('pnpm sbom --sbom-format cyclonedx');
     expect(script('security')).toContain('pnpm security:all');
+  });
+
+  it('waits days for the approval, and a second attempt replaces its artifacts', () => {
+    for (const found of Object.values(load().flow.jobs))
+      for (const step of found.steps.filter((one) => one.uses?.includes('upload-artifact'))) {
+        expect(step.with?.['retention-days']).toBeGreaterThanOrEqual(7);
+        expect(step.with?.['overwrite']).toBe(true);
+      }
+  });
+
+  it('checks the SHA-256 of the APK at each hand-over between jobs', () => {
+    expect(job('build').outputs?.['sha256']).toBe('${{ steps.apk.outputs.sha256 }}');
+    expect(job('sign').outputs?.['sha256']).toBe('${{ steps.apk.outputs.sha256 }}');
+    expect(script('sign')).toMatch(/\$UNSIGNED_SHA256 {2}in\/unsigned\.apk.*sha256sum --check/);
+    expect(script('publish-draft')).toMatch(
+      /\$SIGNED_SHA256 {2}in\/apk-signed\/.*sha256sum --check/,
+    );
+    expect(needs('publish-draft')).toContain('sign');
   });
 
   it('only drafts the release: the student publishes it', () => {
