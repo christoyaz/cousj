@@ -33,10 +33,7 @@ describe('parseAdminStats', () => {
   it.each([
     ['a missing block', { ...answer, trips: undefined }],
     ['another marker', { ...answer, sanctions: { warn: '<3', suspend: 0, ban: 0 } }],
-    [
-      '"hidden" outside the role split',
-      { ...answer, sanctions: { ...answer.sanctions, ban: 'hidden' } },
-    ],
+    ['another word', { ...answer, sanctions: { ...answer.sanctions, ban: 'secret' } }],
     ['a negative count', { ...answer, members: { ...answer.members, total: -1 } }],
   ])('refuses %s', (_, bad) => {
     expect(parseAdminStats(bad)).toBeNull();

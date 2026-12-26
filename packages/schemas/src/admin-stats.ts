@@ -1,12 +1,10 @@
 // admin_stats() answer (B95; 06 §9.14): the console's operational numbers for a period. Aggregates and campus labels
 // only; a malformed answer is null (a fault, never a half-drawn page). The server hides small counts itself: a count
-// is a number or "<5" (1 to 4), and a role cell may also be "hidden" (5 or more, kept back so that the total does not
-// give a small one away). zod drops every key not named here.
+// is a number, "<5" (1 to 4) or "hidden" (kept back so that a total does not give a small one away). zod drops every key not named here.
 import { z } from 'zod';
 
 const count = z.number().int().min(0);
-const cell = z.union([count, z.literal('<5')]);
-const roleCell = z.union([cell, z.literal('hidden')]);
+const cell = z.union([count, z.literal('<5'), z.literal('hidden')]);
 
 const stats = z.object({
   from: z.iso.date(),
@@ -17,9 +15,7 @@ const stats = z.object({
     new: count.nullable(),
     active: cell,
     active_drivers: cell,
-    by_role: z
-      .object({ student: roleCell, teacher: roleCell, psg: roleCell, unset: roleCell })
-      .nullable(),
+    by_role: z.object({ student: cell, teacher: cell, psg: cell, unset: cell }).nullable(),
   }),
   trips: z.object({
     published: cell,
@@ -64,7 +60,7 @@ const stats = z.object({
 
 export type AdminStats = z.infer<typeof stats>;
 export type StatsCampus = AdminStats['by_campus'][number];
-export type StatsCell = z.infer<typeof roleCell>;
+export type StatsCell = z.infer<typeof cell>;
 
 export function parseAdminStats(answer: unknown): AdminStats | null {
   const parsed = stats.safeParse(answer);
