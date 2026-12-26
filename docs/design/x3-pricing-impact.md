@@ -72,7 +72,9 @@ The S13-Ops board: tabs Fuel, Electricity, Exchange rate, Cost-share rules.
 1. **A real IPT page is read** from a place that can reach it, saved, and replaces the synthetic fixture (the parser
    may refuse the real shape; that is the safe failure). This gives the first fuel table. Without it, the demo and the
    gate use an admin entry with its cited source (§7).
-2. Snapshot retention: the retention job deletes objects in `fuel-snapshots` over 13 months old.
+2. Snapshot retention: objects in `fuel-snapshots` over 13 months old are deleted. *As built:* `fuel-price-fetch`
+   does it after each of its runs (a SQL job cannot: the files go through the Storage API), so it runs while
+   `features.pricing` is on. Nothing new is stored while it is off.
 3. The User-Agent's contact address (the student's, already asked).
 4. The jump bound of §2.1 and its held rows.
 
