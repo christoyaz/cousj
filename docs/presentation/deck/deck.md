@@ -84,7 +84,7 @@ Picture: a simple drawing, several cars on one road up to a campus, labelled "il
 1:40, 50 s. Notes: The map and "Where to?" are familiar; the rule underneath is not a taxi's. Drivers publish, passengers
 join. A passenger can post a pickup pin and a driver may invite them; the driver still sets the trip. This cost-sharing
 framing matters under Law 243/2012 (our reading, to be confirmed by USJ's legal service).
-Booking the same seat every week is not built (B37: the database can end a standing seat, nothing creates one); what repeats today is the driver's trip. The 9 rows count Zahle's
+A passenger can also ask for that seat every week (B37; tested, not yet tried on a phone). The 9 rows count Zahle's
 Hazerta and Taanayel sites separately; whether Taanayel stays its own destination is open (docs/design/campuses.md Q4).
 Proof: campuses: supabase/migrations/20261222160000_b23_reference_rows.sql, tools/checks/campus-seed.test.ts.
 Repeats and holidays: supabase/tests/database/55-publish-repeat.test.sql, 48-materialise-series.test.sql (skipped days),
@@ -167,7 +167,7 @@ Picture: cropped person card with the mark, and the console's report page: to pr
 <!--
 5:00, 50 s. Notes: Be exact: a driver must accept sharing to offer rides. By design, Android keeps sharing during
 the trip behind a visible notification when the app is not in front, and iOS stops then (neither tried on a phone). Account deletion is not finished: the server schedules and
-completes it, but the app has no screen for it and the web page is not served. Some other retention rules are not built. The database deletion job has tests; it has not
+completes it, but the app has no screen for it and the web page is not served. The audit log has no purge yet. The database deletion job has tests; it has not
 been observed on a host.
 Proof: supabase/tests/database/48-live-sessions.test.sql (no coordinate column), tools/checks/native-guard.ts,
 supabase/tests/database/19-publish-trip.test.sql (consent required), 56-live-read-blocks.test.sql (who receives), supabase/tests/database/52-export-account.test.sql (export contents),

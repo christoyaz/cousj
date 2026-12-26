@@ -37,12 +37,14 @@ import { useClockSince } from '../useClockSince';
 import { useAboutYouRequired } from '../about-you-required';
 import { useHowItWorksIntro } from '../how-it-works-intro';
 import { OfflineNotice } from '../../connection';
+// From its own file, not the ratings index.
+import { usePendingRatings } from '../../ratings/usePendingRatings';
 
 const ATTENTION_HREF = {
   requests: '/requests',
   invites: '/requests',
   tripChanges: '/trips',
-} as const satisfies Record<AttentionKind, string>;
+} as const satisfies Record<Exclude<AttentionKind, 'ratings'>, string>;
 
 // Where the card and the bell cover the map: the camera frames the campuses in the part left free (an estimate; the
 // credit line follows the card's measured height). The camera's ViewPadding is physical, not a style: equal on both
@@ -78,6 +80,12 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
     if (title.current !== null) AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus');
   }, []);
   const home = query.status === 'ready' ? query.home : null;
+  // The rides still to rate (M48), read again with each read of Home; the list is empty while features.ratings is off.
+  const pending = usePendingRatings(
+    home !== null,
+    query.status === 'ready' ? String(query.readAt.getTime()) : '',
+  ).query;
+  const toRate = pending.status === 'ready' ? pending.rides : [];
   // Offline, the offline strip says why; this strip is for a refresh that failed with the network there.
   const stale = query.status === 'ready' && !offline ? query.refresh : undefined;
   const now = fixed ?? (query.status === 'ready' ? query.readAt : new Date());
@@ -153,7 +161,11 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
             {home === null ? null : (
               <AttentionLine
                 attention={home.attention}
-                onOpen={(kind) => router.push(ATTENTION_HREF[kind])}
+                toRate={toRate.length}
+                onOpen={(kind) => {
+                  if (kind !== 'ratings') router.push(ATTENTION_HREF[kind]);
+                  else if (toRate[0] !== undefined) router.push(`/rate/${toRate[0].bookingId}`);
+                }}
               />
             )}
             {next === null ? null : (

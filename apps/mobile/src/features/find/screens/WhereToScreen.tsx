@@ -24,13 +24,11 @@ import {
   TimeField,
   type CampusOption,
 } from '../../../ui';
-import { beirutInstant, publishDays } from '../../publish';
+import { beirutInstant, LOCAL_TIME_WINDOW, outsideWindow, publishDays } from '../../publish';
+import { FIND_HORIZON_DAYS, searchPickerStart } from '../search-window';
 import { canSearch, type FindForm, type FindFormAction } from '../form';
 
-/** 05 M22: the date is today or one of the 7 days after it. */
-export const FIND_HORIZON_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const PICKER_LEAD_MS = 5 * 60 * 1000;
 
 export interface WhereToScreenProps {
   form: FindForm;
@@ -97,8 +95,8 @@ export function WhereToScreen({
           : formatDate(beirutInstant(day, '12:00')),
   }));
 
-  // search_trips takes a time from now to the horizon, 7 × 24 h ahead (03 §4.4), and refuses any other: said here,
-  // so the last day's later times and today's past ones are never sent.
+  // search_trips takes a time from now to the horizon, 7 × 24 h ahead (03 §4.4), inside the local window (DL-6), and
+  // refuses any other: said here, so none of them is ever sent.
   const needed = form.time === null ? null : beirutInstant(form.day, form.time);
   const latest = new Date(now.getTime() + FIND_HORIZON_DAYS * DAY_MS);
   const timeError =
@@ -106,9 +104,11 @@ export function WhereToScreen({
       ? undefined
       : needed < now
         ? t('find.trip.time.past')
-        : needed > latest
-          ? t('find.trip.time.latest', { time: formatTime(latest) })
-          : undefined;
+        : outsideWindow(needed, LOCAL_TIME_WINDOW)
+          ? t('publish.time.outsideWindow', LOCAL_TIME_WINDOW)
+          : needed > latest
+            ? t('find.trip.time.latest', { time: formatTime(latest) })
+            : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
@@ -138,10 +138,9 @@ export function WhereToScreen({
               : t('trip.time.leaveCampusAt.label', { campus: campus.short_name })
           }
           value={form.time}
-          // With no time yet the picker starts a little ahead: the current minute is already past for today.
           pickerStart={
             form.time === null
-              ? new Date(now.getTime() + PICKER_LEAD_MS)
+              ? searchPickerStart(form.day, now)
               : beirutInstant(form.day, form.time)
           }
           onChange={(time) => dispatch({ type: 'time', time })}

@@ -101,11 +101,18 @@ jest.mock('../useLivePickupAt', () => ({
     return page === null ? undefined : mockLiveAt;
   },
 }));
+// features.urgence (B79) is useEmergency's (its own test): here the test sets it.
+let mockUrgence: 'on' | 'off' = 'off';
+jest.mock('../../emergency/useEmergency', () => ({
+  useEmergency: () => ({ status: mockUrgence, numbers: [] }),
+}));
 jest.mock('../screens/PassengerTrip', () => ({
   PassengerTrip: (props: Record<string, unknown>) => mockPassenger(props),
 }));
+let mockFocused = true;
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
+  useIsFocused: () => mockFocused,
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => mockParams,
   // The page reads the trip again when it comes back into view: the tests focus it by hand.
@@ -213,13 +220,46 @@ beforeEach(() => {
   mockPassenger.mockClear();
   mockParams = { tripId: TRIP };
   mockFocus = undefined;
+  mockFocused = true;
   mockKeys = 0;
   mockLiveAt = undefined;
+  mockUrgence = 'off';
   mockSubscribe.mockReset();
   mockSubscribe.mockReturnValue({ unsubscribe: jest.fn() });
 });
 
 describe('TripRoute (M26 wired)', () => {
+  const emergency = () => screen.queryByRole('button', { name: 'Emergency' });
+  const openWith = { pathname: '/emergency', params: { tripId: TRIP } };
+
+  it('offers Emergency to the driver and the booked passenger of a running trip, while X5 is on', async () => {
+    mockUrgence = 'on';
+    mockRespond = () => Promise.resolve(ok({ ...driverPage, status: 'boarding' }));
+    const driver = await renderWithI18n(<TripRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Emergency' }));
+    expect(mockPush).toHaveBeenLastCalledWith(openWith);
+    await driver.unmount();
+    mockPush.mockClear();
+    mockRespond = () => Promise.resolve(ok({ ...passengerPage, status: 'boarding' }));
+    await renderWithI18n(<TripRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Emergency' }));
+    expect(mockPush).toHaveBeenLastCalledWith(openWith);
+  });
+
+  it('offers no Emergency to a requester, or while X5 is off', async () => {
+    mockUrgence = 'on';
+    mockRespond = () => Promise.resolve(ok({ ...requesterPage, status: 'boarding' }));
+    const requester = await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(lastPassenger()?.['page']).toBeTruthy());
+    expect(emergency()).not.toBeOnTheScreen();
+    await requester.unmount();
+    mockUrgence = 'off';
+    mockRespond = () => Promise.resolve(ok({ ...driverPage, status: 'boarding' }));
+    await renderWithI18n(<TripRoute />);
+    await screen.findByRole('button', { name: /1 request waiting/ });
+    expect(emergency()).not.toBeOnTheScreen();
+  });
+
   it("reads get_trip and shows the driver's sheet", async () => {
     await renderWithI18n(<TripRoute />);
     expect(await screen.findByText(/^Leaves \d\d:\d\d · at CST by \d\d:\d\d$/)).toBeOnTheScreen();
@@ -265,6 +305,50 @@ describe('TripRoute (M26 wired)', () => {
     mockParams = { tripId: TRIP, sheet: 'wrapUp' };
     await renderWithI18n(<TripRoute />);
     await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('get_trip_wrap_up'));
+  });
+
+  it("offers Rate on a notice's wrap-up, and steps back while another screen is over it (M48)", async () => {
+    mockRespond = (call) =>
+      Promise.resolve(
+        ok(
+          call.name === 'get_trip'
+            ? {
+                ...passengerPage,
+                status: 'completed',
+                my_booking: { ...passengerPage.my_booking, status: 'completed' },
+              }
+            : call.name === 'get_trip_wrap_up'
+              ? { trip_id: TRIP, trip_status: 'completed', arrived_at: null, bookings: [] }
+              : [
+                  {
+                    booking_id: REQUEST,
+                    trip_id: TRIP,
+                    ratee_role: 'driver',
+                    other: {
+                      user_id: DRIVER,
+                      first_name: 'Maya',
+                      last_name: 'Khoury',
+                      verified: true,
+                    },
+                    direction: 'to_campus',
+                    campus_code: 'CST',
+                    departure_at: '2026-12-16T05:20:00+00:00',
+                  },
+                ],
+        ),
+      );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    const view = await renderWithI18n(<TripRoute />);
+    const rate = { name: 'Rate Maya Khoury' };
+    await fireEvent.press(await screen.findByRole('button', rate));
+    expect(mockPush).toHaveBeenLastCalledWith(`/rate/${REQUEST}`);
+    await view.unmount();
+    mockCalls.length = 0;
+    mockFocused = false;
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('get_trip_wrap_up'));
+    expect(screen.queryByRole('button', rate)).not.toBeOnTheScreen();
+    expect(mockCalls.map(({ name }) => name)).not.toContain('list_pending_ratings');
   });
 
   it('opens no wrap-up without that sheet, or before the trip is over', async () => {

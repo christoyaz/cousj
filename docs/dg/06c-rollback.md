@@ -89,7 +89,7 @@ A rollback can leave the app talking to a backend that is older than the build i
 
 - The deployment log of the rollback or of the fix ends with `deployed <commit>` and `smoke: OK`.
 - `readlink /opt/cousj/current` names the commit that now runs.
-- `sudo infra/scripts/host-audit.sh` ends with `host-audit: OK`.
+- `sudo /opt/cousj/current/infra/scripts/host-audit.sh` ends with `host-audit: OK`.
 - A member signs in on a phone and sees Home; the console opens and the Overview page loads.
 - `ops-health` (chapter 10) reports the release and no stale job.
 - After move 3, a safety copy exists in `/opt/cousj/backups/pre-restore/`; keep it until the incident is closed.

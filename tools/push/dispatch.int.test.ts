@@ -14,12 +14,12 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { join as joinPath } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFakeExpoServer, type FakeVerdict, type PushMessage } from '@cousj/push';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { serveFake, type Served } from './fake-expo-node.ts';
 
 const API = process.env['SUPABASE_API_URL'] ?? 'http://127.0.0.1:54321';
 const FUNCTIONS = `${API}/functions/v1`;
-const DB_CONTAINER = 'supabase_db_cousj';
 const EDGE_CONTAINER = 'supabase_edge_runtime_cousj';
 /** Where the stack's own edge runtime waits while the suite serves the functions. */
 const KEPT_CONTAINER = `${EDGE_CONTAINER}_b13b_kept`;

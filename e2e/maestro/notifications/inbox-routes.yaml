@@ -1,7 +1,7 @@
 # notif-01 (05 §19.2; demo scene DS-09, the member's side): the bell on Home opens the inbox; a row opens the screen it
 # is about; and the inbox clears the bell's badge (S0-121: there is no "Mark all as read"). Run it signed in as the
 # passenger. Persona: maya.khoury (MAESTRO_PERSONA_USERNAME=maya.khoury), after trips-01's driver side and before its
-# passenger side, so that the inbox holds an unread "Trip changed" row (a trip.edited notice) that opens the trip with
+# passenger side, so that the inbox holds an unread "Karim Haddad changed <day>'s trip" row (a trip.edited notice) that opens the trip with
 # its change sheet over it. By hand, give CLEAR_CHROME=yes on an
 # emulator when the persona changes (common/sign-in.yaml).
 # Not covered: the other types of the table (they have unit tests per type in packages/domain), the push that opens
@@ -38,7 +38,7 @@ tags:
     timeout: 30000
 - takeScreenshot: notif-01-inbox
 # A trip.edited row opens the trip with M32 over it.
-- tapOn: '.*Trip changed.*'
+- tapOn: ".*changed .*'s trip.*"
 - extendedWaitUntil:
     visible:
       id: 'trip.changes.sheet'

@@ -340,7 +340,7 @@ grant execute on function public.admin_dismiss_report(uuid, text) to authenticat
 
 ### 5.6 Audit contract
 - Every write RPC calls `private.audit(actor, action, entity, entity_id, diff, reason)` (03 §1.7) in its own transaction. `diff` holds `{field: [before, after]}` for changed fields only, with **no message bodies, e-mails, free-text report details or coordinates** (campus and place coordinates are allowed; they are public places).
-- Sensitive reads are audited too: `report.view`, `report.conversation_view`, `dispute.view`, `user.search`, `user.view`, `ledger.view`, `audit.view`.
+- Sensitive reads are audited too: `report.view`, `report.conversation_view`, `dispute.view`, `user.search`, `user.view`, `search_flag.view`, `ledger.view`, `audit.view`.
 - `user.search` stores `{mode, query_length, result_ids}`, never the query text.
 - Action codes used by the console are listed in §17. `audit_log` is append-only (no `update`/`delete` grant, a trigger that raises).
 
@@ -569,7 +569,7 @@ actioned | dismissed ──reopen (admin, reason)──▶ in_review
 | Dismiss | `admin_dismiss_report(id, reason)` | moderator (escalated, or about a staff member: admin) | → `dismissed` (report status and an `audit_log` row `report.dismiss`; no `moderation_actions` row, 02 enum); the reporter gets "Your report was reviewed. Thank you." |
 | Escalate | `admin_escalate_report(id, reason)` | moderator | Sets `escalated_at`; the report stays `in_review`; every admin gets `staff.report_escalated` *(as built Thu 17 Dec 2026, B40 part 2: 02's `report_status` has the state `escalated`, which the queue already filters on, so the report moves `in_review` → `escalated` and no `escalated_at` column exists; the admins who are no party are told, not the actor; dismissing an escalated report is an admin's, and the reporter gets `report.closed` (03 §3.17), not 06's `report.reviewed` template)* |
 | Reopen | `admin_reopen_report(id, reason)` | admin | `actioned` or `dismissed` → `in_review` *(as built Thu 17 Dec 2026, B40 part 2: a report that was escalated before it closed reopens as `escalated`, so a moderator cannot decide it again; the closing is cleared and the assignee kept; as built Fri 18 Dec 2026: a reopening that returns it to `escalated` sends `staff.report_escalated` to the admins again, as an escalation does)* |
-| Warn / suspend / ban | `admin_apply_sanction(user_id, action, reason, user_message, report_ids, client_request_id)` after `admin_preview_sanction(user_id, action)` | warn, suspend: moderator; ban: admin; target is staff: admin | See the sanction table below. All listed reports (they must target this user) → `actioned`. The reporter of each gets "Your report was reviewed. Thank you." (never the outcome) |
+| Warn / suspend / ban | `admin_apply_sanction(user_id, action, reason, user_message, report_ids, client_request_id, reason_code)` after `admin_preview_sanction(user_id, action)` | warn, suspend: moderator; ban: admin; target is staff: admin | See the sanction table below. All listed reports (they must target this user) → `actioned`. The reporter of each gets "Your report was reviewed. Thank you." (never the outcome) |
 | Lift | `admin_lift_sanction(moderation_action_id, reason, client_request_id)` | suspension: moderator; ban: admin | Writes a **new** `moderation_actions` row `lift` (`lifts_action_id` = the original, 02) (the table is append-only, 02 DM-11); the account returns to `active`; cancelled trips are not restored; the member is notified |
 | Lift (departed member) | `admin_lift_departed_ban(report_id, reason)` | admin | Takes back a ban decided on a deleted member's report (03 §3): the code is deleted, or an ordinary ban that was under it comes back; audited; no notice, the account is gone |
 | Remove photo (X1) | `admin_remove_content(kind, target_id, reason, user_message, report_ids, client_request_id)` | moderator | `kind` = `profile_photo` (v1 has no car photo, 01 §11); the Storage object is deleted and the path cleared; a `moderation_actions` row `remove_content` (`content_kind = 'profile_photo'`, 02); the member is notified |
@@ -664,7 +664,7 @@ Late cancellations are not contestable (APP-CONCEPT §2 gives a contest only for
 | Reliability | late cancellations, no-shows, late arrivals (12-month window, 03 `reliability.window`) | Core (counts recorded) / X4 (shown on ride cards) |
 | Blocks | count of system cancellations caused by this member's blocks (03 DL-9); never who was blocked | Core |
 | Vehicle | model, colour, plate, review status | X1 |
-| Ratings | average (after 3), count, tag counts | X4 |
+| Ratings | average (after 3), count, tag counts *(as built Thu 24 Dec 2026, B76: `admin_get_user`'s `ratings` key, null while `features.ratings` is off; tags from revealed ratings only)* | X4 |
 | Wallet | "Open in ledger explorer" button: navigates to `/wallet/ledger` with the user id in router state, never in the query string | X6, admin |
 | Roles | current staff roles | Core |
 
@@ -831,7 +831,7 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 |---|---|---|---|
 | `driver_weight` | 0.5 | 0–1, step 0.05 | APP-CONCEPT §2 |
 | `min_seat_minor` | 100 (US$1.00) | 50–500 | APP-CONCEPT §2 |
-| `rounding_step_minor` (always rounded **down**) | 5 (US$0.05) | one of 1, 5, 10, 25 | APP-CONCEPT §2 |
+| `rounding_step_minor` (always rounded **down**) | 5 (US$0.05) | one of 1, 5, 10 (02 §6.11.6) | APP-CONCEPT §2 |
 | `peak_factor` | 1.14 | 1.00–1.50 | research 11 §2.3 |
 | `peak_windows` | Mon–Fri 06:30–09:30 and 15:30–19:00, Asia/Beirut | ≤ 6 windows, start < end, no overlap per day | research 11 §2.3 |
 | `rw_factor_epa` · `rw_factor_wltp` · `rw_factor_nedc` | 1.00 · 1.20 · 1.40 | each 1.00–2.00 | research 11 §2.3 |
@@ -936,6 +936,7 @@ All in `public`, POST only, `security definer`, `set search_path = ''`, `revoke 
 | `admin_session_start` | moderator | — | `{ started_at }` | `console.session_start` | P1 |
 | `admin_overview` | moderator | `p_campus_id uuid null` (null = every campus) | tile counts (role-filtered) | — | Core |
 | `admin_list_reports` | moderator | `p_filter jsonb`, `p_cursor text`, `p_limit int` | rows + `next_cursor` | — | Core |
+| `admin_list_search_flags` | moderator | `p_day date null` (null = today in Beirut; at most 2 days back) | `{day, threshold, total, rows[{user_id, display_name, searches}]}`, at most 50 rows | `search_flag.view` | Core |
 | `admin_get_report` | moderator | `p_report_id` | report DTO | `report.view` | Core |
 | `admin_assign_report` | moderator | `p_report_id`, `p_assignee uuid null` | DTO | `report.assign` | Core |
 | `admin_get_report_conversation` | moderator | `p_report_id`, `p_reason` | messages | `report.conversation_view` | Core |
@@ -944,7 +945,7 @@ All in `public`, POST only, `security definer`, `set search_path = ''`, `revoke 
 | `admin_escalate_report` | moderator | `p_report_id`, `p_reason` | DTO | `report.escalate` | Core |
 | `admin_reopen_report` | admin | `p_report_id`, `p_reason` | DTO | `report.reopen` | Core |
 | `admin_preview_sanction` | moderator | `p_user_id`, `p_action` | impact counts | — | Core |
-| `admin_apply_sanction` | moderator (ban: admin) | `p_user_id`, `p_action`, `p_reason`, `p_user_message`, `p_report_ids uuid[]`, `p_client_request_id` | action + impact | `moderation.warn` / `.suspend` / `.ban` | Core |
+| `admin_apply_sanction` | moderator (ban: admin) | `p_user_id`, `p_action`, `p_reason`, `p_user_message`, `p_report_ids uuid[]`, `p_client_request_id`, `p_reason_code` (suspend and ban) | action + impact | `moderation.warn` / `.suspend` / `.ban` | Core |
 | `admin_lift_sanction` | moderator (ban: admin) | `p_moderation_action_id`, `p_reason`, `p_client_request_id` | action | `moderation.lift` | Core |
 | `admin_security_cancel` | moderator | `p_trip_id`, `p_scope`, `p_reason`, `p_user_message`, `p_report_ids`, `p_client_request_id` | counts | `trip.security_cancel` | Core |
 | `admin_remove_content` | moderator | `p_kind`, `p_target_id`, `p_reason`, `p_user_message`, `p_report_ids`, `p_client_request_id` | — | `content.remove` | X1 |
@@ -1171,7 +1172,7 @@ Each step starts only when its dependency (another section's step) has merged.
 ---
 
 ## 17. Audit action codes emitted by the console
-`console.access_denied`, `console.session_start`, `audit.view`, `report.view`, `report.assign`, `report.conversation_view`, `report.dismiss`, `report.escalate`, `report.reopen`, `moderation.warn`, `moderation.suspend`, `moderation.ban`, `moderation.lift`, `moderation.remove_message`, `trip.security_cancel`, `content.remove`, `dispute.view`, `dispute.resolve`, `user.search`, `user.view`, `role.grant`, `role.revoke`, `role.bootstrap`, `mfa.reset` (runbook), `campus.create`, `campus.update`, `place.create`, `place.update`, `place.activate`, `place.deactivate`, `calendar.create`, `calendar.update`, `calendar.delete`, `calendar.cancel_day`, `settings.update`, `faculty.upsert`, `legal_document.publish`, `fuel_price.approve`, `fuel_price.reject`, `fuel_price.enter`, `electricity_price.enter`, `fx_rate.enter`, `fx_rate.approve`, `fx_rate.reject`, `pricing.update`, `vehicle_review.approve`, `vehicle_review.downgrade`, `vehicle_review.reject`, `wallet.kill_switch_on`, `wallet.kill_switch_off`, `wallet.withdrawals_pause`, `wallet.withdrawals_resume`, `wallet.invariants_run`, `wallet.release_retry`, `wallet.blocked_refund`, `wallet.adjust`, `wallet.adjust_approve`, `ledger.view`.
+`console.access_denied`, `console.session_start`, `audit.view`, `report.view`, `report.assign`, `report.conversation_view`, `report.dismiss`, `report.escalate`, `report.reopen`, `moderation.warn`, `moderation.suspend`, `moderation.ban`, `moderation.lift`, `moderation.remove_message`, `trip.security_cancel`, `content.remove`, `dispute.view`, `dispute.resolve`, `user.search`, `user.view`, `search_flag.view`, `role.grant`, `role.revoke`, `role.bootstrap`, `mfa.reset` (runbook), `campus.create`, `campus.update`, `place.create`, `place.update`, `place.activate`, `place.deactivate`, `calendar.create`, `calendar.update`, `calendar.delete`, `calendar.cancel_day`, `settings.update`, `faculty.upsert`, `legal_document.publish`, `fuel_price.approve`, `fuel_price.reject`, `fuel_price.enter`, `electricity_price.enter`, `fx_rate.enter`, `fx_rate.approve`, `fx_rate.reject`, `pricing.update`, `vehicle_review.approve`, `vehicle_review.downgrade`, `vehicle_review.reject`, `wallet.kill_switch_on`, `wallet.kill_switch_off`, `wallet.withdrawals_pause`, `wallet.withdrawals_resume`, `wallet.invariants_run`, `wallet.release_retry`, `wallet.blocked_refund`, `wallet.adjust`, `wallet.adjust_approve`, `ledger.view`.
 
 ---
 

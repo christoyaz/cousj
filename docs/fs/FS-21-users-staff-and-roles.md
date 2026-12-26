@@ -40,7 +40,7 @@ Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name 
 
 First admin: `infra/scripts/bootstrap-admin.sh` on the server. (`04-identity-roles`)
 
-Not built: an MFA reset page or runbook for a staff member who lost their factor. (no test)
+Not built: an MFA reset page for a staff member who lost their factor; the steps are in [RB-MFA-RESET](../runbooks/mfa-reset.md). (no test)
 
 <!-- /hand:flows -->
 

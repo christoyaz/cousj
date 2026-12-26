@@ -9,12 +9,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parse } from 'yaml';
 import { download, RETRY, type Retry } from '../ci/fetch-tool.ts';
+import { DB_CONTAINER } from './lib/containers.ts';
 import { read, repoRoot } from './lib/repo.ts';
 
 export const SPLINTER_URL =
   'https://raw.githubusercontent.com/supabase/splinter/fccca4b1c4d8b48b8ccd69bd6b30e84adcb92975/splinter.sql';
 export const SPLINTER_SHA256 = 'd8d558baad3e03832e521c527907fa50a9a172fabd899dd0f5c2504a5a0e9349';
-const CONTAINER = 'supabase_db_cousj';
 
 /** The student's limits for this download (25 Dec 2026): a network error or a 5xx only, three tries at most. */
 export const SPLINTER_RETRY: Retry = {
@@ -125,7 +125,7 @@ async function main(): Promise<void> {
     [
       'exec',
       '-i',
-      CONTAINER,
+      DB_CONTAINER,
       'psql',
       '-U',
       'postgres',

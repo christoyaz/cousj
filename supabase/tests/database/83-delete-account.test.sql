@@ -11,7 +11,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(52);
+select plan(54);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -182,6 +182,11 @@ select is((select count(*) from public.profiles as p where p.id = (select drv fr
 select is((select count(*) from auth.users as u where u.id = (select drv from facts)), 0::bigint, 'with their sign-in account');
 select is((select t.driver_id from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), null::uuid,
   'their trip stays, with no driver (pseudonymised)');
+-- B75 (08 §20.4): a rating stays with its stars, with no link to the member, whether they received it (RA1) or gave it (RA2).
+select is((select g.stars || ':' || coalesce(g.ratee_id::text, '-') from public.ratings as g where g.id = 'a3b00000-0000-4000-8000-000000000001'),
+  '5:-', 'a rating about them is kept, with no ratee');
+select is((select g.stars || ':' || coalesce(g.rater_id::text, '-') from public.ratings as g where g.id = 'a3b00000-0000-4000-8000-000000000002'),
+  '5:-', 'a rating they gave is kept, with no rater');
 select is((select t.status::text from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), 'cancelled', 'cancelled by the request');
 select is((select d.against_user_id from public.disputes as d where d.id = 'a3800000-0000-4000-8000-0000000000d1'), null::uuid,
   'the open dispute is kept without their id');

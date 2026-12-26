@@ -93,6 +93,8 @@ tables:
       another_member: []
     columns:
       badge_source: { select: [] } # never granted (S0-19)
+      rating_avg: { select: [] } # B75: others read it through a summary from ratings.min_for_average (02 §6.9.1, B76)
+      rating_count: { select: [] } # B75
   private.identity_links: # B09, 02 §6.1.3
     rls: required
     policies: none
@@ -461,6 +463,14 @@ tables:
       ls1: "id = 'a3a00000-0000-4000-8000-000000000001'" # LS1: T1's active session (fixture)
     select:
       ls1: [U-DRV, U-ACC] # design: 02 §6.10.1 policy (driver; rls_can_read_live: B1's seat, no block between the viewer and the driver); U-CXL cancelled, U-REQ never booked; no staff branch (DM-9). Student decision 17 Dec 2026: across a block the passenger reads no session, in both directions (cell differs from 02 §5.3's first text; 56-live-read-blocks)
+  public.ratings: # B75 part 1, 02 §6.9.1: the rater's own, and the ratee's once revealed (double-blind, 08 §13.5)
+    rls: required
+    rows:
+      ra_hidden: "id = 'a3b00000-0000-4000-8000-000000000001'" # RA1: U-ACC's rating of U-DRV on B1, not revealed
+      ra_open: "id = 'a3b00000-0000-4000-8000-000000000002'" # RA2: U-DRV's rating of U-CXL on bx, revealed
+    select:
+      ra_hidden: [U-ACC] # design: 02 §6.9.1 policy (the rater); the rated driver reads nothing until it is revealed; no staff branch (DM-9)
+      ra_open: [U-DRV, U-CXL] # design: 02 §6.9.1 policy (the rater, and the ratee once revealed)
   public.disputes: # B38 part 1d, 02 §6.8.2: the opener, the member it is against, the booking's two sides and (trip-level, but not a late arrival: its text is the driver's and staff's) the trip's participants
     rls: required
     rows:
@@ -513,6 +523,63 @@ tables:
       any_row: 'true'
     select:
       any_row: []
+  # B69 part 1 (02 §6.11.3 to §6.11.5, §6.14, §12.2 row "pending fuel_prices"): drafted by Claude from those rows.
+  public.fuel_prices: # B69 part 1, 02 §6.11.3: the approved and superseded rows, every member; a pending or rejected row through admin_list_* only (02 §12.2)
+    rls: required
+    rows:
+      in_force: "status = 'approved'"
+      replaced: "status = 'superseded'"
+      waiting: "status = 'pending'"
+      refused: "status = 'rejected'"
+    select:
+      in_force: [members]
+      replaced: [members]
+      waiting: []
+      refused: []
+    columns: # 02 §6.11.3 Grants: every column except who decided and why
+      decided_by: { select: [] }
+      reason: { select: [] }
+  public.electricity_prices: # B69 part 1, 02 §6.11.4: the approved and superseded rows, every member; a pending or rejected row through admin_list_* only (02 §12.2)
+    rls: required
+    rows:
+      in_force: "status = 'approved'"
+      replaced: "status = 'superseded'"
+      waiting: "status = 'pending'"
+      refused: "status = 'rejected'"
+    select:
+      in_force: [members]
+      replaced: [members]
+      waiting: []
+      refused: []
+    columns: # 02 §6.11.3 Grants: every column except who decided and why
+      decided_by: { select: [] }
+      reason: { select: [] }
+  public.fx_rates: # B69 part 1, 02 §6.11.5: the approved and superseded rows, every member; a pending or rejected row through admin_list_* only (02 §12.2)
+    rls: required
+    rows:
+      in_force: "status = 'approved'"
+      replaced: "status = 'superseded'"
+      waiting: "status = 'pending'"
+      refused: "status = 'rejected'"
+    select:
+      in_force: [members]
+      replaced: [members]
+      waiting: []
+      refused: []
+    columns: # 02 §6.11.3 Grants: every column except who decided and why
+      decided_by: { select: [] }
+      reason: { select: [] }
+  public.pricing_settings: # B69 part 2, 02 §6.11.6, §6.14: every version, every member (drafted by Claude from those rows)
+    rls: required
+    rows:
+      any_version: 'true'
+    select:
+      any_version: [members]
+    columns: # 02 §6.11.6 Grants: every column except the hidden cap (APP-CONCEPT §2 "Legal ceiling"), the author and the typed reason
+      full_cost_usd_per_km: { select: [] }
+      full_cost_source: { select: [] }
+      created_by: { select: [] }
+      reason: { select: [] }
 # Realtime topics (B12; 02 §7.2, 08 §6.8): one SELECT branch per prefix in the policy realtime_select on
 # realtime.messages, and the INSERT branches of realtime_insert (live: only, B38a part 2). `select` names who receives
 # and `insert` who may send from a client; security/matrix-coverage.ts fails when a prefix of the policies is
