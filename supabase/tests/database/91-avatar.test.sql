@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(30);
+select plan(33);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -112,6 +112,16 @@ select is(pg_temp.remove('U-ACC'), 'ok', 'so does one whose deletion is schedule
 select is(pg_temp.photo('U-ACC'), null, 'and the name is gone');
 select is(pg_temp.set_photo('U-ACC', pg_temp.path('U-ACC', 8)), 'account_inactive', 'nor does a leaving member set one');
 update public.profile_private set deletion_requested_at = null where user_id = pg_temp.uid('U-ACC');
+
+-- A leaving member never sets a new photo, also while a trip of theirs is still running (03 §1.2's trip-day calls).
+update public.trips set status = 'in_progress', started_at = now()
+where id = (select t.id from public.trips as t where t.driver_id = pg_temp.uid('U-DRV') and t.status = 'scheduled'
+  order by t.id limit 1);
+update public.profile_private set deletion_requested_at = now() where user_id = pg_temp.uid('U-DRV');
+select is((select count(*) from private.running_trips(pg_temp.uid('U-DRV'))), 1::bigint, 'their trip is running');
+select is(pg_temp.begin_upload('U-DRV'), 'account_inactive', 'no upload for them');
+select is(pg_temp.set_photo('U-DRV', pg_temp.path('U-DRV', 9)), 'account_inactive', 'and no new photo');
+update public.profile_private set deletion_requested_at = null where user_id = pg_temp.uid('U-DRV');
 
 -- 4. The daily limit (limits.uploads_per_day, 08 §14.2). A deleted account's photo: 83-delete-account.
 update public.app_settings set value = '2' where key = 'limits.uploads_per_day';

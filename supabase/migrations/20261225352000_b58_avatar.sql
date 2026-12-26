@@ -48,6 +48,12 @@ language plpgsql volatile security definer set search_path = ''
 as $$
 begin
   perform private.assert_active_member(p_uid);
+  -- A leaving member never sets a new photo, also while a trip of theirs is still running.
+  if exists (select 1 from public.profile_private as pp where pp.user_id = p_uid
+    and pp.deletion_requested_at is not null) then
+    raise exception using errcode = 'PT403', message = 'account_inactive',
+      detail = json_build_object('reason', 'deletion_scheduled')::text, hint = 'errors.account_inactive';
+  end if;
   perform private.assert_vehicles_on();
   perform private.rl_hit('media_upload', p_uid::text,
     (private.setting('limits.uploads_per_day') #>> '{}')::integer, interval '1 day');
@@ -67,6 +73,12 @@ begin
   perform 1 from public.profile_private as pp where pp.user_id = p_uid for share;
   perform 1 from public.profiles as p where p.id = p_uid for no key update;
   perform private.assert_active_member(p_uid);
+  -- A leaving member never sets a new photo, also while a trip of theirs is still running.
+  if exists (select 1 from public.profile_private as pp where pp.user_id = p_uid
+    and pp.deletion_requested_at is not null) then
+    raise exception using errcode = 'PT403', message = 'account_inactive',
+      detail = json_build_object('reason', 'deletion_scheduled')::text, hint = 'errors.account_inactive';
+  end if;
   perform private.assert_vehicles_on();
   if p_path is null or p_path !~ ('^' || p_uid::text
     || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$') then
