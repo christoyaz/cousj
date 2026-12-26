@@ -87,11 +87,16 @@ const SOON = `(select case
     else ((soon.at + interval '2 hours')::date + time '05:10') at time zone 'Asia/Beirut'
   end from (select (now() + interval '45 minutes') at time zone 'Asia/Beirut' as at) as soon)`;
 
+// Tomorrow 00:05 Beirut, so it arrives at 00:40: outside the window at whatever hour the test runs.
+const AFTER_MIDNIGHT = `((((now() at time zone 'Asia/Beirut')::date + 1) + time '00:05') at time zone 'Asia/Beirut')`;
+
 describe('the campus sweep on the seeded stack', () => {
   it.each([
     ['as seeded', ''],
     ['with CSH’s only trip leaving soon', shift(SOON)],
     ['with CSH’s only trip past the publish horizon', shift(`(${SOON} + interval '7 days')`)],
+    // A reset in the day's last minutes puts the seed's TODAY trip just after midnight, outside the search's window.
+    ['with CSH’s only trip arriving just after midnight', shift(AFTER_MIDNIGHT)],
   ])('finds each campus’s trip with a search from its common spot, %s', (_name, broken) => {
     const { rows, found } = sweep(broken);
     expect(rows.filter((r) => r.trip === null || r.place === null)).toEqual([]);
