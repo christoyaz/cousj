@@ -45,14 +45,15 @@ day, about 12 times the daily density here), and 27 ms for one search at the bus
 
 No new run. From [the staging reads of 24 December 2026](../../evidence/load/2026-12-24-staging-reads.md), with about
 115 ms of network included: through the function, warm calls of one member 128 to 150 ms, and the first call of each
-further member 198 to 251 ms. Within the target for warm single calls.
+further member 198 to 251 ms. Within the target for warm single calls,
+but the record does not say how many rows those calls returned, so this is **not shown for a search that finds trips**.
 
 Cold starts, reported apart as the design asks, from the same record: 841 ms for the first call of all, 597 ms after 90
 s idle, and 883 and 664 ms after 150 s idle (one sample each).
 
 Also above 800 ms: many members making their first search at the same instant
-(the same record, and [the stepped run of 26 December](../../evidence/load/2026-12-26-staging-stepped-search.md), whose
-searches matched no trip: see its correction). A burst is a real morning, so it is written here.
+(the same record, and [the stepped run of 26 December](../../evidence/load/2026-12-26-staging-stepped-search.md)). Most
+of those searches matched no trip (see the dated corrections in both files), so a search that finds trips costs more. A burst is a real morning, so it is written here.
 
 Not measured: the detour refinement through the route server. Every staging figure above was taken before the route
 server ran on staging (26 December, 12:42Z).

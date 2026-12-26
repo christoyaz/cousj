@@ -113,3 +113,8 @@ Rerun with PostgREST v14.18 (the version staging runs), the same stack, 3 cold r
 10 clients 726 / 477 / 600 ms, 20 clients 439 / 492 / 533 ms (max 637 ms), warm 20 clients 216 ms. Not slower than v16.6 (at 20 clients
 about a third faster, 0.44 to 0.53 s against 0.75 to 0.77 s; a single sample each, so no more than "not worse"):
 the PostgREST version is not what makes staging slower than this test.
+
+**Correction, Sat 26 Dec 2026 (read from the code and the log counts above, not measured).** With routing off,
+`search-trips` logs `ok` only when the search returned no rows. So in run 3, 14 of the 17 searches answered 200 matched
+no trip; only 3 (`with estimates only`) returned one. How many rows the searches of runs 1 and 2 and of the one-at-a-time
+calls returned was not recorded. These times are not shown to be those of searches that found trips.
