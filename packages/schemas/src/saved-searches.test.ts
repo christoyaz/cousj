@@ -43,7 +43,8 @@ describe('parseSavedSearch', () => {
 
 describe('parseSavedSearches', () => {
   it('reads the list in the server order, and refuses it whole for one bad row', () => {
-    expect(parseSavedSearches([ROW])).toHaveLength(1);
+    const second = { ...ROW, id: 'a9100000-0000-4000-8000-000000000002' };
+    expect(parseSavedSearches([second, ROW])?.map((r) => r.id)).toEqual([second.id, ROW.id]);
     expect(parseSavedSearches([])).toEqual([]);
     expect(parseSavedSearches([ROW, { ...ROW, weekdays: 0 }])).toBeNull();
     expect(parseSavedSearches(null)).toBeNull();

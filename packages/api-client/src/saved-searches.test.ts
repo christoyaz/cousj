@@ -40,13 +40,20 @@ describe('listSavedSearches', () => {
     const result = await listSavedSearches(c, signal);
     expect(result.data).toBeNull();
     expect(result.error?.code).toBe('invalid_input');
+    expect(result.error?.params).toEqual({ field: 'saved_search', rule: 'not_available' });
+  });
+
+  it('keeps nothing from a malformed answer', async () => {
+    const result = await listSavedSearches(client([{ ...ROW, weekdays: 0 }]), signal);
+    expect(result.data).toBeNull();
+    expect(result.error?.code).toBe('unknown');
   });
 });
 
 describe('saveSearch', () => {
   it('sends every value under its server name', async () => {
     const c = client(ROW);
-    await saveSearch(
+    const result = await saveSearch(
       c,
       {
         campusId: ROW.campus_id,
@@ -69,6 +76,31 @@ describe('saveSearch', () => {
       p_window_start: '17:00',
       p_window_end: '18:30',
     });
+    expect(result.data?.id).toBe(ID);
+  });
+
+  it('gives a sixth ride’s refusal with the limit', async () => {
+    const c = client(null, {
+      code: 'PT409',
+      message: 'limit_reached',
+      details: '{"max":5}',
+      hint: 'errors.limit_reached',
+    });
+    const result = await saveSearch(
+      c,
+      {
+        campusId: ROW.campus_id,
+        direction: 'from_campus',
+        pin: ROW.pin,
+        pointLabel: 'Jal el Dib',
+        weekdays: 15,
+        windowStart: '17:00',
+        windowEnd: '18:30',
+      },
+      signal,
+    );
+    expect(result.data).toBeNull();
+    expect(result.error).toMatchObject({ code: 'limit_reached', params: { max: 5 } });
   });
 });
 
