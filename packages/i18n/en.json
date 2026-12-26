@@ -2326,5 +2326,8 @@
   "vehicles.form.years": "{{from}} to {{to}}",
   "vehicles.remove": "Remove this car",
   "vehicles.remove.confirm": "Remove",
-  "vehicles.remove.title": "Remove this car?"
+  "vehicles.remove.title": "Remove this car?",
+  "vehicles.form.add.title": "Add a car",
+  "vehicles.form.edit.title": "Your car",
+  "vehicles.form.gone": "This car isn't here any more."
 }

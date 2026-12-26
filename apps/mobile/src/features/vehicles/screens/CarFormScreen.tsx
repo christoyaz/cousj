@@ -57,6 +57,8 @@ export interface CarFormScreenProps {
   onSave: (values: CarValues) => void;
   /** Absent for a new car. */
   onDelete?: (() => void) | undefined;
+  /** The remove sheet opened or closed: the caller hides what it draws around the form. */
+  onAsking?: (asking: boolean) => void;
 }
 
 type Choice =
@@ -82,6 +84,7 @@ export function CarFormScreen({
   onEdit,
   onSave,
   onDelete,
+  onAsking,
 }: CarFormScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -103,7 +106,11 @@ export function CarFormScreen({
   const [colour, setColour] = useState<VehicleColour | null>(car?.colour ?? null);
   const [plateText, setPlateText] = useState(car?.plate == null ? '' : formatPlate(car.plate));
   const [isDefault, setDefault] = useState(car?.isDefault ?? false);
-  const [asking, setAsking] = useState(false);
+  const [asking, keepAsking] = useState(false);
+  const setAsking = (next: boolean) => {
+    keepAsking(next);
+    onAsking?.(next);
+  };
   useAnnounce(error);
   // A search's outcome is said as it changes (05 §14; 07 §9.1).
   const none = query.trim().length >= 2 && !searching && !searchFailed && results.length === 0;
