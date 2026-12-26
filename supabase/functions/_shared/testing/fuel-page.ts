@@ -33,21 +33,35 @@ ${parts.table ?? table()}
 </div><h5>Subscribe</h5></body></html>`;
 }
 
-// The second synthetic page: the STRUCTURE of the real page as the PC manager described it on 26 Dec 2026 (a comment
-// on PR 1145), with invented markup, names, dates and figures. Nothing is copied from the page.
+// The second synthetic page: the STRUCTURE of the real page as the PC manager described it on 26 Dec 2026 (comments
+// on PR 1145), with invented names, dates and figures. Nothing is copied from the page.
 export const LAYOUT_HEADING =
   '<h5 class><span class><span><strong>Weekly Fuel Prices</strong></span> <span>25 / 09 / 2026</span></span></h5>';
 
-const month = (name: string): string => {
-  const days = [1, 2, 3, 4, 5, 6, 7]
-    .map((day) => `<td><a href="javascript:pick('2945000${day}')">${day}</a></td>`)
-    .join('');
-  return `<table class="cal"><caption>${name} 2026<span style="display:none">picker</span></caption><thead><tr><th>Mo</th></tr></thead><tbody><tr>${days}</tr></tbody></table>`;
-};
+const caption = (text: string): string =>
+  `<caption><span style='display:none;'>${text}</span></caption>`;
+const arrow = (to: string): string => `<td><a id="n" class title="${to}" href="#">${to}</a></td>`;
+const NAVIGATION = `<table cellspacing="0">${caption('Title and navigation')}
+<thead><tr style="display:none;"><th scope="col">Title and navigation</th></tr></thead>
+<tbody><tr>${arrow('&lt;&lt;')}${arrow('&lt;')}<td id="t" class>September 2026</td>${arrow('&gt;')}${arrow('&gt;&gt;')}</tr></tbody></table>`;
 
-export const FILTER = `<div class="filter"><label for="d">Select a date</label><input type="text" id="d"><input type="hidden" value="1">
-${month('August')}${month('September')}${month('October')}
-<script>var series = [1000000, 2000000];</script></div>`;
+const week = (number: number): string =>
+  `<tr class><th id="w" scope="row">${number}</th>${[1, 2, 3, 4, 5, 6, 7]
+    .map((day) => `<td class="rcOtherMonth" title="day"><a href="#">${day}</a></td>`)
+    .join('')}</tr>`;
+const DAYS = `<table id="d" class cellspacing="0">${caption('September 2026')}
+<thead><tr class><th class scope="col">&nbsp;</th>${['M', 'T', 'W', 'T', 'F', 'S', 'S']
+  .map((day) => `<th id="h" title="day" scope="col">${day}</th>`)
+  .join('')}</tr></thead>
+<tbody>${[36, 37, 38, 39, 40, 41].map(week).join('')}</tbody></table>`;
+
+export const FILTER = `<div class><label class>Filter</label>
+<div class><span class><input name="d" type="text" id="d" class PlaceHolder onclick="toggleCalendar(this);" /></span>
+<div id="c"><table id="o" cellspacing="0" class>${caption('Calendar')}
+<thead><tr><td class>${NAVIGATION}</td></tr></thead>
+<tbody><tr><td class>${DAYS}</td></tr></tbody></table>
+<input type="hidden" name="a" id="a" value="" /><input type="hidden" name="b" id="b" value="[]" />
+</div></div></div>`;
 
 export const LAYOUT_ROWS: readonly (readonly string[])[] = [
   ['tr95Octane', 'UNL 95', '2,845,000'],
@@ -60,26 +74,28 @@ export function layoutRow(
   [id, label, price]: readonly string[],
   cells: { arrow?: string; change?: string } = {},
 ): string {
-  const arrow = cells.arrow ?? '<img src="/a.png" alt="">';
-  return `<tr id="ctl00_${id}"><td>${label}</td><td><strong>${price} L.L.</strong></td><td>${arrow}</td><td>${
-    cells.change ?? '<span></span>'
-  }</td><td>${arrow}</td></tr>`;
+  const at = cells.arrow ?? '';
+  return `<tr id="ctl00_${id}"><td>${label}</td><td> <strong class="highlighted">${price} L.L.</strong> </td><td class="arrowSign">${at} </td><td> ${
+    cells.change ?? '<span class="small"></span>'
+  } </td><td class="arrowSign">${at}</td></tr>`;
 }
 
 export function layoutTable(
   rows: string = LAYOUT_ROWS.map((row) => layoutRow(row)).join('\n'),
 ): string {
-  return `<div class="pricesTable addressSection"><table><tbody><tr><td colspan="5"></td></tr>\n${rows}</tbody></table></div>`;
+  return `<div id class="pricesTable addressSection"><table><tbody><tr><td colspan="5"></td></tr>\n${rows}</tbody></table></div>`;
 }
 
+/** The ancestors of the real page, with the two inline styles it has. */
 export function layoutPage(
   parts: { heading?: string; filter?: string; table?: string } = {},
 ): string {
   return `<!DOCTYPE html>
 <html><head><title>Synthetic test page</title></head>
-<body><form method="post" action="./fuel-prices"><h1>Fuel Prices</h1>
+<body><form method="post" action="./fuel-prices"><div><div style="height:100%;width:100%;">
+<div style="border-width:1px;border-style:None;"><div><div><h1>Fuel Prices</h1>
 ${parts.heading ?? LAYOUT_HEADING}
 ${parts.filter ?? FILTER}
 ${parts.table ?? layoutTable()}
-<h4>Fuel Prices</h4><a href="/x?id=12945000123">more</a></form></body></html>`;
+<h4>Fuel Prices</h4><a href="/x?id=12945000123">more</a></div></div></div></div></div></form></body></html>`;
 }
