@@ -176,7 +176,7 @@ function restOfTag(
     // A browser takes the first of two.
     if (name === 'type') type ??= value.toLowerCase();
     // A placeholder shows too: words only.
-    valued ||= name === 'value' || (name === 'placeholder' && /[\p{Nd}&]/u.test(value));
+    valued ||= name === 'value' || (name === 'placeholder' && /[\p{N}&]/u.test(value));
     merged ||= name === 'rowspan' || name === 'colspan';
     shadow ||= name === 'shadowrootmode' || name === 'shadowroot';
     if (UNSURE.has(name)) hidden = true;
@@ -479,7 +479,7 @@ const CALENDAR = new RegExp(
     el('label', 'Filter'),
     el(
       'div',
-      el('span', '<input>'),
+      el('span', '<field>'),
       el(
         'div',
         el(
@@ -488,7 +488,7 @@ const CALENDAR = new RegExp(
           el('thead', el('tr', cell(NAVIGATION))),
           el('tbody', el('tr', cell(DAYS))),
         ),
-        '(?:<input>){0,4}',
+        '(?:<hidden>){0,4}',
       ),
     ),
   )}$`,
@@ -504,7 +504,8 @@ function ofMonth(month: string, weeks: string): boolean {
   const inTurn = numbers.every((number, at) => {
     const last = numbers[at - 1];
     if (last === undefined) return number >= 1 && number <= 53;
-    return number === last + 1 || (number === 1 && last >= 52);
+    // A year's first days are week 1, or 2 where 1 January had a week of its own.
+    return number === last + 1 || (number >= 1 && number <= 2 && last >= 52);
   });
   return (
     inTurn &&
@@ -547,6 +548,8 @@ function filterEnd(list: Token[], from: number, table: number): number | null {
     const token = list[index];
     if (token === undefined) return null;
     if (token.kind === 'text') {
+      // Written raw, it could pass for a tag in what is compared.
+      if (/[<>]/.test(token.text)) return null;
       text += token.text;
       continue;
     }
@@ -558,10 +561,13 @@ function filterEnd(list: Token[], from: number, table: number): number | null {
       said += `</${token.name}>`;
     } else {
       if (token.merged) return null;
-      said += `<${token.name}>`;
-      if (token.name !== 'input') open.push(token.name);
-      // A text field shows its value; a hidden one shows nothing.
-      else if (token.type !== 'hidden' && (token.type !== 'text' || token.valued)) return null;
+      if (token.name !== 'input') {
+        said += `<${token.name}>`;
+        open.push(token.name);
+      } else if (token.type === 'hidden') said += '<hidden>';
+      // A text field shows its value.
+      else if (token.type === 'text' && !token.valued) said += '<field>';
+      else return null;
     }
     // Longer than the calendar can be.
     if (said.length > 8000) return null;
