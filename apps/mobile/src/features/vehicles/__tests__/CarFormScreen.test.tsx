@@ -335,3 +335,25 @@ describe('CarFormScreen: what stays quiet', () => {
     expect(screen.queryByText('No model found.')).toBeNull();
   });
 });
+
+describe('CarFormScreen: colour swatches (review-log X1-4)', () => {
+  it('draws each colour’s token beside its name, outlined', async () => {
+    await renderWithI18n(<CarFormScreen {...props()} />);
+    const all = Object.entries(tokens.color.ext.vehicle);
+    expect(all).toHaveLength(12);
+    for (const [colour, value] of all) {
+      // Outlined, so a white or a neutral dot shows on the chip.
+      expect(screen.getByTestId(`swatch-${colour}`)).toHaveStyle({
+        backgroundColor: value,
+        borderWidth: 1,
+        opacity: 1,
+      });
+    }
+    expect(screen.getAllByTestId(/^swatch-/u)).toHaveLength(12);
+  });
+
+  it('fades the dots while a save runs, with their chips', async () => {
+    await renderWithI18n(<CarFormScreen {...props({ car: CAR, saving: true })} />);
+    expect(screen.getByTestId('swatch-red')).not.toHaveStyle({ opacity: 1 });
+  });
+});
