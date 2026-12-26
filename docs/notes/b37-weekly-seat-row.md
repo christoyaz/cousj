@@ -16,6 +16,6 @@ The passenger's Trips row of a weekly seat says "Every `<day>`", as the design h
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                           | Recorded in full |
-| --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Sun 27 Dec 2026 | B37 | Decided by Claude: a passenger's row is weekly while their weekly seat and the driver's series are both active, and the day was not edited on its own; a skipped or cancelled day does not say so. | this row         |
+| Date            | Id  | Decision                                                                                                                                                                                                                                                            | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Sun 27 Dec 2026 | B37 | Decided by Claude: a passenger's row is weekly while their weekly seat and the driver's series are both active, and the trip is not detached from the series (nothing sets that yet, so a one-day edit keeps the line); a skipped or cancelled day does not say so. | this row         |

@@ -231,7 +231,9 @@ language sql as $$
     insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_label,
       pickup_offset_s, status, ended_at)
     select 'a3700000-0000-4000-8000-000000000052', 'a3700000-0000-4000-8000-000000000051', b.passenger_id,
-      b.driver_id, 1, 'Zouk Mosbeh roundabout', 600, %1$L::public.series_booking_status,
+      b.driver_id,
+      (select extract(isodow from t.departure_at at time zone 'Asia/Beirut') from public.trips as t where t.id = b.trip_id),
+      'Zouk Mosbeh roundabout', 600, %1$L::public.series_booking_status,
       case when %1$L = 'ended' then now() end
     from public.bookings as b, tests.personas as p
     where b.trip_id = 'a2800000-0000-4000-8000-000000000001' and p.code = 'U-ACC' and b.passenger_id = p.user_id
@@ -245,7 +247,7 @@ select is(pg_temp.says('U-ACC', pg_temp.standing('paused')), 'false', 'not once 
 select is(pg_temp.says('U-ACC', pg_temp.standing('ended')), 'false', 'nor once it has ended');
 select is(pg_temp.says('U-ACC', pg_temp.standing('active', 'paused')), 'false', 'nor once the driver''s series is paused');
 select is(pg_temp.says('U-ACC', pg_temp.standing('active', 'active', true)), 'false',
-  'nor on a day the driver edited on its own');
+  'nor on a trip detached from the series');
 select is(pg_temp.says('U-ACC', pg_temp.standing() || $x$
     update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now()
     where series_booking_id = 'a3700000-0000-4000-8000-000000000052';$x$), 'false', 'nor on a day that was cancelled');

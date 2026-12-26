@@ -56,7 +56,8 @@ begin
           'status', b.status, 'trip_status', t.status,
           'passengers', null, 'seats_left', null, 'seats_total', null, 'pending_requests', null,
           -- B37: a seat that comes from a standing weekly seat says so while both that seat and the driver's series
-          -- are active and this day was not edited on its own (the driver's rule, private.series_weekdays).
+          -- are active and the trip is not detached from the series (the driver's rule, private.series_weekdays; nothing sets
+          -- that yet, so a one-day edit keeps the line).
           'weekly', b.status::text not like 'cancelled%' and private.series_weekdays(t.id) is not null
             and exists (select 1 from public.series_bookings as sb
               where sb.id = b.series_booking_id and sb.status = 'active'),
