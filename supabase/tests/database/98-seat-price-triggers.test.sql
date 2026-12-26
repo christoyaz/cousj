@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(21);
+select plan(22);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -123,6 +123,13 @@ select is(pg_temp.at_day(1), true, 'Monday 07:30: rush hour');
 update public.trips set peak_applied = false, notes = 'x' where id = 'a2800000-0000-4000-8000-000000000001';
 select is((select peak_applied from public.trips where id = 'a2800000-0000-4000-8000-000000000001'), false,
   'another column''s change leaves it');
+
+-- update_trip lists the time and the pin in every edit, a notes-only one too: the same values freeze nothing again.
+update public.trips set departure_at = departure_at, home_pin = home_pin, base_duration_s = base_duration_s,
+  notes = 'y'
+where id = 'a2800000-0000-4000-8000-000000000001';
+select is((select peak_applied from public.trips where id = 'a2800000-0000-4000-8000-000000000001'), false,
+  'the same time, pin and drive written again leave it');
 
 -- 8. No client calls the price, and none reads the trip's choice or the request's figure from the table.
 select ok(not has_function_privilege('authenticated', 'private.seat_price(uuid, integer, timestamptz)', 'execute')
