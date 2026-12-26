@@ -8,6 +8,7 @@ import {
   STEP_SIZES,
   cli,
   formatStep,
+  type StepResult,
   parseSearchArgs,
   planSearchSteps,
   realFetcher,
@@ -426,8 +427,10 @@ describe('runSearchSteps', () => {
     expect(out.steps).toHaveLength(1);
     expect(out.steps[0]?.withRows).toBe(0);
     expect(out.steps[0]?.stopped).toBe(true);
-    expect(formatStep(out.steps[0]!)).toContain('with trips 0/5');
-    expect(formatStep(out.steps[0]!)).toContain('STOPPED: no search of this step returned a trip');
+    expect(formatStep(out.steps[0] as StepResult)).toContain('with trips 0/5');
+    expect(formatStep(out.steps[0] as StepResult)).toContain(
+      'STOPPED: no search of this step returned a trip',
+    );
   });
 
   it('counts the answers that returned a trip, and goes on while a step has any', async () => {
@@ -445,7 +448,7 @@ describe('runSearchSteps', () => {
     });
     expect(out.steps[0]?.withRows).toBe(1);
     expect(out.steps[0]?.stopped).toBe(false);
-    expect(formatStep(out.steps[0]!)).toContain('with trips 1/5');
+    expect(formatStep(out.steps[0] as StepResult)).toContain('with trips 1/5');
     expect(out.steps[1]?.withRows).toBe(0);
     expect(out.steps[1]?.stopped).toBe(true);
   });

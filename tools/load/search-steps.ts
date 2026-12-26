@@ -5,9 +5,10 @@
 // It refuses everything but our staging API (compared whole), a quiet hour (the runner's backup and nightly windows),
 // a token file inside the repository, fewer than 20 members and any member who is not an invented demo persona
 // (staff personas never are). One search per member per step, to the search-trips function as the app does; no
-// redirect is followed; the run stops when, over the whole run so far (from 10 answers), more than 1 % were not a good 200 with a results list, or when a whole step failed. It prints times
-// and counts only, never a token, a key or a member's name. Whoever starts it reads the deploy workflow first and has
-// told Christo the start time (docs/runbooks/load-test.md).
+// redirect is followed; the run stops when, over the whole run so far (from 10 answers), more than 1 % were not a
+// good 200 with a results list, when a whole step failed, or when a whole step returned no trip (the demo has none for
+// tomorrow: reset it first). It prints times and counts only, never a token, a key or a member's name. Whoever starts
+// it reads the deploy workflow first and has told Christo the start time (docs/runbooks/load-test.md).
 import { lstatSync, readFileSync, rmSync } from 'node:fs';
 import { assertOutsideRepository } from './paths.ts';
 import { beirutTomorrow, quietWindow } from './run.ts';
@@ -174,6 +175,8 @@ export interface StepResult {
   end: string;
   ms: number[];
   by: Record<string, number>;
+  /** How many answers returned at least one trip: an empty search does less work, so its time says little. */
+  withRows: number;
   stopped: boolean;
 }
 
@@ -253,12 +256,14 @@ export async function runSearchSteps(planned: SearchPlan, deps: Deps): Promise<R
           return {
             ms: Math.round(performance.now() - t0),
             good,
+            found: good && (parsed?.results as unknown[]).length > 0,
             key: keyOf(response.status, parsed),
           };
         } catch (error) {
           return {
             ms: Math.round(performance.now() - t0),
             good: false,
+            found: false,
             key: `0:${error instanceof Error ? error.name : 'error'}`,
           };
         }
@@ -270,8 +275,11 @@ export async function runSearchSteps(planned: SearchPlan, deps: Deps): Promise<R
     const wrong = answers.filter((a) => !a.good).length;
     answered += n;
     wrongTotal += wrong;
+    const withRows = answers.filter((a) => a.found).length;
     // Christo's stop rule over the run so far (from 10 answers), and at once when a whole step failed.
-    const stopped = (answered >= 10 && wrongTotal / answered > 0.01) || wrong === n;
+    // And when a whole step found no trip: the demo data holds none for this day, so there is nothing to measure.
+    const stopped =
+      (answered >= 10 && wrongTotal / answered > 0.01) || wrong === n || withRows === 0;
     const result: StepResult = {
       label,
       n,
@@ -279,6 +287,7 @@ export async function runSearchSteps(planned: SearchPlan, deps: Deps): Promise<R
       end,
       ms: answers.map((a) => a.ms).sort((a, b) => a - b),
       by,
+      withRows,
       stopped,
     };
     steps.push(result);
@@ -291,9 +300,16 @@ export async function runSearchSteps(planned: SearchPlan, deps: Deps): Promise<R
 
 export function formatStep(s: StepResult): string {
   const mid = s.ms[Math.floor(s.n / 2)] ?? 0;
+  // A step with no good answer at all stopped for that, not for the trips.
+  const empty =
+    s.withRows === 0 &&
+    Object.keys(s.by).every((key) => /^200:(refined|estimates_only)$/.test(key));
+  const why = empty
+    ? ' STOPPED: no search of this step returned a trip (reset the demo data first)'
+    : ' STOPPED: more than 1 % of the run was not a good answer';
   return (
     `${s.label.padEnd(20)} start ${s.start} end ${s.end} n=${String(s.n)} min ${String(s.ms[0])} median ${String(mid)} ` +
-    `max ${String(s.ms[s.n - 1])} ${JSON.stringify(s.by)}${s.stopped ? ' STOPPED: more than 1 % of the run was not a good answer' : ''}\n` +
+    `max ${String(s.ms[s.n - 1])} with trips ${String(s.withRows)}/${String(s.n)} ${JSON.stringify(s.by)}${s.stopped ? why : ''}\n` +
     `  all ms: ${s.ms.join(' ')}`
   );
 }
