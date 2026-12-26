@@ -44,11 +44,14 @@ import { useTopOffset } from '../../../ui/RibbonFrame';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import {
   useEditQuote,
+  useTripCarId,
   useTripSeries,
   useUpdateSeries,
   useUpdateTrip,
   type EditPatch,
 } from '../trip-writes';
+import { useFeatureFlag } from '../../../lib/feature-flags';
+import { EditCar } from './EditCar';
 import { LOCAL_TIME_WINDOW, outsideWindow } from '../../publish';
 import { useTrip } from '../useTrip';
 import { EditScope, type EditScopeValue } from './EditScope';
@@ -78,6 +81,8 @@ interface Form {
   leaveAt: string;
   /** The promise, "" from a campus. */
   arriveBy: string;
+  /** X1: the car chosen here; none until the driver chooses one. */
+  vehicleId?: string;
 }
 
 const formOf = (trip: DriverTrip): Form => ({
@@ -89,7 +94,7 @@ const formOf = (trip: DriverTrip): Form => ({
 });
 
 /** Only what changed; an emptied note is none; a time is its Beirut instant on the trip's day. */
-function patchOf(trip: DriverTrip, form: Form): EditPatch {
+function patchOf(trip: DriverTrip, form: Form, car: string | null | undefined): EditPatch {
   const note = form.note.trim();
   const day = beirutDate(new Date(trip.departureAt));
   const was = formOf(trip);
@@ -100,6 +105,9 @@ function patchOf(trip: DriverTrip, form: Form): EditPatch {
     ...(form.arriveBy === was.arriveBy || form.arriveBy === ''
       ? {}
       : { latestArrivalAt: beirutInstant(day, form.arriveBy) }),
+    ...(car === undefined || form.vehicleId === undefined || form.vehicleId === car
+      ? {}
+      : { vehicleId: form.vehicleId }),
   };
 }
 
@@ -108,8 +116,14 @@ function patchOf(trip: DriverTrip, form: Form): EditPatch {
  * too. Times are the Beirut clock times on screen. A value sent with its answer lost is sent again as shown: the
  * series may hold it even where the page's last read says otherwise.
  */
-function seriesPatchOf(series: TripSeries, form: Form, unsure: ReadonlySet<string>): SeriesPatch {
+function seriesPatchOf(
+  series: TripSeries,
+  form: Form,
+  unsure: ReadonlySet<string>,
+  car: string | null | undefined,
+): SeriesPatch {
   const note = form.note.trim();
+  const shownCar = car === undefined ? null : (form.vehicleId ?? car);
   const differs = (key: keyof SeriesPatch, changed: boolean) => changed || unsure.has(key);
   return {
     ...(differs('seatsTotal', form.seats !== series.seatsTotal) ? { seatsTotal: form.seats } : {}),
@@ -122,6 +136,9 @@ function seriesPatchOf(series: TripSeries, form: Form, unsure: ReadonlySet<strin
     ...(form.arriveBy !== '' &&
     differs('latestArrivalTime', form.arriveBy !== series.latestArrivalTime)
       ? { latestArrivalTime: form.arriveBy }
+      : {}),
+    ...(shownCar !== null && differs('vehicleId', shownCar !== series.vehicleId)
+      ? { vehicleId: shownCar }
       : {}),
   };
 }
@@ -238,6 +255,8 @@ export function EditTripRoute() {
     // A read that was out before a save here answers with the older version: the saved one stays.
     if (series === null || read.editSeq >= series.editSeq) setSeries(read);
   }
+  const carFlag = useFeatureFlag('vehicles').state;
+  const [carsShown, setCarsShown] = useState(false);
   const [scope, setScope] = useState<EditScopeValue>('occurrence');
   const [form, setForm] = useState<Form | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -258,6 +277,7 @@ export function EditTripRoute() {
     query.trip.status === 'scheduled'
       ? query.trip
       : null;
+  const tripCar = useTripCarId(tripId, carFlag === 'on' && trip !== null ? trip.editSeq : null);
   // The version on screen now, for an answer that comes after the trip was read again.
   const latestSeq = useRef<number | null>(null);
   useEffect(() => {
@@ -362,7 +382,9 @@ export function EditTripRoute() {
   }
 
   const booked = trip.seatsTotal - trip.seatsLeft;
-  const patch = patchOf(trip, shown);
+  // The car is sent only while the extra is on and the driver's cars are on screen.
+  const car = carFlag === 'on' && carsShown ? tripCar : undefined;
+  const patch = patchOf(trip, shown, car);
   const tripChanged = Object.keys(patch).length > 0;
   const seatsLabel = t('trip.edit.seats');
   const end =
@@ -388,7 +410,7 @@ export function EditTripRoute() {
   const weekly = series !== null && series.status !== 'ended' && weekdays !== null ? series : null;
   const seriesPatch =
     scope === 'series' && weekly !== null
-      ? seriesPatchOf(weekly, shown, unsure)
+      ? seriesPatchOf(weekly, shown, unsure, car)
       : ({} as SeriesPatch);
   const changed = tripChanged || Object.keys(seriesPatch).length > 0;
   // What was quoted is what is sent: while a quote or an update is out, and while "Save anyway?" asks about the
@@ -558,6 +580,7 @@ export function EditTripRoute() {
               date={formatDate(new Date(trip.departureAt))}
               weekdays={weekdays}
               scope={scope}
+              withCar={car !== undefined && (shown.vehicleId ?? car) !== null}
               onScope={(next) => {
                 if (!busy && late === null) setScope(next);
               }}
@@ -618,6 +641,14 @@ export function EditTripRoute() {
             readOnly={busy || late !== null}
             testID="trip.edit.note"
           />
+          {carFlag !== 'on' || tripCar === undefined ? null : (
+            <EditCar
+              value={shown.vehicleId ?? tripCar}
+              onShown={setCarsShown}
+              disabled={busy || late !== null}
+              onChange={(vehicleId) => edit({ ...shown, vehicleId })}
+            />
+          )}
           {/* A save of the weekly trip alone tells nobody. */}
           {booked > 0 && (tripChanged || Object.keys(seriesPatch).length === 0) ? (
             <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>

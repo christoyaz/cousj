@@ -6,7 +6,7 @@ The rules live in PostgreSQL functions; the app only asks. The design is [03](..
 
 ## State machines
 
-Allowed moves are held in `private.check_transition`, enforced by a trigger on `trips`, `trip_stops`, `ride_requests`, `bookings`, `reports`, `trip_series` and `data_exports` (latest version: `20261222040000_b43_data_export_request.sql`). Any other move raises `invalid_state`. `passenger_requests` and `disputes` have no such trigger; their functions check the state.
+Allowed moves are held in `private.check_transition`, enforced by a trigger on `trips`, `trip_stops`, `ride_requests`, `bookings`, `reports`, `trip_series`, `series_bookings` and `data_exports` (latest version: `20261224211000_b37_series_bookings.sql`). Any other move raises `invalid_state`. `passenger_requests` and `disputes` have no such trigger; their functions check the state.
 
 ### Trip
 
@@ -71,7 +71,7 @@ pg_cron schedules are in UTC. Each job takes its time as a parameter (`p_now`), 
 | `impact-steps`       | 00:25 UTC        | Publishes the next step of USJ's Impact totals (extra X3)                                                                                                  |
 | `privacy-retention`  | 00:15 UTC        | See [04 · Retention](04-data-model.md#retention)                                                                                                           |
 
-The design's jobs of the extras are not built.
+Of the extras' jobs, those for ratings, Impact and the fuel price are scheduled; the wallet and comfort jobs are not built.
 
 ## Time rules
 
@@ -125,4 +125,4 @@ A function raises `errcode = 'PTxxx'`, a stable `message` code, a JSON `detail` 
 | 422  | `idempotency_key_reused`                                                                                                                                                                              |
 | 429  | `rate_limited`                                                                                                                                                                                        |
 
-Edge Functions answer in the same shape and add `pin_off_road` and `route_too_short`. Each function's codes are listed with the API in [06](06-api.md).
+Edge Functions answer in the same shape and add `pin_off_road`, `route_too_short` and `upstream_timeout`. Each function's codes are listed with the API in [06](06-api.md).

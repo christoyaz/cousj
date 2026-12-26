@@ -8,6 +8,7 @@ import {
   cancelBooking,
   cancelTrip,
   endTripSeries,
+  getTripCarId,
   getTripSeries,
   updateTripSeries,
   getCancelTerms,
@@ -487,7 +488,7 @@ describe('getTripSeries', () => {
     expect(url.pathname).toBe('/rest/v1/trips');
     expect(Object.fromEntries(url.searchParams)).toEqual({
       select:
-        'series:trip_series(id,weekdays,status,edit_seq,local_departure_time,local_latest_arrival_time,seats_total,notes)',
+        'series:trip_series(id,weekdays,status,edit_seq,local_departure_time,local_latest_arrival_time,seats_total,notes,vehicle_id)',
       id: `eq.${TRIP}`,
       limit: '1',
     });
@@ -529,5 +530,69 @@ describe('updateTripSeries', () => {
     const result = await updateTripSeries(client, { ...input, patch: { seatsTotal: 1 } }, signal());
     expect(result.error).not.toBeNull();
     expect((sent[0] as { args: { p_patch: unknown } }).args.p_patch).toEqual({ seats_total: 1 });
+  });
+});
+
+describe('the car of an edit (B57, X1)', () => {
+  const CAR = 'c5700000-0000-4000-8000-000000000001';
+
+  it('sends a chosen car as vehicle_id, on a trip and on the weeks to come', async () => {
+    const trip = rpcClient(ok({ trip_ids: [TRIP], edit_seq: 5, notified: 0 }));
+    await updateTrip(
+      trip.client,
+      {
+        tripId: TRIP,
+        expectedEditSeq: 4,
+        patch: { vehicleId: CAR },
+        routeQuoteId: null,
+        ackLateRisk: false,
+        clientRequestId: IDEMPOTENCY,
+      },
+      signal(),
+    );
+    expect(trip.sent[0]?.args).toMatchObject({ p_patch: { vehicle_id: CAR } });
+
+    const series = rpcClient(ok({ series_id: TRIP, edit_seq: 8, made_trip_ids: [] }));
+    await updateTripSeries(
+      series.client,
+      {
+        seriesId: TRIP,
+        expectedEditSeq: 7,
+        patch: { vehicleId: CAR },
+        clientRequestId: IDEMPOTENCY,
+      },
+      signal(),
+    );
+    expect(series.sent[0]?.args).toMatchObject({ p_patch: { vehicle_id: CAR } });
+  });
+
+  it.each([
+    [[{ vehicle_id: CAR }], { vehicleId: CAR }],
+    [[{ vehicle_id: null }], { vehicleId: null }],
+  ])("reads the car id on one of the caller's trips", async (rows, data) => {
+    const urls: string[] = [];
+    const client = createClient<Database>('http://127.0.0.1:54321', 'publishable-key-placeholder', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        fetch: (request) => {
+          urls.push(request instanceof Request ? request.url : request.toString());
+          return Promise.resolve(
+            new Response(JSON.stringify(rows), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        },
+      },
+    });
+    const result = await getTripCarId(client, TRIP, signal());
+    expect(result.data).toEqual(data);
+    const url = new URL(urls[0] ?? '');
+    expect(url.pathname).toBe('/rest/v1/trips');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      select: 'vehicle_id',
+      id: `eq.${TRIP}`,
+      limit: '1',
+    });
   });
 });

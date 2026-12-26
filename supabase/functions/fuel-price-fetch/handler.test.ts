@@ -361,3 +361,11 @@ Deno.test('a copy a price cites is kept, though this run stored it and wrote not
   assert.deepEqual(removed, []);
   assert.equal(files.size, 1);
 });
+
+Deno.test('a table held for an admin is an answer of its own, and its page is kept', async () => {
+  const run = await call({
+    ingest: () => Response.json({ outcome: 'held', new: true, cited: true }),
+  });
+  assert.equal(run.status, 200);
+  assert.deepEqual(run.answer, { outcome: 'held', snapshot: 'kept' });
+});

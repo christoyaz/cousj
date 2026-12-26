@@ -13,6 +13,8 @@
 -- the label a passenger typed, an owner, a booking or a stop's times. Fictitious people and public corners only;
 -- everything rolls back.
 begin;
+-- The reference places of b15_reference_places are left out: these cases count places they set up themselves.
+delete from public.places where name not like 'Fixture%';
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(45);

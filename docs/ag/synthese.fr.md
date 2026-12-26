@@ -22,13 +22,13 @@ Deux rôles : **modérateur** et **administrateur** (qui peut tout ce que peut u
 - **Membres** : recherche par nom ou par e-mail complet, fiche, sanctions. L'e-mail n'est visible que des administrateurs.
 - **Journal d'audit** (`/audit`) : les actions inscrites, pour les administrateurs.
 - **Personnel et rôles** : attribution et retrait ; le dernier administrateur actif ne peut pas être retiré.
-- **Règles** et **Réglages** : modification avec motif ; un administrateur y gère aussi la liste des facultés et publie les nouvelles versions des textes juridiques. Toutes les options supplémentaires sont désactivées et en lecture seule.
+- **Règles** et **Réglages** : modification avec motif ; un administrateur y gère aussi la liste des facultés et publie les nouvelles versions des textes juridiques. Les options supplémentaires sont désactivées et en lecture seule, sauf l'écran d'urgence et les évaluations, qu'un administrateur peut activer après validation.
 
-Le menu a un lien pour chaque page construite : vue d'ensemble, signalements, contestations, membres, sanctions, campus, règles, et, pour les administrateurs seulement, personnel, journal d'audit et réglages de l'application.
+Le menu a un lien pour chaque page construite : vue d'ensemble, signalements, contestations, membres, sanctions, campus, calendrier, règles, et, pour les administrateurs seulement, personnel, journal d'audit et réglages de l'application.
 
 ## Ce qui est NON CONSTRUIT
 
-Les pages des lieux autres que les portes de campus (les fonctions serveur des lieux existent) ; l'export du journal d'audit ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la suppression de compte. Les procédures de réinitialisation du second facteur et des demandes de suppression sont écrites, mais jamais exécutées sur le serveur de test.
+Les pages des lieux autres que les portes de campus (les fonctions serveur des lieux existent) ; l'export du journal d'audit ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la page web de suppression de compte et la suppression d'un compte par le personnel (le membre le fait dans l'application). Les procédures de réinitialisation du second facteur et des demandes de suppression sont écrites, mais jamais exécutées sur le serveur de test.
 
 ## Administration du système
 

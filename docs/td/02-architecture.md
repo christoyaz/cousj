@@ -43,16 +43,17 @@ flowchart LR
 
 Edge Functions on main:
 
-| Function                           | Does                                                                                                                                                                                   |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trip-quote`                       | Route quotes for publishing, inserting a stop, inviting and pins. The `edit` mode quotes a driver's new departure; the app calls it from Edit trip                                     |
-| `search-trips`                     | A search with the member's token: runs `search_trips` and asks `trip-quote` to refine the ranking; holds no service key ([chapter 09](09-matching-maps-routing.md#search-and-ranking)) |
-| `notify-dispatch`, `push-receipts` | Send due notifications through the Expo push service; drop dead tokens                                                                                                                 |
-| `eta-live`                         | Drive time of each leg for the driver of an active live session; the driver's app calls it while sharing (`live-task.test.ts`)                                                         |
-| `export-my-data`, `export-sweep`   | Build a member's data export; remove expired files                                                                                                                                     |
-| `ops-health`                       | Health summary for the watchdog, behind a token                                                                                                                                        |
+| Function                           | Does                                                                                                                                                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trip-quote`                       | Route quotes for publishing, inserting a stop, inviting and pins, and the `refine` mode for search and passenger pins. The `edit` mode quotes a driver's new departure; the app calls it from Edit trip |
+| `search-trips`                     | A search with the member's token: runs `search_trips` and asks `trip-quote` to refine the ranking; holds no service key ([chapter 09](09-matching-maps-routing.md#search-and-ranking))                  |
+| `notify-dispatch`, `push-receipts` | Send due notifications through the Expo push service; drop dead tokens                                                                                                                                  |
+| `eta-live`                         | Drive time of each leg for the driver of an active live session; the driver's app calls it while sharing (`live-task.test.ts`)                                                                          |
+| `fuel-price-fetch`                 | Reads the public fuel price page (extra X3); not woken while `features.pricing` is off                                                                                                                  |
+| `export-my-data`, `export-sweep`   | Build a member's data export; remove expired files                                                                                                                                                      |
+| `ops-health`                       | Health summary for the watchdog, behind a token                                                                                                                                                         |
 
-The driver's app calls `eta-live`, and the passenger's trip-day screen shows the live pickup range and "Running late"; the trip page, Home and search results keep planned times (step B38b). OSRM is a private container in both compose files, behind the `routing` profile, which a host turns on only once a graph is installed on it; none is recorded as installed (step B15; [chapter 09](09-matching-maps-routing.md)).
+The driver's app calls `eta-live`, and the passenger's trip-day screen shows the live pickup range and "Running late"; the trip page, Home and search results keep planned times (step B38b). OSRM is a private container in both compose files, behind the `routing` profile, which a host turns on only once a graph is installed on it; staging has had one since 26 December 2026 (step B15; [chapter 09](09-matching-maps-routing.md)).
 
 ## Communication matrix
 

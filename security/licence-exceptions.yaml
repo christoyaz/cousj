@@ -17,5 +17,5 @@ exceptions:
   - package: github.com/supabase/splinter
     licence: none stated (no LICENSE file in the repository at commit fccca4b)
     why: the SQL behind Supabase's advisors, the db job's splinter gate (design 09 §4.14); it is fetched at a pinned commit with a SHA-256 check and never copied into this repository
-    where: the db job of pr-checks.yml and pnpm db:advisors locally; never shipped
+    where: the db job of pr-checks.yml (which keeps the fetched file in the repository's Actions cache) and pnpm db:advisors locally; never shipped
     review: '2027-04-18'

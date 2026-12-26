@@ -4,6 +4,8 @@ import {
   parseSecurityCancel,
   parseReportAction,
   parseReportConversation,
+  parseDepartedLift,
+  parseDepartedSanction,
   parseReportDetail,
   parseReportList,
   REPORT_CATEGORIES,
@@ -313,5 +315,30 @@ describe('a safety cancel', () => {
       }),
     ).toEqual({ actionId: ID, tripsCancelled: 2, bookingsCancelled: 3, requestsCancelled: 1 });
     expect(parseSecurityCancel({ action_id: ID })).toBeNull();
+  });
+});
+
+describe('a report about a deleted member (B40)', () => {
+  it('reads whether a code waits and whether a ban is in force; a member who is here has none', () => {
+    expect(parseReportDetail(detail)?.departed).toBeNull();
+    const departed = { code_waiting: true, ban_in_force: false };
+    expect(parseReportDetail({ ...detail, target: null, departed })?.departed).toEqual({
+      codeWaiting: true,
+      banInForce: false,
+    });
+    expect(parseReportDetail({ ...detail, departed: { code_waiting: 'yes' } })).toBeNull();
+  });
+
+  it('reads the two answers', () => {
+    expect(parseDepartedSanction({ report_id: detail.id, action: 'warn', ends_at: null })).toEqual({
+      reportId: detail.id,
+      action: 'warn',
+      endsAt: null,
+    });
+    expect(parseDepartedLift({ report_id: detail.id, still_banned: true })).toEqual({
+      reportId: detail.id,
+      stillBanned: true,
+    });
+    expect(parseDepartedLift({ report_id: detail.id })).toBeNull();
   });
 });

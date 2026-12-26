@@ -149,6 +149,9 @@ export {
   REPORT_SOURCES,
   REPORT_STATUSES,
   reportFilterArgs,
+  adminLiftDepartedBan,
+  adminSanctionDeparted,
+  type DepartedClient,
   type GetReportClient,
   type ListReportsClient,
   type RemoveMessageRequest,
@@ -455,6 +458,7 @@ export {
   getCancelTerms,
   getWeeklySeat,
   getLastTripChange,
+  getTripCarId,
   getTripSeries,
   updateTripSeries,
   listMyTrips,
@@ -644,6 +648,8 @@ export {
 // B46: the console's Overview counts.
 export type { AdminOverview, OverviewCampus } from '@cousj/schemas';
 export { adminOverview, type OverviewClient } from './src/admin-overview.ts';
+export type { AdminStats, StatsCampus, StatsCell } from '@cousj/schemas';
+export { adminStats, type StatsClient } from './src/admin-stats.ts';
 // B45: the console's settings registry (Rules and App settings pages).
 export type { JsonValue, SettingRow, SettingSaved, SettingVersion } from '@cousj/schemas';
 export {
@@ -700,6 +706,14 @@ export {
   type PreviewHolidayInput,
   type SaveHolidayInput,
 } from './src/admin-holidays.ts';
+// B69: the console's fuel price page.
+export type { FuelDecision, FuelPrices, FuelRow } from '@cousj/schemas';
+export {
+  adminDecideFuelPrice,
+  adminListFuelPrices,
+  type DecideFuelClient,
+  type ListFuelClient,
+} from './src/admin-fuel.ts';
 // B41: the console's Staff list.
 export type { RoleGranted, RoleRevoked, StaffMember } from '@cousj/schemas';
 export {
@@ -737,3 +751,11 @@ export {
 } from './src/ratings.ts';
 export * from './src/impact.ts';
 export * from './src/feature-flags.ts';
+// B93 (X7): the per-type notification switches.
+export {
+  getNotificationPreferences,
+  setNotificationPreferences,
+  type NotificationPreferencesClient,
+  type SaveNotificationPreferencesClient,
+} from './src/notification-preferences.ts';
+export type { NotificationPreferences } from '@cousj/schemas';

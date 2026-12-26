@@ -129,7 +129,7 @@ export function parseVehicleModels(answer: unknown): VehicleModelOption[] | null
   }));
 }
 
-const tripVehicle = z
+export const tripVehicle = z
   .object({
     make: text,
     model: text,

@@ -1,34 +1,32 @@
-# find-03 (05 §19.2: a CST request pin is never offered to the CSM driver on M28). B32 M28-P5 writes the
-# CSM driver's half: the driver of the seeded trip to CSM opens Find passengers, and the sheet must not carry
-# the pin posted for CST: its passenger's name is passed in as CST_PIN_PASSENGER (a fictitious seed persona;
-# the default below is only a placeholder).
-# NOT RUN: like find-02 it needs a signed-in seeded driver (auth-01, issue #184) and the posted CST pin; the
-# server's rule (the pin search returns only the trip's own campus and direction) is proven by the pgTAP tests,
-# not by this flow. Tagged `find` only, and not
-# run by a lane (`pnpm e2e:android -- --suite find` would run it since e2e/maestro/config.yaml lists this folder, and
-# it cannot pass yet; see find-02). It taps the first
-# trip on My trips, so it relies on the signed-in driver having only the trip to CSM.
+# find-03 (05 §19.2: a CST request pin is never offered to the CSM driver on M28). The driver of the seeded trip to
+# CSM (T2) opens Find passengers, and the sheet must not carry the pin posted for CST at T2's own day and time, so that
+# only the campus differs. State it needs: a reset, then that pin, which the Android lane posts itself as rana.nassar
+# (tools/ci/maestro-run.ts flowSql). The search's half (a CST search never returns the CSM trip) is
+# find/campus-separation.yaml. The server's rule is also proven by the pgTAP tests.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 26 Dec 2026.
 appId: app.cousj.dev
 env:
-  CST_PIN_PASSENGER: 'Placeholder Persona'
+  CST_PIN_PASSENGER: 'Rana Nassar'
 tags:
   - find
+  - core
 ---
-- openLink: 'cousj-dev://trips'
-- extendedWaitUntil:
-    visible:
-      id: 'trips\.row\..*'
-    timeout: 30000
-- tapOn:
-    id: 'trips\.row\..*'
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- runFlow:
+    file: ../common/open-trip.yaml
+    env:
+      TRIP_ID: 'a2800000-0000-4000-8000-000000000002'
+      WAIT_ID: 'trip.driver.sheet'
 - extendedWaitUntil:
     visible:
       id: 'trip.driver.find'
     timeout: 30000
 - tapOn: 'Find passengers'
-# Either "0 passengers match"'s empty state or a list of CSM pins: never the CST pin's passenger.
+# Either the empty state or a list of CSM pins, never the CST pin's passenger. Both show only once the search has
+# answered ("Back to my trip" also shows while it loads, or after it fails).
 - extendedWaitUntil:
-    visible: 'Back to my trip|[0-9]+ passengers? match(es)?'
-    timeout: 30000
-- assertNotVisible: '${CST_PIN_PASSENGER}.*'
+    visible: 'Nobody is looking along your route right now.*|[0-9]+ passengers? match(es)?'
+    timeout: 60000
+- assertNotVisible: '.*${CST_PIN_PASSENGER}.*'
 - takeScreenshot: find-03-csm-driver

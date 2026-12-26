@@ -15,6 +15,7 @@ import {
   parsePassengerRemoved,
   parseSeriesUpdated,
   parseTripCancelled,
+  parseTripCarId,
   parseTripSeries,
   parseWeeklySeat,
   parseTripChange,
@@ -208,12 +209,27 @@ export async function getTripSeries(
   const answer = await client
     .from('trips')
     .select(
-      'series:trip_series(id,weekdays,status,edit_seq,local_departure_time,local_latest_arrival_time,seats_total,notes)',
+      'series:trip_series(id,weekdays,status,edit_seq,local_departure_time,local_latest_arrival_time,seats_total,notes,vehicle_id)',
     )
     .eq('id', tripId)
     .limit(1)
     .abortSignal(signal);
   return settle(answer, signal, parseTripSeries);
+}
+
+/** X1: the car on one of the caller's own trips (03 §3.8), for Edit trip; a table read, as the series. */
+export async function getTripCarId(
+  client: SupabaseClient<Database>,
+  tripId: string,
+  signal: AbortSignal,
+): Promise<RpcResult<{ vehicleId: string | null }>> {
+  const answer = await client
+    .from('trips')
+    .select('vehicle_id')
+    .eq('id', tripId)
+    .limit(1)
+    .abortSignal(signal);
+  return settle(answer, signal, parseTripCarId);
 }
 
 /**
@@ -241,12 +257,14 @@ export async function endTripSeries(
   });
 }
 
-/** What a weekly trip makes from now on: Beirut "HH:MM" clock times, the seats, the note (null clears it). */
+/** What a weekly trip makes from now on: Beirut "HH:MM" clock times, the seats, the note (null clears it), the
+ * car (X1). */
 export interface SeriesPatch {
   departureTime?: string;
   latestArrivalTime?: string;
   seatsTotal?: number;
   notes?: string | null;
+  vehicleId?: string;
 }
 
 /** "Every Monday" on Edit trip (03 §4.2): the days already made keep what they have. */
@@ -260,7 +278,7 @@ export async function updateTripSeries(
   },
   signal: AbortSignal,
 ): Promise<RpcResult<{ seriesId: string; editSeq: number }>> {
-  const { departureTime, latestArrivalTime, seatsTotal, notes } = input.patch;
+  const { departureTime, latestArrivalTime, seatsTotal, notes, vehicleId } = input.patch;
   const args: Functions['update_trip_series']['Args'] = {
     p_series_id: input.seriesId,
     p_expected_edit_seq: input.expectedEditSeq,
@@ -269,6 +287,7 @@ export async function updateTripSeries(
       ...(latestArrivalTime === undefined ? {} : { latest_arrival_time: latestArrivalTime }),
       ...(seatsTotal === undefined ? {} : { seats_total: seatsTotal }),
       ...(notes === undefined ? {} : { notes }),
+      ...(vehicleId === undefined ? {} : { vehicle_id: vehicleId }),
     },
     p_client_request_id: input.clientRequestId,
   };
@@ -289,6 +308,8 @@ export interface TripPatch {
   latestArrivalAt?: Date;
   /** The driver's new point from M17, in WGS84 degrees, and its label. */
   pin?: { lat: number; lng: number; label: string };
+  /** X1: another of the driver's own cars. */
+  vehicleId?: string;
 }
 
 export interface UpdateTripInput {
@@ -305,6 +326,7 @@ export interface UpdateTripInput {
 
 function patchJson(patch: TripPatch): { [key: string]: Json } {
   return {
+    ...(patch.vehicleId === undefined ? {} : { vehicle_id: patch.vehicleId }),
     ...(patch.seatsTotal === undefined ? {} : { seats_total: patch.seatsTotal }),
     ...(patch.notes === undefined ? {} : { notes: patch.notes }),
     ...(patch.departureAt === undefined ? {} : { departure_at: patch.departureAt.toISOString() }),

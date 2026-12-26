@@ -27,7 +27,7 @@ All set `verify_jwt = false` in `supabase/config.toml`, so each checks its calle
 
 | Function             | Caller and check                                                                | What it does                                                                                                                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trip-quote`         | member's token, checked by PostgREST in the `begin_*` call                      | route quotes: modes `publish`, `insert`, `invite`, `pin`, `edit` (`supabase/functions/trip-quote/handler.ts`)                                                                                      |
+| `trip-quote`         | member's token, checked by PostgREST in the `begin_*` call                      | route quotes: modes `publish`, `insert`, `invite`, `pin`, `edit`, `refine` (`supabase/functions/trip-quote/handler.ts`)                                                                            |
 | `search-trips`       | member's token, checked by PostgREST; holds no service key                      | runs `search_trips`, asks `trip-quote` to refine the first ten rows and ranks them; answers `mode` `refined` or `estimates_only` (`supabase/functions/search-trips/handler.ts`, `handler.test.ts`) |
 | `eta-live`           | member's token, checked by PostgREST; the driver of an active live session only | returns the drive time and stop kind of each leg, the hour's traffic factor and the pickup dwell; stores nothing; the driver's app calls it while sharing (`live-eta.test.ts`)                     |
 | `export-my-data`     | member's token                                                                  | POST builds the data export zip in the private `exports` bucket and returns a 15-minute link; GET signs it again                                                                                   |
@@ -40,14 +40,11 @@ All set `verify_jwt = false` in `supabase/config.toml`, so each checks its calle
 
 `x-internal-auth` is `v1:<unix time>:<HMAC-SHA256>` over the function name and the time (`private.call_function`, `supabase/functions/_shared/internal-auth.ts`), so the shared secret is never sent (`internal-auth.test.ts`).
 
-Not built yet:
-
-- An api-client call for `trip-quote` mode `edit`: the function serves it (`trip-quote/handler.ts`, `handler.test.ts`), but no app code calls it (step B36).
-- `trip-quote` mode `refine`: the calculation is on main (`trip-quote/refine.ts`, `refine.test.ts`), but the function does not serve the mode yet, so `search-trips` answers `estimates_only` (step B30). The app calls `search-trips` first and reads the `search_trips` RPC if the function cannot answer (`packages/api-client/src/search.ts`, `search.test.ts`).
+Edit trip calls `trip-quote` mode `edit`. `search-trips` asks mode `refine` for the first ten rows and answers `estimates_only` when routing is off or the refine fails. The app reads the `search_trips` RPC if the function cannot answer (`packages/api-client/src/search.ts`, `search.test.ts`).
 
 ## Errors
 
-An RPC error carries an SQLSTATE `PTxxx` (PostgREST turns it into the HTTP status), a stable code in `message`, parameters as JSON in `details`, and the i18n key `errors.<code>` in `hint` (design 03 §1.3). `packages/schemas/src/rpc-error.ts` holds the catalogue: 37 database codes and two more from Edge Functions (`pin_off_road`, `route_too_short`). Anything outside it reads as `unknown` and carries nothing from the server. `tools/checks/error-catalogue.test.ts` compares the list with the migrations; the English strings are in `packages/i18n/en.json`.
+An RPC error carries an SQLSTATE `PTxxx` (PostgREST turns it into the HTTP status), a stable code in `message`, parameters as JSON in `details`, and the i18n key `errors.<code>` in `hint` (design 03 §1.3). `packages/schemas/src/rpc-error.ts` holds the catalogue: 43 database codes and three more from Edge Functions (`pin_off_road`, `route_too_short`, `upstream_timeout`). Anything outside it reads as `unknown` and carries nothing from the server. `tools/checks/error-catalogue.test.ts` compares the list with the migrations; the English strings are in `packages/i18n/en.json`.
 
 ## Idempotency and rate limits
 

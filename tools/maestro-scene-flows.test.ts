@@ -35,6 +35,27 @@ describe.each([
     'DS-11',
     ["id: 'privacy-kept'", "id: 'privacy-consent-charter'", '.*approximate.*'],
   ],
+  [
+    'privacy/delete-settle-first',
+    'DS-11',
+    [
+      "PERSONA_USERNAME: 'joelle.hayek'",
+      'A disagreement you are part of is still open',
+      "id: 'privacy-delete-action'",
+      "id: 'privacy-goodbye'",
+      "id: 'privacy-scheduled'",
+    ],
+  ],
+  // Each attempt of the lane starts from a fresh reset, so the flow must not lean on another flow having run.
+  // 09 §4.5: the core suite runs pub-01 for CST and for one Beirut campus, and the lane passes no -e.
+  [
+    'publish/one-day-to-second-campus',
+    'DS-02',
+    ['  - core', "CAMPUS_CODE: 'CSH'", 'file: one-day-to-campus.yaml'],
+  ],
+  ['map/sheet-heights-results', 'DS-03', ['  - core', "id: 'results.sheet-handle'"]],
+  ['privacy/location-denied-works', 'DS-11', ['  - core', 'Request pending']],
+  ['notifications/inbox-routes', 'DS-09', ['  - core', "id: 'trip.changes.sheet'"]],
 ])('%s', (name, scene, steps) => {
   it(`carries the tag of ${scene} and looks for its steps`, () => {
     const text = flow(name);

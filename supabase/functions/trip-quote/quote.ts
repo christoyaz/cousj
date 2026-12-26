@@ -4,6 +4,7 @@
 import { planStopTimes, type TodFactors } from '../_shared/eta-model.ts';
 import { encodePolyline, fallbackLeg, simplify, type LngLat } from '../_shared/geo.ts';
 import { OsrmError, type Osrm } from '../_shared/osrm.ts';
+import { routeKey } from '../_shared/route-key.ts';
 
 export type Direction = 'to_campus' | 'from_campus';
 
@@ -67,6 +68,22 @@ export interface PublishQuote {
   };
 }
 
+/** The longest a publish waits for a saved route: the app gives up at 10 s, and the route server still has to answer. */
+const SAVED_ROUTE_MS = 1_000;
+
+/** `promise`, or null after `ms`; the timer is cleared either way. */
+async function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  let timer: number | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  try {
+    return await Promise.race([promise, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const DATASET = /^[A-Za-z0-9._:-]{1,64}$/;
 
 async function sha256Hex(text: string): Promise<string> {
@@ -74,12 +91,33 @@ async function sha256Hex(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** 04 §3.3.1 `publish`: [pin, campus] to a campus, [campus, pin] from it. */
+/** svc.read_route's row, or null when it is a miss or not what the cache holds. */
+function savedRoute(row: unknown): { distanceM: number; durationS: number; line: LngLat[] } | null {
+  const r = row as {
+    distance_m?: unknown;
+    duration_s?: unknown;
+    route_line?: { coordinates?: unknown };
+  } | null;
+  const positive = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0;
+  const line = r?.route_line?.coordinates;
+  if (!positive(r?.distance_m) || !positive(r?.duration_s)) return null;
+  if (!Array.isArray(line) || line.length < 2) return null;
+  const pair = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+  if (!line.every(pair)) return null;
+  return { distanceM: r.distance_m, durationS: r.duration_s, line: line as LngLat[] };
+}
+
+/**
+ * 04 §3.3.1 `publish`: [pin, campus] to a campus, [campus, pin] from it. `readRoute` answers svc.read_route: a saved
+ * route (04 §3.3.5: only curated places are saved) replaces both OSRM calls. Nothing is written here, so a member's
+ * own pin is never cached.
+ */
 export async function publishQuote(
   input: PublishInput,
   ctx: QuoteContext,
   osrm: Osrm,
   requestedBy: string,
+  readRoute?: (key: string) => Promise<unknown>,
 ): Promise<PublishQuote> {
   const s = ctx.settings;
   const toCampus = input.direction === 'to_campus';
@@ -87,15 +125,29 @@ export async function publishQuote(
     ? [input.point, ctx.campus.point]
     : [ctx.campus.point, input.point];
 
+  const dataset =
+    s.dataset_version === 'unset' || !DATASET.test(s.dataset_version) ? null : s.dataset_version;
+  let saved: ReturnType<typeof savedRoute> = null;
+  if (dataset !== null && readRoute !== undefined) {
+    try {
+      saved = savedRoute(await within(readRoute(await routeKey(ends, dataset)), SAVED_ROUTE_MS));
+    } catch {
+      // The cache is a shortcut: without it the route server answers.
+    }
+  }
+
   // 04 §3.3.2 steps 2 and 4; §3.7 when OSRM does not answer.
   let estimated = false;
   let distanceM: number;
   let durationS: number;
   let line: LngLat[];
   try {
-    const snapM = await osrm.nearest(input.point);
-    if (snapM > s.max_snap_m) throw new QuoteError(400, 'pin_off_road', { field: 'pin' });
-    const route = await osrm.route(ends);
+    let route = saved;
+    if (route === null) {
+      const snapM = await osrm.nearest(input.point);
+      if (snapM > s.max_snap_m) throw new QuoteError(400, 'pin_off_road', { field: 'pin' });
+      route = await osrm.route(ends);
+    }
     distanceM = route.distanceM;
     durationS = route.durationS;
     line = route.line;
@@ -124,10 +176,7 @@ export async function publishQuote(
   const departureAt = input.departureAt.toISOString();
   const campusEtaAt = toCampus ? arrivalAt : null;
   const simplified = simplify(line, s.simplify_tolerance_m);
-  const version =
-    estimated || s.dataset_version === 'unset' || !DATASET.test(s.dataset_version)
-      ? null
-      : s.dataset_version;
+  const version = estimated ? null : dataset;
   const labels = toCampus ? [ctx.home_label, ctx.campus.label] : [ctx.campus.label, ctx.home_label];
 
   const stored = {

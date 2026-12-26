@@ -6,6 +6,8 @@
 -- distance rounded to 50 m. Who may execute what is the generated matrix (supabase/tests/rpc/). Fictitious rows
 -- only; everything rolls back.
 begin;
+-- The reference places of b15_reference_places are left out: these cases count places they set up themselves.
+delete from public.places where name not like 'Fixture%';
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(32);

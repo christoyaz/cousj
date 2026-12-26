@@ -118,6 +118,7 @@ const data = JSON.parse(read('supabase/seed/demo.json')) as DemoData;
 /** The reference places beyond the demo layer's points (02 §14.4): public places with their own points (ODbL). */
 const reference = JSON.parse(read('supabase/seed/demo-places.json')) as {
   places: (PlaceSpec & { lon: number; lat: number })[];
+  corrected: Record<string, Point>;
 };
 const personaFile = JSON.parse(read('packages/test-fixtures/personas.json')) as {
   tenant: string;
@@ -247,7 +248,7 @@ export function placesSql(): string {
       `${lit(p.id)}::uuid`,
       lit(p.name),
       `${lit(p.kind)}::public.place_kind`,
-      `${pointSql(p.point)}::geography`,
+      `${pointSql(reference.corrected[p.name] ?? p.point)}::geography`,
       lit(p.locality),
       lit(p.district),
     ]),

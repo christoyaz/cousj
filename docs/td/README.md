@@ -1,6 +1,6 @@
 # Technical documentation (TD)
 
-French subtitle: TODO(docs): the cover's French subtitle (09 §9.4 gives every PDF cover one; 09 §9.1–§9.2 name none for the TD).
+French subtitle: « Documentation technique » (design 09 §9.4 gives every PDF cover one).
 
 The as-built technical description of CoUSJ for the developers who take it over: the brief's _la documentation technique_ (the technical documentation), built as `CoUSJ-Technical-Documentation-v<version>.pdf` (design 09 §9.1).
 

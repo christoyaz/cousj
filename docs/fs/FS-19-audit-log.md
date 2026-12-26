@@ -42,7 +42,9 @@ What is built:
 
 The Audit log page (`/audit`, C11, `apps/console/src/pages/audit/AuditPage.tsx`) calls it; the sidebar links it for admins only. (`AuditPage.test.tsx`, `Shell.test.tsx`)
 
-Not built yet (B20): the audit export, and a retention job for the trail. `private.verify_audit_chain()` exists but no job calls it. (no test)
+Rows older than 12 months are removed each night, money actions (`wallet.*`) and the newest row excepted, behind a checkpoint of the hash chain; a chain that does not verify is left untouched. (`99-audit-checkpoint`)
+
+Not built yet (B20): the audit export. (no test)
 
 The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP on (`supabase/config.toml`). These pages are exercised by component tests and by Playwright against a fake staff API (`apps/console/e2e/`). More specs, run in CI on a local stack, sign in for real (`apps/console/e2e-stack/`); none of them opens the audit page.
 

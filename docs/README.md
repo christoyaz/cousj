@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.1 (deliverables map), §9.2 (the documentation index), §9.4 (French without waiting for AT-4); `docs/concept/00-brief-verbatim.md`; `docs/concept/00-brief-addendum-2026-10-07.md`. Written at: B01b (skeleton), B52 (draft), B114 (final).
 
-**Statut / Status:** squelette (B01b) / skeleton (B01b). TODO(docs): the draft at B52, with every topic row filled for the core; the final at B114, where every row points to a chapter of a built PDF with its version and SHA.
+**Statut / Status:** brouillon (B52) / draft (B52). TODO(docs): the final at B114, where every row points to a chapter of a built PDF with its version and SHA.
 
 ## Français
 
@@ -98,13 +98,13 @@ The files in [`docs/design/`](design/README.md) are the design-time record (Sep�
 | -------------------------------------------- | ----------------------------------------------------------- | ------------------------- |
 | Guide de lecture / Documentation index       | `CoUSJ-Documentation-Index-Guide-de-lecture-v<version>.pdf` | TODO(docs): B114          |
 | Technical documentation (TD)                 | `CoUSJ-Technical-Documentation-v<version>.pdf`              | TODO(docs): B114          |
-| Functional specification (FS)                | TODO(docs): file name                                       | TODO(docs): B114          |
-| Installation guide (IG)                      | TODO(docs): file name                                       | TODO(docs): B114          |
-| Deployment and operations guide (DG)         | TODO(docs): file name                                       | TODO(docs): B114          |
-| User guide (UG), with the French quick-start | TODO(docs): file name                                       | TODO(docs): B114          |
-| Administration & moderation guide (AG)       | TODO(docs): file name                                       | TODO(docs): B114          |
-| Security & Privacy Dossier (SD)              | TODO(docs): file name                                       | TODO(docs): B114          |
+| Functional specification (FS)                | `CoUSJ-Functional-Specification-v<version>.pdf`             | TODO(docs): B114          |
+| Installation guide (IG)                      | `CoUSJ-Installation-Guide-v<version>.pdf`                   | TODO(docs): B114          |
+| Deployment and operations guide (DG)         | `CoUSJ-Deployment-and-Operations-Guide-v<version>.pdf`      | TODO(docs): B114          |
+| User guide (UG), with the French quick-start | `CoUSJ-User-Guide-v<version>.pdf`                           | TODO(docs): B114          |
+| Administration & moderation guide (AG)       | `CoUSJ-Administration-and-Moderation-Guide-v<version>.pdf`  | TODO(docs): B114          |
+| Security & Privacy Dossier (SD)              | `CoUSJ-Security-and-Privacy-Dossier-v<version>.pdf`         | TODO(docs): B114          |
 | Requirements coverage matrix (RCM)           | TODO(docs): file name                                       | TODO(docs): B114          |
-| Handover plan                                | TODO(docs): file name                                       | TODO(docs): B114          |
+| Handover plan                                | `CoUSJ-Handover-Plan-v<version>.pdf`                        | TODO(docs): B114          |
 
 TODO(docs): `Reviewed by <student> on <date> for v<version>`, filled in at B114 (09 §9.4).

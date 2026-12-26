@@ -4,7 +4,7 @@
 >
 > Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
-**Fair pricing (X3) is not built.** `main` computes and shows no seat price: there is no fuel or electricity price table, no price fetcher and no price approval. `features.pricing` is off (`supabase/migrations/20261113100000_b11b_private_helpers.sql`).
+**Fair pricing (X3) is partly built and switched off** (`features.pricing`, `supabase/migrations/20261113100000_b11b_private_helpers.sql`). Price tables, a fuel-price reader with its hourly job, a staff call to enter a price and a server-computed seat price at publishing exist. Editing, invites, acceptance, renewal and settlement are not built (B69, B70).
 
 The one related control that exists: `create_ride_request` has a parameter for an expected price and refuses any value (`invalid_input`, `not_available`), so a client cannot send a price into a request (latest definition: `supabase/migrations/20261221140000_b32_invite_decline_withdraw.sql`).
 

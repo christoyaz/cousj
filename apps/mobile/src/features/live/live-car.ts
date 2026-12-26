@@ -40,6 +40,8 @@ export const POLL_ACTIVE_MS = 60_000;
 export interface LiveEtaSeen {
   stops: { seq: number; at: number }[];
   campusAt: number | null;
+  /** The server's traffic hint fed them (`eta.src`, 05 M36); absent: an estimate without live traffic. */
+  traffic?: true;
 }
 
 export interface LiveCarState {
@@ -88,6 +90,7 @@ export function withPos(state: LiveCarState, pos: LivePos, now: number): LiveCar
         : {
             stops: eta.stops.map(({ seq, s }) => ({ seq, at: now + s * 1000 })),
             campusAt: campus_s === undefined ? null : now + campus_s * 1000,
+            ...(eta.src === 'traffic' ? { traffic: true as const } : {}),
           },
     lastPosAt: now,
     car: lat !== undefined && lng !== undefined ? { lat, lng, at: now } : state.car,

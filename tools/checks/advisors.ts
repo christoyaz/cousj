@@ -16,10 +16,16 @@ export const SPLINTER_URL =
   'https://raw.githubusercontent.com/supabase/splinter/fccca4b1c4d8b48b8ccd69bd6b30e84adcb92975/splinter.sql';
 export const SPLINTER_SHA256 = 'd8d558baad3e03832e521c527907fa50a9a172fabd899dd0f5c2504a5a0e9349';
 
-/** The student's limits for this download (25 Dec 2026): a network error or a 5xx only, three tries at most. */
+/** Where the file is kept, from the repository's root: the db job caches this folder between runs. */
+export const SPLINTER_CACHE = `node_modules/.cache/splinter/${SPLINTER_SHA256}.sql`;
+
+/**
+ * The student's limits for this download (25 Dec 2026): a network error or a 5xx only, three tries at most.
+ * The waits are longer since 26 Dec 2026: the host answered 503 for more than the 20 s they used to span.
+ */
 export const SPLINTER_RETRY: Retry = {
   ...RETRY,
-  delaysMs: [5_000, 15_000],
+  delaysMs: [30_000, 90_000],
   again: (status) => status >= 500,
 };
 
@@ -118,7 +124,7 @@ export async function fetchPinned(
 async function main(): Promise<void> {
   const allowDoc: unknown = parse(read('security/splinter-allow.yaml'));
   const allowFindings = checkAllowList(allowDoc);
-  const cache = join(repoRoot, 'node_modules', '.cache', 'splinter', `${SPLINTER_SHA256}.sql`);
+  const cache = join(repoRoot, SPLINTER_CACHE);
   const script = wrapSplinter(await fetchPinned(SPLINTER_URL, SPLINTER_SHA256, cache));
   const output = execFileSync(
     'docker',

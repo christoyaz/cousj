@@ -13,6 +13,7 @@ export function EditScope({
   scope,
   onScope,
   disabled,
+  withCar,
 }: {
   /** This trip's day, already formatted. */
   date: string;
@@ -21,6 +22,8 @@ export function EditScope({
   scope: EditScopeValue;
   onScope: (scope: EditScopeValue) => void;
   disabled: boolean;
+  /** X1: the driver's car is on the page, so the coming days take it too. */
+  withCar: boolean;
 }) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -59,7 +62,7 @@ export function EditScope({
       </View>
       {scope === 'series' ? (
         <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-          {t('trip.edit.scope.series.note')}
+          {withCar ? t('trip.edit.scope.series.note.car') : t('trip.edit.scope.series.note')}
         </AppText>
       ) : null}
     </View>

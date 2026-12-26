@@ -56,7 +56,15 @@ function holidays(): Set<string> {
 export function flowEnv(file: string, now: Date): Record<string, string> {
   if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
   // Its second persona signs in on the same browser (its header).
-  if (file === 'arrival/contest-no-show.yaml') return { CLEAR_CHROME: 'yes' };
+  if (
+    [
+      'arrival/contest-no-show.yaml',
+      'e4/double-blind.yaml',
+      'find/post-pin-invited.yaml',
+      'tripday/absent.yaml',
+    ].includes(file)
+  )
+    return { CLEAR_CHROME: 'yes' };
   if (
     [
       'requests/declined.yaml',
@@ -68,7 +76,13 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
     return { CLEAR_CHROME: 'yes' };
   const campuses = file === 'find/campus-separation.yaml';
   const weekly = file === 'find/weekly-request.yaml';
-  if (file !== 'find/search-request.yaml' && !campuses && !weekly) return {};
+  // map-01 part 2 and priv-01 need the same passenger and day as the search.
+  const searches = [
+    'find/search-request.yaml',
+    'map/sheet-heights-results.yaml',
+    'privacy/location-denied-works.yaml',
+  ];
+  if (!searches.includes(file) && !campuses && !weekly) return {};
   // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
   // today in Beirut that is not a Monday (02 §14.2). Maya holds a seat on it, so Rana searches: no seat, and a recent
   // pin on Karim's way, which is where the pin picker opens. The campus flow also searches the day of his T2 (to
@@ -129,19 +143,95 @@ function dayChip(date: Date): string {
 }
 
 /**
+ * notif-01 opens a trip-change notice, and no earlier flow can leave one (each attempt starts from a reset): Karim
+ * edits the note of his next trip that Maya rides, through update_trip as himself. Today's trip, which leaves within
+ * minutes, is skipped. It fails in words when the seed holds no such trip.
+ */
+const TRIP_CHANGE_SQL = `do $$
+declare
+  v_driver uuid := (select id from auth.users where email = 'karim.haddad@net.demo.usj.test');
+  v_passenger uuid := (select id from auth.users where email = 'maya.khoury@net.demo.usj.test');
+  v_trip uuid;
+  v_seq integer;
+begin
+  select t.id, t.edit_seq into v_trip, v_seq
+  from public.trips as t
+  join public.bookings as b on b.trip_id = t.id
+  where t.driver_id = v_driver and b.passenger_id = v_passenger and b.status = 'confirmed'
+    and t.departure_at > now() + interval '1 hour'
+  order by t.departure_at
+  limit 1;
+  if not found then
+    raise exception 'no trip of Karim with Maya an hour or more away';
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_driver, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.update_trip(v_trip, v_seq, '{"notes": "Meet at the Kaslik exit sign"}'::jsonb);
+  reset role;
+end
+$$;
+`;
+
+/**
+ * find-02 and find-03 need a request pin that no seed holds: Rana posts one, through create_passenger_request as
+ * herself, for the CST and at the arrival day and time of the given trip of Karim. For find-02 that trip is T1 (to
+ * CST), so his sheet offers her. For find-03 it is T2 (to CSM): only the campus differs, so his sheet must not.
+ */
+function cstPinSql(tripId: string): string {
+  return `do $$
+declare
+  v_passenger uuid := (select id from auth.users where email = 'rana.nassar@net.demo.usj.test');
+  v_campus uuid := (select id from public.campuses where code = 'CST');
+  v_arrival timestamp;
+begin
+  select coalesce(t.latest_arrival_at, t.planned_arrival_at) at time zone 'Asia/Beirut' into v_arrival
+  from public.trips as t where t.id = '${tripId}';
+  if not found then
+    raise exception 'the seed has no trip ${tripId}';
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_passenger, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.create_passenger_request('to_campus', v_campus, 33.908, 35.58, 'Jal el Dib',
+    v_arrival::date, v_arrival::time);
+  reset role;
+end
+$$;
+`;
+}
+
+/**
  * SQL run on the local database after the reset and before the flow (its header says why); only with --reset.
- * No flow can wait out a request's life (03 RQ-5), so the trip tick's expiry job runs with a later p_now.
+ * No flow can wait out a request's life (03 RQ-5), so the trip tick's expiry job runs with a later p_now. An extra
+ * ships switched off, so its flow turns its flag on; the next flow's reset turns it off again.
  */
 export function flowSql(file: string): string | undefined {
-  return file === 'requests/expired.yaml'
-    ? "select private.job_expire_requests(now() + interval '3 days');\n"
-    : undefined;
+  if (file === 'notifications/inbox-routes.yaml') return TRIP_CHANGE_SQL;
+  if (file === 'find/post-pin-invited.yaml')
+    return cstPinSql('a2800000-0000-4000-8000-000000000001');
+  if (file === 'find/two-campuses.yaml') return cstPinSql('a2800000-0000-4000-8000-000000000002');
+  if (file === 'requests/expired.yaml')
+    return "select private.job_expire_requests(now() + interval '3 days');\n";
+  const flag = FLOW_FLAGS[file];
+  return flag === undefined
+    ? undefined
+    : `update public.app_settings set value = 'true' where key = '${flag}';\n`;
 }
+
+const FLOW_FLAGS: Record<string, string> = {
+  'e4/double-blind.yaml': 'features.ratings',
+  'e5/emergency.yaml': 'features.urgence',
+};
 
 /** How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each. */
 export function flowTimeoutMs(file: string): number {
   // Three searches or five sign-ins take longer than the usual flow.
-  return file === 'find/campus-separation.yaml' || file === 'requests/auto-withdraw.yaml'
+  return [
+    'find/campus-separation.yaml',
+    'requests/auto-withdraw.yaml',
+    'e4/double-blind.yaml',
+    'find/post-pin-invited.yaml',
+    'tripday/absent.yaml',
+  ].includes(file)
     ? 900_000
     : 600_000;
 }

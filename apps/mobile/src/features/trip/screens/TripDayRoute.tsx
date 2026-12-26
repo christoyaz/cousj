@@ -78,8 +78,10 @@ function PassengerDayRoute({
           pickupCode={pickupCode}
           car={car}
           focused={focused}
-          // the plate goes with the seat: read again when the seat's status changes
-          vehicle={<TripCar key={trip.myBooking.status} tripId={trip.id} />}
+          // The plate goes with the seat, and the driver's edit may change the car: read again on either.
+          vehicle={
+            <TripCar key={`${trip.myBooking.status}:${String(trip.editSeq)}`} tripId={trip.id} />
+          }
           onBack={() => router.back()}
           onDriver={(userId) =>
             router.push({

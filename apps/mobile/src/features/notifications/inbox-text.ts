@@ -159,6 +159,10 @@ const SENTENCES: Readonly<Record<string, Sentence>> = {
     tk('notifications.booking.cancelled_by_system.title'),
   ),
   'booking.renewed': trip('repeat', tk('notifications.booking.renewed.title')),
+  'booking.renewed_price_up': trip(
+    'status.warning',
+    tk('notifications.booking.renewed_price_up.title'),
+  ),
   'booking.renewal_needs_funds': trip(
     'wallet',
     tk('notifications.booking.renewal_needs_funds.title'),
@@ -225,6 +229,10 @@ const SENTENCES: Readonly<Record<string, Sentence>> = {
   'staff.fuel_price_failed': account(
     'status.error',
     tk('notifications.staff.fuel_price_failed.title'),
+  ),
+  'staff.settlement_failed': account(
+    'status.error',
+    tk('notifications.staff.settlement_failed.title'),
   ),
   'staff.release_blocked': account('held', tk('notifications.staff.release_blocked.title')),
   'staff.wallet_invariants_red': account(

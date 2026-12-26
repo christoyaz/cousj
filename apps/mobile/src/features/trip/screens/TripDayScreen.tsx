@@ -448,6 +448,13 @@ function TripDayView({
                 ) : null}
               </>
             )}
+            {over !== undefined ||
+            (next === null ? campusTime : time(next.stop)) === null ? null : (
+              // the driver's times are the planned ones: no traffic has a part in them (05 M36)
+              <AppText role="caption" style={{ color: theme.colors.onSurfaceVariant }}>
+                {t('tripday.eta.estimate')}
+              </AppText>
+            )}
           </View>
         }
         bar={bar}

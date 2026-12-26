@@ -244,9 +244,22 @@ describe('parseTripChange', () => {
     expect(parseTripChange(null)).toBeNull();
     const later = {
       ...change,
-      fields: [...change.fields, { name: 'vehicle_id', old: 'a', new: 'b' }],
+      fields: [...change.fields, { name: 'instant_booking', old: false, new: true }],
     };
     expect(parseTripChange(later)?.fields).toHaveLength(3);
+  });
+
+  it('keeps a change of the car alone, so it is not read as changed back', () => {
+    const car = [{ name: 'vehicle_id', old: 'c5700000-0000-4000-8000-000000000001', new: null }];
+    expect(parseTripChange({ ...change, fields: car })?.fields).toEqual(car);
+  });
+
+  it('keeps a change of the cost share choice alone, so it is not read as changed back', () => {
+    const choice = [
+      { name: 'price_cap_minor', old: null, new: 300 },
+      { name: 'price_mode', old: 'auto', new: 'lowered' },
+    ];
+    expect(parseTripChange({ ...change, fields: choice })?.fields).toEqual(choice);
   });
 
   it('reads a change whose merged fields all came back to their old value as an empty list', () => {
@@ -285,8 +298,13 @@ describe('the weekly series (B29)', () => {
         latestArrivalTime: null,
         seatsTotal: 3,
         notes: null,
+        vehicleId: null,
       },
     });
+    const car = 'c5700000-0000-4000-8000-000000000001';
+    expect(parseTripSeries([{ series: { ...series, vehicle_id: car } }])?.series?.vehicleId).toBe(
+      car,
+    );
     expect(parseTripSeries([{ series: null }])).toEqual({ series: null });
   });
 
