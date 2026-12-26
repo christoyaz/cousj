@@ -187,15 +187,26 @@ interface Answer {
   status: number;
   body: unknown;
 }
-function fakeFetcher(answer: (url: string, auth: string) => Answer | 'unreadable'): {
+/**
+ * The first search (the one before step 1) is answered by `probe` and kept in `probes`, so that `answer` and `calls`
+ * are about the steps.
+ */
+function fakeFetcher(
+  answer: (url: string, auth: string) => Answer | 'unreadable',
+  probe: (url: string) => Answer = (url) => okAnswer(url),
+): {
   fetcher: Fetcher;
   calls: { url: string; auth: string; key: string }[];
+  probes: { url: string; auth: string; key: string }[];
 } {
   const calls: { url: string; auth: string; key: string }[] = [];
+  const probes: { url: string; auth: string; key: string }[] = [];
   const fetcher: Fetcher = (url, init) => {
     const auth = init.headers['authorization'] ?? '';
-    calls.push({ url, auth, key: init.headers['apikey'] ?? '' });
-    const a = answer(url, auth);
+    const search = url.includes('search-trips');
+    const first = search && probes.length === 0;
+    (first ? probes : calls).push({ url, auth, key: init.headers['apikey'] ?? '' });
+    const a = first ? probe(url) : answer(url, auth);
     if (a === 'unreadable')
       return Promise.resolve({
         status: 200,
@@ -203,7 +214,7 @@ function fakeFetcher(answer: (url: string, auth: string) => Answer | 'unreadable
       });
     return Promise.resolve({ status: a.status, json: () => Promise.resolve(a.body) });
   };
-  return { fetcher, calls };
+  return { fetcher, calls, probes };
 }
 const okAnswer = (url: string): Answer =>
   url.includes('/campuses')
@@ -417,12 +428,7 @@ describe('runSearchSteps', () => {
 
   // 26 Dec 2026: the staging run searched a day with no demo trip and reported 55 good answers of an empty search.
   it('stops after a step in which no search returned a trip, and says why', async () => {
-    let n = 0;
-    const { fetcher } = fakeFetcher((url) => {
-      if (url.includes('/campuses')) return okAnswer(url);
-      n += 1;
-      return n === 1 ? okAnswer(url) : emptyAnswer(url);
-    });
+    const { fetcher } = fakeFetcher(emptyAnswer);
     const out = await runSearchSteps(planned, {
       fetcher,
       now: fixed,
@@ -440,7 +446,7 @@ describe('runSearchSteps', () => {
 
   // The PC manager's condition (pull request 1176): one search first, and no step when it finds no trip.
   it('makes one search before step 1 and starts no step when it finds no trip', async () => {
-    const { fetcher, calls } = fakeFetcher(emptyAnswer);
+    const { fetcher, calls, probes } = fakeFetcher(okAnswer, emptyAnswer);
     const out = await runSearchSteps(planned, {
       fetcher,
       now: fixed,
@@ -449,9 +455,21 @@ describe('runSearchSteps', () => {
     });
     expect(out.steps).toEqual([]);
     expect(out.halted).toBe('the first search returned no trip: reset the demo data first');
-    expect(calls.filter((c) => c.url.includes('search-trips'))).toHaveLength(1);
+    expect(calls.filter((c) => c.url.includes('search-trips'))).toHaveLength(0);
     // The last member, so that steps 1 and 2 stay the first searches of their members.
-    expect(calls.at(-1)?.auth).toBe(`Bearer ${planned.members[19]?.token ?? ''}`);
+    expect(probes.map((p) => p.auth)).toEqual([`Bearer ${planned.members[19]?.token ?? ''}`]);
+  });
+
+  it('starts no step when the first search is refused', async () => {
+    const { fetcher } = fakeFetcher(okAnswer, () => ({ status: 500, body: { code: 'internal' } }));
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps).toEqual([]);
+    expect(out.halted).toMatch(/the first search returned no trip/);
   });
 
   it('counts the answers that returned a trip, and goes on while a step has any', async () => {
@@ -459,7 +477,7 @@ describe('runSearchSteps', () => {
     const { fetcher } = fakeFetcher((url) => {
       if (url.includes('/campuses')) return okAnswer(url);
       n += 1;
-      return n <= 2 ? okAnswer(url) : emptyAnswer(url);
+      return n === 1 ? okAnswer(url) : emptyAnswer(url);
     });
     const out = await runSearchSteps(planned, {
       fetcher,
@@ -483,9 +501,10 @@ describe('runSearchSteps', () => {
       sleep: noSleep,
       log: (t) => lines.push(t),
     });
-    expect(lines[0]).toMatch(/^step 1: 5 at once +starting 12:00:00\.250Z/);
-    expect(lines[1]).toMatch(/step 1: 5 at once +start 12:00:00\.250Z end 12:00:00\.250Z/);
-    expect(lines).toHaveLength(8);
+    expect(lines[0]).toMatch(/^first search +1 trip\(s\) listed/);
+    expect(lines[1]).toMatch(/^step 1: 5 at once +starting 12:00:00\.250Z/);
+    expect(lines[2]).toMatch(/step 1: 5 at once +start 12:00:00\.250Z end 12:00:00\.250Z/);
+    expect(lines).toHaveLength(9);
     const text = [...lines, ...out.steps.map(formatStep)].join('\n');
     expect(text).toContain('200:estimates_only');
     expect(text).not.toMatch(/aaa\d|public-key/);

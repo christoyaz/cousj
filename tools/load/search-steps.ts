@@ -223,6 +223,27 @@ export async function runSearchSteps(planned: SearchPlan, deps: Deps): Promise<R
     local_date: planned.searchDate,
     local_time: '07:50',
   });
+  // One search first: with no trip to find, a step would time an empty search. The last member asks, so that the
+  // members of steps 1 and 2 are still searching for the first time.
+  const probe = planned.members.at(-1) ?? first;
+  let listed = 0;
+  try {
+    const response = await deps.fetcher(`${planned.api}/functions/v1/search-trips`, {
+      method: 'POST',
+      headers: headers(probe.token),
+      body,
+    });
+    const parsed = (await response.json()) as { results?: unknown } | null;
+    if (response.status === 200 && Array.isArray(parsed?.results)) listed = parsed.results.length;
+  } catch {
+    throw new RunRefused('the first search could not be read');
+  }
+  if (listed === 0) {
+    const halted = 'the first search returned no trip: reset the demo data first';
+    deps.log(halted);
+    return { steps: [], halted };
+  }
+  deps.log(`first search          ${String(listed)} trip(s) listed`);
   const steps: StepResult[] = [];
   let answered = 0;
   let wrongTotal = 0;
