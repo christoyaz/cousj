@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Cut a tagged release: one version for the app, the console and the backend (design 09 §7.1). A tag deploys nothing: staging follows `main` (`deploy-staging`), and production is deployed by hand ([DG 06b](../dg/06b-routine-release.md)).
+Cut a tagged release: one version for the app, the console and the backend (design 09 §7.1). A tag deploys nothing: staging follows `main` (`deploy-staging`) until the `v1.0.0-rc.1` tag and is deployed by the student's dispatch after it, and production is deployed by hand ([DG 06b](../dg/06b-routine-release.md)).
 
 ## Trigger
 
@@ -29,6 +29,9 @@ The tag, the approval and the publication are the student's. The assistant never
 2. Open the fold pull request (`pnpm docs:fold`) so that `CHANGELOG.md` holds every landed line.
 3. Open the version-bump pull request `chore(release): vX.Y.Z`: the version in the root `package.json` (and in `app.config.ts` while it has its own), and the "Unreleased" lines moved under the new version. Merge it as any pull request.
 4. Check that staging runs that commit: the `deploy-staging` run of the commit ends with `smoke: OK`. A skipped run (`STAGING_DEPLOY` not `on`) deploys nothing.
+
+   Automatic staging deploys stop at the `v1.0.0-rc.1` tag ([09 §5.7](../design/09-engineering-workflow.md), as-built note; [DG 06b](../dg/06b-routine-release.md)). The workflow does not read tags and still starts on every push: the stop is the required reviewer that **the student** puts back on the `staging` environment at rc.1 ([ADR 0020](../adr/0020-staging-deploy-gate.md)). For any release after it, `v1.0.0` included, **the student** starts `deploy-staging` by hand on `main` (Actions, Run workflow), with the release commit's 40 characters (or empty while it is `main`'s head), and approves the run.
+
 5. Start `compose-smoke` by hand on `main` while its head is that commit, and wait for green.
 6. **The student** creates the annotated tag on that commit and pushes it:
 
@@ -37,7 +40,7 @@ The tag, the approval and the publication are the student's. The assistant never
    git push origin vX.Y.Z
    ```
 
-7. **The student** approves the `release` workflow. Until `release.yml` exists there is nothing to approve. The design has it build the APK, the PDFs, the licence report (`pnpm licences`), the SBOM (`pnpm sbom`) and the security report (`pnpm security:all`), then a draft release with them and the CHANGELOG section. The repository has no script for that whole job, and no hand-made replacement has been tried.
+7. **The student** approves the `release` workflow. Until `release.yml` exists there is nothing to approve. The design has it build the APK, the PDFs, the licence report (`pnpm licences`), the SBOM (`pnpm sbom --sbom-format cyclonedx --sbom-spec-version 1.6 --sbom-type application --out sbom.cdx.json`, [ADR 0004](../adr/0004-sbom-tool.md)) and the security report (`pnpm security:all`), then a draft release with them and the CHANGELOG section. The repository has no script for that whole job, and no hand-made replacement has been tried.
 
 ## Verification
 

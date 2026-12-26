@@ -76,7 +76,7 @@ The runbook index (`docs/runbooks/README.md`) is the single list; the annex of t
 
 - **Written:** the staging host (`staging-host.md`), the push credentials (`push-credentials.md`), the EAS keystores (`eas-keystores.md`), the backups and the restore (`backups.md`), the staging watchdog (`uptime-probe.md`) and the staging demo reset (`demo-reset.md`, not yet run on the host). These were written for the **staging** host and the student; STI adapts them for production.
 - **Covered by a chapter, not a runbook:** the rollback (chapter 06c); the identity setup (chapter 05); the host preparation (chapter 02, the "Docker install runbook" the build steps mention).
-- **Written by B100, most never run:** the [index](../runbooks/README.md) lists them with their state: rotation, incident, MFA reset, deletion requests, map files and routing graph, patching, the two upgrades, certificates, calendar and campuses, jobs, disk, scale-out and the client ID stub. `release.md` is still planned.
+- **Written by B100, most never run:** the [index](../runbooks/README.md) lists them with their state: rotation, incident, MFA reset, deletion requests, map files and routing graph, patching, the two upgrades, certificates, calendar and campuses, jobs, disk, scale-out the client ID stub and the release checklist (`release.md`, never run).
 
 Open question for the project team: where the "kill switch" runbook that design 06 §13.5 asks every console step to update belongs. The design's list of runbooks (09 §9.2) does not name it; RB-IR's containment table (chapter 13) is where its content is today.
 
