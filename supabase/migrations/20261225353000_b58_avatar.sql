@@ -61,6 +61,7 @@ end;
 $$;
 revoke all on function svc.avatar_upload_begin(uuid) from public, anon, authenticated;
 grant execute on function svc.avatar_upload_begin(uuid) to service_role;
+comment on function svc.avatar_upload_begin(uuid) is 'B58, review-log X1-8: may this member upload a photo now.';
 
 -- X1-8: the stored object becomes the member's photo: only a JPEG name in the member's own folder. The member is
 -- checked again, since the upload took time; a refusal leaves an object that the nightly sweep removes.
@@ -94,6 +95,7 @@ end;
 $$;
 revoke all on function svc.set_avatar(uuid, text) from public, anon, authenticated;
 grant execute on function svc.set_avatar(uuid, text) to service_role;
+comment on function svc.set_avatar(uuid, text) is 'B58, review-log X1-8: the stored object becomes the member''s photo.';
 
 -- X1-10: Remove photo. Not behind the flag, and open to a suspended or banned member and to one whose deletion is
 -- scheduled: taking one's own photo away is a privacy act.
