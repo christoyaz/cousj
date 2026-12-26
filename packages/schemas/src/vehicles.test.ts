@@ -60,6 +60,42 @@ describe('the caller’s cars', () => {
   });
 });
 
+describe('the values the server can store', () => {
+  it('reads every category, every colour and a six-digit plate', () => {
+    const categories = [
+      'small_city',
+      'compact',
+      'family_sedan',
+      'compact_suv',
+      'pickup',
+      'large_suv',
+      'hybrid',
+      'electric',
+    ];
+    const colours = [
+      'white',
+      'black',
+      'silver',
+      'grey',
+      'blue',
+      'red',
+      'green',
+      'yellow',
+      'orange',
+      'brown',
+      'beige',
+      'other',
+    ];
+    for (const category of categories) {
+      expect(parseSavedVehicle({ ...row, category })).toMatchObject({ category });
+    }
+    for (const colour of colours) {
+      expect(parseSavedVehicle({ ...row, colour })).toMatchObject({ colour });
+    }
+    expect(parseSavedVehicle({ ...row, plate: 'X123456' })).toMatchObject({ plate: 'X123456' });
+  });
+});
+
 describe('the model search', () => {
   const found = {
     id: 12,

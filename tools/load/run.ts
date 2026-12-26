@@ -14,7 +14,7 @@
 //          (00:00 to 01:20 UTC, the backup) or near its nightly (03:46 UTC), see quietWindow. Stop it at once with
 //          `docker stop cousj-load-k6` (the container's name).
 import { execFileSync } from 'node:child_process';
-import { statSync } from 'node:fs';
+import { lstatSync, rmSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { assertOutsideRepository } from './paths.ts';
@@ -61,6 +61,8 @@ export interface Options {
   live: string | null;
   /** The live scenario's driver positions a second, as typed; null for the default of its profile. */
   rate: string | null;
+  /** The staging profile's length in whole minutes, as typed (1 to 5); null for the script's 5. */
+  minutes: string | null;
 }
 
 export function parseArgs(argv: readonly string[]): Options {
@@ -73,6 +75,7 @@ export function parseArgs(argv: readonly string[]): Options {
   let connections: string | null = null;
   let live: string | null = null;
   let rate: string | null = null;
+  let minutes: string | null = null;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--target') {
@@ -103,13 +106,16 @@ export function parseArgs(argv: readonly string[]): Options {
     } else if (arg === '--rate') {
       rate = argv[(i += 1)] ?? null;
       if (rate === null) throw new Error('--rate needs a value');
+    } else if (arg === '--minutes') {
+      minutes = argv[(i += 1)] ?? null;
+      if (minutes === null) throw new Error('--minutes needs a value');
     } else if (arg === '--staging') staging = true;
     else if (arg === '--full') full = true;
     else throw new Error(`unknown argument ${String(arg)}`);
   }
   if (target === undefined)
     throw new Error('--target is required (the local stack or our staging host)');
-  return { target, profile, staging, full, scenario, tokens, connections, live, rate };
+  return { target, profile, staging, full, scenario, tokens, connections, live, rate, minutes };
 }
 
 export interface Plan {
@@ -125,6 +131,8 @@ export interface Plan {
   live: string | null;
   /** The live scenario's driver positions a second; null for the other scenarios. */
   rate: number | null;
+  /** The staging profile's length in whole minutes (1 to 5); null for the script's 5. */
+  minutes: number | null;
 }
 
 /** Tomorrow in Beirut as `YYYY-MM-DD`: the search reads a day in the publish horizon (03 §4.4). */
@@ -216,11 +224,13 @@ export function plan(
   }
   let tokens: string | null = null;
   if (options.scenario !== 'public') {
-    // The signed-in members are fictitious personas and their tokens go to the local stack only. The staging reads
-    // (Christo's small run, 23 Dec 2026) come with their evidence and runbook text in a later part.
+    // The members are fictitious personas. Their tokens go to the local stack, or to our staging host for the
+    // staging profile's signed-in reads only (Christo, 23 and 25 Dec 2026: reads, never a Realtime or live run).
     const local = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}$/.test(checked.origin);
-    if (!local) {
-      throw new Error('the signed-in, Realtime and live scenarios run on the local stack only');
+    if (!local && !(options.profile === 'staging' && options.scenario === 'signed-in')) {
+      throw new Error(
+        'the Realtime and live scenarios run on the local stack; on staging only the staging profile runs, and only the signed-in reads',
+      );
     }
     if (options.tokens === null) {
       throw new Error('--tokens <file> is required for this scenario (node tools/load/tokens.ts)');
@@ -254,6 +264,18 @@ export function plan(
   } else if (options.rate !== null) {
     throw new Error('--rate belongs to the live scenario');
   }
+  let minutes: number | null = null;
+  if (options.minutes !== null) {
+    if (options.profile !== 'staging') throw new Error('--minutes belongs to the staging profile');
+    if (options.scenario !== 'signed-in') {
+      throw new Error(
+        '--minutes belongs to the signed-in scenario (the other scripts run 5 minutes)',
+      );
+    }
+    if (!/^[1-5]$/.test(options.minutes))
+      throw new Error('--minutes is a whole number from 1 to 5');
+    minutes = Number(options.minutes);
+  }
   return {
     origin: checked.origin,
     profile: options.profile,
@@ -263,6 +285,7 @@ export function plan(
     connections,
     live,
     rate,
+    minutes,
   };
 }
 
@@ -298,6 +321,7 @@ export function dockerArgs(
     ...(planned.searchDate === null ? [] : ['-e', `SEARCH_DATE=${planned.searchDate}`]),
     ...(planned.connections === null ? [] : ['-e', `CONNECTIONS=${String(planned.connections)}`]),
     ...(planned.rate === null ? [] : ['-e', `POS_RATE=${String(planned.rate)}`]),
+    ...(planned.minutes === null ? [] : ['-e', `STAGING_MINUTES=${String(planned.minutes)}`]),
     K6_IMAGE,
     'run',
     // k6's anonymous usage report would contact Grafana on every run: off (CLAUDE.md, no vendor reports).
@@ -349,6 +373,12 @@ export interface Deps {
   user: string | null;
   /** Whether a path is a regular file (Docker would create a directory for a missing mount source). */
   isFile: (path: string) => boolean;
+  /** Deletes a file (the token file after a staging run). */
+  remove: (path: string) => void;
+  /** Whether a path is a symbolic link (the token file may not be one: deleting the link would keep the tokens). */
+  isLink: (path: string) => boolean;
+  /** A line for the person at the terminal (stderr). */
+  warn: (text: string) => void;
   now: () => Date;
   exec: (file: string, args: string[], options: ExecOptions) => void;
 }
@@ -374,6 +404,35 @@ export function execute(
   if (caFile !== null && !deps.isFile(caFile)) {
     throw new Error('COUSJ_LOAD_CA_FILE: the CA file is not a file');
   }
+  // The signed-in members of a staging run are real accounts on our host: whatever happens, their token file is
+  // deleted when the run is over (Christo, 25 Dec 2026). A run refused before this point leaves it for the next try.
+  const staging = planned.profile === 'staging' && planned.tokens !== null;
+  if (staging && planned.tokens !== null && deps.isLink(planned.tokens)) {
+    throw new Error(
+      'the token file must not be a symbolic link (deleting the link would keep the tokens)',
+    );
+  }
+  try {
+    run(planned, argv, env, caFile, deps);
+  } finally {
+    if (staging && planned.tokens !== null) {
+      try {
+        deps.remove(planned.tokens);
+      } catch {
+        deps.warn('load: the token file could not be deleted: delete the token file by hand now\n');
+      }
+    }
+  }
+}
+
+/** Pull, check the quiet hours again, run; stop the container only when the run timed out. */
+function run(
+  planned: Plan,
+  argv: readonly string[],
+  env: Record<string, string | undefined>,
+  caFile: string | null,
+  deps: Deps,
+): void {
   const options = { stdio: 'inherit', timeout: PULL_TIMEOUT_MS, killSignal: 'SIGKILL' } as const;
   deps.exec('docker', onDefaultContext(pullArgs()), options);
   plan(parseArgs(argv), env, deps.now());
@@ -407,24 +466,45 @@ export function caFileFrom(env: Record<string, string | undefined>): string | nu
   return file;
 }
 
-function main(): void {
+/** The real dependencies: the files, the clock and docker of this machine. */
+export function realDeps(): Deps {
+  return {
+    root: repoRoot.replace(/\/$/, ''),
+    isFile: (path) => statSync(path, { throwIfNoEntry: false })?.isFile() === true,
+    isLink: (path) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true,
+    remove: (path) => {
+      rmSync(path, { force: true });
+    },
+    warn: (text) => process.stderr.write(text),
+    user:
+      process.getuid === undefined || process.getgid === undefined
+        ? null
+        : `${String(process.getuid())}:${String(process.getgid())}`,
+    now: () => new Date(),
+    exec: (file, args, options) => {
+      execFileSync(file, args, { ...options, env: process.env });
+    },
+  };
+}
+
+export function main(
+  argv: readonly string[],
+  env: Record<string, string | undefined>,
+  deps: Deps,
+): void {
+  // execFileSync blocks this process, so a signal's default action would end it before the `finally` of execute
+  // deleted the token file. These handlers do nothing: the signal also reaches docker (same process group), the
+  // container ends, the call returns and the file is deleted. A signal sent to this process alone waits for the run
+  // to end (at most its own timeout), and one sent during the image pull does not stop the run that follows: stop a run
+  // with Ctrl-C (the whole group) or `docker stop`, never with `kill <pid>`. SIGKILL cannot be caught.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'] as const)
+    process.on(signal, () => undefined);
   try {
-    execute(process.argv.slice(2), process.env, {
-      root: repoRoot.replace(/\/$/, ''),
-      isFile: (path) => statSync(path, { throwIfNoEntry: false })?.isFile() === true,
-      user:
-        process.getuid === undefined || process.getgid === undefined
-          ? null
-          : `${String(process.getuid())}:${String(process.getgid())}`,
-      now: () => new Date(),
-      exec: (file, args, options) => {
-        execFileSync(file, args, { ...options, env: process.env });
-      },
-    });
+    execute(argv, env, deps);
   } catch (error) {
     process.stderr.write(`load: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
   }
 }
 
-if (import.meta.main) main();
+if (import.meta.main) main(process.argv.slice(2), process.env, realDeps());

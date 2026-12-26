@@ -25,6 +25,17 @@ jest.mock('../queries', () => ({
 
 let mockCars: { status: 'off' | 'ready'; cars?: never[] } = { status: 'off' };
 jest.mock('../../vehicles', () => ({ useMyVehicles: () => ({ state: mockCars }) }));
+let mockRatings = false;
+let mockRatingsStatus: 'ready' | 'loading' | 'error' = 'ready';
+jest.mock('../../ratings/useRatingSummary', () => ({
+  useRatingSummary: () => ({
+    query:
+      mockRatingsStatus === 'ready'
+        ? { status: 'ready', summary: { on: mockRatings } }
+        : { status: mockRatingsStatus },
+    refetch: jest.fn(),
+  }),
+}));
 
 let mockSignOut = jest.fn<Promise<void>, []>();
 jest.mock('../../restricted', () => ({ signOutHere: () => mockSignOut() }));
@@ -52,6 +63,7 @@ const ROUTES = {
   'profile/blocked': Stub,
   'profile/reports': Stub,
   'profile/vehicles': Stub,
+  'profile/ratings': Stub,
   privacy: Stub,
   settings: Stub,
   help: Stub,
@@ -71,6 +83,8 @@ beforeEach(() => {
   mockSignOut = jest.fn(() => Promise.resolve());
   mockState = { kind: 'ready', profile: MAYA };
   mockCars = { status: 'off' };
+  mockRatings = false;
+  mockRatingsStatus = 'ready';
 });
 afterEach(async () => {
   await cleanup();
@@ -193,6 +207,24 @@ describe('ProfileTab: Sign out (Q85)', () => {
       return Promise.resolve();
     });
     expect(rendered.getPathname()).toBe('/');
+  });
+
+  it('has no ratings row while the extra is off (X4)', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: 'Ratings & reliability' })).toBeNull();
+  });
+
+  it.each(['loading', 'error'] as const)('has no ratings row on a %s read', async (status) => {
+    mockRatingsStatus = status;
+    await open();
+    expect(screen.queryByRole('button', { name: 'Ratings & reliability' })).toBeNull();
+  });
+
+  it('with the extra on, the Ratings & reliability row opens M49', async () => {
+    mockRatings = true;
+    const rendered = await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ratings & reliability' }));
+    expect(rendered.getPathname()).toBe('/profile/ratings');
   });
 });
 

@@ -3,6 +3,8 @@
 -- report or contest row (open or closed: the staff party guards read the trip's ids, 06 R-11), or a seat or request
 -- not finished, keeps the whole trip. On the fixtures' T1. Fictitious people only.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(27);
