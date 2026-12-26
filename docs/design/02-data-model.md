@@ -2331,7 +2331,7 @@ Named personas (the pgTAP codes of §12.1 and the demo script of PLAN §2.4): **
 - **Safety:** reports: « asked me for cash » (`open`, PLAN S10), a harassment report (`in_review`, evidence snapshot), one `dismissed`; blocks: Karim → Ziad, Elie → Omar; actions: 1 warn, 1 suspension (Tarek), 1 ban (Omar, with its `banned_subjects` row). The warn targets a generated member, never Karim or Maya (identity rules, 2 Oct 2026); since S0-38 no warn, suspension or ban removes a Verified mark anyway.
 - **Marks (Core):** 1 confirmed driver late cancellation, 1 pending passenger no-show (disputed), 1 confirmed passenger no-show (RE1, Léa Azar on T4; identity rules), 1 pending late arrival (Core since S0-58). None of them removes a Verified mark, pending or confirmed (S0-38, §5.5).
 - **Trip day (Core since S0-58):** T0 has its `driver_started_at`, one ended live session (`campus_reached`) and the trip-level geofence arrival (moved from the X2 seed).
-- **Ratings (X4):** 8 on completed trips, 6 revealed, 2 one-sided and hidden; Karim has ≥ 3 revealed, so his average shows.
+- **Ratings (X4):** 8 on completed trips, 6 revealed, 2 one-sided and hidden; Karim has ≥ 3 revealed, so his average shows. *(As built, Sat 26 Dec 2026, B76: `supabase/seed/demo-ratings.json`; Karim's three are from Maya, Léa and Tarek. `features.ratings` stays as the reference seed leaves it, off.)*
 - **Wallet (X6):** « Test credit: US$20.00 (fictitious) » per member as balanced top-up journals; Maya at US$0.
 - **Notifications:** one inbox row per seeded event, a few unread. *(As built, Wed 23 Dec 2026: the part 2 rows cover the seeded seats and invites; other seeded events have only the rows their own layer or RPC writes.)*
 
