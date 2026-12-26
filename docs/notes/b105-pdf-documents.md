@@ -6,7 +6,7 @@
 
 ### Added
 
-- B105: a PDF for each written deliverable (TD, IG, DG, UG, SD, FS, AG, handover plan), each with its « Synthèse » first; the French « Synthèse » of the functional specification.
+- B105: a PDF for each written deliverable (TD, IG, DG, UG, the French quick start, SD, FS, AG, handover plan), each with its « Synthèse » first; the French « Synthèse » of the functional specification.
 
 ## AI-USAGE
 
