@@ -1,6 +1,7 @@
 // M15b "Your impact" (05 M15b, 04 §8.1, §8.2): the member's figures, each an estimate, "Not available yet" when
 // there is none, the commute question and the way it is calculated. All of USJ this semester shows when the server gives totals.
 import { fireEvent, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import { ImpactScreen, type ImpactScreenProps } from '../screens/ImpactScreen';
@@ -25,6 +26,7 @@ const ANSWERS = [
 ] as const;
 
 beforeEach(() => jest.clearAllMocks());
+afterEach(() => jest.restoreAllMocks());
 
 describe('ImpactScreen (M15b)', () => {
   it('shows the four figures, rounded and said to be estimates, each read as one', async () => {
@@ -159,6 +161,16 @@ describe('ImpactScreen (M15b)', () => {
   it('a failed save is said', async () => {
     await renderWithI18n(<ImpactScreen {...props} saveError={{ code: 'network' }} />);
     expect(screen.getByText('No connection. Check your network and try again.')).toBeOnTheScreen();
+  });
+
+  it('a failed save is announced on iOS, which has no live regions', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
+    announce.mockClear();
+    await renderWithI18n(<ImpactScreen {...props} saveError={{ code: 'network' }} />);
+    expect(announce.mock.calls).toEqual([
+      ['No connection. Check your network and try again.', { queue: true }],
+    ]);
   });
 
   it('after a failed save the chosen answer can be sent again', async () => {

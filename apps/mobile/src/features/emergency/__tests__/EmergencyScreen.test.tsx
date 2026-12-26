@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
+import { expectTouchTarget } from '../../../test/touch-target';
 import { DEFAULT_NUMBERS } from '../numbers';
 import { EmergencyScreen } from '../screens/EmergencyScreen';
 
@@ -49,5 +50,15 @@ describe('EmergencyScreen (05 M50)', () => {
     expect(
       screen.getByText("We couldn't get the trip details. You can still call."),
     ).toBeOnTheScreen();
+  });
+
+  it('gives the call rows and Share a 48 dp touch target', async () => {
+    await renderWithI18n(
+      <EmergencyScreen {...props()} share={{ onPress: jest.fn(), busy: false }} />,
+    );
+    for (const name of ['Call Police, 112', 'Call Red Cross, 140', 'Call Civil Defence, 125']) {
+      expectTouchTarget(screen.getByRole('button', { name }));
+    }
+    expectTouchTarget(screen.getByRole('button', { name: 'Share trip details' }));
   });
 });

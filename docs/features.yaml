@@ -513,6 +513,7 @@ features:
       - features.notification_preferences
       - features.place_search
       - features.offline_card
+      - features.admin_stats
     notifications: [] # none in 03 §3.20 or 06 §12
     flows: [config.spec]
     rcm: [ADD-DOC-FEAT] # TODO(docs): no brief row of research 01 §1 names the rules and settings pages.
@@ -701,6 +702,7 @@ features:
       - features.notification_preferences
       - features.place_search
       - features.offline_card
+      - features.admin_stats
     notifications: [saved_search.match]
     # config.spec covers 06 §9.7 and §9.10 (landmarks, the comfort flags); stats.spec covers C14.
     flows: [e7-01, e7-02, e7-03, config.spec, stats.spec]
