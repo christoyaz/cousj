@@ -2251,6 +2251,7 @@
   "vehicles.row.default": "{{colour}} · {{plate}} · Default",
   "vehicles.row.title": "{{car}} {{year}}",
   "vehicles.title": "My cars",
+  "vehicles.trip.car": "{{colour}} {{car}}",
   "vehicles.form.category": "Which kind of car is it?",
   "vehicles.form.change": "Change the model",
   "vehicles.form.colour": "Colour",

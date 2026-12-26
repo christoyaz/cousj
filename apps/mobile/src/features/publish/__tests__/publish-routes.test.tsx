@@ -115,10 +115,11 @@ jest.mock('../../../map', () => ({
     return react.createElement(View, { testID: 'm20-map' });
   },
 }));
-// M19's car row (B57) reads the driver's cars: off here, as with features.vehicles, so no call joins the count.
+// M19's car row (B57) reads the driver's cars: off unless a test says, so no call joins the count.
+let mockCars: object = { status: 'off' };
 jest.mock('../../vehicles', () => ({
   ...jest.requireActual<object>('../../vehicles'),
-  useMyVehicles: () => ({ state: { status: 'off' }, retry: jest.fn() }),
+  useMyVehicles: () => ({ state: mockCars, retry: jest.fn() }),
 }));
 jest.mock('expo-crypto', () => ({
   ...jest.requireActual<object>('expo-crypto'),
@@ -246,6 +247,7 @@ beforeEach(() => {
   mockDismissAll.mockClear();
   mockMoves.length = 0;
   mockParams = {};
+  mockCars = { status: 'off' };
   mockNotice = { status: 'ready', document: NOTICE };
   mockMap.mockClear();
   mockCampusPoints = {
@@ -464,6 +466,20 @@ describe('M20 wired', () => {
         },
       },
     ]);
+  });
+
+  // B57 (05 M20): the review names the car the publish sends.
+  it('names the chosen car on the review', async () => {
+    const car = { make: 'Zephyrine', model: 'Moulin', category: 'family_sedan', colour: 'grey' };
+    mockCars = {
+      status: 'ready',
+      cars: [
+        { ...car, id: 'car-1', model: 'Autre' },
+        { ...car, id: 'car-2' },
+      ],
+    };
+    await renderIn(<PublishReviewRoute />, filled({ vehicleId: 'car-2' }));
+    expect(screen.getByText('Grey Zephyrine Moulin')).toBeOnTheScreen();
   });
 
   // B29 (DS-02): "Every week" publishes a series: the repeat and no one-off time. The quote is the draft's, for

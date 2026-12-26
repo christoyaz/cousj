@@ -1,5 +1,6 @@
 // M19, the seats step (05 M19, S0-102; the S7-Seats board): the top bar ("2 of 3"), the Seats row with the
-// SeatStepper (1 to 4, 3 by default) and Next. The car row (B57, S0-102) shows the default car and opens My cars;
+// SeatStepper (1 to 4, 3 by default) and Next. The car row (B57, S0-102) shows the default car and opens My cars
+// ("Add a car" with none opens the car form);
 // the cost share (B71) and instant booking (B90) rows come with their steps. The row's 36 dp icon disc is
 // not drawn: the tokens have no 36 dp mark size (as CampusPicker's rows, B30). The word "Seats" is the
 // stepper's name, so the screen reader hears it once, from the stepper.
@@ -22,6 +23,10 @@ export interface PublishSeatsScreenProps {
   /** B57: the default car, null for a driver with none; left out while the extra is off or not read. */
   car?: CarOnM19 | null;
   onCar?: () => void;
+  /** The cars are still being read: Next waits, so no ride goes out without the car unseen. */
+  carsLoading?: boolean;
+  /** Set when the cars could not be read: the row says so, and a press reads again. */
+  onCarsRetry?: () => void;
 }
 
 export function PublishSeatsScreen({
@@ -31,6 +36,8 @@ export function PublishSeatsScreen({
   onNext,
   car,
   onCar,
+  carsLoading = false,
+  onCarsRetry,
 }: PublishSeatsScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -61,6 +68,15 @@ export function PublishSeatsScreen({
             testID="publish-seats"
           />
         </View>
+        {onCarsRetry === undefined ? null : (
+          <ListRow
+            testID="publish-car-error"
+            leading={<IconTile name="car.details" inRow />}
+            title={t('vehicles.error')}
+            supporting={t('vehicles.form.searchAgain')}
+            onPress={onCarsRetry}
+          />
+        )}
         {car === undefined || onCar === undefined ? null : (
           <ListRow
             testID="publish-car"
@@ -76,7 +92,7 @@ export function PublishSeatsScreen({
         )}
       </View>
       <ActionBar
-        primary={{ label: t('common.next'), onPress: onNext }}
+        primary={{ label: t('common.next'), onPress: onNext, disabled: carsLoading }}
         testID="publish-seats-action"
       />
     </View>
