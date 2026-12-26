@@ -875,3 +875,24 @@ Deno.test('a change may be written with a true minus sign or a dash', () => {
     assert.deepEqual(parseFuelPage(page), EXPECTED, change);
   }
 });
+
+// Round 2: the filter's text is judged as a visitor reads it, not tag by tag.
+Deno.test('a date or a figure cut by tags or cells in the filter gives no table', () => {
+  const extra = (html: string) => layoutPage({ filter: `${FILTER}${html}` });
+  const cells = (...texts: string[]) =>
+    extra(`<table><tr>${texts.map((text) => `<td>${text}</td>`).join('')}</tr></table>`);
+  refused({
+    'a date in spans': extra(
+      '<label>New tariff from <span>02</span>/<span>10</span>/<span>2026</span></label>',
+    ),
+    'a word in spans': extra('<label><span>Pri</span><span>ces</span> of then</label>'),
+    'a figure over cells': cells('New', '2', ',', '94', '5', ',', '00', '0'),
+    'other digits': extra('<label>New tariff from ٠٢/١٠/٢٠٢٦</label>'),
+    'other digits in cells': cells('New', '٢', '٬٩٤٥', '٬٠٠٠'),
+  });
+});
+
+Deno.test('a caption with its hidden span, and arrows to other months, are read', () => {
+  const filter = `${FILTER}<table><caption><a href="#">&lt;&lt;</a> <span>September</span> 2026<span style="display:none">12 / 2025</span></caption></table>`;
+  assert.deepEqual(parseFuelPage(layoutPage({ filter })), EXPECTED);
+});
