@@ -42,6 +42,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: 'privacy-delete-email-input'
+    centerElement: true
 - tapOn:
     id: 'privacy-delete-email-input'
 - inputText: 'joelle.hayek@net.demo.usj.test'
@@ -69,6 +70,9 @@ tags:
       id: 'welcome.signIn'
     timeout: 30000
 # Signing in again is not common/sign-in.yaml: that one ends on Home, and this account lands on the scheduled page.
+- scrollUntilVisible:
+    element:
+      id: 'welcome.signIn'
 - tapOn:
     id: 'welcome.signIn'
 - extendedWaitUntil:
@@ -76,6 +80,9 @@ tags:
     timeout: 60000
 - tapOn: 'Username or email'
 - inputText: 'joelle.hayek'
+- scrollUntilVisible:
+    element: 'Password'
+    direction: DOWN
 - tapOn: 'Password'
 - inputText: "${typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || MAESTRO_PERSONA_PASSWORD}"
 - pressKey: Enter

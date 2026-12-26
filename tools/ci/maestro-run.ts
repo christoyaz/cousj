@@ -130,8 +130,8 @@ function dayChip(date: Date): string {
 
 /**
  * notif-01 opens a trip-change notice, and no earlier flow can leave one (each attempt starts from a reset): Karim
- * edits the note of his next trip that Maya rides, an hour or more away (not today's, which leaves in minutes), through update_trip as himself. It fails in
- * words when the seed holds no such trip.
+ * edits the note of his next trip that Maya rides, through update_trip as himself. Today's trip, which leaves within
+ * minutes, is skipped. It fails in words when the seed holds no such trip.
  */
 const TRIP_CHANGE_SQL = `do $$
 declare

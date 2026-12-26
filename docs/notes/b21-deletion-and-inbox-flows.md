@@ -20,6 +20,6 @@ The phone flow for account deletion (priv-03), and the inbox flow made able to r
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                                                                                                 |
-| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sat 26 Dec 2026 | B21 | Decided by Claude: priv-03 and notif-01 join the `core` phone suite. notif-01 gets its trip change from SQL the lane runs after the reset (the driver's own `update_trip`), since each attempt starts from a fresh reset and no earlier flow can leave one in the inbox. |
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                 | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Sat 26 Dec 2026 | B21 | Decided by Claude: priv-03 and notif-01 join the `core` phone suite. notif-01 gets its trip change from SQL the lane runs after the reset (the driver's own `update_trip`), since each attempt starts from a fresh reset and no earlier flow can leave one in the inbox. | this row         |
