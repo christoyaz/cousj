@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 106.
+Functions: 107.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -94,6 +94,7 @@ Functions: 106.
 | `publish_trip` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `driver_attestation_required` | replay_same_key: `same_response`; same_key_other_arguments: `idempotency_key_reused`; campus_closed_missing_or_null: `not_found`; direction_not_to_or_from_campus: `invalid_input`; pin_not_lat_lng: `invalid_input`; quote_unknown_or_another_members: `invalid_input`; quote_for_another_campus_direction_or_pin: `invalid_input`; quote_expired: `quote_expired`; pin_outside_lebanon_or_not_1_to_100_km: `pin_out_of_area`; seats_not_1_to_4_label_over_80_note_over_300: `invalid_input`; departure_under_the_lead_or_past_the_horizon: `horizon_exceeded`; departure_or_promise_outside_05_00_to_22_59: `invalid_input`; promise_under_the_drive_time: `promise_impossible`; promise_over_3_h_or_missing_or_from_campus: `invalid_input`; overlapping_own_trip_any_campus: `booking_conflict`; the_11th_publish_in_a_beirut_day: `rate_limited`; repeat_with_a_one_off_time_or_a_quote_for_another_time_of_day: `invalid_input`; repeat_car_price_or_instant_booking: `invalid_input`; another_members_archived_or_unknown_car: `invalid_input`; no_current_live_location_consent: `live_consent_required` | `trip.publish` |
 | `record_consent` | members | `42501`: anon, svc | `not_found` | purpose_not_one_of_the_four: `invalid_input`; action_not_grant_or_withdraw: `invalid_input`; text_version_not_key_at_v_n: `invalid_input`; a_grant_not_at_the_purpose_current_version: `invalid_input`; the_21st_grant_call_in_a_beirut_day: `rate_limited`; account_deleting: `account_inactive` | `consent.grant or consent.withdraw` |
 | `register_push_token` | members | `42501`: anon, svc | `42501` | token_not_an_expo_token: `invalid_input`; platform_missing: `invalid_input`; app_version_not_x_y_z: `invalid_input`; the_eleventh_registration_in_a_beirut_day: `rate_limited`; account_deleting: `account_inactive` | — |
+| `remove_avatar` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc | `account_inactive` | — | — |
 | `remove_passenger` | U-DRV | `42501`: anon, svc | `not_found` | unknown_booking_or_not_its_trips_driver_or_a_block_either_way: `not_found`; not_confirmed: `invalid_state`; late_without_the_ack: `late_fee_not_acknowledged`; late_without_a_reason_code: `invalid_input`; reason_code_outside_the_drivers_list_or_text_over_140: `invalid_input`; scope_other_than_occurrence_or_weekly: `invalid_input`; weekly_without_a_live_weekly_seat: `invalid_input`; same_key_other_arguments: `idempotency_key_reused` | — |
 | `report_arrival` | none on the fixtures | `42501`: anon, svc; `too_early`: U-DRV | `not_found` | no_client_event_id_a_source_other_than_driver_tap_or_geofence_or_evidence_off_the_whitelist: `invalid_input`; a_geofence_with_a_seat_list_or_no_dwell_s_or_on_a_from_campus_trip_or_with_features_live_location_off: `invalid_input`; an_empty_list_or_a_booking_of_another_trip: `invalid_input`; too_early_after_the_departure_without_p_confirm_early: `confirm_early_required`; trip_not_in_progress: `invalid_state`; replay_of_the_same_client_event_id: `ok` | — |
 | `report_driver_no_show` | none on the fixtures | `42501`: anon, svc; `too_early`: U-ACC; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_client_event_id: `invalid_input`; not_confirmed_or_an_arrived_event: `invalid_state`; on_a_no_show_booking_with_a_pending_mark: `outcome disputed`; replay_of_the_same_client_event_id: `ok` | — |
@@ -177,11 +178,12 @@ Functions: 44.
 
 ## Server functions (`svc`)
 
-Functions: 28.
+Functions: 30.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
 | `svc.apply_route_recompute` | svc | `42501`: anon | `42501` | trip_missing: `not_found`; quote_missing_not_a_recompute_quote_or_another_trips: `not_found` | — |
+| `svc.avatar_upload_begin` | none on the fixtures | `42501`: anon; `invalid_input`: svc | `42501` | — | — |
 | `svc.delete_account` | svc | `42501`: anon | `42501` | unknown_member: `not_found`; deletion_not_requested_a_trip_running_or_an_open_dispute_before_the_tenth_day: `invalid_state`; a_null_member_or_time: `invalid_input` | — |
 | `svc.edit_quote_context` | svc | `42501`: anon | `42501` | trip_missing: `not_found`; trip_not_scheduled: `invalid_state`; departure_missing: `invalid_input` | — |
 | `svc.export_account` | svc | `42501`: anon | `42501` | unknown_export: `not_found`; not_requested_or_asked_before_the_build_window: `invalid_state`; account_deleting: `account_inactive` | — |
@@ -205,6 +207,7 @@ Functions: 28.
 | `svc.recompute_context` | svc | `42501`: anon | `42501` | trip_missing: `not_found`; trip_not_scheduled_or_boarding: `invalid_state` | — |
 | `svc.refine_context` | svc | `42501`: anon | `42501` | caller_not_an_active_member: `account_inactive`; campus_missing_or_closed: `not_found`; direction_or_pin_out_of_range: `invalid_input`; more_than_ten_trip_ids_or_no_list: `invalid_input` | — |
 | `svc.refine_pins_context` | svc | `42501`: anon | `42501` | caller_not_an_active_member: `account_inactive`; caller_does_not_drive_the_trip_or_unknown_trip: `not_found`; trip_not_scheduled: `invalid_state`; no_list_or_more_than_ten_ids: `invalid_input` | — |
+| `svc.set_avatar` | none on the fixtures | `42501`: anon; `invalid_input`: svc | `42501` | — | — |
 | `svc.store_edit_quote` | svc | `42501`: anon | `42501` | not_a_json_object: `invalid_input`; an_unknown_key_or_a_mode_other_than_edit: `invalid_input`; a_missing_or_mistyped_field: `invalid_input`; a_stale_route_version_or_a_requester_who_is_not_the_trips_driver: `invalid_input`; stops_not_the_trips_live_ones_in_order_each_at_its_own_point: `invalid_input`; route_line_not_a_geojson_linestring_of_2_to_10000_points: `invalid_input`; trip_not_scheduled: `invalid_state` | — |
 | `svc.store_recompute_quote` | svc | `42501`: anon | `42501` | not_a_json_object: `invalid_input`; an_unknown_key_or_a_mode_other_than_recompute: `invalid_input`; a_missing_or_mistyped_field: `invalid_input`; a_stale_route_version_or_a_requester_who_is_not_the_trips_driver: `invalid_input`; stops_not_the_trips_live_ones_in_order_each_at_its_own_point: `invalid_input`; route_line_not_a_geojson_linestring_of_2_to_10000_points: `invalid_input`; trip_not_scheduled_or_boarding: `invalid_state` | — |
 | `svc.store_route` | svc | `42501`: anon | `42501` | not_a_json_object: `invalid_input`; an_unknown_key: `invalid_input`; a_key_not_64_hex: `invalid_input`; a_distance_or_duration_not_a_positive_integer: `invalid_input`; legs_not_a_list_of_1_to_50_whole_distance_and_duration_pairs: `invalid_input`; route_line_not_a_geojson_linestring_of_2_to_10000_points: `invalid_input`; a_pinned_row_is_never_overwritten: `unchanged` | — |
