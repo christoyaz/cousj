@@ -320,6 +320,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.rating_block(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.rating_block(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.rating_block(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.vehicle_block(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.vehicle_block(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.vehicle_block(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.reliability_counts(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.reliability_counts(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.reliability_counts(uuid, timestamp with time zone)', false);
