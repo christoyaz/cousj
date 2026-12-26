@@ -1,16 +1,15 @@
 # notif-01 (05 §19.2; demo scene DS-09, the member's side): the bell on Home opens the inbox; a row opens the screen it
-# is about; and the inbox clears the bell's badge (S0-121: there is no "Mark all as read"). Run it signed in as the
-# passenger. Persona: maya.khoury (MAESTRO_PERSONA_USERNAME=maya.khoury), after trips-01's driver side and before its
-# passenger side, so that the inbox holds an unread "Karim Haddad changed <day>'s trip" row (a trip.edited notice) that opens the trip with
-# its change sheet over it. By hand, give CLEAR_CHROME=yes on an
-# emulator when the persona changes (common/sign-in.yaml).
+# is about; and the inbox clears the bell's badge (S0-121: there is no "Mark all as read"). It signs in as the
+# passenger, maya.khoury. State it needs: a reset, then a trip change in her inbox, which the Android lane makes itself
+# (tools/ci/maestro-run.ts flowSql: Karim edits the note of the trip she rides). By hand: `pnpm demo:reset --target
+# local`, then edit that trip as karim.haddad (trips-01's driver side).
 # Not covered: the other types of the table (they have unit tests per type in packages/domain), the push that opens
 # the same screen (needs a device's notification tray). UNVERIFIED: never run on a device; the ids were checked
 # against the code on 23 Dec.
-# Not in the `core` suite: it needs trips-01's driver side first, and the Android lane resets the data before each flow.
 appId: app.cousj.dev
 tags:
   - notifications
+  - core
   - scene:DS-09
 ---
 - runFlow: ../common/start-dev-client.yaml

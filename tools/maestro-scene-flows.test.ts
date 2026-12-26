@@ -35,6 +35,19 @@ describe.each([
     'DS-11',
     ["id: 'privacy-kept'", "id: 'privacy-consent-charter'", '.*approximate.*'],
   ],
+  [
+    'privacy/delete-settle-first',
+    'DS-11',
+    [
+      "PERSONA_USERNAME: 'joelle.hayek'",
+      'A disagreement you are part of is still open',
+      "id: 'privacy-delete-action'",
+      "id: 'privacy-goodbye'",
+      "id: 'privacy-scheduled'",
+    ],
+  ],
+  // Each attempt of the lane starts from a fresh reset, so the flow must not lean on another flow having run.
+  ['notifications/inbox-routes', 'DS-09', ['  - core', "id: 'trip.changes.sheet'"]],
 ])('%s', (name, scene, steps) => {
   it(`carries the tag of ${scene} and looks for its steps`, () => {
     const text = flow(name);

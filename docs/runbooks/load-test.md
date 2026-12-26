@@ -66,7 +66,10 @@ Christo allows that size and the runner is changed.
 What it answers: how much a member's first search costs when 5, 10 and then 20 members search at once, and which part of the
 host bends. `tools/load/search-steps.ts`: 5 members search at once, 150 s of quiet, 10 at once, 150 s of quiet, 20 at once, 10 s,
 the same 20 again (the warm reading); about 5 and a half minutes. One search per member per step, to the `search-trips` function as the
-app does. It refuses anything but `https://api.cousj-staging.duckdns.org`, the backup and nightly windows, a token file inside
+app does. Before step 1 the last member of the file makes one search: with no good answer, or no trip in it, no step starts
+(the matching demo trip is dated the day after a demo reset, so reset the data the same Beirut day). Each step prints how
+many of its searches returned a trip and stops if none did; a driver does not see their own trip, so one short of the step
+size is expected. It refuses anything but `https://api.cousj-staging.duckdns.org`, the backup and nightly windows, a token file inside
 the repository, fewer than 20 members and any member who is not an invented demo persona, and it needs `COUSJ_STEPS_GO=yes`
 (set only after the coordinator and Christo said go, with the start time told to Christo first). It looks at the clock before every step and halts if a quiet window has begun, refuses a start whose end would reach
 one, stops when more than 1 % of the answers of the run so far (from 10 answers) were not a good 200, or at once when a whole
@@ -97,9 +100,11 @@ it is over, after a good run, a stopped run or a thrown request; a run refused b
 Reading: a client maximum far above the database's max_ms means the wait is in the pool, the function or the gateway (the
 first two windows say which); step 3 slower than step 1 by about the number of members is a queue on 2 CPUs; a fast step 4 is
 first-call cost (plan, worker, connection). The local reference, the whole stack on 2 CPUs, is in
-`evidence/load/2026-12-24-staging-reads.md`: 20 first searches took a median of 0.44 to 0.77 s (largest 0.92 s) there, against 1.14 to 2.85 s as the client saw them on staging at 04:57Z (0.76 to 2.9 s in the server's log).
+`evidence/load/2026-12-24-staging-reads.md`: 20 first searches took a median of 0.44 to 0.77 s (largest 0.92 s) there, against 1.14 to 2.85 s as the client saw them on staging at 04:57Z (0.76 to 2.9 s in the server's log). Added Sat 26 Dec 2026: most of those searches matched no trip (correction in that file).
 
-Run once on 26 Dec 2026 (55 searches, none failed; medians 733, 799, 1,446 and 590 ms): `evidence/load/2026-12-26-staging-stepped-search.md`. The student's PC manager decided not to run it again without a new reason.
+Run once on 26 Dec 2026 (55 searches, none failed; medians 733, 799, 1,446 and 590 ms): `evidence/load/2026-12-26-staging-stepped-search.md`. The student's PC manager decided not to run it again without a new reason. **Its searches matched no trip** (the dated correction in that file), so its
+times are those of an empty search. Before another run: reset the demo on staging that day, so that tomorrow's trip the
+tool searches for exists, and check that one search returns at least one row.
 
 ## The signed-in scenarios (local stack; on staging only the small run above)
 
