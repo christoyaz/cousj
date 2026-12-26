@@ -68,7 +68,9 @@ begin
     || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$') then
     perform private.invalid_input('path', 'format');
   end if;
-  -- A queued object is on its way out: a late or repeated call never makes it the photo again.
+  -- A queued object is on its way out: a late or repeated call never makes it the photo again. The row is locked
+  -- first, so a removal still committing is seen.
+  perform 1 from public.profiles as p where p.id = p_uid for no key update;
   if exists (select 1 from private.storage_deletions as d where d.bucket = 'avatars' and d.path = p_path) then
     perform private.invalid_input('path', 'format');
   end if;
