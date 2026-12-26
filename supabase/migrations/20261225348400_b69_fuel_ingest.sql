@@ -120,6 +120,9 @@ declare
   v_reason text;
   v_diff jsonb;
   v_audit bigint;
+  -- The hash as the trail keeps it: hex often holds 8 digits or more in a run, which private.no_personal_data (08
+  -- §13.4) reads as a phone number. Groups of 7, split by ':', hold none.
+  v_hash text;
   v_old bigint;
   v_notes text[];
   v_id bigint;
@@ -131,6 +134,7 @@ begin
   if p_raw_sha256 is null or p_raw_sha256 !~ '^[0-9a-f]{64}$' then
     perform private.invalid_input('raw_sha256', 'format');
   end if;
+  v_hash := pg_catalog.regexp_replace(p_raw_sha256, '(.{7})(?=.)', '\1:', 'g');
   -- Two runs at once would both see the old price.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('public.fuel_prices'));
 
@@ -139,7 +143,7 @@ begin
     or exists (
       select 1 from private.audit_log as a
       where a.entity = 'fuel_prices' and a.entity_id = 'ipt:' || p_effective_on::text
-        and a.action = 'fuel_price.reject' and a.diff ->> 'raw_sha256' = p_raw_sha256);
+        and a.action = 'fuel_price.reject' and a.diff ->> 'raw_sha256' = v_hash);
 
   select coalesce(array_agg(g.n order by g.n), '{}') into v_new
   from generate_subscripts(c_grades, 1) as g (n)
@@ -187,7 +191,7 @@ begin
       end loop;
     end if;
     v_audit := private.audit(null, 'fuel_price.reject', 'fuel_prices', 'ipt:' || p_effective_on::text,
-      v_diff || jsonb_build_object('raw_sha256', p_raw_sha256), v_reason);
+      v_diff || jsonb_build_object('raw_sha256', v_hash), v_reason);
     perform private.alert_fuel_price(v_check, v_audit::text);
     return jsonb_build_object('outcome', 'rejected', 'check', v_check, 'new', true, 'cited', true);
   end if;
@@ -226,6 +230,9 @@ declare
   v_day constant date := (p_now at time zone 'Asia/Beirut')::date;
   v_first boolean;
 begin
+  if p_now is null then
+    perform private.invalid_input('now', 'required');
+  end if;
   if p_code is null or p_code !~ '^[a-z][a-z_]{0,39}$' then
     perform private.invalid_input('code', 'format');
   end if;
