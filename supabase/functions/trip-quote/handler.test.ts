@@ -1787,3 +1787,41 @@ Deno.test('a refused refine read or a begin without a caller is a bare 500', asy
     ['/rest/v1/rpc/begin_trip_quote'],
   );
 });
+
+Deno.test(
+  'a publish quote reads a saved route with the server key and needs no route server',
+  async () => {
+    const context = await fakeApi().fetcher('http://api/rest/v1/rpc/quote_context', { body: '{}' });
+    const ctx = (await context.json()) as { settings: { dataset_version: string } };
+    ctx.settings.dataset_version = '2026-12-01';
+    const api = fakeApi({ ctx: Response.json(ctx) });
+    const fetcher = api.fetcher;
+    const saved = {
+      distance_m: 19_900,
+      duration_s: 1_200,
+      route_line: {
+        type: 'LineString',
+        coordinates: [
+          [35.59512, 33.92353],
+          [35.5635, 33.8654],
+        ],
+      },
+    };
+    const paths: string[] = [];
+    const { response, calls } = await run(post(body()), {
+      calls: api.calls,
+      fetcher: (input, init) => {
+        paths.push(new URL(String(input)).pathname);
+        if (!String(input).endsWith('/rpc/read_route')) return fetcher(input, init);
+        const headers = new Headers((init as { headers?: Record<string, string> }).headers);
+        assert.equal(headers.get('apikey'), 'sb_secret_fixture');
+        assert.match(String((init as { body?: string }).body), /^\{"p_key":"[0-9a-f]{64}"\}$/);
+        return Promise.resolve(Response.json(saved));
+      },
+    });
+    assert.equal(response.status, 200);
+    assert.equal(((await response.json()) as { distance_m: number }).distance_m, 19_900);
+    assert.ok(paths.includes('/rest/v1/rpc/read_route'));
+    assert.ok(calls.some((c) => c.path === '/rest/v1/rpc/store_route_quote'));
+  },
+);

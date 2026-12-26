@@ -145,7 +145,7 @@ entries:
     visible_to: [admins]
     legal_basis: legal
     retention: 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash
-    retention_job: private.job_retention_audit
+    retention_job: private.purge_audit_log
     on_account_deletion: kept (the trail outlives the account)
     tag: P1
   - table: private.audit_log
@@ -156,7 +156,7 @@ entries:
     visible_to: [admins]
     legal_basis: legal
     retention: 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash
-    retention_job: private.job_retention_audit
+    retention_job: private.purge_audit_log
     on_account_deletion: kept (the trail outlives the account)
     tag: P1
   - table: private.audit_log
@@ -167,7 +167,7 @@ entries:
     visible_to: [admins]
     legal_basis: legal
     retention: 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash
-    retention_job: private.job_retention_audit
+    retention_job: private.purge_audit_log
     on_account_deletion: kept (pseudonymous id; 08 §20.4)
     tag: P1
   - table: private.audit_log
@@ -178,7 +178,7 @@ entries:
     visible_to: [admins]
     legal_basis: legal
     retention: 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash
-    retention_job: private.job_retention_audit
+    retention_job: private.purge_audit_log
     on_account_deletion: kept (the trail outlives the account)
     tag: P1
   - table: private.audit_log
@@ -189,7 +189,7 @@ entries:
     visible_to: [admins]
     legal_basis: legal
     retention: 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash
-    retention_job: private.job_retention_audit
+    retention_job: private.purge_audit_log
     on_account_deletion: kept (the trail outlives the account)
     tag: P1
   - table: private.audit_log
@@ -200,7 +200,7 @@ entries:
     visible_to: [admins]
     legal_basis: legal
     retention: 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash
-    retention_job: private.job_retention_audit
+    retention_job: private.purge_audit_log
     on_account_deletion: kept (the trail outlives the account)
     tag: P1
   - table: private.audit_log
@@ -211,7 +211,7 @@ entries:
     visible_to: [admins]
     legal_basis: legal
     retention: 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash
-    retention_job: private.job_retention_audit
+    retention_job: private.purge_audit_log
     on_account_deletion: kept (the trail outlives the account)
     tag: P1
   - table: private.audit_log
@@ -222,7 +222,7 @@ entries:
     visible_to: [admins]
     legal_basis: legal
     retention: 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash
-    retention_job: private.job_retention_audit
+    retention_job: private.purge_audit_log
     on_account_deletion: kept (no personal data by construction)
     tag: P1
   - table: private.audit_log
@@ -233,7 +233,7 @@ entries:
     visible_to: [admins]
     legal_basis: legal
     retention: 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash
-    retention_job: private.job_retention_audit
+    retention_job: private.purge_audit_log
     on_account_deletion: kept (the trail outlives the account)
     tag: P1
   - table: private.audit_log
@@ -244,7 +244,7 @@ entries:
     visible_to: [admins]
     legal_basis: legal
     retention: 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash
-    retention_job: private.job_retention_audit
+    retention_job: private.purge_audit_log
     on_account_deletion: kept (the trail outlives the account)
     tag: P1
   - table: private.audit_log
@@ -255,7 +255,7 @@ entries:
     visible_to: [admins]
     legal_basis: legal
     retention: 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash
-    retention_job: private.job_retention_audit
+    retention_job: private.purge_audit_log
     on_account_deletion: kept (the trail outlives the account)
     tag: P1
   - table: private.audit_log
@@ -266,8 +266,129 @@ entries:
     visible_to: [admins]
     legal_basis: legal
     retention: 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash
-    retention_job: private.job_retention_audit
+    retention_job: private.purge_audit_log
     on_account_deletion: kept (the trail outlives the account)
+    tag: P1
+  - table: private.audit_checkpoints
+    column: id
+    purpose: the checkpoint
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_checkpoints
+    column: at
+    purpose: when the purge ran
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_checkpoints
+    column: head_id
+    purpose: the newest audit row then
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_checkpoints
+    column: head_hash
+    purpose: that row's chain hash, the anchor of the chain's end
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_checkpoints
+    column: purged
+    purpose: how many rows the run removed
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_bridges
+    column: id
+    purpose: the bridge
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_bridges
+    column: checkpoint_id
+    purpose: the run that left the gap
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_bridges
+    column: row_id
+    purpose: the kept audit row after a gap
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_bridges
+    column: row_hash
+    purpose: that row's chain hash
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_bridges
+    column: after_id
+    purpose: the kept row it now follows, empty when it is the first
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.audit_bridges
+    column: after_hash
+    purpose: the chain hash of the row it now follows
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: kept with the audit log it verifies
+    retention_job: none
+    on_account_deletion: not_personal
     tag: P1
   - table: private.job_runs
     column: id
@@ -1280,6 +1401,83 @@ entries:
     retention_job: none
     on_account_deletion: not_personal
     tag: Core
+  - table: public.notification_preferences
+    column: member_id
+    purpose: the member whose switches these are (B93)
+    sensitivity: X
+    source: system
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.notification_preferences
+    column: requests
+    purpose: whether requests and invites are pushed (B93)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.notification_preferences
+    column: trip_changes
+    purpose: whether trip changes and cancellations are pushed (B93)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.notification_preferences
+    column: reminders
+    purpose: whether reminders before a trip are pushed (B93)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.notification_preferences
+    column: messages
+    purpose: whether new messages are pushed (B93)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.notification_preferences
+    column: saved_rides
+    purpose: whether saved-ride matches are pushed (B93)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.notification_preferences
+    column: updated_at
+    purpose: when the switches were last saved (B93)
+    sensitivity: R
+    source: system
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
   - table: public.places
     column: id
     purpose: the place id (02 §6.2.2)
@@ -3635,7 +3833,7 @@ entries:
 
   - table: private.route_cache
     column: key
-    purpose: 'sha256 of the profile, the rounded stop coordinates, the time bucket and the OSRM dataset version; reveals no coordinate'
+    purpose: 'sha256 of the profile, the rounded stop coordinates and the OSRM dataset version; reveals no coordinate'
     sensitivity: M
     source: derived
     visible_to: [system]
@@ -7939,6 +8137,50 @@ entries:
     retention_job: 'none'
     on_account_deletion: 'kept with the trip'
     tag: X3
+  - table: public.trips
+    column: final_paid_seats
+    purpose: 'how many seats shared the cost when the trip stopped'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the trip (02 §6.3.3)'
+    retention_job: 'none'
+    on_account_deletion: 'kept with the trip'
+    tag: X3
+  - table: public.trips
+    column: settle_l_per_100km
+    purpose: 'the fuel figure of the car, kept when the trip stopped'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the trip (02 §6.3.3)'
+    retention_job: 'none'
+    on_account_deletion: 'kept with the trip'
+    tag: X3
+  - table: public.trips
+    column: settle_kwh_per_100km
+    purpose: 'the electricity figure of the car, kept when the trip stopped'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the trip (02 §6.3.3)'
+    retention_job: 'none'
+    on_account_deletion: 'kept with the trip'
+    tag: X3
+  - table: public.trips
+    column: settle_pending_review
+    purpose: 'whether that figure was awaiting review when the trip stopped'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the trip (02 §6.3.3)'
+    retention_job: 'none'
+    on_account_deletion: 'kept with the trip'
+    tag: X3
   - table: public.ride_requests
     column: price_seen_minor
     purpose: 'the price per seat the passenger was shown, in cents'
@@ -7953,6 +8195,28 @@ entries:
   - table: public.bookings
     column: price_locked_minor
     purpose: 'the price per seat locked at acceptance, in cents'
+    sensitivity: M
+    source: derived
+    visible_to: ['self (the passenger)', "the trip's driver"]
+    legal_basis: membership
+    retention: 'kept with the booking (02 §6.4.5)'
+    retention_job: 'none'
+    on_account_deletion: "kept; the member's id on the booking is set null (02 §6.4.5)"
+    tag: X3
+  - table: public.bookings
+    column: price_final_minor
+    purpose: 'what the seat cost in the end, in cents'
+    sensitivity: M
+    source: derived
+    visible_to: ['self (the passenger)', "the trip's driver"]
+    legal_basis: membership
+    retention: 'kept with the booking (02 §6.4.5)'
+    retention_job: 'none'
+    on_account_deletion: "kept; the member's id on the booking is set null (02 §6.4.5)"
+    tag: X3
+  - table: public.bookings
+    column: price_counted
+    purpose: 'whether the seat shared the cost of the trip'
     sensitivity: M
     source: derived
     visible_to: ['self (the passenger)', "the trip's driver"]

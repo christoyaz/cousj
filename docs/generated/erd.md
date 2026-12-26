@@ -4,10 +4,25 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-54 tables in the schemas `public`, `private`, `svc` and `wallet`, 103 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+57 tables in the schemas `public`, `private`, `svc` and `wallet`, 105 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
+  private_audit_bridges {
+    int8 id PK
+    int8 checkpoint_id FK
+    int8 row_id
+    bytea row_hash
+    int8 after_id "nullable"
+    bytea after_hash "nullable"
+  }
+  private_audit_checkpoints {
+    int8 id PK
+    timestamptz at
+    int8 head_id
+    bytea head_hash
+    int4 purged
+  }
   private_audit_log {
     int8 id PK
     timestamptz at
@@ -235,6 +250,8 @@ erDiagram
     int8 fuel_price_id FK "nullable"
     int8 electricity_price_id FK "nullable"
     int8 fx_rate_id FK "nullable"
+    int8 price_final_minor "nullable"
+    bool price_counted
   }
   public_campuses {
     uuid id PK
@@ -436,6 +453,15 @@ erDiagram
     uuid client_request_id "nullable"
     timestamptz created_at
     text reason_code "nullable"
+  }
+  public_notification_preferences {
+    uuid member_id PK, FK
+    bool requests
+    bool trip_changes
+    bool reminders
+    bool messages
+    bool saved_rides
+    timestamptz updated_at
   }
   public_notifications {
     uuid id PK
@@ -750,6 +776,10 @@ erDiagram
     price_mode price_mode
     int8 price_cap_minor "nullable"
     bool peak_applied "nullable"
+    int2 final_paid_seats "nullable"
+    numeric settle_l_per_100km "nullable"
+    numeric settle_kwh_per_100km "nullable"
+    bool settle_pending_review "nullable"
   }
   public_user_roles {
     uuid user_id PK, FK
@@ -797,6 +827,7 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  private_audit_checkpoints ||--o{ private_audit_bridges : "audit_bridges_checkpoint_id_fkey"
   public_profiles ||--o| private_home_points : "home_points_user_id_fkey"
   public_profiles ||--o| private_identity_links : "identity_links_user_id_fkey"
   public_notifications ||--o{ private_notification_outbox : "notification_outbox_notification_id_fkey"
@@ -845,6 +876,7 @@ erDiagram
   public_trips ||--o{ public_live_sessions : "live_sessions_trip_id_fkey"
   public_conversations ||--o{ public_messages : "messages_conversation_id_fkey"
   public_profiles |o--o{ public_messages : "messages_sender_id_fkey"
+  public_profiles ||--o| public_notification_preferences : "notification_preferences_member_id_fkey"
   public_profiles ||--o{ public_notifications : "notifications_user_id_fkey"
   public_campuses ||--o{ public_passenger_requests : "passenger_requests_campus_id_fkey"
   public_bookings |o--o{ public_passenger_requests : "passenger_requests_matched_booking_id_fkey"

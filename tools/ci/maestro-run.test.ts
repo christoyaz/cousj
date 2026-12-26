@@ -130,6 +130,14 @@ describe('what a flow is given', () => {
     expect(flowEnv('publish/one-day-to-campus.yaml', now)).toEqual({});
   });
 
+  // map-01 part 2 and priv-01 search for the same seeded trip as find-01, so the lane can run them too.
+  it.each(['map/sheet-heights-results.yaml', 'privacy/location-denied-works.yaml'])(
+    'gives %s the searcher and the day, as the search flow',
+    (flow) => {
+      expect(flowEnv(flow, now)).toEqual(searcher('Tomorrow'));
+    },
+  );
+
   it.each([
     'requests/declined.yaml',
     'requests/withdrawn.yaml',
@@ -195,6 +203,33 @@ describe('what a flow is given', () => {
   it('gives the two-persona rating flow a cleared browser and the longer limit', () => {
     expect(flowEnv('e4/double-blind.yaml', now)).toEqual({ CLEAR_CHROME: 'yes' });
     expect(flowTimeoutMs('e4/double-blind.yaml')).toBe(900_000);
+  });
+
+  // find-02 and find-03 need a pin no seed holds: Rana posts it through the app's own RPC, on T1 for the driver who
+  // should see her, and on T2 (to CSM, the same day and time as the pin) for the driver who must not.
+  it.each([
+    ['find/post-pin-invited.yaml', 'a2800000-0000-4000-8000-000000000001'],
+    ['find/two-campuses.yaml', 'a2800000-0000-4000-8000-000000000002'],
+  ])('posts a CST pin before %s', (file, trip) => {
+    const sql = flowSql(file) ?? '';
+    for (const part of [
+      'public.create_passenger_request(',
+      'rana.nassar@net.demo.usj.test',
+      "code = 'CST'",
+      trip,
+      'set local role authenticated',
+      'raise exception',
+    ])
+      expect(sql).toContain(part);
+    expect(readFileSync(join(repoRoot, 'e2e/maestro', file), 'utf8')).toContain('  - core');
+  });
+
+  // Its passenger half signs in on the same browser.
+  it('clears Chrome between the two personas of the invite flow', () => {
+    expect(flowEnv('find/post-pin-invited.yaml', new Date('2026-12-26T10:00:00Z'))).toEqual({
+      CLEAR_CHROME: 'yes',
+    });
+    expect(flowTimeoutMs('find/post-pin-invited.yaml')).toBe(900_000);
   });
 
   // The weekly flow searches a day of Karim's seeded weekly trip (demo-series.json S1, Tuesday to Friday) after

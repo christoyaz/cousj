@@ -5,11 +5,14 @@ import {
   adminEscalateReport,
   adminGetReport,
   adminGetReportConversation,
+  adminLiftDepartedBan,
   adminListReports,
+  adminSanctionDeparted,
   adminRemoveMessage,
   adminSecurityCancel,
   adminReopenReport,
   createClient,
+  type DepartedClient,
   reportFilterArgs,
   type Database,
   type GetReportClient,
@@ -26,7 +29,7 @@ type Answer = () => Promise<{ data: unknown; error: unknown; status: number }>;
 
 function rpcClient(answer: Answer) {
   const calls: { name: string; args: unknown; signal: AbortSignal }[] = [];
-  const client: ListReportsClient & GetReportClient & ReportActionClient = {
+  const client: ListReportsClient & GetReportClient & ReportActionClient & DepartedClient = {
     rpc: (name: string, args?: unknown) => ({
       abortSignal: (signal: AbortSignal) => {
         calls.push({ name, args, signal });
@@ -384,5 +387,31 @@ describe('adminSecurityCancel', () => {
       p_scope: 'series_future',
       p_user_message: 'Fictitious note.',
     });
+  });
+});
+
+describe('the calls on a deleted member’s report (B40)', () => {
+  it('sends the decision with its step and reason', async () => {
+    const { client, calls } = rpcClient(ok({ report_id: ID, action: 'ban', ends_at: null }));
+    const { data } = await adminSanctionDeparted(
+      client,
+      ID,
+      'ban',
+      REASON,
+      new AbortController().signal,
+    );
+    expect(data).toEqual({ reportId: ID, action: 'ban', endsAt: null });
+    expect(calls.map((c) => [c.name, c.args])).toEqual([
+      ['admin_sanction_departed', { p_report_id: ID, p_action: 'ban', p_reason: REASON }],
+    ]);
+  });
+
+  it('sends the lift of the ban', async () => {
+    const { client, calls } = rpcClient(ok({ report_id: ID, still_banned: false }));
+    const { data } = await adminLiftDepartedBan(client, ID, REASON, new AbortController().signal);
+    expect(data).toEqual({ reportId: ID, stillBanned: false });
+    expect(calls.map((c) => [c.name, c.args])).toEqual([
+      ['admin_lift_departed_ban', { p_report_id: ID, p_reason: REASON }],
+    ]);
   });
 });
