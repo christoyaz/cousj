@@ -38,7 +38,7 @@ key (public by design: the staging console's `/config.js` carries it) is in a fi
 
 Steps (the key stays in the environment, never on a command line):
 
-1. `read -rs COUSJ_LOAD_APIKEY < /tmp/lt/staging-key && export COUSJ_LOAD_APIKEY` (the key is never on a command line)
+1. `read -rs COUSJ_LOAD_APIKEY < /tmp/lt/staging-key; export COUSJ_LOAD_APIKEY` (a `;`, not `&&`: a key file without a final newline makes `read` return 1, and `&&` would then skip the export) (the key is never on a command line)
 2. `node tools/load/tokens.ts --api https://api.cousj-staging.duckdns.org --out /tmp/lt/staging-tokens.json --count 20`
    (the minter's every hop stays on our staging API and identity provider; the sign-in is the app's own PKCE flow).
    It signs in with the public demo password of the repository. If staging's members have another one the minter stops
@@ -61,7 +61,7 @@ Run it from a machine that is not the host, never through a tunnel (01 §5.6.3).
 k6 summary, the host size) and the measured profile in the STI sheet. The runner refuses `--profile peak` on staging until
 Christo allows that size and the runner is changed.
 
-## The stepped first-search run (staging; waits for Christo's go)
+## The stepped first-search run (staging; waits for Christo's go; run once, 26 Dec 2026)
 
 What it answers: how much a member's first search costs when 5, 10 and then 20 members search at once, and which part of the
 host bends. `tools/load/search-steps.ts`: 5 members search at once, 150 s of quiet, 10 at once, 150 s of quiet, 20 at once, 10 s,
@@ -74,7 +74,7 @@ step failed, follows no redirect, and prints times and counts only (never a mess
 
 1. The same "before it starts" list as above (no deploy in any of the five states, free memory watched).
 2. `node tools/load/tokens.ts --api https://api.cousj-staging.duckdns.org --out /tmp/lt/staging-tokens.json --count 20`
-3. `read -rs COUSJ_LOAD_APIKEY < /tmp/lt/staging-key && export COUSJ_LOAD_APIKEY`, then `COUSJ_STEPS_GO=yes node tools/load/search-steps.ts --api https://api.cousj-staging.duckdns.org --tokens /tmp/lt/staging-tokens.json`
+3. `read -rs COUSJ_LOAD_APIKEY < /tmp/lt/staging-key; export COUSJ_LOAD_APIKEY` (a `;`, not `&&`: a key file without a final newline makes `read` return 1, and `&&` would then skip the export), then `COUSJ_STEPS_GO=yes node tools/load/search-steps.ts --api https://api.cousj-staging.duckdns.org --tokens /tmp/lt/staging-tokens.json`
 
 On the host, four windows, started before step 1; the markers are the step start and end times the script prints:
 
@@ -98,6 +98,8 @@ Reading: a client maximum far above the database's max_ms means the wait is in t
 first two windows say which); step 3 slower than step 1 by about the number of members is a queue on 2 CPUs; a fast step 4 is
 first-call cost (plan, worker, connection). The local reference, the whole stack on 2 CPUs, is in
 `evidence/load/2026-12-24-staging-reads.md`: 20 first searches took a median of 0.44 to 0.77 s (largest 0.92 s) there, against 1.14 to 2.85 s as the client saw them on staging at 04:57Z (0.76 to 2.9 s in the server's log).
+
+Run once on 26 Dec 2026 (55 searches, none failed; medians 733, 799, 1,446 and 590 ms): `evidence/load/2026-12-26-staging-stepped-search.md`. The student's PC manager decided not to run it again without a new reason.
 
 ## The signed-in scenarios (local stack; on staging only the small run above)
 
