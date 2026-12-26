@@ -13,6 +13,9 @@ repair by hand: the person on call keeps the database and its backups as evidenc
 Owed by X6: a dispute over held money audits as `dispute.resolve`, which is removed at 12 months; widen the
 money exemption then.
 
+The console member page's `system_cancellations` count is read from the audit log, so it now covers about the
+last 12 months.
+
 What it cannot see: rows removed from the end since the last nightly checkpoint, and anyone with the database owner's
 rights who rewrites the checkpoints too. Backups hold the only copy outside the database.
 
