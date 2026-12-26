@@ -241,6 +241,35 @@ describe('NavigateRoute (M37)', () => {
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
+  it('does not go back again when the page was already left while a saved app was opening', async () => {
+    // Fault found in review (24 Dec 2026, trip day thread): with a saved app the page is blank until the phone has
+    // taken the link. The system back of that moment pops this page; the finished hand-over then called `back`
+    // once more and popped the trip day too, ending on Home.
+    await AsyncStorage.setItem(NAV_APP_KEY, 'waze');
+    let taken: (value: boolean) => void = () => undefined;
+    openURL.mockReturnValue(new Promise<boolean>((resolve) => (taken = resolve)));
+    const view = await renderWithI18n(<NavigateRoute />);
+    await waitFor(() => expect(openURL).toHaveBeenCalledTimes(1));
+    await view.unmount(); // the system back, or a swipe: the router has popped this page
+    taken(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('does not go back again when the page was left while a chosen app was opening', async () => {
+    let taken: (value: boolean) => void = () => undefined;
+    openURL.mockReturnValue(new Promise<boolean>((resolve) => (taken = resolve)));
+    const view = await renderWithI18n(<NavigateRoute />);
+    await fireEvent.press(await waze());
+    await waitFor(() => expect(openURL).toHaveBeenCalledTimes(1));
+    await view.unmount();
+    taken(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mockBack).not.toHaveBeenCalled();
+    // The phone did take the link, so its name is still remembered.
+    expect(await AsyncStorage.getItem(NAV_APP_KEY)).toBe('waze');
+  });
+
   it('says so when no stop is left, and opens nothing', async () => {
     await AsyncStorage.setItem(NAV_APP_KEY, 'waze');
     mockRespond = reads(() => ok({ ...stopsAnswer, stops: [] }));
