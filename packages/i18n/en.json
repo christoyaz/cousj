@@ -540,7 +540,7 @@
   "console.fuel.reject.title": "Reject the fuel table of {{date}}",
   "console.fuel.source.admin": "Entered by an admin",
   "console.fuel.source.ipt": "IPT page",
-  "console.fuel.status.approved": "In use",
+  "console.fuel.status.approved": "Approved",
   "console.fuel.status.rejected": "Rejected",
   "console.fuel.status.superseded": "Replaced",
   "console.fuel.title": "Fuel price",

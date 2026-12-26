@@ -221,6 +221,31 @@ describe('FuelPage', () => {
     expect(await within(inUse).findByText('2,000,000 L.L.')).toBeTruthy();
   });
 
+  it('says both that the fetch failed and that the price is old', async () => {
+    setup(() =>
+      ok(
+        body({
+          health: { ...health, stale: true, last_failure_at: '2027-03-10T09:00:00+00:00' },
+        }),
+      ),
+    );
+    expect(await screen.findByText('Last fetch failed')).toBeTruthy();
+    expect(screen.getByText('Older than 7 days')).toBeTruthy();
+  });
+
+  it('calls every approved week approved, not only the one in use', async () => {
+    setup(() => ok(body({ rows: [row({}), row({ id: 2, effective_on: '2027-02-23' })] })));
+    const table = await screen.findByRole('table', { name: 'Past weeks' });
+    expect(within(table).getAllByText('Approved')).toHaveLength(2);
+  });
+
+  it('points to older weeks for a grade whose price is not among these', async () => {
+    setup(() => ok(body({ next_before: '2027-03-02' })));
+    const inUse = await screen.findByRole('region', { name: 'Fuel price in use' });
+    expect(within(inUse).getByText('2,000,000 L.L.')).toBeTruthy();
+    expect(within(inUse).getByText(/^Not among these weeks/)).toBeTruthy();
+  });
+
   it('loads older weeks on request', async () => {
     const { calls } = setup((call) =>
       ok(

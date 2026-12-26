@@ -28,7 +28,7 @@ const NOTES = [
   'diesel_gt_25pct',
   'jump_over_bound',
 ] as const;
-const STATUSES = ['approved', 'pending', 'rejected', 'superseded'] as const;
+const STATUSES = ['approved', 'rejected', 'superseded'] as const;
 
 /** A value this build knows, or undefined: a newer server's code is worded generically, never shown raw. */
 const known = <T extends string>(list: readonly T[], value: string) =>
@@ -146,22 +146,22 @@ export function FuelPage() {
         <h2 id="fuel-in-use" className="text-lg font-semibold">
           {t('console.fuel.inUse')}
         </h2>
-        {inUse.length === 0 ? (
+        {inUse.length === 0 && !query.hasNextPage ? <p>{t('console.fuel.none')}</p> : null}
+        <dl className="flex flex-wrap gap-6">
+          {inUse.map((row) => (
+            <div key={row.id}>
+              <dt className="text-sm text-muted-foreground">
+                <Grade value={row.grade} />
+              </dt>
+              <dd className="text-xl font-semibold">{lbp(row.price_lbp_per_20l)}</dd>
+              <dd className="text-sm text-muted-foreground">{day(row.effective_on)}</dd>
+            </div>
+          ))}
+        </dl>
+        {inUse.length < GRADES.length && query.hasNextPage ? (
           // Older weeks not loaded yet may hold the price in use.
-          <p>{t(query.hasNextPage ? 'console.fuel.olderOnly' : 'console.fuel.none')}</p>
-        ) : (
-          <dl className="flex flex-wrap gap-6">
-            {inUse.map((row) => (
-              <div key={row.id}>
-                <dt className="text-sm text-muted-foreground">
-                  <Grade value={row.grade} />
-                </dt>
-                <dd className="text-xl font-semibold">{lbp(row.price_lbp_per_20l)}</dd>
-                <dd className="text-sm text-muted-foreground">{day(row.effective_on)}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
+          <p>{t('console.fuel.olderOnly')}</p>
+        ) : null}
       </section>
 
       {heldDates.map((date) => {
@@ -255,7 +255,8 @@ function Health({ page }: { page: FuelPrices }) {
   if (page.held.length > 0) badges.push({ tone: 'warning', label: t('console.fuel.health.held') });
   if (failedAt !== null) {
     badges.push({ tone: 'error', label: t('console.fuel.health.failed') });
-  } else if (health.stale) {
+  }
+  if (health.stale) {
     badges.push({ tone: 'warning', label: t('console.fuel.health.stale') });
   }
   if (badges.length === 0) {
