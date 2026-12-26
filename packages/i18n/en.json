@@ -1014,6 +1014,8 @@
   "emergency.share": "Share trip details",
   "emergency.share.failed": "We couldn't get the trip details. You can still call.",
   "emergency.text.arriving": "Arriving at {{campus}} by {{time}}.",
+  "emergency.text.car": "Car: {{car}}, plate {{plate}}.",
+  "emergency.text.carNoPlate": "Car: {{car}}.",
   "emergency.text.driver": "Driver: {{name}}.",
   "emergency.text.driving": "I'm driving.",
   "emergency.text.dropoff": "Drop-off near {{place}}.",
