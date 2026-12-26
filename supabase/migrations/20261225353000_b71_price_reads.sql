@@ -48,20 +48,30 @@ begin
   where b.trip_id = p_trip_id and b.passenger_id = p_uid
     and b.status in ('confirmed', 'boarded', 'completed', 'no_show', 'driver_no_show', 'disputed')
   order by b.confirmed_at desc limit 1;
+  -- Before the divisor is frozen, the driver and a seat holder count who will divide at the end: a rider already set
+  -- down or marked stays in (the settlement's own count). Anyone else counts the seats still held.
   select count(*) into v_active from public.bookings as b
-  where b.trip_id = p_trip_id and b.status in ('confirmed', 'boarded');
+  where b.trip_id = p_trip_id and (b.status in ('confirmed', 'boarded')
+    or ((v_t.driver_id = p_uid or v_seat.id is not null) and b.status in ('completed', 'no_show', 'disputed')));
   v_n := case
     when v_t.final_paid_seats is not null then greatest(v_t.final_paid_seats, 1)
     when v_t.driver_id = p_uid or v_seat.id is not null then greatest(v_active, 1)
     else v_active + 1
   end;
-  select * into v_q from private.seat_price(p_trip_id, v_n, now(), v_seat.id);
+  -- A stopped trip is read from its settled seats' rows, so the driver's figure does not drift with later tables.
+  select * into v_q from private.seat_price(p_trip_id, v_n, now(), coalesce(v_seat.id,
+    case when v_t.driver_id = p_uid and v_t.final_paid_seats is not null then
+      (select b.id from public.bookings as b where b.trip_id = p_trip_id and b.price_final_minor is not null
+       order by b.id limit 1) end));
   if v_seat.id is null then
     select r.price_seen_minor into v_seen from public.ride_requests as r
     where r.trip_id = p_trip_id and r.passenger_id = p_uid and r.status = 'pending' and r.expires_at > now()
     order by r.created_at desc limit 1;
   end if;
-  v_amount := coalesce(v_seat.price_final_minor, v_q.amount_minor);
+  -- A seat holder is never shown more than they can be charged: their lock caps it (x3 §3.2); no lock is free.
+  v_amount := coalesce(v_seat.price_final_minor,
+    case when v_seat.id is null then v_q.amount_minor
+      else least(coalesce(v_seat.price_locked_minor, 0), v_q.amount_minor) end);
   return jsonb_build_object(
     'trip_id', p_trip_id,
     'state', case when v_q.breakdown ? 'unavailable' then 'unavailable' when v_amount = 0 then 'free' else 'priced' end,
@@ -141,12 +151,23 @@ begin
       from public.trips as t
       join public.vehicles as c on c.id = t.vehicle_id
       join public.vehicle_models as m on m.id = c.vehicle_model_id
-      where t.id = p_trip_id),
+      where t.id = p_trip_id
+        -- Hidden where get_trip_vehicle hides it: a barred driver's car, and a deleted one once the trip is over.
+        and (t.driver_id = v_uid or (
+          not exists (select 1 from public.profile_private as pp where pp.user_id = t.driver_id
+            and (pp.account_status in ('banned', 'deleting')
+              or (pp.account_status = 'suspended' and pp.suspended_until > now())))
+          and (c.archived_at is null or t.status in ('scheduled', 'boarding', 'in_progress')
+            or (t.status in ('arrived', 'completed')
+              and coalesce(t.arrived_at, t.completed_at) >= now() - interval '1 hour'))))
+        -- A stopped trip kept its figures: a car changed since is not the one they describe.
+        and (t.final_paid_seats is null or (m.l_per_100km is not distinct from t.settle_l_per_100km
+          and m.kwh_per_100km is not distinct from t.settle_kwh_per_100km))),
     'fuel', coalesce(
       (select jsonb_build_object('source', f.source, 'effective_on', f.effective_on)
         from public.fuel_prices as f where f.id = (v ->> 'fuel_price_id')::bigint),
       -- Electricity rows are entered by an admin only.
-      (select jsonb_build_object('source', 'manual', 'effective_on', e.period_month)
+      (select jsonb_build_object('source', 'admin', 'effective_on', e.period_month)
         from public.electricity_prices as e where e.id = (v ->> 'electricity_price_id')::bigint)));
 end;
 $$;
@@ -174,6 +195,10 @@ begin
   if p_departure_at is null then
     perform private.invalid_input('p_departure_at', 'required');
   end if;
+  -- The peak rule walks the days up to the departure: an unbounded one would never end.
+  if not isfinite(p_departure_at) or p_departure_at not between now() - interval '1 day' and now() + interval '1 year' then
+    perform private.invalid_input('p_departure_at', 'out_of_range');
+  end if;
   perform private.rl_hit('preview_seat_share', v_uid::text,
     (private.setting('limits.price_previews_per_10min') #>> '{}')::integer, interval '10 minutes');
   select * into v_quote from private.route_quotes as q
@@ -195,7 +220,12 @@ begin
   where extensions.st_distance(c.location, extensions.st_setsrid(extensions.st_makepoint(
     (v_quote.stops -> e.campus -> 'point' ->> 0)::float8, (v_quote.stops -> e.campus -> 'point' ->> 1)::float8),
     4326)::extensions.geography) <= 1
+  -- A home pin can sit on another campus: a to-campus quote carries the campus arrival time (B15).
+  order by (v_quote.campus_eta_at is not null) = (e.campus = -1) desc, c.id
   limit 1;
+  if v_campus is null then
+    perform private.invalid_input('p_route_quote_id', 'quote_mismatch');
+  end if;
   select q.* into v_q
   from (select 1) as one
   left join public.vehicles as c on c.id = p_vehicle_id

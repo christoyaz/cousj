@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(29);
+select plan(37);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -75,6 +75,26 @@ select is((split_part(pg_temp.price('U-ACC'), ' ', 3))::bigint,
   (select div(230 * x.rate_lbp_per_usd, 100000) * 1000 from public.fx_rates as x where x.status = 'approved'
    order by x.effective_on desc, x.created_at desc limit 1)::bigint, 'LBP from the rate, down to 1,000');
 
+-- The lock caps what a seat holder reads, and a rider set down stays in the divisor.
+update public.bookings set price_locked_minor = 230
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-PIN') and status = 'confirmed';
+select is(split_part(pg_temp.price('U-PIN'), ' ', 2), '230', 'never more than the lock');
+update public.bookings set price_locked_minor = null
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-PIN') and status = 'confirmed';
+select is(pg_temp.price('U-PIN'), 'free 0 0 - -', 'a seat kept with no lock stays free');
+update public.bookings set price_locked_minor = 380
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-PIN') and status = 'confirmed';
+savepoint two;
+insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, pickup_offset_s,
+  window_start_at, window_end_at, edit_seq_seen, leg_duration_s)
+select t.id, pg_temp.uid('U-ACC'), t.driver_id, 'confirmed', 'Zouk Mosbeh', 660, t.departure_at,
+  t.window_end_at, t.edit_seq, 660
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+update public.bookings set status = 'completed'
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-PIN') and status = 'confirmed';
+select is(split_part(pg_temp.price('U-DRV'), ' ', 2), '230', 'a rider set down still divides');
+rollback to savepoint two;
+
 -- Who is left out.
 select is(pg_temp.run('U-ACC', $q$public.get_trip_prices(array[gen_random_uuid()])$q$), '[]'::jsonb,
   'an unknown id is left out');
@@ -94,6 +114,10 @@ select is(pg_temp.breakdown('U-ACC') #>> '{car,source}', (select m.consumption_s
   from public.vehicle_models as m where m.slug = 'fixture-hatch'), 'where the car figure comes from');
 select ok(pg_temp.breakdown('U-ACC') #>> '{fuel,source}' is not null, 'and the fuel price');
 select ok(pg_temp.breakdown('U-ACC')::text !~ 'ceiling|full_cost', 'never the ceiling');
+savepoint barred;
+update public.profile_private set account_status = 'banned' where user_id = pg_temp.uid('U-DRV');
+select is(pg_temp.breakdown('U-PIN') ->> 'car', null, 'a barred driver''s car is not named');
+rollback to savepoint barred;
 update public.fuel_prices set status = 'superseded' where status = 'approved';
 select svc.ingest_fuel_price('2026-10-02', 4100000, 4120000, 4000000, repeat('d', 64));
 select is(pg_temp.breakdown('U-PIN') ->> 'per_seat_minor', '380', 'a seat holder reads the rows of their booking');
@@ -109,6 +133,9 @@ select is((select concat_ws(' ', r ->> 'per_seat_minor', r ->> 'my_locked_minor'
   from jsonb_array_elements(pg_temp.run('U-PIN',
     $q$public.get_trip_prices(array['a2800000-0000-4000-8000-000000000001']::uuid[])$q$)) as r), '380 380 380',
   'a settled seat shows its final amount');
+update public.fuel_prices set status = 'superseded' where status = 'approved';
+select svc.ingest_fuel_price('2026-10-09', 4500000, 4520000, 4400000, repeat('e', 64));
+select is(split_part(pg_temp.price('U-DRV'), ' ', 2), '380', 'the driver''s figure for a finished trip does not drift');
 
 -- The preview before publishing.
 create temp table quote (id uuid);
@@ -137,6 +164,10 @@ select is(pg_temp.preview('U-DRV', null, now() + interval '1 day') ->> 'state', 
 select is(pg_temp.preview('U-ACC', null, now() + interval '1 day') #>> '{}', 'invalid_input quote_unknown',
   'only the caller''s quote');
 select is(pg_temp.preview('U-DRV', null, null) #>> '{}', 'invalid_input required', 'a departure is needed');
+select is(pg_temp.preview('U-DRV', null, 'infinity') #>> '{}', 'invalid_input out_of_range', 'no endless departure');
+select is(pg_temp.preview('U-DRV', null, '-infinity') #>> '{}', 'invalid_input out_of_range', 'either way');
+select is(pg_temp.preview('U-DRV', null, now() + interval '2 years') #>> '{}', 'invalid_input out_of_range',
+  'nor years ahead');
 
 -- The rate limits (x3 §4.1).
 update public.app_settings set value = '1' where key like 'limits.price\_%';
