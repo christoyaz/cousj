@@ -798,3 +798,24 @@ Deno.test('a 2 MB filter or style is read in one pass', () => {
     assert.ok(performance.now() - started < 3000, name);
   }
 });
+
+// Round 1 of the review: each allowed text alone, and together another date or figure.
+Deno.test('the filter is the calendar as a whole, not any of its words in any order', () => {
+  const only = (body: string) =>
+    filtered(`<div><table><tbody><tr>${body}</tr></tbody></table></div>`);
+  refused({
+    'a date alone': only('<td><a>02</a></td><td>October 2026</td>'),
+    'a date over two cells': only('<th>25</th><td>October 2026</td>'),
+    'no calendar at all': filtered('<div></div>'),
+    'a figure cut by comments': changed('href="#">1<', 'href="#">2<!-- -->8<!-- -->45<'),
+    'two links in a cell': changed('href="#">1</a>', 'href="#">1</a><a href="#">2</a>'),
+    'two months in a cell': changed(
+      'class>September 2026<',
+      'class>September 2026<!-- -->October 2026<',
+    ),
+    'another month over the days': changed('>September 2026</span>', '>October 2026</span>'),
+    'a day too many': changed('href="#">7</a></td>', 'href="#">7</a></td><td><a>8</a></td>'),
+    'a day that no month has': changed('href="#">1<', 'href="#">32<'),
+    'a week that no year has': changed('scope="row">36<', 'scope="row">54<'),
+  });
+});
