@@ -1,5 +1,6 @@
 -- B72 (design x3-pricing-impact §5.1, 06 §9.14): the console's Impact USJ block. admin_stats as in
 -- 20261225353500 but for the impact key.
+-- replaces: public.admin_stats 20261225353500
 
 create or replace function public.admin_stats(p_from date, p_to date, p_campus_id uuid default null) returns jsonb
 language plpgsql stable security definer set search_path = ''

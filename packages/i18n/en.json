@@ -988,7 +988,7 @@
   "console.stats.impact.filters": "The period and the campus do not change these figures.",
   "console.stats.impact.how": "How is this calculated?",
   "console.stats.impact.how.co2": "CO₂: 2.348 kg for each litre of petrol (US Environmental Protection Agency).",
-  "console.stats.impact.how.fuel": "Fuel: the road distance from each passenger's pickup or drop-off point to campus, at 8.0 litres per 100 km for a petrol car, less their share of the driver's detour, weighted by how they say they would have travelled.",
+  "console.stats.impact.how.fuel": "Fuel: the road distance from each passenger's pickup or drop-off point to campus, at the consumption of their own car (8.0 litres per 100 km when they have none; nothing for an electric car), counted in full, by half (no answer) or not at all, by how they say they would have travelled, less their share of the driver's detour.",
   "console.stats.impact.how.money": "Money: the fuel not bought, at the fuel price of each ride. It reads as not available while any counted ride has no fuel price.",
   "console.stats.impact.how.steps": "Every member's counted rides this semester. They are added in steps, so the latest rides may not show yet.",
   "console.stats.impact.kg": "about {{value}} kg",
