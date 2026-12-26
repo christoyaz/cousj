@@ -11,13 +11,15 @@ import { useAppTheme } from '../theme/theme';
 import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { withAlpha } from './colour';
-import { RIPPLE } from './state';
+import { DISABLED, RIPPLE } from './state';
 
 export interface ToggleChipProps {
   label: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
+  /** A colour the label names, drawn as a dot before it (the car colours, X1-4). */
+  swatch?: string;
   /** A radio in a group of chips (DateChips); a checkbox by default. */
   kind?: 'checkbox' | 'radio';
   testID?: string;
@@ -28,6 +30,7 @@ export function ToggleChip({
   checked,
   onChange,
   disabled = false,
+  swatch,
   kind = 'checkbox',
   testID = 'toggle-chip',
 }: ToggleChipProps) {
@@ -87,6 +90,20 @@ export function ToggleChip({
             />
           </View>
         ) : null}
+        {swatch === undefined ? null : (
+          <View
+            testID={`swatch-${testID}`}
+            style={{
+              width: theme.space['4'],
+              height: theme.space['4'],
+              borderRadius: theme.radius.full,
+              borderWidth: 1,
+              borderColor: theme.colors.outline,
+              backgroundColor: swatch,
+              opacity: disabled ? DISABLED : 1,
+            }}
+          />
+        )}
         <AppText role="chip" style={{ color: ink, flexShrink: 1, textAlign: 'auto' }}>
           {label}
         </AppText>
