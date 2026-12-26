@@ -50,6 +50,7 @@ import { NotificationsPromptHost } from '../../notifications/NotificationsPrompt
 import { RequestSeatSheet, type RequestStop } from './RequestSeatSheet';
 import { TripChangeSheet } from './TripChangeSheet';
 import { prospectStops, type ProspectStops } from '../prospect-stops';
+import { TripCar } from '../../vehicles';
 import { TripDetailSheet, type TripDetailSheetProps } from './TripDetailSheet';
 
 /** The error reference of M27's and M26's refusals (05 §4.4). */
@@ -312,7 +313,9 @@ function DriverCard({
   open,
   weeklyDays,
   onLeave,
+  tripId,
 }: {
+  tripId: string;
   driver: Shown['driver'];
   driverId: string | null;
   open: boolean;
@@ -336,6 +339,7 @@ function DriverCard({
       rating={query.status === 'ready' ? query.card.rating : driver.rating}
       reliability={query.status === 'ready' ? query.card.reliability : driver.reliability}
       onClose={onLeave}
+      car={open ? <TripCar tripId={tripId} onCard /> : null}
       {...(driverId === null
         ? {}
         : {
@@ -701,6 +705,8 @@ export function PassengerTrip({
         viewer={viewer}
         now={now}
         onDriverPress={() => setCard(true)}
+        // Read again when the seat changes: the plate is the server's to give or to hold back (X1-2).
+        car={<TripCar key={`${page?.relation ?? 'none'}:${shown.seat ?? ''}`} tripId={tripId} />}
         stops={shown.stops ?? undefined}
         onSheetHeight={setSheetHeight}
       />
@@ -729,6 +735,7 @@ export function PassengerTrip({
       <NotificationsPromptHost show={requested} context="request" name={shown.driver.name} />
       <ModalSheet visible={card} onDismiss={() => setCard(false)} testID="trip.driver.sheet">
         <DriverCard
+          tripId={tripId}
           driver={shown.driver}
           driverId={shown.driverId}
           open={card}

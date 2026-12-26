@@ -206,7 +206,7 @@ export function ConversationRoute() {
               if (id.startsWith(PENDING)) resend(id.slice(PENDING.length));
             }}
             onBack={onBack}
-            onOpenPerson={() => router.push(`/person/${other.id}`)}
+            onOpenPerson={() => router.push(`/person/${other.id}?context=trip:${trip.id}`)}
             onOpenTrip={() => router.push(`/trip/${trip.id}`)}
             onReport={(id) => {
               if (sheet !== 'closed') return;

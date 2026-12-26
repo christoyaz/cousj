@@ -10,6 +10,7 @@
 import type { PersonCard } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import type { AppIconName } from '@cousj/design-tokens/icons';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
@@ -35,6 +36,8 @@ export interface PersonCardScreenProps {
   onBlock?: () => void;
   /** As a sheet: its visible Close (a11y P9, G8: no drag-only way out). */
   onClose?: () => void;
+  /** The driver's car on this trip (X1, review-log X1-11). */
+  car?: ReactNode;
 }
 
 function Line({ icon, text }: { icon: AppIconName; text: string }) {
@@ -59,6 +62,7 @@ export function PersonCardScreen({
   onReport,
   onBlock,
   onClose,
+  car,
 }: PersonCardScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -97,6 +101,7 @@ export function PersonCardScreen({
         )}
         <Line icon="usjAccount" text={t('person.signedInWithUsj')} />
         {faculty === null ? null : <Line icon="faculty" text={faculty} />}
+        {car}
         {weeklyDays === null ? null : (
           <Line icon="repeat" text={t('person.drivesThisTrip', { days: weeklyDays })} />
         )}

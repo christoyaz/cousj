@@ -5,7 +5,7 @@
 // its route to read get_trip again (onChanged). The driver row opens M35 in a sheet. A trip neither read knows is
 // "no longer available". The writes are faked; the find session is the real one.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import type { PassengerTrip as BookedTrip, RequesterTrip, SearchTrip } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
@@ -112,6 +112,13 @@ jest.mock('../../chat', () => ({
     retry: mockChatsRetry,
     refresh: jest.fn(),
   }),
+}));
+
+// The car line's own read (get_trip_vehicle): no car here; what it shows is TripCar's own test.
+const mockCarRead = jest.fn(() => Promise.resolve({ data: { car: null }, error: null }));
+jest.mock('@cousj/api-client', () => ({
+  ...jest.requireActual<object>('@cousj/api-client'),
+  getTripVehicle: () => mockCarRead(),
 }));
 
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
@@ -730,6 +737,33 @@ describe('PassengerTrip (M26, a passenger)', () => {
     );
     expect(screen.getByText('Signed in with a USJ account')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Report' })).toBeNull();
+  });
+
+  it("shows the driver's car on the driver card too (05 M35, X1)", async () => {
+    searched();
+    const answer = {
+      make: 'Zephyrine',
+      model: 'Moulin',
+      category: 'family_sedan',
+      colour: 'grey',
+      plate: null,
+    };
+    mockCarRead.mockResolvedValue({ data: { car: answer }, error: null } as never);
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    expect(await screen.findAllByText('Grey Zephyrine Moulin')).toHaveLength(1);
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Maya Khoury, Verified, 2 seats left' }),
+    );
+    expect(await screen.findAllByText('Grey Zephyrine Moulin')).toHaveLength(2);
+    mockCarRead.mockResolvedValue({ data: { car: null }, error: null });
   });
 
   it('opens the driver card at once when asked (from M23)', async () => {
@@ -1741,5 +1775,33 @@ describe('PassengerTrip, a seat cancel refused as out of date (05 §4.4)', () =>
     expect(mockCancel).toHaveBeenCalled();
     expect(onClosed).toHaveBeenCalledTimes(1);
     expect(onChanged).not.toHaveBeenCalled();
+  });
+});
+
+describe('PassengerTrip (M26): the car line follows the seat (B57; X1-2)', () => {
+  it('reads the car again once the seat is confirmed, so its plate shows', async () => {
+    let show: (next: BookedTrip | RequesterTrip) => void = () => undefined;
+    function Harness() {
+      const [shown, set] = useState<BookedTrip | RequesterTrip>(page);
+      useEffect(() => {
+        show = set;
+      }, []);
+      return (
+        <PassengerTrip
+          tripId={TRIP}
+          page={shown}
+          onChanged={jest.fn()}
+          onClosed={jest.fn()}
+          now={NOW}
+        />
+      );
+    }
+    mockCarRead.mockClear();
+    await renderWithI18n(<Harness />);
+    expect(mockCarRead).toHaveBeenCalledTimes(1);
+    await act(() => show(booked));
+    expect(mockCarRead).toHaveBeenCalledTimes(2);
+    await act(() => show(page));
+    expect(mockCarRead).toHaveBeenCalledTimes(3);
   });
 });

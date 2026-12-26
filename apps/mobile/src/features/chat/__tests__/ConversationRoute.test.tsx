@@ -287,7 +287,9 @@ describe('ConversationRoute: M42', () => {
     reads();
     await renderWithI18n(<ConversationRoute />);
     await fireEvent.press(screen.getByRole('button', { name: /Karim Haddad/ }));
-    expect(mockRouter.push).toHaveBeenLastCalledWith(`/person/${KARIM}`);
+    expect(mockRouter.push).toHaveBeenLastCalledWith(
+      expect.stringMatching(new RegExp(`^/person/${KARIM}\\?context=trip:[0-9a-f-]{36}$`)),
+    );
     await fireEvent(screen.getByRole('button', { name: /Karim Haddad/ }), 'accessibilityAction', {
       nativeEvent: { actionName: 'openTrip' },
     });
