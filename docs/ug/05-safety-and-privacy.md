@@ -4,7 +4,7 @@
 
 This chapter says what CoUSJ does with your information, what you can control, and what to do when something goes wrong. It starts with what the app shows today and says, section by section, what is not connected yet.
 
-> **Status.** Read in the code on `main`, not run on a phone. **Built:** the Privacy centre, "What CoUSJ keeps about you", Consents, **Download my data**, **Delete my account**, **Report**, **Block**, **Blocked members**, **My reports**, the person card, Settings, Help & contact, and the suspended or closed account page. The Emergency screen is built and switched off. This chapter is checked again against the app at B109.
+> **Status.** Read in the code on `main`, not run on a phone. **Built:** the Privacy centre, "What CoUSJ keeps about you", Consents, **Download my data**, **Delete my account**, **Report**, **Block**, **Blocked members**, **My reports**, the person card, Settings, Help & contact, and the suspended or closed account page. **Not built yet:** the Emergency screen. This chapter is checked again against the app at B109.
 
 ## 5.1 What others see about you
 
@@ -81,6 +81,7 @@ Open **Profile**, **Privacy centre**, **Delete my account**. The page says what 
 - Right away you are signed out on every phone, and rides and seats that have not started are cancelled (no fee, no mark). A trip in progress keeps going; if you drive it, you can finish it.
 - Your account is deleted between the seventh and the tenth day, or later while a trip, a disputed seat or a mark that can still be contested is not over. No e-mail is sent.
 - Finished trips, bookings, reports and moderators' decisions stay without your name; a copy of what was filed in a report keeps names until the report is deleted.
+- If a report about you is still open, a suspension is running or you are banned, a one-way code with no name and no e-mail is kept, so a new account cannot start while it stands.
 
 ## 5.4 Block and report
 

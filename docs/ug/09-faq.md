@@ -50,7 +50,7 @@ CoUSJ does not monitor trips. In danger, call 112 (police), 140 (Red Cross) or 1
 From their person card, with **Block** or **Report**; a chat's **⋯** menu also has **Report**. Blocked people are listed in **Profile**, **Blocked members**. **Profile**, **My reports** lists the reports you sent and their status (chapter 05).
 
 **How do I get a copy of my data, or delete my account?**
-**Profile**, **Privacy centre**, **Download my data** gives you a file, once a day. **Profile**, **Privacy centre**, **Delete my account** deletes your account within ten days, sometimes later (chapter 05).
+**Profile**, **Privacy centre**, **Download my data** gives you a file, once a day. **Profile**, **Privacy centre**, **Delete my account** deletes your account between the seventh and the tenth day, sometimes later (chapter 05).
 
 **How do I reach support?**
 **Profile**, then **Help & contact**, then **Contact support** (or **Report a problem with the app**). It opens your mail app with the support address, the app version and a support code, and nothing about you. The page also gives the demo address for reporting a problem or a person, privacy@demo.usj.test (answered within 2 working days).
