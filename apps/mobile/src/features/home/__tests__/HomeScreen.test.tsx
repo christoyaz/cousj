@@ -78,6 +78,10 @@ jest.mock('../../campuses', () => ({ useCampusPoints: () => mockPoints }));
 // The camera's reads are faked too (home-focus.test.ts has its own): Home waits for them, then gives the map the focus.
 let mockFocus: HomeFocusQuery = { status: 'ready', focus: null, position: false };
 jest.mock('../home-focus', () => ({ useHomeFocus: () => mockFocus }));
+jest.mock('../../offline-card', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { OfflineCardEntry: () => <Text testID="home.offlineCard">Your next ride</Text> };
+});
 const mockZoomBy = jest.fn();
 let mockMapProps: { focus?: unknown; showPosition?: boolean } = {};
 let mockAttributionBottom: number | undefined;
@@ -232,6 +236,8 @@ describe('HomeScreen (M11)', () => {
     setConnection({ offline: true });
     await render();
     expect(screen.getByText("You're offline.")).toBeOnTheScreen();
+    // The saved ride's row is on the card too (B96).
+    expect(screen.getByTestId('home.offlineCard')).toBeOnTheScreen();
   });
 
   it('draws the bell named Notifications, opens the inbox, and shows no badge at 0', async () => {

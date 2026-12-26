@@ -17,7 +17,8 @@ jest.mock('../../../lib/connection', () => ({
 }));
 let mockCards: OfflineCard[] = [];
 jest.mock('../card-store', () => ({
-  readOfflineCards: () => Promise.resolve(mockCards),
+  // Only the signed-in member's own cards.
+  readOfflineCards: (owner: string) => Promise.resolve(owner === 'u1' ? mockCards : []),
 }));
 let mockOwner: string | null = 'u1';
 jest.mock('../owner', () => ({ currentOwner: () => Promise.resolve(mockOwner) }));
@@ -103,7 +104,37 @@ describe('OfflineCardRoute (M70)', () => {
   it('says the day a card was saved on when it was not today', async () => {
     mockCards = [{ ...rider, savedAt: '2026-10-11T04:02:00Z' }];
     await open();
-    expect(screen.getByText(/Saved at Sun 11 Oct, 07:02/)).toBeOnTheScreen();
+    expect(screen.getByText(/Saved on Sun 11 Oct at 07:02/)).toBeOnTheScreen();
+  });
+
+  it("from campus a driver's lines are drop-offs", async () => {
+    mockCards = [
+      {
+        ...base,
+        direction: 'from_campus',
+        side: 'driving',
+        passengers: [
+          { name: 'Maya Khoury', pickupLabel: 'Antelias', pickupAt: '2026-10-12T04:30:00Z' },
+        ],
+      },
+    ];
+    await open();
+    expect(screen.getByText('07:30 · Drop-off: Antelias')).toBeOnTheScreen();
+  });
+
+  it('moves to the next ride when the first is over, with the network still away', async () => {
+    const later = {
+      ...rider,
+      tripId: 't2',
+      departsAt: '2026-10-12T13:00:00Z',
+      latestArrivalAt: '2026-10-12T14:00:00Z',
+    };
+    mockCards = [rider, later];
+    await open();
+    expect(screen.getByText('Mon 12 Oct · To CST Mar Roukoz')).toBeOnTheScreen();
+    expect(screen.getByText('08:00 at CST Mar Roukoz')).toBeOnTheScreen();
+    await act(() => jest.advanceTimersByTimeAsync(3 * 3600 * 1000));
+    expect(screen.getByText('17:00 at CST Mar Roukoz')).toBeOnTheScreen();
   });
 
   it('says so when nothing is saved, or nobody is signed in', async () => {
