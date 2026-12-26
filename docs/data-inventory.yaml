@@ -1348,7 +1348,7 @@ entries:
     tag: X7
   - table: public.notification_preferences
     column: updated_at
-    purpose: when the switches last changed (B93)
+    purpose: when the switches were last saved (B93)
     sensitivity: R
     source: system
     visible_to: [owner, system]

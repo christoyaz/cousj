@@ -556,7 +556,7 @@ intent: chapter 6 says which jobs run today.
 | `reminders` | whether reminders before a trip are pushed (B93) | R | member | owner, system | membership | until account deletion | none | delete | X7 |
 | `messages` | whether new messages are pushed (B93) | R | member | owner, system | membership | until account deletion | none | delete | X7 |
 | `saved_rides` | whether saved-ride matches are pushed (B93) | R | member | owner, system | membership | until account deletion | none | delete | X7 |
-| `updated_at` | when the switches last changed (B93) | R | system | owner, system | membership | until account deletion | none | delete | X7 |
+| `updated_at` | when the switches were last saved (B93) | R | system | owner, system | membership | until account deletion | none | delete | X7 |
 
 ## `public.notifications`
 

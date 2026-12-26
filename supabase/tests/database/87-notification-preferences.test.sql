@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(27);
+select plan(37);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -125,6 +125,51 @@ select set_eq(
     'staff.report_escalated', 'staff.contest_new', 'staff.admin_granted', 'staff.fuel_price_pending',
     'staff.release_blocked', 'staff.wallet_invariants_red', 'staff.core_invariants_red', 'staff.fuel_price_failed'],
   'safety, account, wallet and staff notices are never muted, and nothing else gets through');
+
+-- One switch off at a time: the save touches that switch only, and exactly its own events stop (03 §3.20), so two
+-- switches cannot be crossed in either function unseen.
+create function pg_temp.only_off(p_switch text) returns jsonb
+language sql as $$
+  select pg_temp.run('U-ACC', format(
+    'select public.set_notification_preferences(%L, %L, %L, %L, %L)',
+    p_switch <> 'requests', p_switch <> 'trip_changes', p_switch <> 'reminders', p_switch <> 'messages',
+    p_switch <> 'saved_rides'))
+$$;
+create function pg_temp.all_on_but(p_switch text) returns jsonb
+language sql immutable as $$
+  select '{"requests": true, "trip_changes": true, "reminders": true, "messages": true, "saved_rides": true}'::jsonb
+    || jsonb_build_object(p_switch, false)
+$$;
+create function pg_temp.muted() returns setof text
+language sql as $$
+  select e from pg_temp.push_events() as e where not pg_temp.pushed(e, '{"side": "passenger"}')
+$$;
+
+select is(pg_temp.only_off('requests'), pg_temp.all_on_but('requests'), 'only requests is saved off');
+select set_eq($$ select pg_temp.muted() $$,
+  array['request.created', 'invite.created', 'invite.accepted', 'invite.declined', 'invite.expired'],
+  'requests off mutes its own events only');
+
+select is(pg_temp.only_off('trip_changes'), pg_temp.all_on_but('trip_changes'), 'only trip changes is saved off');
+select set_eq($$ select pg_temp.muted() $$,
+  array['request.accepted', 'request.declined', 'request.expired', 'request.cancelled', 'trip.edited',
+    'trip.route_changed', 'trip.cancelled', 'trip.started', 'booking.cancelled_by_passenger',
+    'booking.removed_by_driver', 'booking.cancelled_by_system', 'booking.renewal_skipped', 'series_booking.ended',
+    'driver.at_pickup', 'arrival.recorded', 'contest.resolved', 'late_arrival.marked'],
+  'trip changes off mutes its own events only');
+
+select is(pg_temp.only_off('reminders'), pg_temp.all_on_but('reminders'), 'only reminders is saved off');
+select set_eq($$ select pg_temp.muted() $$, array['reminder.t60', 'reminder.t15', 'rating.requested'],
+  'reminders off mutes its own events only');
+
+select is(pg_temp.only_off('messages'), pg_temp.all_on_but('messages'), 'only messages is saved off');
+select set_eq($$ select pg_temp.muted() $$, array['message.new'], 'messages off mutes its own events only');
+
+select is(pg_temp.only_off('saved_rides'), pg_temp.all_on_but('saved_rides'), 'only saved rides is saved off');
+select set_eq($$ select pg_temp.muted() $$, array['saved_search.match'], 'saved rides off mutes its own events only');
+
+-- Back to everything off, as the next sections expect.
+select pg_temp.run('U-ACC', $$select public.set_notification_preferences(false, false, false, false, false)$$);
 
 -- A deleting account reaches neither call (the matrix's account_deleting rows).
 savepoint deleting;
