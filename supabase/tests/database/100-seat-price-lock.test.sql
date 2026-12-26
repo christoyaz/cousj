@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(10);
+select plan(15);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -51,6 +51,12 @@ update public.fuel_prices set status = 'approved', decided_at = now() where effe
 select ok(pg_temp.price(null) between 1 and 229, 'today''s table is far cheaper');
 select is(pg_temp.price(pg_temp.seat()), 380::bigint, 'the seat is priced from its own rows, superseded or not');
 
+insert into public.fx_rates (rate_lbp_per_usd, effective_on, source_url, status, reason)
+values (200000, (now() at time zone 'Asia/Beirut')::date, 'https://prices.example.test/rate', 'approved', 'A test row.');
+insert into public.pricing_settings (min_seat_minor, full_cost_usd_per_km, full_cost_source, reason)
+values (500, 0.4616, 'A test table.', 'A test version.');
+select is(pg_temp.price(pg_temp.seat()), 380::bigint, 'nor does a newer rate or rule move the booking''s price');
+
 update public.trips set notes = 'At the gate' where id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.locked(), 230::bigint, 'an edit of no price input leaves the lock');
 update public.trips set peak_applied = false where id = 'a2800000-0000-4000-8000-000000000001';
@@ -65,6 +71,41 @@ update public.trips set price_mode = 'free' where id = 'a2800000-0000-4000-8000-
 select is(pg_temp.locked(), 0::bigint, 'the driver makes it free: every live seat is free');
 
 update public.trips set price_mode = 'auto' where id = 'a2800000-0000-4000-8000-000000000001';
+delete from public.bookings where id = pg_temp.seat();
+select pg_temp.book();
+
+-- The car becomes electric: the booking names no tariff, so the one in force when the seat was confirmed is read, a
+-- superseded one included, and not a later one.
+insert into public.electricity_prices (tier, period_month, price_lbp_per_kwh, source_url, status, reason, created_at)
+select s.electricity_tier_default, date '2026-09-01', 40000, 'https://prices.example.test/power', 'approved',
+  'A test row.', now() - interval '1 day'
+from public.pricing_settings as s order by s.version limit 1;
+update public.electricity_prices set status = 'superseded' where status = 'approved';
+insert into public.electricity_prices (tier, period_month, price_lbp_per_kwh, source_url, status, reason, created_at)
+select s.electricity_tier_default, date '2026-10-01', 10000, 'https://prices.example.test/power', 'approved',
+  'A test row.', now() + interval '1 day'
+from public.pricing_settings as s order by s.version limit 1;
+update public.vehicle_models set powertrain = 'bev', fuel_grade = null, l_per_100km = null, kwh_per_100km = 22.5
+where slug = 'fixture-hatch';
+create temp table ev as select q.* from private.seat_price('a2800000-0000-4000-8000-000000000001', 1, now(),
+  pg_temp.seat()) as q;
+select is((select breakdown ->> 'price_lbp_per_kwh' from ev), '40000', 'the tariff of the day the seat was confirmed');
+update public.bookings set electricity_price_id = (select e.id from public.electricity_prices as e
+  where e.price_lbp_per_kwh = 10000) where id = pg_temp.seat();
+select is((select q.breakdown ->> 'price_lbp_per_kwh' from private.seat_price('a2800000-0000-4000-8000-000000000001', 1,
+  now(), pg_temp.seat()) as q), '10000', 'a tariff the booking names is the one read');
+
+-- The other price inputs of a live trip.
+create temp table before_road as select pg_temp.locked() as lock;
+update public.trips set base_distance_m = 2000 where id = 'a2800000-0000-4000-8000-000000000001';
+select ok(pg_temp.locked() < (select lock from before_road), 'a shorter road lowers the lock');
+update public.trips set vehicle_id = null where id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.locked(), 0::bigint, 'a trip left with no car is priced again');
+
+update public.vehicle_models set powertrain = 'ice', fuel_grade = 'ron95', kwh_per_100km = null, l_per_100km = 15.6810
+where slug = 'fixture-hatch';
+update public.trips set vehicle_id = 'a5700000-0000-4000-8000-000000000001', base_distance_m = 20300
+where id = 'a2800000-0000-4000-8000-000000000001';
 delete from public.bookings where id = pg_temp.seat();
 select pg_temp.book();
 create temp table kept as select pg_temp.locked() as lock;

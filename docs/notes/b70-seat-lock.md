@@ -20,3 +20,4 @@ price input lowers each live seat's lock. `features.pricing` stays off.
 | Date            | Id  | Decision                                                                                                                                                                     | Recorded in full       |
 | --------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
 | Sat 26 Dec 2026 | B70 | Decided by Claude (technical): the edit lock is a trigger on `trips`, so `update_trip` is not re-created for it. It runs while the trip is scheduled, boarding or under way. | x3-pricing-impact §3.3 |
+| Sat 26 Dec 2026 | B70 | Accepted: with `features.pricing` off, an edit of a price input (a clock change included) sets the live locks to 0, as every figure is 0 while it is off.                    | b70 review             |
