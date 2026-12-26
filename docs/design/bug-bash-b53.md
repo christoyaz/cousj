@@ -14,7 +14,7 @@ This repository is public: fictitious personas only, and no name, face or phone 
 
 ## 1. Before you start
 
-Do this **before each target's run**: the scenes publish, book and arrive, so they cannot be played twice on one reset.
+Do this **before each Android run** (the iOS lane has its own order, under the table): the scenes publish, book and arrive, so they cannot be played twice on one reset.
 
 1. Staging holds the build to be tested. Write down the commit and the app version.
 2. If the nightly reset is on, set `STAGING_DEMO_RESET` to `off` the evening before, and back to `on` afterwards
@@ -22,7 +22,7 @@ Do this **before each target's run**: the scenes publish, book and arrive, so th
 3. Reset the demo data, then do the runbook's "Before a live demo" list, which includes the console sign-in as Lina
    Fares (DS-08 needs it, and every reset removes her two-step factor). Start 10 to 15 minutes after the reset.
 4. Two members are needed at once: Karim on one device and Maya on the other. Allow notifications on both.
-5. The demo script's days: the week of 28 December has a closure day, so the first Monday that works may be 4 January.
+5. The demo script's days: USJ is closed from 28 December to 3 January, so the first Monday that works is 4 January.
 
 ## 2. Bug bash
 
@@ -30,11 +30,12 @@ Run the live scenes DS-02 to DS-08 of the demo script, then the rough-use list o
 
 | Run | Devices and roles                                                        | Date | Commit | Result |
 | --- | ------------------------------------------------------------------------ | ---- | ------ | ------ |
-| 1   | Karim on the phone, Maya on an API 26 emulator (create one first)        |      |        |        |
+| 1   | Karim on the phone, Maya on an API 26 emulator (create one first, a Google Play image)        |      |        |        |
 | 2   | Maya on the phone, Karim on the API 26 emulator                          |      |        |        |
 | iOS | the cloud lane's `ios-signed-in`, `ios-ds12-actions` and `ios-ds12-sizes` |      |        |        |
 
-The iOS lane runs fixed flows, not a person, and does not cover DS-04 or DS-08. Only what its video shows counts as
+Start each iOS suite on its own. For `ios-signed-in`, reset before the run; for `ios-ds12-actions`, reset about 20
+minutes **after** starting it, not before (`codemagic.yaml`). The iOS lane runs fixed flows, not a person, and does not cover DS-04 or DS-08. Only what its video shows counts as
 seen.
 
 Rough use, one line per try (passed, or the finding's issue number):
