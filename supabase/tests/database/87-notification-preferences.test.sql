@@ -99,7 +99,7 @@ select is(
     'trip.route_changed', 'trip.cancelled', 'trip.started', 'booking.cancelled_by_passenger',
     'booking.removed_by_driver', 'booking.cancelled_by_system', 'series_booking.ended', 'driver.at_pickup',
     'arrival.recorded', 'contest.resolved', 'reminder.t15', 'rating.requested', 'saved_search.match',
-    'invite.accepted', 'invite.declined', 'invite.expired', 'booking.renewal_skipped']) as e
+    'invite.accepted', 'invite.declined', 'invite.expired', 'booking.renewal_skipped', 'booking.renewed_price_up']) as e
    where pg_temp.pushed(e)),
   null::text[], 'every switched type is muted');
 select is(pg_temp.pushed('late_arrival.marked', '{"side": "passenger"}'), false,
@@ -154,8 +154,8 @@ select is(pg_temp.only_off('trip_changes'), pg_temp.all_on_but('trip_changes'), 
 select set_eq($$ select pg_temp.muted() $$,
   array['request.accepted', 'request.declined', 'request.expired', 'request.cancelled', 'trip.edited',
     'trip.route_changed', 'trip.cancelled', 'trip.started', 'booking.cancelled_by_passenger',
-    'booking.removed_by_driver', 'booking.cancelled_by_system', 'booking.renewal_skipped', 'series_booking.ended',
-    'driver.at_pickup', 'arrival.recorded', 'contest.resolved', 'late_arrival.marked'],
+    'booking.removed_by_driver', 'booking.cancelled_by_system', 'booking.renewal_skipped', 'booking.renewed_price_up',
+    'series_booking.ended', 'driver.at_pickup', 'arrival.recorded', 'contest.resolved', 'late_arrival.marked'],
   'trip changes off mutes its own events only');
 
 select is(pg_temp.only_off('reminders'), pg_temp.all_on_but('reminders'), 'only reminders is saved off');

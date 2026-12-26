@@ -733,6 +733,7 @@ create policy profile_private_select on public.profile_private for select to aut
 | `computed_at`, `last_used_at` | timestamptz | no | now() | |
 
 - **RLS:** enabled, no policy. **Grants:** none (`svc.store_route`, private readers). **Retention:** unpinned rows unused for 30 days are deleted. **Inventory:** routing performance · **L** (a route can start at a home pin) · server only · membership.
+- *As built Sat 26 Dec 2026 (B15):* the key has no time-of-day bucket, since OSRM's routes are free-flow (04 §3.3.5).
 - *As built Wed 9 Dec 2026 (B15 part 4a; decisions log):* the reader is `svc.read_route(key)` (null on a miss; a hit touches `last_used_at`), since `trip-quote` calls in as `service_role` and reaches `svc` only; `svc.store_route` takes `key`, `route_line`, `distance_m`, `duration_s` and `legs` only (the server sets `source = 'osrm'`; a `source`, a pin or a traffic value is refused) and never overwrites a pinned row (`{stored: false}`). The 30-day purge comes with `private.job_privacy_retention` (B43).
 
 ### 6.3 Trips
