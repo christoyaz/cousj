@@ -39,6 +39,54 @@ const FUEL = {
   },
 };
 
+// The stats page with its by-campus table, the widest thing on it.
+const STATS = {
+  from: '2027-03-01',
+  to: '2027-03-07',
+  campus_id: null,
+  members: {
+    total: 41,
+    new: 3,
+    active: 'hidden',
+    active_drivers: 'hidden',
+    by_role: { student: 30, teacher: 11, psg: 0, unset: 0 },
+  },
+  trips: { published: 9, completed: 8, cancelled_by_driver: 'hidden', cancelled_late: 0 },
+  seats: { offered: 30, booked: 11, fill_rate: 37 },
+  requests: { created: 6, accepted: 5, declined: 0, expired: 0, withdrawn: 0 },
+  reliability: { late_cancel: '<5', no_show: 0, late_arrival: 0 },
+  reports: { opened: '<5', closed: 0, median_first_action_h: null },
+  sanctions: { warn: 0, suspend: 0, ban: 0 },
+  by_campus: ['CSM', 'CST'].map((code, i) => ({
+    campus_id: `00000000-0000-4000-8000-0000000000c${i + 1}`,
+    code,
+    short_name: code,
+    active: true,
+    active_members: 'hidden',
+    active_drivers: 'hidden',
+    published: 9,
+    completed: 8,
+    cancelled_by_driver: 'hidden',
+    cancelled_late: 0,
+    seats_offered: 30,
+    seats_booked: 11,
+    requests_created: 6,
+    reports_opened: 'hidden',
+  })),
+};
+
+const stats = (page: Page) =>
+  serveRpc(page, (name) => {
+    const boot = bootAnswer(name, ADMIN);
+    if (boot !== undefined) {
+      // The page is behind its flag.
+      return name === 'admin_whoami'
+        ? ok({ ...(boot.body as object), flags: { admin_stats: true } })
+        : boot;
+    }
+    return name === 'admin_stats' ? ok(STATS) : ok([]);
+  });
+
 const contests = (page: Page) => fakeContestsApi(page);
 const people = (page: Page) => fakePeopleApi(page, ['admin']);
 const reports = (page: Page) => fakeStaffApi(page, ['admin']);
@@ -158,6 +206,7 @@ const PAGES: [string, string, (page: Page) => Promise<unknown>, Ready][] = [
   ['Sanctions', '/sanctions', people, () => [en('console.sanctions.title'), null]],
   ['Staff', '/staff', people, table('console.staff.title', 'console.staff.caption')],
   ['Fuel price', '/pricing', registry, table('console.fuel.title', 'console.fuel.history.caption')],
+  ['Stats', '/stats', stats, table('console.stats.title', 'console.stats.byCampus.title')],
   ['Campuses', '/campuses', campuses, table('console.campuses.title', 'console.campuses.caption')],
   [
     'one campus',

@@ -23,7 +23,13 @@ function client({
   roles = ['admin'],
   reports = 0,
   contests = 0,
-}: { roles?: string[] | null; reports?: number; contests?: number } = {}): ConsoleClient {
+  flags = {},
+}: {
+  roles?: string[] | null;
+  reports?: number;
+  contests?: number;
+  flags?: Record<string, boolean>;
+} = {}): ConsoleClient {
   const never = new Promise(() => undefined);
   const answers: Record<string, unknown> = {
     admin_whoami:
@@ -38,7 +44,7 @@ function client({
             mfa: { required: true, enrolled: true },
             environment: null,
             wallet_provider: null,
-            flags: {},
+            flags,
           },
     admin_overview: {
       campus_id: null,
@@ -206,6 +212,22 @@ describe('the console shell (design 06 §8.1)', () => {
     await renderAt('/wallet');
     const nav = screen.getByRole('navigation', { name: 'Console sections' });
     expect((await within(nav).findByRole('link', { name })).getAttribute('href')).toBe(href);
+  });
+
+  it('offers Stats only while its flag is on', async () => {
+    await renderAt('/wallet', 'local', client({ flags: { admin_stats: true } }));
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    expect((await within(nav).findByRole('link', { name: 'Stats' })).getAttribute('href')).toBe(
+      '/stats',
+    );
+  });
+
+  it('does not offer Stats while its flag is off', async () => {
+    await renderAt('/wallet');
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    // An admin-only link shows that whoami has answered.
+    await within(nav).findByRole('link', { name: 'App settings' });
+    expect(within(nav).queryByRole('link', { name: 'Stats' })).toBeNull();
   });
 
   it('marks only the page shown as current, not the Overview too', async () => {
