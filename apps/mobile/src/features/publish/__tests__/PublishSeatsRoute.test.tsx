@@ -123,6 +123,14 @@ describe('PublishSeatsRoute (M19)', () => {
     expect(screen.queryByTestId('publish-car')).toBeNull();
   });
 
+  it('keeps the car of a publish with no answer when the extra goes off', async () => {
+    mockHeld = { key: 'sent' };
+    mockForm = { seats: 3, vehicleId: 'a' };
+    mockState = { status: 'off' };
+    await renderWithI18n(<PublishSeatsRoute />);
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
   it('shows no car row while a publish sent without a car has no answer', async () => {
     mockHeld = { key: 'sent' };
     mockState = { status: 'ready', cars: [car('b', true)] };

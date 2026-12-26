@@ -512,6 +512,21 @@ describe('M20 wired', () => {
     },
   );
 
+  it('takes the default car on the review when Next came before the cars', async () => {
+    const car = { make: 'Zephyrine', model: 'Moulin', category: 'compact', colour: 'grey' };
+    mockCars = { status: 'ready', cars: [{ ...car, id: 'car-9', isDefault: true }] };
+    await renderIn(<PublishReviewRoute />, filled());
+    expect(await screen.findByText('Grey Zephyrine Moulin')).toBeOnTheScreen();
+    expect(seen()?.vehicleId).toBe('car-9');
+  });
+
+  it('holds Publish while a car may still be coming', async () => {
+    mockCars = { status: 'loading' };
+    await renderIn(<PublishReviewRoute />, filled());
+    await fireEvent.press(publish());
+    expect(mockCalls.filter(({ name }) => name === 'publish_trip')).toEqual([]);
+  });
+
   // B29 (DS-02): "Every week" publishes a series: the repeat and no one-off time. The quote is the draft's, for
   // the first day at the time of day, so the server finds its first stop leaving at the repeat's time.
   it('publishes a weekly trip with the repeat and no instant', async () => {

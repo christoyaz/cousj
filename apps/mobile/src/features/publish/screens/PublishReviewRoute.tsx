@@ -21,6 +21,7 @@ import type { AppError } from '../../../lib/errors';
 import { getSupabase } from '../../../lib/supabase';
 import { TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
+import { useFeatureFlag } from '../../../lib/feature-flags';
 import { useCampusPoints } from '../../campuses';
 import { useCarLine, useMyVehicles } from '../../vehicles';
 import { repeatFirstDay } from '../form';
@@ -48,7 +49,7 @@ export function PublishReviewRoute() {
   const router = useRouter();
   const { t } = useTranslation();
   const theme = useAppTheme();
-  const { form, campuses, retryCampuses, quote, fresh, unanswered, setPublished } =
+  const { form, dispatch, campuses, retryCampuses, quote, fresh, unanswered, setPublished } =
     usePublishDraft();
   const campusPoints = useCampusPoints();
   // The car M19 put in the draft, which the publish sends (X1).
@@ -63,6 +64,15 @@ export function PublishReviewRoute() {
     chosenCar &&
     (myCars.status === 'off' || (myCars.status === 'ready' && car === undefined)) &&
     unanswered.read() === null;
+  // Next can be pressed before the cars arrive on M19: the default car is then taken here, and shown.
+  const flag = useFeatureFlag('vehicles').state;
+  const noCar = !chosenCar && flag !== 'off' && unanswered.read() === null;
+  const late =
+    noCar && myCars.status === 'ready' ? myCars.cars.find((c) => c.isDefault)?.id : undefined;
+  useEffect(() => {
+    if (late !== undefined) dispatch({ type: 'car', vehicleId: late });
+  }, [late, dispatch]);
+  const carComing = noCar && flag === 'on' && myCars.status === 'loading';
   const now = useClock();
 
   const deps = useMemo<PublishFlowDeps>(
@@ -164,7 +174,7 @@ export function PublishReviewRoute() {
           firstDay={repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES)}
           campus={campus}
           {...(car === undefined ? {} : { car: carLine(car) })}
-          carUnread={carUnread || carGone}
+          carUnread={carUnread || carGone || carComing}
           {...(carGone ? { onCarGone: () => router.back() } : {})}
           {...(chosenCar && myCars.status === 'error' ? { onCarsRetry: retryCars } : {})}
           map={
