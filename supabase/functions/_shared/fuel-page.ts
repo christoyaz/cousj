@@ -519,48 +519,70 @@ const CALENDAR = new Set([
   ...['a', 'abbr', 'b', 'strong'],
 ]);
 
-// A text of the filter holds no figure but a day, a month's year or a year, and no word of a price table.
-const FILTER_TEXT = /^(?:[0-9]{1,2}|(?:[A-Za-z]+ )?20[0-9]{2}|[^0-9]*)$/;
+// A text of the filter holds no figure but a day, a month's year or a year, in any script, no word of a price table,
+// and is not a mere separator that could join the figures of two cells.
+const FILTER_TEXT = /^(?:[0-9]{1,2}|(?:[A-Za-z]+ )?20[0-9]{2}|[^\p{Nd}]*)$/u;
 const FILTER_WORD = /price|previous|\bold\b|\blast\b|lit(?:re|er)|archive/i;
+const SEPARATOR = /^[,.\/'’٬·:-]+$/;
+const ARROWS = /&[lg]t;|&[lr]s?aquo;|[<>«»‹›]/g;
+/** The elements whose text a visitor reads as one piece. */
+const PIECE = new Set(['label', 'caption', 'td', 'th']);
+
+function fitsFilter(parts: string[]): boolean {
+  return ['', ' '].every((gap) => {
+    // The arrows to other months are no words.
+    const text = shown(parts.join(gap).replace(ARROWS, ' '));
+    return (
+      text === '' || (FILTER_TEXT.test(text) && !FILTER_WORD.test(text) && !SEPARATOR.test(text))
+    );
+  });
+}
 
 /**
  * Whether only a date filter stands from `from` to the price table at `to`: elements of the filter, closed in
  * order, with text only in a label or a table, and no label or table still open at the price table. An end tag of what was opened earlier is `plain`'s.
  */
 function onlyFilter(list: Token[], from: number, to: number): boolean {
-  const open: string[] = [];
-  // How many labels and tables are open.
+  const open: { name: string; hidden: boolean }[] = [];
+  // How many labels and tables are open, and how many elements that show nothing.
   let worded = 0;
+  let unshown = 0;
+  let piece: string[] = [];
   const words = (name: string) => name === 'label' || name === 'table';
   for (let index = from; index < to; index += 1) {
     const token = list[index];
     if (token === undefined) return false;
     if (token.kind === 'text') {
-      const text = shown(token.text);
-      if (text === '') continue;
-      if (worded === 0 || !FILTER_TEXT.test(text) || FILTER_WORD.test(text)) return false;
+      if (worded === 0 && shown(token.text) !== '') return false;
+      if (unshown === 0) piece.push(token.text);
       continue;
     }
+    if (PIECE.has(token.name)) {
+      if (!fitsFilter(piece)) return false;
+      piece = [];
+    }
     if (token.kind === 'open') {
-      if (!(open.includes('table') ? CALENDAR : FILTER).has(token.name)) {
-        return false;
-      }
+      const inCalendar = open.some((element) => element.name === 'table');
+      if (!(inCalendar ? CALENDAR : FILTER).has(token.name)) return false;
       if (token.name === 'input' && !['text', 'hidden', undefined].includes(token.type)) {
         return false;
       }
       if (VOID.has(token.name)) continue;
-      open.push(token.name);
+      open.push({ name: token.name, hidden: token.hidden });
       if (words(token.name)) worded += 1;
+      if (token.hidden) unshown += 1;
       // The depth is bounded, so no tag costs a long walk of the stack.
       if (open.length > 32) return false;
       continue;
     }
     if (open.length === 0) continue;
-    if (open.pop() !== token.name) return false;
+    const element = open.pop();
+    if (element === undefined || element.name !== token.name) return false;
     if (words(token.name)) worded -= 1;
+    if (element.hidden) unshown -= 1;
   }
   // A wrapper may still be open around the table (`plain` judges it); no label or table may be.
-  return worded === 0;
+  return worded === 0 && fitsFilter(piece);
 }
 
 // Elements with no content, which wrap nothing.
