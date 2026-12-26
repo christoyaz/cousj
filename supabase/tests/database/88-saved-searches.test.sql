@@ -66,6 +66,9 @@ select is(pg_temp.run('U-PIN', 'select public.list_saved_searches()') ->> 'error
 select is(private.job_saved_search_match(now()), 0, 'flag off: the job matches nothing');
 
 update public.app_settings set value = 'true' where key = 'features.saved_searches';
+-- The job reads every saved ride, so rows another run left in this database (the integration tests run first in CI)
+-- are cleared; this file rolls back.
+delete from public.saved_searches;
 
 -- 2. Saving, listing, the rules.
 select ok(pg_temp.save('U-PIN') ? 'id', 'a saved ride is stored');
