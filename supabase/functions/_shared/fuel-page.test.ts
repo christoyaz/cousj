@@ -3,12 +3,30 @@
 // this shape.
 import assert from 'node:assert/strict';
 import { parseFuelPage } from './fuel-page.ts';
-import { HEADING, ROWS, syntheticPage, table } from './testing/fuel-page.ts';
+import {
+  FILTER,
+  HEADING,
+  LAYOUT_HEADING,
+  LAYOUT_ROWS,
+  layoutPage,
+  layoutRow,
+  layoutTable,
+  ROWS,
+  syntheticPage,
+  table,
+} from './testing/fuel-page.ts';
 
-const EXPECTED = { effectiveOn: '2026-09-25', ron95: 2845000, ron98: 2863000, diesel: 2771000 };
+const EXPECTED = {
+  effectiveOn: '2026-09-25',
+  ron95: 2845000,
+  ron98: 2863000,
+  diesel: 2771000,
+};
 const without = (label: string) => ROWS.filter((row) => row[0] !== label);
 const withRow = (label: string, ...cells: string[]) =>
-  syntheticPage({ table: table(ROWS.map((row) => (row[0] === label ? cells : row))) });
+  syntheticPage({
+    table: table(ROWS.map((row) => (row[0] === label ? cells : row))),
+  });
 
 Deno.test('reads the date and the three grades of the synthetic page', () => {
   assert.deepEqual(parseFuelPage(syntheticPage()), EXPECTED);
@@ -73,13 +91,17 @@ Deno.test('any shape it does not know gives no table', () => {
     'more words after the date': syntheticPage().replace('2026</span>', '2026</span> (draft)'),
     'no table': syntheticPage({ table: '<p>UNL 95 2,845,000</p>' }),
     'a table inside the table': withRow('Diesel', 'Diesel', table()),
-    'a heading before the table': syntheticPage({ table: `<h5>Archive</h5>${table()}` }),
+    'a heading before the table': syntheticPage({
+      table: `<h5>Archive</h5>${table()}`,
+    }),
     'a table that never ends': syntheticPage().replace('</table>', ''),
     'a comment that never ends': syntheticPage({ table: `<!-- ${table()}` }).replaceAll('-->', ''),
     'a tag that never ends': `${syntheticPage()}<a title="`,
     'a script that never ends': `${syntheticPage()}<script>`,
     'a grade missing': syntheticPage({ table: table(without('Diesel')) }),
-    'a grade twice': syntheticPage({ table: table([...ROWS, ['UNL 95', '2,845,000']]) }),
+    'a grade twice': syntheticPage({
+      table: table([...ROWS, ['UNL 95', '2,845,000']]),
+    }),
     'a grade renamed': withRow('UNL 95', 'UNL 95 (E10)', '2,845,000'),
     'two prices in a row': withRow('UNL 95', 'UNL 95', '2,845,000', '2,834,000'),
     'a change beside the price': withRow('UNL 95', 'UNL 95', '2,845,000', '+11,000'),
@@ -113,7 +135,9 @@ Deno.test('a hostile page of 2 MB is read in one pass, whatever it repeats', () 
     ' ',
     '1,',
   ]) {
-    const page = syntheticPage({ table: piece.repeat(Math.floor(size / piece.length)) });
+    const page = syntheticPage({
+      table: piece.repeat(Math.floor(size / piece.length)),
+    });
     const started = performance.now();
     parseFuelPage(page);
     assert.ok(performance.now() - started < 3000, piece);
@@ -129,7 +153,9 @@ const HIDDEN = [
   'style="visibility: hidden"',
 ];
 const refused = (pages: Record<string, string>) => {
-  for (const [name, page] of Object.entries(pages)) assert.equal(parseFuelPage(page), null, name);
+  for (const [name, page] of Object.entries(pages)) {
+    assert.equal(parseFuelPage(page), null, name);
+  }
 };
 
 Deno.test(
@@ -149,11 +175,15 @@ Deno.test(
         heading: `<div ${mark}><div></div>${HEADING}`,
         table: `${table()}</div>`,
       });
-      pages[`left open before ${mark}`] = syntheticPage({ heading: `<div ${mark}>${HEADING}` });
+      pages[`left open before ${mark}`] = syntheticPage({
+        heading: `<div ${mark}>${HEADING}`,
+      });
     }
     for (const name of ['del', 's', 'strike']) {
       pages[`${name} price`] = withRow('UNL 95', 'UNL 95', `<${name}>2,845,000</${name}>`);
-      pages[`${name} around the table`] = syntheticPage({ table: `<${name}>${table()}</${name}>` });
+      pages[`${name} around the table`] = syntheticPage({
+        table: `<${name}>${table()}</${name}>`,
+      });
       pages[`${name} around the heading`] = syntheticPage({
         heading: `<${name}>${HEADING}</${name}>`,
       });
@@ -172,7 +202,9 @@ Deno.test('a second table with fuel rows anywhere on the page gives no table', (
     'a second, differently worded heading and table': syntheticPage({
       table: `${table()}<h5>Previous prices 18 / 09 / 2026</h5>${OLD}`,
     }),
-    'one that names one grade': syntheticPage({ table: `${table()}${table([['diesel', '1']])}` }),
+    'one that names one grade': syntheticPage({
+      table: `${table()}${table([['diesel', '1']])}`,
+    }),
   });
 });
 
@@ -221,7 +253,9 @@ Deno.test('text in a raw element is not the page', () => {
     'noframes',
     'xmp',
   ]) {
-    pages[`the table in ${name}`] = syntheticPage({ table: `<${name}>${table()}</${name}>` });
+    pages[`the table in ${name}`] = syntheticPage({
+      table: `<${name}>${table()}</${name}>`,
+    });
   }
   pages['a nested template'] = syntheticPage({
     table: `<template><template></template>${table()}</template>`,
@@ -232,7 +266,9 @@ Deno.test('text in a raw element is not the page', () => {
 
 Deno.test('a table inside the fuel table gives no table, with or without fuel rows', () => {
   refused({
-    'no fuel rows': syntheticPage({ table: table([...ROWS, ['Gas', table([['a', 'b']])]]) }),
+    'no fuel rows': syntheticPage({
+      table: table([...ROWS, ['Gas', table([['a', 'b']])]]),
+    }),
   });
 });
 
@@ -269,7 +305,9 @@ Deno.test('a row is one price and at most its unit, under a known header', () =>
     'two unit cells': withRow('UNL 95', 'UNL 95', '2,845,000', 'L.L.', 'L.L.'),
     'the unit alone': withRow('UNL 95', 'UNL 95', 'L.L.'),
     'an empty cell in another row': withRow('Gas (LPG)', 'Gas (LPG)', ''),
-    'a row of another name': syntheticPage({ table: table([...ROWS, ['Last week', '1,000,000']]) }),
+    'a row of another name': syntheticPage({
+      table: table([...ROWS, ['Last week', '1,000,000']]),
+    }),
     'previous price': headed('<th>Previous price</th>'),
     'last price': headed('<th>Last price</th>'),
     'price change': headed('<th>Price change</th>'),
@@ -283,10 +321,16 @@ Deno.test('any text between the heading and the table, or other words in it, giv
     'a dated paragraph': syntheticPage({
       table: `<p>Previous prices, 18 / 09 / 2026</p>${table()}`,
     }),
-    'a titled div': syntheticPage({ table: `<div class="title">Last week</div>${table()}` }),
+    'a titled div': syntheticPage({
+      table: `<div class="title">Last week</div>${table()}`,
+    }),
     'one character': syntheticPage({ table: `*${table()}` }),
-    'a textarea': syntheticPage({ table: `<textarea>Last week</textarea>${table()}` }),
-    'an image': syntheticPage({ table: `<img alt="Last week" src=x.png>${table()}` }),
+    'a textarea': syntheticPage({
+      table: `<textarea>Last week</textarea>${table()}`,
+    }),
+    'an image': syntheticPage({
+      table: `<img alt="Last week" src=x.png>${table()}`,
+    }),
   };
   for (const text of [
     'Prices of 18/09',
@@ -323,7 +367,9 @@ Deno.test('a plain inline style around or in the table is read', () => {
     syntheticPage().replace('<table', `<table style="${SAFE_STYLE}"`),
     syntheticPage().replace('<td>UNL 95', `<td style='font-family:"Open Sans"'>UNL 95`),
     wrap(`<div style="${SAFE_STYLE}">`, '</div>'),
-    syntheticPage({ heading: `<div style="display:none">menu</div>${HEADING}` }),
+    syntheticPage({
+      heading: `<div style="display:none">menu</div>${HEADING}`,
+    }),
   ]) {
     assert.deepEqual(parseFuelPage(page), EXPECTED);
   }
@@ -416,9 +462,13 @@ Deno.test('tags and scripts a browser would read otherwise give no table', () =>
     'a style in an svg': syntheticPage({
       heading: `<svg><style><h5>Weekly Fuel Prices 01/10/2026</h5></style></svg>${HEADING}`,
     }),
-    'a </body> a browser passes over': syntheticPage({ heading: `<ul></body>${HEADING}` }),
+    'a </body> a browser passes over': syntheticPage({
+      heading: `<ul></body>${HEADING}`,
+    }),
     'a heading in a cell': withRow('UNL 95', 'UNL 95', '<h6>2,845,000</h6>'),
-    'an empty heading before the table': syntheticPage({ table: `<h6></h6>${table()}` }),
+    'an empty heading before the table': syntheticPage({
+      table: `<h6></h6>${table()}`,
+    }),
     'a CDATA section': `${syntheticPage()}<svg><![CDATA[ > ]]></svg>`,
   });
 });
@@ -441,7 +491,9 @@ Deno.test('a deep page with end tags that match nothing is read in one pass', ()
     ['<div>', '</div>'],
     ['<span><b>', '</span>'],
   ]) {
-    const page = syntheticPage({ table: open!.repeat(150_000) + close!.repeat(150_000) });
+    const page = syntheticPage({
+      table: open!.repeat(150_000) + close!.repeat(150_000),
+    });
     const started = performance.now();
     parseFuelPage(page);
     assert.ok(performance.now() - started < 3000, open);
@@ -609,7 +661,10 @@ Deno.test('an end tag of the other foreign root gives no table', () => {
 
 Deno.test('a template ends where a browser ends it, not at a quoted or commented end tag', () => {
   const inert = (mark: string) =>
-    syntheticPage({ heading: `<template>${mark}${HEADING}`, table: `${table()}</template>` });
+    syntheticPage({
+      heading: `<template>${mark}${HEADING}`,
+      table: `${table()}</template>`,
+    });
   refused({
     'an end tag in a comment': inert('<!-- </template> -->'),
     'an end tag in an attribute': inert('<a title="</template>"></a>'),
@@ -617,7 +672,9 @@ Deno.test('a template ends where a browser ends it, not at a quoted or commented
   });
   assert.deepEqual(
     parseFuelPage(
-      syntheticPage({ heading: `<template><!-- </template> --></template>${HEADING}` }),
+      syntheticPage({
+        heading: `<template><!-- </template> --></template>${HEADING}`,
+      }),
     ),
     EXPECTED,
   );
@@ -641,7 +698,9 @@ Deno.test(
   () => {
     const after = (text: string) => syntheticPage({ table: `${table()}<p>${text}</p>` });
     refused({
-      'a frameset': syntheticPage({ heading: `<frameset></frameset>${HEADING}` }),
+      'a frameset': syntheticPage({
+        heading: `<frameset></frameset>${HEADING}`,
+      }),
       'a soft hyphen without its semicolon': after('2,9&shy45,000'),
       'middle dots': after('2&middot;945&middot;000'),
     });
@@ -667,4 +726,99 @@ Deno.test('a misplaced end tag under an element whose content is not shown gives
     table: `${table()}<p>2&middot945&middot000</p>`,
   });
   refused(pages);
+});
+
+const layoutRows = (first: string) =>
+  layoutTable([first, ...LAYOUT_ROWS.slice(1).map((row) => layoutRow(row))].join('\n'));
+const FIRST = LAYOUT_ROWS[0] ?? [];
+
+Deno.test(
+  'reads the layout of the real page: a date filter before the table, five cells a row',
+  () => {
+    assert.deepEqual(parseFuelPage(layoutPage()), EXPECTED);
+  },
+);
+
+Deno.test('reads that layout when the change cell or the arrows hold something harmless', () => {
+  const variants: Record<string, string> = {
+    'a change': layoutRows(layoutRow(FIRST, { change: '<span>+11,000</span>' })),
+    'a change down': layoutRows(layoutRow(FIRST, { change: '<span>- 9,000 L.L.</span>' })),
+    'an arrow glyph': layoutRows(layoutRow(FIRST, { arrow: '▲' })),
+    'an arrow drawn by a class': layoutRows(layoutRow(FIRST, { arrow: '<i class="up"></i>' })),
+    'no arrow': layoutRows(layoutRow(FIRST, { arrow: '' })),
+  };
+  for (const [name, table] of Object.entries(variants)) {
+    assert.deepEqual(parseFuelPage(layoutPage({ table })), EXPECTED, name);
+  }
+});
+
+Deno.test('the price comes only from the second cell, and each other cell is a known one', () => {
+  const pages: Record<string, string> = {
+    'no price in the second cell': layoutRows(
+      layoutRow(['tr95Octane', 'UNL 95', ''], { change: '2,845,000' }),
+    ),
+    'a price as the change': layoutRows(layoutRow(FIRST, { change: '2,834,000' })),
+    'words as the change': layoutRows(layoutRow(FIRST, { change: 'last week' })),
+    'a picture as the change': layoutRows(layoutRow(FIRST, { change: '<img src="x.png">' })),
+    'a figure as an arrow': layoutRows(layoutRow(FIRST, { arrow: '2,834,000' })),
+    'words as an arrow': layoutRows(layoutRow(FIRST, { arrow: 'old' })),
+    'a picture in the price cell': layoutRows(
+      layoutRow(['tr95Octane', 'UNL 95', '<img src="old.png">2,845,000']),
+    ),
+    'a picture in the label cell': layoutRows(
+      layoutRow(['tr95Octane', '<img src="old.png">UNL 95', '2,845,000']),
+    ),
+    'a sixth cell': layoutRows(layoutRow(FIRST).replace('</tr>', '<td></td></tr>')),
+    'a hidden arrow': layoutRows(layoutRow(FIRST, { arrow: '<span hidden>▲</span>' })),
+    'an empty row after the first': layoutRows(`<tr><td colspan="5"></td></tr>${layoutRow(FIRST)}`),
+  };
+  for (const [name, table] of Object.entries(pages)) {
+    assert.equal(parseFuelPage(layoutPage({ table })), null, name);
+  }
+});
+
+Deno.test('only a date filter may stand between the heading and the price table', () => {
+  const filtered = (filter: string) => layoutPage({ filter });
+  refused({
+    'a paragraph': filtered(`${FILTER}<p>Previous prices</p>`),
+    'bare text': filtered(`${FILTER}old`),
+    'text in a div': filtered(`<div>Last week</div>${FILTER}`),
+    'a heading': filtered(`<h5>Archive</h5>${FILTER}`),
+    'a textarea': filtered(`<textarea>Last week</textarea>`),
+    'a select': filtered('<select><option>1</option></select>'),
+    'a price in the filter': filtered(FILTER.replace('Select a date', 'Now 2,900,000')),
+    'a price in a calendar': filtered(FILTER.replace('>1</a>', '>2,900,000</a>')),
+    'a price cut by a tag in a calendar cell': filtered(
+      FILTER.replace('>1</a>', '>2,9<b></b>00,000</a>'),
+    ),
+    'a fuel row in a calendar': filtered(FILTER.replace('>1</a>', '>Diesel</a>')),
+    'a newer date in a label': filtered(
+      FILTER.replace('Select a date', 'Weekly Fuel Prices 02/10/2026'),
+    ),
+    'a calendar never closed': filtered(FILTER.replace('</table>', '')),
+    'a label never closed': filtered(FILTER.replace('</label>', '')),
+    'a hidden div left open over the table': filtered(`<div hidden>${FILTER}`),
+    'the table inside the filter': layoutPage({
+      filter: `<table><tbody><tr><td>${layoutTable()}</td></tr></tbody></table>`,
+      table: '',
+    }),
+    'end tags out of order': filtered('<div><label><span></label></span></div>'),
+    'the table before the heading': layoutPage({
+      heading: `${layoutTable()}${LAYOUT_HEADING}`,
+      table: '',
+    }),
+  });
+});
+
+Deno.test('the layout of the real page is judged by the same hostile rules', () => {
+  refused({
+    'a hidden form': layoutPage().replace('<form', '<form hidden'),
+    'a hidden price table': layoutPage().replace('class="pricesTable', 'hidden class="pricesTable'),
+    'two dated headings': layoutPage({
+      heading: `${LAYOUT_HEADING}${LAYOUT_HEADING}`,
+    }),
+    'a second fuel table': layoutPage({
+      table: `${layoutTable()}${layoutTable()}`,
+    }),
+  });
 });
