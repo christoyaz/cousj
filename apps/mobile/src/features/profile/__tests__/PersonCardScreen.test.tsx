@@ -2,6 +2,7 @@
 // only when earned, "Signed in with a USJ account" as plain text for every member, the faculty only when the
 // member added it, this trip's weekly days for a series, Report and Block. Fictitious personas (02 §12.1).
 import { fireEvent, screen, within } from '@testing-library/react-native';
+import { Text } from 'react-native';
 import { glyphOf } from '../../../test/glyph';
 import { renderWithI18n, spokenTexts } from '../../../test/render';
 import { cousjTheme } from '../../../theme/theme';
@@ -174,4 +175,11 @@ it('has a visible Close, so no drag is needed to leave (05 M35; a11y P9, G8)', a
 it('draws no Close as a screen of its own, which has Back', async () => {
   await renderWithI18n(<PersonCardScreen {...KARIM} />);
   expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+});
+
+const CAR = 'Grey Zephyrine Moulin';
+
+it("shows the car it is given among a driver's lines (05 M35, X1)", async () => {
+  await renderWithI18n(<PersonCardScreen {...KARIM} car={<Text testID="car">{CAR}</Text>} />);
+  expect(screen.getByTestId('car')).toBeOnTheScreen();
 });

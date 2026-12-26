@@ -76,6 +76,8 @@ export interface TripDetailSheetProps {
   onSheetHeight?: (height: number) => void;
   /** The route's word about the page itself (05 §4.1 S-ERR), in the sheet's head. */
   notice?: ReactNode;
+  /** The trip's car line, under the driver row (05 M26; X1). */
+  car?: ReactNode;
 }
 
 export function TripDetailSheet({
@@ -86,6 +88,7 @@ export function TripDetailSheet({
   stops,
   onSheetHeight,
   notice,
+  car,
 }: TripDetailSheetProps) {
   const theme = useAppTheme();
   const { bottom } = useSafeAreaInsets();
@@ -172,6 +175,7 @@ export function TripDetailSheet({
         )}
       </View>
       <TripCard {...trip} onDriverPress={onDriverPress} testID="trip.card" />
+      {car}
     </View>
   );
   return (
