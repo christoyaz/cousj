@@ -68,3 +68,13 @@ exception stays, until 22 Jan 2027 (`tools/ci/eas-cli/osv-scanner.toml`).
   8066078 B, against 8054802 B on main's lockfile in the same session (+11276 B).
 
 No device run was made.
+
+## Whole `pnpm verify`, Sat 26 December 2026, on `8bec55731` (a cloud machine)
+
+The steps of `pnpm verify` run one by one so that a failure did not stop the rest, after a local database reset. Every
+step passed (lint, format, types, the doc and guard checks, unit tests, mobile bundle, console build, pgTAP, matrices,
+functions, integration, canary, db lint and advisors, sign-in tests) except these three, none of which ran to a result
+for want of a download this machine's network refuses:
+
+- `pnpm native-guard`: the Gradle build could not fetch its Java toolchain (`api.foojay.io`). CI runs this guard.
+- `tools/ci/semgrep.ts` and `tools/ci/osv.ts`: skipped (`semgrep.dev`, `api.osv.dev`). CI runs both.
