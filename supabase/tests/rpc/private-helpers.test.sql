@@ -125,6 +125,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.verify_audit_chain()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.verify_audit_chain()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.verify_audit_chain()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.purge_audit_log(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.purge_audit_log(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.purge_audit_log(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.block_set(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.block_set(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.block_set(uuid)', false);
@@ -803,6 +806,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.patch_price(jsonb, price_mode, bigint)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.patch_price(jsonb, price_mode, bigint)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.patch_price(jsonb, price_mode, bigint)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.previous_week_lock(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.previous_week_lock(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.previous_week_lock(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.bookings_tell_dearer_week()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.bookings_tell_dearer_week()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.bookings_tell_dearer_week()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.store_trip_quote(jsonb, text, text[])', false);

@@ -4,10 +4,25 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-55 tables in the schemas `public`, `private`, `svc` and `wallet`, 104 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+57 tables in the schemas `public`, `private`, `svc` and `wallet`, 105 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
+  private_audit_bridges {
+    int8 id PK
+    int8 checkpoint_id FK
+    int8 row_id
+    bytea row_hash
+    int8 after_id "nullable"
+    bytea after_hash "nullable"
+  }
+  private_audit_checkpoints {
+    int8 id PK
+    timestamptz at
+    int8 head_id
+    bytea head_hash
+    int4 purged
+  }
   private_audit_log {
     int8 id PK
     timestamptz at
@@ -812,6 +827,7 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  private_audit_checkpoints ||--o{ private_audit_bridges : "audit_bridges_checkpoint_id_fkey"
   public_profiles ||--o| private_home_points : "home_points_user_id_fkey"
   public_profiles ||--o| private_identity_links : "identity_links_user_id_fkey"
   public_notifications ||--o{ private_notification_outbox : "notification_outbox_notification_id_fkey"

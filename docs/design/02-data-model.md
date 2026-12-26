@@ -733,6 +733,7 @@ create policy profile_private_select on public.profile_private for select to aut
 | `computed_at`, `last_used_at` | timestamptz | no | now() | |
 
 - **RLS:** enabled, no policy. **Grants:** none (`svc.store_route`, private readers). **Retention:** unpinned rows unused for 30 days are deleted. **Inventory:** routing performance · **L** (a route can start at a home pin) · server only · membership.
+- *As built Sat 26 Dec 2026 (B15):* the key has no time-of-day bucket, since OSRM's routes are free-flow (04 §3.3.5).
 - *As built Wed 9 Dec 2026 (B15 part 4a; decisions log):* the reader is `svc.read_route(key)` (null on a miss; a hit touches `last_used_at`), since `trip-quote` calls in as `service_role` and reaches `svc` only; `svc.store_route` takes `key`, `route_line`, `distance_m`, `duration_s` and `legs` only (the server sets `source = 'osrm'`; a `source`, a pin or a traffic value is refused) and never overwrites a pinned row (`{stored: false}`). The 30-day purge comes with `private.job_privacy_retention` (B43).
 
 ### 6.3 Trips
@@ -1923,7 +1924,7 @@ In production the licensed partner's books are authoritative and these tables **
 
 - **Indexes:** `(entity, entity_id, at desc)`; `(actor_id, at desc)`; `(at)`.
 - **RLS:** enabled, no policy. **Grants:** none; admins read through `admin_list_audit` (itself audited).
-- **Retention:** 12 months, except money actions, which follow the ledger (section 08 §20.4); the weekly job writes a checkpoint hash before it deletes, and it is the only code allowed past the append-only trigger (`cousj.retention_job = 'on'`, transaction-local). **Inventory:** accountability · **X** · admins · legal (security obligation).
+- **Retention:** 12 months, except money actions, which follow the ledger (section 08 §20.4); the weekly job writes a checkpoint hash before it deletes, and it is the only code allowed past the append-only trigger (`cousj.retention_job = 'on'`, transaction-local). *(As built Sat 26 Dec 2026, B43: the nightly `privacy-retention` job, not a weekly one; `private.audit_checkpoints` holds the chain's head each night and `private.audit_bridges` the gaps the removal left, both private, append-only and without personal data.)* **Inventory:** accountability · **X** · admins · legal (security obligation).
 
 ### 6.14 Policy sketches for the tables whose rule is one line
 Every table above states its rule in words; these are the SQL sketches for the ones not shown inline. Each table also gets `alter table … enable row level security` and exactly one permissive `select` policy (advisor lint 0006 [V]); there is no `insert`, `update` or `delete` policy anywhere, and no `to anon` policy.
@@ -2091,7 +2092,7 @@ Section 08 §20.7 names the sub-steps; section 03 §6 runs them in one nightly j
 | `job_retention_notifications` | `notifications` after 90 days; outbox rows `sent`, `dead`, `cancelled` after 7 days; `push_tokens` unseen for 90 days | `notifications`, `notification_outbox`, `push_tokens` |
 | `job_retention_moderation` | closed reports (and their evidence) 12 months after `closed_at`; moderation actions 12 months after the sanction ends; lifted bans' `banned_subjects` rows at once (done by the lift) | `reports`, `moderation_actions`, `banned_subjects` |
 | `job_retention_reliability` | reliability events older than 12 months; disputes 12 months after `resolved_at` | `reliability_events`, `disputes` |
-| `job_retention_audit` | `audit_log` rows older than 12 months, except money actions, after writing a checkpoint hash; `job_runs` after 90 days | `audit_log`, `job_runs` |
+| `job_retention_audit` | `audit_log` rows older than 12 months, except money actions, after writing a checkpoint hash (as built: `private.purge_audit_log`, Sat 26 Dec 2026); `job_runs` after 90 days | `audit_log`, `job_runs` |
 | `job_purge_counters` | `rate_limit_counters` 48 h after their window ends (§6.13.2, amended Fri 13 Nov 2026, B11b cross-check); `idempotency_keys` after 7 days; `wallet_provider_events` after 90 days | private and wallet counters |
 | `job_retention_exports` (new) | export objects at `expires_at` (status `expired`), rows 30 days later; `session_sso` rows whose session ended | `data_exports`, `session_sso` |
 | `job_retention_reference` (new) | `holidays` older than 2 years; `traffic_api_usage` older than 13 months; `trip_series_exceptions` 12 months after their date; `consents` of deleted members 12 months after deletion; archived `vehicles` 12 months after `archived_at` | reference and consent rows |

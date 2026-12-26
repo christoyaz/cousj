@@ -2806,6 +2806,7 @@ private:
     - private.audit_log_chain()
     - private.audit(uuid, text, text, text, jsonb, text)
     - private.verify_audit_chain()
+    - private.purge_audit_log(timestamp with time zone) # B43: the audit log's 12-month removal behind a chain checkpoint; the nightly privacy-retention job calls it
     # B11a, 02 §5.1, §5.3 (drafted by Claude from 02 §5.1's internal-helper family): the block helpers.
     - private.block_set(uuid)
     - private.is_blocked_between(uuid, uuid)
@@ -3146,6 +3147,9 @@ private:
     - private.trips_settle_prices()
     - private.bookings_settle_resolved()
     - private.patch_price(jsonb, price_mode, bigint) # B70: the price choice an edit leaves, downwards only
+    # B70: a weekly seat dearer than the week before is free to cancel, and its passenger is told.
+    - private.previous_week_lock(uuid, uuid)
+    - private.bookings_tell_dearer_week()
     - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
     - private.trip_quote_context(uuid, timestamp with time zone, text[]) # B36: the trip, its live stops and the context around a departure, for trips in the given states; no API role runs it
     - private.recompute_candidates(timestamp with time zone, integer) # B36: the trips whose route needs a recompute at p_now (the sweep and the retry job); no API role runs it

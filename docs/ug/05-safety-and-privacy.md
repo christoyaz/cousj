@@ -104,7 +104,7 @@ A moderator reviews every report and the member isn't told who reported. There i
 
 CoUSJ does not monitor trips and has no panic button that calls anyone. If you feel unsafe, **call the emergency services: 112 (police), 140 (Red Cross) or 125 (Civil Defence)**. Then, once you are safe, report the member.
 
-> **Built, switched off** (extra 5): the **Emergency** screen, with three large call buttons (police, Red Cross, Civil Defence) and, when you open it from a trip, **Share trip details**, which puts the trip's details, such as your driver's name and the pickup, in the phone's share sheet (the car is not included yet). It is reached from the trip pages, from an hour before departure, and from Settings, once an administrator switches it on. It has not been tried on a phone as part of this guide. CoUSJ does not monitor trips. In danger, call 112.
+> **Built, switched off** (extra 5): the **Emergency** screen, with three large call buttons (police, Red Cross, Civil Defence) and, when you open it from a trip, **Share trip details**, which puts the trip's details, such as your driver's name and the pickup, in the phone's share sheet (the car and its plate too, once the car extra is also switched on). It is reached from the trip pages, from an hour before departure, and from Settings, once an administrator switches it on. It has not been tried on a phone as part of this guide. CoUSJ does not monitor trips. In danger, call 112.
 
 ## 5.6 If your account is suspended or closed
 

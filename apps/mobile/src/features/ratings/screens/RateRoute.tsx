@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppSnackbar, AppText, ErrorState, Skeleton } from '../../../ui';
+import { AppButton, AppSnackbar, AppText, ErrorState, Skeleton, useAnnounce } from '../../../ui';
 import { RateScreen } from './RateScreen';
 import { usePendingRatings } from '../usePendingRatings';
 import { useSubmitRating } from '../useSubmitRating';
@@ -30,6 +30,23 @@ export function RateRoute() {
     revealed: boolean;
     already?: boolean;
   } | null>(null);
+
+  const loaded = query.status !== 'loading' && query.status !== 'error';
+  const ride = loaded ? query.rides.find((r) => r.bookingId === bookingId) : undefined;
+  const closed = loaded && ride === undefined ? t('ratings.rate.closed') : null;
+  const hidden =
+    ride === undefined || sent === null
+      ? null
+      : sent.already
+        ? t('ratings.rate.already')
+        : sent.revealed
+          ? t('ratings.rate.sent')
+          : t('ratings.rate.hidden', { name: ride.other.name });
+  const offered = hidden !== null && sent?.offerReport === true;
+  // Nothing moves the screen reader to these words; without the offer, the snackbar says its own (07 §9.2).
+  useAnnounce(closed);
+  useAnnounce(offered ? hidden : null);
+  useAnnounce(offered ? t('ratings.rate.report.ask') : null);
 
   const leave = () => {
     if (router.canGoBack()) router.back();
@@ -62,27 +79,26 @@ export function RateRoute() {
       />,
     );
   }
-  const ride = query.rides.find((r) => r.bookingId === bookingId);
   if (ride === undefined) {
     return page(
       <>
-        <AppText role="body">{t('ratings.rate.closed')}</AppText>
+        <AppText role="body" accessibilityLiveRegion="polite">
+          {closed}
+        </AppText>
         <AppButton label={t('common.done')} onPress={leave} />
       </>,
     );
   }
-  const name = ride.other.name;
-  if (sent !== null) {
-    const hidden = sent.already
-      ? t('ratings.rate.already')
-      : sent.revealed
-        ? t('ratings.rate.sent')
-        : t('ratings.rate.hidden', { name });
+  if (sent !== null && hidden !== null) {
     if (sent.offerReport) {
       return page(
         <>
-          <AppText role="body">{hidden}</AppText>
-          <AppText role="cardTitle">{t('ratings.rate.report.ask')}</AppText>
+          <AppText role="body" accessibilityLiveRegion="polite">
+            {hidden}
+          </AppText>
+          <AppText role="cardTitle" accessibilityLiveRegion="polite">
+            {t('ratings.rate.report.ask')}
+          </AppText>
           <AppButton
             label={t('ratings.rate.report.open')}
             // Replaced, so leaving the report does not come back to this offer.
