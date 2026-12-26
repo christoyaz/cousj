@@ -22,6 +22,7 @@ import { getSupabase } from '../../../lib/supabase';
 import { TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { useCampusPoints } from '../../campuses';
+import { useCarLine, useMyVehicles } from '../../vehicles';
 import { repeatFirstDay } from '../form';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { PageSnackbar } from '../components/PageSnackbar';
@@ -50,6 +51,11 @@ export function PublishReviewRoute() {
   const { form, campuses, retryCampuses, quote, fresh, unanswered, setPublished } =
     usePublishDraft();
   const campusPoints = useCampusPoints();
+  // The car M19 put in the draft, which the publish sends (X1).
+  const { state: myCars } = useMyVehicles();
+  const carLine = useCarLine();
+  const car =
+    myCars.status === 'ready' ? myCars.cars.find(({ id }) => id === form.vehicleId) : undefined;
   const now = useClock();
 
   const deps = useMemo<PublishFlowDeps>(
@@ -147,6 +153,7 @@ export function PublishReviewRoute() {
           form={form}
           firstDay={repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES)}
           campus={campus}
+          {...(car === undefined ? {} : { car: carLine(car) })}
           map={
             mapData === null || mapData.parts.length === 0 || route === null ? null : (
               <View

@@ -10,6 +10,6 @@ Extra X1, piece 10 of B57: the driver picks the car on the seats screen (M19), s
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                 |
-| --------------- | ---- | ----------------------------------------------------------------------------- |
-| Sat 26 Dec 2026 | B57  | Cloud thread (Claude Sonnet): the car choice on M19 and M20, component tests. |
+| Date            | Step | What was done                                                                                             |
+| --------------- | ---- | --------------------------------------------------------------------------------------------------------- |
+| Sat 26 Dec 2026 | B57  | Cloud thread (Claude Sonnet): the car choice on M19 and M20, component tests; four review findings fixed. |
