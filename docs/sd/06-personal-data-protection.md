@@ -5,7 +5,7 @@
 
 This chapter is not legal advice. It gives USJ's legal service what it needs to decide. The design is [08 §20](../design/08-security-privacy.md); this chapter says what the code does today.
 
-**Summary of the gaps.** Access and export are built. Account deletion can be started in the app and is completed by the database; there is no web deletion page (B43), the audit log has no purge yet (B43), and the only legal texts a migration publishes are demo drafts, on a database already marked as staging or local. All data used so far is fictitious (08 §22).
+**Summary of the gaps.** Access and export are built. Account deletion can be started in the app and is completed by the database; there is no web deletion page (B43), and the only legal texts a migration publishes are demo drafts, on a database already marked as staging or local. All data used so far is fictitious (08 §22).
 
 ## Roles and law
 
@@ -34,7 +34,7 @@ The design lists USJ's data-protection-by-design policy (18 Oct 2022), its reten
 
 ## GDPR benchmark
 
-The article-by-article design is 08 §20.3. Built today: purpose per column in the inventory, export (Art. 15, 20), profile correction (Art. 16), consent withdrawal (Art. 7(3)), private-by-default choices such as no phone number and live positions never stored (Art. 25). Erasure (Art. 17) is built, with an app screen and no web page. Not built: the audit log purge (Art. 5(1)(e)), a breach runbook (Art. 33; see [chapter 15](15-logging-audit-and-incident-response.md)), a signed DPIA (Art. 35).
+The article-by-article design is 08 §20.3. Built today: purpose per column in the inventory, export (Art. 15, 20), profile correction (Art. 16), consent withdrawal (Art. 7(3)), private-by-default choices such as no phone number and live positions never stored (Art. 25). Erasure (Art. 17) is built, with an app screen and no web page. The audit log is purged at 12 months (Art. 5(1)(e)). Not built: a breach runbook (Art. 33; see [chapter 15](15-logging-audit-and-incident-response.md)), a signed DPIA (Art. 35).
 
 ## Data inventory
 
@@ -72,7 +72,7 @@ Date of birth, national ID, licence or insurance documents or numbers (attestati
 | Reports, sanctions, contests, reliability marks                                                                   | 12 months                                                         | Built                                                                                                                                                      |
 | Trips and bookings                                                                                                | Member ids removed after 12 months                                | Built                                                                                                                                                      |
 | Consents of a deleted member                                                                                      | 12 months after the deletion                                      | Built                                                                                                                                                      |
-| Audit log                                                                                                         | 12 months in the design                                           | Purge not built                                                                                                                                            |
+| Audit log                                                                                                         | 12 months in the design                                           | Built: rows older than 12 months are removed nightly, except money actions and the newest row                                                              |
 | Database backups                                                                                                  | 7 daily and 4 weekly snapshots                                    | Scripted; a scheduled staging backup passed on 24 Dec 2026 (owner-reported, no output kept); restore drill on the local stack only, no restore on the host |
 | Pre-deploy dumps on the host                                                                                      | The last 5 deploys, no time limit                                 | Scripted (`infra/scripts/deploy.sh`), not encrypted                                                                                                        |
 
