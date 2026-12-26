@@ -1298,6 +1298,100 @@ export type Database = {
           },
         ];
       };
+      pricing_settings: {
+        Row: {
+          co2_kg_per_l_diesel: number;
+          co2_kg_per_l_petrol: number;
+          counterfactual_l_per_100km: number;
+          created_at: string;
+          created_by: string | null;
+          driver_weight: number;
+          effective_from: string;
+          electricity_tier_default: Database['public']['Enums']['electricity_tier'];
+          frozen_fuel_price_id: number | null;
+          fuel_grade_default: Database['public']['Enums']['fuel_grade'];
+          full_cost_source: string;
+          full_cost_usd_per_km: number;
+          min_seat_minor: number;
+          peak_factor: number;
+          peak_region: unknown;
+          peak_windows: NonNullable<Json>;
+          reason: string;
+          review_default_l_per_100km: number;
+          rounding_step_minor: number;
+          rw_factor_epa: number;
+          rw_factor_nedc: number;
+          rw_factor_wltp: number;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          co2_kg_per_l_diesel?: number;
+          co2_kg_per_l_petrol?: number;
+          counterfactual_l_per_100km?: number;
+          created_at?: string;
+          created_by?: string | null;
+          driver_weight?: number;
+          effective_from?: string;
+          electricity_tier_default?: Database['public']['Enums']['electricity_tier'];
+          frozen_fuel_price_id?: number | null;
+          fuel_grade_default?: Database['public']['Enums']['fuel_grade'];
+          full_cost_source: string;
+          full_cost_usd_per_km: number;
+          min_seat_minor?: number;
+          peak_factor?: number;
+          peak_region?: unknown;
+          peak_windows?: NonNullable<Json>;
+          reason: string;
+          review_default_l_per_100km?: number;
+          rounding_step_minor?: number;
+          rw_factor_epa?: number;
+          rw_factor_nedc?: number;
+          rw_factor_wltp?: number;
+          version?: never;
+        };
+        Update: {
+          co2_kg_per_l_diesel?: number;
+          co2_kg_per_l_petrol?: number;
+          counterfactual_l_per_100km?: number;
+          created_at?: string;
+          created_by?: string | null;
+          driver_weight?: number;
+          effective_from?: string;
+          electricity_tier_default?: Database['public']['Enums']['electricity_tier'];
+          frozen_fuel_price_id?: number | null;
+          fuel_grade_default?: Database['public']['Enums']['fuel_grade'];
+          full_cost_source?: string;
+          full_cost_usd_per_km?: number;
+          min_seat_minor?: number;
+          peak_factor?: number;
+          peak_region?: unknown;
+          peak_windows?: NonNullable<Json>;
+          reason?: string;
+          review_default_l_per_100km?: number;
+          rounding_step_minor?: number;
+          rw_factor_epa?: number;
+          rw_factor_nedc?: number;
+          rw_factor_wltp?: number;
+          version?: never;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'pricing_settings_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'pricing_settings_frozen_fuel_price_id_fkey';
+            columns: ['frozen_fuel_price_id'];
+            isOneToOne: false;
+            referencedRelation: 'fuel_prices';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       profile_private: {
         Row: {
           accept_invites: boolean;
@@ -1307,6 +1401,8 @@ export type Database = {
           deletion_requested_at: string | null;
           locale: string;
           onboarded_at: string | null;
+          public_rating_avg: number | null;
+          public_rating_count: number;
           rating_avg: number | null;
           rating_count: number;
           status_changed_at: string;
@@ -1323,6 +1419,8 @@ export type Database = {
           deletion_requested_at?: string | null;
           locale?: string;
           onboarded_at?: string | null;
+          public_rating_avg?: number | null;
+          public_rating_count?: number;
           rating_avg?: number | null;
           rating_count?: number;
           status_changed_at?: string;
@@ -1338,6 +1436,8 @@ export type Database = {
           deletion_requested_at?: string | null;
           locale?: string;
           onboarded_at?: string | null;
+          public_rating_avg?: number | null;
+          public_rating_count?: number;
           rating_avg?: number | null;
           rating_count?: number;
           status_changed_at?: string;

@@ -42,7 +42,7 @@ function PassengerDayRoute({
 }: {
   trip: PassengerDayPage;
   onChanged: () => void;
-  wrapUp: { closed: boolean; onDone: () => void };
+  wrapUp: { closed: boolean; onDone: () => void; onRate: (bookingId: string) => void };
 }) {
   const router = useRouter();
   const { tripId = '' } = useLocalSearchParams<{ tripId?: string }>();
@@ -105,6 +105,7 @@ function PassengerDayRoute({
         review={trip.myBooking.status === 'disputed'}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
+        onRate={wrapUp.onRate}
       />
     </>
   );
@@ -122,7 +123,12 @@ export function TripDayRoute() {
   const wrapUpClosed = wrapUpClosedFor === tripId;
   // A notice tapped over the day opens M26 with its own sheet: this one steps back meanwhile, so there is one.
   const away = !useIsFocused();
-  const wrapUp = { closed: wrapUpClosed || away, onDone: () => setWrapUpClosedFor(tripId) };
+  // The wrap-up also steps back while M48 is open, and comes back with the riders still to rate.
+  const wrapUp = {
+    closed: wrapUpClosed || away,
+    onDone: () => setWrapUpClosedFor(tripId),
+    onRate: (bookingId: string) => router.push(`/rate/${bookingId}`),
+  };
   const now = useNow();
   const actions = useTripDayActions(tripId, refetch);
   useTripTopic(tripId, refetch);
@@ -223,6 +229,7 @@ export function TripDayRoute() {
         campus={query.trip.campus.shortName}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
+        onRate={wrapUp.onRate}
       />
       {actions.consent === null ? null : (
         <LiveConsentHost

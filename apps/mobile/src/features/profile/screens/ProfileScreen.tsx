@@ -16,6 +16,7 @@ import { OfflineNotice } from '../../connection';
 
 export type ProfileDestination =
   | 'editProfile'
+  | 'ratings'
   | 'privacyCentre'
   | 'blockedMembers'
   | 'myReports'
@@ -35,6 +36,8 @@ export interface ProfileScreenProps {
   onSignOut: () => void;
   /** X1: the extra is on, so "Your rides" shows My cars. */
   showCars?: boolean;
+  /** features.ratings is on: "Your rides" has the Ratings & reliability row (X4). */
+  ratings?: boolean;
 }
 
 interface Row {
@@ -50,20 +53,34 @@ export function ProfileScreen({
   onOpen,
   onSignOut,
   showCars = false,
+  ratings = false,
 }: ProfileScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const groups: { title: string; rows: Row[] }[] = [
-    ...(showCars
+    ...(showCars || ratings
       ? [
           {
             title: t('profile.section.rides'),
             rows: [
-              {
-                destination: 'myCars' as const,
-                title: t('profile.row.cars'),
-                icon: 'car.details' as const,
-              },
+              ...(showCars
+                ? [
+                    {
+                      destination: 'myCars' as const,
+                      title: t('profile.row.cars'),
+                      icon: 'car.details' as const,
+                    },
+                  ]
+                : []),
+              ...(ratings
+                ? [
+                    {
+                      destination: 'ratings' as const,
+                      title: t('profile.row.ratings'),
+                      icon: 'rating.off' as const,
+                    },
+                  ]
+                : []),
             ],
           },
         ]

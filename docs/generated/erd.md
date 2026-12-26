@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-51 tables in the schemas `public`, `private`, `svc` and `wallet`, 94 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+52 tables in the schemas `public`, `private`, `svc` and `wallet`, 96 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -449,6 +449,31 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  public_pricing_settings {
+    int4 version PK
+    timestamptz effective_from
+    numeric driver_weight
+    int8 min_seat_minor
+    int8 rounding_step_minor
+    numeric peak_factor
+    jsonb peak_windows
+    geography peak_region "nullable"
+    numeric rw_factor_epa
+    numeric rw_factor_wltp
+    numeric rw_factor_nedc
+    numeric review_default_l_per_100km
+    numeric full_cost_usd_per_km
+    text full_cost_source
+    fuel_grade fuel_grade_default
+    electricity_tier electricity_tier_default
+    int8 frozen_fuel_price_id FK "nullable"
+    numeric counterfactual_l_per_100km
+    numeric co2_kg_per_l_petrol
+    numeric co2_kg_per_l_diesel
+    uuid created_by FK "nullable"
+    text reason
+    timestamptz created_at
+  }
   public_profile_private {
     uuid user_id PK, FK
     account_status account_status
@@ -463,6 +488,8 @@ erDiagram
     timestamptz updated_at
     numeric rating_avg "nullable"
     int4 rating_count
+    numeric public_rating_avg "nullable"
+    int4 public_rating_count
   }
   public_profiles {
     uuid id PK, FK
@@ -781,6 +808,8 @@ erDiagram
   public_bookings |o--o{ public_passenger_requests : "passenger_requests_matched_booking_id_fkey"
   public_profiles ||--o{ public_passenger_requests : "passenger_requests_passenger_id_fkey"
   public_campuses |o--o{ public_places : "places_campus_id_fkey"
+  public_profiles |o--o{ public_pricing_settings : "pricing_settings_created_by_fkey"
+  public_fuel_prices |o--o{ public_pricing_settings : "pricing_settings_frozen_fuel_price_id_fkey"
   public_profiles ||--o| public_profile_private : "profile_private_user_id_fkey"
   public_faculties |o--o{ public_profiles : "profiles_faculty_code_fkey"
   public_campuses |o--o{ public_profiles : "profiles_home_campus_id_fkey"

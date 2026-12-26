@@ -315,7 +315,7 @@ entries:
     tag: P1
   - table: private.job_runs
     column: rows
-    purpose: how many rows the run touched
+    purpose: how many rows the run touched; for route-retry a code (0 nothing woken, 1 a wake with no long-stale route among the candidates, 2 a wake with a route stale for over an hour and no recompute quote in the last hour)
     sensitivity: X
     source: system
     visible_to: [admins]
@@ -4930,6 +4930,28 @@ entries:
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
     on_account_deletion: delete
     tag: P1
+  - table: public.profile_private
+    column: public_rating_avg
+    purpose: 'the average other members see, over revealed ratings in groups of at least three'
+    sensitivity: S
+    source: system
+    visible_to: [members in a ride context through get_person_card]
+    legal_basis: membership
+    retention: account lifetime
+    retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
+    on_account_deletion: delete
+    tag: P1
+  - table: public.profile_private
+    column: public_rating_count
+    purpose: 'how many revealed ratings that average covers'
+    sensitivity: S
+    source: system
+    visible_to: [members in a ride context through get_person_card]
+    legal_basis: membership
+    retention: account lifetime
+    retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
+    on_account_deletion: delete
+    tag: P1
   - table: public.disputes
     column: id
     purpose: "the dispute's key"
@@ -6912,6 +6934,259 @@ entries:
     visible_to: [members (approved and superseded rows), admins]
     legal_basis: membership
     retention: 'indefinite: bookings and receipts refer to it (02 §6.11.5)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: version
+    purpose: 'the number of the version of the price rules'
+    sensitivity: R
+    source: system
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: effective_from
+    purpose: 'when the version starts to apply'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: driver_weight
+    purpose: "the driver's part of the energy cost"
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: min_seat_minor
+    purpose: 'the least a paid seat costs, in US cents'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: rounding_step_minor
+    purpose: 'the step a price is rounded down to, in US cents'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: peak_factor
+    purpose: 'the extra fuel use at rush hour'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: peak_windows
+    purpose: 'the rush-hour days and times, Beirut time'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: peak_region
+    purpose: 'the area where rush hour counts; null is everywhere'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: rw_factor_epa
+    purpose: 'the real-world factor of EPA consumption figures'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: rw_factor_wltp
+    purpose: 'the real-world factor of WLTP consumption figures'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: rw_factor_nedc
+    purpose: 'the real-world factor of NEDC consumption figures'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: review_default_l_per_100km
+    purpose: 'the highest consumption used for a car that waits for a review'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: full_cost_usd_per_km
+    purpose: 'the full cost of a kilometre, for the hidden legal ceiling'
+    sensitivity: R
+    source: admin
+    visible_to: [admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: full_cost_source
+    purpose: 'the published table that cost comes from'
+    sensitivity: R
+    source: admin
+    visible_to: [admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: fuel_grade_default
+    purpose: 'the fuel prices are computed with'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: electricity_tier_default
+    purpose: 'the electricity tariff zone prices are computed with'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: frozen_fuel_price_id
+    purpose: 'the fuel price kept in force while prices are frozen'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: counterfactual_l_per_100km
+    purpose: 'the consumption of the car a rider would have driven (Impact USJ)'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: co2_kg_per_l_petrol
+    purpose: 'the CO2 of a litre of petrol (Impact USJ)'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: co2_kg_per_l_diesel
+    purpose: 'the CO2 of a litre of diesel (Impact USJ)'
+    sensitivity: R
+    source: admin
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: created_by
+    purpose: 'the admin who wrote the version (accountability); null for the seed'
+    sensitivity: P
+    source: admin
+    visible_to: [admins]
+    legal_basis: legal
+    retention: 'indefinite; set null when the account goes'
+    retention_job: svc.delete_account (deleting the profile sets it to null through the profiles foreign key)
+    on_account_deletion: set_null
+    tag: X3
+  - table: public.pricing_settings
+    column: reason
+    purpose: 'why the version was written (accountability)'
+    sensitivity: R
+    source: admin
+    visible_to: [admins]
+    legal_basis: legal
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X3
+  - table: public.pricing_settings
+    column: created_at
+    purpose: 'when the row was written'
+    sensitivity: R
+    source: system
+    visible_to: [members, admins]
+    legal_basis: membership
+    retention: 'indefinite: bookings refer to the version (02 §6.11.6)'
     retention_job: none
     on_account_deletion: not_personal
     tag: X3

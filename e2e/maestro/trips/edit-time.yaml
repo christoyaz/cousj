@@ -60,7 +60,7 @@ tags:
     visible:
       id: 'inbox.list'
     timeout: 30000
-- tapOn: '.*Trip changed.*'
+- tapOn: ".*changed .*'s trip.*"
 - extendedWaitUntil:
     visible:
       id: 'trip.changes.sheet'

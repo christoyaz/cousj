@@ -284,6 +284,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_export_sweep(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_export_sweep(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_export_sweep(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.alert_fuel_price(text, text)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.alert_fuel_price(text, text)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.alert_fuel_price(text, text)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_route_retry(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_route_retry(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_route_retry(timestamp with time zone)', false);
@@ -296,6 +299,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.reliability_counts(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.reliability_counts(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.reliability_counts(uuid, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.card_ratings(uuid, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.card_ratings(uuid, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.card_ratings(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_ratings_prompt(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_ratings_prompt(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_ratings_prompt(timestamp with time zone)', false);
@@ -617,6 +623,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.price_status_only()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.price_status_only()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.price_status_only()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.peak_windows_ok(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.peak_windows_ok(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.peak_windows_ok(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.pricing_settings_append_only()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.pricing_settings_append_only()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.pricing_settings_append_only()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_chat_reader(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_chat_reader(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_chat_reader(uuid)', false);
