@@ -23,7 +23,7 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
   the Open Database License 1.0, not the Apache License, Version 2.0.
   The points of Zouk Mosbeh, Jdeideh and Beit Mery in `supabase/seed/demo.json` and the `corrected` point of
   Mansourieh in `demo-places.json` are such points too (read 26 Dec 2026), and the migrations
-  `supabase/migrations/20261225350500_b15_reference_places.sql` and `20261225350900_b15_town_points.sql` hold them
+  `supabase/migrations/20261225350610_b15_reference_places.sql` and `20261225350620_b15_town_points.sql` hold them
   and the 30 places under the same licence.
 - Map style (B14a): `apps/mobile/assets/map/cousj-light.json`, built by `tools/map-style/` from its pinned
   copy `tools/map-style/liberty.upstream.json`, is adapted from OpenFreeMap's Liberty style
