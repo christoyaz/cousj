@@ -17,12 +17,3 @@ successful My trips read; a flag switched off hides nothing already saved until 
 | Date            | Step | What was done                                                 |
 | --------------- | ---- | ------------------------------------------------------------- |
 | Thu 24 Dec 2026 | B96  | Cloud thread (Claude Sonnet): M70 and its Home entry, tested. |
-
-## steps-status
-
-```yaml
-steps:
-  B96:
-    status: in-progress
-    notes: 'card data, screen and Home entry; the car, the quick messages and the durable chat queue are left'
-```
