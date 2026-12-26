@@ -749,3 +749,11 @@ export {
 } from './src/ratings.ts';
 export * from './src/impact.ts';
 export * from './src/feature-flags.ts';
+// B93 (X7): the per-type notification switches.
+export {
+  getNotificationPreferences,
+  setNotificationPreferences,
+  type NotificationPreferencesClient,
+  type SaveNotificationPreferencesClient,
+} from './src/notification-preferences.ts';
+export type { NotificationPreferences } from '@cousj/schemas';

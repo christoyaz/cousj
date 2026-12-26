@@ -1,5 +1,5 @@
 // The public pages of B43 (design 01 §7.1, 08 §20.8): `pnpm www:gen` writes www/ (what a deploy copies to the host's
-// www folder) and www-pending/ (frames that a deploy never copies) from the latest published privacy notice and
+// www folder) and www-pending/ (pages a deploy never copies yet) from the latest published privacy notice and
 // charter. The text is read from the migrations (the last `private.publish_legal_document` call of each kind wins),
 // so the pages and the app show the same words; tools/www/build.test.ts turns red when the two differ.
 // The pages are plain HTML: no script, no frame, no form, no image, one same-origin style sheet, and every text is
@@ -24,7 +24,7 @@ export const PAGES = [
   { path: 'charter/index.html', kind: 'charter' },
 ] as const;
 
-/** The frames of pages whose wording is not decided: outside www/, so no deploy copies them. */
+/** Pages not published yet: outside www/, so no deploy copies them. */
 export const FRAME_PAGES = [{ path: 'www-pending/delete-account/index.html' }] as const;
 
 // The body of a text sits between two `$legal$` tags (the published texts' own form); the rest of a migration is read with its comments removed,
@@ -277,12 +277,57 @@ export function renderPage(text: { title: string; bodyMd: string; version?: stri
   );
 }
 
-/** The frame of the account-deletion page: no wording of its own until the student decides it. */
-export function renderFrame(): string {
-  return shell(
-    'Delete your account · CoUSJ',
-    '<h1>Delete your account</h1>\n<p>The text of this page is not published yet.</p>',
+/** The address the latest privacy notice gives for requests about data (the page shows the same one, never its own). */
+export function contactAddress(noticeMd: string): string {
+  const found =
+    /^- Contact for questions and requests about your data: ([^\s@]+@[^\s@]*[^\s@.])\.?$/mu.exec(
+      noticeMd,
+    )?.[1];
+  if (found === undefined) throw new Error('the privacy notice gives no address for requests');
+  return found;
+}
+
+/** The notice's paragraph that opens with these bold words, as it stands: the page says it in the notice's own words. */
+export function noticeParagraph(noticeMd: string, opening: string): string {
+  const found = noticeMd.split('\n').find((line) => line.startsWith(`**${opening}**`));
+  if (found === undefined) throw new Error(`the privacy notice has no paragraph "${opening}"`);
+  return found;
+}
+
+/** Swaps words that point elsewhere in the notice; a notice that no longer has them stops the build. */
+function swap(text: string, from: string, to: string): string {
+  if (!text.includes(from)) throw new Error(`the privacy notice no longer says "${from}"`);
+  return text.replace(from, to);
+}
+
+/**
+ * The account-deletion page (08 §20.11): written outside www/ until the Play listing starts. No new promise (the PC
+ * manager's decision for the student, 26 Dec 2026): what happens, when, and what stays are the notice's own paragraphs.
+ */
+export function renderDeletePage(noticeMd: string): string {
+  const address = contactAddress(noticeMd);
+  const stays = swap(
+    swap(
+      noticeParagraph(noticeMd, 'What is deleted, and what stays.'),
+      '(until the 12 months above)',
+      '(the privacy notice says what happens to them after 12 months)',
+    ),
+    'replaced as said above',
+    'replaced as the privacy notice says',
   );
+  const bodyMd = [
+    'CoUSJ is a carpool app for the USJ community. This is the competition version: a student project, meant to hold invented data only, with test accounts. This text is a draft: USJ has not approved it.',
+    '## In the app',
+    noticeParagraph(noticeMd, 'Delete your account'),
+    '## If you no longer have the app',
+    'If you no longer have the app, install it again, sign in and delete your account there.',
+    `If you cannot, write to ${address}.`,
+    '## What happens',
+    noticeParagraph(noticeMd, 'What happens at once.'),
+    noticeParagraph(noticeMd, 'When it is done.'),
+    stays,
+  ].join('\n\n');
+  return renderPage({ title: 'Delete your account', bodyMd });
 }
 
 /** The site's front page: what `GET /` answers (the uptime probe reads it) and the two links. */
@@ -361,7 +406,8 @@ export function generatedFiles(migrationsDir: string): Map<string, string> {
   }
   files.set('www/index.html', renderIndex());
   files.set('www/site.css', siteCss());
-  for (const frame of FRAME_PAGES) files.set(frame.path, renderFrame());
+  const notice = texts.get('privacy_notice')?.bodyMd ?? '';
+  for (const frame of FRAME_PAGES) files.set(frame.path, renderDeletePage(notice));
   return files;
 }
 
