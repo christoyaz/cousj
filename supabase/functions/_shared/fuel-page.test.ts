@@ -851,3 +851,29 @@ Deno.test('each text of the filter stands in its own place, and the days are the
     EXPECTED,
   );
 });
+
+// The check of that fix: week numbering at a year's end, and texts or fields it still took.
+Deno.test('the weeks of a year end are read under either numbering', () => {
+  // December 2026 from Monday 30 November, with the new year's week numbered 1 or, counted from 1 January, 2.
+  for (const last of [1, 2]) {
+    let at = 0;
+    let row = 0;
+    const filter = FILTER.replaceAll('September 2026', 'December 2026')
+      .replace(/(href="#">)[0-9]+</g, (_, open) => {
+        return `${open}${new Date(Date.UTC(2026, 10, 30 + at++)).getUTCDate()}<`;
+      })
+      .replace(
+        /(scope="row">)[0-9]+</g,
+        (_, open) => `${open}${[49, 50, 51, 52, 53, last][row++]}<`,
+      );
+    assert.deepEqual(parseFuelPage(filtered(filter)), EXPECTED, `week ${last}`);
+  }
+});
+
+Deno.test('no text of the filter passes for a tag, and only its own field shows', () => {
+  refused({
+    'a day written as tags': changed('href="#">31<', 'href="#"><<!-- -->a>31<<!-- -->/a><'),
+    'a field after the calendar': changed('type="hidden" name="a"', 'type="text" name="a"'),
+    'circled digits in the placeholder': changed('type="text"', 'type="text" placeholder="② / ⑩"'),
+  });
+});
