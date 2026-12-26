@@ -62,7 +62,9 @@ create function svc.set_avatar(p_uid uuid, p_path text) returns void
 language plpgsql volatile security definer set search_path = ''
 as $$
 begin
-  -- Locked before the checks, so a ban, a removal or a deletion still committing is seen by them.
+  -- Locked before the checks, so a change still committing is seen by them: a ban, a suspension or a deletion
+  -- request writes profile_private, a removal writes profiles. This order is svc.delete_account's.
+  perform 1 from public.profile_private as pp where pp.user_id = p_uid for share;
   perform 1 from public.profiles as p where p.id = p_uid for no key update;
   perform private.assert_active_member(p_uid);
   perform private.assert_vehicles_on();
