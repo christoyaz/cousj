@@ -33,6 +33,7 @@ export const IOS_DATA_TYPES: Record<string, string[]> = {
     'private.route_quotes': 'stops route_line',
     'private.route_cache': 'route_line distance_m duration_s legs',
     'private.home_points': 'location',
+    saved_searches: 'pin point_label',
   }),
   EmailsOrTextMessages: list({ messages: 'body quick_reply_code' }),
   OtherUserContent: list({
@@ -51,6 +52,7 @@ export const IOS_DATA_TYPES: Record<string, string[]> = {
     disputes: 'reason_code note',
     reports: 'target_kind category note',
     ratings: 'stars tags',
+    saved_searches: 'campus_id direction weekdays window_start window_end',
   }),
   // Faculty, home campus, the role badge, the declarations, consents, blocks and settings.
   OtherDataTypes: list({

@@ -48,9 +48,7 @@ $$;
 -- The sections of 08 §20.10, as built on main: no more, no fewer.
 select is(pg_temp.keys(pg_temp.data('U-ACC')),
   array['account', 'arrival_events', 'attestations', 'blocks', 'bookings', 'consents', 'conversations', 'disputes',
-    'format', 'home_point', 'impact', 'live_sessions', 'moderation_actions', 'notification_preferences', 'notifications',
-    'pins', 'ratings', 'reliability_events', 'reports_filed', 'requests', 'staff_access', 'staff_roles', 'standing_seats',
-    'trip_series', 'trips', 'vehicles'],
+    'format', 'home_point', 'impact', 'live_sessions', 'moderation_actions', 'notification_preferences', 'notifications', 'pins', 'ratings', 'reliability_events', 'reports_filed', 'requests', 'saved_searches', 'staff_access', 'staff_roles', 'standing_seats', 'trip_series', 'trips', 'vehicles'],
   'the export has the sections of 08 §20.10 that exist, and nothing else');
 select is(private.export_data(pg_temp.uid('U-ACC')) ->> 'format', 'cousj-export/1', 'the format is versioned');
 

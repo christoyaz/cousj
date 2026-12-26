@@ -25,6 +25,7 @@ Deno.test('files each kind of push in its own channel', () => {
     'push.wallet': 'wallet',
     'push.account': 'account',
     'push.rating': 'trip_updates',
+    'push.saved_search': 'trip_updates',
     'push.staff': 'account',
   });
 });
@@ -152,4 +153,12 @@ Deno.test('never leaves a placeholder in a title or a line', () => {
       );
     }
   }
+});
+
+Deno.test('B91: a saved ride’s push says a ride matches, with no day or time', () => {
+  // The member has no trip: neither “your trip” nor the hour of their commute on the lock screen.
+  assert.deepEqual(
+    pushContent('push.saved_search', { tripAt: '2026-12-28T05:30:00Z', role: 'passenger' }),
+    { title: 'Saved ride', body: 'A ride matches a saved ride' },
+  );
 });

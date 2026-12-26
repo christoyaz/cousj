@@ -150,6 +150,12 @@ select p.user_id, 'ExponentPushToken[fixture-u-drv]', 'android', '1.0.0' from te
 -- B93: U-DRV has saved its notification switches (all still on), so the table has a row the policies can be read against.
 insert into public.notification_preferences (member_id)
 select p.user_id from tests.personas as p where p.code = 'U-DRV';
+-- B91: a saved ride of U-ACC, so the table has a row the policy can be read against.
+insert into public.saved_searches (id, member_id, campus_id, direction, pin, point_label, weekdays, window_start,
+  window_end)
+select 'a9100000-0000-4000-8000-000000000001', p.user_id, c.id, 'to_campus', 'SRID=4326;POINT(35.6 33.97)',
+  'Antelias', 31, '07:00', '09:00'
+from tests.personas as p, public.campuses as c where p.code = 'U-ACC' and c.code = 'CST';
 insert into private.notification_outbox (notification_id, recipient_id, event_type, generic_key, priority, dedupe_key)
 select 'a1300000-0000-4000-8000-000000000001', p.user_id, 'request.created', 'push.request', 'high',
   'fixture:request.created' from tests.personas as p where p.code = 'U-DRV';

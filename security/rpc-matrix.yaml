@@ -1327,6 +1327,50 @@ rpcs:
     rules:
       not_the_invites_passenger_or_not_a_pending_invite_or_blocked: not_found
       more_than_limits_quotes_per_min_a_minute: rate_limited # as begin_invite_quote
+  # B91 (X7; review-log X7-2; 05 M69): the member's own saved rides. Saving and listing sit behind
+  # features.saved_searches (off as shipped, so an active member is refused); deleting one's own always works. The
+  # rules rows are proven by supabase/tests/database/88-saved-searches.test.sql.
+  save_search:
+    call: >-
+      public.save_search((select c.id from public.campuses as c where c.code = 'CST'), 'to_campus', 33.97, 35.60,
+      'Antelias', 31, time '07:00', time '09:00')
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: invalid_input # feature_off: not_available
+    rules:
+      feature_off: invalid_input
+      same_ride_again: ok # answers the saved one
+      a_sixth_ride: limit_reached
+  list_saved_searches:
+    call: 'public.list_saved_searches()'
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: invalid_input # feature_off: not_available
+    rules:
+      feature_off: invalid_input
+      another_members_rides: ok # never listed
+  delete_saved_search:
+    call: "public.delete_saved_search('a9100000-0000-4000-8000-0000000000ff')"
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: not_found
+    rules:
+      another_members_ride: not_found
   search_trips:
     call: >-
       public.search_trips('to_campus', (select c.id from public.campuses as c where c.code = 'CST'), 33.97, 35.60,
@@ -2849,6 +2893,10 @@ private:
     # B13a, 03 §1.7, §3.20, §6, 01 §10.1 (drafted by Claude from 03 §1.1 "Internal: other functions and pg_cron
     # (owner)"): the event catalogue, the wake of an Edge Function through pg_net, the outbox's insert trigger
     # and the two jobs.
+    # B91: a saved ride's answer, and the job that matches new trips to saved rides.
+    - private.saved_search_json(public.saved_searches)
+    - private.job_saved_search_match(timestamp with time zone)
+    - private.drop_saved_searches() # B91: the trigger that removes them when deletion is asked
     - private.push_catalogue(text)
     - private.push_muted(uuid, text, jsonb) # B93: private.emit's read of the recipient's switches
     - private.call_function(text)

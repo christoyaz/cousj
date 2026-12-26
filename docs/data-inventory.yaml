@@ -8280,3 +8280,124 @@ entries:
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
     on_account_deletion: 'delete'
     tag: X3
+  - table: public.saved_searches
+    column: id
+    purpose: the saved ride's key (B91)
+    sensitivity: R
+    source: system
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: member_id
+    purpose: whose saved ride it is (B91)
+    sensitivity: X
+    source: system
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: campus_id
+    purpose: the campus of the ride looked for (B91)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: direction
+    purpose: to or from the campus (B91)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: pin
+    purpose: the place the member rides from or to (B91)
+    sensitivity: L
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: 'svc.delete_account (the cascade from auth.users through profiles, Core)'
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: point_label
+    purpose: the place's name shown on the list (B91)
+    sensitivity: M
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: weekdays
+    purpose: the days of the week looked for (B91)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: window_start
+    purpose: the start of the time window (B91)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: window_end
+    purpose: the end of the time window (B91)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: created_at
+    purpose: when it was saved, so only newer trips match (B91)
+    sensitivity: R
+    source: system
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: last_match_at
+    purpose: the last alert, so there is at most one a day (B91)
+    sensitivity: R
+    source: system
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
