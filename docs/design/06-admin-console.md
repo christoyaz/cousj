@@ -861,7 +861,7 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 - **Acceptance:** [ ] a "Kia Picanto" typed with the "Large SUV / 4×4" category arrives with `category_model_mismatch`; [ ] downgrading changes the next quote, not an accepted booking's locked amount; [ ] a moderator can decide; a member cannot.
 
 ### 9.14 Stats and Impact USJ (X3 block; X7 metrics)
-*Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* X3's Impact block shows the published semester totals, without period or campus filters, until the student answers that file's §8 Q2.
+*Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* X3's Impact block shows the published semester totals, without period or campus filters.
 
 **Data:** `admin_stats(from, to, campus_id)` returns aggregates only. Period presets: last 7 days, last 30 days, since 1 Sep of the academic year, custom (≤ 366 days). **Campus** (AC-19): `CampusFilter` picks every campus (null, the default) or one; a "By campus" table under each block gives one row per campus (active ones first, closed ones that had trips in the period after), from the trips' `campus_id`.
 

@@ -1545,7 +1545,7 @@ create policy vehicles_select on public.vehicles for select to authenticated usi
 - **Keys to a car:** `trips.vehicle_id` and `trip_series.vehicle_id` each have a partial index, for the set null.
 - **Retention:** archived vehicles deleted 12 months after `archived_at` (trips keep `vehicle_id = null`). **Inventory:** recognition at pickup, consumption for pricing · **M** (model, colour, plate hint) + **P** (full plate) · the owner; ride context; the plate to the car only · membership.
 
-*Amended Sat 26 Dec 2026 (B68, `x3-pricing-impact.md` §8 Q5, the PC manager for the student):* `declared_l_per_100km` is cut: the column is never added and no member types a consumption. §6.3.4's `bookings` gains `price_counted boolean not null default false` with B70 (§3.3 of that file).
+*Amended Sat 26 Dec 2026 (B68, `x3-pricing-impact.md` §8 Q5, the PC manager for the student):* `declared_l_per_100km` is cut: the column is never added and no member types a consumption. §6.3.4's `bookings` gains `price_counted boolean not null default false` with B70, and §6.3.3's `trips` gains `settle_l_per_100km`, `settle_kwh_per_100km` and `settle_pending_review`, not granted (§3.3 of that file).
 - *Amended Tue 15 Dec 2026 (B56, the X1 design pass, `docs/design/review-log.md` X1-1 to X1-7):* the plate is stored normalised (`^[A-Z][0-9]{1,6}$`, the RPC strips spaces) and masked as "•• " and the last two digits; before confirmation others see model and colour only; the client grant narrows to `id, owner_id, vehicle_model_id, model_year, colour`, and the policy hides archived cars from non-owners; at most three active cars (`limit_reached`); `seats_max` counts passenger seats and keeps its default (no seat field on M47); a category fallback points at that category's default `vehicle_models` row. `search_trips` returns `has_photo` for the driver and no car (X1-11).
 
 #### 6.11.3 `fuel_prices` (public, X3, status-only updates)
@@ -2026,6 +2026,8 @@ create policy realtime_insert on realtime.messages for insert to authenticated w
   - `export-my-data` (Core): writes the zip and returns a 15-minute signed URL to its owner;
   - `fuel-price-fetch` (X3): writes the fetched page snapshot; the console gets a signed URL from an admin RPC.
 - Tests (section 08 PT-STO-01..03): listing a bucket, fetching another member's photo without a signed URL, and uploading a JPEG with GPS EXIF then checking the stored file has none.
+
+*Amended Sat 26 Dec 2026 (B68):* no signed URL for fuel snapshots (no console download), and no declared consumption anywhere (`x3-pricing-impact.md` §8 Q5).
 
 ---
 

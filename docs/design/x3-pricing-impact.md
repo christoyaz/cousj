@@ -8,15 +8,10 @@ as-built lines of the X3 branches stay on those branches.
 
 ## 1. Where X3 stands
 
-| Part | Where | State |
-| --- | --- | --- |
-| Price tables, `pricing_settings`, snapshot bucket | `step/B69-price-tables`, `step/B69-price-settings` | built, not on `main` |
-| IPT reader, `svc.ingest_fuel_price`, hourly job | `step/B69-fuel-fetch` | built against a synthetic page |
-| `private.seat_price_for`, `private.peak_applies` | `step/B70-seat-price` | built (part 1) |
-| Impact records, own figures, USJ totals in steps | `step/B72-impact-records`, `-mine`, `-totals` | built |
-| M15b "Your impact" and the Profile row | `step/B72-impact-app` | built, own figures only |
-| Car tables and car calls (X1) | `step/b57-*` | being built |
-| Admin price calls, C12, price wiring, B71, C13, C14, gate | none | designed below |
+On `main` on Sat 26 Dec 2026, all switched off: the price tables and settings, the fuel reader, ingest and hourly job,
+`admin_enter_fuel_price`, the seat formula and rush-hour rule (B70 part 1), the impact records, own figures and USJ
+totals with their app screen, and the car tables and calls (X1). Not built: B70 part 2 (§3), the other admin calls and
+C12 (§2), B71, C13, C14 and the gate. The reader does not yet read IPT's real page.
 
 ## 2. B69: what is left
 
@@ -49,13 +44,11 @@ characters when it writes, and writes one audit row. None takes a timestamp from
   entry. 08 PR-3 and AC-21 still say "every new value (table) waits for an admin approval": the wording owed in 08 (§9)
   is "a value that passes the hard checks applies automatically; one past the jump bound waits for an admin".
 - **Several admin revisions of one date** are allowed: `unique (grade, effective_on, source)` becomes a unique index
-  where `source <> 'admin'` (`fuel_prices_approved_key` still allows one approved row per grade and date). Change it on
-  the price-tables branch before it lands, or in a later migration.
+  where `source <> 'admin'` (`fuel_prices_approved_key` still allows one approved row per grade and date). Built with `admin_enter_fuel_price`.
 - **An admin entry's `raw_sha256`** is the hash of the entry's own canonical text (grade, price, date, URL), since no
   page was read. `source = 'admin'` says so.
 - **The preview** needs the formula to take its rules as an argument. `private.seat_price_for` gains
-  `p_rules public.pricing_settings default null` (null reads the version in force). Do it on the B70 branch before
-  it lands, or in a later migration that drops the old signature.
+  `p_rules public.pricing_settings default null` (null reads the version in force). A later migration does it and drops the old signature.
 - **The ceiling is shown to an admin only.** The formula computes it inline and keeps it out of its breakdown. It
   moves to `private.full_cost_ceiling_minor(p_base_distance_m, p_rules)`, called by the formula and by the preview.
   Only `admin_preview_seat_share` returns it; a test asserts that no key of `get_trip_price_breakdown`,
@@ -92,7 +85,7 @@ Nothing is added before something writes it (B70's decision).
 | Table | New columns |
 | --- | --- |
 | `trips`, `trip_series` | `price_mode` (default `auto`), `price_cap_minor` |
-| `trips` | `peak_applied`, `final_paid_seats` |
+| `trips` | `peak_applied`, `final_paid_seats`, `settle_l_per_100km`, `settle_kwh_per_100km`, `settle_pending_review` |
 | `bookings` (settlement) | `price_counted` (boolean, default false): the seat is in the trip's divisor (§3.3) |
 | `ride_requests` | `price_seen_minor` |
 | `bookings` | `price_locked_minor`, `price_final_minor`, `pricing_settings_version`, `fuel_price_id`, `electricity_price_id`, `fx_rate_id` |
@@ -135,8 +128,8 @@ Each column gets its inventory row and matrix cells. Who reads them:
   `seat_price_for` as built on B70 reads `approved` (or the frozen row) only, which is right for "now": the past-time
   read is this rule, in one helper per table. Test: a fuel table landing between arrival and completion leaves the
   impact record on the table of arrival, and the fallback row of an older `confirmed_at` is the one of that day.
-- The car's distance, consumption and the driver's choice are always the trip's current ones; `least(locked, …)` keeps
-  an accepted seat from rising.
+- Until the divisor is set, the car's consumption and the driver's choice are the current ones; `least(locked, …)` keeps
+  an accepted seat from rising. After it, the frozen figures of §3.3.
 
 ### 3.3 Wiring: triggers first
 
@@ -183,6 +176,13 @@ text, with the two texts compared in its critique:
   were left. Seats already `completed` or `no_show` settle here (`interrupt_trip`, like the arrival, does not wait for
   anyone). On-board seats are `disputed` (breakdown, accident, emergency: counted) or `cancelled_by_driver` (`other`:
   not counted).
+- **The car is frozen with the divisor.** `upsert_vehicle` blocks a change of model only while a trip is live and for an
+  hour after arrival, and never after an interruption, so a later read of the car would let the driver raise a disputed
+  seat (G1: A settles at 165 and not 100 after a change to the G2 car; total 265, over the trip's energy cost of 253).
+  When the divisor is set, the same function stores on the trip what it read from the car: `trips.settle_l_per_100km`,
+  `settle_kwh_per_100km` (both null for no car or a rejected one, which prices at 0) and `settle_pending_review`. None
+  is granted to members. Once the divisor is set, every price of that trip, the settlement and the receipt, uses these
+  and never the car. Test: change the car, then reject it, between arrival and resolution; the amounts do not move.
 - **A fault never blocks.** Both functions settle each seat inside its own `begin ... exception when others` block:
   `raise warning` with the booking and SQLSTATE (all that `job_complete_trips` does for a trip) and one
   `staff.settlement_failed` to every admin. The seat keeps a null `price_final`, the arrival or interruption goes
@@ -206,10 +206,12 @@ text, with the two texts compared in its critique:
 - **What is held back for a counted seat (decided Sat 26 Dec 2026).** A counted seat without a `price_final` whose
   status is `disputed`, `completed` or `no_show` still has its share to come. A seat that was not counted takes that
   into account: its `bound − the other seats' price_final` also subtracts, for each such seat,
-  `least(its locked, seat_price(d, its rows))`. Without this, G5 (ceiling 138) with A completed, B disputed and a
-  contested `driver_no_show` C resolved before B totalled 195; with it C takes 5 and the total is 135, in either order.
+  `least(its locked, seat_price(d, its rows))`. Without this, G5 (energy cost 85, ceiling 138, price of two 65, so the
+  bound is 130) with A completed, B disputed and a contested `driver_no_show` C resolved before B totalled 195; with it
+  C takes 0 and the total is 130, in either order.
 - **The bound holds for every late settlement**, counted seats too, so that a seat cleared by one resolution and
-  contested again cannot push the total past it once another seat has taken its room.
+  contested again cannot push the total past it once another seat has taken its room. Accepted: when the bookings of
+  one trip name different price rows, this can lower a counted seat a little (never raise it).
 - **Tests:** for a `passenger_no_show` and for a conflicting claim, resolved to `completed` and to `no_show`, with
   other riders and alone; resolved to `driver_no_show` and `cancelled_by_system` (null); resolved before arrival
   (settled once, at arrival). A completed and B disputed on G1 and G5: the settled total stays at or under the ceiling,
