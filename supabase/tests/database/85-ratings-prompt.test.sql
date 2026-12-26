@@ -2,6 +2,8 @@
 -- side of a completed seat once, while the window is open and they have not rated. Fictitious people only; everything
 -- rolls back.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(17);

@@ -33,7 +33,7 @@ import {
   type CampusOption,
 } from '../../../ui';
 import { PublishTopBar } from '../components/PublishTopBar';
-import type { DraftTimeField, DraftTimeIssue, PublishRules } from '../draft';
+import { pickerTime, type DraftTimeField, type DraftTimeIssue, type PublishRules } from '../draft';
 import {
   canLeaveRouteStep,
   routeStepIssues,
@@ -244,7 +244,18 @@ export function PublishRouteScreen({
           ? t('common.day.tomorrow')
           : formatDate(beirutInstant(day, '12:00')),
   }));
-  const at = (time: string | null) => (time === null ? now : beirutInstant(form.day, time));
+  // With no time yet the picker opens past the minimum lead, inside the window (never at a time refused).
+  const lead = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+  const opening = pickerTime(
+    form.day,
+    {
+      want: lead(rules.minLeadMinutes + 5),
+      earliest: lead(rules.minLeadMinutes),
+      latest: lead(rules.publishHorizonDays * 24 * 60),
+    },
+    rules.localTimeWindow,
+  );
+  const at = (time: string | null) => (time === null ? opening : beirutInstant(form.day, time));
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>

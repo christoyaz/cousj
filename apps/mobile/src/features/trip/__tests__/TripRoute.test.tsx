@@ -109,8 +109,10 @@ jest.mock('../../emergency/useEmergency', () => ({
 jest.mock('../screens/PassengerTrip', () => ({
   PassengerTrip: (props: Record<string, unknown>) => mockPassenger(props),
 }));
+let mockFocused = true;
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
+  useIsFocused: () => mockFocused,
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => mockParams,
   // The page reads the trip again when it comes back into view: the tests focus it by hand.
@@ -218,6 +220,7 @@ beforeEach(() => {
   mockPassenger.mockClear();
   mockParams = { tripId: TRIP };
   mockFocus = undefined;
+  mockFocused = true;
   mockKeys = 0;
   mockLiveAt = undefined;
   mockUrgence = 'off';
@@ -302,6 +305,50 @@ describe('TripRoute (M26 wired)', () => {
     mockParams = { tripId: TRIP, sheet: 'wrapUp' };
     await renderWithI18n(<TripRoute />);
     await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('get_trip_wrap_up'));
+  });
+
+  it("offers Rate on a notice's wrap-up, and steps back while another screen is over it (M48)", async () => {
+    mockRespond = (call) =>
+      Promise.resolve(
+        ok(
+          call.name === 'get_trip'
+            ? {
+                ...passengerPage,
+                status: 'completed',
+                my_booking: { ...passengerPage.my_booking, status: 'completed' },
+              }
+            : call.name === 'get_trip_wrap_up'
+              ? { trip_id: TRIP, trip_status: 'completed', arrived_at: null, bookings: [] }
+              : [
+                  {
+                    booking_id: REQUEST,
+                    trip_id: TRIP,
+                    ratee_role: 'driver',
+                    other: {
+                      user_id: DRIVER,
+                      first_name: 'Maya',
+                      last_name: 'Khoury',
+                      verified: true,
+                    },
+                    direction: 'to_campus',
+                    campus_code: 'CST',
+                    departure_at: '2026-12-16T05:20:00+00:00',
+                  },
+                ],
+        ),
+      );
+    mockParams = { tripId: TRIP, sheet: 'wrapUp' };
+    const view = await renderWithI18n(<TripRoute />);
+    const rate = { name: 'Rate Maya Khoury' };
+    await fireEvent.press(await screen.findByRole('button', rate));
+    expect(mockPush).toHaveBeenLastCalledWith(`/rate/${REQUEST}`);
+    await view.unmount();
+    mockCalls.length = 0;
+    mockFocused = false;
+    await renderWithI18n(<TripRoute />);
+    await waitFor(() => expect(mockCalls.map(({ name }) => name)).toContain('get_trip_wrap_up'));
+    expect(screen.queryByRole('button', rate)).not.toBeOnTheScreen();
+    expect(mockCalls.map(({ name }) => name)).not.toContain('list_pending_ratings');
   });
 
   it('opens no wrap-up without that sheet, or before the trip is over', async () => {

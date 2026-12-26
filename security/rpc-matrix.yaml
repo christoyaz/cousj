@@ -2329,6 +2329,25 @@ rpcs:
     deny:
       anon: '42501'
     others: '42501'
+  # B69 part 3 (04 §7.7.1, S0-139; 02 §6.11.3 "No DML (svc.ingest_fuel_price ...)"): drafted by Claude from 02 §1.3's
+  # service_role row. Only the Edge Function fuel-price-fetch calls them; their rules are proven by the hand-written
+  # supabase/tests/database/85-fuel-ingest.test.sql. The price is made up.
+  svc.ingest_fuel_price:
+    call: "svc.ingest_fuel_price('2026-01-06', 2000000, 2010000, 1900000, repeat('b', 64))"
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules:
+      missing_value_or_bad_hash: invalid_input
+  svc.fuel_fetch_failed:
+    call: "svc.fuel_fetch_failed('timeout')"
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules:
+      not_a_code: invalid_input
   # B15 slice (03 §1.1, §3.7, §4.3; 02 §6.4.2): drafted by Claude from 03 §4.3's service-RPC table ("trip-quote |
   # Validates the shape and inserts the immutable quote"). The rules rows are proven by the hand-written
   # supabase/tests/database/18-route-quotes.test.sql. The call is a valid publish quote of U-DRV, to CST.
@@ -2706,6 +2725,7 @@ private:
     - private.job_privacy_retention(timestamp with time zone)
     - private.job_retention_exports(timestamp with time zone)
     - private.job_retention_signin_log(timestamp with time zone)
+    - private.job_retention_vehicles(timestamp with time zone)
     - private.job_retention_chat(timestamp with time zone)
     - private.job_retention_notifications(timestamp with time zone)
     - private.job_retention_moderation(timestamp with time zone)
@@ -2734,11 +2754,13 @@ private:
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
     - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
+    - private.alert_fuel_price(text, text) # B69 part 3, 06 §9.12: tells every admin that a fuel price or its fetch failed
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
     # B75, 02 §6.9.1: the aggregate over revealed ratings, run inside submit_rating.
     - private.refresh_rating(uuid)
     - private.rating_block(uuid) # B76, the console's Ratings block inside admin_get_user
-    - private.reliability_counts(uuid, timestamp with time zone) # B76, counts for get_my_rating_summary
+    - private.reliability_counts(uuid, timestamp with time zone) # B76, counts for the summary, the console and cards
+    - private.card_ratings(uuid, timestamp with time zone) # B76, the ratings part of get_person_card
     # B75 part 2, 03 §6: asks both sides of a completed seat to rate (cron ratings-prompt).
     - private.job_ratings_prompt(timestamp with time zone)
     # B24, 03 §4.1, 02 §5.2 (drafted by Claude from 02 §5.1's internal-helper family): the current text
@@ -2929,6 +2951,13 @@ private:
     # B38 part 1e, 02 §7.2, 05 §8 (drafted by Claude from 02 §5.1's internal-helper family): the statement trigger that
     # sends roster.changed {trip_id} on trip:<id> when a seat enters or leaves the live set.
     - private.broadcast_roster_changed()
+    # B69 part 1, 02 §6.11.3, §9 (drafted by Claude from 02 §5.1's internal-helper family): the price tables' trigger,
+    # a decision's columns only, along pending to approved or rejected and approved to superseded.
+    - private.price_status_only()
+    # B69 part 2, 02 §1.4, §6.11.6, DM-12 (drafted by Claude from the same family): the CHECK on the rush-hour windows,
+    # and the settings' append-only trigger, which lets only created_by become null.
+    - private.peak_windows_ok(jsonb)
+    - private.pricing_settings_append_only()
     # B35 part 2b, 03 §4.8, 05 M14, M42 (drafted by Claude from 02 §5.1's internal-helper family): who may read chat
     # (active or suspended), and one thread as its member sees it.
     - private.assert_chat_reader(uuid)
@@ -2961,6 +2990,7 @@ private:
     - private.refuse_scheduled_deletion() # B43: trigger, refuses a new trip, seat, request or pin for a scheduled member
     - private.keep_series_date() # B29: trigger, refuses moving a weekly series occurrence to another date
     - private.refuse_inactive_author() # B47: trigger, refuses the signed-in author's own new trip, series, request or pin once suspended or banned
+    - private.profiles_drop_cars() # B57: trigger, a deleted profile's cars go before it
     - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
     - private.trip_quote_context(uuid, timestamp with time zone, text[]) # B36: the trip, its live stops and the context around a departure, for trips in the given states; no API role runs it
     - private.recompute_candidates(timestamp with time zone, integer) # B36: the trips whose route needs a recompute at p_now (the sweep and the retry job); no API role runs it
