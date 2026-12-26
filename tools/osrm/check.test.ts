@@ -276,6 +276,12 @@ describe('the routes of packages/test-fixtures/golden/routes.json', () => {
     expect((await run(20)).lines).toContain('r: 20.0 km');
   });
 
+  it('has main() run every check over the whole golden file', () => {
+    const source = readFileSync(join(repoRoot, 'tools/osrm/check.ts'), 'utf8');
+    const main = source.slice(source.indexOf('async function main'));
+    expect(main).toMatch(/checkAll\(\s*base,\s*campusPoints\(\),\s*routeFile\(\),/u);
+  });
+
   it('only prints a route with no recorded distance', async () => {
     expect(
       (
