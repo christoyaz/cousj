@@ -147,6 +147,9 @@ select 'a1300000-0000-4000-8000-000000000002', p.user_id, 'request.accepted', '{
 from tests.personas as p where p.code = 'U-ACC';
 insert into public.push_tokens (user_id, token, platform, app_version)
 select p.user_id, 'ExponentPushToken[fixture-u-drv]', 'android', '1.0.0' from tests.personas as p where p.code = 'U-DRV';
+-- B93: U-DRV has saved its notification switches (all still on), so the table has a row the policies can be read against.
+insert into public.notification_preferences (member_id)
+select p.user_id from tests.personas as p where p.code = 'U-DRV';
 insert into private.notification_outbox (notification_id, recipient_id, event_type, generic_key, priority, dedupe_key)
 select 'a1300000-0000-4000-8000-000000000001', p.user_id, 'request.created', 'push.request', 'high',
   'fixture:request.created' from tests.personas as p where p.code = 'U-DRV';

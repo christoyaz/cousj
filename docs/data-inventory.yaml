@@ -1401,6 +1401,83 @@ entries:
     retention_job: none
     on_account_deletion: not_personal
     tag: Core
+  - table: public.notification_preferences
+    column: member_id
+    purpose: the member whose switches these are (B93)
+    sensitivity: X
+    source: system
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.notification_preferences
+    column: requests
+    purpose: whether requests and invites are pushed (B93)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.notification_preferences
+    column: trip_changes
+    purpose: whether trip changes and cancellations are pushed (B93)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.notification_preferences
+    column: reminders
+    purpose: whether reminders before a trip are pushed (B93)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.notification_preferences
+    column: messages
+    purpose: whether new messages are pushed (B93)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.notification_preferences
+    column: saved_rides
+    purpose: whether saved-ride matches are pushed (B93)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.notification_preferences
+    column: updated_at
+    purpose: when the switches were last saved (B93)
+    sensitivity: R
+    source: system
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until account deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
   - table: public.places
     column: id
     purpose: the place id (02 §6.2.2)

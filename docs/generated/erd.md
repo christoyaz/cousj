@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-56 tables in the schemas `public`, `private`, `svc` and `wallet`, 104 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+57 tables in the schemas `public`, `private`, `svc` and `wallet`, 105 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -454,6 +454,15 @@ erDiagram
     timestamptz created_at
     text reason_code "nullable"
   }
+  public_notification_preferences {
+    uuid member_id PK, FK
+    bool requests
+    bool trip_changes
+    bool reminders
+    bool messages
+    bool saved_rides
+    timestamptz updated_at
+  }
   public_notifications {
     uuid id PK
     uuid user_id FK
@@ -867,6 +876,7 @@ erDiagram
   public_trips ||--o{ public_live_sessions : "live_sessions_trip_id_fkey"
   public_conversations ||--o{ public_messages : "messages_conversation_id_fkey"
   public_profiles |o--o{ public_messages : "messages_sender_id_fkey"
+  public_profiles ||--o| public_notification_preferences : "notification_preferences_member_id_fkey"
   public_profiles ||--o{ public_notifications : "notifications_user_id_fkey"
   public_campuses ||--o{ public_passenger_requests : "passenger_requests_campus_id_fkey"
   public_bookings |o--o{ public_passenger_requests : "passenger_requests_matched_booking_id_fkey"

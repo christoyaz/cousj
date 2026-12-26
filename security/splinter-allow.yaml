@@ -454,3 +454,9 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_enter_fuel_price_p_grade public.fuel_grade, p_price_lbp_per_20l bigint, p_effective_on date, p_source_url text, p_decision_no text, p_reason text
     reason: by design (06 §9.12; 04 §7.7.1), an admin types a fuel price since no table has a client write; SECURITY DEFINER behind private.require_staff('admin') with MFA and a reason, audited, proved by supabase/tests/database/92-fuel-entry.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_notification_preferences_
+    reason: by design (03 §1.1, review-log X7-4), the member reads its own notification switches through this SECURITY DEFINER RPC, since notification_preferences has no client grant; the caller is auth.uid(), an active member, and the flag features.notification_preferences gates it, proved by supabase/tests/database/87-notification-preferences.test.sql (B93)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_set_notification_preferences_p_requests boolean, p_trip_changes boolean, p_reminders boolean, p_messages boolean, p_saved_rides boolean
+    reason: the same template for saving the caller's own switches (notification_preferences has no client write), proved by the same pgTAP file (B93)
