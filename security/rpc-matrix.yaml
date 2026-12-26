@@ -1096,7 +1096,8 @@ rpcs:
       overlapping_own_trip_any_campus: booking_conflict # 23P01 too (03 §1.3)
       the_11th_publish_in_a_beirut_day: rate_limited # limits.trips_per_day
       repeat_with_a_one_off_time_or_a_quote_for_another_time_of_day: invalid_input # B29 P3b, 55-publish-repeat.test.sql
-      repeat_car_price_or_instant_booking: invalid_input # not_available until X1, X3, X7
+      repeat_car_price_or_instant_booking: invalid_input # a price or instant booking until X3 and X7; a car while X1 is off
+      another_members_archived_or_unknown_car: invalid_input # vehicle_id not_found, 91-publish-car.test.sql
       no_current_live_location_consent: live_consent_required # the student, Sat 28 Nov 2026 (S0-58)
     audit: trip.publish # suggested, waits for the student (doc item 15)
   # B28 part 2b (02 §7.1, DM-5, DM-9; 03 §4.3; 05 M26; 08 V-4): the trip page's read and trip-quote's snapshot.
@@ -3043,6 +3044,8 @@ private:
     - private.keep_series_date() # B29: trigger, refuses moving a weekly series occurrence to another date
     - private.refuse_inactive_author() # B47: trigger, refuses the signed-in author's own new trip, series, request or pin once suspended or banned
     - private.profiles_drop_cars() # B57: trigger, a deleted profile's cars go before it
+    - private.assert_own_car(uuid, uuid) # B57: the car a publish names is the caller's, and the extra is on
+    - private.trips_take_series_car() # B57: trigger, a series' trip takes the series' car
     - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
     - private.trip_quote_context(uuid, timestamp with time zone, text[]) # B36: the trip, its live stops and the context around a departure, for trips in the given states; no API role runs it
     - private.recompute_candidates(timestamp with time zone, integer) # B36: the trips whose route needs a recompute at p_now (the sweep and the retry job); no API role runs it

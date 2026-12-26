@@ -3,8 +3,8 @@
 // record_consent (the live-location grant M38 sends). Each is one call under the caller's abort signal and
 // settles as the first run's calls do: the parsed answer, the server's parsed error, or a fault on the way,
 // never both. publishTrip sends the instants as ISO strings, the client's idempotency key, and nothing the
-// server computes or a later step adds: no price, no fuel figure, no car, no repeat (CLAUDE.md, extra 3).
-import { describe, expect, it } from 'vitest';
+// server computes or a later step adds: no price, no fuel figure, the driver's own car only when chosen (CLAUDE.md, extra 3).
+import { describe, expect, it, vi } from 'vitest';
 import {
   createClient,
   getTrip,
@@ -294,6 +294,30 @@ describe('publishTrip', () => {
     expect(
       await publishTrip(rpcClient(ok(series)).client, input, new AbortController().signal),
     ).toEqual({ data: null, error: unknownError });
+  });
+});
+
+describe('publishTrip with a car (B57)', () => {
+  it('sends the car when one is chosen, and no argument for none', async () => {
+    const abortSignal = vi.fn().mockResolvedValue({ data: null, error: null });
+    const rpc = vi.fn<(name: 'publish_trip', args: object) => { abortSignal: typeof abortSignal }>(
+      () => ({
+        abortSignal,
+      }),
+    );
+    const signal = new AbortController().signal;
+    await publishTrip({ rpc }, { ...input, vehicleId: 'car-1' }, signal);
+    await publishTrip({ rpc }, { ...input, vehicleId: null }, signal);
+    const repeat = {
+      weekdays: [1],
+      localDepartureTime: '07:25',
+      localLatestArrivalTime: '08:05',
+      startsOn: '2026-12-21',
+    };
+    await publishSeries({ rpc }, { ...input, repeat, vehicleId: 'car-1' }, signal);
+    expect(rpc.mock.calls[0]?.[1]).toHaveProperty('p_vehicle_id', 'car-1');
+    expect(rpc.mock.calls[1]?.[1]).not.toHaveProperty('p_vehicle_id');
+    expect(rpc.mock.calls[2]?.[1]).toHaveProperty('p_vehicle_id', 'car-1');
   });
 });
 
