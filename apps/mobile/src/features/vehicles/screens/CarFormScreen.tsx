@@ -315,6 +315,8 @@ export function CarFormScreen({
                   kind="radio"
                   label={t(COLOUR_KEYS[item])}
                   checked={colour === item}
+                  testID={item}
+                  swatch={theme.colors.vehicle[item]}
                   disabled={saving}
                   onChange={() => setColour(item)}
                 />
