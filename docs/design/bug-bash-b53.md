@@ -4,28 +4,38 @@
 > Cards: [09 B53](09-engineering-workflow.md), [BUILD-STEPS B53](BUILD-STEPS.md). Scenes and personas:
 > [demo script](../presentation/demo-script.md).
 
-In the bug bash we try to break the app. The other half of B53, where outside people try to use it, is the kit
-[hallway test 1](hallway-test-1.md). Run the bug bash first, so testers do not meet a bug we could have found.
+In the bug bash we try to break the app. B53 has two more parts with outside people:
+
+- the **two-person session** of the card: two people (at least one not technical or PSG-like), about 20 minutes each,
+  on staging with fictitious accounts, noting taps per task and hesitations (section 4);
+- **hallway test 1**, on the design prototype, five people: its own kit, [hallway-test-1.md](hallway-test-1.md).
 
 This repository is public: fictitious personas only, and no name, face or phone number of a real person.
 
 ## 1. Before you start
 
+Do this **before each target's run**: the scenes publish, book and arrive, so they cannot be played twice on one reset.
+
 1. Staging holds the build to be tested. Write down the commit and the app version.
-2. Reset the demo data ([runbook](../runbooks/demo-reset.md)). The reset places Karim's trip relative to its own
-   time, so start 10 to 15 minutes later.
-3. Two sign-ins at once: the phone as one persona, the emulator as the other.
-4. Allow notifications on both.
+2. If the nightly reset is on, set `STAGING_DEMO_RESET` to `off` the evening before, and back to `on` afterwards
+   ([runbook](../runbooks/demo-reset.md)).
+3. Reset the demo data, then do the runbook's "Before a live demo" list, which includes the console sign-in as Lina
+   Fares (DS-08 needs it, and every reset removes her two-step factor). Start 10 to 15 minutes after the reset.
+4. Two members are needed at once: Karim on one device and Maya on the other. Allow notifications on both.
+5. The demo script's days: the week of 28 December has a closure day, so the first Monday that works may be 4 January.
 
 ## 2. Bug bash
 
-Run the live scenes DS-02 to DS-08 of the demo script once on each target, then the rough-use list on the phone.
+Run the live scenes DS-02 to DS-08 of the demo script, then the rough-use list on the phone.
 
-| Target          | How it is run                                                    | Date | Commit | Result |
-| --------------- | ---------------------------------------------------------------- | ---- | ------ | ------ |
-| Android phone   | the student, staging build                                       |      |        |        |
-| API 26 emulator | the oldest Android we support                                    |      |        |        |
-| iOS simulator   | the cloud iOS lane; only what its video shows counts as seen     |      |        |        |
+| Run | Devices and roles                                                        | Date | Commit | Result |
+| --- | ------------------------------------------------------------------------ | ---- | ------ | ------ |
+| 1   | Karim on the phone, Maya on an API 26 emulator (create one first)        |      |        |        |
+| 2   | Maya on the phone, Karim on the API 26 emulator                          |      |        |        |
+| iOS | the cloud lane's `ios-signed-in`, `ios-ds12-actions` and `ios-ds12-sizes` |      |        |        |
+
+The iOS lane runs fixed flows, not a person, and does not cover DS-04 or DS-08. Only what its video shows counts as
+seen.
 
 Rough use, one line per try (passed, or the finding's issue number):
 
@@ -34,7 +44,7 @@ Rough use, one line per try (passed, or the finding's issue number):
 | Airplane mode on Home, on a trip page and in a chat, then back online  |        |
 | Press a main button twice, fast (publish, ask, accept, send)           |        |
 | System back half way through offering a ride, then come back           |        |
-| Close the app during trip day and open it again                        |        |
+| During DS-07, close the app and open it again                          |        |
 | Refuse the location permission, then the notification permission       |        |
 | Largest system font and largest display size                           |        |
 | TalkBack: offer a ride and ask for a seat without looking              |        |
@@ -45,7 +55,31 @@ Rough use, one line per try (passed, or the finding's issue number):
 
 ## 3. Filing what was found
 
-Every finding becomes a GitHub issue with steps on fictitious data, the target and the commit, and one severity
-([09 §3.5](09-engineering-workflow.md)): **P0** data exposure, access bypass, money error, crash on a core flow, data
-loss or a demo-blocking bug; the other levels as that section defines them. A P0 stops the line. A security finding
-is never written up in a public issue before it is fixed. The student triages the list; B54 is the fix round.
+Every finding gets steps on fictitious data, the target, the commit and one severity
+([09 §3.5](09-engineering-workflow.md)):
+
+- **P0:** data exposure, access bypass, money error, crash on a core flow, data loss or a demo-blocking bug. It stops
+  the line.
+- **P1:** a core flow wrong or unusable for some users (small screen, font scale, older Android, landscape), or a WCAG
+  AA failure on a core screen.
+- **P2:** degraded but workable.
+- **P3:** cosmetic.
+
+A finding is a GitHub issue. A **security** finding is not: report it privately as [SECURITY.md](../../SECURITY.md)
+says. The student triages the list; B54 is the fix round.
+
+## 4. Two-person session
+
+One person at a time, on staging, as Maya Khoury (or Karim Haddad for the driver tasks), after its own reset. Say:
+"We are testing the app, not you. The data is invented, and your name is not written down." Read a task, then stay
+silent; never name a button.
+
+1. As Karim: offer your free seats from the Kaslik exit to CST next Monday, to arrive by 08:05.
+2. As Maya: find a ride to CST that morning and ask for a seat.
+3. As Karim: somebody wants to ride with you; accept them.
+4. As Maya: tell your driver you will wait by the exit.
+
+| Person | Task | Done without help | Taps | Where they hesitated | Finding |
+| ------ | ---- | ----------------- | ---- | -------------------- | ------- |
+| P1     |      |                   |      |                      |         |
+| P2     |      |                   |      |                      |         |
