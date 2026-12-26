@@ -14,3 +14,12 @@ The security run of 26 Dec 2026 with a disposition for each result, and the car 
 | Date            | Step | What was done                                                                              |
 | --------------- | ---- | ------------------------------------------------------------------------------------------ |
 | Sat 26 Dec 2026 | B50  | Cloud thread (Claude Sonnet): ran the security tools on the local stack and recorded them. |
+
+## steps-status
+
+```yaml
+steps:
+  B50:
+    status: in-progress
+    notes: 'Attack script, pentest suites, MobSF and the 26 Dec run record on main; PT-BOPLA-04 proven. Open: partial rows, 16 unread Semgrep findings, web scan, candidate scan.'
+```
