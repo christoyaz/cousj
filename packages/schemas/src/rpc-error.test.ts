@@ -214,6 +214,7 @@ describe('RPC_ERROR_CODES', () => {
       'seat_unavailable',
       'self_action_forbidden',
       'setting_not_editable',
+      'stale_price',
       'target_not_active',
       'too_early',
       'too_late',

@@ -11,6 +11,20 @@ set local search_path = "$user", public, extensions;
 create function pg_temp.at(p_time text) returns timestamptz
 language sql stable as $$ select p_time::timestamp at time zone 'Asia/Beirut' $$;
 
+-- A price in force close to the values below (26 Dec 2026: a change past 20 % is held, 94-fuel-held.test.sql).
+insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, source_url, raw_sha256, status,
+  decided_at, reason)
+values ('ron95', 1900000, '2025-01-15', 'ipt', 'https://prices.example.test/fuel', repeat('a', 64), 'approved', now(),
+  'Fixture row.');
+-- Sets a grade's price in force, so that a table testing another rule is not also a jump.
+create function pg_temp.in_force(p_grade public.fuel_grade, p_price bigint) returns void
+language sql volatile as $$
+  update public.fuel_prices set status = 'superseded' where grade = p_grade and status = 'approved';
+  insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, source_url, raw_sha256, status,
+    decided_at, reason)
+  values (p_grade, p_price, '2026-12-01', 'admin', 'https://prices.example.test/fuel', repeat('a', 64), 'approved',
+    now(), 'Fixture row.');
+$$;
 create function pg_temp.ingest(p_day date, p95 bigint, p98 bigint, p_diesel bigint, p_now text default '2027-01-06 12:00')
 returns text language sql volatile as $$
   select concat_ws(':', r ->> 'outcome', r ->> 'check', r ->> 'new')
@@ -109,6 +123,7 @@ select is(pg_temp.cited('2027-01-05', 2000000, 2010000, 1900000, 'c', '2027-01-0
   'and no other copy');
 
 -- The next table, at the edges of the soft checks.
+select pg_temp.in_force('diesel', 2300000);
 select is(pg_temp.ingest('2027-01-06', 2100000, 2110501, 2625000), 'approved:true', 'a table dated today applies');
 select is((select string_agg(f.grade || ' ' || array_to_string(f.notes[3:], '+'), ', ' order by f.grade)
   from public.fuel_prices as f where f.effective_on = '2027-01-06'),
@@ -146,6 +161,7 @@ select is(pg_temp.alerts(), pg_temp.admins(), 'without a second alert');
 select is(pg_temp.audits('fuel_price.reject'), 1, 'or a second audit row');
 select is((select string_agg(f.effective_on::text, ',') from public.fuel_prices as f where f.status = 'approved'),
   '2027-01-06,2027-01-06,2027-01-06', 'the last price stays in force');
+select pg_temp.in_force('diesel', 2300000);
 select is(pg_temp.ingest('2027-01-08', 2120000, 2130000, 2000000, '2027-01-08 11:00'), 'approved:true',
   'the page corrected the same day applies');
 
@@ -184,6 +200,7 @@ select is(pg_temp.ingest('2027-01-19', 1600000, 1600000, 2400001, '2027-01-19 12
   'diesel over 150 % of 95 is refused');
 select is(pg_temp.ingest('2027-01-20', 2000000, 2000000, 999999, '2027-01-20 12:00'), 'rejected:diesel_ratio:true',
   'and under 50 %');
+select pg_temp.in_force('diesel', 1200000);
 select is(pg_temp.ingest('2027-01-21', 2000000, 2000000, 1000000, '2027-01-21 12:00'), 'approved:true',
   'exactly 50 % passes, and so does 98 at the price of 95');
 select ok((select 'diesel_gt_25pct' = any(f.notes) from public.fuel_prices as f
@@ -195,6 +212,7 @@ insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, 
   decided_at, reason)
 values ('ron95', 2050000, '2027-01-22', 'admin', 'https://prices.example.test/fuel', repeat('a', 64), 'approved',
   now(), 'A test entry.');
+select pg_temp.in_force('diesel', 1900000);
 select is(pg_temp.ingest('2027-01-22', 2050000, 2060000, 2000000, '2027-01-22 12:00'), 'approved:true',
   'the page agreeing with an admin entry of the day adds the other grades');
 select is(pg_temp.rows_of('2027-01-22'),

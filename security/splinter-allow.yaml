@@ -404,6 +404,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_end_trip_series_p_series_id uuid, p_cancel_materialised boolean, p_reason_code public.cancel_reason, p_reason_text text, p_ack_late boolean, p_client_request_id uuid
     reason: by design (03 §1.1, §4.2), the driver ends their own weekly series; the caller is auth.uid() and another member's series is not_found, proved by the same pgTAP file (B29)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_stats_p_from date, p_to date, p_campus_id uuid
+    reason: the Stats numbers (06 §9.14, §10); it begins with private.require_staff('moderator') (a live staff role, good standing, aal2 MFA), so any other caller gets forbidden or mfa_required, and it returns aggregates and campus labels only, never an id of a person, a report or a trip, proved by supabase/tests/database/89-admin-stats.test.sql (B95)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_trip_share_card_p_trip_id uuid
     reason: by design (03 §4.7, §9 X5), a participant of a live trip reads the facts it shares; the caller is auth.uid(), driver or confirmed or boarded rider, anyone else and a blocked rider get not_found, the feature flag is off by default, proved by supabase/tests/database/87-urgence.test.sql (B79)
   - name: authenticated_security_definer_function_executable
@@ -452,5 +455,20 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_set_commute_counterfactual_p_answer text
     reason: by design (04 §8.1; 02 DM-1), profile_private has no client write, so an active member stores its own commute answer here; it takes one listed value, updates auth.uid()'s row only and refuses while features.pricing is off, proved by the same pgTAP file (B72)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_list_fuel_prices_p_before date, p_limit integer
+    reason: by design (06 §9.12), an admin reads the held and refused fuel rows that RLS hides from members; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/94-fuel-held.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_approve_fuel_price_p_fuel_price_id bigint, p_reason text
+    reason: by design (06 §9.12), an admin applies a held fuel table, with a reason, audited; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/94-fuel-held.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_reject_fuel_price_p_fuel_price_id bigint, p_reason text
+    reason: by design (06 §9.12), an admin refuses a held fuel table, with a reason, audited; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/94-fuel-held.test.sql
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_enter_fuel_price_p_grade public.fuel_grade, p_price_lbp_per_20l bigint, p_effective_on date, p_source_url text, p_decision_no text, p_reason text
     reason: by design (06 §9.12; 04 §7.7.1), an admin types a fuel price since no table has a client write; SECURITY DEFINER behind private.require_staff('admin') with MFA and a reason, audited, proved by supabase/tests/database/92-fuel-entry.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_notification_preferences_
+    reason: by design (03 §1.1, review-log X7-4), the member reads its own notification switches through this SECURITY DEFINER RPC, since notification_preferences has no client grant; the caller is auth.uid(), an active member, and the flag features.notification_preferences gates it, proved by supabase/tests/database/87-notification-preferences.test.sql (B93)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_set_notification_preferences_p_requests boolean, p_trip_changes boolean, p_reminders boolean, p_messages boolean, p_saved_rides boolean
+    reason: the same template for saving the caller's own switches (notification_preferences has no client write), proved by the same pgTAP file (B93)

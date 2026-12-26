@@ -5,7 +5,7 @@
 // ErrorState with Try again; over rows already loaded it is the "Couldn't refresh." strip above the list, except
 // offline, where S-OFF's strip stands alone (05 §4.1).
 import { tokens } from '@cousj/design-tokens';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useIsFocused, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,7 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { ErrorState } from '../../../ui';
 import { BellButton, useHomeBell } from '../../home';
+import { usePendingRatings } from '../../ratings/usePendingRatings';
 import { TabShell } from '../../shell';
 import { useMyTrips } from '../useMyTrips';
 import { TripsList, type TripsFilter } from './TripsList';
@@ -30,6 +31,17 @@ export function TripsScreen() {
   const [filter, setFilter] = useState<TripsFilter>('all');
   const { query, refetch } = useMyTrips(filter);
   const unread = useHomeBell();
+  // Read again each time the tab comes back, so a ride just rated loses its Rate.
+  const past = query.status === 'ready' && query.past.length > 0;
+  const ratings = usePendingRatings(useIsFocused() && past).query;
+  const toRate =
+    ratings.status === 'ready'
+      ? ratings.rides.map(({ tripId, bookingId, other }) => ({
+          tripId,
+          bookingId,
+          name: other.name,
+        }))
+      : [];
   const header = (
     <Stack.Screen
       options={{
@@ -98,6 +110,8 @@ export function TripsScreen() {
             upcoming={query.status === 'ready' ? query.upcoming : []}
             past={query.status === 'ready' ? query.past : []}
             now={new Date()}
+            toRate={toRate}
+            onRate={(bookingId) => router.push(`/rate/${bookingId}`)}
             loading={query.status === 'loading'}
             onFindRide={() => router.push('/find')}
             onOfferRide={() => router.push('/publish')}

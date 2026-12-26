@@ -415,7 +415,7 @@ describe('the cards: every visible string is a key (05 §13.2 pseudo-locale)', (
   });
 });
 
-// B76 (X4; 05 M32 "X4 reliability"; 07 §12.2 ReliabilityCounts).
+// B76 (X4; 05 M13 "X4 reliability"; 07 §12.2 ReliabilityCounts).
 describe('ToAnswerCard: reliability', () => {
   const reliability = { lateCancellations: 1, noShows: 0, lateArrivals: 0 };
   const rated = { ...MAYA, otherMember: { ...MAYA.otherMember, reliability } };

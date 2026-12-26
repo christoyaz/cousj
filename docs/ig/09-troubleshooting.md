@@ -48,7 +48,7 @@ The local run uses these ports on the machine (from `supabase/config.toml`, the 
 | 8080  | Keycloak                                                              |
 | 8088  | the Caddy of `pnpm e2e:console` (chapter 07)                          |
 | 5173  | the console's dev server (Vite moves to the next free port by itself) |
-| 8081  | Metro, the app's bundler (chapter 06, to be written)                  |
+| 8081  | Metro, the app's bundler (chapter 06)                                 |
 
 The connection pooler's port 54329 is configured but the pooler is switched off locally (`[db.pooler] enabled = false`), so it is not used. The doctor does not check ports yet (its own header calls it a stub; design 01 §5.2.5 says it should: NOT BUILT).
 
@@ -101,12 +101,13 @@ It sets the allow-lists first. A failure here, with Keycloak healthy, usually me
 
 ## 9.5 `pnpm dev:up` stops in the middle
 
-The four steps (chapter 04, section 4.2) stop at the first failure, so the last line you saw tells you which one:
+The five steps (chapter 04, section 4.2) stop at the first failure, so the last line you saw tells you which one:
 
 | It stopped at                                                   | Likely cause and fix                                                                                                                                                                                                                                                      |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `supabase start`                                                | Docker is not running (the doctor's "Docker engine running" line), a port is taken (9.2), memory (9.1), or the images cannot be pulled (offline or a blocked registry). On Linux your user may lack the right to talk to Docker without `sudo` (chapter 01, section 1.4). |
 | `docker compose … up -d --wait`                                 | Keycloak (9.4).                                                                                                                                                                                                                                                           |
+| `lan-env.ts --check`                                            | GoTrue or Keycloak was started for another address: `pnpm dev:down`, then `pnpm dev:up`.                                                                                                                                                                                  |
 | `auth-gucs.ts` — "GoTrue did not come back within 60 s"         | The sign-in service did not restart in time: `docker ps` for `supabase_auth_cousj`, then `docker logs supabase_auth_cousj`; usually memory. Run `pnpm dev:up` again; the script does nothing for what is already set.                                                     |
 | `tenant.ts` — "Realtime still accepts a public join after 90 s" | The Realtime tenant is not private-only yet, or Realtime is unhealthy: wait a minute and run `node tools/realtime/tenant.ts` again; if it repeats, `pnpm dev:down` and `pnpm dev:up`. The tenant cache lasts up to 30 s (the script's own comment).                       |
 

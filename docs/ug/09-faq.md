@@ -44,13 +44,13 @@ No. Phone numbers are not shown to anyone; use the chat (chapter 04).
 No. The app reads your location only while it is open, to place your pin (once, and only the pin you confirm is kept) and, for a driver, to share during a trip; Home also reads the phone's last known position, if you already allowed it, without storing or sending it. A driver shares their position with the trip's booked passengers from **Start trip** until the trip ends, and it is not stored either (chapter 05). You can withdraw your location consents in **Profile**, **Privacy centre**, **Consents**.
 
 **Does CoUSJ watch my trip? What if I am in danger?**
-CoUSJ does not monitor trips. In danger, call 112 (police), 140 (Red Cross) or 125 (Civil Defence). The Emergency screen is an extra that is not built yet (chapter 05).
+CoUSJ does not monitor trips. In danger, call 112 (police), 140 (Red Cross) or 125 (Civil Defence). The Emergency screen is an extra that is built and switched off (chapter 05).
 
 **How do I block or report someone?**
 From their person card, with **Block** or **Report**; a chat's **⋯** menu also has **Report**. Blocked people are listed in **Profile**, **Blocked members**. **Profile**, **My reports** lists the reports you sent and their status (chapter 05).
 
 **How do I get a copy of my data, or delete my account?**
-**Profile**, **Privacy centre**, **Download my data** gives you a file, once a day. **Delete my account** is not built yet (chapter 05).
+**Profile**, **Privacy centre**, **Download my data** gives you a file, once a day. **Profile**, **Privacy centre**, **Delete my account** deletes your account between the seventh and the tenth day, sometimes later (chapter 05).
 
 **How do I reach support?**
 **Profile**, then **Help & contact**, then **Contact support** (or **Report a problem with the app**). It opens your mail app with the support address, the app version and a support code, and nothing about you. The page also gives the demo address for reporting a problem or a person, privacy@demo.usj.test (answered within 2 working days).

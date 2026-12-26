@@ -1,0 +1,14 @@
+# pub-01 for the second core campus (05 §19.2, 09 §4.5; demo scene DS-02): the same publish as
+# one-day-to-campus.yaml, to CSH. The Android lane passes no `-e`, so the campus is named here. State it needs: as
+# that flow's header says (a reset).
+# NOT RUN: never run on a device or an emulator.
+appId: app.cousj.dev
+tags:
+  - publish
+  - core
+  - scene:DS-02
+---
+- runFlow:
+    file: one-day-to-campus.yaml
+    env:
+      CAMPUS_CODE: 'CSH'

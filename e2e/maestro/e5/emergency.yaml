@@ -8,8 +8,8 @@
 # Android lane does both itself (tools/ci/maestro-run.ts flowSql).
 # The airplane part is sure to cut the app off only when the phone reaches the stack over the network (COUSJ_LAN_IP, as
 # off-01); over adb, as on the Android lane, it may still reach it.
-# Not covered: the Settings and "update required" entries, the passenger's shared text. NOT RUN: never run on a
-# device or an emulator; ids and strings were read from the code on 26 Dec 2026.
+# Not covered: the Settings and "update required" entries, the passenger's shared text. Passed on the Android
+# emulator lane (run 51978602027, 26 Dec 2026); never run on a phone or iOS.
 appId: app.cousj.dev
 tags:
   - emergency
@@ -87,13 +87,10 @@ onFlowComplete:
       - assertNotVisible: 'Call 112 from your phone.'
       - assertVisible: '.*112.*'
       - takeScreenshot: e5-01-dialler
-      - back
-      # Some diallers take one Back to close their keypad and a second to leave.
-      - runFlow:
-          when:
-            notVisible: 'Call .*, 112'
-          commands:
-            - back
+      # Back to the app as it was left: how many Back presses leave a dialler differs, and on the API 34 emulator two
+      # only closed its number pad (run 51971329344, Sat 26 Dec 2026).
+      - launchApp:
+          stopApp: false
       - extendedWaitUntil:
           visible: 'Call .*, 112'
           timeout: 30000

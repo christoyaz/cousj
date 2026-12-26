@@ -10,6 +10,35 @@ import { fakePeopleApi, MAYA } from './fake-people-api';
 import { fakeStaffApi, SEED_REPORT } from './fake-staff-api';
 import { bootAnswer, ok, openSignedIn, refuse, serveRpc } from './rpc-stub';
 
+// The fuel page with a held table, so that its buttons are walked too.
+const fuelRow = (id: number, status: 'approved' | 'pending', effectiveOn: string) => ({
+  id,
+  grade: 'ron95',
+  price_lbp_per_20l: status === 'pending' ? 2_500_000 : 2_000_000,
+  effective_on: effectiveOn,
+  decision_no: null,
+  source: 'ipt',
+  source_url: 'https://www.iptgroup.com.lb/',
+  notes: status === 'pending' ? ['jump_over_bound'] : [],
+  status,
+  decided_by_name: null,
+  decided_at: null,
+  reason: null,
+  fetched_at: '2027-03-09T08:00:00Z',
+  change_pct: status === 'pending' ? 25 : null,
+});
+const FUEL = {
+  held: [fuelRow(2, 'pending', '2027-03-09')],
+  rows: [fuelRow(1, 'approved', '2027-03-02')],
+  next_before: null,
+  health: {
+    last_good_at: '2027-03-09T08:00:00Z',
+    last_failure_at: null,
+    last_failure: null,
+    stale: false,
+  },
+};
+
 const contests = (page: Page) => fakeContestsApi(page);
 const people = (page: Page) => fakePeopleApi(page, ['admin']);
 const reports = (page: Page) => fakeStaffApi(page, ['admin']);
@@ -50,6 +79,7 @@ const registry = (page: Page, role = 'admin') =>
       });
     }
     if (name === 'admin_list_staff') return ok([]);
+    if (name === 'admin_list_fuel_prices') return ok(FUEL);
     if (name === 'admin_list_settings') {
       const window = { start: '05:00', end: '22:59' };
       return ok(
@@ -127,6 +157,7 @@ const PAGES: [string, string, (page: Page) => Promise<unknown>, Ready][] = [
   ],
   ['Sanctions', '/sanctions', people, () => [en('console.sanctions.title'), null]],
   ['Staff', '/staff', people, table('console.staff.title', 'console.staff.caption')],
+  ['Fuel price', '/pricing', registry, table('console.fuel.title', 'console.fuel.history.caption')],
   ['Campuses', '/campuses', campuses, table('console.campuses.title', 'console.campuses.caption')],
   [
     'one campus',

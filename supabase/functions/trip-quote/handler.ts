@@ -837,6 +837,7 @@ export function tripQuoteHandler(
         ctx,
         osrm,
         requestedBy,
+        (key) => svc<unknown>('read_route', { p_key: key }),
       );
       const stored = await svc<{ quote_id: string; expires_at: string }>('store_route_quote', {
         p_quote: quote.stored,

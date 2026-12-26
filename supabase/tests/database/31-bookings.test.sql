@@ -82,8 +82,8 @@ select columns_are('public', 'bookings', array['id', 'trip_id', 'passenger_id', 
   'rules_snapshot', 'created_at', 'updated_at', 'at_pickup_at', 'boarded_at', 'completed_at', 'arrival_source',
   'absent_marked_at', 'driver_no_show_reported_at', 'cancel_reason_code', 'cancel_reason_text', 'cancel_lead_s',
   'late_cancel', 'pickup_code_at', 'late_by_s', 'series_booking_id', 'direct_distance_m', 'price_locked_minor',
-  'pricing_settings_version', 'fuel_price_id', 'electricity_price_id', 'fx_rate_id'],
-  'this part''s Core columns, B38 part 1a''s trip-day ones (34-trip-day-columns), B36''s cancellation ones (36-cancel), B38''s pickup_code_at (41-pickup-code), B38c''s late_by_s (57-late-marks), B37''s series_booking_id (83-series-bookings), X3''s direct_distance_m (82-impact-records) and price columns (98-seat-price-triggers)');
+  'pricing_settings_version', 'fuel_price_id', 'electricity_price_id', 'fx_rate_id', 'price_final_minor', 'price_counted'],
+  'this part''s Core columns, B38 part 1a''s trip-day ones (34-trip-day-columns), B36''s cancellation ones (36-cancel), B38''s pickup_code_at (41-pickup-code), B38c''s late_by_s (57-late-marks), B37''s series_booking_id (83-series-bookings), X3''s direct_distance_m (82-impact-records) and price columns (98-seat-price-triggers, 101-seat-settlement)');
 select col_type_is('public', 'bookings', 'status', 'booking_status', 'status is a booking_status');
 select col_default_is('public', 'bookings', 'status', 'confirmed', 'a booking starts confirmed');
 select col_type_is('public', 'bookings', 'currency', 'character(3)', 'currency is char(3)');

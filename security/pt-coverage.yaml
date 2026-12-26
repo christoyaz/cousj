@@ -327,7 +327,7 @@ rows:
     status: partial
     proof:
       - tools/checks/caddyfile.test.ts
-    note: "The Caddyfile's trusted-proxy and rate-limit text is checked statically. The spoofed-header run against staging is tools/staging/rate-spoof.ts (edge limit only; not yet run). Still owed: that run, compose-smoke, Auth's own limits and the address in Auth's audit row."
+    note: "The Caddyfile's trusted-proxy and rate-limit text is checked statically. The spoofed-header run against staging is tools/staging/rate-spoof.ts (edge limit only; passed on staging 26 Dec 2026, evidence/pentest/2026-12-26/pt-rate-05.md). Still owed: compose-smoke, Auth's own limits and the address in Auth's audit row."
   - id: PT-RATE-06
     area: Limits
     status: partial

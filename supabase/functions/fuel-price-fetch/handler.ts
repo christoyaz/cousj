@@ -40,7 +40,7 @@ export interface FuelOptions {
 }
 
 export interface FuelSummary {
-  outcome: 'approved' | 'unchanged' | 'rejected';
+  outcome: 'approved' | 'unchanged' | 'rejected' | 'held';
   check?: string;
   /** `left`: it should have been removed and could not be. */
   snapshot: 'kept' | 'removed' | 'left';
@@ -73,7 +73,7 @@ const isAnswer = (
   if (typeof value !== 'object' || value === null) return false;
   const answer = value as { outcome?: unknown; new?: unknown; cited?: unknown };
   return (
-    ['approved', 'unchanged', 'rejected'].includes(String(answer.outcome)) &&
+    ['approved', 'unchanged', 'rejected', 'held'].includes(String(answer.outcome)) &&
     typeof answer.new === 'boolean' &&
     typeof answer.cited === 'boolean'
   );

@@ -31,6 +31,7 @@ afterEach(() => resetConnection());
 const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
 let mockUnread = 0;
+let mockRatings: unknown[] = [];
 
 import { resetConnection, setConnection } from '../../../lib/connection';
 jest.mock('../../../lib/supabase', () => ({
@@ -39,6 +40,7 @@ jest.mock('../../../lib/supabase', () => ({
       abortSignal: (signal: AbortSignal) => {
         // The bell's own read, beside the list's.
         if (name === 'get_unread_counts') return ok({ notifications: mockUnread });
+        if (name === 'list_pending_ratings') return ok(mockRatings);
         const call = { name, args, signal };
         mockCalls.push(call);
         return mockRespond(call);
@@ -84,6 +86,7 @@ beforeEach(() => {
   mockCalls.length = 0;
   mockRespond = answerUpcoming([]);
   mockUnread = 0;
+  mockRatings = [];
 });
 
 /** The router's render promise, with expo-router's helpers attached: keep it, and await it (SDK 57). */
@@ -98,6 +101,7 @@ function renderTrips() {
       notifications: () => <View testID="inbox-stub" />,
       help: () => <View testID="help-stub" />,
       'trip/[tripId]/index': () => <View testID="trip-stub" />,
+      'rate/[bookingId]': () => <View testID="rate-stub" />,
     },
     { initialUrl: '/trips' },
   );
@@ -224,5 +228,59 @@ describe('TripsScreen (M12) wired to list_my_trips', () => {
     await Promise.resolve(rendered);
     await fireEvent.press(await screen.findByRole('button', { name: 'Get help' }));
     expect(rendered.getPathname()).toBe('/help');
+  });
+});
+
+// 05 M12: a past ride still open to rating (list_pending_ratings, empty while features.ratings is off) has Rate.
+describe('Rate on past trips (B75)', () => {
+  const BOOKING = '7a1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f';
+  const driven = {
+    ...drive,
+    departs_at: '2026-12-14T15:30:00+00:00',
+    status: 'completed',
+    trip_status: 'completed',
+  };
+  const pending = {
+    booking_id: BOOKING,
+    trip_id: TRIP,
+    ratee_role: 'passenger',
+    other: {
+      user_id: '8b1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f',
+      first_name: 'Maya',
+      last_name: 'Khoury',
+      verified: true,
+    },
+    direction: 'from_campus',
+    campus_code: 'CST',
+    departure_at: '2026-12-14T15:30:00+00:00',
+  };
+  const answerPast = (rows: unknown[]) => (call: Call) =>
+    ok(Date.parse(call.args.p_from) >= NOW.getTime() - 1000 ? [] : rows);
+
+  it('offers to rate each rider of a past trip, and opens M48 for that ride', async () => {
+    mockRespond = answerPast([driven]);
+    mockRatings = [pending];
+    const rendered = renderTrips();
+    await Promise.resolve(rendered);
+    const rate = await screen.findByRole('button', { name: 'Rate Maya Khoury' });
+    expectTouchTarget(rate);
+    await fireEvent.press(rate);
+    expect(rendered.getPathname()).toBe(`/rate/${BOOKING}`);
+  });
+
+  it('offers nothing when no ride is open to rating', async () => {
+    mockRespond = answerPast([driven]);
+    await Promise.resolve(renderTrips());
+    await screen.findByRole('button', { name: /From CST Mar Roukoz/ });
+    expect(screen.queryByRole('button', { name: /^Rate/ })).not.toBeOnTheScreen();
+  });
+
+  it('offers nothing under an upcoming trip', async () => {
+    mockRespond = answerUpcoming([drive]);
+    mockRatings = [pending];
+    await Promise.resolve(renderTrips());
+    await screen.findByRole('button', { name: /From CST Mar Roukoz/ });
+    await act(async () => {});
+    expect(screen.queryByRole('button', { name: /^Rate/ })).not.toBeOnTheScreen();
   });
 });

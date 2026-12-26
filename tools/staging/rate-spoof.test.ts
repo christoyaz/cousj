@@ -33,7 +33,14 @@ describe('PT-RATE-05: a spoofed forwarding header opens no new bucket', () => {
   it('passes when the bucket is the peer, whatever the headers say', async () => {
     const { api, seen } = await limiter(30, (request) => request.socket.remoteAddress ?? '');
     const result = await spoofedRun({ api, limit: 30 });
-    expect(result).toEqual({ ok: true, sent: 40, firstRefused: 31, reason: '', note: '' });
+    expect(result).toEqual({
+      ok: true,
+      sent: 40,
+      firstRefused: 31,
+      reason: '',
+      note: '',
+      statuses: { '401': 30, '429': 10 },
+    });
     // Each request claimed another address, in both headers.
     expect(new Set(seen.map((h) => h['x-forwarded-for'])).size).toBe(40);
     expect(new Set(seen.map((h) => h['sb-forwarded-for'])).size).toBe(40);
@@ -98,6 +105,17 @@ describe('PT-RATE-05: a spoofed forwarding header opens no new bucket', () => {
     const result = await spoofedRun({ api, limit: 30 });
     expect(result.ok).toBe(false);
     expect(result.reason).toMatch(/already/);
+  });
+
+  it('names a second outgoing address as a possible cause when nothing is refused', async () => {
+    // Two addresses share the 40 requests, so neither bucket reaches 30: seen on a cloud machine, 26 Dec 2026.
+    let n = 0;
+    const { api } = await limiter(30, () => ((n += 1) % 2 === 0 ? 'a' : 'b'));
+    const result = await spoofedRun({ api, limit: 30 });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/more than one address/);
+    expect(result.reason).toMatch(/read the host's log/);
+    expect(result.statuses).toEqual({ '401': 40 });
   });
 
   it('refuses a host that is not ours before sending anything', async () => {

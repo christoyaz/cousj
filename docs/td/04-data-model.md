@@ -115,7 +115,7 @@ Free text on an old trip (request notes, cancellation reasons) is not touched by
 
 Account deletion is built in the database, with an app screen and no web page ([identity and access](07-identity-and-access.md#account-deletion)). Decided by the project owner on Wed 23 Dec 2026: the member's seats and trips are cancelled and the member is signed out at once; a driver in the middle of a trip can finish it; a goodbye message is shown and no e-mail is sent; the deletion is done by day 10; an open dispute is kept without the name; a test-wallet balance does not block it ([decisions log](../decisions-log.md), 23 Dec).
 
-**Not built:** the purge of the audit log (no row is old enough before late 2027; it needs a chain checkpoint first).
+The audit log is purged after 12 months behind a checkpoint of its hash chain (`private.purge_audit_log`; no row is old enough before late 2027).
 
 ## Migrations
 

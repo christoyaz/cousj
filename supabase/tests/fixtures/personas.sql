@@ -88,6 +88,11 @@ values
   ('fixture.member_row', 'true', '{"type":"boolean"}', 'member', false, 'fixture', 'P1', 'settings.fixture.help'),
   ('fixture.staff_row', 'true', '{"type":"boolean"}', 'staff', false, 'fixture', 'P1', 'settings.fixture.help');
 insert into private.job_runs (job, finished_at, rows) values ('fixture.job', now(), 0);
+-- B43: one checkpoint and one bridge, anchored on the newest audit row, so the chain still verifies.
+insert into private.audit_checkpoints (at, head_id, head_hash, purged)
+select now(), a.id, a.row_hash, 0 from private.audit_log as a order by a.id desc limit 1;
+insert into private.audit_bridges (checkpoint_id, row_id, row_hash, after_id)
+select c.id, c.head_id, c.head_hash, null from private.audit_checkpoints as c order by c.id desc limit 1;
 
 -- B11a (02 §12.1): every onboarded persona attested 18+ and accepted the charter and the privacy notice;
 -- U-NEW has done none of it yet; U-DRV also attested the licence and insurance. U-DRV blocked U-BLK.
@@ -142,6 +147,9 @@ select 'a1300000-0000-4000-8000-000000000002', p.user_id, 'request.accepted', '{
 from tests.personas as p where p.code = 'U-ACC';
 insert into public.push_tokens (user_id, token, platform, app_version)
 select p.user_id, 'ExponentPushToken[fixture-u-drv]', 'android', '1.0.0' from tests.personas as p where p.code = 'U-DRV';
+-- B93: U-DRV has saved its notification switches (all still on), so the table has a row the policies can be read against.
+insert into public.notification_preferences (member_id)
+select p.user_id from tests.personas as p where p.code = 'U-DRV';
 insert into private.notification_outbox (notification_id, recipient_id, event_type, generic_key, priority, dedupe_key)
 select 'a1300000-0000-4000-8000-000000000001', p.user_id, 'request.created', 'push.request', 'high',
   'fixture:request.created' from tests.personas as p where p.code = 'U-DRV';
@@ -518,7 +526,13 @@ insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, 
 select 'ron95', x.price, x.day::date, 'ipt', 'https://prices.example.test/fuel', repeat('a', 64),
   x.status::public.price_status, case when x.status <> 'pending' then now() end, 'Fixture row.'
 from (values (1000000, '2025-01-07', 'superseded'), (1100000, '2025-01-14', 'approved'),
-  (1200000, '2025-01-21', 'pending'), (1300000, '2025-01-28', 'rejected')) as x (price, day, status);
+  (1300000, '2025-01-28', 'rejected')) as x (price, day, status);
+-- The waiting row has a fixed id: members never read it (RLS), so the RPC matrix names it by number.
+insert into public.fuel_prices (id, grade, price_lbp_per_20l, effective_on, source, source_url, raw_sha256, status,
+  reason)
+overriding system value
+values (900001, 'ron95', 1200000, '2025-01-21', 'ipt', 'https://prices.example.test/fuel', repeat('a', 64), 'pending',
+  'Fixture row.');
 insert into public.electricity_prices (tier, period_month, price_lbp_per_kwh, source_url, status, reason)
 select 'urban_below_700m', x.day::date, 40000, 'https://prices.example.test/power', x.status::public.price_status,
   'Fixture row.'
