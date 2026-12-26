@@ -791,6 +791,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.bookings_settle_resolved()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.bookings_settle_resolved()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.bookings_settle_resolved()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.patch_price(jsonb, price_mode, bigint)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.patch_price(jsonb, price_mode, bigint)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.patch_price(jsonb, price_mode, bigint)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.store_trip_quote(jsonb, text, text[])', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.store_trip_quote(jsonb, text, text[])', false);
