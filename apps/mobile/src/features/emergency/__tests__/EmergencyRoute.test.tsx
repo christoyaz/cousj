@@ -41,6 +41,7 @@ const card = {
   departureAt: new Date('2026-12-25T05:30:00Z'),
   latestArrivalAt: new Date('2026-12-25T05:55:00Z'),
   passengerNames: [],
+  car: null,
 };
 
 describe('EmergencyRoute (05 M50)', () => {

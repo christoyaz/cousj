@@ -117,7 +117,9 @@ export type TripChangeField =
   | { name: 'departure_at' | 'latest_arrival_at'; old: string | null; new: string | null }
   | { name: 'seats_total'; old: number; new: number }
   | { name: 'notes' | 'home_label' | 'vehicle_id'; old: string | null; new: string | null }
-  | { name: 'home_pin_moved_m'; old: null; new: number };
+  | { name: 'home_pin_moved_m'; old: null; new: number }
+  | { name: 'price_mode'; old: string; new: string }
+  | { name: 'price_cap_minor'; old: number | null; new: number | null };
 
 export interface TripChange {
   changeId: number;
@@ -326,6 +328,8 @@ const changeField = z.union([
     new: z.string().nullable(),
   }),
   z.object({ name: z.literal('home_pin_moved_m'), old: z.null(), new: count }),
+  z.object({ name: z.literal('price_mode'), old: text, new: text }),
+  z.object({ name: z.literal('price_cap_minor'), old: count.nullable(), new: count.nullable() }),
 ]);
 const KNOWN_FIELDS = new Set([
   'departure_at',
@@ -335,6 +339,8 @@ const KNOWN_FIELDS = new Set([
   'home_label',
   'home_pin_moved_m',
   'vehicle_id',
+  'price_mode',
+  'price_cap_minor',
 ]);
 
 const change = z.object({
