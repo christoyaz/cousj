@@ -17,6 +17,6 @@ The absent phone flow (day-01) does both people's sides in one run, so the Andro
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                            | Recorded in full |
-| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Sat 26 Dec 2026 | B38 | Decided by Claude: day-01 joins the `core` phone suite as one run with two sign-ins, since the lane passes no `-e` and resets before every attempt. | this row         |
+| Date            | Id  | Decision                                                                                                                                                      | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Sat 26 Dec 2026 | B38 | Decided by Claude: day-01 joins the `core` phone suite as one run with two sign-ins, since the lane runs each flow file once and resets before every attempt. | this row         |

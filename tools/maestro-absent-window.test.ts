@@ -16,7 +16,7 @@ describe('e2e/maestro/tripday/absent.yaml', () => {
     );
   });
 
-  // Each attempt of the lane starts from a fresh reset and passes no -e, so one run must do both people's sides.
+  // The lane runs each flow file once, from a fresh reset, so one run must do both people's sides.
   it('runs the driver side, then the passenger side, in one core run', () => {
     const text = read('e2e/maestro/tripday/absent.yaml');
     expect(text).toMatch(/^ {2}- core$/m);

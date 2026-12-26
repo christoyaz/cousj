@@ -4,7 +4,7 @@
 # (220 s after the reset).
 # State it needs: `pnpm demo:reset --target local --today-in 220`, then at once. It must reach the trip day before
 # departure + 1 min, or the greyed state is already past and the run fails. Two personas: the Android lane gives
-# CLEAR_CHROME=yes (an emulator only; it deletes all of Chrome's data).
+# CLEAR_CHROME=yes (an emulator only; it deletes all of Chrome's data). By hand, add `-e CLEAR_CHROME=yes`.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
 appId: app.cousj.dev
 tags:
