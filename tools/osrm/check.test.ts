@@ -185,7 +185,7 @@ describe('the routes of packages/test-fixtures/golden/routes.json', () => {
 
   it('asks every one of the 12, from its own start to its own end, and prints each distance', async () => {
     const asked: string[] = [];
-    const lines = await routeDistances(BASE, routes, (url) => {
+    const { lines } = await routeDistances(BASE, routes, (url) => {
       asked.push(url);
       return answering(() => 12.34)(url);
     });
@@ -203,7 +203,7 @@ describe('the routes of packages/test-fixtures/golden/routes.json', () => {
   });
 
   it('says so where the graph has no route', async () => {
-    const lines = await routeDistances(
+    const { lines } = await routeDistances(
       BASE,
       routes,
       answering(() => -1),
@@ -213,13 +213,63 @@ describe('the routes of packages/test-fixtures/golden/routes.json', () => {
   });
 
   it('says so where the server gives no answer, and asks the rest', async () => {
-    const lines = await routeDistances(BASE, routes, (url) =>
+    const { lines } = await routeDistances(BASE, routes, (url) =>
       url.includes('35.5575') || url.includes('35.6195')
         ? Promise.reject(new Error('socket hang up'))
         : answering(() => 1)(url),
     );
     expect(lines).toContain('golden-kaslik-exit-cst: no answer');
     expect(lines).toHaveLength(12);
+  });
+
+  // 09 §4.7: a recorded distance holds within 10 %, or the build fails and no graph is sent.
+  const one = (expected_km: number | null): (typeof routes)[number][] => [
+    { ...(routes[0] as (typeof routes)[number]), id: 'r', expected_km, tolerance_pct: 10 },
+  ];
+
+  it.each([18, 20, 22])('accepts %d km where 20 km is recorded', async (km) => {
+    const { problems } = await routeDistances(
+      BASE,
+      one(20),
+      answering(() => km),
+    );
+    expect(problems).toEqual([]);
+  });
+
+  it.each([17.99, 22.01])('refuses %d km where 20 km is recorded', async (km) => {
+    const { problems } = await routeDistances(
+      BASE,
+      one(20),
+      answering(() => km),
+    );
+    expect(problems).toEqual([`r: ${km.toFixed(1)} km, recorded 20 km (±10 %)`]);
+  });
+
+  it('refuses no route and no answer where a distance is recorded', async () => {
+    expect(
+      (
+        await routeDistances(
+          BASE,
+          one(20),
+          answering(() => -1),
+        )
+      ).problems,
+    ).toEqual(['r: no route, recorded 20 km (±10 %)']);
+    expect(
+      (await routeDistances(BASE, one(20), () => Promise.reject(new Error('down')))).problems,
+    ).toEqual(['r: no answer, recorded 20 km (±10 %)']);
+  });
+
+  it('only prints a route with no recorded distance', async () => {
+    expect(
+      (
+        await routeDistances(
+          BASE,
+          one(null),
+          answering(() => -1),
+        )
+      ).problems,
+    ).toEqual([]);
   });
 });
 

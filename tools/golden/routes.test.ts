@@ -31,14 +31,17 @@ describe('packages/test-fixtures/golden/routes.json', () => {
     expect([golden[0]?.from.lon, golden[0]?.from.lat]).toEqual([35.6195, 33.979]);
     expect(golden[0]?.tolerance_pct).toBe(10);
     expect([golden[0]?.to.lon, golden[0]?.to.lat]).toEqual([35.562, 33.866]);
-    // Jounieh (20.5 km) and Dora (9.4 km) were recorded by the design (research 04 §3.3) without their start points, so the
-    // figures are information, not assertions.
+    // Jounieh (20.5 km) and Dora (9.4 km) were recorded by the design (research 04 §3.3) without their start points;
+    // the graph of 26 Dec 2026 answered 21.7 and 9.7 km from the seed's points, both within 10 %, so the design's
+    // figures are asserted from those points.
     expect(golden.map((r) => r.recorded_km)).toEqual([20.3, 20.5, 9.4]);
-    expect(golden[1]?.expected_km).toBeNull();
-    expect(golden[2]?.expected_km).toBeNull();
+    expect(golden.map((r) => r.expected_km)).toEqual([20.3, 20.5, 9.4]);
+    expect(golden.slice(1).map((r) => [r.from.lon, r.from.lat])).toEqual(
+      ['Jounieh centre', 'Dora'].map((name) => demoPlaces().find((p) => p.name === name)?.point),
+    );
   });
 
-  it('holds exactly one snapshot route for every campus, from a seed place, with no distance invented', () => {
+  it('holds exactly one snapshot route for every campus, from a seed place, with the distance the graph first answered', () => {
     const snaps = file.routes.filter((r) => r.kind === 'snapshot');
     expect(snaps.map((r) => r.to.campus).sort()).toEqual(Object.keys(demo.campuses).sort());
     const places = demoPlaces();
@@ -47,11 +50,30 @@ describe('packages/test-fixtures/golden/routes.json', () => {
       expect(place, route.id).toBeDefined();
       expect([route.from.lon, route.from.lat]).toEqual(place?.point);
       expect([route.to.lon, route.to.lat]).toEqual(demo.campuses[route.to.campus]);
-      expect(route.expected_km, route.id).toBeNull();
       expect(route.recorded_km, route.id).toBeNull();
       expect(route.straight_km, route.id).toBeGreaterThanOrEqual(1);
       expect(route.straight_km, route.id).toBeLessThanOrEqual(100);
     }
+  });
+
+  // The first graph installed on staging (26 Dec 2026, route-data run 51949025482): place and distance together,
+  // since the nearest place at least MIN_KM away moves when places are added.
+  it('pins each snapshot route to the place and distance first measured', () => {
+    expect(
+      file.routes
+        .filter((r) => r.kind === 'snapshot')
+        .map((r) => [r.to.campus, r.from.place, r.expected_km]),
+    ).toEqual([
+      ['CFDSS', 'Hamra', 3.8],
+      ['CIS', 'Mar Mikhael', 4.2],
+      ['CLN', 'Tripoli, Al Tal square', 4.4],
+      ['CLS', 'Saida, Elia square', 3.2],
+      ['CSH', 'Mar Mikhael', 4.8],
+      ['CSM', 'Mar Mikhael', 4.6],
+      ['CST', 'Dekwaneh', 7.5],
+      ['CZB', 'Zahle, Boulevard', 5.4],
+      ['CZB-TAA', 'Chtaura', 3.1],
+    ]);
   });
 
   it('keeps each regional campus route in its own region', () => {
