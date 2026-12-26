@@ -4,7 +4,6 @@
 // A saved route is served without the snap check, so a place further than route.max_snap_m from a road is left out.
 // It prints nothing but the SQL; an error says no coordinate.
 import { simplify, type LngLat } from '../../supabase/functions/_shared/geo.ts';
-import { OsrmError, osrmClient, type Osrm } from '../../supabase/functions/_shared/osrm.ts';
 import { routeKey } from '../../supabase/functions/_shared/route-key.ts';
 
 export interface RouteInput {
@@ -13,7 +12,48 @@ export interface RouteInput {
   tolerance_m: number;
   pairs: { place: LngLat; campus: LngLat }[];
 }
-export type RouteServer = Pick<Osrm, 'nearest' | 'route'>;
+export interface Route {
+  distance: number;
+  duration: number;
+  legs: { distance: number; duration: number }[];
+  line: LngLat[];
+}
+/** The route server's two calls. null is its answer "no road fits"; any other fault throws. */
+export interface RouteServer {
+  nearest(point: LngLat): Promise<number | null>;
+  route(points: LngLat[]): Promise<Route | null>;
+}
+
+// The server's codes for "no road fits".
+const NO_ROAD = new Set(['NoRoute', 'NoSegment']);
+
+export function routeServer(origin: string, get: typeof fetch = fetch): RouteServer {
+  const ask = async <T>(path: string): Promise<T | null> => {
+    const response = await get(`${origin}${path}`, { signal: AbortSignal.timeout(5_000) });
+    const body = (await response.json()) as { code?: string };
+    if (body.code !== undefined && NO_ROAD.has(body.code)) return null;
+    // Never the path: it holds the points.
+    if (!response.ok || body.code !== 'Ok') throw new Error('demo routes: the route server failed');
+    return body as T;
+  };
+  const coords = (points: LngLat[]): string => points.map((p) => p.join()).join(';');
+  return {
+    async nearest(point) {
+      const body = await ask<{ waypoints: [{ distance: number }] }>(
+        `/nearest/v1/driving/${coords([point])}?number=1`,
+      );
+      return body === null ? null : body.waypoints[0].distance;
+    },
+    async route(points) {
+      const body = await ask<{
+        routes: [Omit<Route, 'line'> & { geometry: { coordinates: LngLat[] } }];
+      }>(`/route/v1/driving/${coords(points)}?overview=full&geometries=geojson`);
+      if (body === null) return null;
+      const { distance, duration, legs, geometry } = body.routes[0];
+      return { distance, duration, legs, line: geometry.coordinates };
+    },
+  };
+}
 
 const HEADER = '-- CoUSJ saved demo routes';
 // trip-quote's own rule: no other value is ever looked up.
@@ -34,33 +74,29 @@ export async function demoRoutesSql(
   for (const { place, campus } of input.pairs) {
     let snap = snaps.get(place.join());
     if (snap === undefined) {
-      try {
-        snap = await server.nearest(place);
-      } catch (error) {
-        if (!(error instanceof OsrmError && error.kind === 'no_route')) throw error;
-        snap = Infinity;
-      }
+      snap = (await server.nearest(place)) ?? Infinity;
       snaps.set(place.join(), snap);
     }
     for (const ends of [
       [place, campus],
       [campus, place],
     ]) {
-      if (snap > input.max_snap_m) {
+      const route = snap > input.max_snap_m ? null : await server.route(ends);
+      if (route === null) {
         skipped += 1;
         continue;
       }
-      try {
-        const route = await server.route(ends);
-        const line = { type: 'LineString', coordinates: simplify(route.line, input.tolerance_m) };
-        const legs = route.legs.map((l) => ({ distance_m: l.distanceM, duration_s: l.durationS }));
-        rows.push(
-          `('${await routeKey(ends, input.version)}', extensions.st_setsrid(extensions.st_geomfromgeojson(${text(line)}), 4326)::extensions.geography, ${String(route.distanceM)}, ${String(route.durationS)}, ${text(legs)}::jsonb, 'osrm', true)`,
-        );
-      } catch (error) {
-        if (!(error instanceof OsrmError && error.kind === 'no_route')) throw error;
-        skipped += 1;
-      }
+      // Rounded as trip-quote rounds a fresh answer: whole metres, seconds rounded up.
+      const distance = Math.round(route.distance);
+      const duration = Math.ceil(route.duration);
+      const line = { type: 'LineString', coordinates: simplify(route.line, input.tolerance_m) };
+      const legs = route.legs.map((l) => ({
+        distance_m: Math.round(l.distance),
+        duration_s: Math.ceil(l.duration),
+      }));
+      rows.push(
+        `('${await routeKey(ends, input.version)}', extensions.st_setsrid(extensions.st_geomfromgeojson(${text(line)}), 4326)::extensions.geography, ${String(distance)}, ${String(duration)}, ${text(legs)}::jsonb, 'osrm', true)`,
+      );
     }
   }
   if (rows.length === 0) throw new Error('demo routes: no route could be saved');
@@ -76,20 +112,19 @@ commit;
   return { sql, saved: rows.length, skipped };
 }
 
-/* v8 ignore start -- the command line; demoRoutesSql is tested above. */
-if (import.meta.main) {
-  const url = process.argv[2];
-  if (url === undefined)
-    throw new Error('usage: demo-routes.ts <route server origin> < input.json');
+/* v8 ignore next -- @preserve */
+async function main(): Promise<void> {
+  const origin = process.argv[2];
+  if (origin === undefined)
+    throw new Error('usage: demo-routes.ts <route server origin> < in.json');
   let body = '';
   for await (const chunk of process.stdin) body += String(chunk);
-  const out = await demoRoutesSql(
-    JSON.parse(body) as RouteInput,
-    osrmClient({ url, timeoutMs: 5_000 }),
-  );
+  const out = await demoRoutesSql(JSON.parse(body) as RouteInput, routeServer(origin));
   process.stdout.write(out.sql);
   process.stderr.write(
     `demo routes: ${String(out.saved)} to save, ${String(out.skipped)} left out\n`,
   );
 }
-/* v8 ignore stop */
+
+/* v8 ignore next -- @preserve */
+if (import.meta.main) await main();

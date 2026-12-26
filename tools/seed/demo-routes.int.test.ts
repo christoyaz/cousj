@@ -7,13 +7,14 @@ import { psql } from '../security/db.ts';
 import { demoRoutesSql, type RouteInput } from './demo-routes.ts';
 
 const server = {
-  nearest: async () => 1,
-  route: async (points: [number, number][]) => ({
-    distanceM: 4321,
-    durationS: 321,
-    legs: [{ distanceM: 4321, durationS: 321 }],
-    line: points,
-  }),
+  nearest: () => Promise.resolve(1),
+  route: (points: [number, number][]) =>
+    Promise.resolve({
+      distance: 4321,
+      duration: 321,
+      legs: [{ distance: 4321, duration: 321 }],
+      line: points,
+    }),
 };
 
 describe("the demo's saved routes on a real database", () => {
@@ -25,7 +26,9 @@ describe("the demo's saved routes on a real database", () => {
     expect(found.pairs.length).toBeGreaterThan(100);
     const out = await demoRoutesSql({ ...found, version: '20261226' }, server);
     expect(out.saved).toBe(found.pairs.length * 2);
-    const { place, campus } = found.pairs[0]!;
+    const [first] = found.pairs;
+    if (first === undefined) throw new Error('no pair');
+    const { place, campus } = first;
     const key = await routeKey([place, campus], '20261226');
     const body = out.sql.replace('\nbegin;\n', '\n').replace(/\ncommit;\n$/, '\n');
     // Twice: a second load replaces the first one's rows.

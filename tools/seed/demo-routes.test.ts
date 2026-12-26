@@ -2,8 +2,7 @@
 // place and a campus, both ways, and pins them in private.route_cache under trip-quote's own key.
 import { describe, expect, it } from 'vitest';
 import { routeKey } from '../../supabase/functions/_shared/route-key.ts';
-import { OsrmError } from '../../supabase/functions/_shared/osrm.ts';
-import { demoRoutesSql, type RouteInput, type RouteServer } from './demo-routes.ts';
+import { demoRoutesSql, routeServer, type RouteInput, type RouteServer } from './demo-routes.ts';
 import { read } from './../checks/lib/repo.ts';
 
 const PLACE: [number, number] = [35.6, 33.9];
@@ -19,19 +18,18 @@ const input = (over: Partial<RouteInput> = {}): RouteInput => ({
   ...over,
 });
 
+type Asked = [number, number][];
+const found = (line: Asked, distance = 5000, duration = 600) =>
+  Promise.resolve({ distance, duration, legs: [{ distance, duration }], line });
+
 function server(over: Partial<RouteServer> = {}): RouteServer & { snaps: number } {
   const stub = {
     snaps: 0,
-    nearest: async () => {
+    nearest: (): Promise<number | null> => {
       stub.snaps += 1;
-      return 12;
+      return Promise.resolve(12);
     },
-    route: async (points: [number, number][]) => ({
-      distanceM: 5000,
-      durationS: 600,
-      legs: [{ distanceM: 5000, durationS: 600 }],
-      line: points,
-    }),
+    route: (points: Asked) => found(points),
     ...over,
   };
   return stub;
@@ -61,7 +59,7 @@ describe('demoRoutesSql', () => {
   });
 
   it('refuses a place further than route.max_snap_m from a road, and asks about each place once', async () => {
-    const osrm = server({ nearest: async (point) => (point[0] === FAR[0] ? 501 : 500) });
+    const osrm = server({ nearest: (point) => Promise.resolve(point[0] === FAR[0] ? 501 : 500) });
     const out = await demoRoutesSql(
       input({
         pairs: [
@@ -96,15 +94,8 @@ describe('demoRoutesSql', () => {
         ],
       }),
       server({
-        route: async (points) => {
-          if (points.some((p) => p[0] === OTHER[0])) throw new OsrmError('no_route');
-          return {
-            distanceM: 1,
-            durationS: 1,
-            legs: [{ distanceM: 1, durationS: 1 }],
-            line: points,
-          };
-        },
+        route: (points) =>
+          points.some((p) => p[0] === OTHER[0]) ? Promise.resolve(null) : found(points, 1, 1),
       }),
     );
     expect(out.saved).toBe(2);
@@ -112,15 +103,14 @@ describe('demoRoutesSql', () => {
   });
 
   it('writes nothing when the route server does not answer, or when no route at all could be saved', async () => {
-    const down = server({
-      route: async () => {
-        throw new OsrmError('unavailable');
-      },
-    });
-    await expect(demoRoutesSql(input(), down)).rejects.toThrow('osrm: unavailable');
-    await expect(demoRoutesSql(input(), server({ nearest: async () => 9999 }))).rejects.toThrow(
-      /no route could be saved/,
-    );
+    const down = server({ route: () => Promise.reject(new Error('down')) });
+    await expect(demoRoutesSql(input(), down)).rejects.toThrow('down');
+    await expect(
+      demoRoutesSql(input(), server({ nearest: () => Promise.resolve(9999) })),
+    ).rejects.toThrow(/no route could be saved/);
+    await expect(
+      demoRoutesSql(input(), server({ nearest: () => Promise.resolve(null) })),
+    ).rejects.toThrow(/no route could be saved/);
   });
 
   it('writes nothing without a routing dataset', async () => {
@@ -137,5 +127,54 @@ describe('demoRoutesSql', () => {
     expect(query).toContain('public.campuses');
     expect(query).toContain("kind <> 'campus_gate'");
     expect(query).not.toMatch(/home|pickup|trips|profiles|requests/);
+  });
+});
+
+describe('routeServer', () => {
+  const answers = (status: number, body: unknown, asked: string[] = []): typeof fetch =>
+    ((url: string) => {
+      asked.push(url);
+      return Promise.resolve(new Response(JSON.stringify(body), { status }));
+    }) as unknown as typeof fetch;
+
+  it('asks for the nearest road and for the route with its whole line', async () => {
+    const asked: string[] = [];
+    const near = routeServer(
+      'http://osrm:5000',
+      answers(200, { code: 'Ok', waypoints: [{ distance: 7.4 }] }, asked),
+    );
+    expect(await near.nearest(PLACE)).toBe(7.4);
+    const route = {
+      distance: 1.5,
+      duration: 2.5,
+      legs: [{ distance: 1.5, duration: 2.5 }],
+      geometry: { coordinates: [PLACE, CAMPUS] },
+    };
+    const drive = routeServer(
+      'http://osrm:5000',
+      answers(200, { code: 'Ok', routes: [route] }, asked),
+    );
+    expect(await drive.route([PLACE, CAMPUS])).toEqual({
+      distance: 1.5,
+      duration: 2.5,
+      legs: route.legs,
+      line: [PLACE, CAMPUS],
+    });
+    expect(asked).toEqual([
+      'http://osrm:5000/nearest/v1/driving/35.6,33.9?number=1',
+      'http://osrm:5000/route/v1/driving/35.6,33.9;35.51,33.86?overview=full&geometries=geojson',
+    ]);
+  });
+
+  it('answers null when no road fits, and fails without naming a point otherwise', async () => {
+    const none = routeServer('http://osrm:5000', answers(400, { code: 'NoRoute' }));
+    expect(await none.route([PLACE, CAMPUS])).toBeNull();
+    for (const [status, body] of [
+      [500, { code: 'Ok' }],
+      [200, { code: 'InvalidUrl' }],
+    ] as const) {
+      const bad = routeServer('http://osrm:5000', answers(status, body));
+      await expect(bad.nearest(PLACE)).rejects.toThrow(/^demo routes: the route server failed$/);
+    }
   });
 });
