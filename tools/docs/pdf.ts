@@ -4,13 +4,22 @@
 // deliverable adds it to DOCUMENTS, with its « Synthèse » page (09 §9.4). Needs Docker running.
 // Usage: node tools/docs/pdf.ts
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { read, repoRoot } from '../checks/lib/repo.ts';
 
 /** pandoc 3.11 with TeX Live, pinned by digest (09 §5.11): a build tool, never shipped (ADR 0001). */
 export const PANDOC_IMAGE =
   'pandoc/latex@sha256:cdbf139f607237498b412b3aa051008311d69b88006ab47550efba357af3b277';
+
+/** mermaid-cli 12.0.0 with its own Chromium, pinned by digest: draws the diagrams (ADR 0001). */
+export const MERMAID_IMAGE =
+  'minlag/mermaid-cli@sha256:18938e53497376d524e04b1fc0bf7b6d61a491ce9ff7032bb2855d57155acb10';
+
+const DIAGRAMS = 'dist/docs/diagrams';
+// No raw TeX and no math: either would run TeX, and Lua, from a chapter.
+const FROM = '--from=markdown-raw_tex-raw_attribute-yaml_metadata_block-tex_math_dollars';
+const DIAGRAM_FILTER = '--lua-filter=tools/docs/pdf-diagrams.lua';
 
 export interface PdfDocument {
   /** Repo-relative Markdown files, in reading order. */
@@ -129,11 +138,11 @@ export function pandocArgs(doc: PdfDocument, build: Build): string[] {
   const folders = [...new Set(doc.sources.map((source) => posix.dirname(source)))];
   return [
     ...doc.sources,
-    // No raw TeX and no math: either would run TeX, and Lua, from a chapter.
-    '--from=markdown-raw_tex-raw_attribute-yaml_metadata_block-tex_math_dollars',
+    FROM,
     '--pdf-engine=lualatex',
     '--include-in-header=tools/docs/pdf-header.tex',
     '--lua-filter=tools/docs/pdf-tables.lua',
+    DIAGRAM_FILTER,
     '--lua-filter=tools/docs/pdf-code.lua',
     `--resource-path=${folders.join(':')}`,
     '--toc',
@@ -148,6 +157,30 @@ export function pandocArgs(doc: PdfDocument, build: Build): string[] {
     `--output=${outputPath(doc, build.version)}`,
   ];
 }
+
+/** The first pass: pandoc reads the chapters and the filter writes each diagram out, building nothing. */
+export const collectArgs = (doc: PdfDocument): string[] => [
+  ...doc.sources,
+  FROM,
+  DIAGRAM_FILTER,
+  '--to=native',
+  '--output=/dev/null',
+];
+
+/** One container draws every collected diagram; it sees their folder and nothing else. */
+export const mermaidArgs = (folder: string, user: string[]): string[] => [
+  'run',
+  '--rm',
+  ...user,
+  '--network=none',
+  '--env=HOME=/tmp',
+  `--volume=${folder}:/data`,
+  '--entrypoint=sh',
+  MERMAID_IMAGE,
+  '-c',
+  'for f in *.mmd; do [ -e "$f" ] || continue; /home/mermaidcli/node_modules/.bin/mmdc ' +
+    '-p /puppeteer-config.json -q -i "$f" -o "${f%.mmd}.pdf" || { echo "$f"; cat "$f"; exit 1; }; done',
+];
 
 /** The lines where LaTeX dropped a character no font has: the PDF would show a gap. */
 export const missingCharacters = (log: string): string[] =>
@@ -171,31 +204,40 @@ function currentBuild(): Build {
 /* v8 ignore next -- @preserve */
 function main(): void {
   const build = currentBuild();
-  mkdirSync(join(repoRoot, 'dist', 'docs'), { recursive: true });
+  const diagrams = join(repoRoot, DIAGRAMS);
+  rmSync(diagrams, { recursive: true, force: true });
+  mkdirSync(diagrams, { recursive: true });
   // On Linux the container writes as the caller, not as root; TeX keeps its font cache in /tmp.
   const user =
     process.getuid === undefined || process.getgid === undefined
       ? []
       : ['--user', `${String(process.getuid())}:${String(process.getgid())}`];
+  const docker = (args: string[]) => spawnSync('docker', args, { encoding: 'utf8' });
+  const pandoc = (args: string[]) =>
+    docker([
+      'run',
+      '--rm',
+      ...user,
+      '--network=none',
+      '--env=TEXMFVAR=/tmp/texmf-var',
+      // The repository is read-only to the container; it writes only under dist/docs.
+      `--volume=${repoRoot.replace(/[\\/]$/, '')}:/data:ro`,
+      `--volume=${join(repoRoot, 'dist', 'docs')}:/data/dist/docs`,
+      '--workdir=/data',
+      PANDOC_IMAGE,
+      ...args,
+    ]);
+  const orStop = (step: string, run: ReturnType<typeof docker>): void => {
+    if (run.error === undefined && run.status === 0) return;
+    console.error(`docs:pdf: ${step} failed (is Docker running?)`);
+    console.error(run.error?.message ?? `${run.stdout}${run.stderr}`);
+    process.exit(1);
+  };
+  for (const doc of DOCUMENTS) orStop('reading the diagrams', pandoc(collectArgs(doc)));
+  orStop('drawing the diagrams', docker(mermaidArgs(diagrams, user)));
   let failed = false;
   for (const doc of DOCUMENTS) {
-    const run = spawnSync(
-      'docker',
-      [
-        'run',
-        '--rm',
-        ...user,
-        '--network=none',
-        '--env=TEXMFVAR=/tmp/texmf-var',
-        // The repository is read-only to the container; it writes only its PDFs.
-        `--volume=${repoRoot.replace(/[\\/]$/, '')}:/data:ro`,
-        `--volume=${join(repoRoot, 'dist', 'docs')}:/data/dist/docs`,
-        '--workdir=/data',
-        PANDOC_IMAGE,
-        ...pandocArgs(doc, build),
-      ],
-      { encoding: 'utf8' },
-    );
+    const run = pandoc(pandocArgs(doc, build));
     const log = `${run.stdout}${run.stderr}`;
     const missing = missingCharacters(log);
     const output = outputPath(doc, build.version);
