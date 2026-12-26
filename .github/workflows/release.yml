@@ -5,7 +5,8 @@
 #
 # To set up before the first tag (GitHub settings, the student):
 #   environment release: secrets ANDROID_UPLOAD_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
-#     ANDROID_KEY_PASSWORD
+#     ANDROID_KEY_PASSWORD. Make the key with a neutral owner name (CN=CoUSJ): the name is public, in every APK
+#     and in the signing job's log
 #   repository secret GOOGLE_SERVICES_JSON_B64 (the staging app's google-services.json, base64; push needs it)
 #   repository variables STAGING_SUPABASE_URL, STAGING_SUPABASE_PUBLISHABLE_KEY, STAGING_IDP_END_SESSION_URL
 #     (public values, the ones the app ships with), and optionally APP_AUTHORS (the About page's names)
@@ -84,6 +85,7 @@ jobs:
           path: out/documents/
           if-no-files-found: error
           retention-days: 30
+          overwrite: true
 
   security:
     needs: gate
@@ -117,6 +119,7 @@ jobs:
           pnpm db:reset
           docker compose -f infra/compose/docker-compose.dev.yml up -d --wait keycloak
 
+      # A tag run can save no cache, so a download that fails (splinter.sql has answered 503) is re-run as a failed job.
       - name: security:all on the tagged commit (design 08 §25.7)
         run: pnpm security:all
 
@@ -136,11 +139,14 @@ jobs:
           path: out/security/
           if-no-files-found: error
           retention-days: 30
+          overwrite: true
 
   build:
     needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      sha256: ${{ steps.apk.outputs.sha256 }}
     env:
       APP_ENV: staging
       EXPO_NO_TELEMETRY: '1'
@@ -169,6 +175,7 @@ jobs:
           echo "GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
 
       - name: Build the staging release APK (design 05 §18), not yet signed with the upload key
+        id: apk
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_17_X64"
@@ -180,13 +187,15 @@ jobs:
             -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000
           mkdir -p "$GITHUB_WORKSPACE/out/apk"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/out/apk/unsigned.apk"
+          echo "sha256=$(sha256sum "$GITHUB_WORKSPACE/out/apk/unsigned.apk" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apk-unsigned
           path: out/apk/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
+          overwrite: true
 
   sign:
     needs: build
@@ -195,6 +204,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       actions: read
+    outputs:
+      sha256: ${{ steps.apk.outputs.sha256 }}
     steps:
       - name: The APK of this run
         env:
@@ -202,16 +213,19 @@ jobs:
         run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name apk-unsigned --dir in
 
       - name: Sign with the upload key (design 05 §18.1)
+        id: apk
         env:
           ANDROID_UPLOAD_KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          UNSIGNED_SHA256: ${{ needs.build.outputs.sha256 }}
         run: |
           set -euo pipefail
           for name in ANDROID_UPLOAD_KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             [[ -n "${!name}" ]] || { echo "the environment release lacks $name"; exit 1; }
           done
+          echo "$UNSIGNED_SHA256  in/unsigned.apk" | sha256sum --check
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
           key="$RUNNER_TEMP/upload.keystore"
           trap 'rm -f "$key"' EXIT
@@ -223,6 +237,7 @@ jobs:
             --out "$apk" in/unsigned.apk
           rm -f "$apk.idsig"
           "$tools/apksigner" verify --print-certs "$apk"
+          echo "sha256=$(sha256sum "$apk" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -230,6 +245,7 @@ jobs:
           path: out/
           if-no-files-found: error
           retention-days: 30
+          overwrite: true
 
   publish-draft:
     needs: [documents, security, sign]
@@ -252,8 +268,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          SIGNED_SHA256: ${{ needs.sign.outputs.sha256 }}
         run: |
           set -euo pipefail
+          echo "$SIGNED_SHA256  in/apk-signed/cousj-staging-$TAG.apk" | sha256sum --check
           mkdir files
           mv in/documents/*.pdf in/documents/*.txt in/documents/*.cdx.json in/security/*.zip in/apk-signed/*.apk files/
           (cd files && sha256sum -- * > SHA256SUMS)
