@@ -580,7 +580,7 @@ export function EditTripRoute() {
               date={formatDate(new Date(trip.departureAt))}
               weekdays={weekdays}
               scope={scope}
-              withCar={car !== undefined}
+              withCar={car !== undefined && (shown.vehicleId ?? car) !== null}
               onScope={(next) => {
                 if (!busy && late === null) setScope(next);
               }}

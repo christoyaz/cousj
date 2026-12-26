@@ -709,7 +709,7 @@ export function PassengerTrip({
         // driver edits the trip, which may change the car.
         car={
           <TripCar
-            key={`${page?.relation ?? 'none'}:${shown.seat ?? ''}:${String(booked?.editSeq ?? '')}`}
+            key={`${page?.relation ?? 'none'}:${shown.seat ?? ''}:${String(page?.editSeq ?? '')}`}
             tripId={tripId}
           />
         }

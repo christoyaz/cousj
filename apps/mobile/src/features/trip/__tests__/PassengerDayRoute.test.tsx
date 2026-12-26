@@ -247,7 +247,7 @@ describe('TripDayRoute for a booked passenger', () => {
     await renderWithI18n(<TripDayRoute />);
     await screen.findByText('Pickup');
     await waitFor(() => expect(calls('get_trip_vehicle')).toHaveLength(1));
-    mockTrip = page({ edit_seq: 1 });
+    mockTrip = { ...page(), editSeq: 1 };
     await act(() => mockTopicChanged?.());
     await waitFor(() => expect(calls('get_trip_vehicle')).toHaveLength(2));
   });
