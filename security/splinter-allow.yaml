@@ -471,7 +471,7 @@ allow:
     reason: the same template for saving the caller's own switches (notification_preferences has no client write), proved by the same pgTAP file (B93)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_trip_prices_p_trip_ids uuid[]
-    reason: by design (x3-pricing-impact §4.1), a member reads the seat amounts of trips they may see; SECURITY DEFINER since the price rows have no client grant; an active member, the driver or a member with no block between them and a seat, a live request or a scheduled trip still to leave, any other id left out; read limit, nothing while features.pricing is off; proved by supabase/tests/database/104-price-reads.test.sql and the generated matrix (B71)
+    reason: by design (x3-pricing-impact §4.1), a member reads the seat amounts of trips they may see; SECURITY DEFINER since the trip's price columns, the price seen on a request and the hidden ceiling's input have no client grant; an active member, the driver or a member with no block between them and a seat, a live request or a scheduled trip still to leave, any other id left out; read limit, nothing while features.pricing is off; proved by supabase/tests/database/104-price-reads.test.sql and the generated matrix (B71)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_trip_price_breakdown_p_trip_id uuid
     reason: the same rule for one trip's workings, else not_found; the ceiling is never returned; proved by the same pgTAP file (B71)
