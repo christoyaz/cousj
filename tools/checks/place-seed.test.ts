@@ -4,7 +4,14 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { demoPlaces, placesSql, pointNamed } from '../seed/seed.ts';
+import {
+  demoPlaces,
+  placesSql,
+  pointNamed,
+  seededPoint,
+  keptPlacesSql,
+  demoSql,
+} from '../seed/seed.ts';
 import { read, repoRoot } from './lib/repo.ts';
 
 const folder = 'supabase/migrations';
@@ -91,5 +98,50 @@ describe('the town points migration', () => {
     expect(sql.match(/\b(?:update|insert into|delete|truncate|drop|alter)\b/giu)).toEqual([
       'update',
     ]);
+  });
+});
+
+// The app names a pin by the locality of the nearest place (svc.pin_context), so after a load of the demo data each
+// town's own demo point must still read as that town (the demo script names Zouk Mosbeh).
+describe('the names of the demo pins', () => {
+  const metres = (a: [number, number], b: [number, number]): number => {
+    const rad = Math.PI / 180;
+    const x = (b[0] - a[0]) * rad * Math.cos(((a[1] + b[1]) / 2) * rad);
+    return Math.hypot(x, (b[1] - a[1]) * rad) * 6_371_000;
+  };
+  const places = demoPlaces().map((p) => ({ ...p, at: seededPoint(p) }));
+  const own = demoPlaces().filter((p) => {
+    try {
+      pointNamed(p.name);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  it('covers the towns of the demo', () => {
+    expect(own.map((p) => p.name)).toEqual(expect.arrayContaining(['Zouk Mosbeh', 'Mansourieh']));
+  });
+
+  it.each(own.map((p) => [p.name, p.locality] as const))('reads %s as %s', (name, locality) => {
+    const pin = pointNamed(name);
+    const nearest = places
+      .map((p) => ({ locality: p.locality, d: metres(pin, p.at) }))
+      .sort((a, b) => a.d - b.d)[0];
+    expect(nearest?.locality).toBe(locality);
+  });
+
+  it('puts a moved town back where its seeded trips expect it', () => {
+    expect(keptPlacesSql()).toBe(
+      '-- A kept town moves back from its node (demo-places.json).\n' +
+        "update public.places set location = 'SRID=4326;POINT(35.6125 33.968)'::geography\n" +
+        "where id = 'e542c6b7-5100-46a7-840a-610bb872f36b'::uuid and extensions.st_dwithin(location, 'SRID=4326;POINT(35.6152 33.9559)'::geography, 1);\n",
+    );
+  });
+
+  it('runs that statement in a load of the demo data, after the places', () => {
+    const load = demoSql(new Date('2026-12-30T08:00:00Z'));
+    expect(load).toContain(keptPlacesSql());
+    expect(load.indexOf(keptPlacesSql())).toBeGreaterThan(load.indexOf(placesSql()));
   });
 });
