@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(21);
 set local search_path = "$user", public, extensions;
 
 -- The reference holidays could fall inside the week these tests publish; each test names its own.
@@ -194,6 +194,7 @@ $$;
 -- 1. Off: the car is refused, as before the extra.
 select is(pg_temp.out(pg_temp.one(1)), 'invalid_input not_available', 'off: a one-off trip takes no car');
 select is(pg_temp.out(pg_temp.weekly(1)), 'invalid_input not_available', 'off: a repeat takes no car');
+select is(pg_temp.one(1) #>> '{detail,field}', 'vehicle_id', 'the refusal names the car''s field');
 
 update public.app_settings set value = 'true' where key = 'features.vehicles';
 
@@ -202,6 +203,21 @@ select is(pg_temp.out(pg_temp.one(2)), 'invalid_input not_found', 'an archived c
 select is(pg_temp.out(pg_temp.one(3)), 'invalid_input not_found', 'another member''s car is refused');
 select is(pg_temp.out(pg_temp.one(9)), 'invalid_input not_found', 'a car that does not exist is refused alike');
 select is(pg_temp.out(pg_temp.weekly(3)), 'invalid_input not_found', 'a repeat refuses another''s car too');
+
+select is(pg_temp.one(3) #>> '{detail,field}', 'vehicle_id', 'a refused car names its field');
+
+-- The same request key with another car is another request.
+select pg_temp.car('c5700000-0000-4000-8000-000000000005', 'U-DRV', 'X575');
+create function pg_temp.keyed(p_car int, p_keep boolean default false) returns jsonb
+language sql as $$
+  select pg_temp.call('U-DRV', pg_temp.pub(jsonb_build_object('p_departure_at', 'pg_temp.at(1, ''12:00'')',
+    'p_latest_arrival_at', 'pg_temp.at(1, ''12:45'')', 'p_route_quote_id', 'pg_temp.quote(''U-DRV'', ''CST'')',
+    'p_client_request_id', '''a5700000-0000-4000-8000-000000000001''',
+    'p_vehicle_id', quote_literal('c5700000-0000-4000-8000-00000000000' || p_car))), p_keep)
+$$;
+create temp table keyed as select pg_temp.keyed(1, true) as r;
+select is(pg_temp.out(pg_temp.keyed(5)), 'idempotency_key_reused', 'a retry with another car is refused');
+delete from public.trips where id = (select (r #>> '{ok,trip_ids,0}')::uuid from keyed);
 
 create temp table one as select pg_temp.one(1, true) as r;
 select is(pg_temp.out((select r from one)), 'ok', 'a one-off trip is published with the caller''s car');
@@ -216,6 +232,17 @@ select is((select s.vehicle_id from public.trip_series as s where s.id = (select
 select is((select array_agg(distinct t.vehicle_id) from public.trips as t
   where t.series_id = (select (r #>> '{ok,series_id}')::uuid from many)),
   array['c5700000-0000-4000-8000-000000000001'::uuid], 'every trip made from the series holds it');
+
+-- A later occurrence, made by the daily job's own function and not by the publish.
+create temp table gone as
+  select t.id, t.occurrence_date from public.trips as t
+  where t.series_id = (select (r #>> '{ok,series_id}')::uuid from many) order by t.departure_at desc limit 1;
+delete from public.trips where id = (select id from gone);
+select private.materialise_series((select (r #>> '{ok,series_id}')::uuid from many), now());
+select is((select t.vehicle_id from public.trips as t
+  where t.series_id = (select (r #>> '{ok,series_id}')::uuid from many)
+    and t.occurrence_date = (select occurrence_date from gone)),
+  'c5700000-0000-4000-8000-000000000001'::uuid, 'a trip the job makes later holds the car');
 
 -- 3. A car on a coming ride keeps its plate and its model for that ride; the rest of it may change.
 create function pg_temp.edit(p_plate text, p_model bigint default null, p_colour text default 'grey') returns text

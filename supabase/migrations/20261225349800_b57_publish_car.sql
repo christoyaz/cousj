@@ -140,7 +140,7 @@ begin
       hint = 'errors.pin_out_of_area';
   end if;
 
-  -- 5. Seats 1–4 (X1's car limit comes with X1); the label (≤ 80) and the note (≤ 300), normalised (08 §15.2).
+  -- 5. Seats 1–4, with a car or without one (X1-6); the label (≤ 80) and the note (≤ 300), normalised (08 §15.2).
   if p_seats is null or p_seats not between 1 and 4 then
     perform private.invalid_input('seats', 'seats_1_to_4');
   end if;
