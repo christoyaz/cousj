@@ -123,7 +123,7 @@ select set_eq(
     'moderation.warned', 'moderation.suspended', 'moderation.banned', 'moderation.lifted', 'export.ready',
     'content.removed', 'trip.security_cancelled', 'vehicle.review_decided', 'staff.report_new',
     'staff.report_escalated', 'staff.contest_new', 'staff.admin_granted', 'staff.fuel_price_pending',
-    'staff.release_blocked', 'staff.wallet_invariants_red', 'staff.core_invariants_red', 'staff.fuel_price_failed'],
+    'staff.release_blocked', 'staff.wallet_invariants_red', 'staff.core_invariants_red', 'staff.fuel_price_failed', 'staff.settlement_failed'],
   'safety, account, wallet and staff notices are never muted, and nothing else gets through');
 
 -- One switch off at a time: the save touches that switch only, and exactly its own events stop (03 §3.20), so two

@@ -309,6 +309,10 @@ tables:
       price_mode: { select: [] }
       price_cap_minor: { select: [] }
       peak_applied: { select: [] }
+      final_paid_seats: { select: [] } # B70 part 2c: the settlement's divisor and the car figures kept with it
+      settle_l_per_100km: { select: [] }
+      settle_kwh_per_100km: { select: [] }
+      settle_pending_review: { select: [] }
   public.trip_stops: # 02 §6.3.4: the trip's participants; a requester reads none (B31 round 2: legs and seq place pickups)
     rls: required
     rows:
