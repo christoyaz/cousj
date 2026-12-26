@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(64);
+select plan(71);
 set local search_path = "$user", public, extensions;
 
 -- The clock of this file: Wed 6 Jan 2027, 12:00 in Beirut. The fixture's rows are of 2025.
@@ -35,6 +35,10 @@ language sql stable as $$
   select count(distinct r.user_id)::integer from public.user_roles as r
   where r.role = 'admin' and private.is_active_member(r.user_id)
 $$;
+-- U-SUS is made an admin too: a suspended one is not an active member, so gets no alert.
+insert into public.user_roles (user_id, role, granted_by, reason)
+select p.user_id, 'admin'::public.staff_role, null::uuid, 'deployment bootstrap' from tests.personas as p
+where p.code = 'U-SUS';
 select ok(pg_temp.admins() > 0, 'the fixture has an active admin to alert');
 
 -- Both calls take the one lock, so that two runs cannot both see the old price. Each is tried in a subtransaction
@@ -120,6 +124,8 @@ select is(pg_temp.ingest('2027-01-08', 143300, 147300, 1324000, '2027-01-08 09:0
   'a missing digit is refused (research 11 §1.3)');
 select is(pg_temp.rows_of('2027-01-08'), 'none', 'the table is stored whole or not at all');
 select is(pg_temp.alerts(), pg_temp.admins(), 'every admin is alerted once');
+select is((select count(*)::integer from public.notifications as n join tests.personas as p on p.user_id = n.user_id
+  where p.code = 'U-SUS' and n.type = 'staff.fuel_price_failed'), 0, 'a suspended admin is not');
 select results_eq(
   $$select distinct n.ctx from public.notifications as n where n.type = 'staff.fuel_price_failed'$$,
   $$select '{"check": "price_range"}'::jsonb$$, 'the alert names the check only');
@@ -127,7 +133,8 @@ select results_eq(
   $$select a.actor_kind::text, a.entity, a.entity_id, a.diff, a.reason from private.audit_log as a
     where a.action = 'fuel_price.reject'$$,
   $$select 'system'::text, 'fuel_prices'::text, 'ipt:2027-01-08'::text, jsonb_build_object('check', 'price_range',
-      'effective_on', '2027-01-08', 'ron95', 143300, 'ron98', 147300, 'diesel', 1324000, 'raw_sha256', repeat('b', 64)),
+      'effective_on', '2027-01-08', 'ron95', 143300, 'ron98', 147300, 'diesel', 1324000, 'raw_sha256',
+      repeat('bbbbbbb:', 9) || 'b'),
       'Hard check failed: price_range'::text$$, 'the audit row keeps the refused values');
 select is(pg_temp.ingest('2027-01-08', 143300, 147300, 1324000, '2027-01-08 10:00'), 'rejected:price_range:false',
   'an hour later the same bad table is refused again');
@@ -199,6 +206,24 @@ select throws_ok($$select svc.ingest_fuel_price('2027-01-26', 2000000, null, 190
 select throws_ok($$select svc.ingest_fuel_price('2027-01-26', 2000000, 2000000, 1900000, 'abc')$$, 'PT400',
   'invalid_input', 'and so is a hash that is none');
 
+-- The hash of a page is hex, and many hold a run of 8 digits or more, which the audit trail would read as a phone
+-- number (08 §13.4): it is stored broken into groups of 7, and looked up in that form.
+delete from public.notifications where type = 'staff.fuel_price_failed';
+create function pg_temp.refused(p_day date, p_hash text) returns text language sql volatile as $$
+  select concat_ws(':', r ->> 'outcome', r ->> 'check', r ->> 'new', r ->> 'cited')
+  from svc.ingest_fuel_price(p_day, 143300, 147300, 1324000, p_hash, pg_temp.at('2027-01-26 12:00')) as r
+$$;
+select is(pg_temp.refused('2027-01-25', '4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce'),
+  'rejected:price_range:true:true', 'a hash with a long run of digits does not stop the refusal');
+select is(pg_temp.alerts(), pg_temp.admins(), 'and each admin has one alert');
+select is(pg_temp.refused('2027-01-25', '4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce'),
+  'rejected:price_range:false:true', 'the audit row is found again by that hash');
+select is(pg_temp.refused('2027-01-26', repeat('2', 64)), 'rejected:price_range:true:true',
+  'nor does a hash of digits only');
+select is((select a.diff ->> 'raw_sha256' from private.audit_log as a
+  where a.action = 'fuel_price.reject' and a.entity_id = 'ipt:2027-01-26'),
+  repeat('2222222:', 9) || '2', 'stored in groups of 7');
+
 -- 04, S0-139: a failing fetch keeps the last price and alerts the admins, once a day.
 delete from public.notifications where type = 'staff.fuel_price_failed';
 select ok(svc.fuel_fetch_failed('timeout', pg_temp.at('2027-01-22 07:00')), 'the first failure of a day is new');
@@ -208,6 +233,8 @@ select ok(svc.fuel_fetch_failed('timeout', pg_temp.at('2027-01-23 00:00')), 'the
 select is((select count(*)::integer from private.job_runs as r where r.job = 'fuel-price-fetch'
   and r.error in ('fetch: timeout', 'fetch: page_changed')), 3, 'every failure is a failed run (ops-health counts them)');
 select throws_ok($$select svc.fuel_fetch_failed('<html>')$$, 'PT400', 'invalid_input', 'a failure is a code, never text');
+select throws_ok($$select svc.fuel_fetch_failed('timeout', null)$$, 'PT400', 'invalid_input',
+  'and no clock is an invalid input too');
 select is(private.push_catalogue('staff.fuel_price_failed'),
   '{"push": true, "priority": "normal", "generic_key": "push.staff"}'::jsonb, 'the alert has the staff push (03 §3.20)');
 
