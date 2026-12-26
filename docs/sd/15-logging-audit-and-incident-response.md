@@ -55,4 +55,4 @@ The runbook [RB-IR](../runbooks/incident.md) is written and **has not been walke
 - Lebanon's Law 81/2018 has no breach-notification duty (08 §19.5); the design adopts 72 hours to inform affected members, following the GDPR benchmark. Who sends the notice is USJ's decision.
 - Report a vulnerability privately as [`SECURITY.md`](../../SECURITY.md) says.
 
-TODO(docs): RB-IR walked on staging (B100); PT-LOG-01 on staging; audit retention and checkpoint (B43).
+TODO(docs): RB-IR walked on staging (B100); PT-LOG-01 on staging.
