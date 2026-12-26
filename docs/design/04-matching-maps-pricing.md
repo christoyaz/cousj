@@ -965,6 +965,8 @@ G1 and G2 reproduce PLAN PAY-3's golden values (Picanto 1.65 / 1.00 / 1.00, Land
 | A fuel row failing a hard check (manual entry) | `fuel_price_invalid` with the failed check in `detail` |
 | IPT unreachable or its layout changed | the job logs an error row and the console shows "Fetch failed since …"; the last approved table stays in force; manual entry remains |
 
+*As built Sat 26 Dec 2026 (B70):* the rules are `price_increase`, `below_minimum` and, for a figure outside the rounding step, `step`. A weekly ride with no date made yet is compared with the price of its quoted road at rush hour.
+
 ### 7.10 Acceptance checks (pricing)
 - pgTAP: G1–G14 and L1–L7; a property test over energy costs from 10,000 to 4,000,000 LBP (the driver's total never falls when the ceiling does not bind); a new settings version never changes a locked amount; the fuel hard checks against the real anomaly fixtures; every admin pricing RPC writes an `audit_log` row and requires the admin role.
 - Deno: the IPT parser on the saved HTML fixture and on a mutated layout (it must fail loudly, never parse a wrong number).

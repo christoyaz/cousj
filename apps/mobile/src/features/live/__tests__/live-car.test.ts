@@ -79,6 +79,19 @@ describe('liveCarView', () => {
     });
   });
 
+  it.each([
+    ['model', undefined],
+    ['pace', undefined],
+    ['traffic', true],
+  ] as const)('keeps that times from "%s" include traffic: %s (05 M36)', (src, traffic) => {
+    const state = withPos(
+      withSession(INITIAL_LIVE_CAR, ACTIVE, T0),
+      { ...POS, eta: { stops: [{ seq: 1, s: 60 }], src } },
+      T0,
+    );
+    expect(liveCarView(state, T0).eta?.traffic).toBe(traffic);
+  });
+
   // 04 §5.7: no message for 45 s is stale, also when none ever came (the coordinator's decision of 24 Dec 2026: the design wins)
   it('reads stale after 45 s without a position, also when none ever arrived', () => {
     const state = withSession(INITIAL_LIVE_CAR, ACTIVE, T0);
