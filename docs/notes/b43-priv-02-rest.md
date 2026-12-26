@@ -10,6 +10,6 @@ PT-PRIV-02, the deletion attack test: rides, words, the export file and the late
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                                                                             |
-| --------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sat 26 Dec 2026 | B43  | Cloud thread (Claude Sonnet): extended PT-PRIV-02; found that a ridden seat's exact pickup stays in the other driver's trip route after account deletion. |
+| Date            | Step | What was done                                                                                                                                                                |
+| --------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sat 26 Dec 2026 | B43  | Cloud thread (Claude Sonnet): extended PT-PRIV-02 to rides and words; its one finding (a deleted rider's pickup left in the driver's trip route) was fixed first in PR 1228. |
