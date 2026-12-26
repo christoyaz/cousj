@@ -118,7 +118,7 @@ export function TripChangeSheet({
   const note =
     ready !== null && isBackToAgreed(ready)
       ? t('trip.changes.back')
-      : noRows
+      : noRows && !ready?.fields.some((f) => f.name === 'vehicle_id')
         ? t('trip.changes.other')
         : null;
   const title = t('trip.changes.title', {
@@ -188,6 +188,11 @@ export function TripChangeSheet({
         {rows?.arrival == null
           ? null
           : moved('campus', t('trip.changes.arrival', { campus }), rows.arrival)}
+        {ready?.fields.some((f) => f.name === 'vehicle_id') ? (
+          <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+            {t('trip.changes.car')}
+          </AppText>
+        ) : null}
         {note === null ? null : (
           <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
             {note}

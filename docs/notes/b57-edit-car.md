@@ -6,7 +6,8 @@ Extra X1 before its flag: the car of a published ride can be changed (database p
 
 ### Changed
 
-- B57: `update_trip` and `update_trip_series` take the driver's own car (behind `features.vehicles`, off).
+- B57: `update_trip` and `update_trip_series` take the driver's own car (behind `features.vehicles`, off), and
+  the change sheet says "The driver changed the car."
 
 ## AI-USAGE
 
