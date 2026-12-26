@@ -47,7 +47,7 @@ when their trigger fires.
 | B14 | Map foundation | 1 | in-progress | | | split into B14a and B14b (09 §1.3); Tiles pipeline done; map chips and numbered stops, plus device screenshots, still missing. |
 | B14a | Map tiles and style pipeline | 1 | done | | | Tiles and style tools on main; first real Lebanon build ran and was sent to staging 24 Dec (map-data run 51611411290). |
 | B14b | Map in the app | 1 | in-progress | | | Chip drawing module, numbered stops, time and campus chips not built; reference screenshots, S-UI-2, phone and iOS map checks owed. |
-| B15 | Routing and the ETA baseline | 1 | in-progress | | | No route-retry job, no edge-fetch-safe Semgrep rule, no routing log proof (PT-LOG-01). Graph built 24 Dec but not sent to staging. |
+| B15 | Routing and the ETA baseline | 1 | in-progress | | | The route-retry job is built (B36 part 5c). No edge-fetch-safe Semgrep rule, no routing log proof (PT-LOG-01). Graph built 24 Dec but not sent to staging. |
 | B16 | Staging host and stack | 1 | in-progress | | | split into B16a and B16b and B16c (09 §1.3); Host and deploy work; staging checks of B16c not built or run. |
 | B16a | Host scripts and production compose | 1 | done | | | Production compose, Caddy, host scripts, ops-health and sign-in settings checks on main. |
 | B16b | Deploy workflow, preflight and the approval gate | 1 | done | | | Deploy workflow and preflight on main, deploying after each merge. |
@@ -65,30 +65,30 @@ when their trigger fires.
 | B24 | First run: onboarding, 18+, charter and driver attestation | 2 | in-progress | | | Code on main; only a phone run or the student is missing. Screens and RPCs on main. Only onb-01 run missing: flow exists, no recorded passing run. |
 | B25 | App shell, notifications inbox and push registration | 2 | in-progress | | | Code on main; only a phone run or the student is missing. Inbox, push prompt, routing on main. Missing: notif-01 and link-01 runs, staging push clip on phone. |
 | B26 | Profile basics, help and about | 2 | in-progress | | | About page still version and build only: no authors, licences, map credits, logo or AI-use line (M66b). TalkBack notes owed. |
-| B27 | Pin picker and location consent | 2 | in-progress | | | expo-animation skill not vendored; pin-01, priv-01 and map-01 runs owed. |
+| B27 | Pin picker and location consent | 2 | in-progress | | | pin-01, priv-01 and map-01 runs owed. |
 | B28 | Publish a one-day trip | 2 | in-progress | | | pub-01 has no iOS path; Android runs for two campuses owed. |
-| B29 | Repeating trips | 2 | in-progress | | | Missing: skip and restore date, update_trip_series and its screen scope, dst-reanchor job, list_my_series, get_trip_series. |
+| B29 | Repeating trips | 2 | in-progress | | | Missing: update_trip_series and its screen scope, dst-reanchor job, list_my_series, get_trip_series. |
 | B30 | Find: search and ranked results | 2 | in-progress | | | trip-quote has no refine mode, so search detours stay estimates. EXPLAIN and p95 records absent; find-01, home-01 not run. |
 | B31 | Trip detail and the request sheet | 2 | in-progress | | | The M26 part of map-01 is not written; find-01 run owed. RU-EXP not named in any test. |
 | B32 | Passenger pins and invites | 2 | in-progress | | | App calls pin refine but trip-quote refuses that mode: server context and function part absent. find-02, find-03 also unrun. |
-| B33 | Requests and invites: accept, decline, stops and warnings | 2 | in-progress | | | Accept and decline built. Flow req-02 (auto-withdraw) does not exist; req-01 has no recorded run. |
+| B33 | Requests and invites: accept, decline, stops and warnings | 2 | in-progress | | | Accept and decline built. Flow req-02 (auto-withdraw) is written and has not run on a device; req-01 passed on the emulator in android-e2e run 51633323061 (24 Dec, docs/rcm.yaml). |
 | B34 | Reminders and the notification catalogue | 2 | in-progress | | | Code on main; only a phone run or the student is missing. Reminders and lock-screen text on main. Missing: lock-screen screenshot from a phone. |
 | B35 | One-to-one chat | 2 | in-progress | | | Code on main; only a phone run or the student is missing. Chat on main. Missing: chat-01 and chat-02 runs. RU-CHAT not named in tests. |
 | B36 | My trips, edits and cancellations | 2 | in-progress | | | Route recompute (svc.apply_route_recompute), remove-passenger screen and weekly scope choice on edit and cancel sheets are absent; trips flows unrun. |
 | B37 | Weekly bookings ("every Monday") | 2 | in-progress | | | Table, ending and weekly cancel landed. Nothing lets a passenger book a weekly seat or renews it; no app choice, no every-Monday flow. |
-| B38 | Trip day: Navigate, no-shows, arrival taps and contests (recorded, no money) | 2 | in-progress | | | map-01 parts for M23 and M26 and the URL logger of day-02 not built; day-01, day-02, arr-01, arr-02 runs and the S-NAV-1 spike owed. |
+| B38 | Trip day: Navigate, no-shows, arrival taps and contests (recorded, no money) | 2 | in-progress | | | map-01 flow parts for M23 and M26 written (never run on a device); the URL logger of day-02 is on step/b38-nav-url-logger, a workflow-file change that waits for a merge by the student or the PC manager; day-01, day-02, arr-01, arr-02 runs and the S-NAV-1 spike owed. |
 | B38a | Live sessions and sharing (moved from B62, Thu 8 Oct 2026, S0-58) | 2 | in-progress | | | Sharing code on main. Log search for coordinates (log-grep, PT-LIVE-05) not built. Also day-03 run and iOS video owed. |
-| B38b | Live ETAs and the pickup range (moved from B63, Thu 8 Oct 2026, S0-58) | 2 | in-progress | | | Live range only on the trip day page; Home next ride and trip page show planned times. OSRM on staging unverified. |
+| B38b | Live ETAs and the pickup range (moved from B63, Thu 8 Oct 2026, S0-58) | 2 | in-progress | | | Live range on the trip day, Home next ride and trip page. OSRM on staging unverified. |
 | B38c | Arrival detection and late-arrival marks (moved from B65, Thu 8 Oct 2026, S0-58) | 2 | in-progress | | | Code on main; only a phone run or the student is missing. Detector, marks, 15-minute replacement on main. Missing: day-04 and day-05 runs, real geofence run on a phone. |
 | B39 | Report and block | 2 | in-progress | | | Report and block landed. Community filter hit counter, automatic report after three hits, refused-send cap and request-note filter absent; safe-01 unrun. |
-| B40 | Console: reports and moderation | 2 | in-progress | | | admin_security_cancel and its console button absent; closing a report does not clear legal_hold (card follow-up). |
+| B40 | Console: reports and moderation | 2 | in-progress | | | Safety cancel built (server call and console panel). A closed report keeps legal_hold by design; the retention job purges the chat on time (03 §3.17). |
 | B41 | Console: users and staff | 2 | done | | | Users and Staff pages, Manage roles link and browser specs on main. |
 | B42 | Console: contests | 2 | done | | | Contest RPCs, C04 pages and browser spec on main. |
 | B43 | Privacy centre: consents, export, deletion and retention | 2 | in-progress | | | Delete account pages and route, privacy summary, served delete-account web page, T-VER-7, PT-PRIV-02, priv-03 absent. |
-| B44 | Console: campuses, places and calendar | 2 | in-progress | | | Campuses and gates built. Calendar page (C08) and admin_upsert_holiday, admin_delete_holiday absent. |
+| B44 | Console: campuses, places and calendar | 2 | in-progress | | | Campuses, gates and the calendar (page C08 and the holiday calls) are built. Missing: places other than campus gates. |
 | B45 | Console: rules, app settings and reference data | 2 | in-progress | | | Rules, settings and reference pages on main. Shared bounds fixtures for Vitest and pgTAP (06 section 11) not found. |
 | B46 | Console: overview | 2 | done | | | Overview on main; stack spec checks seed counts, passed 3 of 3 locally (PR 808); CI does not run it. |
-| B47 | Core hardening: limits, deep links, offline, multi-campus | 2 | in-progress | | | Limits for contests, live starts and the search flag absent; T-CAMP-6 and search EXPLAIN evidence absent; campus sweep never run. |
+| B47 | Core hardening: limits, deep links, offline, multi-campus | 2 | in-progress | | | Limits for contests and live starts, and the search flag's server part (the console page is later); T-CAMP-6 and search EXPLAIN evidence absent; campus sweep never run. |
 | B48 | Core complete (G-C) | 2 | in-progress | | G-C | No G-C record, grouped dependency pass, store-policy check or iOS evidence; depends on open core steps; student sign-off and tag. |
 | B49 | Core E2E suite, stable | 3 | in-progress | | | No scheduled Android run on API 34 and 36, no three green nights, iOS videos or full start-up baseline. |
 | B50 | Security scans and the attack script (core) | 3 | in-progress | | | Attack script landed. ZAP, testssl, MobSF, committed report pack, finding dispositions and unbuilt pentest rows are missing. |
@@ -99,7 +99,7 @@ when their trigger fires.
 | B54 | Core fix round (B54.1 …) | 3 | planned | | | |
 | B55 | Core demo tape and the core quality gate (G-Q) | 3 | in-progress | | G-Q | Gate record drafted only. Demo tape, core deck v0, student yes and tag absent. |
 | B56 | X1 design pass | 4 (X1) | done | | | X1 design re-check signed in the review log under delegation, Tue 15 Dec. |
-| B57 | Vehicle models and car details | 4 (X1) | planned | | | |
+| B57 | Vehicle models and car details | 4 (X1) | in-progress | | | piece 1 (tables, rights, retention, export, deletion) built; calls, model seed and screens to follow |
 | B58 | Profile photo | 4 (X1) | in-progress | | | Log redaction landed (#934); the photo work is absent. |
 | B59 | Console for X1 | 4 (X1) | planned | | | |
 | B60 | X1 mini-gate (G-X1) | 4 (X1) | planned | | G-X1 | |
@@ -110,9 +110,9 @@ when their trigger fires.
 | B65 | Arrival detection and late-arrival marks (moved) | 4 (X2) | planned | | | Retired id: moved to B38c on 8 Oct, so no work is owed here. Exclude from counts. |
 | B66 | Console for X2 | 4 (X2) | planned | | | |
 | B67 | X2 mini-gate (G-X2) | 4 (X2) | planned | | G-X2 | |
-| B68 | X3 design pass | 4 (X3) | planned | | | |
-| B69 | Price data pipeline | 4 (X3) | planned | | | |
-| B70 | Seat price | 4 (X3) | planned | | | |
+| B68 | X3 design pass | 4 (X3) | in-progress | | | the design is written; the sign-off the card asks for is the student's |
+| B69 | Price data pipeline | 4 (X3) | in-progress | | | part 1: the fuel, electricity and exchange-rate tables |
+| B70 | Seat price | 4 (X3) | in-progress | | | part 1 the computation; the trip, the bookings and the wiring are part 2 |
 | B71 | The price in the app, and the vehicle review queue | 4 (X3) | planned | | | |
 | B72 | Impact USJ | 4 (X3) | planned | | | |
 | B73 | X3 mini-gate (G-X3) | 4 (X3) | planned | | G-X3 | |
@@ -121,7 +121,7 @@ when their trigger fires.
 | B76 | Reliability counts on ride cards | 4 (X4) | planned | | | |
 | B77 | X4 mini-gate (G-X4) | 4 (X4) | planned | | G-X4 | |
 | B78 | X5 design pass | 4 (X5) | planned | | | |
-| B79 | Emergency screen | 4 (X5) | planned | | | |
+| B79 | Emergency screen | 4 (X5) | in-progress | | | database part: the numbers setting and the share card; the screen follows |
 | B80 | X5 mini-gate (G-X5) | 4 (X5) | planned | | G-X5 | |
 | B81 | X6 design pass | 4 (X6) | planned | | | |
 | B82 | Ledger, provider and kill switch | 4 (X6) | planned | | | |
@@ -142,11 +142,11 @@ when their trigger fires.
 | B97 | X7 mini-gate (G-X7) | 4 (X7) | planned | | G-X7 | |
 | B98 | Feature-freeze record | 5 | planned | | | |
 | B99 | Self-pentest (B99.1 … for the fixes) | 5 | planned | | | Self-pentest after the freeze not started; no pentest report. Local pentest tools belong to B50. |
-| B100 | Production readiness | 5 | in-progress | | | Edge rate limit module, preflight and some runbooks exist. Missing: most listed runbooks, maintenance calendar, production-mode smoke, scans, staging walk-throughs. |
-| B101 | Load test | 5 | in-progress | | | Only search warm-up and timeout fixes are on main. Missing: k6 runner, staging run against targets, EXPLAIN plans, report in evidence/load. |
+| B100 | Production readiness | 5 | in-progress | | | Edge rate limit module, preflight, the runbooks and the maintenance calendar exist; most runbooks have never been run. Missing: release.md, production-mode smoke, scans, staging walk-throughs. |
+| B101 | Load test | 5 | in-progress | | | part 1 landed: the k6 runner, the own-hosts-only guard, the k6 script and a public-config smoke on the local stack; open: the signed-in morning peak, Realtime connections, EXPLAIN plans, a staging run (Christo knows first) |
 | B102 | Accessibility pass | 5 | in-progress | | | Some labelling and screen-reader fixes landed. Missing: full pass of core screens, TalkBack and font-scale runs, results table in the TD. |
 | B103 | Usability test (B103.1 … for the fixes) | 5 | planned | | | |
-| B104 | Demo data v2 | 5 | in-progress | | | Base seed has pins, safety data and Verified histories. Missing: v2 density on every campus, two weeks of past commutes, extras data, check of reset under 30 s. |
+| B104 | Demo data v2 | 5 | in-progress | | | Base seed has pins, safety data and Verified histories. Core: density on every campus both ways, two weeks of past commutes. Missing: reset under 30 s (about 65 s on a cloud VM), extras data (ratings, wallet). |
 | B105 | Technical documentation complete | 5 | in-progress | | | TD and FS chapters drafted. Missing: remaining unfilled sections in several chapters, PDF build record, sign-off. |
 | B106 | Security & Privacy Dossier complete | 5 | in-progress | | | SD chapters drafted. Missing: unfilled sections, security results, pentest report, evidence pack, PDF, sign-off. |
 | B107 | Installation guide complete and the stranger test | 5 | in-progress | | | Install guide and Linux cloud dry runs on main. Missing: classmate stranger test, Ubuntu transcript in evidence/stranger-test, fixes, sign-off. |

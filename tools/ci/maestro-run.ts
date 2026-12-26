@@ -56,7 +56,8 @@ function holidays(): Set<string> {
 export function flowEnv(file: string, now: Date): Record<string, string> {
   if (file === 'chat/quick-reply.yaml') return { PERSONA_USERNAME: 'maya.khoury' };
   // Its second persona signs in on the same browser (its header).
-  if (file === 'arrival/contest-no-show.yaml') return { CLEAR_CHROME: 'yes' };
+  if (file === 'arrival/contest-no-show.yaml' || file === 'e4/double-blind.yaml')
+    return { CLEAR_CHROME: 'yes' };
   if (
     [
       'requests/declined.yaml',
@@ -130,18 +131,31 @@ function dayChip(date: Date): string {
 
 /**
  * SQL run on the local database after the reset and before the flow (its header says why); only with --reset.
- * No flow can wait out a request's life (03 RQ-5), so the trip tick's expiry job runs with a later p_now.
+ * No flow can wait out a request's life (03 RQ-5), so the trip tick's expiry job runs with a later p_now. An extra
+ * ships switched off, so its flow turns its flag on; the next flow's reset turns it off again.
  */
 export function flowSql(file: string): string | undefined {
-  return file === 'requests/expired.yaml'
-    ? "select private.job_expire_requests(now() + interval '3 days');\n"
-    : undefined;
+  if (file === 'requests/expired.yaml')
+    return "select private.job_expire_requests(now() + interval '3 days');\n";
+  const flag = FLOW_FLAGS[file];
+  return flag === undefined
+    ? undefined
+    : `update public.app_settings set value = 'true' where key = '${flag}';\n`;
 }
+
+const FLOW_FLAGS: Record<string, string> = {
+  'e4/double-blind.yaml': 'features.ratings',
+  'e5/emergency.yaml': 'features.urgence',
+};
 
 /** How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each. */
 export function flowTimeoutMs(file: string): number {
   // Three searches or five sign-ins take longer than the usual flow.
-  return file === 'find/campus-separation.yaml' || file === 'requests/auto-withdraw.yaml'
+  return [
+    'find/campus-separation.yaml',
+    'requests/auto-withdraw.yaml',
+    'e4/double-blind.yaml',
+  ].includes(file)
     ? 900_000
     : 600_000;
 }
