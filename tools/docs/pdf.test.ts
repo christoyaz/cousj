@@ -164,7 +164,7 @@ describe('docs:pdf', () => {
     );
     const bare = written.flatMap((source) => {
       const prose = read(source)
-        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/<\x21--[\s\S]*?--\x3e/g, '')
         .replace(/^ *(\x60{3}|~~~)[\s\S]*?^ *\1 *$/gm, '')
         .replace(/(\x60+)[\s\S]*?\1/g, '');
       return (prose.match(/(?<!\\)<\/?[A-Za-z][\w-]*>/g) ?? []).map((tag) => `${source} ${tag}`);
