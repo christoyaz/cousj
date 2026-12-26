@@ -116,7 +116,7 @@ export interface TripUpdated {
 export type TripChangeField =
   | { name: 'departure_at' | 'latest_arrival_at'; old: string | null; new: string | null }
   | { name: 'seats_total'; old: number; new: number }
-  | { name: 'notes' | 'home_label'; old: string | null; new: string | null }
+  | { name: 'notes' | 'home_label' | 'vehicle_id'; old: string | null; new: string | null }
   | { name: 'home_pin_moved_m'; old: null; new: number };
 
 export interface TripChange {
@@ -321,7 +321,7 @@ const changeField = z.union([
     new: z.number().int().min(1).max(4),
   }),
   z.object({
-    name: z.enum(['notes', 'home_label']),
+    name: z.enum(['notes', 'home_label', 'vehicle_id']),
     old: z.string().nullable(),
     new: z.string().nullable(),
   }),
@@ -334,6 +334,7 @@ const KNOWN_FIELDS = new Set([
   'notes',
   'home_label',
   'home_pin_moved_m',
+  'vehicle_id',
 ]);
 
 const change = z.object({

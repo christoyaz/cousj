@@ -4,7 +4,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { demoPlaces, placesSql } from '../seed/seed.ts';
+import { demoPlaces, placesSql, pointNamed } from '../seed/seed.ts';
 import { read, repoRoot } from './lib/repo.ts';
 
 const folder = 'supabase/migrations';
@@ -54,7 +54,7 @@ describe('the reference places migration', () => {
   });
 });
 
-// A host seeded before 20261225350500 (staging) holds four towns at the demo's earlier, approximate points, and the
+// A host seeded before 20261225351500 (staging) holds four towns at the demo's earlier, approximate points, and the
 // reference migration leaves a place it already has. A later migration moves them, and only those still there: a
 // point an administrator has edited since is left.
 describe('the town points migration', () => {
@@ -62,7 +62,6 @@ describe('the town points migration', () => {
   const sql = file === undefined ? '' : read(`${folder}/${file}`).replace(/--.*$/gmu, '');
 
   it.each([
-    ['e542c6b7-5100-46a7-840a-610bb872f36b', 'Zouk Mosbeh', '35.6125 33.968', '35.6152 33.9559'],
     ['c0c68c99-6954-4f9e-827b-da07875620a3', 'Jdeideh', '35.56 33.88', '35.5704 33.8922'],
     ['f8e3fc0c-a200-4c1f-8298-748ba93603bb', 'Mansourieh', '35.578 33.862', '35.5665 33.8575'],
     ['8cd32e5b-e3a0-456b-862d-3ffce569b1f8', 'Beit Mery', '35.598 33.857', '35.6033 33.8663'],
@@ -76,6 +75,13 @@ describe('the town points migration', () => {
       expect(rows.find((row) => row.includes(`'${name}'`))).toContain(`POINT(${now})`);
     },
   );
+
+  // A seeded request on T1 is picked up there: at the node, 1.4 km off the motorway, the live quote would break the
+  // driver's promise (demo script §8.2 (9)), so a seeded host keeps the point its trips were built on.
+  it('leaves Zouk Mosbeh on a seeded host, and keeps its demo point', () => {
+    expect(sql).not.toContain('e542c6b7-5100-46a7-840a-610bb872f36b');
+    expect(pointNamed('Zouk Mosbeh')).toEqual([35.6125, 33.968]);
+  });
 
   it('writes the location of a place still at its earlier point, and nothing else', () => {
     expect(sql).toContain('set location = v.new_location');
