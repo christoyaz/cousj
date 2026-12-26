@@ -2,7 +2,7 @@
 
 > Sources: design 09 §7.4 (the release checklist, `docs/runbooks/release.md`), §6.2, §6.4, §7.1; `infra/scripts/deploy.sh`, `smoke.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 14 and 15); `.github/workflows/deploy-staging.yml`; ADR 0020, 0023. Written at: B52 (core draft), B108 (final; the DG rehearsal runs one 06b release). Updated Wed 23 Dec 2026 against `main`.
 
-**Draft status.** The deployment half of this chapter follows the scripts as merged. The tagged-release half (design 09 §7.4) describes a workflow and a runbook that do not exist yet; it says so where it matters. A line marked UNVERIFIED has no run behind it.
+**Draft status.** The deployment half of this chapter follows the scripts as merged. The tagged-release half (design 09 §7.4) describes a workflow that does not exist yet; it says so where it matters. A line marked UNVERIFIED has no run behind it.
 
 ## What a release is
 
@@ -82,7 +82,7 @@ Design 09 §7.1 and §7.4 describe a tagged release of the whole product: one ve
 5. The draft release is checked: the build installs and signs in on a borrowed phone, the PDFs open, the software bill of materials and the security report are attached.
 6. The student publishes the release and records the build's checksum in `evidence/index.md`.
 
-At this draft's date the `release.yml` workflow and the runbook `docs/runbooks/release.md` are not in the repository (the runbook index says they are planned). A tag does not deploy anything: the backend is released by `deploy.sh`, and the mobile builds are chapter 08.
+The `release.yml` workflow is not in the repository. [The release runbook](../runbooks/release.md), never run, lists where the repository differs from the design. A tag does not deploy anything: the backend is released by `deploy.sh`, and the mobile builds are chapter 08.
 
 ## Verification
 
