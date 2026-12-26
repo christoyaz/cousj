@@ -98,13 +98,13 @@ The files in [`docs/design/`](design/README.md) are the design-time record (Sepâ
 | -------------------------------------------- | ----------------------------------------------------------- | ------------------------- |
 | Guide de lecture / Documentation index       | `CoUSJ-Documentation-Index-Guide-de-lecture-v<version>.pdf` | TODO(docs): B114          |
 | Technical documentation (TD)                 | `CoUSJ-Technical-Documentation-v<version>.pdf`              | TODO(docs): B114          |
-| Functional specification (FS)                | TODO(docs): file name                                       | TODO(docs): B114          |
-| Installation guide (IG)                      | TODO(docs): file name                                       | TODO(docs): B114          |
-| Deployment and operations guide (DG)         | TODO(docs): file name                                       | TODO(docs): B114          |
-| User guide (UG), with the French quick-start | TODO(docs): file name                                       | TODO(docs): B114          |
-| Administration & moderation guide (AG)       | TODO(docs): file name                                       | TODO(docs): B114          |
-| Security & Privacy Dossier (SD)              | TODO(docs): file name                                       | TODO(docs): B114          |
+| Functional specification (FS)                | `CoUSJ-Functional-Specification-v<version>.pdf`             | TODO(docs): B114          |
+| Installation guide (IG)                      | `CoUSJ-Installation-Guide-v<version>.pdf`                   | TODO(docs): B114          |
+| Deployment and operations guide (DG)         | `CoUSJ-Deployment-and-Operations-Guide-v<version>.pdf`      | TODO(docs): B114          |
+| User guide (UG), with the French quick-start | `CoUSJ-User-Guide-v<version>.pdf`                           | TODO(docs): B114          |
+| Administration & moderation guide (AG)       | `CoUSJ-Administration-and-Moderation-Guide-v<version>.pdf`  | TODO(docs): B114          |
+| Security & Privacy Dossier (SD)              | `CoUSJ-Security-and-Privacy-Dossier-v<version>.pdf`         | TODO(docs): B114          |
 | Requirements coverage matrix (RCM)           | TODO(docs): file name                                       | TODO(docs): B114          |
-| Handover plan                                | TODO(docs): file name                                       | TODO(docs): B114          |
+| Handover plan                                | `CoUSJ-Handover-Plan-v<version>.pdf`                        | TODO(docs): B114          |
 
 TODO(docs): `Reviewed by <student> on <date> for v<version>`, filled in at B114 (09 Â§9.4).

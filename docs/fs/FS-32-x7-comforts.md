@@ -9,7 +9,7 @@
 | Steps | B89, B90, B91, B92, B93, B94, B95, B96, B97 |
 | Screens | M65, M69, M70, M71, M11, M14, M17, M19, M22, M23, M26, M27, M42, M64 |
 | Console pages | C03, C07, C10, C14 |
-| Settings | features.instant_booking, features.saved_searches, features.group_chat, features.notification_preferences, features.place_search, features.offline_card |
+| Settings | features.instant_booking, features.saved_searches, features.group_chat, features.notification_preferences, features.place_search, features.offline_card, features.admin_stats |
 | Notifications | saved_search.match |
 | Test flows | e7-01, e7-02, e7-03, config.spec, stats.spec |
 | Brief and addendum rows | F-05, F-11, O-00, ADD-DOC-FEAT |

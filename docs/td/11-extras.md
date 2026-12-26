@@ -13,7 +13,7 @@ The brief is met by the core. The extras are planned after the core quality gate
 
 ## X1 · Profile photo and car details
 
-Flag `features.vehicles`. Partly built (B57), switched off: the car model and car tables, the car calls, the My cars screens, the choice of car at publish, and the database side of changing a ride's car. Not built: the full model list (only the category rows), the share card, a screen to change a ride's car, photo upload and the console review queue (B58, B59). Design: 05 (M45 to M47), 08 §6.9, 04 §7.
+Flag `features.vehicles`. Partly built (B57, the console part of B59), switched off: the car tables and the eight category rows, the car calls, the My cars and Car form screens, the choice of car at publish, changing a ride's car on Edit trip, the car on the passenger's trip page, trip day and driver's card, the car in the emergency share details, and the cars (masked plate) on the console's member page. Not run on a phone. Not built: the full model list, the profile photo (B58: no upload, column or screen), photo removal in the console, and the vehicle review queue (with X3). The mini-gate record is [G-X1](../gates/G-X1.md). Design: 05 (M45 to M47), 08 §6.9, 04 §7.
 
 ## X2 · Traffic provider
 

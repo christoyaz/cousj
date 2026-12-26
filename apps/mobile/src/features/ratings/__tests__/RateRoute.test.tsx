@@ -1,6 +1,7 @@
 // M48 (05 M48 as amended by S0-131; B75): stars and positive tags for the other member of a completed ride, sent once
 // with submit_rating; after one or two stars the app offers a private report. Queried by role and name (09 §4.10).
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { RateRoute } from '../screens/RateRoute';
 
@@ -64,6 +65,15 @@ function answer(role: 'driver' | 'passenger', offerReport = false) {
 const sent = () => mockRpc.mock.calls.filter(([name]) => name === 'submit_rating');
 
 beforeEach(() => jest.clearAllMocks());
+afterEach(() => jest.restoreAllMocks());
+
+// iOS has no live regions: the words are announced (07 §9.2).
+function spyOnIosAnnouncements() {
+  jest.replaceProperty(Platform, 'OS', 'ios');
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
+  announce.mockClear();
+  return () => announce.mock.calls.map(([text]) => text);
+}
 
 describe('M48 Rate', () => {
   it('asks about the other member by full name and offers the four driver tags', async () => {
@@ -122,6 +132,27 @@ describe('M48 Rate', () => {
     mockRpc.mockImplementation(() => ok([]));
     await renderWithI18n(<RateRoute />);
     await screen.findByText('This ride can no longer be rated.');
+  });
+
+  it('announces on iOS that the ride can no longer be rated', async () => {
+    const said = spyOnIosAnnouncements();
+    mockRpc.mockImplementation(() => ok([]));
+    await renderWithI18n(<RateRoute />);
+    await screen.findByText('This ride can no longer be rated.');
+    expect(said()).toEqual(['This ride can no longer be rated.']);
+  });
+
+  it('announces on iOS the report offer after a low rating', async () => {
+    const said = spyOnIosAnnouncements();
+    answer('driver', true);
+    await renderWithI18n(<RateRoute />);
+    await fireEvent.press(await screen.findByRole('radio', { name: '2 stars' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    await screen.findByRole('button', { name: 'Tell a moderator' });
+    expect(said()).toEqual([
+      'Your rating stays hidden until Karim Haddad rates you too (or ratings close in 7 days).',
+      'Want to tell a moderator privately?',
+    ]);
   });
 
   it('keeps the form and says why when the server refuses', async () => {

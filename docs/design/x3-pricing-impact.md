@@ -24,7 +24,7 @@ characters when it writes, and writes one audit row. None takes a timestamp from
 | --- | --- | --- |
 | `admin_list_fuel_prices(p_before date, p_limit int)` | weeks, newest first (every status, decider's name, reason, notes), plus `health`: last good fetch, last failure, `stale` (over 7 days) | |
 | `admin_enter_fuel_price(p_grade, p_price_lbp_per_20l, p_effective_on, p_source_url, p_decision_no, p_reason)` | manual entry; the reader's value checks (range, no future date, `ron98_below_ron95`, `diesel_ratio`, the other grades read from the latest approved rows), in one SQL function called by both. It is exempt from `date_decided` and `not_newer` (and from the jump bound): a person correcting a past date is the point. Supersedes the approved row of that grade and date, then inserts `source = 'admin'` as approved | `fuel_price.enter` |
-| `admin_approve_fuel_price(p_fuel_price_id, p_reason)`, `admin_reject_fuel_price(p_fuel_price_id, p_reason)` | the decision on a held table (below). One row's id decides every `pending` row of the same date and page hash, since a table is applied whole. Approval supersedes each grade's approved row; a table older than the approved one is refused (`stale_price`, 06 §9.12); only `pending` rows (`invalid_state`) | `fuel_price.approve`, `fuel_price.reject` |
+| `admin_approve_fuel_price(p_fuel_price_id, p_reason)`, `admin_reject_fuel_price(p_fuel_price_id, p_reason)` | the decision on a held table (below). One row's id decides every `pending` row of the same date and page hash, since a table is applied whole. Approval supersedes each grade's approved row; a table older than the approved one is refused (`stale_price`, 06 §9.12); only `pending` rows (`invalid_state`); the value checks run again against the prices then in force (`fuel_price_invalid`) | `fuel_price.approve`, `fuel_price.reject` |
 | `admin_list_electricity_prices()`, `admin_set_electricity_price(p_period_month, p_tier, p_price_lbp_per_kwh, p_source_url, p_reason)` | as 02 §6.11.4; a month in the future is refused | `electricity_price.set` |
 | `admin_list_fx_rates()`, `admin_set_fx_rate(p_rate, p_effective_on, p_source_url, p_reason)` | approved on entry; a date in the future is refused | `fx_rate.set` |
 | `admin_get_pricing_settings()` | the version in force, with the hidden cap and its source, and the frozen row | |
@@ -59,7 +59,7 @@ characters when it writes, and writes one audit row. None takes a timestamp from
 The S13-Ops board: tabs Fuel, Electricity, Exchange rate, Cost-share rules.
 
 - **Fuel:** the price in use with its date, then past weeks, read only. A badge: "Up to date", "Older than 7 days",
-  "Fetch failed since {{date}}" or "Held for review". A held table is shown above the history with its change in %,
+  "Last fetch failed" with its date or "Held for review". A held table is shown above the history with its change in %,
   and **Approve** / **Reject** with a reason. One button, "Enter a price", opens the form of the manual override.
 - **No snapshot download** (§8, Q5): the saved page stays in the `fuel-snapshots` bucket as evidence, and no storage
   select policy is added for it.

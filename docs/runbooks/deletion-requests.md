@@ -1,6 +1,6 @@
 # Runbook: a request to delete an account (B100)
 
-**The administrator's tool is not built**, and neither is the web deletion page (B43). A member deletes the account in the app (**Profile**, **Privacy centre**, **Delete my account**). This page says what to do until it is, and how to watch the deletions that are recorded.
+Members delete their own account in the app (Profile, Privacy centre, "Delete my account"). **There is no administrator's tool**, and the web deletion page is written but not published (`www-pending/`). This page is the hand procedure for a request from someone who says they cannot use the app, and how to watch the deletions that are recorded.
 
 ## Purpose
 
@@ -12,10 +12,11 @@ A request that reaches staff (e-mail, in person), or `ops-health` or `job_runs` 
 
 ## Steps
 
-**A request that arrives from a person**
+**A request that arrives from a person** (the PC manager's decisions for the student, 26 Dec 2026)
 
-1. Do not act on it yourself: staff have no function to request or make a deletion for a member, and a hand-written `delete` leaves data behind and breaks the records.
-2. Pass it to the person responsible for USJ's data protection (AG 09), with the date it arrived. Say that staff have no deletion tool and that the member can do it in the app.
+1. Ask them to install the app again, sign in and delete the account there. That is the whole procedure when it works.
+2. If they cannot: **recording it for them is not built yet**. Only the member's own sign-in can record a request (`public.request_account_deletion`), and `svc.delete_account` refuses a member with no recorded request. Never write the request or delete rows by hand. Pass it, with the date it arrived, to the person responsible for USJ's data protection (AG 09) and to the student, and change and disclose nothing.
+3. The decided tool is a function an operator runs on the server, not a console button. Once it exists: identity must be proven by the member's USJ sign-in (an e-mail alone is not proof), and a notice goes to the account's USJ address before the operator records anything. Someone who has left USJ and cannot prove it that way waits for the student.
 
 **Deletions already recorded** (`request_account_deletion`, which needs the member's own fresh sign-in)
 
