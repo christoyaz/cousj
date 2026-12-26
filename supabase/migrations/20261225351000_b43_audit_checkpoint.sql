@@ -37,6 +37,7 @@ create trigger audit_bridges_no_truncate before truncate on private.audit_bridge
 -- 08 §13.4 T-AUD-02. replaces 20261018050000's text: a gap is now allowed only where the removal recorded one, the
 -- first row must be the chain's start or a recorded one, and the newest checkpoint's head must still be there ('tail',
 -- with that head's id).
+-- replaces: private.verify_audit_chain 20261018050000
 create or replace function private.verify_audit_chain() returns table (id bigint, problem text)
 language sql stable set search_path = ''
 as $$
@@ -115,6 +116,7 @@ $$;
 revoke all on function private.purge_audit_log(timestamptz) from public, anon, authenticated, service_role;
 
 -- replaces 20261225342420's text: the job_runs removal, and now the audit log's. Returns the rows deleted.
+-- replaces: private.job_retention_audit 20261225342420
 create or replace function private.job_retention_audit(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
