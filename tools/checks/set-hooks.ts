@@ -4,11 +4,12 @@
 // repository that merely surrounds such a copy is left alone.
 // Usage: node tools/checks/set-hooks.ts
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 
 export function setHooks(root: string): void {
-  if (!existsSync(join(root, '.git'))) return;
+  // lstat: a .git that is a broken link is there all the same, and git says so.
+  if (lstatSync(join(root, '.git'), { throwIfNoEntry: false }) === undefined) return;
   execFileSync('git', ['config', 'core.hooksPath', '.githooks'], { cwd: root, stdio: 'inherit' });
 }
 

@@ -1,7 +1,15 @@
 // The root `prepare` script (design 09 §2.7): `pnpm install` turns the hooks on. A copy of the project with no
 // repository (no `.git`) has no hooks to set and must still install; anywhere else a failure stays a failure.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -88,6 +96,12 @@ describe('set-hooks', () => {
   it('fails when there is a .git that git cannot use', () => {
     const root = folder();
     writeFileSync(join(root, '.git'), 'not a repository\n');
+    expect(prepare(root).status).not.toBe(0);
+  });
+
+  it('fails when .git is a link that leads nowhere', () => {
+    const root = folder();
+    symlinkSync(join(root, 'gone'), join(root, '.git'));
     expect(prepare(root).status).not.toBe(0);
   });
 
