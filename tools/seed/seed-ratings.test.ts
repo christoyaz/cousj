@@ -44,9 +44,13 @@ describe('the demo ratings', () => {
 
   it('keeps every instant in the past, the window 7 days after the arrival', () => {
     for (const r of ratings) {
+      const seat = rides.bookings.find((b) => b.id === r.bookingId);
+      const arrived = Date.parse(
+        plan.trips.find((t) => t.key === seat?.trip)?.plannedArrivalAt ?? '',
+      );
       expect(Date.parse(r.createdAt)).toBeLessThan(WED.getTime());
       if (r.revealedAt !== null) expect(Date.parse(r.revealedAt)).toBeLessThan(WED.getTime());
-      expect(Date.parse(r.windowClosesAt) - Date.parse(r.createdAt)).toBeGreaterThan(0);
+      expect(Date.parse(r.windowClosesAt) - arrived).toBe(7 * 24 * 3_600_000);
     }
   });
 
