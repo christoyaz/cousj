@@ -313,3 +313,25 @@ describe('CarFormScreen: a search with nothing to show', () => {
     expect(node).toHaveProp('accessibilityLiveRegion', 'polite');
   });
 });
+
+describe('CarFormScreen: what stays quiet', () => {
+  it('tells the caller when the year is changed, so an old refusal can go', async () => {
+    const p = props({ car: CAR, onEdit: jest.fn() });
+    await renderWithI18n(<CarFormScreen {...p} />);
+    await type('Year', '2021');
+    expect(p.onEdit).toHaveBeenCalled();
+  });
+
+  it('says nothing about a missing model above results', async () => {
+    await renderWithI18n(<CarFormScreen {...props({ results: [MODEL] })} />);
+    await type('Make or model', 'mou');
+    expect(screen.queryByText('No model found.')).toBeNull();
+  });
+
+  it('says nothing about a missing model before two letters', async () => {
+    await renderWithI18n(<CarFormScreen {...props()} />);
+    expect(screen.queryByText('No model found.')).toBeNull();
+    await type('Make or model', 'm');
+    expect(screen.queryByText('No model found.')).toBeNull();
+  });
+});
