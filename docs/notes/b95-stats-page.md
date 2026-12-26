@@ -13,12 +13,3 @@ B95 (X7), console part: the Stats page over `admin_stats`. It stays off behind `
 | Date            | Step | What was done                                                                               |
 | --------------- | ---- | ------------------------------------------------------------------------------------------- |
 | Sat 26 Dec 2026 | B95  | Cloud thread (Claude Sonnet): the console's Stats page, test-first; reviews by Claude Opus. |
-
-## steps-status
-
-```yaml
-steps:
-  B95:
-    status: in-progress
-    notes: 'admin_stats and the console Stats page; the Impact USJ block (X3) is left'
-```
