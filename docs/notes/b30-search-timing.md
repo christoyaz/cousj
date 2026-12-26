@@ -8,7 +8,7 @@ in the app or the database changes.
 ### Added
 
 - B30: the search timing record (`docs/perf/matching.md`) and the local script that makes it again
-  (`load/data/search-p95.sql`): `search_trips` p95 at most 5.5 ms spread over the campuses and 26 ms on one campus, with 2,016
+  (`load/data/search-p95.sql`): `search_trips` p95 about 5 ms spread over the campuses and about 25 ms on one campus, with 2,016
   scheduled trips; and a dated correction on the stepped staging run, whose searches matched no trip.
 
 ## AI-USAGE
