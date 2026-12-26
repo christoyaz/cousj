@@ -3189,6 +3189,8 @@ export type Database = {
       get_search_time_window: { Args: Record<PropertyKey, never>; Returns: number };
       get_series_booking: { Args: { p_series_booking_id: string }; Returns: Json };
       get_trip: { Args: { p_trip_id: string }; Returns: Json };
+      get_trip_price_breakdown: { Args: { p_trip_id: string }; Returns: Json };
+      get_trip_prices: { Args: { p_trip_ids: string[] }; Returns: Json };
       get_trip_series: { Args: { p_series_id: string }; Returns: Json };
       get_trip_share_card: { Args: { p_trip_id: string }; Returns: Json };
       get_trip_vehicle: { Args: { p_trip_id: string }; Returns: Json };
@@ -3245,6 +3247,10 @@ export type Database = {
           p_series_id: string;
           p_until?: string;
         };
+        Returns: Json;
+      };
+      preview_seat_share: {
+        Args: { p_departure_at: string; p_route_quote_id: string; p_vehicle_id: string };
         Returns: Json;
       };
       publish_trip: {

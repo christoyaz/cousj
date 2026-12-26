@@ -2133,6 +2133,46 @@ rpcs:
       neither_or_both_of_booking_and_trip: invalid_input
       the_trip_form_by_anyone_but_its_driver: not_found
       a_booking_or_trip_the_cancel_would_refuse: invalid_state # review round 1
+  get_trip_prices: # B71 (x3 §4.1): a seat's cost share on trip cards; nothing while features.pricing is off
+    call: "public.get_trip_prices(array['a2800000-0000-4000-8000-000000000001']::uuid[])"
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: not_found
+    rules:
+      a_trip_the_caller_may_not_see_or_across_a_block: left out
+      over_50_ids_or_none: invalid_input
+      over_the_read_limit: rate_limited
+  get_trip_price_breakdown: # B71: how one amount was worked out; never the ceiling
+    call: "public.get_trip_price_breakdown('a2800000-0000-4000-8000-000000000001')"
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: not_found
+    rules:
+      a_trip_the_caller_may_not_see_or_across_a_block: not_found
+      over_the_read_limit: rate_limited
+  preview_seat_share: # B71: M19 before publishing, the caller's own quote and car
+    call: "public.preview_seat_share('a2900000-0000-4000-8000-000000000099', null, now())"
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: not_found
+    rules:
+      another_members_quote_or_car: refused
+      over_the_read_limit: rate_limited
   # B36 part 2 (05 M12, §7.2 ['myTrips', range, role]; 02 §7.1's read pattern): the Trips tab. The cells follow
   # list_ride_requests (B31): the caller's own rows only, an active member. Proven by 37-my-trips.test.sql.
   list_my_trips: # the caller's own trips, as driver and as passenger, in a date range (05 M12)
@@ -3099,6 +3139,10 @@ private:
     # B70: a weekly seat dearer than the week before is free to cancel, and its passenger is told.
     - private.previous_week_lock(uuid, uuid)
     - private.bookings_tell_dearer_week()
+    # B71: what a member may read of an amount, one trip's amount, and its LBP figure.
+    - private.price_visible(uuid, uuid)
+    - private.trip_price(uuid, uuid)
+    - private.lbp_of(bigint, bigint)
     - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
     - private.trip_quote_context(uuid, timestamp with time zone, text[]) # B36: the trip, its live stops and the context around a departure, for trips in the given states; no API role runs it
     - private.recompute_candidates(timestamp with time zone, integer) # B36: the trips whose route needs a recompute at p_now (the sweep and the retry job); no API role runs it
