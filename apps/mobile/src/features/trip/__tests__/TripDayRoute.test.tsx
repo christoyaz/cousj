@@ -504,6 +504,12 @@ describe('TripDayRoute: the sheet and the bar', () => {
     expect(screen.getByText('CST Mar Roukoz · about 08:20, promise 08:30')).toBeOnTheScreen();
   });
 
+  it("says where the driver's arrival times come from (05 M36)", async () => {
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Next stop · 07:46');
+    expect(screen.getByText('Estimate without live traffic')).toBeOnTheScreen();
+  });
+
   it('keeps the ActionBar reachable at every sheet height', async () => {
     await renderWithI18n(<TripDayRoute />);
     await screen.findByText('Next stop · 07:46');
