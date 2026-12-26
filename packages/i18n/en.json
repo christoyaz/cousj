@@ -969,7 +969,7 @@
   "console.stats.requests.expired": "Expired",
   "console.stats.requests.title": "Seat requests",
   "console.stats.requests.withdrawn": "Withdrawn",
-  "console.stats.roles.leftOut": "The split by role is left out: too few members.",
+  "console.stats.roles.leftOut": "The split by role is not shown here, so that no one can be singled out.",
   "console.stats.roles.psg": "PSG staff",
   "console.stats.roles.student": "Studying",
   "console.stats.roles.teacher": "Teaching",

@@ -295,6 +295,13 @@ describe('StatsPage', () => {
     expect(within(campuses).getByRole('row', { name: /^Sciences/ }).textContent).toContain('< 5');
   });
 
+  it('does not call a median none when the reports themselves are kept back', async () => {
+    const reportsKept = { opened: 'hidden', closed: 'hidden', median_first_action_h: null };
+    setup(() => ok(stats({ reports: reportsKept })));
+    const reports = await screen.findByRole('table', { name: 'Reports' });
+    expect(value(reports, 'Median time')).toBe('Not shown');
+  });
+
   it('says why a role split, a total or a median is not there', async () => {
     setup(() =>
       ok(
@@ -308,7 +315,9 @@ describe('StatsPage', () => {
     const members = await screen.findByRole('table', { name: 'Members' });
     expect(value(members, 'All members')).toBe('Not shown');
     expect(screen.queryByRole('table', { name: 'Members by role' })).toBeNull();
-    expect(screen.getByText('The split by role is left out: too few members.')).toBeDefined();
+    expect(
+      screen.getByText('The split by role is not shown here, so that no one can be singled out.'),
+    ).toBeDefined();
     expect(value(screen.getByRole('table', { name: 'Seats' }), 'Fill rate')).toBe('Not shown');
   });
 

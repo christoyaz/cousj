@@ -282,7 +282,7 @@ function Numbers({ stats }: { stats: AdminStats }) {
             t('console.stats.reports.median'),
             reports.median_first_action_h === null
               ? // For every campus the server gives no median only when no report has had a first action.
-                stats.campus_id === null || reports.opened === 0
+                (stats.campus_id === null && reports.opened !== 'hidden') || reports.opened === 0
                 ? t('console.stats.none')
                 : spelled(null)
               : t('console.stats.hours', { value: reports.median_first_action_h }),

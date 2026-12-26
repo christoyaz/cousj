@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(56);
+select plan(58);
 set local search_path = "$user", public, extensions;
 set local session_replication_role = replica;
 
@@ -350,6 +350,16 @@ select is((select jsonb_build_array(j #> '{trips,published}', j #> '{trips,compl
 select is(pg_temp.counted(pg_temp.campus('CST')) -> 'trips',
   '{"published": 9, "completed": 5, "cancelled_by_driver": 2, "cancelled_late": 1}'::jsonb,
   'one campus is counted from its own trips');
+
+-- A late cancellation by a driver is also a reliability event: a campus with no such event had none, so the events go
+-- with the trips.
+insert into public.reliability_events (user_id, role, kind, trip_id, status, created_at)
+select pg_temp.uid(v.who), 'passenger', 'late_cancel', 'b9500000-0000-4000-8000-000000000001', 'confirmed',
+  '2031-03-12 09:00+02'
+from (values ('U-ACC'), ('U-REQ'), ('ADM'), ('MOD'), ('U-SUS')) as v (who);
+select is((select pg_temp.stats() #> '{reliability,late_cancel}'), '6'::jsonb, 'the total of every campus stays');
+select is((select pg_temp.stats(p_campus => 'CSM') #> '{reliability,late_cancel}'), '"hidden"'::jsonb,
+  'no campus shows its late cancel events while a figure of its table is kept back');
 
 -- With one campus open, its total is that campus: a figure kept back there is kept back from the totals too.
 update public.campuses set active = false where code <> 'CST';

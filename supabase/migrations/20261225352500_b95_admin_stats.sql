@@ -10,8 +10,8 @@
 --    A sanction belongs to the campus of a trip of a report it names, so one with no such report counts only when
 --    every campus is counted.
 --  * An active member drove, or had a seat that was not cancelled, on a trip of the period that was not cancelled or
---    lapsed. A member belongs to no campus, so under a campus filter "total" and "new" are null and the roles are
---    those of that campus's active members, hidden when those are fewer than 5.
+--    lapsed. A member belongs to no campus, so under a campus filter "total" and "new" are null and there is no
+--    split by role.
 --  * The roles of every account are those of the accounts that exist now, whatever the period, so that moving a date
 --    never isolates one member's role.
 --  * "First action" is the first assign, escalate or dismiss audit row on the report, or the first moderation action
@@ -229,12 +229,14 @@ declare
   v_actor constant uuid := private.require_staff('moderator');
   v_one constant boolean := p_campus_id is not null; -- one campus picked: it shows what its row shows
   -- Every figure a campus has of its own, grouped with those it can be worked out from: who drove or rode, the trips
-  -- and seats they did it on, the requests for those trips and the reports about them give each other away.
+  -- and seats they did it on, the requests for those trips, the reports about them and the late cancellations (each one
+  -- a reliability event too) give each other away.
   v_groups constant jsonb := '[
     ["members.active", "members.active_drivers", "trips.published", "trips.completed", "trips.cancelled_by_driver",
       "trips.cancelled_late", "seats.offered", "seats.booked", "requests.created", "requests.accepted",
-      "requests.declined", "requests.expired", "requests.withdrawn", "reports.opened", "reports.closed"],
-    ["reliability.late_cancel"], ["reliability.no_show"], ["reliability.late_arrival"],
+      "requests.declined", "requests.expired", "requests.withdrawn", "reports.opened", "reports.closed",
+      "reliability.late_cancel"],
+    ["reliability.no_show"], ["reliability.late_arrival"],
     ["sanctions.warn"], ["sanctions.suspend"], ["sanctions.ban"]]';
   v_start timestamptz;
   v_end timestamptz;
