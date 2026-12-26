@@ -84,13 +84,18 @@ describe('docs:pdf', () => {
     const at = (name: string) => dg.indexOf(`docs/dg/${name}`);
     expect(at('13-incident-response.md')).toBeLessThan(at('waf-integration.md'));
     expect(at('waf-integration.md')).toBeLessThan(at('15-operations-and-maintenance.md'));
-    expect(at('annex.md')).toBe(dg.length - 1);
+    // The annex closes the guide; only the configuration reference (09 §9.1) follows it.
+    expect(at('annex.md')).toBe(dg.length - 2);
   });
 
   it('leaves out no chapter and lists none twice', () => {
     // Not chapters: the folder's README, the card template, and dated run records.
     const notAChapter = /^(README|_template)\.md$|^(dry-run|transcript)-/;
-    const listed = DOCUMENTS.flatMap((doc) => doc.sources).slice(1);
+    // The quick start repeats the user guide's « Synthèse »; the generated reference sits in three documents.
+    const listed = DOCUMENTS.slice(1)
+      .filter((doc) => doc.output !== 'CoUSJ-Demarrage-rapide')
+      .flatMap((doc) => doc.sources)
+      .filter((source) => !source.startsWith('docs/generated/'));
     const onDisk = ['td', 'ig', 'dg', 'ug', 'sd', 'fs', 'ag', 'handover'].flatMap((folder) =>
       readdirSync(join(repoRoot, 'docs', folder))
         .filter((name) => name.endsWith('.md') && !notAChapter.test(name))
@@ -140,8 +145,11 @@ describe('docs:pdf', () => {
   });
 
   // pandoc reads `<name>` as an HTML tag and drops it, so the words vanish from the PDF.
-  it('has no bare <word> in a chapter', () => {
-    const bare = DOCUMENTS.flatMap((doc) => doc.sources).flatMap((source) => {
+  it('has no bare <word> in a hand-written chapter', () => {
+    const written = DOCUMENTS.flatMap((doc) => doc.sources).filter(
+      (source) => !source.startsWith('docs/generated/'),
+    );
+    const bare = written.flatMap((source) => {
       const prose = read(source)
         .replace(/<!--[\s\S]*?-->/g, '')
         .replace(/^ *(```|~~~)[\s\S]*?^ *\1 *$/gm, '')

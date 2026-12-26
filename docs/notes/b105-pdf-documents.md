@@ -10,9 +10,10 @@
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                                                  |
-| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Sat 26 Dec 2026 | B105 | Cloud thread (Claude Sonnet 5.6): added every deliverable to the PDF build, test first, and ran it in the pinned pandoc image. |
+| Date            | Step | What was done                                                                                                                                      |
+| --------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sat 26 Dec 2026 | B105 | Cloud thread (Claude Sonnet 5.6): added every deliverable to the PDF build, test first, and ran it in the pinned pandoc image.                     |
+| Sat 26 Dec 2026 | B105 | Open: the mermaid diagrams still print as their source text (09 §9.4 asks for drawn pictures), and links between files do not work inside one PDF. |
 
 ## decisions-log
 

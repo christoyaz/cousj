@@ -44,6 +44,9 @@ function deploymentChapters(): string[] {
   return names;
 }
 
+/** 09 §9.1: the configuration reference sits inside the TD, the IG and the DG. */
+const CONFIG_REFERENCE = 'docs/generated/config-reference.md';
+
 export const DOCUMENTS: PdfDocument[] = [
   {
     sources: ['docs/README.md'],
@@ -52,19 +55,19 @@ export const DOCUMENTS: PdfDocument[] = [
     output: 'CoUSJ-Documentation-Index-Guide-de-lecture',
   },
   {
-    sources: deliverable('td'),
+    sources: [...deliverable('td'), CONFIG_REFERENCE],
     title: 'CoUSJ technical documentation',
     subtitle: 'Documentation technique',
     output: 'CoUSJ-Technical-Documentation',
   },
   {
-    sources: deliverable('ig'),
+    sources: [...deliverable('ig'), CONFIG_REFERENCE],
     title: 'CoUSJ installation guide',
     subtitle: "Guide d'installation",
     output: 'CoUSJ-Installation-Guide',
   },
   {
-    sources: deliverable('dg', deploymentChapters()),
+    sources: [...deliverable('dg', deploymentChapters()), CONFIG_REFERENCE],
     title: 'CoUSJ deployment and operations guide',
     subtitle: "Guide de déploiement et d'exploitation",
     output: 'CoUSJ-Deployment-and-Operations-Guide',
@@ -74,6 +77,12 @@ export const DOCUMENTS: PdfDocument[] = [
     title: 'CoUSJ user guide',
     subtitle: 'Guide utilisateur',
     output: 'CoUSJ-User-Guide',
+  },
+  {
+    sources: ['docs/ug/synthese.fr.md'],
+    title: 'CoUSJ quick start',
+    subtitle: 'Démarrage rapide',
+    output: 'CoUSJ-Demarrage-rapide',
   },
   {
     sources: deliverable('sd'),
@@ -94,7 +103,11 @@ export const DOCUMENTS: PdfDocument[] = [
     output: 'CoUSJ-Administration-and-Moderation-Guide',
   },
   {
-    sources: deliverable('handover'),
+    sources: deliverable('handover', [
+      'handover-plan.md',
+      'accounts-inventory.md',
+      'first-week-for-sti.md',
+    ]),
     title: 'CoUSJ handover plan',
     subtitle: 'Plan de passation',
     output: 'CoUSJ-Handover-Plan',
@@ -116,10 +129,11 @@ export function pandocArgs(doc: PdfDocument, build: Build): string[] {
   const folders = [...new Set(doc.sources.map((source) => posix.dirname(source)))];
   return [
     ...doc.sources,
-    '--from=markdown',
+    '--from=markdown-raw_tex-raw_attribute-yaml_metadata_block',
     '--pdf-engine=lualatex',
     '--include-in-header=tools/docs/pdf-header.tex',
     '--lua-filter=tools/docs/pdf-tables.lua',
+    '--lua-filter=tools/docs/pdf-code.lua',
     `--resource-path=${folders.join(':')}`,
     '--toc',
     '--toc-depth=2',
@@ -172,7 +186,9 @@ function main(): void {
         ...user,
         '--network=none',
         '--env=TEXMFVAR=/tmp/texmf-var',
-        `--volume=${repoRoot.replace(/[\\/]$/, '')}:/data`,
+        // The repository is read-only to the container; it writes only its PDFs.
+        `--volume=${repoRoot.replace(/[\\/]$/, '')}:/data:ro`,
+        `--volume=${join(repoRoot, 'dist', 'docs')}:/data/dist/docs`,
         '--workdir=/data',
         PANDOC_IMAGE,
         ...pandocArgs(doc, build),
