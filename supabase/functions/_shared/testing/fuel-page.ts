@@ -45,8 +45,12 @@ const NAVIGATION = `<table cellspacing="0">${caption('Title and navigation')}
 <thead><tr style="display:none;"><th scope="col">Title and navigation</th></tr></thead>
 <tbody><tr>${arrow('&lt;&lt;')}${arrow('&lt;')}<td id="t" class>September 2026</td>${arrow('&gt;')}${arrow('&gt;&gt;')}</tr></tbody></table>`;
 
-const week = (number: number): string =>
-  `<tr class><th id="w" scope="row">${number}</th>${[1, 2, 3, 4, 5, 6, 7]
+// September 2026 as the widget shows it: six weeks from Monday 31 August.
+const DATES = Array.from({ length: 42 }, (_, at) =>
+  new Date(Date.UTC(2026, 7, 31 + at)).getUTCDate(),
+);
+const week = (number: number, at: number): string =>
+  `<tr class><th id="w" scope="row">${number}</th>${DATES.slice(at * 7, at * 7 + 7)
     .map((day) => `<td class="rcOtherMonth" title="day"><a href="#">${day}</a></td>`)
     .join('')}</tr>`;
 const DAYS = `<table id="d" class cellspacing="0">${caption('September 2026')}

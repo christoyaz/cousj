@@ -819,3 +819,35 @@ Deno.test('the filter is the calendar as a whole, not any of its words in any or
     'a week that no year has': changed('scope="row">36<', 'scope="row">54<'),
   });
 });
+
+// Round 2 of the review: the right texts in the wrong places, or days that are no month, still made other dates.
+Deno.test('each text of the filter stands in its own place, and the days are the month', () => {
+  const days = [...FILTER.matchAll(/href="#">([0-9]+)</g)].map((match) => match[1]);
+  const retold = (values: number[]) => {
+    let at = 0;
+    return filtered(
+      FILTER.replace(/(href="#">)([0-9]+)</g, (_, open, day) => `${open}${values[at++] ?? day}<`),
+    );
+  };
+  assert.equal(days.length, 42);
+  assert.deepEqual(parseFuelPage(retold([])), EXPECTED);
+  refused({
+    'days that spell a date': retold([2, 10, 20, 26, 1, 1, 1]),
+    'days of another month': changed('>31</a>', '>30</a>'),
+    'a week number out of turn': changed('scope="row">37<', 'scope="row">10<'),
+    'text in a row': changed('<tbody><tr class>', '<tbody><tr>2</tr><tr class>'),
+    'a head after the body': changed(
+      '</tbody></table></td></tr></tbody>',
+      '</tbody><thead></thead></table></td></tr></tbody>',
+    ),
+    'a day outside its link': changed('<a href="#">31</a>', '31'),
+    'a day in a span': changed('<a href="#">31</a>', '<span>31</span>'),
+    'a month in a span': changed('class>September 2026<', 'class><span>September 2026</span><'),
+    'a merged cell': changed('<td class="rcOtherMonth"', '<td rowspan="6" class="rcOtherMonth"'),
+    'a date as a placeholder': changed('type="text"', 'type="text" placeholder="02 / 10 / 2026"'),
+  });
+  assert.deepEqual(
+    parseFuelPage(changed('type="text"', 'type="text" PlaceHolder="Select date"')),
+    EXPECTED,
+  );
+});
