@@ -747,6 +747,37 @@ rpcs:
     others: '42501'
     rules:
       token_too_long_or_missing: invalid_input
+  # B93 (X7; review-log X7-4; 05 M65): the member's own notification switches, behind
+  # features.notification_preferences (off as shipped, so an active member is refused). The rules rows are proven by
+  # supabase/tests/database/87-notification-preferences.test.sql.
+  get_notification_preferences:
+    call: 'public.get_notification_preferences()'
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: invalid_input # feature_off: not_available
+    rules:
+      feature_off: invalid_input
+      no_row_yet: ok # every switch on, nothing written
+      account_deleting: account_inactive
+  set_notification_preferences:
+    call: 'public.set_notification_preferences(null, null, null, null, null)'
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+    others: invalid_input # feature_off: not_available
+    rules:
+      feature_off: invalid_input
+      null_argument: ok # that switch is kept as it is
+      account_deleting: account_inactive
   # B24 part a (03 §1.2, §4.1, §8.1 T-SEC-4; 02 §6.1.5, §6.1.7; 08 §5.10): the first-run writes. The student's
   # answers of Sat 28 Nov 2026 (Q84) decide the cells: a suspended or banned member may still confirm the age and
   # accept the charter (a); faculty and campus never block (c). The rest follows 03 §4.1's auth column. Every
@@ -2756,6 +2787,7 @@ private:
     # (owner)"): the event catalogue, the wake of an Edge Function through pg_net, the outbox's insert trigger
     # and the two jobs.
     - private.push_catalogue(text)
+    - private.push_muted(uuid, text, jsonb) # B93: private.emit's read of the recipient's switches
     - private.call_function(text)
     - private.outbox_wake()
     - private.job_outbox_sweep(timestamp with time zone)
