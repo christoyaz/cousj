@@ -4,13 +4,13 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(28);
+select plan(36);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
 language sql stable as $$ select p.user_id from tests.personas as p where p.code = p_code $$;
--- A copy of T1 some days later, priced, with U-PIN (A) booked first and U-INV (B) second when p_seats is 2.
-create function pg_temp.trip(p_n integer, p_seats integer default 2) returns uuid
+-- A copy of T1 some days later, priced, with U-PIN (A) booked first, then U-INV (B), then U-ACC (C).
+create function pg_temp.trip(p_n integer, p_seats integer default 2, p_distance integer default 20300) returns uuid
 language plpgsql volatile as $$
 declare
   v_id constant uuid := ('a2800000-0000-4000-8000-0000000001' || lpad(p_n::text, 2, '0'))::uuid;
@@ -20,7 +20,7 @@ begin
     planned_arrival_at, window_end_at, seats_total, route_line, route_distance_m, route_duration_s, route_version,
     base_distance_m, base_duration_s, vehicle_id, occurrence_date)
   select v_id, t.driver_id, t.campus_id, t.direction, t.home_pin, t.home_label, t.departure_at + d,
-    t.latest_arrival_at + d, t.planned_arrival_at + d, t.window_end_at + d, 3, t.route_line, 20300, 1320, 1, 20300,
+    t.latest_arrival_at + d, t.planned_arrival_at + d, t.window_end_at + d, 3, t.route_line, p_distance, 1320, 1, p_distance,
     1320, 'a5700000-0000-4000-8000-000000000001',
     ((t.departure_at + d) at time zone 'Asia/Beirut')::date
   from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
@@ -29,7 +29,7 @@ begin
     window_start_at, window_end_at, edit_seq_seen, leg_duration_s)
   select t.id, pg_temp.uid(s.code), t.driver_id, 'confirmed', 'Jounieh highway exit', 660, t.departure_at,
     t.window_end_at, t.edit_seq, 660
-  from public.trips as t, (values (1, 'U-PIN'), (2, 'U-INV')) as s (n, code)
+  from public.trips as t, (values (1, 'U-PIN'), (2, 'U-INV'), (3, 'U-ACC')) as s (n, code)
   where t.id = v_id and s.n <= p_seats order by s.n;
   return v_id;
 end;
@@ -202,6 +202,79 @@ select is((select count(*)::integer from public.notifications as n where n.type 
   'one alert to the one admin');
 select is((select n.ctx ->> 'booking_id' from public.notifications as n where n.type = 'staff.settlement_failed'),
   (pg_temp.seat(10, 'U-INV')).id::text, 'it names the seat');
+drop trigger cousj_test_boom on public.bookings;
+
+-- Golden G5 (04 §7.8: a 3,000 m trip, 100, 65 and 45; ceiling 138, energy cost 85). A rode, B waits for a decision,
+-- C was a driver no-show and contests: B's share is held back, whichever is decided first.
+create function pg_temp.final(p_n integer, p_code text) returns bigint
+language sql stable as $$ select (pg_temp.seat(p_n, p_code)).price_final_minor $$;
+create function pg_temp.total(p_n integer) returns bigint
+language sql stable as $$
+  select sum(b.price_final_minor)::bigint from public.bookings as b where b.trip_id = (pg_temp.t(p_n)).id
+$$;
+create function pg_temp.g5(p_n integer) returns void
+language sql volatile as $$
+  select pg_temp.trip(p_n, 3, 3000);
+  select pg_temp.start(p_n);
+  select pg_temp.set_seat(p_n, 'U-PIN', 'completed');
+  select pg_temp.set_seat(p_n, 'U-INV', 'disputed');
+  select pg_temp.set_seat(p_n, 'U-ACC', 'driver_no_show');
+  select pg_temp.set_trip(p_n, 'arrived');
+$$;
+select pg_temp.g5(12);
+select pg_temp.set_seat(12, 'U-ACC', 'disputed');
+select pg_temp.set_seat(12, 'U-ACC', 'completed');
+select is(pg_temp.final(12, 'U-ACC'), 0::bigint, 'G5: nothing is left while another seat still has its share to come');
+select pg_temp.set_seat(12, 'U-INV', 'completed');
+select is(pg_temp.total(12), 130::bigint, 'G5: the total stays under the ceiling');
+select pg_temp.g5(13);
+select pg_temp.set_seat(13, 'U-INV', 'completed');
+select pg_temp.set_seat(13, 'U-ACC', 'disputed');
+select pg_temp.set_seat(13, 'U-ACC', 'completed');
+select is(pg_temp.total(13), 130::bigint, 'G5: the same in the other order');
+-- A counted seat cleared, its room taken, then contested again.
+select pg_temp.g5(14);
+select pg_temp.set_seat(14, 'U-INV', 'driver_no_show');
+select pg_temp.set_seat(14, 'U-ACC', 'disputed');
+select pg_temp.set_seat(14, 'U-ACC', 'completed');
+select pg_temp.set_seat(14, 'U-INV', 'disputed');
+select pg_temp.set_seat(14, 'U-INV', 'no_show');
+select is(pg_temp.final(14, 'U-INV') || '|' || pg_temp.total(14), '20|130',
+  'the bound holds for a counted seat too: only what is left');
+
+-- Golden G1 (04 §7.8: 165 and 100; ceiling 937, energy cost about 253).
+update public.vehicle_models set l_per_100km = 6.8796 where slug = 'fixture-hatch';
+select pg_temp.trip(15);
+select pg_temp.start(15);
+select pg_temp.set_seat(15, 'U-PIN', 'completed');
+select pg_temp.set_seat(15, 'U-INV', 'disputed');
+select pg_temp.set_trip(15, 'arrived');
+select pg_temp.set_seat(15, 'U-INV', 'completed');
+select is(pg_temp.finals(15), '100|100', 'G1: one ridden and one disputed both pay the price of two');
+select pg_temp.trip(16);
+select pg_temp.start(16);
+select pg_temp.set_seat(16, 'U-PIN', 'completed');
+select pg_temp.set_seat(16, 'U-INV', 'driver_no_show');
+select pg_temp.set_trip(16, 'arrived');
+select pg_temp.set_seat(16, 'U-INV', 'disputed');
+select pg_temp.set_seat(16, 'U-INV', 'completed');
+select is(pg_temp.finals(16), '165|85', 'G1: the seat never counted gets what the energy cost leaves');
+
+-- An admin who decides is alerted too: private.emit would skip the acting member.
+select pg_temp.trip(17);
+select pg_temp.start(17);
+select pg_temp.set_seat(17, 'U-PIN', 'completed');
+select pg_temp.set_seat(17, 'U-INV', 'disputed');
+select pg_temp.set_trip(17, 'arrived');
+create trigger cousj_test_boom before update of price_final_minor on public.bookings
+  for each row execute function public.cousj_test_boom();
+delete from public.notifications where type = 'staff.settlement_failed';
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.uid('ADM'))::text, true);
+select pg_temp.set_seat(17, 'U-INV', 'completed');
+select is((select count(*)::integer from public.notifications as n where n.type = 'staff.settlement_failed'), 1,
+  'the deciding admin gets the alert');
+select is((select auth.uid()), pg_temp.uid('ADM'), 'and is still the one acting afterwards');
+select set_config('request.jwt.claims', '', true);
 drop trigger cousj_test_boom on public.bookings;
 
 -- With pricing off every amount is zero, and nothing is raised.
