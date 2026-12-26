@@ -20,6 +20,7 @@ const KEEP = [
   'public.holidays',
   'public.legal_documents',
   'public.places',
+  'public.vehicle_models',
   'public.fuel_prices',
   'public.electricity_prices',
   'public.fx_rates',
@@ -136,6 +137,7 @@ const SUMMARY = `select json_build_object(
     + (select count(*) from public.pricing_settings),
   'settings_by', (select count(*) from public.app_settings where updated_by is not null),
   'legal', (select count(*) from public.legal_documents),
+  'models', (select count(*) from public.vehicle_models),
   'audit', (select count(*) from private.audit_log),
   'sessions', (select count(*) from auth.sessions),
   'refresh', (select count(*) from auth.refresh_tokens),
@@ -178,6 +180,7 @@ describe('demo-wipe.sql on the local database', () => {
       'settings',
       'prices',
       'legal',
+      'models',
     ] as const) {
       expect(after[kept]).toBe(reference[kept]);
     }

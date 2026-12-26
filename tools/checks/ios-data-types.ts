@@ -37,9 +37,11 @@ export const IOS_DATA_TYPES: Record<string, string[]> = {
   EmailsOrTextMessages: list({ messages: 'body quick_reply_code' }),
   OtherUserContent: list({
     trips:
-      'campus_id direction departure_at latest_arrival_at seats_total notes cancel_reason_code cancel_reason_text',
+      'campus_id direction departure_at latest_arrival_at seats_total notes cancel_reason_code cancel_reason_text vehicle_id',
     trip_series:
-      'campus_id direction weekdays local_departure_time local_latest_arrival_time seats_total notes starts_on ends_on skip_holidays paused_until',
+      'campus_id direction weekdays local_departure_time local_latest_arrival_time seats_total notes starts_on ends_on skip_holidays paused_until vehicle_id',
+    // The member's own cars, plate included (X1).
+    vehicles: 'vehicle_model_id model_year colour plate is_default',
     trip_series_exceptions: 'local_date',
     trip_changes: 'fields',
     passenger_requests: 'campus_id direction local_date local_time note',

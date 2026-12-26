@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(8);
+select plan(10);
 set local search_path = "$user", public, extensions;
 
 -- One insert with the given persona's id in the given column, signed in as p_as (null: a job, no auth.uid()).
@@ -36,6 +36,8 @@ select is(pg_temp.ins('U-SUS', 'ride_requests', 'driver_id', 'U-SUS'), 'account_
   'a suspended driver''s invite');
 select is(pg_temp.ins('U-SUS', 'passenger_requests', 'passenger_id', 'U-SUS'), 'account_inactive',
   'a suspended passenger''s pin');
+select is(pg_temp.ins('U-SUS', 'vehicles', 'owner_id', 'U-SUS'), 'account_inactive', 'a suspended member''s car');
+select is(pg_temp.ins('U-DRV', 'vehicles', 'owner_id', 'U-DRV'), 'past the trigger', 'an active member''s car is not refused');
 select is(pg_temp.ins('U-DRV', 'trips', 'driver_id', 'U-DRV'), 'past the trigger', 'an active driver is not refused');
 select is(pg_temp.ins(null, 'trips', 'driver_id', 'U-BAN'), 'past the trigger', 'a job is not checked');
 select is(pg_temp.ins('U-DRV', 'ride_requests', 'passenger_id', 'U-SUS'), 'past the trigger',
