@@ -263,6 +263,29 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
+  it("a prospect's driver card shows the average and counts of the searched row (B76)", async () => {
+    searched({
+      ...row,
+      driver: {
+        ...row.driver,
+        rating: { average: 4.5, count: 6 },
+        reliability: { lateCancellations: 0, noShows: 1, lateArrivals: 0 },
+      },
+    });
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+        showDriver
+      />,
+    );
+    expect(screen.getByText('4.5 (6)')).toBeOnTheScreen();
+    expect(screen.getByText('1 no-show')).toBeOnTheScreen();
+  });
+
   it('offers no weekly seat on a trip moved to a day its weekly trip does not run (B37)', async () => {
     searched({ ...row, seriesWeekdays: [1] });
     await renderWithI18n(

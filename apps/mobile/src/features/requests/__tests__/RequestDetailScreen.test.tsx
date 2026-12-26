@@ -357,3 +357,19 @@ describe('M29: what appears without a tap is said on iOS too (05 §14 4.1.3)', (
     expect(said).toHaveLength(1);
   });
 });
+
+// B76 (X4; 05 M29 "X4 reliability").
+describe('RequestDetailScreen: reliability', () => {
+  it("shows the other member's three counts when the read carries them, and none otherwise", async () => {
+    const reliability = { lateCancellations: 0, noShows: 2, lateArrivals: 1 };
+    const rated = { ...MAYA, otherMember: { ...MAYA.otherMember, reliability } };
+    await renderWithI18n(<RequestDetailScreen {...props(rated)} />);
+    expect(screen.getByText('2 no-shows')).toBeOnTheScreen();
+    expect(screen.getByText('1 late arrival')).toBeOnTheScreen();
+  });
+
+  it('shows none without them', async () => {
+    await renderWithI18n(<RequestDetailScreen {...props(MAYA)} />);
+    expect(screen.queryByText(/no-shows/u)).toBeNull();
+  });
+});

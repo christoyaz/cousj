@@ -1411,7 +1411,7 @@ create policy disputes_select on public.disputes for select to authenticated usi
 | `created_at` | timestamptz | no | now() | |
 
 - **Keys/indexes:** `unique (booking_id, rater_id)`; `(ratee_id) where revealed_at is not null` (average); `(window_closes_at) where revealed_at is null`.
-- **RLS:** SELECT the ratings I gave and the revealed ratings about me. A member reads their own summary with `get_my_rating_summary()`; others see the grouped average (03 §3.14) on the person card (`get_person_card`, B76) and, in a later part, on ride read models. The aggregate is kept in `profile_private.rating_avg/rating_count`. No DML (`submit_rating`: a booking in `completed`, within the window, once).
+- **RLS:** SELECT the ratings I gave and the revealed ratings about me. A member reads their own summary with `get_my_rating_summary()`; others see the grouped average (03 §3.14) on the person card (`get_person_card`), a search row's driver and a pending request's other member (B76). The aggregate is kept in `profile_private.rating_avg/rating_count`. No DML (`submit_rating`: a booking in `completed`, within the window, once).
 ```sql
 create policy ratings_select on public.ratings for select to authenticated using (
   rater_id = (select auth.uid())
