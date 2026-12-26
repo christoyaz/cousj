@@ -198,6 +198,32 @@ tables:
     select:
       active_place: [members]
       inactive_place: [] # a retired place is read by staff through admin_* RPCs only (DM-9)
+  public.vehicle_models: # B57 part 1, 02 §6.11.1: active rows (drafted by Claude from "SELECT active rows", §12.2 "reference tables")
+    rls: required
+    rows:
+      active_model: 'active'
+      retired_model: 'not active'
+    select:
+      active_model: [members]
+      retired_model: []
+  public.vehicles: # B57 part 1, 02 §6.11.2 with X1-2; 08 §6.3: the owner, and the owner's ride context for a car not archived
+    rls: required
+    rows:
+      drv_car: "id = 'a5700000-0000-4000-8000-000000000001'" # V1
+      drv_archived: "id = 'a5700000-0000-4000-8000-000000000002'"
+      sus_car: "id = 'a5700000-0000-4000-8000-000000000003'"
+    select:
+      drv_car: [U-DRV, U-REQ, U-ACC, U-CXL] # as profiles' drv_row (02 §5.3); U-INV, U-PAST: their links are in pgTAP 88
+      drv_archived: [U-DRV] # an archived car is its owner's alone (X1-2)
+      sus_car: [U-SUS] # a suspended owner's car goes dark (X1-2)
+    columns: # X1-2: the client grant is id, owner_id, vehicle_model_id, model_year, colour; the owner reads the rest by RPC
+      plate: { select: [] }
+      plate_hint: { select: [] }
+      seats_max: { select: [] }
+      is_default: { select: [] }
+      archived_at: { select: [] }
+      created_at: { select: [] }
+      updated_at: { select: [] }
   public.holidays: # B23 part b1, 02 §6.2.3: every row (drafted by Claude from 02 §6.2.3 "SELECT all rows" and §6.14)
     rls: required
     rows:

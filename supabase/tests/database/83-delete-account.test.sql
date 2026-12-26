@@ -11,7 +11,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(54);
+select plan(55);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -74,6 +74,13 @@ select pg_temp.uid('U-DRV') as drv, pg_temp.uid('U-INV') as inv, pg_temp.uid('U-
 grant select on facts to public;
 -- The report about U-DRV is closed (a report still open holds the member back, tested in 84).
 select pg_temp.flip($q$ update public.reports set status = 'actioned', closed_at = now() where id = 'a3900000-0000-4000-8000-000000000001' $q$);
+
+-- B57: U-DRV drove with a car of theirs, so their deletion also proves that a car on a ride does not hold it back.
+insert into public.vehicles (id, owner_id, vehicle_model_id, model_year, colour, plate, seats_max)
+select 'c5700000-0000-4000-8000-000000000083', (select drv from facts), m.id, m.model_year_to, 'grey', 'X8383', 4
+from public.vehicle_models as m where m.slug = 'fixture-hatch';
+select pg_temp.flip($q$ update public.trips set vehicle_id = 'c5700000-0000-4000-8000-000000000083'
+  where driver_id = (select drv from facts) $q$);
 
 -- ================================================================================================================
 -- 1. Who may call it, and what it refuses
@@ -218,6 +225,9 @@ select is(pg_temp.found('Haddad'), array['public.reports']::text[], 'nor is thei
 select is(pg_temp.found('karim.haddad'), '{}'::text[], 'or their e-mail address');
 select is(pg_temp.found('Nassar') || pg_temp.found('rana.nassar') || pg_temp.found((select inv::text from facts)),
   array['private.audit_log', 'public.consents']::text[], 'and the pin''s owner leaves only the audit trail''s and the consent proof''s id: no name, no e-mail');
+
+-- B57: nothing of the car is left, plate included.
+select is(pg_temp.found('X8383'), '{}'::text[], 'the driver''s plate is nowhere');
 
 select * from finish();
 rollback;
