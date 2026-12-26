@@ -115,6 +115,11 @@ jest.mock('../../../map', () => ({
     return react.createElement(View, { testID: 'm20-map' });
   },
 }));
+// M19's car row (B57) reads the driver's cars: off here, as with features.vehicles, so no call joins the count.
+jest.mock('../../vehicles', () => ({
+  ...jest.requireActual<object>('../../vehicles'),
+  useMyVehicles: () => ({ state: { status: 'off' }, retry: jest.fn() }),
+}));
 jest.mock('expo-crypto', () => ({
   ...jest.requireActual<object>('expo-crypto'),
   randomUUID: () => mockKeys.shift() ?? '7f9c2b1e-4a3d-4e5f-8a6b-9c0d1e2f3a4b',
