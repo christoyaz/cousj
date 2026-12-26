@@ -111,24 +111,24 @@ Be aware that some data is **not yet removed automatically**.
 - a closed report, with the copies attached to it: 12 months after it was closed, or later while a disagreement about the trip is open or the conversation is held;
 - a moderator's decision: 12 months after it ended, or later while a reopened report names it (a warning: after it was given; a ban: only after it was lifted);
 - consent records of a deleted account: 12 months after the deletion;
-- 12 months after a trip has ended (every night): the names behind the driver and passengers are taken off the trip, its bookings and its requests, and its stops and change history are deleted. Place names and notes stay on these records without a name. A trip is left as it is while it has, or had, a report or a disagreement, or while a seat or request on it is unfinished. Other records that name you (see below) are not changed.
+- 12 months after a trip has ended (every night): the names behind the driver and passengers are taken off the trip, its bookings and its requests, and its stops and change history are deleted. Place names, notes and typed cancellation reasons stay on these records without a name. The names, stops and change history stay longer while a report or disagreement about the trip is still stored (see the periods above), or while a seat or request on it is unfinished; the exact points still go after 30 days. Other records that name you (see below) are not changed.
 - 30 days after a trip has ended: the exact points of the trip, its stops and its requests, and its route (place names, distances and notes stay);
 - 30 days after a trip has ended: the start and end of live sharing and the arrival records, unless a report or disagreement about the trip is still open;
 - seat requests that were declined, withdrawn, expired or cancelled: after 30 days (a trip still to come, or one cancelled for safety, can keep them longer);
 - a ride request you posted: 7 days after the time you asked for;
-- a repeating trip: 30 days after it ends; a weekly seat: its pickup point 30 days and the seat 12 months after it ends (a safety cancellation can keep them longer);
+- a repeating trip: 30 days after it ends; a weekly seat: its pickup point 30 days and the seat 12 months after it ends, or sooner when the repeating trip itself is removed (a safety cancellation can keep them longer);
 - notifications: after 90 days; the record that one was sent: after 7 days; a phone's push address not used for 90 days;
 - records of cancellations, no-shows and late arrivals, and closed contests with their notes: after 12 months, unless a report or contest about the trip is open;
 - activity records (who did what, including reads by staff): after 12 months;
 - the sign-in service's own log entries: after 30 days;
 - the record of a data download that failed: after 30 days;
-- route calculations made for one request: after 24 hours; saved routes not used for 30 days (routes between common places and campuses are kept).
+- route calculations made for one request: at the first nightly removal after 24 hours; saved routes not used for 30 days (routes between common places and campuses are kept).
 
 **Removed by an action:** your phone's push address when you sign out or when the push service says it no longer works; a block when you unblock; the ban record described below when a ban is lifted.
 
 Home point, if you save one: until you remove it or ask to delete your account
 
-**Kept for now with no automatic deletion** (unless you delete your account, see below): your account and profile, what remains of trips, accepted requests and bookings after the periods above, pickup codes, repeating trips and weekly seats that are still running, your confirmations of age and licence, and consent records.
+**Kept for now with no automatic deletion** (unless you delete your account, see below): your account and profile, what remains of trips, accepted requests and bookings after the periods above, pickup codes, repeating trips and weekly seats that are still running, your confirmations of age and licence, consent records, and a data download request that never finished (until you ask for another).
 
 A conversation becomes read-only 7 days after the trip, 2 hours after a seat is cancelled, or at once if one of you blocks the other. 30 days after the trip it no longer appears to either person, and the nightly removal then deletes it, unless a report or disagreement holds it as said above. Copies of messages attached to a report are kept with the report.
 
