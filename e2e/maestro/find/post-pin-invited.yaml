@@ -30,17 +30,19 @@ tags:
 - tapOn:
     text: '.*Rana Nassar.*'
     index: 0
-- tapOn: 'Invite Rana.*'
-# Only when the stop would break the promise.
+- tapOn: 'Invite .*'
+# The stop either keeps the promise (the row then says Invited) or would break it (the sheet asks first). The snackbar
+# is not waited for: it lasts 4 s.
+- extendedWaitUntil:
+    visible: 'Invite anyway|.*Rana Nassar.*Invited.*'
+    timeout: 60000
 - runFlow:
     when:
-      visible:
-        id: 'find-passengers.late-confirm'
+      visible: 'Invite anyway'
     commands:
-      - tapOn:
-          id: 'find-passengers.late-confirm'
+      - tapOn: 'Invite anyway'
 - extendedWaitUntil:
-    visible: 'Invite sent to .*'
+    visible: '.*Rana Nassar.*Invited.*'
     timeout: 60000
 - takeScreenshot: find-02-invited
 # The passenger's half.
@@ -76,4 +78,7 @@ tags:
     visible:
       id: 'trip.sheet'
     timeout: 60000
+- extendedWaitUntil:
+    visible: 'You.re booked.*'
+    timeout: 30000
 - takeScreenshot: find-02-booked

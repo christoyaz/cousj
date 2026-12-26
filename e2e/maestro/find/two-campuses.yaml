@@ -23,9 +23,10 @@ tags:
       id: 'trip.driver.find'
     timeout: 30000
 - tapOn: 'Find passengers'
-# Either "0 passengers match"'s empty state or a list of CSM pins: never the CST pin's passenger.
+# Either the empty state or a list of CSM pins, never the CST pin's passenger. Both show only once the search has
+# answered ("Back to my trip" also shows while it loads, or after it fails).
 - extendedWaitUntil:
-    visible: 'Back to my trip|[0-9]+ passengers? match(es)?'
+    visible: 'Nobody is looking along your route right now.*|[0-9]+ passengers? match(es)?'
     timeout: 60000
 - assertNotVisible: '.*${CST_PIN_PASSENGER}.*'
 - takeScreenshot: find-03-csm-driver
