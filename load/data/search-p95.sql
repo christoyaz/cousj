@@ -9,6 +9,13 @@
 \else
   \set shape spread
 \endif
+-- A database reached over the network may be a real one, whatever app.env says.
+select :'HOST' in ('127.0.0.1', 'localhost', '::1') as local_host \gset
+\if :local_host
+\else
+  \echo refused: connect to the local stack on 127.0.0.1
+  \quit
+\endif
 \set cousj_fixtures true
 begin;
 do $guard$
@@ -62,7 +69,43 @@ select (p.dep at time zone 'Asia/Beirut')::date,
   case when p.direction = 'to_campus' then st_makeline(p.home, p.campus_at)
     else st_makeline(p.campus_at, p.home) end::geography, 1200, 1
 from plan as p;
+-- Each trip's two ends, and two confirmed riders with their stops on the way, so the search does the same work on
+-- them as on a trip with seats taken.
+create temporary table rider on commit drop as
+select ('96ad0000-0000-4000-8000-' || lpad((t.n * 2 - 2 + s.seat)::text, 12, '0'))::uuid as passenger_id,
+  gen_random_uuid() as booking_id, t.id as trip_id, t.driver_id, t.departure_at, s.seat, s.along,
+  case when t.direction = 'to_campus' then 'pickup' else 'dropoff' end as kind
+from (select x.*, right(x.driver_id::text, 12)::int as n from public.trips as x
+    where x.home_label = 'Fictitious corner') as t
+cross join (values (1, 0.35), (2, 0.65)) as s (seat, along);
+insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+  created_at, updated_at, confirmation_token, recovery_token, email_change_token_new, email_change)
+select '00000000-0000-0000-0000-000000000000', r.passenger_id, 'authenticated', 'authenticated',
+  'p95r-' || r.passenger_id || '@load.test', now(), '{}', '{}', now(), now(), '', '', '', ''
+from rider as r;
+insert into public.profiles (id, first_name, last_name, badge, is_demo, home_campus_id)
+select r.passenger_id, 'Load', 'Rider', 'student', false, (select id from public.campuses where code = 'CST')
+from rider as r;
+insert into public.bookings (id, trip_id, passenger_id, driver_id, pickup_label, window_start_at, window_end_at,
+  edit_seq_seen)
+select r.booking_id, r.trip_id, r.passenger_id, r.driver_id, 'Fictitious corner', r.departure_at,
+  r.departure_at + interval '1 minute', 0
+from rider as r;
+insert into public.trip_stops (trip_id, seq, kind, booking_id, owner_id, point, label)
+select r.trip_id, r.seat, r.kind::public.stop_kind, r.booking_id, r.passenger_id,
+  st_lineinterpolatepoint(t.route_line::geometry, r.along)::geography, 'Fictitious corner'
+from rider as r
+join public.trips as t on t.id = r.trip_id;
+insert into public.trip_stops (trip_id, seq, kind, point, label)
+select t.id, v.seq, v.kind::public.stop_kind, st_lineinterpolatepoint(t.route_line::geometry, v.along)::geography,
+  'Fictitious corner'
+from public.trips as t
+cross join (values (0, 'origin', 0.0), (5, 'destination', 1.0)) as v (seq, kind, along)
+where t.home_label = 'Fictitious corner';
+update public.trips set seats_booked = 2 where home_label = 'Fictitious corner';
+analyze public.bookings;
 analyze public.trips;
+analyze public.trip_stops;
 
 select current_setting('cousj.shape') as shape, count(*) as trips, count(distinct campus_id) as campuses
 from public.trips where home_label = 'Fictitious corner';

@@ -7,42 +7,52 @@ record.
 ## `search_trips` (target: p95 at most 50 ms with 2,000 scheduled trips in the 7-day horizon)
 
 Run again with `load/data/search-p95.sql` (its header holds the command). It adds 2,016 scheduled trips, 336 a day on
-each of the next 6 days, half each way, each with its own driver, then times 600 searches inside the database, one at a
-time, as a signed-in member. The transaction is rolled back.
+each of the next 6 days, half each way, each with its own driver, two confirmed riders and four stops, then times 600
+searches inside the database, one at a time, as a signed-in member. The transaction is rolled back. The script was run
+twice; both results are given.
 
-| Where the trips are               | p50    | p95    | max     | Rows returned (mean, max) | Target |
-| --------------------------------- | ------ | ------ | ------- | ------------------------- | ------ |
-| spread evenly over the 9 campuses | 1.8 ms | 2.6 ms | 14.4 ms | 1.6, 10                   | met    |
-| all on one campus (CST)           | 4.8 ms | 8.5 ms | 19.8 ms | 10.8, 20                  | met    |
+| Where the trips are               | p50          | p95          | max        | Rows returned (mean, max) | Target |
+| --------------------------------- | ------------ | ------------ | ---------- | ------------------------- | ------ |
+| spread evenly over the 9 campuses | 2.4 – 2.9 ms | 4.8 – 5.5 ms | 17 – 19 ms | 1.6, 10                   | met    |
+| all on one campus (CST)           | 12 – 14 ms   | 24 – 26 ms   | 53 – 58 ms | 10.8, 20                  | met    |
 
-The plan reads `trips` through `trips_search_idx` (campus, direction, departure time). From the one-campus run, one
+The stops matter: without them the one-campus p95 was 8.5 ms, a third of the figure with them.
+
+The plan reads `trips` through `trips_search_idx` (campus, direction, departure time). From a one-campus run, one
 search (long lines cut):
 
 ```
-->  Index Scan using trips_search_idx on trips t  (cost=0.30..87.74 rows=1 width=181) (actual time=0.594..7.463 rows=18 loops=1)
+->  Index Scan using trips_search_idx on trips t  (cost=0.30..88.30 rows=1 width=181) (actual time=0.582..7.647 rows=18 loops=1)
       Index Cond: ((campus_id = $28) AND (direction = $12) AND (departure_at > ($10 + make_interval(...
       Rows Removed by Filter: 96
-      Buffers: shared hit=325
 ```
 
-`supabase/tests/database/82-campus-search.test.sql` keeps the index in use
+The planner picks that index at this size; with 12,000 trips it used `trips_route_line_idx` instead
+([the load test's local record](../../evidence/load/2026-12-23-local-run.md)).
+`supabase/tests/database/82-campus-search.test.sql` keeps `trips_search_idx` in use on its own fixture
 ([the B47 record](../../evidence/perf/2026-12-23/search-plan.md)).
 
-What these figures are not: the routes are straight lines, so the corridor test is cheaper than on real road shapes;
-the trips are split evenly over the campuses, not by the demo generator's shares; and the function alone is timed, with
-no HTTP, PostgREST or token check. A heavier run with copies of the demo's routes is in
-[the load test's local record](../../evidence/load/2026-12-23-local-run.md): 85 ms p95 at 12,000 trips, 6 times the
-target's figure.
+What these figures are not:
+
+- Not the method design 04 §2.8 names (the demo generator at 10×). The data is this script's own, with every campus
+  given the same share and straight-line routes, which make the corridor test cheaper than real road shapes.
+- Not the whole request: no HTTP, PostgREST or token check.
+
+A heavier run with copies of the demo's routes is in the load test's local record: 85 ms p95 at 12,000 trips (4,000 a
+day, about 12 times the daily density here), and 27 ms for one search at the busiest campus at 1,200 trips.
 
 ## `search-trips` end to end (target: p95 at most 800 ms, warm)
 
 No new run. From [the staging reads of 24 December 2026](../../evidence/load/2026-12-24-staging-reads.md), with about
-115 ms of network included: 64 calls one at a time, warm calls of one member 128 to 150 ms; the first call of each
+115 ms of network included: through the function, warm calls of one member 128 to 150 ms, and the first call of each
 further member 198 to 251 ms. Within the target for warm single calls.
 
-Outside the target: many members making their first search at the same instant. The same record and
-[the stepped run of 26 December](../../evidence/load/2026-12-26-staging-stepped-search.md) show answers above 800 ms
-then. The design counts cold starts apart, but a burst is a real morning, so it is written here.
+Cold starts, reported apart as the design asks, from the same record: 841 ms for the first call of all, 597 ms after 90
+s idle, and 883 and 664 ms after 150 s idle (one sample each).
+
+Also above 800 ms: many members making their first search at the same instant
+(the same record, and [the stepped run of 26 December](../../evidence/load/2026-12-26-staging-stepped-search.md), whose
+searches matched no trip: see its correction). A burst is a real morning, so it is written here.
 
 Not measured: the detour refinement through the route server. Every staging figure above was taken before the route
 server ran on staging (26 December, 12:42Z).

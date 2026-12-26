@@ -55,3 +55,8 @@ where half had searched before.
 Any write path; more than 20 members; the Realtime fan-out on staging; a run of 20 members who had never searched; the
 per-step peak of CPU or memory; a maximum database time for this run alone. The student's PC manager decided on 26 Dec 2026
 that this is enough for now: no larger run and no further staging run without a new reason.
+
+**Correction, Sat 26 Dec 2026 (read from the code, not measured).** With routing off, `search-trips` logs `ok` only
+when `search_trips` returned no rows; a search with any match logs `ok_estimates_only`
+(`supabase/functions/search-trips/handler.ts`, `rank.ts`). This run logged 55 `ok` and no `ok_estimates_only`, so its
+55 searches returned no trips. Its times are those of searches with no match; a search with matches does more work.
