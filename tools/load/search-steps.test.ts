@@ -417,7 +417,12 @@ describe('runSearchSteps', () => {
 
   // 26 Dec 2026: the staging run searched a day with no demo trip and reported 55 good answers of an empty search.
   it('stops after a step in which no search returned a trip, and says why', async () => {
-    const { fetcher } = fakeFetcher(emptyAnswer);
+    let n = 0;
+    const { fetcher } = fakeFetcher((url) => {
+      if (url.includes('/campuses')) return okAnswer(url);
+      n += 1;
+      return n === 1 ? okAnswer(url) : emptyAnswer(url);
+    });
     const out = await runSearchSteps(planned, {
       fetcher,
       now: fixed,
@@ -433,12 +438,28 @@ describe('runSearchSteps', () => {
     );
   });
 
+  // The PC manager's condition (pull request 1176): one search first, and no step when it finds no trip.
+  it('makes one search before step 1 and starts no step when it finds no trip', async () => {
+    const { fetcher, calls } = fakeFetcher(emptyAnswer);
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps).toEqual([]);
+    expect(out.halted).toBe('the first search returned no trip: reset the demo data first');
+    expect(calls.filter((c) => c.url.includes('search-trips'))).toHaveLength(1);
+    // The last member, so that steps 1 and 2 stay the first searches of their members.
+    expect(calls.at(-1)?.auth).toBe(`Bearer ${planned.members[19]?.token ?? ''}`);
+  });
+
   it('counts the answers that returned a trip, and goes on while a step has any', async () => {
     let n = 0;
     const { fetcher } = fakeFetcher((url) => {
       if (url.includes('/campuses')) return okAnswer(url);
       n += 1;
-      return n === 1 ? okAnswer(url) : emptyAnswer(url);
+      return n <= 2 ? okAnswer(url) : emptyAnswer(url);
     });
     const out = await runSearchSteps(planned, {
       fetcher,
