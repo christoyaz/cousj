@@ -118,8 +118,9 @@ staging profile above run; the Realtime and live scenarios and the bulk data are
    concurrent users, as staging does: for more, raise the row for the run with `update _realtime.tenants set
 max_concurrent_users = 2000 ...` as `supabase_admin`, and put it back with `node tools/realtime/tenant.ts`; restarting
    the Realtime container puts back the upstream defaults, so run `node tools/realtime/tenant.ts` after it).
-5. Live-location fan-out: `node tools/load/live.ts plant --tokens /tmp/tokens.json --out /tmp/live.json` (one session for each four members of the
-   token file, at most the number asked for; it prints how many it planted, and the run takes the count from the file),
+5. Live-location fan-out: `node tools/load/live.ts plant --tokens /tmp/tokens.json --out /tmp/live.json` (one driver and three riders for each session: as many
+   sessions as the token file's members allow, at most `--sessions`, 7 if not given; it prints how many it planted, and
+   the run takes the count from the file),
    then `--scenario live --tokens /tmp/tokens.json --live /tmp/live.json` (`--rate n` positions a second in; 40 is the
    design's), then `node tools/load/live.ts undo --live /tmp/live.json`, and delete the sessions file by hand (undo says so). A rider counts
    as complete from 90 % of the positions of the run, so a run can hide up to the last 10 % of lost positions: quote the
