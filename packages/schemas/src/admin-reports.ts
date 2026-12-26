@@ -51,6 +51,8 @@ const head = {
   target: person,
   reporter: person,
   assigned_to: person,
+  // 08 §9.4: a report the system filed itself has no reporter. Absent from a server that predates the mark.
+  automatic: z.boolean().default(false),
 };
 
 export interface ReportRow {
@@ -63,6 +65,8 @@ export interface ReportRow {
   createdAt: string;
   target: ReportPerson;
   reporter: ReportPerson;
+  /** Filed by the system, not by a member: the console says so in the reporter's place. */
+  automatic: boolean;
   assignedTo: ReportPerson;
 }
 
@@ -77,6 +81,7 @@ function headOf(value: z.infer<z.ZodObject<typeof head>>): ReportRow {
     createdAt: value.created_at,
     target: value.target,
     reporter: value.reporter,
+    automatic: value.automatic,
     assignedTo: value.assigned_to,
   };
 }
@@ -176,6 +181,7 @@ const detail = z.object({
   updated_at: at,
   closed_at: at.nullable(),
   has_conversation: z.boolean(),
+  trip_id: z.uuid().nullable().optional(),
   evidence: z.unknown(),
   target_history: z.object({
     account_status: z.string().nullable(),
@@ -207,6 +213,8 @@ export interface ReportDetail extends ReportRow {
   updatedAt: string;
   closedAt: string | null;
   hasConversation: boolean;
+  /** The trip the report names, if any. */
+  tripId: string | null;
   /** The snapshot as filed, or null when it is not schema 1. */
   evidence: ReportEvidence | null;
   targetHistory: {
@@ -235,6 +243,7 @@ export function parseReportDetail(answer: unknown): ReportDetail | null {
     updatedAt: v.updated_at,
     closedAt: v.closed_at,
     hasConversation: v.has_conversation,
+    tripId: v.trip_id ?? null,
     evidence: readEvidence(v.evidence),
     targetHistory: {
       accountStatus: v.target_history.account_status,
@@ -298,6 +307,7 @@ const conversation = z.object({
       id: z.number().int().transform(String),
       sender: z.enum(['target', 'reporter', 'other', 'system']),
       body: z.string(),
+      quick_reply_code: z.string().nullable(),
       sent_at: at,
       removed: z.boolean(),
     }),
@@ -309,6 +319,8 @@ export interface ConversationMessage {
   id: string;
   sender: 'target' | 'reporter' | 'other' | 'system';
   body: string;
+  /** The code of a quick reply; null for typed text and system lines. */
+  quickReply: string | null;
   sentAt: string;
   removed: boolean;
 }
@@ -327,6 +339,7 @@ export function parseReportConversation(answer: unknown): ReportConversation | n
       id: m.id,
       sender: m.sender,
       body: m.body,
+      quickReply: m.quick_reply_code,
       sentAt: m.sent_at,
       removed: m.removed,
     })),
@@ -346,4 +359,31 @@ export function parseRemovedMessage(answer: unknown): RemovedMessage | null {
   return parsed.success
     ? { actionId: parsed.data.action_id, messageId: String(parsed.data.message_id) }
     : null;
+}
+
+const securityCancel = z.object({
+  action_id: z.uuid(),
+  trips_cancelled: z.number().int().nonnegative(),
+  bookings_cancelled: z.number().int().nonnegative(),
+  requests_cancelled: z.number().int().nonnegative(),
+});
+
+/** What admin_security_cancel answers: how much it cancelled. */
+export interface SecurityCancel {
+  actionId: string;
+  tripsCancelled: number;
+  bookingsCancelled: number;
+  requestsCancelled: number;
+}
+
+export function parseSecurityCancel(answer: unknown): SecurityCancel | null {
+  const parsed = securityCancel.safeParse(answer);
+  if (!parsed.success) return null;
+  const v = parsed.data;
+  return {
+    actionId: v.action_id,
+    tripsCancelled: v.trips_cancelled,
+    bookingsCancelled: v.bookings_cancelled,
+    requestsCancelled: v.requests_cancelled,
+  };
 }

@@ -47,6 +47,16 @@ services:
     ports: !override
       - 127.0.0.1:8000:8000
     depends_on: !reset {}
+    # Upstream's listeners without their access log, which held whole paths and queries (review-log X1-15, 01 §7.2);
+    # Caddy, the only way in, keeps the access log, redacted. tools/checks/container-logs.test.ts holds the file.
+    # Keeps the request id Caddy made: Envoy would replace it (infra/envoy/entrypoint.sh, 08 §15.6). The wrapper patches
+    # a copy of the listener template mounted below and starts the vendored entrypoint on it; it refuses to start when the
+    # patch did not apply.
+    entrypoint: ['/bin/sh', '/cousj-envoy/entrypoint.sh']
+    volumes:
+      - ../envoy/lds.template.yaml:/etc/envoy/lds.template.yaml:ro
+      - ../envoy/entrypoint.sh:/cousj-envoy/entrypoint.sh:ro
+      - ../envoy/request-id.sed:/cousj-envoy/request-id.sed:ro
     # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
     # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
     # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,
@@ -66,6 +76,8 @@ services:
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false'
       GOTRUE_MAILER_AUTOCONFIRM: 'false'
       GOTRUE_SMS_AUTOCONFIRM: 'false'
+      # Auth's log level (01 §12, 08 §19): compose-guard keeps it at error; tools/pentest/log checks it live.
+      GOTRUE_LOG_LEVEL: error
       # The fictitious identity provider, GoTrue's built-in keycloak provider (01 §6.2, §8.2; 08 §5.1).
       GOTRUE_EXTERNAL_KEYCLOAK_ENABLED: ${KEYCLOAK_ENABLED:-false}
       GOTRUE_EXTERNAL_KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-}
@@ -103,6 +115,14 @@ services:
   rest:
     image: postgrest/postgrest:v14.18@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf
     profiles: [core]
+    environment:
+      # PostgREST closes a pooled database connection after 30 s idle (its default), and a new connection compiles the
+      # search RPC and loads its catalogs again: on the local stack 20 searches at once after 45 s idle took 187 to
+      # 265 ms each against 20 to 50 ms with the connections kept. 1800 s is the most that helps: PostgREST retires every
+      # connection after db-pool-max-lifetime, 1800 s, whatever the idle time. No call, no member, nothing written; the
+      # cost is at most the pool's 10 idle backends. deploy.sh restarts `rest` after the database, since a release's
+      # own db folder recreates `db` and the kept connections would be dead. Delete the line to go back to 30 s.
+      PGRST_DB_POOL_MAX_IDLETIME: '1800'
     # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
     # 3 retries 5 s apart, so a container that is still starting on a busy host (13 start together on 2 CPUs) was
     # called unhealthy after 15 s: deploy 50810846294 stopped on meta. Probes before start_period never count,
@@ -136,6 +156,13 @@ services:
     environment:
       # Verifies the ES256 tokens (01 §6.2), as upstream's commented-out setting would.
       JWT_JWKS: ${JWT_JWKS:-}
+      # Storage logs a refused or failed request with its path at warn and error, a photo's object name included
+      # (review-log X1-15; shown on the pinned image). fatal keeps a crash and drops every request line; Caddy's
+      # access log, redacted, still has each request and its status.
+      LOG_LEVEL: fatal
+      # No resized renditions (review-log X1-8: none is used). The render route took a photo's signed link too, and
+      # imgproxy wrote the object's path to its log.
+      ENABLE_IMAGE_TRANSFORMATION: 'false'
     volumes:
       - ${COUSJ_DATA_DIR:?}/storage:/var/lib/storage:z
     # Compose merges this over upstream's healthcheck key by key. Upstream's has no start_period (or 10-20 s) and
@@ -331,7 +358,7 @@ services:
   keycloak:
     # The fictitious identity provider, realm usj-dev (01 §8.2). Forbidden in production (preflight,
     # profile-guard). Its own database and role in the stack's Postgres, made by deploy.sh.
-    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
     profiles: [idp-dev]
     restart: unless-stopped
     command: ['start', '--import-realm']
@@ -371,13 +398,14 @@ services:
 
   osrm:
     # The routing engine (B15; 01 §9.1, ADR 0024): Lebanon's car graph, built off the host (tools/osrm/build.ts).
-    # On the Docker network only, with no published port: every OSRM URL carries coordinates (04 PV-2), so it logs
-    # warnings only. Its profile stays off until the graph is in $COUSJ_DATA_DIR/osrm/current.
+    # On the Docker network only, with no published port: every OSRM URL carries coordinates (04 PV-2), and its warnings
+    # name the failed request, so it logs errors only. Its profile stays off until the graph is in $COUSJ_DATA_DIR/osrm/current.
     image: ghcr.io/project-osrm/osrm-backend:v26.9.0-debian@sha256:8a1b1bc938412f15f9b5b32d794c4ec6bf4a85dfbbabfa0a014b70b187edb53b
     profiles: [routing]
     restart: unless-stopped
-    # The host has no swap: routing never takes more than its budget (design 04 §3.1).
-    mem_limit: 1536m
+    # The host has no swap: routing never takes more than its cap (design 04 §3.1). The graph of 24 Dec used
+    # 201 MiB after the build checks; tools/osrm/check.ts runs under this same cap.
+    mem_limit: 512m
     command:
       - osrm-routed
       - --algorithm
@@ -387,7 +415,7 @@ services:
       - --max-viaroute-size
       - '10'
       - --verbosity
-      - WARNING
+      - ERROR
       - /data/current/lebanon.osrm
     volumes:
       - ${COUSJ_DATA_DIR:?}/osrm:/data:ro,z

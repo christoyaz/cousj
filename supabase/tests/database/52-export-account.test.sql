@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(60);
+select plan(61);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -48,9 +48,9 @@ $$;
 -- The sections of 08 §20.10, as built on main: no more, no fewer.
 select is(pg_temp.keys(pg_temp.data('U-ACC')),
   array['account', 'arrival_events', 'attestations', 'blocks', 'bookings', 'consents', 'conversations', 'disputes',
-    'format', 'live_sessions', 'moderation_actions', 'notification_preferences', 'notifications', 'pins', 'reliability_events',
-    'reports_filed',
-    'requests', 'staff_access', 'staff_roles', 'trip_series', 'trips'],
+    'format', 'home_point', 'impact', 'live_sessions', 'moderation_actions', 'notification_preferences', 'notifications',
+    'pins', 'ratings', 'reliability_events', 'reports_filed', 'requests', 'staff_access', 'staff_roles', 'standing_seats',
+    'trip_series', 'trips', 'vehicles'],
   'the export has the sections of 08 §20.10 that exist, and nothing else');
 select is(private.export_data(pg_temp.uid('U-ACC')) ->> 'format', 'cousj-export/1', 'the format is versioned');
 
@@ -60,7 +60,7 @@ select is(pg_temp.data('U-ACC') -> 'account',
   (select jsonb_build_object('first_name', 'Maya', 'last_name', 'Khoury', 'email', 'maya.khoury@net.demo.usj.test',
      'faculty_code', null, 'home_campus_code', null, 'verified_at', null, 'account_status', 'active',
      'suspended_until', null, 'status_changed_at', pp.status_changed_at, 'onboarded_at', pp.onboarded_at,
-     'locale', pp.locale, 'accept_invites', pp.accept_invites, 'deletion_requested_at', null,
+     'locale', pp.locale, 'accept_invites', pp.accept_invites, 'commute_counterfactual', 'not_answered', 'deletion_requested_at', null,
      'created_at', pp.created_at, 'updated_at', pp.updated_at)
    from public.profile_private as pp where pp.user_id = pg_temp.uid('U-ACC')),
   'the account part is the member''s profile and private profile, with the sign-in e-mail');
@@ -191,10 +191,16 @@ select is(pg_temp.keys(pg_temp.data('U-ACC') -> 'reports_filed' -> 0),
   array['at', 'category', 'closed_at', 'report_id', 'status', 'target_kind'],
   'a report filed shows its kind, category and status, never who it is about, the note, the evidence or the staff');
 
--- Moderation actions against the member: the target's columns of 02 §6.7.3, without the reason or the moderator.
+-- Moderation actions against the member: the target's columns of 02 §6.7.3 (the reason category included, S0-82),
+-- without the moderator's own reason or name.
 select is(pg_temp.keys(pg_temp.data('U-SUS') -> 'moderation_actions' -> 0),
-  array['action', 'at', 'content_kind', 'ends_at', 'starts_at', 'suspend_days', 'user_message'],
-  'an action against the member shows what the target sees, without the reason or the moderator');
+  array['action', 'at', 'content_kind', 'ends_at', 'reason_code', 'starts_at', 'suspend_days', 'user_message'],
+  'an action against the member shows what the target sees, without the moderator or their words');
+insert into public.moderation_actions (target_user_id, moderator_id, action, suspend_days, starts_at, ends_at, reason, reason_code)
+values (pg_temp.uid('U-SUS'), pg_temp.uid('ADM'), 'suspend', 7, now(), now() + interval '7 days',
+  'Fictitious note with a category.', 'harassment');
+select ok(private.export_data(pg_temp.uid('U-SUS')) -> 'moderation_actions' @> '[{"reason_code": "harassment"}]',
+  'the category the member was shown is in their export');
 select is(pg_temp.keys(pg_temp.data('U-CXL') -> 'reliability_events' -> 0),
   array['at', 'booking_id', 'contest_until', 'kind', 'lead_s', 'minutes_late', 'reason_text', 'resolved_at', 'role',
     'status', 'trip_id'], 'a mark shows what the subject sees, without who resolved it');
@@ -214,6 +220,8 @@ select private.audit(pg_temp.uid('ADM'), 'user.view', 'user', pg_temp.uid('U-ACC
 select private.audit(pg_temp.uid('ADM'), 'user.view', 'user', pg_temp.uid('U-REQ')::text);
 select private.audit(pg_temp.uid('ADM'), 'user.search', 'search', pg_temp.uid('ADM')::text,
   jsonb_build_object('mode', 'name', 'query_length', 4, 'result_ids', jsonb_build_array(pg_temp.uid('U-ACC'), pg_temp.uid('U-REQ'))));
+select private.audit(pg_temp.uid('MOD'), 'search_flag.view', 'search_flag', pg_temp.uid('MOD')::text,
+  jsonb_build_object('day', '2026-12-24', 'result_ids', jsonb_build_array(pg_temp.uid('U-ACC'))));
 select private.audit(pg_temp.uid('MOD'), 'dispute.view', 'dispute', 'a3800000-0000-4000-8000-0000000000d1');
 select private.audit(pg_temp.uid('MOD'), 'report.view', 'report', 'a3900000-0000-4000-8000-000000000001');
 select private.audit(pg_temp.uid('MOD'), 'report.view', 'report', gen_random_uuid()::text);
@@ -222,8 +230,8 @@ select private.audit(pg_temp.uid('MOD'), 'moderation.warn', 'user', pg_temp.uid(
 select is(
   (select array_agg(a ->> 'action' || ':' || (a ->> 'role') order by a ->> 'action', a ->> 'role')
    from jsonb_array_elements(pg_temp.data('U-ACC') -> 'staff_access') as a),
-  array['dispute.view:moderator', 'report.view:moderator', 'user.search:admin', 'user.view:admin', 'user.view:moderator'],
-  'each staff read of the member, of their contest, of their report and each search that listed them, with the staff role');
+  array['dispute.view:moderator', 'report.view:moderator', 'search_flag.view:moderator', 'user.search:admin', 'user.view:admin', 'user.view:moderator'],
+  'each staff read of the member, of their contest, of their report, each search and each search flag list that named them, with the staff role');
 select is(pg_temp.keys(pg_temp.data('U-ACC') -> 'staff_access' -> 0), array['action', 'at', 'reason', 'role'],
   'an entry has the time, the role, the action and the reason');
 select is(

@@ -5,9 +5,11 @@
 -- this file proves the behaviour and the `rules` rows of security/rpc-matrix.yaml. Fictitious people only (the
 -- personas of 08 §7.1); everything rolls back.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(62);
+select plan(66);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -79,13 +81,23 @@ select is((select count(*) from public.data_exports as e where e.id = 'e4300000-
 select is(private.job_retention_exports(now()), 0, 'a second run changes nothing');
 select is(private.job_retention_exports(now() + interval '2 minutes'), 1, 'two minutes later the 29-day row is due');
 
--- An export that never became ready has no expires_at and no period in the design (02 §6.1.10): none is touched, however old.
-select pg_temp.put('e4300000-0000-4000-8000-0000000000c1', 'failed', interval '0', interval '400 days');
+-- A failed export has no expires_at: its row goes 30 days after it was asked for (the student's decision of 23 Dec 2026,
+-- 02 §6.1.10); one still requested or building has no period and is not touched, however old.
+select pg_temp.put('e4300000-0000-4000-8000-0000000000c1', 'failed', interval '0', interval '30 days');
+select pg_temp.put('e4300000-0000-4000-8000-0000000000c4', 'failed', interval '0', interval '29 days 23 hours 59 minutes');
+select pg_temp.put('e4300000-0000-4000-8000-0000000000c5', 'failed', interval '0', interval '400 days');
 select pg_temp.put('e4300000-0000-4000-8000-0000000000c2', 'requested', interval '0', interval '400 days');
 select pg_temp.put('e4300000-0000-4000-8000-0000000000c3', 'building', interval '0', interval '400 days');
+select is(private.job_retention_exports(now()), 2, 'a failed export 30 days (to the second) and one 400 days old go, two rows');
+select is((select count(*) from public.data_exports as e where e.id in
+  ('e4300000-0000-4000-8000-0000000000c1', 'e4300000-0000-4000-8000-0000000000c5')), 0::bigint, 'those two are deleted');
+select is((select count(*) from public.data_exports as e where e.id in
+  ('e4300000-0000-4000-8000-0000000000c4', 'e4300000-0000-4000-8000-0000000000c2', 'e4300000-0000-4000-8000-0000000000c3')),
+  3::bigint, 'a failed export a minute short of 30 days, a requested and a building one are kept');
+select is(private.job_retention_exports(now() + interval '2 minutes'), 1, 'two minutes later the 29-day failed export is due');
 select lives_ok($$select private.job_retention_exports(now() + interval '1000 days')$$, 'a thousand days on the step runs');
-select is((select count(*) from public.data_exports as e where e.id::text like 'e4300000-0000-4000-8000-0000000000c_'), 3::bigint,
-  'a failed, a requested and a building export are left alone');
+select is((select count(*) from public.data_exports as e where e.id::text like 'e4300000-0000-4000-8000-0000000000c_'), 2::bigint,
+  'only a requested and a building export are left, however old');
 
 -- 4. The SSO rows of ended sessions (02 §6.1.4): kept while the session lives and for the first hour of a row.
 delete from private.session_sso;

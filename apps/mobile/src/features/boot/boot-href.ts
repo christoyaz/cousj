@@ -19,6 +19,8 @@ export function bootHref(state: BootState, from?: string): string | null {
       return '/update-required';
     case 'restricted':
       return '/restricted';
+    case 'deletionScheduled':
+      return '/deletion-scheduled';
     case 'needsOnboarding':
       return '/charter';
     case 'active':
@@ -28,11 +30,18 @@ export function bootHref(state: BootState, from?: string): string | null {
   }
 }
 
+/** The day page and the navigation page of one trip: what a driver needs to finish it. */
+const TRIP_DAY = /^\/trip\/[^/]+\/(day|navigate)$/;
+
 const within = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
-/** auth/callback and (public): no guard (05 §3.1), so no boot state redirects or covers them. */
+/**
+ * auth/callback, auth/goodbye and (public): no guard (05 §3.1), so no boot state redirects or covers them. The
+ * goodbye page opens right after a scheduled deletion, when the member is already signed out (B43).
+ */
 export const isUnguarded = (path: string) =>
   path === '/auth/callback' ||
+  path === '/auth/goodbye' ||
   path.startsWith('/legal/') ||
   path === '/help' ||
   path === '/emergency';
@@ -42,7 +51,13 @@ export const isUnguarded = (path: string) =>
  * the first run's second page, and it saves through update_my_profile, which takes an active member only, so
  * it follows "Before you start" and an active member may stay on it (needsOnboarding may too).
  */
-const STATE_PAGES = ['/welcome', '/update-required', '/restricted', '/charter'];
+const STATE_PAGES = [
+  '/welcome',
+  '/update-required',
+  '/restricted',
+  '/charter',
+  '/deletion-scheduled',
+];
 
 /** True when `state` may stay on `path` (05 §3.1's guards). */
 export function isAllowed(state: BootState, path: string): boolean {
@@ -55,6 +70,9 @@ export function isAllowed(state: BootState, path: string): boolean {
       return path === '/update-required';
     case 'restricted':
       return path === '/restricted' || within(path, '/privacy');
+    case 'deletionScheduled':
+      // Nothing else: no search, no chat, no deep link. A trip still being driven may be finished (03 §3.18).
+      return path === '/deletion-scheduled' || TRIP_DAY.test(path);
     case 'needsOnboarding':
       return path === '/charter' || path === '/about-you';
     case 'active':

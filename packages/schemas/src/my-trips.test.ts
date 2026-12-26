@@ -3,9 +3,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseBookingCancelled,
+  parsePassengerRemoved,
   parseCancelTerms,
   parseMyTrips,
+  parseSeriesEnded,
   parseTripCancelled,
+  parseSeriesUpdated,
+  parseTripSeries,
   parseTripChange,
   parseTripChangeAcknowledged,
   parseTripUpdated,
@@ -167,6 +171,25 @@ describe('the cancel and edit answers', () => {
     expect(parseBookingCancelled({ ...answer, status: 'confirmed' })).toBeNull();
   });
 
+  it('reads remove_passenger, and only a removal by the driver', () => {
+    const answer = { booking_id: BOOKING, status: 'cancelled_by_driver', late: false };
+    expect(parsePassengerRemoved(answer)).toEqual({ bookingId: BOOKING, late: false });
+    expect(parsePassengerRemoved({ ...answer, status: 'cancelled_by_passenger' })).toBeNull();
+    expect(parsePassengerRemoved({ ...answer, late: 'no' })).toBeNull();
+    expect(parsePassengerRemoved({ ...answer, booking_id: 'not-a-uuid' })).toBeNull();
+    expect(parsePassengerRemoved({ ...answer, booking_id: null })).toBeNull();
+    expect(parsePassengerRemoved({ ...answer, late: null })).toBeNull();
+    expect(
+      parsePassengerRemoved({ booking_id: BOOKING, status: 'cancelled_by_driver' }),
+    ).toBeNull();
+    expect(parsePassengerRemoved(null)).toBeNull();
+    // Keys the client does not read are dropped, not passed on.
+    expect(parsePassengerRemoved({ ...answer, fee_minor: 500 })).toEqual({
+      bookingId: BOOKING,
+      late: false,
+    });
+  });
+
   it('reads cancel_trip', () => {
     const answer = { cancelled_trip_ids: [TRIP], late: false, refunded_bookings: 2 };
     expect(parseTripCancelled(answer)).toEqual({
@@ -221,17 +244,117 @@ describe('parseTripChange', () => {
     expect(parseTripChange(null)).toBeNull();
     const later = {
       ...change,
-      fields: [...change.fields, { name: 'vehicle_id', old: 'a', new: 'b' }],
+      fields: [...change.fields, { name: 'instant_booking', old: false, new: true }],
     };
     expect(parseTripChange(later)?.fields).toHaveLength(3);
   });
 
+  it('keeps a change of the car alone, so it is not read as changed back', () => {
+    const car = [{ name: 'vehicle_id', old: 'c5700000-0000-4000-8000-000000000001', new: null }];
+    expect(parseTripChange({ ...change, fields: car })?.fields).toEqual(car);
+  });
+
+  it('reads a change whose merged fields all came back to their old value as an empty list', () => {
+    expect(parseTripChange({ ...change, fields: [] })?.fields).toEqual([]);
+  });
+
   it('refuses a malformed change', () => {
     expect(parseTripChange({})).toBeUndefined();
-    expect(parseTripChange({ ...change, fields: [] })).toBeUndefined();
     const bad = { ...change, fields: [{ name: 'seats_total', old: 3, new: 'two' }] };
     expect(parseTripChange(bad)).toBeUndefined();
     const raw = { ...change, fields: [{ name: 'departure_at', old: null, new: 'tomorrow' }] };
     expect(parseTripChange(raw)).toBeUndefined();
+  });
+});
+
+describe('the weekly series (B29)', () => {
+  const series = {
+    id: TRIP,
+    weekdays: [1],
+    status: 'active',
+    edit_seq: 3,
+    local_departure_time: '07:30:00',
+    local_latest_arrival_time: null,
+    seats_total: 3,
+    notes: null,
+  };
+
+  it('reads a weekly trip and a one-off from the one row', () => {
+    expect(parseTripSeries([{ series }])).toEqual({
+      series: {
+        id: TRIP,
+        weekdays: [1],
+        status: 'active',
+        editSeq: 3,
+        departureTime: '07:30',
+        latestArrivalTime: null,
+        seatsTotal: 3,
+        notes: null,
+      },
+    });
+    expect(parseTripSeries([{ series: null }])).toEqual({ series: null });
+  });
+
+  it('refuses no row, two rows and an unknown status', () => {
+    expect(parseTripSeries([])).toBeNull();
+    expect(parseTripSeries([{ series }, { series }])).toBeNull();
+    expect(parseTripSeries([{ series: { ...series, status: 'deleted' } }])).toBeNull();
+  });
+
+  it('reads an ended series with the trips it cancelled, which may be none', () => {
+    const answer = {
+      series_id: TRIP,
+      status: 'ended',
+      cancelled_trip_ids: [],
+      late: false,
+      refunded_bookings: 0,
+    };
+    expect(parseSeriesEnded(answer)).toEqual({
+      seriesId: TRIP,
+      tripIds: [],
+      late: false,
+      refundedBookings: 0,
+    });
+    expect(parseSeriesEnded({ ...answer, status: 'active' })).toBeNull();
+  });
+});
+
+// 05 M12: "cancelled occurrences stay visible for 24 h with the reason".
+describe('parseMyTrips: why the driver cancelled', () => {
+  const seat = (status: string, code: string | null) =>
+    parseMyTrips([{ ...riding, status, cancel_reason_code: code }])?.[0];
+
+  it.each(['car_problem', 'illness', 'emergency', 'schedule_change', 'holiday'])(
+    "keeps %s on a seat the driver's cancel ended",
+    (code) => {
+      expect(seat('cancelled_by_driver', code)).toMatchObject({ cancelReason: code });
+    },
+  );
+
+  // "other" says nothing, and is also what a block or a sanction reads as (02 §7.1).
+  it.each([
+    ['cancelled_by_driver', 'other'],
+    ['cancelled_by_driver', 'some_new_code'],
+    ['cancelled_by_driver', null],
+    ['cancelled_by_passenger', 'illness'],
+    ['cancelled_by_system', 'emergency'],
+    ['confirmed', null],
+  ])('has no reason on %s with %s', (status, code) => {
+    const row = seat(status, code);
+    expect(row).toBeDefined();
+    expect(row).not.toHaveProperty('cancelReason');
+  });
+});
+
+describe('parseSeriesUpdated', () => {
+  const done = { series_id: TRIP, edit_seq: 4, made_trip_ids: [TRIP] };
+
+  it('reads the series and its new version', () => {
+    expect(parseSeriesUpdated(done)).toEqual({ seriesId: TRIP, editSeq: 4 });
+  });
+
+  it('refuses another shape', () => {
+    expect(parseSeriesUpdated({ ...done, edit_seq: '4' })).toBeNull();
+    expect(parseSeriesUpdated(null)).toBeNull();
   });
 });

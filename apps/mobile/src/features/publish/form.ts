@@ -4,7 +4,7 @@
 // this module turns the Beirut day and the "HH:MM" fields into its instants and says when M16 may go on.
 import type { TripDirection } from '../../ui';
 import { validateDraftTimes, type DraftTimeIssue, type PublishRules } from './draft';
-import { beirutDate, beirutInstant, type LocalDate } from './when';
+import { addDays, beirutDate, beirutInstant, type LocalDate } from './when';
 
 /** M19's stepper starts at 3 (05 M19). */
 export const SEATS_DEFAULT = 3;
@@ -36,6 +36,8 @@ export interface PublishForm {
   /** The promise of a trip to the campus, "HH:MM", Beirut. */
   arriveBy: string | null;
   seats: number;
+  /** B57: the car the trip is published with (M19 takes the driver's default car); null for none. */
+  vehicleId?: string | null;
   /** M16's "Every week" switch (S0-101): the trip repeats on its day's weekday; holidays are skipped. */
   repeat: boolean;
 }
@@ -44,10 +46,13 @@ export type PublishFormAction =
   | { type: 'campus'; campusId: string }
   | { type: 'direction'; direction: TripDirection }
   | { type: 'place'; place: PublishPlace }
+  /** The member's home point (02 S0-124b): it never replaces a chosen point. */
+  | { type: 'prefill'; place: PublishPlace }
   | { type: 'day'; day: LocalDate }
   | { type: 'leaveAt'; time: string }
   | { type: 'arriveBy'; time: string }
   | { type: 'seats'; seats: number }
+  | { type: 'car'; vehicleId: string | null }
   | { type: 'repeat'; repeat: boolean }
   /** A whole new draft: M21's return trip (05 M21). */
   | { type: 'replace'; form: PublishForm };
@@ -66,6 +71,12 @@ export function initialPublishForm(now: Date, campusId: string | null): PublishF
   };
 }
 
+/**
+ * The points the app filled in by itself (the home point, 02 S0-124b). Not the member's choice, so a swap of
+ * direction drops them: home never becomes the far end of a ride from campus.
+ */
+const filledIn = new WeakSet<PublishPlace>();
+
 const withoutTimes = (form: PublishForm): PublishForm => ({
   ...form,
   leaveAt: null,
@@ -81,7 +92,11 @@ export function publishFormReducer(form: PublishForm, action: PublishFormAction)
     case 'direction':
       return action.direction === form.direction
         ? form
-        : withoutTimes({ ...form, direction: action.direction });
+        : withoutTimes({
+            ...form,
+            direction: action.direction,
+            place: form.place !== null && filledIn.has(form.place) ? null : form.place,
+          });
     case 'place':
       return {
         ...form,
@@ -91,6 +106,12 @@ export function publishFormReducer(form: PublishForm, action: PublishFormAction)
           lng: round5(action.place.lng),
         },
       };
+    case 'prefill': {
+      if (form.place !== null) return form;
+      const filled = publishFormReducer(form, { type: 'place', place: action.place });
+      if (filled.place !== null) filledIn.add(filled.place);
+      return filled;
+    }
     case 'day':
       return { ...form, day: action.day };
     case 'leaveAt':
@@ -99,6 +120,11 @@ export function publishFormReducer(form: PublishForm, action: PublishFormAction)
       return { ...form, arriveBy: action.time };
     case 'seats':
       return { ...form, seats: action.seats };
+    case 'car':
+      // None and "not asked yet" are the same draft: a new one would lose the publish that is being retried.
+      return (form.vehicleId ?? null) === action.vehicleId
+        ? form
+        : { ...form, vehicleId: action.vehicleId };
     case 'repeat':
       return { ...form, repeat: action.repeat };
     case 'replace':
@@ -111,7 +137,21 @@ export function publishFormReducer(form: PublishForm, action: PublishFormAction)
  * same seats and weekly choice, the time empty (never copied: the driver chooses it).
  */
 export function returnTripForm(form: PublishForm): PublishForm {
-  return withoutTimes({ ...form, direction: 'from_campus' });
+  // The point has been used on a trip by now: it is the member's own, so a copy that is not marked as filled in.
+  const place = form.place === null ? null : { ...form.place };
+  return withoutTimes({ ...form, direction: 'from_campus', place });
+}
+
+/**
+ * The first date a weekly trip can have, as far as the phone knows: the server leaves out a date inside the
+ * minimum lead (03 §3.2 SE-1), so the chosen day then starts a week later. A one-off keeps its day.
+ */
+export function repeatFirstDay(form: PublishForm, now: Date, rules: PublishRules): LocalDate {
+  if (!form.repeat || form.leaveAt === null) return form.day;
+  const earliest = now.getTime() + rules.minLeadMinutes * 60_000;
+  return beirutInstant(form.day, form.leaveAt).getTime() < earliest
+    ? addDays(form.day, 7)
+    : form.day;
 }
 
 /** draft.ts's faults of the chosen times; none before the departure is chosen. */
@@ -123,17 +163,23 @@ export function routeStepIssues(
 ): DraftTimeIssue[] {
   if (form.leaveAt === null) return [];
   const toCampus = form.direction === 'to_campus';
-  return validateDraftTimes(
+  const issues = validateDraftTimes(
     {
       direction: form.direction,
       departureAt: beirutInstant(form.day, form.leaveAt),
       latestArrivalAt:
         toCampus && form.arriveBy !== null ? beirutInstant(form.day, form.arriveBy) : undefined,
       usualDurationS,
+      weekly: form.repeat,
     },
     now,
     rules,
   );
+  // The lead is a one-off's rule: a weekly trip only loses the dates inside it (repeatFirstDay).
+  // A day that has passed (a draft left open over midnight) stays refused: the server takes no past start.
+  return form.repeat && form.day >= beirutDate(now)
+    ? issues.filter((issue) => !('rule' in issue && issue.rule === 'min_lead'))
+    : issues;
 }
 
 /** M16's Next: a campus, a point, a departure and, to the campus, a promise, with no field in error. */

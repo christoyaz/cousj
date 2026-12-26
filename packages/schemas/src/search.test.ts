@@ -3,7 +3,7 @@
 // them. A malformed answer is null. A row keeps the server's order and carries no driver id; a pickup or drop-off
 // is an area or a point, never both, so the map can never draw a passenger's exact point from an area row.
 import { describe, expect, it } from 'vitest';
-import { parseRecentCampuses, parseSearchTrips } from '../index.ts';
+import { parseRecentCampuses, parseSearchAnswer, parseSearchTrips } from '../index.ts';
 
 const tripId = '30000000-0000-4000-8000-000000000001';
 const otherTripId = '30000000-0000-4000-8000-000000000002';
@@ -300,6 +300,56 @@ describe('parseSearchTrips', () => {
   });
 });
 
+describe('the refined fields and parseSearchAnswer (B30 part 2; 04 §2.5)', () => {
+  const refinedFields = { detour_s: 240, detour_min_display: 4, breaks_promise: false };
+
+  it('reads the refined detour, its minutes and the promise flag when the row carries them, none when it does not', () => {
+    const [refined] = parseSearchTrips([{ ...toRow, ...refinedFields }]) ?? [];
+    expect(refined).toMatchObject({ detourS: 240, detourMinDisplay: 4, breaksPromise: false });
+    const [plain] = parseSearchTrips([toRow]) ?? [];
+    expect(plain).toEqual(parsedTo);
+    expect('detourS' in (plain ?? {})).toBe(false);
+  });
+
+  it('refuses a row with only some of the three, or a negative or fractional number', () => {
+    for (const bad of [
+      { detour_s: 240 },
+      { detour_s: 240, detour_min_display: 4 },
+      { ...refinedFields, detour_s: -1 },
+      { ...refinedFields, detour_min_display: 1.5 },
+      { ...refinedFields, breaks_promise: 'no' },
+    ])
+      expect(parseSearchTrips([{ ...toRow, ...bad }])).toBeNull();
+  });
+
+  it('reads the function answer: its mode and the rows in the server order', () => {
+    const answer = parseSearchAnswer({
+      mode: 'refined',
+      results: [{ ...fromRow }, { ...toRow, ...refinedFields }],
+    });
+    expect(answer?.mode).toBe('refined');
+    expect(answer?.trips.map((t) => t.tripId)).toEqual([fromRow.trip_id, tripId]);
+    expect(parseSearchAnswer({ mode: 'estimates_only', results: [] })).toEqual({
+      mode: 'estimates_only',
+      trips: [],
+    });
+  });
+
+  it('refuses an answer of another shape, mode or rows', () => {
+    for (const bad of [
+      null,
+      [],
+      { results: [] },
+      { mode: 'exact', results: [] },
+      { mode: 'refined' },
+      { mode: 'refined', results: 'x' },
+      { mode: 'refined', results: [{ ...toRow, stops: [] }] },
+      { mode: 'refined', results: [], extra: 1 },
+    ])
+      expect(parseSearchAnswer(bad)).toBeNull();
+  });
+});
+
 describe('parseRecentCampuses', () => {
   const second = '0d000000-0000-4000-8000-000000000002';
 
@@ -332,5 +382,21 @@ describe('parseRecentCampuses', () => {
     ).toBeNull();
     expect(parseRecentCampuses([{ campus_id: campusId, last_chosen_at: 'yesterday' }])).toBeNull();
     expect(parseRecentCampuses(null)).toBeNull();
+  });
+});
+
+// B76 (X4): a prospect's card is built from the row, so the driver carries the counts and the grouped average.
+describe('search rows: ratings and reliability', () => {
+  it('reads them on the driver', () => {
+    const driver = {
+      ...toRow.driver,
+      reliability: { late_cancellations: 0, no_shows: 1, late_arrivals: 0 },
+      rating: null,
+    };
+    expect(parseSearchTrips([{ ...toRow, driver }])?.[0]?.driver).toEqual({
+      ...parsedTo.driver,
+      reliability: { lateCancellations: 0, noShows: 1, lateArrivals: 0 },
+      rating: null,
+    });
   });
 });

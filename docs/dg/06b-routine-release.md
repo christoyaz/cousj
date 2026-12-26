@@ -30,7 +30,7 @@ Before:
 - [ ] You read the commit's changes in `CHANGELOG.md` and the migrations it adds. Does any change remove something the running app still uses (rule 2)?
 - [ ] A recent backup exists: `/opt/cousj/backups/backup_ok` is written last by `backup.sh`, so its time stamp is the time of the last good backup (chapter 09). The check of the backup's age inside `preflight.sh` is not built yet (UNVERIFIED how long ago is too long: chapter 09 says what the nightly timer does).
 - [ ] The host has the room: at least 2.5 GB of available memory (the console build refuses below it) and disk for the new release, its dump and the console build (chapter 06a).
-- [ ] Nobody else is deploying: the script takes a lock and stops with `another deploy is running`.
+- [ ] Nobody else is deploying: the script takes a lock and stops with `another deploy is running`. A map or graph upload holds the same lock. A GitHub Actions run tries up to ten times in all, 60 seconds apart, only for that refusal.
 - [ ] If the release carries a breaking change, decide the order: raise `app.min_version` only when the new build is available to members (see "Settings that tell the app" below).
 
 Deploy:
@@ -45,8 +45,8 @@ After:
 
 - [ ] The log ends with `deployed <commit>` and the smoke test printed `smoke: OK` (chapter 06a lists its checks).
 - [ ] `readlink /opt/cousj/current` names the commit.
-- [ ] `sudo infra/scripts/host-audit.sh` still ends with `host-audit: OK`.
-- [ ] Open the console and sign in (not possible until the console sign-in is finished, chapter 07); a member signs in on a phone and sees Home. For a release that changes a screen, walk that screen.
+- [ ] `sudo /opt/cousj/current/infra/scripts/host-audit.sh` still ends with `host-audit: OK`.
+- [ ] Open the console and sign in (not yet run on any host, chapter 07); a member signs in on a phone and sees Home. For a release that changes a screen, walk that screen.
 - [ ] Look at `ops-health` (chapter 10) a few minutes later: the version it reports is the release and no job is stale.
 - [ ] For a tagged release, the steps of "Tagged releases" below.
 
@@ -68,7 +68,7 @@ If something is wrong, do not edit the host: go to chapter 06c.
 Two public settings steer the app at start-up: `app.min_version` (the oldest build per platform that may continue; a build below it sees "Update required") and `app.maintenance` (a planned stop: the app shows the maintenance screen). Both are in `app_settings` and are read through `get_public_config()` (design 01 §6.1, class C4; design 05 M10).
 
 - A deployment does not change them. The migration that creates them sets `app.min_version` to `0.0.0` for both platforms and `app.maintenance` to `false`.
-- Design 09 §6.2 item 6 says a per-environment value is set by an administrator in the console through the audited `admin_update_settings`, never by a migration. The function and the App settings page are built (step B45): an administrator with MFA saves a value with a written reason, and the old and new value go to the audit log. **No browser can reach the page yet**, because the console sign-in is not finished (chapter 07), and no run of the call on a host is recorded (UNVERIFIED). Until it is, STI does not change these two values by hand in the database: raise the matter before a release that needs one, or record an exception in the go-live checklist (chapter 12).
+- Design 09 §6.2 item 6 says a per-environment value is set by an administrator in the console through the audited `admin_update_settings`, never by a migration. The function and the App settings page are built (step B45): an administrator with MFA saves a value with a written reason, and the old and new value go to the audit log. **No console sign-in has been run on a host** (chapter 07), and no run of the call there is recorded (UNVERIFIED). Until it is, STI does not change these two values by hand in the database: raise the matter before a release that needs one, or record an exception in the go-live checklist (chapter 12).
 - Design 09 §6.4 also says a change that breaks the app raises `app.min_version` in the same pull request. How that fits item 6 is not settled in the design (UNVERIFIED: settle it before B108).
 
 ## Tagged releases
@@ -87,7 +87,7 @@ At this draft's date the `release.yml` workflow and the runbook `docs/runbooks/r
 ## Verification
 
 - The deployment log ends with `deployed <commit>` and `smoke: OK`.
-- `readlink /opt/cousj/current` names the commit, and `sudo infra/scripts/host-audit.sh` ends with `host-audit: OK`.
+- `readlink /opt/cousj/current` names the commit, and `sudo /opt/cousj/current/infra/scripts/host-audit.sh` ends with `host-audit: OK`.
 - `ops-health` reports the release and no stale job.
 - A pre-deploy dump of this release exists in `/opt/cousj/backups/pre-deploy/`.
 
@@ -98,5 +98,5 @@ See chapter 06c. In short: a release that fails its own smoke test is put back b
 ## Pausing and replaying on staging
 
 - To stop the automatic staging deployments, set the repository variable `STAGING_DEPLOY` to anything but `on`. Runs are then skipped; set it back to `on` to resume. A later push deploys the head of `main`; nothing is replayed.
-- To deploy a particular older commit of `main`, start the `deploy-staging` workflow by hand and give the commit; the host refuses a commit that is not on `main`.
-- A deployment that waits for another one is queued (only the newest waiting run is kept); do not cancel a running one.
+- To deploy a particular older commit of `main`, start the `deploy-staging` workflow by hand and give the commit; the host refuses a commit that is not on `main`, and an older commit that predates the host-file, node-image and functions-tree checks of the current script (it says why and changes nothing).
+- A deployment that waits for another one is queued (only the newest waiting run is kept); do not cancel a running one. A run that reaches the host while it is locked waits and retries, as above.

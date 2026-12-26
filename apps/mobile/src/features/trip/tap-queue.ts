@@ -22,6 +22,8 @@ export interface QueuedTap {
   tripId: string;
   /** The trip-wide Arrived: not sent once a tap before it was refused. */
   wholeTrip?: boolean;
+  /** Changes nothing the trip page shows (a quick reply): its delivery does not read the trip again. */
+  quiet?: boolean;
   send: (eventId: string, signal: AbortSignal) => Promise<RpcResult<unknown>>;
 }
 
@@ -38,11 +40,19 @@ export interface TripTaps {
   waiting: boolean;
   /** Why the server refused a tap of this trip. */
   refused: AppError | null;
+  /** The refused tap was a quiet one (a quick reply), which says nothing about the trip itself. */
+  refusedQuiet: boolean;
   /** Taps of this trip that got through so far: the screen reads the trip again when it moves. */
   delivered: number;
 }
 
-const NONE: TripTaps = { sending: false, waiting: false, refused: null, delivered: 0 };
+const NONE: TripTaps = {
+  sending: false,
+  waiting: false,
+  refused: null,
+  refusedQuiet: false,
+  delivered: 0,
+};
 
 let queue: Entry[] = [];
 /** The event id of a refused tap, so the same tap asked again keeps it (03 §1.4). */
@@ -51,7 +61,8 @@ const trips = new Map<string, TripTaps>();
 const listeners = new Set<() => void>();
 /** Moves on every clear, so the answer of a send it overtook is dropped. */
 let generation = 0;
-let sending = false;
+/** The round of sends under way, so a second caller waits for it instead of starting another. */
+let round: Promise<void> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let account: { stop(): void } | null = null;
 let unwatchConnection: (() => void) | null = null;
@@ -95,35 +106,42 @@ async function attempt(tap: Entry): Promise<AppError | null> {
   }
 }
 
-async function flush(): Promise<void> {
-  if (sending) return;
-  sending = true;
+function flush(): Promise<void> {
+  round ??= sendAll().finally(() => {
+    round = null;
+  });
+  return round;
+}
+
+async function sendAll(): Promise<void> {
   const started = generation;
-  try {
-    for (let tap = queue[0]; tap !== undefined; tap = queue[0]) {
-      const error = await attempt(tap);
-      if (started !== generation) return;
-      if (error?.code === 'network' || error?.code === 'timeout') {
-        for (const waiting of queue) waiting.held = true;
-        for (const waiting of queue) changed(waiting.tripId, {});
-        break;
-      }
-      // withdrawn while on its way: whatever the answer, the member has since done something else
-      const withdrawn = !queue.includes(tap);
-      queue = queue.filter((other) => other !== tap);
-      if (error !== null && withdrawn) {
-        changed(tap.tripId, {});
-      } else if (error === null) {
-        refusedIds.delete(tap.key);
-        changed(tap.tripId, { delivered: (trips.get(tap.tripId) ?? NONE).delivered + 1 });
-      } else {
-        refusedIds.set(tap.key, tap.eventId);
-        queue = queue.filter((other) => !(other.wholeTrip && other.tripId === tap.tripId));
-        changed(tap.tripId, { refused: { code: error.code, params: error.params ?? {} } });
-      }
+  for (let tap = queue[0]; tap !== undefined; tap = queue[0]) {
+    const error = await attempt(tap);
+    if (started !== generation) return;
+    if (error?.code === 'network' || error?.code === 'timeout') {
+      for (const waiting of queue) waiting.held = true;
+      for (const waiting of queue) changed(waiting.tripId, {});
+      break;
     }
-  } finally {
-    sending = false;
+    // withdrawn while on its way: whatever the answer, the member has since done something else
+    const withdrawn = !queue.includes(tap);
+    queue = queue.filter((other) => other !== tap);
+    if (error !== null && withdrawn) {
+      changed(tap.tripId, {});
+    } else if (error === null) {
+      refusedIds.delete(tap.key);
+      changed(
+        tap.tripId,
+        tap.quiet === true ? {} : { delivered: (trips.get(tap.tripId) ?? NONE).delivered + 1 },
+      );
+    } else {
+      refusedIds.set(tap.key, tap.eventId);
+      queue = queue.filter((other) => !(other.wholeTrip && other.tripId === tap.tripId));
+      changed(tap.tripId, {
+        refused: { code: error.code, params: error.params ?? {} },
+        refusedQuiet: tap.quiet === true,
+      });
+    }
   }
   if (queue.length === 0) rest();
   else schedule();
@@ -169,6 +187,15 @@ export function withdrawTap(key: string): void {
 
 export function tapsWaiting(tripId: string): boolean {
   return queue.some((tap) => tap.tripId === tripId);
+}
+
+/**
+ * Sends what waits now, for a write that must not overtake the trip's taps (Interrupt trip would cancel the
+ * seat a waiting Absent is about). False when one of them still has no answer.
+ */
+export async function sendTapsNow(tripId: string): Promise<boolean> {
+  if (tapsWaiting(tripId)) await flush();
+  return !tapsWaiting(tripId);
 }
 
 /** A new tap of the trip: the last refusal is no longer news. */

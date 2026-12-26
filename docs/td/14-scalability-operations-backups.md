@@ -39,6 +39,7 @@ Search uses a route corridor in PostGIS with spatial indexes ([chapter 09](09-ma
 | `trip-tick`, `outbox-sweep`            | every minute                   |
 | `auto-close`, `moderation-expiry`      | every 5 minutes                |
 | `push-receipts`                        | every 15 minutes               |
+| `route-retry`                          | every 10 minutes               |
 | `materialise-series`, `export-sweep`   | hourly                         |
 | `privacy-retention`, `core-invariants` | daily                          |
 
@@ -48,10 +49,10 @@ No error-tracking server is run and no error-reporting SDK ships (decision of 15
 
 | Signal                                         | What it does                                                                                                                                                                                                           |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ops-health` (`supabase/functions/ops-health`) | token-protected; database, routing, push outbox, failed or stale jobs, backup age, disk use. It never returns member data                                                                                              |
+| `ops-health` (`supabase/functions/ops-health`) | token-protected; database, routing, push outbox, failed or stale jobs, backup age, disk use. It never returns member data (`health.test.ts`)                                                                           |
 | `uptime-probe`                                 | a GitHub Actions workflow, every two hours, checks the public hosts and certificates; a failed run is the alert ([runbook](../runbooks/uptime-probe.md)). No record shows that it has been switched on and has alerted |
-| Logs                                           | Docker logs rotate at 10 MB × 5 files per service; Caddy's access log masks addresses, drops query strings and credentials, and is kept 14 days at most (`infra/caddy/Caddyfile.tmpl`)                                 |
-| Audit log                                      | a chained, append-only table; `private.verify_audit_chain()` checks it                                                                                                                                                 |
+| Logs                                           | Docker logs rotate at 10 MB × 5 files per service; Caddy's access log masks addresses, drops query strings and credentials, and is kept 14 days at most (`infra/caddy/Caddyfile.tmpl`, `caddyfile.test.ts`)            |
+| Audit log                                      | a chained, append-only table; `private.verify_audit_chain()` checks it (`02-audit-log.test.sql`)                                                                                                                       |
 
 The logging rules (what a log line may contain) are in design 01 §14.1 and §14.2. Full detail: [deployment guide, chapter 10](../dg/10-monitoring-and-alerting.md).
 
@@ -66,7 +67,10 @@ The logging rules (what a log line may contain) are in design 01 §14.1 and §14
 | Restore                 | into a scratch database by default; `--live` needs a typed phrase (`restore.sh`)                                             |
 | Recovery point, staging | 24 hours                                                                                                                     |
 
-- **No record in the repository shows a backup or a restore drill run on the staging host.** No restore time is known. The scripts are tested by `tools/checks/backup-scripts.test.ts`.
+- The first scheduled staging backup that passed ran on 24 Dec 2026 at 00:30 UTC, as reported by the project owner on 24 Dec 2026 (decisions log); no output of that run is kept in the repository.
+- A restore drill on the local stack (`pnpm drill:restore`: back up, restore into a scratch database, replace the local database, check it) passed on 24 Dec 2026 ([record](../../evidence/steps/b17/restore-drill-local.md)). It does not prove the staging host, the Azure repository, the timers or a restore of the storage files.
+- **No record shows a restore drill on the staging host**, and no restore time there is known. The scripts are tested by `tools/checks/backup-scripts.test.ts`.
+- After a live restore, the [runbook](../runbooks/backups.md) has the retention job run by hand and unsent pushes cancelled before the deploy.
 - **Not built:** replaying account deletions after a restore; continuous WAL archiving for production (the design's recovery point of 5 minutes).
 - Procedure: [backups runbook](../runbooks/backups.md) and [deployment guide, chapter 09](../dg/09-backups-and-restore.md).
 

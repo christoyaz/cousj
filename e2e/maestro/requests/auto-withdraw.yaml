@@ -1,0 +1,117 @@
+# req-02 (05 §19.2, M13; 03 RQ-4, DL-18; demo script DS-04's "on request"): a passenger's other pending request is
+# withdrawn by itself when a driver accepts one. Rana Nassar asks Karim Haddad for T1 (to CST) and Rita Hamdan for U05 (to
+# CFDSS), both from the common spot Jal el Dib, which both lines pass (tools/seed `nearestKm`, 0.00 km). Karim accepts
+# Rana's request; Rana's Requests then shows the History cards "Accepted your request" (Karim's) and "Withdrawn
+# automatically: another request was accepted" (Rita's; the flow reads the two texts, not the names); Rita's inbox says "Request closed for you".
+# State it needs: `pnpm demo:reset --target local` just before, the local stack with the trip-quote function (Accept waits
+# for it), a day after the reset that is not a Monday (T1 then falls on the same Beirut date as U05, the day after the
+# reset, which the withdrawal needs: same date and direction), the day chip given as `-e SEARCH_DAY="Tomorrow"` (default
+# Tomorrow), and the persona password. Five sign-ins (Rana twice, Karim, Rana, Rita): the runner gives CLEAR_CHROME=yes (tools/ci/maestro-run.ts flowEnv; an
+# emulator only; it deletes all of Chrome's data). Not tagged `core`: it needs this state and three personas, which the
+# runner does not all feed; `--suite requests` runs it with accept-with-warning.yaml, on a day that suits it
+# (above: on a Sunday it fails in words at the driver's row).
+# The "Accept anyway" sheet is answered if it shows, and not asserted (as req-01).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 25 Dec 2026. Not covered:
+# the pin at the spot is not proven to be on both drivers' ways (search lists only trips within the detour), so a
+# search with no row would stop the flow at the driver's row, in words.
+appId: app.cousj.dev
+tags:
+  - requests
+  - scene:DS-04
+---
+# Rana asks Karim (T1) and Rita (U05) for a seat on the same day.
+- runFlow:
+    file: ../common/request-from-spot.yaml
+    env:
+      PERSONA_USERNAME: 'rana.nassar'
+      CAMPUS_CODE: 'CST'
+      SPOT_NAME: 'Jal el Dib'
+      DAY: "${typeof SEARCH_DAY !== 'undefined' && SEARCH_DAY || 'Tomorrow'}"
+      DRIVER_NAME: 'Karim Haddad'
+- takeScreenshot: req-02-asked-karim
+- runFlow:
+    file: ../common/request-from-spot.yaml
+    env:
+      PERSONA_USERNAME: 'rana.nassar'
+      CAMPUS_CODE: 'CFDSS'
+      SPOT_NAME: 'Jal el Dib'
+      DAY: "${typeof SEARCH_DAY !== 'undefined' && SEARCH_DAY || 'Tomorrow'}"
+      DRIVER_NAME: 'Rita Hamdan'
+- takeScreenshot: req-02-asked-rita
+# Karim accepts Rana's request.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'karim.haddad'
+- tapOn: 'Requests.*'
+- extendedWaitUntil:
+    visible: 'Rana Nassar, .*Asks for a seat.*'
+    timeout: 30000
+- tapOn: 'Rana Nassar, .*Asks for a seat.*'
+- extendedWaitUntil:
+    visible: 'Adds \d+ min · at CST .*'
+    timeout: 60000
+- tapOn:
+    id: 'action-bar-primary'
+- extendedWaitUntil:
+    visible:
+      id: 'accept-anyway-confirm|trip.driver.sheet'
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: 'accept-anyway-confirm'
+    commands:
+      - tapOn:
+          id: 'accept-anyway-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 60000
+- takeScreenshot: req-02-accepted
+# Rana: Karim's answer and Rita's closed request are both History cards, and nothing is left pending.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'rana.nassar'
+- tapOn: 'Requests.*'
+- extendedWaitUntil:
+    visible: '.*Withdrawn automatically: another request was accepted.*'
+    timeout: 30000
+# The History cards may sit below the fold on a small screen.
+- scrollUntilVisible:
+    element: '.*Accepted your request.*'
+- assertVisible: '.*Withdrawn automatically: another request was accepted.*'
+- assertVisible: 'History'
+- assertNotVisible: 'Your request · .*'
+- takeScreenshot: req-02-history
+# Rita: the inbox says her request was closed, and her To answer list no longer has Rana.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'rita.hamdan'
+- extendedWaitUntil:
+    visible:
+      id: 'home.bell'
+    timeout: 30000
+- tapOn:
+    id: 'home.bell'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.list'
+    timeout: 30000
+- extendedWaitUntil:
+    visible: '.*Request closed for you.*'
+    timeout: 30000
+- takeScreenshot: req-02-inbox
+- back
+- tapOn: 'Requests.*'
+# Her seeded requests (Christelle Saliba, Ali Fares) are the proof that the list has loaded.
+- extendedWaitUntil:
+    visible: 'Christelle Saliba, .*Asks for a seat.*'
+    timeout: 30000
+- assertNotVisible: 'Rana Nassar, .*Asks for a seat.*'
+- takeScreenshot: req-02-rita

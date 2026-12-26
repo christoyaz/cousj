@@ -7,6 +7,7 @@
 // `{point, locality}`. Such a stop is read strictly: one with both a centre and a point, or with an owner, a label,
 // a seq or a time, makes the whole answer null, so a screen never draws a passenger's point from an area row.
 import { z } from 'zod';
+import { memberRatingsShape, toMemberRatings, type MemberRatings } from './member-ratings.ts';
 
 /** A trip's direction (02 `trip_direction`). */
 export const TRIP_DIRECTIONS = ['to_campus', 'from_campus'] as const;
@@ -80,12 +81,20 @@ export interface SearchTrip {
    */
   routeParts: readonly string[];
   /** The driver's full name and the earned mark, a boolean only (S0-35); no id. */
-  driver: { firstName: string; lastName: string; verified: boolean };
+  driver: { firstName: string; lastName: string; verified: boolean } & MemberRatings;
   estDetourS: number;
   timeDeltaS: number;
   routeFraction: number;
   /** To the campus, the estimated pickup (04 §2.5); null from it, or when the trip has no route duration. */
   estPickupEtaAt: string | null;
+  /**
+   * The server's refined detour (04 §2.5, B30 part 2), only on a row the search-trips function refined: whole
+   * `match.detour_bucket_s` seconds, its minutes and whether the stop would put the trip past its promise. Never an
+   * exact figure: those would place another rider's stop (08 V-9). A passenger's card shows no detour (S0-58).
+   */
+  detourS?: number;
+  detourMinDisplay?: number;
+  breaksPromise?: boolean;
   stops: readonly SearchStop[];
 }
 
@@ -168,13 +177,27 @@ const row = z
     series_weekdays: seriesWeekdays,
     route: text.optional(),
     route_parts: z.array(text).min(1).optional(),
-    driver: z.object({ first_name: text, last_name: text, verified: z.boolean() }),
+    driver: z.object({
+      first_name: text,
+      last_name: text,
+      verified: z.boolean(),
+      ...memberRatingsShape,
+    }),
     est_detour_s: z.int().min(0),
     time_delta_s: z.int(),
     route_fraction: z.number().min(0).max(1),
     est_pickup_eta_at: timestamp.nullable(),
+    detour_s: z.int().min(0).optional(),
+    detour_min_display: z.int().min(0).optional(),
+    breaks_promise: z.boolean().optional(),
     stops: z.array(z.unknown()).min(2),
   })
+  // The three refined fields come together or not at all.
+  .refine(
+    (r) =>
+      (r.detour_s === undefined) === (r.detour_min_display === undefined) &&
+      (r.detour_s === undefined) === (r.breaks_promise === undefined),
+  )
   // To a campus the trip has its promise; from it, neither the promise nor a pickup estimate (03 §4.4).
   // Exactly one form of the route (B33 part 2d moves `route` to `route_parts`).
   .refine((r) => (r.route === undefined) !== (r.route_parts === undefined))
@@ -213,15 +236,41 @@ export function parseSearchTrips(answer: unknown): readonly SearchTrip[] | null 
         firstName: r.driver.first_name,
         lastName: r.driver.last_name,
         verified: r.driver.verified,
+        ...toMemberRatings(r.driver),
       },
       estDetourS: r.est_detour_s,
       timeDeltaS: r.time_delta_s,
       routeFraction: r.route_fraction,
       estPickupEtaAt: r.est_pickup_eta_at,
+      ...(r.detour_s === undefined
+        ? {}
+        : {
+            detourS: r.detour_s,
+            detourMinDisplay: r.detour_min_display as number,
+            breaksPromise: r.breaks_promise as boolean,
+          }),
       stops: stops as SearchStop[],
     });
   }
   return trips;
+}
+
+const answer = z.strictObject({
+  mode: z.enum(['refined', 'estimates_only']),
+  results: z.unknown(),
+});
+
+/**
+ * The search-trips function's answer (04 §2.5): `refined`, or `estimates_only` when OSRM or the refine failed (then
+ * the rows are search_trips' own, in its own order). Malformed is null.
+ */
+export function parseSearchAnswer(
+  value: unknown,
+): { mode: 'refined' | 'estimates_only'; trips: readonly SearchTrip[] } | null {
+  const parsed = answer.safeParse(value);
+  if (!parsed.success) return null;
+  const trips = parseSearchTrips(parsed.data.results);
+  return trips === null ? null : { mode: parsed.data.mode, trips };
 }
 
 const recent = z

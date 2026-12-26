@@ -53,6 +53,8 @@ export async function editQuote(
   departureAt: Date,
   osrm: Osrm,
   requestedBy: string,
+  /** `recompute` (recompute.ts) keeps every pickup's promise (DL-2); `edit` plans with none. */
+  mode: 'edit' | 'recompute' = 'edit',
 ): Promise<EditQuote> {
   const s = ctx.settings;
   const toCampus = ctx.direction === 'to_campus';
@@ -60,7 +62,8 @@ export async function editQuote(
   const points: LngLat[] = stops.map((x) => x.point);
 
   // 04 §3.3.2: one route through the stops. Any OSRM answer that is not a route (down, unset, no road) gives the
-  // stored legs, with the straight line where one is missing: the trip already runs on these stops.
+  // stored legs, with the straight line where one is missing or where a removed stop leaves a gap (below): the trip
+  // already runs on these stops.
   let estimated = false;
   let legs: Leg[];
   let line: LngLat[];
@@ -74,20 +77,29 @@ export async function editQuote(
     estimated = true;
     line = points;
     legs = stops.slice(1).map((x, k): Leg => {
-      if (x.leg_distance_m !== null && x.leg_duration_s !== null)
+      // private.release_booking only marks a removed stop, so the live seqs may have a gap: the leg after it may have
+      // been measured from the removed stop, not from the live one before it, so it is not trusted: the straight line
+      // (04 §3.7). A committed edit keeps the gap but rewrites the legs, so this can undo a good leg while OSRM is down.
+      // The stop before it with no legs of its own (a renewed seat's stop is inserted with none, private.renew_series_bookings)
+      // gives the same: the leg after it was measured from the stop before the insertion (an origin has none, k = 0).
+      const before = stops[k]!;
+      const measured =
+        x.seq === before.seq + 1 &&
+        (k === 0 || (before.leg_distance_m !== null && before.leg_duration_s !== null));
+      if (measured && x.leg_distance_m !== null && x.leg_duration_s !== null)
         return { distanceM: x.leg_distance_m, durationS: x.leg_duration_s };
       return fallbackLeg(points[k]!, points[k + 1]!);
     });
   }
 
-  // 04 §3.4: the ETA chain from the new departure, no promise to wait for.
+  // 04 §3.4: the ETA chain from the departure. An edit has no promise to wait for; a recompute waits for each (DL-2).
   const holidays = new Set(ctx.holidays);
   const after = stops.slice(1);
   const arrivals = planStopTimes(
     legs.map((l) => l.durationS),
     departureAt,
     after.map((x) => x.kind as StopKind),
-    after.map(() => null),
+    after.map((x) => (mode === 'recompute' && x.promised_at ? new Date(x.promised_at) : null)),
     {
       factors: s.tod_factors,
       sliceS: s.slice_s,
@@ -139,13 +151,13 @@ export async function editQuote(
   );
 
   const stored = {
-    mode: 'edit',
+    mode,
     trip_id: ctx.trip_id,
     route_version: ctx.route_version,
     requested_by: requestedBy,
     inputs_hash: await sha256Hex(
       JSON.stringify([
-        'edit',
+        mode,
         ctx.trip_id,
         ctx.route_version,
         departureAt.toISOString(),

@@ -3,10 +3,14 @@
 // didn't come and I've arrived each send one fresh event id; the quick replies go to the trip's conversation.
 // get_trip is read through useTrip (a fake here; its page goes through the real parsePassengerTrip); every other
 // call goes to a fake Supabase client.
+import { AccessibilityInfo, Platform } from 'react-native';
 import { parsePassengerTrip } from '@cousj/schemas';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import type { TestInstance } from 'test-renderer';
+import { formatTime } from '../../../lib/time';
 import { renderWithI18n } from '../../../test/render';
 import type { LiveCarView } from '../../live/live-car';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { TripDayRoute } from '../screens/TripDayRoute';
 
 type Answer = { data: unknown; error: unknown; status: number };
@@ -17,6 +21,7 @@ let mockRespond: (call: Call) => Promise<Answer>;
 const mockPush = jest.fn<undefined, [unknown]>();
 const mockRefetch = jest.fn();
 let mockKeys = 0;
+let mockFocused = true;
 let mockNow = new Date('2026-12-18T07:00:00+02:00');
 let mockTrip: unknown;
 
@@ -80,6 +85,7 @@ jest.mock('../../../lib/supabase', () => ({
 }));
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
+  useIsFocused: () => mockFocused,
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => ({ tripId: TRIP }),
 }));
@@ -216,6 +222,7 @@ beforeEach(() => {
   mockCar = null;
   mockCarCalls.length = 0;
   mockMapProps = {};
+  mockFocused = true;
   serve();
 });
 
@@ -245,6 +252,113 @@ describe('TripDayRoute for a booked passenger', () => {
     expect(screen.queryByText('Pickup')).not.toBeOnTheScreen();
   });
 
+  describe('the map chips (07 §5.3; S0-34: the passenger reads "You", never another rider)', () => {
+    const chipTexts = () => (mockMapProps['chips'] as { text: string }[]).map((chip) => chip.text);
+    const hhmm = (iso: string) => formatTime(new Date(iso));
+
+    it("writes You on my own stop and the campus's time at the campus", async () => {
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('Pickup');
+      expect(mockMapProps['chips']).toEqual([
+        { at: { lat: 33.91, lng: 35.56 }, text: `You · ${hhmm(T('07:41'))}` },
+        { at: { lat: 33.95, lng: 35.6 }, text: `CST by ${hhmm(T('08:30'))}` },
+      ]);
+    });
+
+    it('writes no campus chip on the way home', async () => {
+      mockTrip = page({ direction: 'from_campus' });
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByRole('button', { name: /^Maya Khoury/ });
+      expect(chipTexts()).toEqual([`You · ${hhmm(T('07:41'))}`]);
+    });
+
+    const live = (seconds: string) => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = {
+        marker: null,
+        line: { kind: 'live' },
+        eta: { stops: [{ seq: 1, at: new Date(seconds).getTime() }], campusAt: null },
+      };
+    };
+
+    it.each([
+      ['an early car: never before the promise', T('07:34'), '07:41'],
+      ['the minute rounded as the card rounds it', '2026-12-18T07:46:40+02:00', '07:47'],
+    ])('reads the same time as the pickup range (%s)', async (_case, eta, shown) => {
+      live(eta);
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('On the way · live');
+      expect(chipTexts()[0]).toBe(`You · ${hhmm(T(shown))}`);
+    });
+
+    it('drops You once I am on board to the campus, and keeps the promise', async () => {
+      mockNow = at('07:50');
+      mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('by 08:30');
+      expect(chipTexts()).toEqual([`CST by ${hhmm(T('08:30'))}`]);
+    });
+
+    it('keeps You on my drop-off while I ride home', async () => {
+      mockNow = at('07:50');
+      mockTrip = page(
+        { status: 'in_progress', direction: 'from_campus' },
+        { status: 'boarded', boardedAt: T('07:26') },
+      );
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByRole('button', { name: /^Maya Khoury/ });
+      expect(chipTexts()).toEqual([`You · ${hhmm(T('07:41'))}`]);
+    });
+
+    it('writes no chip once the trip is over', async () => {
+      mockTrip = page({ status: 'cancelled' });
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByTestId('route-map', { includeHiddenElements: true });
+      expect(chipTexts()).toEqual([]);
+    });
+
+    it('places no You when two stops could be mine', async () => {
+      const trip = page();
+      const mine = trip.stops.find((s) => s.kind === 'pickup');
+      if (mine === undefined) throw new Error('no pickup stop');
+      mockTrip = {
+        ...trip,
+        stops: [
+          ...trip.stops,
+          { ...mine, seq: 3, etaAt: T('07:35'), point: { lat: 33.92, lng: 35.57 } },
+        ],
+      };
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('Pickup');
+      expect(chipTexts()).toEqual([`CST by ${hhmm(T('08:30'))}`]);
+    });
+
+    it('labels the campus once: the chip on the way there, the name on the way home', async () => {
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('Pickup');
+      expect(mockMapProps['campus']).not.toHaveProperty('shortName');
+      mockTrip = page({ direction: 'from_campus' });
+      await act(() => mockTopicChanged?.());
+      await waitFor(() =>
+        expect(mockMapProps['campus']).toHaveProperty('shortName', 'CST Mar Roukoz'),
+      );
+    });
+
+    it('takes the live time of my stop once the driver shares it', async () => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = {
+        marker: null,
+        line: { kind: 'live' },
+        eta: { stops: [{ seq: 1, at: at('07:47').getTime() }], campusAt: null },
+      };
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('On the way · live');
+      expect(chipTexts()[0]).toBe(`You · ${hhmm(T('07:47'))}`);
+    });
+  });
+
   describe('the live car (B38a; 05 M36 ride status and live states)', () => {
     const underWay = () => {
       mockNow = at('07:50');
@@ -264,6 +378,37 @@ describe('TripDayRoute for a booked passenger', () => {
       await renderWithI18n(<TripDayRoute />);
       expect(await screen.findByText('07:45\u2009\u2060–\u2009\u206007:49')).toBeOnTheScreen();
       expect(screen.getByText('On the way · live')).toBeOnTheScreen();
+    });
+
+    const NOTICE =
+      "The driver's position is shown to you only for this trip. Don't record or share it.";
+    const car = (kind: 'live' | 'stale', marker: boolean) => ({
+      line: kind === 'live' ? { kind } : { kind, elapsedMs: 90_000 },
+      marker: marker ? { lat: 33.9, lng: 35.5, stale: kind === 'stale' } : null,
+    });
+
+    it.each(['live', 'stale'] as const)(
+      'shows the passenger what a %s position is for, while it is on the map (08 L-10)',
+      async (kind) => {
+        mockNow = at('07:30');
+        mockTrip = page({ status: 'in_progress' });
+        mockCar = car(kind, true);
+        await renderWithI18n(<TripDayRoute />);
+        expect(await screen.findByText(NOTICE)).toBeOnTheScreen();
+      },
+    );
+
+    it.each([
+      ['before the first position', car('live', false)],
+      ['once sharing ended', { line: { kind: 'ended' as const }, marker: null }],
+      ['when not shared', { line: { kind: 'notShared' as const }, marker: null }],
+    ])('shows no notice %s (08 L-10)', async (_when, value) => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = value;
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByTestId('tripday.sheet')).toBeOnTheScreen();
+      expect(screen.queryByText(NOTICE)).not.toBeOnTheScreen();
     });
 
     /** My trip with a second rider picked up at a place of the same name, earlier on the route. */
@@ -402,6 +547,7 @@ describe('TripDayRoute for a booked passenger', () => {
 
     it.each([
       ['ended', 'Sharing ended'],
+      ['endedLimit', 'Sharing ended (time limit)'],
       ['notShared', 'Live location not shared for this trip'],
     ] as const)('says "%s" in words, with no car', async (kind, text) => {
       underWay();
@@ -530,6 +676,21 @@ describe('TripDayRoute for a booked passenger', () => {
     });
   });
 
+  it("says the driver's car under the driver (05 M36 peek, X1)", async () => {
+    serve({
+      get_trip_vehicle: () =>
+        ok({
+          make: 'Zephyrine',
+          model: 'Moulin',
+          category: 'family_sedan',
+          colour: 'grey',
+          plate: 'X424242',
+        }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Grey Zephyrine Moulin · X 424242')).toBeOnTheScreen();
+  });
+
   it('opens the driver person card from the driver row', async () => {
     mockNow = at('07:50');
     mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:44') });
@@ -537,7 +698,7 @@ describe('TripDayRoute for a booked passenger', () => {
     await fireEvent.press(await screen.findByRole('button', { name: /^Maya Khoury/ }));
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/person/[userId]',
-      params: { userId: DRIVER },
+      params: { userId: DRIVER, context: `trip:${TRIP}` },
     });
   });
 });
@@ -749,6 +910,58 @@ describe('TripDayRoute for a passenger: the wrap-up sheet (M40, S0-116)', () => 
   });
 });
 
+describe('TripDayRoute for a passenger: the wrap-up of a seat completed on an interrupted trip (TR-7)', () => {
+  const answer = {
+    trip_id: TRIP,
+    trip_status: 'cancelled',
+    arrived_at: null,
+    bookings: [
+      {
+        booking_id: BOOKING,
+        status: 'completed',
+        arrival: { at: T('08:19'), source: 'passenger_tap' },
+        late: null,
+        no_show: null,
+      },
+    ],
+  };
+  const interrupted = (seat: string) => {
+    mockNow = at('08:30');
+    mockTrip = page({ status: 'cancelled' }, { status: seat });
+  };
+
+  it('opens with my result, titled without an arrival', async () => {
+    interrupted('completed');
+    serve({ get_trip_wrap_up: () => ok(answer) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Dropped off')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Trip finished' })).toBeOnTheScreen();
+  });
+
+  it('reads nothing for a seat that did not complete', async () => {
+    interrupted('confirmed');
+    serve({ get_trip_wrap_up: () => ok(answer) });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('tripday.sheet');
+    expect(calls('get_trip_wrap_up')).toHaveLength(0);
+  });
+
+  it('closes by itself when the server has no result for this cancellation', async () => {
+    interrupted('completed');
+    serve({
+      get_trip_wrap_up: () => ({
+        data: null,
+        error: { code: 'PT409', message: 'invalid_state', details: '{}' },
+        status: 409,
+      }),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('button', { name: /^Maya Khoury/ })).toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeOnTheScreen();
+  });
+});
+
 describe('TripDayRoute for a passenger: contesting the absent mark (M41, S0-116)', () => {
   const MARK = { by: 'passenger', at: T('07:52'), contest_until: T('23:00'), status: 'pending' };
   const wrapUp = (seat: Record<string, unknown>) => ({
@@ -801,4 +1014,228 @@ describe('TripDayRoute for a passenger: contesting the absent mark (M41, S0-116)
     await screen.findByTestId('wrapup.seat');
     expect(screen.queryByRole('button', { name: "Something's wrong?" })).not.toBeOnTheScreen();
   });
+});
+
+describe('TripDayRoute for a passenger: my mark or my result while the trip still runs (05 M39, M40, §6.8)', () => {
+  const MARK = { by: 'passenger', at: T('07:52'), contest_until: T('23:00'), status: 'pending' };
+  const underWay = (seat: Record<string, unknown>) => ({
+    trip_id: TRIP,
+    trip_status: 'in_progress',
+    arrived_at: null,
+    bookings: [{ booking_id: BOOKING, arrival: null, late: null, no_show: null, ...seat }],
+  });
+
+  it('tells a passenger marked absent, with the contest, without a notice and while the trip runs', async () => {
+    mockNow = at('07:55');
+    mockTrip = page({ status: 'in_progress' }, { status: 'no_show' });
+    serve({ get_trip_wrap_up: () => ok(underWay({ status: 'no_show', no_show: MARK })) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('header', { name: 'Marked as absent' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: "Something's wrong?" })).toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')[0]?.args).toEqual({ p_trip_id: TRIP });
+  });
+
+  // The driver interrupted the trip (status cancelled): a seat marked absent keeps its contest (03 §4.7, B38 fault 10).
+  const interrupted = (seat: Record<string, unknown>) => ({
+    ...underWay(seat),
+    trip_status: 'cancelled',
+  });
+
+  it('opens the wrap-up for a seat marked absent on an interrupted trip, hides the day behind it, Done shows the day', async () => {
+    mockNow = at('07:55');
+    mockTrip = page({ status: 'cancelled' }, { status: 'no_show' });
+    serve({ get_trip_wrap_up: () => ok(interrupted({ status: 'no_show', no_show: MARK })) });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByRole('header', { name: 'Marked as absent' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: "Something's wrong?" })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Maya Khoury/ })).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('button', { name: /^Maya Khoury/ })).toBeOnTheScreen();
+  });
+
+  it.each(['disputed'])(
+    'opens no wrap-up on an interrupted trip for a seat that reads %s, and leaves the day readable',
+    async (status) => {
+      mockNow = at('07:55');
+      mockTrip = page({ status: 'cancelled' }, { status });
+      serve({ get_trip_wrap_up: () => ok(interrupted({ status })) });
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByRole('button', { name: /^Maya Khoury/ })).toBeOnTheScreen();
+      expect(calls('get_trip_wrap_up')).toHaveLength(0);
+    },
+  );
+
+  it('shows my result once my seat is done, while the trip goes on for the others', async () => {
+    mockNow = at('08:20');
+    mockTrip = page({ status: 'in_progress' }, { status: 'completed', boardedAt: T('07:42') });
+    serve({
+      get_trip_wrap_up: () =>
+        ok(underWay({ status: 'completed', arrival: { at: T('08:19'), source: 'driver_tap' } })),
+    });
+    await renderWithI18n(<TripDayRoute />);
+    expect(await screen.findByText('Dropped off')).toBeOnTheScreen();
+    expect(calls('get_trip_wrap_up')).toHaveLength(1);
+  });
+
+  it('opens nothing for a seat that is waiting or on board while the trip runs', async () => {
+    mockNow = at('07:55');
+    mockTrip = page({ status: 'in_progress' }, { status: 'boarded', boardedAt: T('07:42') });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('tripday.sheet');
+    expect(calls('get_trip_wrap_up')).toHaveLength(0);
+  });
+});
+
+describe('TripDayRoute for a passenger: what the status line says (05 M36, 04 §5.1, §4.1)', () => {
+  it.each(['no_show', 'driver_no_show', 'disputed'])(
+    'a %s seat, which may not watch the car, does not read "On the way · live"',
+    async (status) => {
+      mockNow = at('08:00');
+      mockTrip = page({ status: 'in_progress' }, { status });
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByTestId('tripday.sheet', { includeHiddenElements: true });
+      expect(
+        screen.queryByText('On the way · live', { includeHiddenElements: true }),
+      ).not.toBeOnTheScreen();
+    },
+  );
+
+  it('says offline on the trip day, with the loaded trip kept (S-OFF, S0-70)', async () => {
+    mockNow = at('07:30');
+    mockTrip = page({ status: 'in_progress' });
+    setConnection({ offline: true });
+    try {
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByTestId('tripday.sheet');
+      expect(screen.getByText(/You're offline/)).toBeOnTheScreen();
+      expect(screen.getByText('Jdeideh bridge')).toBeOnTheScreen();
+    } finally {
+      resetConnection();
+    }
+  });
+
+  it('does not announce a change of the late line smaller than 2 min, and announces a bigger one (M36 A11y)', async () => {
+    const late = (hhmm: string): LiveCarView => ({
+      marker: null,
+      line: { kind: 'live' },
+      eta: { stops: [], campusAt: at(hhmm).getTime() },
+    });
+    const region = (node: TestInstance | null) => {
+      let up = node;
+      while (up !== null && up.props['accessibilityLiveRegion'] === undefined) up = up.parent;
+      return up?.props['accessibilityLiveRegion'] as string | undefined;
+    };
+    mockNow = at('07:50');
+    mockTrip = page({ status: 'in_progress' });
+    mockCar = late('08:35');
+    await renderWithI18n(<TripDayRoute />);
+    expect(region(await screen.findByText('Running late · at CST about 08:35'))).toBe('polite');
+    mockCar = late('08:36');
+    await act(() => mockTopicChanged?.());
+    expect(region(await screen.findByText('Running late · at CST about 08:36'))).toBe('none');
+    mockCar = late('08:38');
+    await act(() => mockTopicChanged?.());
+    expect(region(await screen.findByText('Running late · at CST about 08:38'))).toBe('polite');
+  });
+});
+
+// The status line is a live region, which only Android has.
+describe('TripDayRoute for a passenger on iOS: the status line is said (05 M36 A11y)', () => {
+  let said: string[];
+  beforeEach(() => {
+    said = [];
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation((words) => void said.push(words));
+    mockNow = at('07:50');
+    mockTrip = page({ status: 'in_progress' });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const become = async (car: LiveCarView) => {
+    mockCar = car;
+    await act(() => mockTopicChanged?.());
+  };
+  const late = (hhmm: string): LiveCarView => ({
+    marker: null,
+    line: { kind: 'live' },
+    eta: { stops: [], campusAt: at(hhmm).getTime() },
+  });
+
+  it.each([
+    ['ended', 'Sharing ended'],
+    ['notShared', 'Live location not shared for this trip'],
+  ] as const)('when it becomes %s', async (kind, words) => {
+    mockCar = { marker: null, line: { kind: 'live' } };
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('On the way · live');
+    said.length = 0;
+    await become({ marker: null, line: { kind } });
+    await screen.findByText(words);
+    expect(said).toEqual([words]);
+  });
+
+  it('when the late time moves by 2 min or more, not by less', async () => {
+    mockCar = late('08:35');
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Running late · at CST about 08:35');
+    said.length = 0;
+    await become(late('08:36'));
+    expect(said).toEqual([]);
+    await become(late('08:38'));
+    expect(said).toEqual(['Running late · at CST about 08:38']);
+  });
+
+  it('not again when the same late time comes back after a gap in the positions', async () => {
+    mockCar = late('08:35');
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Running late · at CST about 08:35');
+    said.length = 0;
+    await become({ ...late('08:35'), line: { kind: 'stale', elapsedMs: 60_000 } });
+    await become(late('08:35'));
+    expect(said).toEqual([]);
+  });
+
+  it('not again on the way back to the screen, but a time that moved meanwhile is said', async () => {
+    mockCar = late('08:35');
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Running late · at CST about 08:35');
+    said.length = 0;
+    mockFocused = false;
+    await become(late('08:35'));
+    mockFocused = true;
+    await become(late('08:35'));
+    expect(said).toEqual([]);
+    mockFocused = false;
+    await become(late('08:40'));
+    await become(late('08:41'));
+    mockFocused = true;
+    await become(late('08:41'));
+    expect(said).toEqual(['Running late · at CST about 08:41']);
+  });
+
+  it('not while the line counts how old the position is', async () => {
+    mockCar = { marker: null, line: { kind: 'stale', elapsedMs: 30_000 } };
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText(/30 s/);
+    expect(said).toEqual([]);
+  });
+
+  it('not while another screen covers the trip day', async () => {
+    mockFocused = false;
+    mockCar = { marker: null, line: { kind: 'ended' } };
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByTestId('tripday.sheet', { includeHiddenElements: true });
+    expect(said).toEqual([]);
+  });
+});
+
+it('names its sheet as it says the new height (05 §14)', async () => {
+  const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  said.mockClear();
+  await renderWithI18n(<TripDayRoute />);
+  expect(await screen.findByText('Pickup')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Trip day, (half|full) height$/));
 });

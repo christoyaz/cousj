@@ -40,6 +40,9 @@ export interface MemoryRow {
   deep_link: string | null;
   tickets: { id: string; token_id: string }[];
   last_error: string | null;
+  /** B34: the trip's departure instant and the recipient's side, as svc.outbox_claim hands them over. */
+  trip_at?: string | null;
+  role?: 'driver' | 'passenger' | null;
 }
 
 export class MemorySvc implements Svc {
@@ -124,6 +127,8 @@ export class MemorySvc implements Svc {
         priority: row.priority,
         collapse_key: null,
         deep_link: row.deep_link,
+        trip_at: row.trip_at ?? null,
+        role: row.role ?? null,
         tokens: [...(this.tokens.get(row.recipient) ?? [])],
       })),
     );

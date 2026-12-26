@@ -7,18 +7,21 @@
 // and uses this one read: it reads no second copy of the member, and a change of the account (here or on the Sanctions
 // page) makes the next view read it again. An admin also gets "Manage roles" under the panel, a link to the Staff page
 // (§9.6), where roles are granted and revoked. The Sanctions block and the report links come from the same read
-// (UserHistory.tsx); the X blocks (vehicle, ratings, wallet) are later parts. The server decides who may read and who
-// may act.
+// (UserHistory.tsx); the Ratings block (X4) shows when the server sends it; the other X blocks (vehicle, wallet) are
+// later parts. The server decides who may read and who may act.
 import { adminGetUser, type UserDetail } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { tk } from '@cousj/i18n';
 import { Link, useParams } from 'react-router';
 import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
+import { AuditTrail } from '../../components/AuditTrail';
 import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
+import { Button } from '../../components/ui/Button';
 import { DecideControls } from '../sanctions/DecideControls';
 import { statusLabel } from '../sanctions/labels';
 import { roleLabel } from '../staff/labels';
@@ -44,22 +47,36 @@ export function UserDetailPage() {
     queryFn: async ({ signal }) => unwrap(await adminGetUser(client, id.toLowerCase(), signal)),
   });
 
+  const failed = member.isError ? (
+    <div className="grid justify-items-start gap-4">
+      <ErrorMessage
+        code={member.error instanceof ReadFailure ? member.error.code : 'unknown'}
+        reference={reference}
+      />
+      <Button variant="outline" onClick={() => void member.refetch()} disabled={member.isFetching}>
+        {t('console.table.retry')}
+      </Button>
+    </div>
+  ) : null;
   let body: ReactNode;
   if (
     !valid ||
     (member.isError && member.error instanceof ReadFailure && member.error.code === 'not_found')
   ) {
     body = <p role="alert">{t('console.users.detail.notFound')}</p>;
-  } else if (member.isError) {
-    const code = member.error instanceof ReadFailure ? member.error.code : 'unknown';
-    body = <ErrorMessage code={code} reference={reference} />;
   } else if (member.data === undefined) {
-    body = <p role="status">{t('console.users.detail.loading')}</p>;
+    body = member.isError ? failed : <p role="status">{t('console.users.detail.loading')}</p>;
   } else {
-    body = <Detail member={member.data} />;
+    // A failed re-read keeps the member and what was just recorded on screen, and says so above them.
+    body = (
+      <>
+        {failed}
+        <Detail member={member.data} />
+      </>
+    );
   }
   return (
-    <div className="grid gap-6">
+    <div className="@container grid gap-6">
       <Link
         to="/users"
         className="min-h-12 w-fit underline focus-visible:outline-2 focus-visible:outline-ring"
@@ -80,7 +97,7 @@ function Detail({ member }: { member: UserDetail }) {
   return (
     <>
       <h1 className="text-2xl font-semibold">{member.display_name}</h1>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_22rem] @3xl:items-start">
         <div className="grid gap-6">
           <Block title={t('console.users.block.identity')}>
             <Row label={t('console.users.row.faculty')}>{member.faculty ?? notGiven}</Row>
@@ -138,6 +155,7 @@ function Detail({ member }: { member: UserDetail }) {
               {reliability.late_arrivals}
             </Row>
           </Block>
+          {member.ratings === null ? null : <RatingsBlock ratings={member.ratings} />}
           <Block title={t('console.users.block.blocks')}>
             <Row label={t('console.users.blocks.system')}>{member.blocks.system_cancellations}</Row>
           </Block>
@@ -152,6 +170,7 @@ function Detail({ member }: { member: UserDetail }) {
               </ul>
             )}
           </Block>
+          <AuditTrail entity="user" id={member.user_id} />
         </div>
         <div className="grid gap-4 lg:sticky lg:top-4">
           <Block title={t('console.users.decide.title')}>
@@ -178,5 +197,34 @@ function Detail({ member }: { member: UserDetail }) {
         </div>
       </div>
     </>
+  );
+}
+
+const RATING_TAGS = [
+  ['punctual', tk('console.users.ratings.punctual')],
+  ['safe_driving', tk('console.users.ratings.safeDriving')],
+  ['friendly', tk('console.users.ratings.friendly')],
+  ['clean_car', tk('console.users.ratings.cleanCar')],
+] as const;
+
+/** 06 §9.5 Ratings (X4): the average from the third rating, the count and the tag counts. */
+function RatingsBlock({ ratings }: { ratings: NonNullable<UserDetail['ratings']> }) {
+  const { t } = useTranslation();
+  return (
+    <Block title={t('console.users.block.ratings')}>
+      <Row label={t('console.users.ratings.average')}>
+        {ratings.average === null
+          ? t('console.users.ratings.noAverage')
+          : t('console.users.ratings.outOf', { average: ratings.average.toFixed(1) })}
+      </Row>
+      <Row label={t('console.users.ratings.count')}>{ratings.count}</Row>
+      {RATING_TAGS.map(([tag, label]) =>
+        (ratings.tags[tag] ?? 0) === 0 ? null : (
+          <Row key={tag} label={t(label)}>
+            {ratings.tags[tag]}
+          </Row>
+        ),
+      )}
+    </Block>
   );
 }

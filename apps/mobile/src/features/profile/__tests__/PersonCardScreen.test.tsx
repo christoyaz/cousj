@@ -2,6 +2,7 @@
 // only when earned, "Signed in with a USJ account" as plain text for every member, the faculty only when the
 // member added it, this trip's weekly days for a series, Report and Block. Fictitious personas (02 §12.1).
 import { fireEvent, screen, within } from '@testing-library/react-native';
+import { Text } from 'react-native';
 import { glyphOf } from '../../../test/glyph';
 import { renderWithI18n, spokenTexts } from '../../../test/render';
 import { cousjTheme } from '../../../theme/theme';
@@ -33,6 +34,10 @@ describe('PersonCardScreen (M35)', () => {
   it('names the member in full as the sheet header', async () => {
     await renderWithI18n(<PersonCardScreen {...KARIM} />);
     expect(screen.getByRole('header', { name: 'Karim Haddad' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Karim Haddad' })).toHaveProp(
+      'testID',
+      'sheet-title',
+    );
   });
 
   it('verified: "Verified" and "Has completed a trip on CoUSJ"', async () => {
@@ -158,4 +163,57 @@ describe('PersonCardScreen (M35)', () => {
       expect(data.has(text) || /^\[[^A-Za-z]*\]$/u.test(text.replace('Monday', ''))).toBe(true);
     }
   });
+});
+
+it('has a visible Close, so no drag is needed to leave (05 M35; a11y P9, G8)', async () => {
+  const onClose = jest.fn();
+  await renderWithI18n(<PersonCardScreen {...KARIM} onClose={onClose} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it('draws no Close as a screen of its own, which has Back', async () => {
+  await renderWithI18n(<PersonCardScreen {...KARIM} />);
+  expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+});
+
+// B76 (X4; 07 §12.2 RatingSummary and ReliabilityCounts).
+describe('PersonCardScreen: ratings and reliability', () => {
+  const reliability = { lateCancellations: 1, noShows: 0, lateArrivals: 2 };
+
+  it('shows the average with its count as one focus stop', async () => {
+    await renderWithI18n(<PersonCardScreen {...KARIM} rating={{ average: 4.67, count: 6 }} />);
+    const line = screen.getByLabelText('Average 4.7 out of 5, 6 ratings');
+    expect(line.props.accessible).toBe(true);
+    expect(within(line).getByText('4.7 (6)')).toBeOnTheScreen();
+  });
+
+  it('says each count in words, zeros included', async () => {
+    await renderWithI18n(<PersonCardScreen {...KARIM} reliability={reliability} />);
+    expect(screen.getByText('1 late cancellation')).toBeOnTheScreen();
+    expect(screen.getByText('0 no-shows')).toBeOnTheScreen();
+    expect(screen.getByText('2 late arrivals')).toBeOnTheScreen();
+  });
+
+  it('draws the counts muted, never red (07 §12.2)', async () => {
+    await renderWithI18n(<PersonCardScreen {...KARIM} reliability={reliability} />);
+    for (const text of ['1 late cancellation', '0 no-shows', '2 late arrivals']) {
+      expect(screen.getByText(text)).toHaveStyle({
+        color: cousjTheme.colors.onSurfaceVariant,
+      });
+    }
+  });
+
+  it('shows neither line without them: no "New", no zero average', async () => {
+    await renderWithI18n(<PersonCardScreen {...KARIM} rating={null} />);
+    expect(screen.queryByText(/\(\d+\)|no-shows|late arrivals|New/u)).toBeNull();
+    expect(screen.queryByLabelText(/Average/u)).toBeNull();
+  });
+});
+
+const CAR = 'Grey Zephyrine Moulin';
+
+it("shows the car it is given among a driver's lines (05 M35, X1)", async () => {
+  await renderWithI18n(<PersonCardScreen {...KARIM} car={<Text testID="car">{CAR}</Text>} />);
+  expect(screen.getByTestId('car')).toBeOnTheScreen();
 });

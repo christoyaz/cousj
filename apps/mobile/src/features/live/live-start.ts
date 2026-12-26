@@ -22,6 +22,7 @@ import {
   type ArrivalTarget,
 } from './arrival-detector';
 import { readArrivalTarget } from './arrival-target';
+import { tapsWaiting } from '../trip/tap-queue';
 import { watchSignedIn } from './live-account';
 import { checkLiveReadiness, type LiveReadiness } from './live-readiness';
 import { watchLiveRestart, type LiveRestartHooks } from './live-restart';
@@ -90,7 +91,14 @@ const defaultPorts: LiveStartPorts = {
   watch: (userId, tripId, hooks) => watchLiveRestart(userId, tripId, undefined, hooks),
   now: () => Date.now(),
   arrivalTarget: (tripId, signal) => readArrivalTarget(getSupabase(), tripId, signal),
-  reportArrival: (input, signal) => reportGeofenceArrival(getSupabase(), input, signal),
+  // not ahead of a tap still waiting (an Absent would be completed as arrived): read as no network, asked again
+  reportArrival: (input, signal) =>
+    tapsWaiting(input.tripId)
+      ? Promise.resolve({
+          data: null,
+          error: { code: 'network', params: {}, hint: null, status: 0 },
+        })
+      : reportGeofenceArrival(getSupabase(), input, signal),
   newId: () => randomUUID(),
   createDetector: createArrivalDetector,
   // No token: the socket asks the client for the session's own again, and stops holding the one live-task handed it

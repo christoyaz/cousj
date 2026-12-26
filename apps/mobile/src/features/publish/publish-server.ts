@@ -13,7 +13,7 @@ import {
   type RpcResult,
 } from '@cousj/api-client';
 import { getSupabase } from '../../lib/supabase';
-import type { PublishRules } from './draft';
+import { LOCAL_TIME_WINDOW, type PublishRules } from './draft';
 import type { PublishForm } from './form';
 import type { PublishQuote, PublishQuoter } from './quote';
 import { beirutInstant, isoWeekday } from './when';
@@ -21,8 +21,9 @@ import { beirutInstant, isoWeekday } from './when';
 /** 03 §1.6's defaults of the publish settings. */
 export const DEFAULT_PUBLISH_RULES: PublishRules = {
   minLeadMinutes: 30,
-  localTimeWindow: { start: '05:00', end: '22:59' },
+  localTimeWindow: LOCAL_TIME_WINDOW,
   maxPromiseSpanHours: 3,
+  publishHorizonDays: 7,
 };
 
 const NO_DEPARTURE: RpcResult<PublishQuote> = {
@@ -62,6 +63,7 @@ export function tripInput(
     latestArrivalAt: toCampus && arriveBy !== null ? beirutInstant(day, arriveBy) : null,
     seats: form.seats,
     routeQuoteId: quoteId,
+    ...(form.vehicleId ? { vehicleId: form.vehicleId } : {}),
     clientRequestId,
   };
 }
@@ -87,6 +89,7 @@ export function seriesInput(
     pin: { lat: place.lat, lng: place.lng, label: place.label },
     seats: form.seats,
     routeQuoteId: quoteId,
+    ...(form.vehicleId ? { vehicleId: form.vehicleId } : {}),
     clientRequestId,
     repeat: {
       weekdays: [isoWeekday(day)],

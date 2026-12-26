@@ -93,6 +93,11 @@ tables:
       another_member: []
     columns:
       badge_source: { select: [] } # never granted (S0-19)
+      rating_avg: { select: [] } # B75: others read it through a summary from ratings.min_for_average (02 §6.9.1, B76)
+      rating_count: { select: [] } # B75
+      public_rating_avg: { select: [] } # B76: the average other members see, moved by three or more ratings at once
+      public_rating_count: { select: [] } # B76
+      commute_counterfactual: { select: [] } # B72, 04 §8.1: no column grant; get_impact_summary reads it
   private.identity_links: # B09, 02 §6.1.3
     rls: required
     policies: none
@@ -167,6 +172,8 @@ tables:
       published: [members] # every signed-in persona, not-yet-onboarded ones included (they must read to accept)
       draft: [] # drafts reach staff through admin_* RPCs only (DM-9)
       scheduled: [] # nor a text before its publication time (02 §6.1.8)
+    columns:
+      created_by: { select: [] } # who saved a text is the console's to read (the student, Thu 24 Dec 2026)
   public.blocks: # 02 §6.7.1: the blocker only (drafted by Claude from 02 §12.2 row "blocks (DRV → BLK)")
     rls: required
     rows:
@@ -194,6 +201,32 @@ tables:
     select:
       active_place: [members]
       inactive_place: [] # a retired place is read by staff through admin_* RPCs only (DM-9)
+  public.vehicle_models: # B57 part 1, 02 §6.11.1: active rows (drafted by Claude from "SELECT active rows", §12.2 "reference tables")
+    rls: required
+    rows:
+      active_model: 'active'
+      retired_model: 'not active'
+    select:
+      active_model: [members]
+      retired_model: []
+  public.vehicles: # B57 part 1, 02 §6.11.2 with X1-2; 08 §6.3: the owner, and the owner's ride context for a car not archived
+    rls: required
+    rows:
+      drv_car: "id = 'a5700000-0000-4000-8000-000000000001'" # V1
+      drv_archived: "id = 'a5700000-0000-4000-8000-000000000002'"
+      sus_car: "id = 'a5700000-0000-4000-8000-000000000003'"
+    select:
+      drv_car: [U-DRV, U-REQ, U-ACC, U-CXL] # as profiles' drv_row (02 §5.3); U-INV, U-PAST: their links are in pgTAP 88
+      drv_archived: [U-DRV] # an archived car is its owner's alone (X1-2)
+      sus_car: [U-SUS] # a suspended owner's car goes dark (X1-2)
+    columns: # X1-2: the client grant is id, owner_id, vehicle_model_id, model_year, colour; the owner reads the rest by RPC
+      plate: { select: [] }
+      plate_hint: { select: [] }
+      seats_max: { select: [] }
+      is_default: { select: [] }
+      archived_at: { select: [] }
+      created_at: { select: [] }
+      updated_at: { select: [] }
   public.holidays: # B23 part b1, 02 §6.2.3: every row (drafted by Claude from 02 §6.2.3 "SELECT all rows" and §6.14)
     rls: required
     rows:
@@ -271,6 +304,11 @@ tables:
       # reads it from the table; the driver gets it through get_trip. Interim, fail closed; waits for the student
       # (doc item 19 (f)): ◐ for every reader.
       route_line: { select: [] }
+      cancel_reason_code: { select: [] } # 02 §6.3.3 Grants: members get the reason worded by the list RPCs only
+      # B70 part 2a (x3-pricing-impact §3.1): members read amounts through the price calls (B71), never these.
+      price_mode: { select: [] }
+      price_cap_minor: { select: [] }
+      peak_applied: { select: [] }
   public.trip_stops: # 02 §6.3.4: the trip's participants; a requester reads none (B31 round 2: legs and seq place pickups)
     rls: required
     rows:
@@ -290,27 +328,42 @@ tables:
       updated_at: { select: [] }
   # B29 part 1a (02 §6.3.1, §5.3, §12.1, §12.2 row "trip_series (S1)"; 08 §6.3): each cell drafted by Claude from
   # the cited row of 02 §12.2 and the table's RLS line. 02 §12.2 gives ✅ to DRV and ACC: U-ACC reads S1 through
-  # its standing booking SB1, which comes with series_bookings (B37, rls_series_member). Until then the driver
-  # alone. A weekly rule reveals a routine, so the table is never in search (08 §6.3); only the weekdays of a trip's own series travel on get_trip and search_trips (private.series_weekdays, S0-58).
+  # its standing booking SB1 (series_bookings, B37 part 1: rls_series_member). A weekly rule reveals a routine, so the table is never in search (08 §6.3); only the weekdays of a trip's own series travel on get_trip and search_trips (private.series_weekdays, S0-58).
   public.trip_series: # 02 §6.3.1: the driver and the series' standing passengers (private.rls_series_member)
     rls: required
     rows:
       s1: "id = 'a2900000-0000-4000-8000-000000000001'" # S1: U-DRV to CST, weekdays at 07:30, 3 seats (02 §12.1)
     select:
-      s1: [U-DRV] # 02 §12.2 ✅ DRV; ACC joins with B37 (SB1)
+      s1: [U-DRV, U-ACC] # 02 §12.2 ✅ DRV, ACC: U-ACC's standing booking SB1 (B37)
   # B29 part 1b (02 §6.3.2, §5.3): drafted by Claude from the table's RLS line, as trip_series above.
   public.trip_series_exceptions: # 02 §6.3.2: the series' members (private.rls_series_member)
     rls: required
     rows:
       s1_exceptions: "series_id = 'a2900000-0000-4000-8000-000000000001'" # S1's skipped date (fixture)
     select:
-      s1_exceptions: [U-DRV] # as trip_series (S1): ACC joins with B37
+      s1_exceptions: [U-DRV, U-ACC] # as trip_series (S1): U-ACC's SB1 (B37)
+  # B37 part 1 (02 §6.4.4, §12.1, §12.2): drafted by Claude from the table's RLS line, "SELECT for the passenger and the
+  # driver". SB1 is U-ACC's standing Monday on U-DRV's series S1.
+  public.series_bookings: # 02 §6.4.4: the passenger and the driver
+    rls: required
+    rows:
+      sb1: "id = 'a3700000-0000-4000-8000-000000000001'" # SB1: U-ACC's standing Monday on S1 (U-DRV's series)
+    select:
+      sb1: [U-DRV, U-ACC]
   # B15 slice (02 §6.4.2; 03 §3.7, §4.3): drafted by Claude from 02 §6.4.2 "RLS: enabled, no policy. Grants:
   # none" and its inventory line "server only". Its route line and stop points are L class (08 §20.7).
   private.route_quotes: # 02 §6.4.2: system only; trip-quote writes through svc.store_route_quote
     rls: required
     policies: none
     grants: none # committing RPCs read it inside their own call (private.check_publish_quote)
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
+  private.series_trip_times: # 02 §6.3.3: system only; the trips triggers write it, dst-reanchor reads it
+    rls: required
+    policies: none
+    grants: none
     rows:
       any_row: 'true'
     select:
@@ -334,6 +387,7 @@ tables:
       campus_eta_at: { select: [] }
       breaks_promise: { select: [] }
       invite_quote_id: { select: [] } # B32 part 3a: the invite's quote, like latest_quote_id (02 §6.4.3)
+      price_seen_minor: { select: [] } # B70 part 2a: read through the price calls (B71)
   # B32 part 1 (02 §6.4.1, §12.2 rows "passenger_requests (R1)" and "(R2, R3)"; 08 §6.3, V-3): drafted by Claude from
   # 02 §12.2. Drivers find pins only as areas, through search_passenger_requests (S0-96). Part 3a takes the point and
   # the label out of the column grant: S0-96 releases the exact point only once an invite is accepted, so the owner
@@ -364,8 +418,30 @@ tables:
       b1: [U-DRV, U-ACC] # 02 §12.2 ✅ DRV, ACC; no staff branch (DM-9)
       bx: [U-DRV, U-CXL] # its passenger keeps reading a cancelled booking (02 §6.4.5's policy has no status filter)
       bblk: [] # round 2 (DM-7): across a block neither member reads it, as ride_requests (B31). Suggested; waits for the student (doc item 21 (j))
+  public.impact_records: # B72, 02 §6.11.7: the passenger's own figure; no driver, no staff branch
+    rls: required
+    rows:
+      ir1: "booking_id = 'a3300000-0000-4000-8000-000000000001'" # B1, U-ACC's seat
+    select:
+      ir1: [U-ACC] # 02 §6.11.7: SELECT when the booking's passenger is me
+  private.impact_steps: # B72, 02 §6.11.7: system only (RLS enabled, no policy, no grants); a semester and a day, no member
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
   private.route_cache: # B15 part 4a, 02 §6.2.4: system only; trip-quote reads and writes it through svc.read_route
     # and svc.store_route (the design's default: RLS on, no policy, no grant)
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
+  private.home_points: # B26, 02 S0-124b: owner-only, through get_my_home_point and set_my_home_point
     rls: required
     policies: none
     grants: none
@@ -443,6 +519,14 @@ tables:
       ls1: "id = 'a3a00000-0000-4000-8000-000000000001'" # LS1: T1's active session (fixture)
     select:
       ls1: [U-DRV, U-ACC] # design: 02 §6.10.1 policy (driver; rls_can_read_live: B1's seat, no block between the viewer and the driver); U-CXL cancelled, U-REQ never booked; no staff branch (DM-9). Student decision 17 Dec 2026: across a block the passenger reads no session, in both directions (cell differs from 02 §5.3's first text; 56-live-read-blocks)
+  public.ratings: # B75 part 1, 02 §6.9.1: the rater's own, and the ratee's once revealed (double-blind, 08 §13.5)
+    rls: required
+    rows:
+      ra_hidden: "id = 'a3b00000-0000-4000-8000-000000000001'" # RA1: U-ACC's rating of U-DRV on B1, not revealed
+      ra_open: "id = 'a3b00000-0000-4000-8000-000000000002'" # RA2: U-DRV's rating of U-CXL on bx, revealed
+    select:
+      ra_hidden: [U-ACC] # design: 02 §6.9.1 policy (the rater); the rated driver reads nothing until it is revealed; no staff branch (DM-9)
+      ra_open: [U-DRV, U-CXL] # design: 02 §6.9.1 policy (the rater, and the ratee once revealed)
   public.disputes: # B38 part 1d, 02 §6.8.2: the opener, the member it is against, the booking's two sides and (trip-level, but not a late arrival: its text is the driver's and staff's) the trip's participants
     rls: required
     rows:
@@ -480,7 +564,7 @@ tables:
     select:
       ma1: [U-SUS] # 02 §12.2 ◐ SUS; MOD and ADM read nothing directly (DM-9: admin_* RPCs)
       ma2: [U-BAN] # the same policy (target_user_id = the caller), applied to the banned persona's own row; 02 §12.2 lists MA1 only
-    columns: # 02 §6.7.3 Grants: (id, target_user_id, action, suspend_days, starts_at, ends_at, lifts_action_id, content_kind, user_message, created_at)
+    columns: # 02 §6.7.3 Grants: (id, target_user_id, action, suspend_days, starts_at, ends_at, lifts_action_id, content_kind, user_message, created_at, reason_code; reason_code added by S0-82's list, 23 Dec 2026)
       moderator_id: { select: [] } # the internal reason and the moderator are never shown to the member (06 R-3)
       content_ref: { select: [] }
       trip_id: { select: [] }
@@ -495,6 +579,63 @@ tables:
       any_row: 'true'
     select:
       any_row: []
+  # B69 part 1 (02 §6.11.3 to §6.11.5, §6.14, §12.2 row "pending fuel_prices"): drafted by Claude from those rows.
+  public.fuel_prices: # B69 part 1, 02 §6.11.3: the approved and superseded rows, every member; a pending or rejected row through admin_list_* only (02 §12.2)
+    rls: required
+    rows:
+      in_force: "status = 'approved'"
+      replaced: "status = 'superseded'"
+      waiting: "status = 'pending'"
+      refused: "status = 'rejected'"
+    select:
+      in_force: [members]
+      replaced: [members]
+      waiting: []
+      refused: []
+    columns: # 02 §6.11.3 Grants: every column except who decided and why
+      decided_by: { select: [] }
+      reason: { select: [] }
+  public.electricity_prices: # B69 part 1, 02 §6.11.4: the approved and superseded rows, every member; a pending or rejected row through admin_list_* only (02 §12.2)
+    rls: required
+    rows:
+      in_force: "status = 'approved'"
+      replaced: "status = 'superseded'"
+      waiting: "status = 'pending'"
+      refused: "status = 'rejected'"
+    select:
+      in_force: [members]
+      replaced: [members]
+      waiting: []
+      refused: []
+    columns: # 02 §6.11.3 Grants: every column except who decided and why
+      decided_by: { select: [] }
+      reason: { select: [] }
+  public.fx_rates: # B69 part 1, 02 §6.11.5: the approved and superseded rows, every member; a pending or rejected row through admin_list_* only (02 §12.2)
+    rls: required
+    rows:
+      in_force: "status = 'approved'"
+      replaced: "status = 'superseded'"
+      waiting: "status = 'pending'"
+      refused: "status = 'rejected'"
+    select:
+      in_force: [members]
+      replaced: [members]
+      waiting: []
+      refused: []
+    columns: # 02 §6.11.3 Grants: every column except who decided and why
+      decided_by: { select: [] }
+      reason: { select: [] }
+  public.pricing_settings: # B69 part 2, 02 §6.11.6, §6.14: every version, every member (drafted by Claude from those rows)
+    rls: required
+    rows:
+      any_version: 'true'
+    select:
+      any_version: [members]
+    columns: # 02 §6.11.6 Grants: every column except the hidden cap (APP-CONCEPT §2 "Legal ceiling"), the author and the typed reason
+      full_cost_usd_per_km: { select: [] }
+      full_cost_source: { select: [] }
+      created_by: { select: [] }
+      reason: { select: [] }
 # Realtime topics (B12; 02 §7.2, 08 §6.8): one SELECT branch per prefix in the policy realtime_select on
 # realtime.messages, and the INSERT branches of realtime_insert (live: only, B38a part 2). `select` names who receives
 # and `insert` who may send from a client; security/matrix-coverage.ts fails when a prefix of the policies is

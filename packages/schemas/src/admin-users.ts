@@ -55,6 +55,7 @@ const sanction = z.object({
   lifted: z.boolean(),
   actor: z.object({ user_id: z.uuid(), display_name: z.string() }).nullable(),
   reason: z.string().nullable(),
+  reason_code: z.string().nullable().default(null),
 });
 export type UserSanction = z.infer<typeof sanction>;
 
@@ -92,6 +93,15 @@ const detail = z.object({
     late_cancellations: count,
     late_arrivals: count.default(0),
   }),
+  // Null while features.ratings is off (an older answer has none).
+  ratings: z
+    .object({
+      average: z.number().min(1).max(5).nullable(),
+      count,
+      tags: z.record(z.string(), count),
+    })
+    .nullable()
+    .default(null),
   blocks: z.object({ system_cancellations: count }),
   staff_roles: z.array(z.string()),
   email: z.string().nullable().optional(),

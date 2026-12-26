@@ -22,10 +22,14 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock('../trip-writes', () => ({
+  useTripSeries: () => null,
+  useEndSeries: () => ({ submitting: false, end: jest.fn() }),
   useCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
   useCancelTrip: () => ({ submitting: false, cancel: jest.fn() }),
   useBookingCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
+  useWeeklySeat: () => ({ query: { status: 'none' }, refetch: jest.fn() }),
   useCancelBooking: () => ({ submitting: false, cancel: jest.fn() }),
+  useRemovePassenger: () => ({ submitting: false, remove: jest.fn() }),
 }));
 jest.mock('../useTripChange', () => ({
   useTripChange: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
@@ -69,6 +73,7 @@ const driver = {
   route: 'wyzmEssnyE_@?',
   stops: [stop(0, 'origin', KASLIK), stop(1, 'pickup', OTHER), stop(2, 'destination', CST)],
   pendingRequestsCount: 0,
+  seats: [],
 } as unknown as DriverTrip;
 
 const requester = {
@@ -116,7 +121,9 @@ describe('the fixed route map behind M26', () => {
   });
 
   it("the driver's page draws the route, the start, the numbered stops and the campus", async () => {
-    await renderWithI18n(<DriverTripPage trip={driver} now={NOW} onChanged={jest.fn()} />);
+    await renderWithI18n(
+      <DriverTripPage trip={driver} now={NOW} onChanged={jest.fn()} onClosed={jest.fn()} />,
+    );
     expect(lastData()).toMatchObject({
       departure: KASLIK,
       stops: [{ at: OTHER, n: 1 }],
@@ -126,14 +133,26 @@ describe('the fixed route map behind M26', () => {
 
   it('keeps the markers in the open part: the map is told the height the sheet rests at', async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={requester} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={requester}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(mockMap.mock.lastCall?.[0].sheetHeight).toBeGreaterThan(0);
   });
 
   it("a pending request's page draws my own pin and no other rider", async () => {
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={requester} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={requester}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(lastData()).toMatchObject({ myStop: MINE, stops: [], campus: { at: CST, code: 'CST' } });
     expect(JSON.stringify(lastData())).not.toContain(String(OTHER.lat));
@@ -155,7 +174,13 @@ describe('the fixed route map behind M26', () => {
     if (search === null) throw new Error('no search');
     rememberResults(search, [row]);
     await renderWithI18n(
-      <PassengerTrip tripId={TRIP} page={null} onChanged={jest.fn()} now={NOW} />,
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
     );
     expect(lastData()).toMatchObject({ myStop: MINE, stops: [], campus: { at: CST, code: 'CST' } });
     expect(JSON.stringify(lastData())).not.toContain(String(OTHER.lat));

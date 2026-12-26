@@ -3,13 +3,16 @@
 // rows' visibility), then ONE trip-quote `refine` for the first `match.refine_top_n` (10) rows, again with the member's
 // token, then the ranking (rank.ts). This function holds no service key. Anything wrong with the refine (OSRM down,
 // over its budget, a 429, not deployed, a malformed answer) is `estimates_only`: the rows exactly as search_trips
-// gave them. The one log line holds the outcome only, never a pin, a token or a trip.
+// gave them. With routing off (no OSRM_URL) the refine is not called at all. The one log line holds the outcome only, never a pin, a token or a trip.
+import { projectFetch } from '../_shared/project-fetch.ts';
 import { rankRows, type RefineAnswer, type RefinedRow, type SearchRow } from './rank.ts';
 
 export interface SearchTripsConfig {
   supabaseUrl: string | undefined;
   /** The publishable (anon) key PostgREST and the functions gateway ask of a member's call. */
   publicKey: string | undefined;
+  /** OSRM_URL, as trip-quote reads it: unset, routing is off and there is no refine to ask for. */
+  osrmUrl: string | undefined;
 }
 
 export interface SearchTripsOptions {
@@ -56,7 +59,35 @@ class InvalidInput extends Error {
     };
   }
 }
-class Fault extends Error {}
+class UpstreamTimeout {
+  body() {
+    return {
+      code: 'PT504',
+      message: 'upstream_timeout',
+      details: null,
+      hint: 'errors.upstream_timeout',
+    };
+  }
+}
+class Fault extends Error {
+  constructor(readonly kind: string) {
+    super('fault');
+  }
+}
+
+/** A time limit of ours (AbortSignal.timeout) that ran out: a slow database or hop, not a bug (03 §1.3). */
+const isTimeout = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { name?: unknown }).name === 'TimeoutError';
+
+/** The log's name for any other fault: the error's kind (its class, or a Fault's), never its text or a value. */
+function faultKind(error: unknown): string {
+  if (error instanceof Fault) return error.kind;
+  const name =
+    typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : null;
+  return typeof name === 'string' && /^[A-Za-z]{1,40}$/.test(name) ? name : 'unknown';
+}
 
 interface Search {
   direction: 'to_campus' | 'from_campus';
@@ -175,7 +206,9 @@ async function errorBody(response: Response): Promise<Record<string, string | nu
   try {
     const raw = (await response.json()) as unknown;
     if (typeof raw === 'object' && raw !== null) body = raw as Record<string, unknown>;
-  } catch {
+  } catch (error) {
+    // The 2 s limit also covers reading an error body: a stall there is the same upstream_timeout.
+    if (isTimeout(error)) throw error;
     // not JSON: the status alone
   }
   const pick = (k: string): string | null =>
@@ -222,9 +255,9 @@ async function readCapped(request: Request): Promise<string> {
 export function searchTripsHandler(
   options: SearchTripsOptions,
 ): (request: Request) => Promise<Response> {
-  const fetcher = options.fetch ?? fetch;
+  const fetcher = projectFetch(options.config.supabaseUrl, options.fetch);
   const log = options.log ?? ((line: string) => console.log(line));
-  const { supabaseUrl, publicKey } = options.config;
+  const { supabaseUrl, publicKey, osrmUrl } = options.config;
   const done = (response: Response, outcome: string): Response => {
     log(`search-trips: ${outcome} ${String(response.status)}`);
     return response;
@@ -297,12 +330,19 @@ export function searchTripsHandler(
       const rows = readRows((await found.json()) as unknown);
       // 2. One refine for the first ten, as the member; 3. the ranking.
       const asked = rows.slice(0, REFINE_TOP_N).map((r) => r.trip_id);
-      const answer = asked.length === 0 ? null : await refineCall(search, asked, auth);
+      // Routing off (no OSRM): the refine could only answer estimates_only, so it is not asked (04 §2.9).
+      const answer =
+        asked.length === 0 || !present(osrmUrl) ? null : await refineCall(search, asked, auth);
       const ranked = rankRows(rows, answer, asked);
       return done(json(200, ranked), ranked.mode === 'refined' ? 'ok' : 'ok_estimates_only');
     } catch (error) {
       if (error instanceof InvalidInput) return done(json(400, error.body()), 'invalid_input');
-      return done(json(500, { message: 'internal' }), 'internal');
+      // The search leg ran out of its SEARCH_TIMEOUT_MS (its call or the reading of its answer): 504, so the app
+      // and the log can tell a slow database from a bug. The 24 Dec 2026 staging burst showed 3 of 20 searches
+      // answering 500 internal after 2.3 s; this catch was the only place that could make them.
+      if (isTimeout(error))
+        return done(json(504, new UpstreamTimeout().body()), 'upstream_timeout');
+      return done(json(500, { message: 'internal' }), `internal_${faultKind(error)}`);
     }
   };
 }

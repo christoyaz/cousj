@@ -7,6 +7,11 @@ import { z } from 'zod';
 
 const ENV = z.enum(['development', 'e2e', 'staging', 'production']).parse(process.env.APP_ENV);
 
+// The builds that record the links the app opens instead of opening them (lib/open-link.ts; flow day-02): the e2e
+// profile, and the Android e2e run's own development build (android-e2e.yml sets COUSJ_E2E_BUILD for it). Never a
+// staging or production build, whatever that variable says.
+const E2E_BUILD = ENV === 'e2e' || (ENV === 'development' && process.env.COUSJ_E2E_BUILD === '1');
+
 const EAS_PROJECT_ID = '4f07cd67-1253-4597-a119-b313c1df8ba3';
 
 // B13c: Android push needs the Firebase app's google-services.json (01 §10.3: cousj-nonprod's app.cousj.dev and
@@ -91,15 +96,23 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     privacyManifests: {
       NSPrivacyTracking: false,
       NSPrivacyTrackingDomains: [],
+      // Which columns of docs/data-inventory.yaml each type stands for: tools/checks/ios-data-types.ts, whose test
+      // fails when the two drift. All linked to the member, to make the app work; never tracking.
       NSPrivacyCollectedDataTypes: [
-        // The push token (B25): linked to the member, to send them their notifications; never tracking.
-        {
-          NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeDeviceID',
-          NSPrivacyCollectedDataTypeLinked: true,
-          NSPrivacyCollectedDataTypeTracking: false,
-          NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
-        },
-      ],
+        'Name',
+        'EmailAddress',
+        'UserID',
+        'DeviceID',
+        'PreciseLocation',
+        'EmailsOrTextMessages',
+        'OtherUserContent',
+        'OtherDataTypes',
+      ].map((type) => ({
+        NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
+        NSPrivacyCollectedDataTypeLinked: true,
+        NSPrivacyCollectedDataTypeTracking: false,
+        NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+      })),
       NSPrivacyAccessedAPITypes: [
         {
           NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp',
@@ -182,6 +195,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Sign-in in the system browser (05 §1.3, §6.1; ADR 0008, amended B08b). With no props it changes
     // nothing native; listed as 05 §18.2 lists it.
     'expo-web-browser',
+    // Dark clock and icons on the light pages, before the app's own StatusBar is mounted.
+    ['expo-status-bar', { style: 'dark' }],
     [
       'expo-build-properties',
       { android: { minSdkVersion: 26 }, ios: { deploymentTarget: '16.4' } },
@@ -224,6 +239,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/without-background-fetch',
     // Cleartext: the development build's LAN exception; none in any other profile (01 §5.2.4).
     ['./plugins/with-dev-cleartext', { development: ENV === 'development' }],
+    // The development client's own link scheme, exp+cousj: a development server opens the app with it, and no
+    // other profile runs the client, so no other profile registers it.
+    ['expo-dev-client', { addGeneratedScheme: ENV === 'development' }],
+    // The Android e2e run's build only (android-e2e.yml).
+    ...(process.env.COUSJ_E2E_BUILD === '1' ? ['./plugins/without-dev-fab'] : []),
   ],
-  extra: { appEnv: ENV, commit: commit(), eas: { projectId: EAS_PROJECT_ID } },
+  extra: { appEnv: ENV, e2eBuild: E2E_BUILD, commit: commit(), eas: { projectId: EAS_PROJECT_ID } },
 });

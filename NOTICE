@@ -17,6 +17,10 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
   from OpenStreetMap ways 1222228730, 286252334, 1222228733, 655199183 and 1444813408 (the ways are
   listed in that migration). © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright.
   This data is under the Open Database License 1.0, not the Apache License, Version 2.0.
+- Reference places (B23): the 30 places of `supabase/seed/demo-places.json` are the points of the OpenStreetMap
+  place nodes of the same names, read from OpenFreeMap's vector tiles (fetched 24 Dec 2026), rounded to four
+  decimals. © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright. This data is under
+  the Open Database License 1.0, not the Apache License, Version 2.0.
 - Map style (B14a): `apps/mobile/assets/map/cousj-light.json`, built by `tools/map-style/` from its pinned
   copy `tools/map-style/liberty.upstream.json`, is adapted from OpenFreeMap's Liberty style
   (hyperknot/openfreemap-styles, MIT, Copyright (c) 2023 Zsolt Ero), a fork of OSM Liberty (maputnik/osm-liberty), itself a fork of the
@@ -26,9 +30,13 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
   (design 07 §6.3). The licence notices are in `tools/map-style/LICENSES.txt`; the
   app will show them on its open-source licences page (M66b, B26; 07 §6.1 (4)). The map's tiles are in the
   OpenMapTiles schema (© OpenMapTiles, © OpenStreetMap contributors).
+- Console map preview (B44): MapLibre GL JS (`maplibre-gl`, BSD 3-Clause License) and `pmtiles` (BSD 3-Clause
+  License, Protomaps) are shipped in the console's build (ADR 0025). The preview shows the attribution
+  © OpenStreetMap contributors © OpenMapTiles.
 In the repository only, not shipped in the app: the vendored AI-assistant skills in `.claude/skills`
 (B04d): `expo-router`, Copyright (c) 2025-present 650 Industries, Inc. (aka Expo), MIT; `react-native-testing`,
-Copyright (c) 2018 Callstack and Rally Health, MIT. Each folder holds its LICENSE file.
+Copyright (c) 2018 Callstack and Rally Health, MIT; `expo-animation` (from expo/skills), Copyright (c) 2026 Emil
+Kowalski, MIT. Each folder holds its LICENSE file.
 
 Expected entries, as the design plans them:
 - Map data: OpenStreetMap contributors, Open Database License (ODbL) 1.0 (the seed's campus data, above).

@@ -1,0 +1,54 @@
+# day-02 (05 §19.2, M37): the driver starts the seed's TODAY trip and taps Navigate; with no saved app the chooser
+# shows Google Maps (every stop), Waze and Other app (the next stop), and Close returns to the trip day.
+# State it needs: `pnpm demo:reset --target local --today-in 220`, then at once.
+# The link (since 25 Dec 2026): the second Navigate tap picks Google Maps and the flow reads the link the app built from
+# the e2e build's one line under the ribbon ("Opened link: ...", ui/E2eUrlLog, lib/open-link.ts): the e2e build records
+# the link and opens nothing. That needs an e2e build, the Android e2e lane's (COUSJ_E2E_BUILD=1 on its development
+# build) or APP_ENV=e2e; on the student's own development build the link really opens and the last steps fail.
+# Only the Google Maps link is read (the destination and the waypoints); the Waze and geo: builders are covered by the
+# unit tests of navigate.ts, and one run saves one app (the choice is remembered once the link was taken).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 and 25 Dec 2026. Android only.
+appId: app.cousj.dev
+tags:
+  - tripday
+  - core
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- runFlow: ../common/start-trip.yaml
+- tapOn:
+    id: 'tripday.action-primary'
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.navigate'
+    timeout: 30000
+- assertVisible: 'Navigate with'
+- assertVisible: '.*Google Maps.*'
+- assertVisible: '.*(All \d+ stops|The next \d+ stops).*'
+- assertVisible: '.*Waze.*'
+- assertVisible: '.*Other app.*'
+- assertVisible: 'The stop locations go to the app you choose\.'
+- takeScreenshot: day-02-chooser
+- tapOn:
+    id: 'tripday.navigate.close'
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.sheet'
+    timeout: 30000
+- assertNotVisible:
+    id: 'tripday.navigate'
+# The link: Navigate again, Google Maps, and the link the app built, read from the e2e build's line under the ribbon.
+- tapOn:
+    id: 'tripday.action-primary'
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.navigate'
+    timeout: 30000
+- tapOn:
+    id: 'tripday.navigate.google'
+- extendedWaitUntil:
+    visible:
+      id: 'e2e.url-log'
+    timeout: 30000
+- assertVisible: 'Opened link: https://www\.google\.com/maps/dir/[?]api=1&destination=[0-9.]+%2C[0-9.]+&travelmode=driving&dir_action=navigate&waypoints=[0-9.]+%2C[0-9.]+.*'
+- takeScreenshot: day-02-link
