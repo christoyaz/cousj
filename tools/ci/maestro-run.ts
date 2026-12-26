@@ -200,12 +200,37 @@ $$;
 }
 
 /**
+ * "Next week's booking appears" (BUILD-STEPS B37): no flow can wait a week, so Rana gets a standing seat on Karim's
+ * weekly trip to CST and the materialiser runs with a clock a week ahead, as the pgTAP tests do. The seat is inserted
+ * as a row: asking for it in the app and accepting it is find/weekly-request.yaml.
+ */
+const NEXT_WEEK_SQL = `do $$
+declare
+  v_driver uuid := (select id from auth.users where email = 'karim.haddad@net.demo.usj.test');
+  v_passenger uuid := (select id from auth.users where email = 'rana.nassar@net.demo.usj.test');
+begin
+  insert into public.series_bookings (series_id, passenger_id, driver_id, weekday, pickup_point, pickup_label,
+    pickup_offset_s)
+  select s.id, v_passenger, v_driver, d.weekday,
+    extensions.st_setsrid(extensions.st_makepoint(35.58, 33.908), 4326)::extensions.geography, 'Jal el Dib', 600
+  from public.trip_series as s cross join lateral unnest(s.weekdays) as d(weekday)
+  where s.driver_id = v_driver and s.direction = 'to_campus';
+  perform private.job_materialise_series(now() + interval '7 days');
+  if not exists (select from public.bookings where passenger_id = v_passenger and status = 'confirmed') then
+    raise exception 'the weekly seat made no booking a week ahead';
+  end if;
+end
+$$;
+`;
+
+/**
  * SQL run on the local database after the reset and before the flow (its header says why); only with --reset.
  * No flow can wait out a request's life (03 RQ-5), so the trip tick's expiry job runs with a later p_now. An extra
  * ships switched off, so its flow turns its flag on; the next flow's reset turns it off again.
  */
 export function flowSql(file: string): string | undefined {
   if (file === 'notifications/inbox-routes.yaml') return TRIP_CHANGE_SQL;
+  if (file === 'find/weekly-next-week.yaml') return NEXT_WEEK_SQL;
   if (file === 'find/post-pin-invited.yaml')
     return cstPinSql('a2800000-0000-4000-8000-000000000001');
   if (file === 'find/two-campuses.yaml') return cstPinSql('a2800000-0000-4000-8000-000000000002');

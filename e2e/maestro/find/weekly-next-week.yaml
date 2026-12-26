@@ -1,0 +1,25 @@
+# find-weekly, the "next week's booking appears" half (BUILD-STEPS B37; demo scene DS-04's result): a passenger who
+# holds a weekly seat finds next week's ride under Trips without asking again. State it needs: a reset, then the weekly
+# seat and the materialiser run a week ahead, which the Android lane does itself (tools/ci/maestro-run.ts flowSql).
+# Rana Nassar has no other ride in the seed, so a row here is that seat's. Asking for the weekly seat and accepting it
+# is find/weekly-request.yaml.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 26 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - find
+  - core
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'rana.nassar'
+- tapOn: 'Trips.*'
+- extendedWaitUntil:
+    visible:
+      id: 'trips'
+    timeout: 30000
+- scrollUntilVisible:
+    element: 'To CST.*, Pickup between \d\d:\d\d and \d\d:\d\d, Karim Haddad.*'
+    timeout: 30000
+- takeScreenshot: find-weekly-next-week
