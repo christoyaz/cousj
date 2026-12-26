@@ -2900,6 +2900,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_approve_fuel_price: {
+        Args: { p_fuel_price_id: number; p_reason: string };
+        Returns: Json;
+      };
       admin_assign_report: { Args: { p_assignee?: string; p_report_id: string }; Returns: Json };
       admin_delete_holiday: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       admin_dismiss_report: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
@@ -2946,6 +2950,7 @@ export type Database = {
         Returns: Json;
       };
       admin_list_faculties: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_fuel_prices: { Args: { p_before?: string; p_limit?: number }; Returns: Json };
       admin_list_holidays: { Args: { p_campus_id?: string }; Returns: Json };
       admin_list_legal_documents: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_places: {
@@ -2969,6 +2974,10 @@ export type Database = {
           p_title: string;
           p_version: string;
         };
+        Returns: Json;
+      };
+      admin_reject_fuel_price: {
+        Args: { p_fuel_price_id: number; p_reason: string };
         Returns: Json;
       };
       admin_remove_message: {

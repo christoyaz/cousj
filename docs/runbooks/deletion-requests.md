@@ -1,6 +1,6 @@
 # Runbook: a request to delete an account (B100)
 
-**The administrator's tool is not built**, and neither are the delete screen in the app and the web deletion page (B43). This page says what to do until they are, and how to watch the deletions that are recorded.
+**The administrator's tool is not built**, and neither is the web deletion page (B43). A member deletes the account in the app (**Profile**, **Privacy centre**, **Delete my account**). This page says what to do until it is, and how to watch the deletions that are recorded.
 
 ## Purpose
 
@@ -15,7 +15,7 @@ A request that reaches staff (e-mail, in person), or `ops-health` or `job_runs` 
 **A request that arrives from a person**
 
 1. Do not act on it yourself: staff have no function to request or make a deletion for a member, and a hand-written `delete` leaves data behind and breaks the records.
-2. Pass it to the person responsible for USJ's data protection (AG 09), with the date it arrived. Say that the deletion tool is not built.
+2. Pass it to the person responsible for USJ's data protection (AG 09), with the date it arrived. Say that staff have no deletion tool and that the member can do it in the app.
 
 **Deletions already recorded** (`request_account_deletion`, which needs the member's own fresh sign-in)
 

@@ -3,6 +3,8 @@
 // sends a few more requests than the Auth cap to the Auth health path with no key, so it blocks only the caller's own
 // address on Auth, for a minute. Not covered here: the address in Auth's audit row (read on the host) and
 // Auth's own per-IP limits. Run it from outside the host, and only when a staging run is allowed.
+// It needs a machine with ONE outgoing address, so not a cloud session: requests leaving through several addresses
+// share the count between buckets, none reaches the cap, and a working limiter looks like a broken one.
 // Wait a minute before running realtime-outsider.ts from the same address.
 // Usage: node tools/staging/rate-spoof.ts https://api.cousj-staging.duckdns.org
 import { read } from '../checks/lib/repo.ts';
@@ -22,6 +24,8 @@ export interface SpoofResult {
   reason: string;
   /** Worth reading beside a pass. */
   note: string;
+  /** How many answers came back with each status code. */
+  statuses: Record<string, number>;
 }
 
 /**
@@ -55,6 +59,7 @@ export async function spoofedRun(options: {
   const sent = limit + EXTRA;
   let firstRefused = 0;
   let throughAfter = 0;
+  const statuses: Record<string, number> = {};
   const started = now();
   for (let index = 1; index <= sent; index += 1) {
     const response = await fetch(`${api}/auth/v1/health`, {
@@ -66,13 +71,14 @@ export async function spoofedRun(options: {
       },
     });
     await response.body?.cancel();
+    statuses[response.status] = (statuses[response.status] ?? 0) + 1;
     if (response.status === 429) firstRefused ||= index;
     else if (firstRefused !== 0) throughAfter += 1;
   }
   const slow = now() - started > WINDOW_MS;
   const fault =
     firstRefused === 0
-      ? 'never refused: each claimed address got its own bucket, or no limit is on'
+      ? "never refused: each claimed address got its own bucket, or no limit is on, or the caller left through more than one address (read the host's log)"
       : firstRefused === 1
         ? 'the first request was already refused: wait a minute and run again'
         : firstRefused > limit + 1
@@ -86,7 +92,7 @@ export async function spoofedRun(options: {
     reason === '' && firstRefused <= limit
       ? 'refused before the cap: other traffic from this address, or a lower cap on the host'
       : '';
-  return { ok: reason === '', sent, firstRefused, reason, note };
+  return { ok: reason === '', sent, firstRefused, reason, note, statuses };
 }
 
 /* v8 ignore next -- @preserve */
@@ -94,7 +100,7 @@ if (import.meta.main) {
   const limit = authLimitOf(read('infra/compose/staging.plain.env'));
   const result = await spoofedRun({ api: process.argv[2] ?? '', limit });
   console.log(
-    `PT-RATE-05 ${result.ok ? 'PASS' : 'FAIL'}: ${String(result.sent)} requests, cap ${String(limit)}, first refused ${String(result.firstRefused)}. ${result.reason}${result.note}`,
+    `PT-RATE-05 ${result.ok ? 'PASS' : 'FAIL'}: ${String(result.sent)} requests, cap ${String(limit)}, first refused ${String(result.firstRefused)}, answers by status ${JSON.stringify(result.statuses)}. ${result.reason}${result.note}`,
   );
   process.exitCode = result.ok ? 0 : 1;
 }

@@ -51,6 +51,7 @@ select ok((select count(*) from pg_temp.own_tables()) > 40, 'the catalogue query
 --   series_trip_times                 the Beirut wall time of a weekly trip's own departure and latest arrival,
 --                                     which the export gives in 'trips' as instants; the two differ only after a
 --                                     clock-rule change, until dst-reanchor moves the trip (or while it cannot)
+--   audit_checkpoints, audit_bridges  the audit log's own chain: row numbers and hashes, no person
 -- Not about a person: canary, job_runs, faculties, places. route_cache holds routes between curated places, with no
 -- member id (04 §3.3.5); impact_steps holds a semester and a day (02 §6.11.7).
 select set_eq(
@@ -61,7 +62,8 @@ select set_eq(
     'private.banned_subjects', 'public.app_settings', 'public.holidays', 'public.legal_documents',
     'private.series_trip_times',
     'private.canary', 'private.job_runs', 'private.route_cache', 'private.impact_steps', 'public.faculties', 'public.places',
-    'public.fuel_prices', 'public.electricity_prices', 'public.fx_rates', 'public.pricing_settings'],
+    'public.fuel_prices', 'public.electricity_prices', 'public.fx_rates', 'public.pricing_settings',
+    'private.audit_checkpoints', 'private.audit_bridges'],
   'PT-PRIV-01: every table of ours is read by the export or listed here; a new one must be added to one of the two');
 select ok((select count(*) from public.attestations) > 0 and (select count(*) from public.passenger_requests) > 0,
   'set-up: the fixtures hold attestations and pins');
