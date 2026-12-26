@@ -207,7 +207,11 @@ function fakeFetcher(answer: (url: string, auth: string) => Answer | 'unreadable
 const okAnswer = (url: string): Answer =>
   url.includes('/campuses')
     ? { status: 200, body: [{ id: 'c-1', code: 'CFDSS' }] }
-    : { status: 200, body: { mode: 'estimates_only', results: [] } };
+    : { status: 200, body: { mode: 'estimates_only', results: [{ trip_id: 't-1' }] } };
+const emptyAnswer = (url: string): Answer =>
+  url.includes('/campuses')
+    ? okAnswer(url)
+    : { status: 200, body: { mode: 'refined', results: [] } };
 const noSleep = (): Promise<void> => Promise.resolve();
 const fixed = (): Date => new Date('2026-12-24T12:00:00.250Z');
 
@@ -408,6 +412,42 @@ describe('runSearchSteps', () => {
     });
     expect(out.halted).toMatch(/no run against staging now/);
     expect(out.steps.length).toBeLessThan(4);
+  });
+
+  // 26 Dec 2026: the staging run searched a day with no demo trip and reported 55 good answers of an empty search.
+  it('stops after a step in which no search returned a trip, and says why', async () => {
+    const { fetcher } = fakeFetcher(emptyAnswer);
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps).toHaveLength(1);
+    expect(out.steps[0]?.withRows).toBe(0);
+    expect(out.steps[0]?.stopped).toBe(true);
+    expect(formatStep(out.steps[0]!)).toContain('with trips 0/5');
+    expect(formatStep(out.steps[0]!)).toContain('STOPPED: no search of this step returned a trip');
+  });
+
+  it('counts the answers that returned a trip, and goes on while a step has any', async () => {
+    let n = 0;
+    const { fetcher } = fakeFetcher((url) => {
+      if (url.includes('/campuses')) return okAnswer(url);
+      n += 1;
+      return n === 1 ? okAnswer(url) : emptyAnswer(url);
+    });
+    const out = await runSearchSteps(planned, {
+      fetcher,
+      now: fixed,
+      sleep: noSleep,
+      log: () => undefined,
+    });
+    expect(out.steps[0]?.withRows).toBe(1);
+    expect(out.steps[0]?.stopped).toBe(false);
+    expect(formatStep(out.steps[0]!)).toContain('with trips 1/5');
+    expect(out.steps[1]?.withRows).toBe(0);
+    expect(out.steps[1]?.stopped).toBe(true);
   });
 
   it('prints each step as it starts and as it ends, times and counts only', async () => {
