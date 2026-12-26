@@ -76,4 +76,28 @@ describe('shareText (05 M50)', () => {
       "I'm on a CoUSJ carpool. I'm driving. Leaving CST Mar Roukoz at 07:30. Going to Kaslik. Trip ref A280.",
     );
   });
+
+  const car = {
+    make: 'Zephyrine',
+    model: 'Arc',
+    category: 'compact' as const,
+    colour: 'grey' as const,
+    plate: 'X575000',
+  };
+
+  it("names the car and its plate after the driver's name", () => {
+    expect(shareText({ ...passenger, car }, t)).toContain(
+      'Driver: Karim Haddad. Car: Grey Zephyrine Arc, plate X 575000. Pickup near',
+    );
+  });
+
+  it("names a driver's own car, and a car with no plate to show", () => {
+    const driving = { ...base, relation: 'driver' as const, passengerNames: [], car };
+    expect(shareText(driving, t)).toContain(
+      "I'm driving. Car: Grey Zephyrine Arc, plate X 575000.",
+    );
+    expect(shareText({ ...passenger, car: { ...car, plate: null } }, t)).toContain(
+      'Car: Grey Zephyrine Arc. ',
+    );
+  });
 });

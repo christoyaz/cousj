@@ -46,6 +46,20 @@ describe('parseShareCard', () => {
     numbers: [row],
   };
 
+  it('reads the car, and a card without one', () => {
+    const car = {
+      make: 'Zephyrine',
+      model: 'Arc',
+      category: 'compact',
+      colour: 'grey',
+      plate: 'X575000',
+    };
+    const driving = { ...base, relation: 'driver', passenger_names: [] };
+    expect(parseShareCard({ ...driving, car })).toMatchObject({ car });
+    expect(parseShareCard(driving)).toMatchObject({ car: null });
+    expect(parseShareCard({ ...driving, car: { ...car, plate: 'no plate' } })).toBeNull();
+  });
+
   it('reads a passenger card', () => {
     const card = parseShareCard({
       ...base,
