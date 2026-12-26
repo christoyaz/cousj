@@ -1091,6 +1091,8 @@
   "home.attention.title": "Needs your attention",
   "home.attention.tripChanges_one": "{{count}} trip changed",
   "home.attention.tripChanges_other": "{{count}} trips changed",
+  "home.attention.ratings_one": "{{count}} ride to rate",
+  "home.attention.ratings_other": "{{count}} rides to rate",
   "home.howItWorks.step1.body": "Choose your campus to see the drivers already going there, or offer the trip you make.",
   "home.howItWorks.step1.title": "Find or offer",
   "home.howItWorks.step2.body": "Ask for a seat, or invite a passenger whose request matches your trip. Unanswered requests and invites expire on their own before departure.",
