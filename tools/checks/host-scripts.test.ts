@@ -23,7 +23,7 @@ import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { OVERRIDE, services } from './compose-guard.ts';
 import { parseEnvNames } from './env-check.ts';
-import { read, repoRoot } from './lib/repo.ts';
+import { read, repoRoot, walk } from './lib/repo.ts';
 
 const SCRIPTS = join(repoRoot, 'infra/scripts');
 // The whole-run deploy tests start about 500 processes (bash, git, stub Docker) per test. That takes 1.5 s on an idle
@@ -4238,7 +4238,7 @@ describe(
   { timeout: RUN_MS },
   () => {
     /** A host and a repository of main; `deploy(commit)` runs a deploy with the stub Docker and the repository. */
-    function consoleHost(): {
+    function consoleHost(extraEnv: Record<string, string> = {}): {
       h: Host;
       repo: ReturnType<typeof origin>;
       live: string;
@@ -4254,6 +4254,7 @@ describe(
         stagingEnv({
           COUSJ_DATA_DIR: join(root, 'data'),
           REALTIME_TENANT_MAX_CONCURRENT_USERS: '',
+          ...extraEnv,
         }),
         {
           docker: [
@@ -4263,6 +4264,9 @@ describe(
             ...STORAGE_STUB,
             ...AUTH_STUB,
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
+            // The deploy's question for the latest published privacy notice and charter (B43): the lines in
+            // $COUSJ_ROOT/legal-versions, or nothing.
+            'if [[ "$*" == *"from public.legal_documents"* ]]; then [[ -e "$COUSJ_ROOT/legal-fails" ]] && exit 1; cat "$COUSJ_ROOT/legal-versions" 2>/dev/null; exit 0; fi',
             'input="$(cat)"; printf "%s\\n" "$input" >> "$COUSJ_ROOT/stdin.log"',
             ...BAN_GUARD_STUB,
             'exit 0',
@@ -4376,6 +4380,299 @@ describe(
       expect(index(c.live)).toBe('<html>B</html>\n');
       expect(index(join(c.h.root, 'console-previous'))).toBe('<html>A</html>\n');
       expect(statSync(join(c.live, 'index.html')).mode & 0o777).toBe(0o644);
+    });
+
+    // The public pages (B43): deploy.sh copies a release's www/ into Caddy's www folder on staging only.
+    const wwwPage = (version: string, mark = ''): string =>
+      `<!doctype html>\n<meta name="cousj-legal-version" content="${version}">\n<p>${mark}</p>\n`;
+    const wwwFiles = (mark: string): Record<string, string> => ({
+      'www/index.html': `<p>home ${mark}</p>\n`,
+      'www/site.css': 'body{}\n',
+      'www/privacy/index.html': wwwPage('privacy@v1', mark),
+      'www/charter/index.html': wwwPage('charter@v1', mark),
+    });
+    const published = (c: { h: Host }, lines: string[]): void => {
+      writeFileSync(join(c.h.root, 'legal-versions'), lines.map((l) => `${l}\n`).join(''));
+    };
+    const CURRENT = ['charter charter@v1', 'privacy_notice privacy@v1'];
+
+    it('installs the public pages after the smoke test, on staging, and keeps the previous ones', () => {
+      const c = consoleHost();
+      published(c, CURRENT);
+      const a = c.repo.commit('A', wwwFiles('A'));
+      const b = c.repo.commit('B', wwwFiles('B'));
+      const www = join(dirname(c.live), 'www');
+      expect(c.deploy(a).status).toBe(0);
+      expect(files(www)).toEqual([
+        'charter',
+        'charter/index.html',
+        'index.html',
+        'privacy',
+        'privacy/index.html',
+        'site.css',
+      ]);
+      expect(readFileSync(join(www, 'index.html'), 'utf8')).toBe('<p>home A</p>\n');
+      writeFileSync(join(c.h.root, 'smoke-fails'), `${b}\n`);
+      expect(c.deploy(b).status).toBe(1);
+      expect(readFileSync(join(www, 'index.html'), 'utf8')).toBe('<p>home A</p>\n');
+      writeFileSync(join(c.h.root, 'smoke-fails'), '');
+      expect(c.deploy(b).status).toBe(0);
+      expect(readFileSync(join(www, 'index.html'), 'utf8')).toBe('<p>home B</p>\n');
+      expect(readFileSync(join(c.h.root, 'www-previous', 'index.html'), 'utf8')).toBe(
+        '<p>home A</p>\n',
+      );
+      expect(statSync(join(www, 'privacy', 'index.html')).mode & 0o777).toBe(0o644);
+      expect(statSync(join(www, 'privacy')).mode & 0o777).toBe(0o755);
+    });
+
+    it('asks the database for the latest published version of the two texts, and nothing else', () => {
+      const c = consoleHost();
+      published(c, CURRENT);
+      expect(c.deploy(c.repo.commit('A', wwwFiles('A'))).status).toBe(0);
+      const asks = c
+        .calls()
+        .split('\n')
+        .filter((l) => l.includes('legal_documents'));
+      expect(asks).toHaveLength(1);
+      expect(asks[0]).toContain("kind in ('privacy_notice', 'charter')");
+      expect(asks[0]).toContain('published_at <= now()');
+      expect(asks[0]).toContain('order by kind, published_at desc');
+      // After the smoke test, never before it.
+      expect(c.calls().indexOf('smoke ')).toBeLessThan(c.calls().indexOf('legal_documents'));
+      expect(asks[0]).toMatch(/-U postgres /);
+    });
+
+    it.each([
+      ['a newer privacy notice is published', ['charter charter@v1', 'privacy_notice privacy@v2']],
+      ['a newer charter is published', ['charter charter@v2', 'privacy_notice privacy@v1']],
+      [
+        'the version only starts like the one shown',
+        ['charter charter@v1', 'privacy_notice privacy@v10'],
+      ],
+      ['the database has no published text', []],
+      ['only one of the two texts is published', ['charter charter@v1']],
+    ])('leaves the public pages as they are when %s, and the deploy goes on', (_name, lines) => {
+      const c = consoleHost();
+      const a = c.repo.commit('A', wwwFiles('A'));
+      published(c, CURRENT);
+      expect(c.deploy(a).status).toBe(0);
+      const b = c.repo.commit('B', wwwFiles('B'));
+      published(c, lines);
+      const run = c.deploy(b);
+      expect(run.status).toBe(0);
+      expect(run.out).toContain('public pages: not installed');
+      expect(readFileSync(join(dirname(c.live), 'www', 'index.html'), 'utf8')).toBe(
+        '<p>home A</p>\n',
+      );
+      expect(index(c.live)).toBe('<html>B</html>\n');
+    });
+
+    it('stops, and puts the previous release back, when the database cannot be asked', () => {
+      const c = consoleHost();
+      published(c, CURRENT);
+      const a = c.repo.commit('A', wwwFiles('A'));
+      expect(c.deploy(a).status).toBe(0);
+      writeFileSync(join(c.h.root, 'legal-fails'), '');
+      const b = c.repo.commit('B', wwwFiles('B'));
+      const run = c.deploy(b);
+      expect(run.status).toBe(1);
+      expect(run.out).toContain('the published texts could not be read from the database');
+      expect(run.out).toContain(`rolling back to ${a}`);
+      expect(readFileSync(join(dirname(c.live), 'www', 'index.html'), 'utf8')).toBe(
+        '<p>home A</p>\n',
+      );
+    });
+
+    it('puts the old pages back itself when they cannot be installed, and says so', () => {
+      const c = consoleHost();
+      published(c, CURRENT);
+      const a = c.repo.commit('A', wwwFiles('A'));
+      expect(c.deploy(a).status).toBe(0);
+      const b = c.repo.commit('B', wwwFiles('B'));
+      // A cp that fails once when it fills the live www folder.
+      const stub = join(c.h.bin, 'cp');
+      writeFileSync(
+        stub,
+        [
+          '#!/usr/bin/env bash',
+          'last="${*: -1}"',
+          'if [[ "$last" == */data/www/ && "$1" == -a && ! -e "$COUSJ_ROOT/cp-failed" ]]; then',
+          '  : > "$COUSJ_ROOT/cp-failed"; exit 1',
+          'fi',
+          'exec /bin/cp "$@"',
+        ].join('\n'),
+      );
+      chmodSync(stub, 0o755);
+      const run = c.deploy(b);
+      expect(run.status).toBe(1);
+      expect(run.out).toContain(
+        'the public pages could not be installed; the previous ones are back',
+      );
+      expect(readFileSync(join(dirname(c.live), 'www', 'index.html'), 'utf8')).toBe(
+        '<p>home A</p>\n',
+      );
+    });
+
+    it('puts the old pages back itself when the saved copy cannot be kept, and says so', () => {
+      const c = consoleHost();
+      published(c, CURRENT);
+      const a = c.repo.commit('A', wwwFiles('A'));
+      expect(c.deploy(a).status).toBe(0);
+      const b = c.repo.commit('B', wwwFiles('B'));
+      // A mv that fails once on the saved copy of the pages, the last step of the swap.
+      const stub = join(c.h.bin, 'mv');
+      writeFileSync(
+        stub,
+        [
+          '#!/usr/bin/env bash',
+          'if [[ "$*" == *www-previous.new* && ! -e "$COUSJ_ROOT/mv-failed" ]]; then',
+          '  : > "$COUSJ_ROOT/mv-failed"; exit 1',
+          'fi',
+          'exec /bin/mv "$@"',
+        ].join('\n'),
+      );
+      chmodSync(stub, 0o755);
+      const run = c.deploy(b);
+      expect(run.status).toBe(1);
+      expect(run.out).toContain('the previous public pages could not be kept; they are back');
+      expect(readFileSync(join(dirname(c.live), 'www', 'index.html'), 'utf8')).toBe(
+        '<p>home A</p>\n',
+      );
+    });
+
+    it('refuses a link inside www/ that no listed name catches, and a www that is itself a link', () => {
+      const c = consoleHost();
+      published(c, CURRENT);
+      const a = c.repo.commit('A', wwwFiles('A'));
+      expect(c.deploy(a).status).toBe(0);
+      const extra = c.repo.commit('B', {
+        ...wwwFiles('B'),
+        'www/extra': { symlink: 'index.html' },
+      });
+      const run = c.deploy(extra);
+      expect(run.status).toBe(1);
+      expect(run.out).toContain('neither a file nor a folder');
+      expect(readFileSync(join(dirname(c.live), 'www', 'index.html'), 'utf8')).toBe(
+        '<p>home A</p>\n',
+      );
+
+      // A release whose www is a link to a folder that holds the four files (a fresh repository, since a
+      // folder cannot become a link in place).
+      const d = consoleHost();
+      published(d, CURRENT);
+      const real: Record<string, ReleaseFile> = Object.fromEntries(
+        Object.entries(wwwFiles('L')).map(([path, body]) => [
+          path.replace('www/', 'www-real/'),
+          body,
+        ]),
+      );
+      const linked = d.repo.commit('L', { ...real, www: { symlink: 'www-real' } });
+      const second = d.deploy(linked);
+      expect(second.status).toBe(1);
+      expect(second.out).toContain('the public pages folder is a link');
+    });
+
+    it('installs nothing in production, and says so', () => {
+      const c = consoleHost({
+        APP_ENV: 'production',
+        COMPOSE_PROFILES: 'core,pooler,edge',
+        CADDY_IDP_SITE: 'off',
+        AUTH_PROVIDER: 'azure',
+        AUTH_ALLOWED_PROVIDERS: 'azure',
+        KEYCLOAK_ENABLED: 'false',
+      });
+      published(c, CURRENT);
+      const run = c.deploy(c.repo.commit('A', wwwFiles('A')));
+      expect(run.status).toBe(0);
+      expect(run.out).toContain('public pages: not installed (APP_ENV=production)');
+      expect(files(join(dirname(c.live), 'www'))).toEqual([]);
+      expect(c.calls()).not.toContain('legal_documents');
+    });
+
+    it('says that a release without public pages has none, and the deploy goes on', () => {
+      const c = consoleHost();
+      published(c, CURRENT);
+      const run = c.deploy(c.repo.commit('A'));
+      expect(run.status).toBe(0);
+      expect(run.out).toContain('public pages: this release has none');
+      expect(files(join(dirname(c.live), 'www'))).toEqual([]);
+    });
+
+    it.each([
+      ['a page that is not one of the three', { 'www/delete-account/index.html': '<p>x</p>\n' }],
+      ['a stray file next to them', { 'www/privacy/notes.txt': 'x\n' }],
+      ['a link', { 'www/site.css': { symlink: 'index.html' } }],
+    ] as [string, Record<string, ReleaseFile>][])(
+      'refuses a release whose www/ holds %s, and puts the previous release and pages back',
+      (_name, extra) => {
+        const c = consoleHost();
+        published(c, CURRENT);
+        const a = c.repo.commit('A', wwwFiles('A'));
+        expect(c.deploy(a).status).toBe(0);
+        const b = c.repo.commit('B', { ...wwwFiles('B'), ...extra });
+        const run = c.deploy(b);
+        expect(run.status).toBe(1);
+        expect(run.out).toContain('the public pages folder holds');
+        expect(run.out).toContain(`rolling back to ${a}`);
+        expect(readFileSync(join(dirname(c.live), 'www', 'index.html'), 'utf8')).toBe(
+          '<p>home A</p>\n',
+        );
+        expect(index(c.live)).toBe('<html>A</html>\n');
+      },
+    );
+
+    it('refuses one file whose name is two of the allowed names on two lines', () => {
+      // The list of names is compared line by line: a name with a line break must not pass for two files.
+      const c = consoleHost();
+      published(c, CURRENT);
+      const rest = Object.fromEntries(
+        Object.entries(wwwFiles('B')).filter(
+          ([path]) => path !== 'www/index.html' && path !== 'www/site.css',
+        ),
+      );
+      const run = c.deploy(
+        c.repo.commit('B', { ...rest, 'www/index.html\nsite.css': '<p>x</p>\n' }),
+      );
+      expect(run.status).toBe(1);
+      expect(run.out).toContain('the public pages folder holds a name with a line break');
+      expect(files(join(dirname(c.live), 'www'))).toEqual([]);
+    });
+
+    it('puts the previous public pages back when the link switch fails after they went live', () => {
+      const c = consoleHost();
+      published(c, CURRENT);
+      const a = c.repo.commit('A', wwwFiles('A'));
+      const b = c.repo.commit('B', wwwFiles('B'));
+      expect(c.deploy(a).status).toBe(0);
+      const stub = join(c.h.bin, 'mv');
+      writeFileSync(
+        stub,
+        [
+          '#!/usr/bin/env bash',
+          'if [[ "$*" == *current.next* && ! -e "$COUSJ_ROOT/mv-failed" ]]; then',
+          '  : > "$COUSJ_ROOT/mv-failed"; exit 1',
+          'fi',
+          'exec /bin/mv "$@"',
+        ].join('\n'),
+      );
+      chmodSync(stub, 0o755);
+      expect(c.deploy(b).status).toBe(1);
+      expect(readFileSync(join(dirname(c.live), 'www', 'index.html'), 'utf8')).toBe(
+        '<p>home A</p>\n',
+      );
+      expect(readFileSync(join(dirname(c.live), 'www', 'privacy', 'index.html'), 'utf8')).toContain(
+        'A',
+      );
+    });
+
+    it('lists in deploy.sh the same files that www/ holds, so a new page is a decision made twice', () => {
+      const script = read('infra/scripts/deploy.sh');
+      const list = /^WWW_FILES=\(([^)]*)\)/m.exec(script)?.[1]?.trim().split(/\s+/) ?? [];
+      expect([...list].sort()).toEqual(
+        walk('www')
+          .map((path) => path.slice('www/'.length))
+          .sort(),
+      );
     });
 
     it('stops a deploy whose install or build fails before anything changes, and removes the container', () => {

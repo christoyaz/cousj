@@ -386,6 +386,31 @@ describe('the Caddy container gets every name the Caddyfile reads', () => {
   });
 });
 
+describe('the www site (01 §7.1; B43)', () => {
+  const www = site(code(caddyfile), 'www');
+
+  it('serves the static folder and nothing else', () => {
+    expect(www).toMatch(/^\s*root \* \/srv\/www$/m);
+    expect(www).toMatch(/^\s*file_server$/m);
+    expect(www).not.toMatch(/reverse_proxy|templates|browse|php_fastcgi|handle|rewrite|redir/);
+  });
+
+  it('keeps the shared headers and the access log', () => {
+    expect(www).toContain('import headers');
+    expect(www).toContain('import access_log');
+  });
+
+  it('sends a content policy that allows its own style sheet and nothing else', () => {
+    // The pages hold text, one same-origin style sheet and links: no script, frame, form, image or font. A page
+    // that gained any of them (tools/www/build.test.ts forbids it) would also be refused here by the browser.
+    const policy =
+      "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    expect(www).toContain(`header Content-Security-Policy "${policy}"`);
+    expect(www.match(/Content-Security-Policy/g)).toHaveLength(1);
+    expect(policy).not.toMatch(/unsafe-|\*|data:|http/);
+  });
+});
+
 describe('the word filter cannot be rolled back from the URL (08 §9.4; B39)', () => {
   const api = site(code(caddyfile), 'api');
 

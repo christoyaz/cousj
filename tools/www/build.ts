@@ -245,14 +245,14 @@ function blocksHtml(blocks: Block[]): string {
   return out.join('\n');
 }
 
-function shell(title: string, main: string): string {
+function shell(title: string, main: string, head = ''): string {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
-<link rel="stylesheet" href="/site.css">
+${head}<link rel="stylesheet" href="/site.css">
 </head>
 <body>
 <main>
@@ -264,10 +264,16 @@ ${main}
 }
 
 /** A published text as a page: its title, then its body, word for word. */
-export function renderPage(text: { title: string; bodyMd: string }): string {
+export function renderPage(text: { title: string; bodyMd: string; version?: string }): string {
+  // The version line is how deploy.sh knows which published text the page shows (it compares it with the database).
+  const head =
+    text.version === undefined
+      ? ''
+      : `<meta name="cousj-legal-version" content="${escapeHtml(text.version)}">\n`;
   return shell(
     `${text.title} · CoUSJ`,
     `<h1>${escapeHtml(text.title)}</h1>\n${blocksHtml(readBlocks(text.bodyMd))}`,
+    head,
   );
 }
 
