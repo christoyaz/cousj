@@ -566,6 +566,8 @@ www_stage() {
   [[ ! -L "$src" ]] || die 'the public pages folder is a link'
   [[ -z "$(find "$src" -mindepth 1 ! -type f ! -type d -print -quit)" ]] ||
     die 'the public pages folder holds something that is neither a file nor a folder'
+  [[ -z "$(find "$src" -mindepth 1 -name $'*\n*' -print -quit)" ]] ||
+    die 'the public pages folder holds a name with a line break'
   got="$(cd "$src" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)"
   want="$(printf '%s\n' "${WWW_FILES[@]}" | LC_ALL=C sort)"
   [[ "$got" == "$want" ]] || die "the public pages folder holds files other than the allowed ones (${WWW_FILES[*]})"
