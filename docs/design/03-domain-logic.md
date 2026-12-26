@@ -1452,7 +1452,7 @@ All schedules are **UTC** (pg_cron's default is GMT [V]); every job computes Bei
 | ~~`wallet-reconcile`~~ | — | — | **Not built in v1** (critic pass): in Mock mode the database ledger *is* the money (§3.9), so a MockWallet statement diff would compare the ledger with itself. It returns with a licensed partner at go-live, with `wallet_recon_exceptions`; `wallet-invariants` stays | go-live |
 | `dst-reanchor` | `45 1 * * *` | `private.job_dst_reanchor(now())` | Recomputes each future scheduled occurrence's instant from its series' local time; a moved one is applied as a system edit with `trip.edited` (§1.5) | Core |
 | `core-invariants` | `15 2 * * *` | `private.job_core_invariants(now())` | Seat counters; one open hold per booking; every active booking has a pending stop; no live session past `expires_at`; no active booking on a `cancelled` or `lapsed` trip | Core |
-| `fuel-price-fetch` | `0 4-19 * * *` (07:00–22:00 Beirut in summer, 06:00–21:00 in winter) | pg_net → Edge Function `fuel-price-fetch` | Owned by the pricing section (research 11 §1.6) | X3 |
+| `fuel-price-fetch` | `0 * * * *` (*as built, B69 part 4:* the job itself wakes only from 07:00 to 22:00 in Beirut, while `features.pricing` is on) | pg_net → Edge Function `fuel-price-fetch` | Owned by the pricing section (research 11 §1.6) | X3 |
 
 ---
 
