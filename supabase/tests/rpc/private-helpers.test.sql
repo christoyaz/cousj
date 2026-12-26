@@ -125,6 +125,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.verify_audit_chain()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.verify_audit_chain()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.verify_audit_chain()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.purge_audit_log(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.purge_audit_log(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.purge_audit_log(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.block_set(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.block_set(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.block_set(uuid)', false);
