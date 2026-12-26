@@ -1,19 +1,19 @@
 // The reader of IPT's "Weekly Fuel Prices" page (design 04 §7.7.1 step 1; 08 PR-8 "strict parsing"; B69). In doubt it
 // gives null, and the database keeps the last price; what it accepts is listed, not what it refuses. It knows one
-// shape: one heading "Weekly Fuel Prices DD / MM / YYYY"; after it at most the site's date filter, made of listed
-// elements and texts only (`filterEnd`), and otherwise nothing but markup; then the one table of the page that names a
-// fuel. Every cell of that table is in a row and known: at most one first row of "Type" and "Price" or of one empty
-// cell, and rows "UNL 95", "UNL 98", "Diesel" (each once) and "Gas (LPG)" (passed over). A row has one price
-// ("2,845,000", with or without "L.L.") and at most one cell holding only the unit, or, as on the site (seen 26 Dec
-// 2026), the price, an empty cell, a change with its sign under 300,000 and an empty cell. The price is read only from
-// the cell after the name, and no text stands in the table outside a cell. In and around the heading and the table
-// only a few plain elements stand, with no inline style but a few harmless ones and no colour or ground attribute.
-// The rest of the page is judged by shape: it holds no figure of a fuel price's size (millions, grouped or of seven
-// digits and more), no entity this reader cannot decode, no other table naming a fuel, no fuel name followed by a
-// price and no "weekly fuel price" title with a figure near it. Attribute values are not judged, but a text field of
-// the filter has none. HTML a browser would read otherwise than this reader is refused too. Hiding by a style sheet, a
-// class or a script is not seen. The figures read are not judged here: the hard checks are svc.ingest_fuel_price's. No
-// HTML is kept or rendered; the page is read in one pass, so a hostile one costs no more than its size.
+// shape: one heading "Weekly Fuel Prices DD / MM / YYYY"; after it at most the site's date filter, written out whole
+// (`filterEnd`), and otherwise nothing but markup; then the one table of the page that names a fuel. Every cell of that
+// table is in a row and known: at most one first row of "Type" and "Price" or of one empty cell, and rows "UNL 95",
+// "UNL 98", "Diesel" (each once) and "Gas (LPG)" (passed over). A row has one price ("2,845,000", with or without
+// "L.L.") and at most one cell holding only the unit, or, as on the site (seen 26 Dec 2026), the price, an empty cell,
+// a change with its sign under 300,000 and an empty cell. The price is read only from the cell after the name, and no
+// text stands in the table outside a cell. In and around the heading and the table only a few plain elements stand,
+// with no inline style but a few harmless ones and no colour or ground attribute. The rest of the page is judged by
+// shape: it holds no figure of a fuel price's size (millions, grouped or of seven digits and more), no entity this
+// reader cannot decode, no other table naming a fuel, no fuel name followed by a price and no "weekly fuel price" title
+// with a figure near it. Attribute values are not judged, but the filter's text field has no value and no figure in its
+// placeholder. HTML a browser would read otherwise than this reader is refused too. Hiding by a style sheet, a class or
+// a script is not seen. The figures read are not judged here: the hard checks are svc.ingest_fuel_price's. No HTML is
+// kept or rendered; the page is read in one pass, so a hostile one costs no more than its size.
 
 export interface FuelTable {
   /** The table's date, YYYY-MM-DD. */
@@ -26,7 +26,14 @@ export interface FuelTable {
 
 type Token =
   | { kind: 'text'; text: string }
-  | { kind: 'open'; name: string; hidden: boolean; type?: string | undefined; valued?: boolean }
+  | {
+      kind: 'open';
+      name: string;
+      hidden: boolean;
+      type?: string | undefined;
+      valued?: boolean;
+      merged?: boolean;
+    }
   | { kind: 'close'; name: string };
 
 const TAG = /<(\/?)([a-z][^\t\n\f\r />]*)/iy;
@@ -121,6 +128,7 @@ function restOfTag(
   selfClosed: boolean;
   type: string | undefined;
   valued: boolean;
+  merged: boolean;
 } | null {
   let at = from;
   let hidden = false;
@@ -128,6 +136,7 @@ function restOfTag(
   let shadow = false;
   let type: string | undefined;
   let valued = false;
+  let merged = false;
   for (;;) {
     const between = matchAt(BETWEEN, html, at);
     at += between.length;
@@ -141,6 +150,7 @@ function restOfTag(
         selfClosed: between.endsWith('/'),
         type,
         valued,
+        merged,
       };
     }
     const name = matchAt(ATTRIBUTE, html, at).toLowerCase();
@@ -165,7 +175,9 @@ function restOfTag(
     styled ||= name === 'style';
     // A browser takes the first of two.
     if (name === 'type') type ??= value.toLowerCase();
-    valued ||= name === 'value';
+    // A placeholder shows too: words only.
+    valued ||= name === 'value' || (name === 'placeholder' && /[\p{Nd}&]/u.test(value));
+    merged ||= name === 'rowspan' || name === 'colspan';
     shadow ||= name === 'shadowrootmode' || name === 'shadowroot';
     if (UNSURE.has(name)) hidden = true;
     if (name === 'style' && !safeStyle(value)) hidden = true;
@@ -302,7 +314,7 @@ function tokens(html: string): Token[] | null {
     if (open && hidden && (name === 'html' || name === 'body')) return null;
     out.push(
       open
-        ? { kind: 'open', name, hidden, type: rest.type, valued: rest.valued }
+        ? { kind: 'open', name, hidden, type: rest.type, valued: rest.valued, merged: rest.merged }
         : { kind: 'close', name },
     );
   }
@@ -414,33 +426,96 @@ function tableRows(
   return null;
 }
 
-// The site's date filter, as described on 26 Dec 2026: which element stands in which, and what each may say.
-const FILTER_CHILDREN: Readonly<Record<string, readonly string[]>> = {
-  div: ['div', 'label', 'span', 'input', 'table'],
-  label: [],
-  span: ['input'],
-  caption: ['span'],
-  table: ['caption', 'thead', 'tbody'],
-  thead: ['tr'],
-  tbody: ['tr'],
-  tr: ['td', 'th'],
-  td: ['table', 'a'],
-  th: [],
-  a: [],
-};
-const MONTH =
-  '(?:January|February|March|April|May|June|July|August|September|October|November|December) 20[0-9]{2}';
-const DAY = '(?:[1-9]|[12][0-9]|3[01])';
-const WEEK = '(?:[1-9]|[1-4][0-9]|5[0-3])';
-/**
- * Everything the filter says, element by element in order, parted by "|": the label, the two calendars' titles, the
- * arrows around the month, the month again over the days, the week days, then four to six weeks. So no text of it can
- * stand for a date of its own.
- */
-const CALENDAR = new RegExp(
-  `^Filter\\|Calendar\\|Title and navigation\\|Title and navigation\\|&lt;&lt;\\|&lt;\\|(${MONTH})\\|&gt;\\|&gt;&gt;` +
-    `\\|\\1\\|M\\|T\\|W\\|T\\|F\\|S\\|S(?:\\|${WEEK}(?:\\|${DAY}){7}){4,6}$`,
+// The site's date filter, as described on 26 Dec 2026, written out whole: every element in its order and every text
+// in its place. Its comments, spaces and attributes are left out of what is compared.
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const MONTH = `(?:${MONTHS.join('|')}) 20[0-9]{2}`;
+const el = (name: string, ...inside: string[]): string => `<${name}>${inside.join('')}</${name}>`;
+const caption = (title: string) => el('caption', el('span', title));
+const cell = (...inside: string[]) => el('td', ...inside);
+const link = (text: string) => cell(el('a', text));
+const WEEK = el('tr', el('th', '[0-9]{1,2}'), `(?:${link('[0-9]{1,2}')}){7}`);
+const NAVIGATION = el(
+  'table',
+  caption('Title and navigation'),
+  el('thead', el('tr', el('th', 'Title and navigation'))),
+  el(
+    'tbody',
+    el(
+      'tr',
+      link('&lt;&lt;'),
+      link('&lt;'),
+      cell(`(?<month>${MONTH})`),
+      link('&gt;'),
+      link('&gt;&gt;'),
+    ),
+  ),
 );
+const DAYS = el(
+  'table',
+  caption('\\k<month>'),
+  el(
+    'thead',
+    el('tr', el('th'), ...['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day) => el('th', day))),
+  ),
+  el('tbody', `(?<weeks>(?:${WEEK}){6})`),
+);
+const CALENDAR = new RegExp(
+  `^${el(
+    'div',
+    el('label', 'Filter'),
+    el(
+      'div',
+      el('span', '<input>'),
+      el(
+        'div',
+        el(
+          'table',
+          caption('Calendar'),
+          el('thead', el('tr', cell(NAVIGATION))),
+          el('tbody', el('tr', cell(DAYS))),
+        ),
+        '(?:<input>){0,4}',
+      ),
+    ),
+  )}$`,
+);
+
+/** Whether the six weeks are the month's: days in a row from its first Monday or the one before, weeks in turn. */
+function ofMonth(month: string, weeks: string): boolean {
+  const [name = '', year = ''] = month.split(' ');
+  const first = Date.UTC(Number(year), MONTHS.indexOf(name), 1);
+  const monday = 1 - ((new Date(first).getUTCDay() + 6) % 7);
+  const numbers = [...weeks.matchAll(/<th>([0-9]+)</g)].map((match) => Number(match[1]));
+  const days = [...weeks.matchAll(/<a>([0-9]+)</g)].map((match) => Number(match[1]));
+  const inTurn = numbers.every((number, at) => {
+    const last = numbers[at - 1];
+    if (last === undefined) return number >= 1 && number <= 53;
+    return number === last + 1 || (number === 1 && last >= 52);
+  });
+  return (
+    inTurn &&
+    [monday, monday - 7].some((start) =>
+      days.every(
+        (day, at) =>
+          day === new Date(Date.UTC(Number(year), MONTHS.indexOf(name), start + at)).getUTCDate(),
+      ),
+    )
+  );
+}
 
 /**
  * The end of the date filter when one stands first after the heading: a <div> that closes before the price table at
@@ -464,37 +539,36 @@ function filterEnd(list: Token[], from: number, table: number): number | null {
   }
   // Still open at the table: a wrapper of it, which `plain` judges.
   if (end === -1) return -1;
-  // Each open element, with its own text (comments part no word) and how many elements it holds.
-  const open: { name: string; text: string; children: number }[] = [];
-  const said: string[] = [];
+  const open: string[] = [];
+  let said = '';
+  // The text since the last tag: a comment parts no word.
+  let text = '';
   for (let index = start; index <= end; index += 1) {
     const token = list[index];
     if (token === undefined) return null;
-    const element = open.at(-1);
     if (token.kind === 'text') {
-      if (element !== undefined) element.text += token.text;
-    } else if (token.kind === 'close') {
-      if (element === undefined || element.name !== token.name) return null;
-      open.pop();
-      const text = shown(element.text);
-      // An element that holds others says nothing of its own.
-      if (text !== '' && element.children > 0) return null;
-      if (text !== '') said.push(text);
+      text += token.text;
+      continue;
+    }
+    said += shown(text);
+    text = '';
+    if (token.kind === 'close') {
+      // Closed as written, so that a browser builds what is compared.
+      if (open.pop() !== token.name) return null;
+      said += `</${token.name}>`;
     } else {
-      if (element !== undefined) {
-        if (!FILTER_CHILDREN[element.name]?.includes(token.name)) return null;
-        // A cell holds one link or one table, never two figures side by side.
-        if (element.name === 'td' && element.children > 0) return null;
-        element.children += 1;
-      }
-      if (token.name !== 'input') open.push({ name: token.name, text: '', children: 0 });
+      if (token.merged) return null;
+      said += `<${token.name}>`;
+      if (token.name !== 'input') open.push(token.name);
       // A text field shows its value; a hidden one shows nothing.
       else if (token.type !== 'hidden' && (token.type !== 'text' || token.valued)) return null;
-      // Bounded, as the real filter is shallow.
-      if (open.length > 24) return null;
     }
+    // Longer than the calendar can be.
+    if (said.length > 8000) return null;
   }
-  return open.length === 0 && CALENDAR.test(said.join('|')) ? end : null;
+  const match = open.length === 0 ? CALENDAR.exec(said) : null;
+  const { month, weeks } = match?.groups ?? {};
+  return month !== undefined && weeks !== undefined && ofMonth(month, weeks) ? end : null;
 }
 
 const FUEL = /UNL ?9[58]|unleaded|diesel|mazout|gasoil|essence|benzine|octane/i;
