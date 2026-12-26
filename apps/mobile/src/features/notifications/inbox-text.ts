@@ -226,6 +226,10 @@ const SENTENCES: Readonly<Record<string, Sentence>> = {
     'status.error',
     tk('notifications.staff.fuel_price_failed.title'),
   ),
+  'staff.settlement_failed': account(
+    'status.error',
+    tk('notifications.staff.settlement_failed.title'),
+  ),
   'staff.release_blocked': account('held', tk('notifications.staff.release_blocked.title')),
   'staff.wallet_invariants_red': account(
     'status.error',

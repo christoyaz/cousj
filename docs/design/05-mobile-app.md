@@ -764,6 +764,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
   - A **Repeating** section at the top: series cards ("Mon, Wed, Fri · 07:30 · To CST · 3 seats" / "Every Monday with Karim Haddad").
   - **My ride requests** section (passenger pins, M25).
   - Past (last 30 days): completed/cancelled with outcome ("Arrived 07:52", "Absent recorded", "Late arrival +8 min" (Core since S0-58)) and "Rate" (X4).
+  - *As built (B75):* a past trip with rides still open to rating (`list_pending_ratings()`, empty while `features.ratings` is off) has one **Rate {{name}}** per ride under its row, which opens M48; the list is read again when the tab comes back.
 - **Actions** tap → M26 (occurrence), M33/M34 (series), M25 (pin); swipe actions are **not** used (buttons inside the detail instead).
 - **States** S-EMPTY Upcoming: "No trips in the next 7 days." + **Find a ride** (→ M22 "Where to?") / **Offer a ride**. *Amended Fri 9 Oct 2026 (S0-59):* drawn as the `EmptyState` of §4.1 with the `calendar-outline` tile (`tab.trips`) and this one line; 07 §5.11's row "My trips, Upcoming (M12)" has the same line and actions. *Amended Sat 28 Nov 2026 (B25, as built):* the tab shells show this line with no action yet: Find a ride opens M22 "Where to?" (B30) and Offer a ride opens M16 (B28), and a dead link is not allowed; those steps add the actions.
 - **Accept** a booking series shows one card plus its next occurrence in the day list; cancelled occurrences stay visible for 24 h with the reason.
@@ -1172,7 +1173,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 #### M50 · Emergency (« Urgence ») · X5
 - **Amended (S0-127, Fri 16 Oct 2026)** the three call buttons are **white cards** (outline and light shadow) with a red disc with the service's icon, the service name and the number in red; no red fill. Share trip details is an outlined button.
 - **Route** `app/(public)/emergency.tsx` (modal; reachable from Trip detail, Trip day, Settings and M10, with an optional `tripId` param) · ns `emergency` · `emergency`
-- *As built (B79):* it opens as a normal page, as every route does today. Its entry points show only while `features.urgence` is on; the car joins the share text with X1.
+- *As built (B79):* it opens as a normal page, as every route does today. Its entry points show only while `features.urgence` is on; the car is in the share text once `features.vehicles` is on (B57): the model and colour, and the plate, as `get_trip_vehicle` gives them to that member.
 - *As built (B79, offline share):* the trip's share card is read when a trip page that offers it or M50 opens, and held in memory only (never on disk; forgotten at sign-out or when another account appears, dropped when the server refuses it), so Share trip details still works with no network. A phone first opened offline holds no card and says it could not get the details.
 - **Reads** the `urgence.numbers` setting with **compiled-in defaults** (112 Police/ISF, 140 Red Cross, 125 Civil Defence, research 09 §7.1) and their "checked on" date, so the screen works offline.
 - **Shows** three large buttons "Police · 112", "Red Cross · 140", "Civil Defence · 125" (`tel:` links), **Share trip details** (OS share sheet), footer "CoUSJ does not monitor trips. In danger, call 112."
