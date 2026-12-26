@@ -81,6 +81,14 @@ tables:
       any_row: 'true'
     select:
       any_row: []
+  wallet.wallet_holds: # B82 part 2, 02 §6.12.4: system only
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
   private.canary: # B10, 08 §7.5: the harness's own table, created by the fixtures (fixture_only); the
     # test-only supabase/canary/canary-wrong-policy.sql gives it a wrong policy in the canary run
     rls: required

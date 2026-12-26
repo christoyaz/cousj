@@ -3235,6 +3235,13 @@ private:
     - wallet.apply_ledger_leg()
     - wallet.check_journal_balanced()
     - wallet.forbid_change()
+    # B82 part 2 (03 §3.19, DL-15; review log X6-7): holds, the kill switch and a leaving member's wallet.
+    - private.wallet_seed(uuid)
+    - private.wallet_hold(uuid)
+    - private.wallet_settle(uuid, bigint, hold_rule)
+    - private.wallet_close_member(uuid)
+    - private.profiles_close_wallet()
+    - private.wallet_switched_off()
   # RLS helpers: authenticated, with no viewer parameter.
   authenticated:
     - private.rls_in_ride_context(uuid)

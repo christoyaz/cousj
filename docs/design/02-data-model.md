@@ -1770,6 +1770,7 @@ In production the licensed partner's books are authoritative and these tables **
 | `created_at`, `updated_at` | timestamptz | no | now() | |
 
 - **Indexes:** `(status, release_at) where status = 'scheduled'` (release job); `(payer_id, status)`, `(payee_id, status)`.
+- *As built Sat 26 Dec 2026 (B82 part 2):* `private.wallet_hold`, `wallet_settle` and `wallet_close_member`; a hold exists only when both members are demo members (08 W-3), each given US$20.00 the first time a ride needs their wallet. The kill switch is a trigger on `wallet.enabled`, so it runs however the setting is changed; it writes the setting's own audit row, not one of its own, and leaves `payment_mode` as it is. Closing a deleted member's wallet is a `before delete` trigger on `profiles`; its record is the write-off journal (reason `account_deleted`), with no `audit_log` row.
 
 #### 6.12.5 `wallet.wallet_topups` (new)
 **Purpose:** a top-up's life (`pending → completed | failed | expired`); the ledger is credited only on `completed`. Presets US$5/10/20 or a custom amount from US$1 (APP-CONCEPT §2).
