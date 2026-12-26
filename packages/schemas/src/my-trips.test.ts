@@ -244,9 +244,14 @@ describe('parseTripChange', () => {
     expect(parseTripChange(null)).toBeNull();
     const later = {
       ...change,
-      fields: [...change.fields, { name: 'vehicle_id', old: 'a', new: 'b' }],
+      fields: [...change.fields, { name: 'instant_booking', old: false, new: true }],
     };
     expect(parseTripChange(later)?.fields).toHaveLength(3);
+  });
+
+  it('keeps a change of the car alone, so it is not read as changed back', () => {
+    const car = [{ name: 'vehicle_id', old: 'c5700000-0000-4000-8000-000000000001', new: null }];
+    expect(parseTripChange({ ...change, fields: car })?.fields).toEqual(car);
   });
 
   it('reads a change whose merged fields all came back to their old value as an empty list', () => {

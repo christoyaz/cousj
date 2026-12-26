@@ -1334,7 +1334,7 @@ These moderation and role RPCs are specified in full by section 06 §10; the nam
 *As built Thu 24 Dec 2026 (B47):* a suspension or a ban can commit while the member's own publish, request or pin call waits for the member's lock, so before an insert into `trips`, `trip_series`, `ride_requests` or `passenger_requests` a trigger (`private.refuse_inactive_author`) checks the signed-in author again (`account_inactive`).
 
 #### Cars (extra X1; client RPCs, as built Fri 25 Dec 2026, B57 piece 2)
-Each checks the caller first, then `features.vehicles`: while it is off it answers `invalid_input` (`field: vehicles`, `rule: not_available`). `publish_trip` takes `p_vehicle_id`, the caller's own active car (else `invalid_input`, `field: vehicle_id`, `rule: not_found`; off: `not_available`), and a series' trips take the series' car (piece 8); `update_trip` does not take it yet.
+Each checks the caller first, then `features.vehicles`: while it is off it answers `invalid_input` (`field: vehicles`, `rule: not_available`). `publish_trip` takes `p_vehicle_id`, the caller's own active car (else `invalid_input`, `field: vehicle_id`, `rule: not_found`; off: `not_available`), and a series' trips take the series' car (piece 8). `update_trip` takes `vehicle_id` in its patch (own active car or null, `scheduled` only), and `update_trip_series` sets it for the dates still to be made; the made dates are edited one at a time.
 
 | Operation | Inputs → returns | Auth | Rules | Errors |
 |---|---|---|---|---|
