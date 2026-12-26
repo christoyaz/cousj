@@ -20,18 +20,18 @@ ASVS applies to the API and the console; MASVS to the app.
 
 ## OWASP Top 10:2025
 
-| Category                       | Main controls on main                                                                                               | Gap                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| A01 Broken access control      | RLS, writes through functions, access matrices and attack tests in CI, private Realtime channels                    |                                                          |
-| A02 Security misconfiguration  | Console CSP and headers, splinter in CI, `preflight.sh`                                                             | Live Auth-settings check not built; GraphQL not disabled |
-| A03 Software supply chain      | Pinned Actions and images, frozen lockfile, osv-scanner, pnpm audit, zizmor                                         | No container scan; SBOM by hand only                     |
-| A04 Cryptographic failures     | HTTPS and HSTS at the edge, encrypted session on the phone                                                          | No TLS scan recorded                                     |
-| A05 Injection                  | Static SQL in functions, typed API client, React escaping, CSP, injection attack tests on the local stack (partial) | No scanner-based dynamic test                            |
-| A06 Insecure design            | Threat model, seat locking, idempotency keys, per-user limits                                                       | [Chapter 3](03-threat-model.md) lists the open items     |
-| A07 Authentication failures    | Single sign-on only, two hooks, PKCE                                                                                | [Chapter 4](04-authentication.md)                        |
-| A08 Software or data integrity | Hash-chained, append-only audit log; no over-the-air updates                                                        | Signed webhooks and ledger belong to the unbuilt wallet  |
-| A09 Logging and alerting       | Own audit log, filtered access logs, `ops-health` probe                                                             | No security-events page                                  |
-| A10 Mishandling of exceptions  | Hooks fail closed; generic error codes; one transaction per change                                                  |                                                          |
+| Category                       | Main controls on main                                                                                               | Gap                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| A01 Broken access control      | RLS, writes through functions, access matrices and attack tests in CI, private Realtime channels                    |                                                                |
+| A02 Security misconfiguration  | Console CSP and headers, splinter in CI, `preflight.sh`                                                             | Live check covers sign-in providers only; GraphQL not disabled |
+| A03 Software supply chain      | Pinned Actions and images, frozen lockfile, osv-scanner, pnpm audit, zizmor                                         | No container scan; SBOM by hand only                           |
+| A04 Cryptographic failures     | HTTPS and HSTS at the edge, encrypted session on the phone                                                          | No TLS scan recorded                                           |
+| A05 Injection                  | Static SQL in functions, typed API client, React escaping, CSP, injection attack tests on the local stack (partial) | No scanner-based dynamic test                                  |
+| A06 Insecure design            | Threat model, seat locking, idempotency keys, per-user limits                                                       | [Chapter 3](03-threat-model.md) lists the open items           |
+| A07 Authentication failures    | Single sign-on only, two hooks, PKCE                                                                                | [Chapter 4](04-authentication.md)                              |
+| A08 Software or data integrity | Hash-chained, append-only audit log; no over-the-air updates                                                        | Signed webhooks and ledger belong to the unbuilt wallet        |
+| A09 Logging and alerting       | Own audit log, filtered access logs, `ops-health` probe                                                             | No security-events page                                        |
+| A10 Mishandling of exceptions  | Hooks fail closed; generic error codes; one transaction per change                                                  |                                                                |
 
 The API Top 10 mapping is in [design 08 §1.3](../design/08-security-privacy.md); the controls it names are described in chapters 4, 5 and 8. The ASVS requirement identifiers are in [§1.4](../design/08-security-privacy.md). The design planned rows for V1, V5, V9 and V11; they are not written.
 
@@ -57,6 +57,6 @@ This should be re-examined before real money is added.
 
 ## Verification state
 
-No MASTG test, MobSF scan or ASVS checklist run is recorded. The MASWE and MASTG v2 mapping is owed by step B50.
+One MobSF static scan is recorded (25 Dec 2026, not the release candidate). No MASTG test or ASVS checklist run is recorded. The MASWE and MASTG v2 mapping is owed by step B50.
 
 TODO(docs): per-requirement ASVS and MASVS results and the MASWE mapping, B50 and B106.
