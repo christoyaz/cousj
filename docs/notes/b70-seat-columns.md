@@ -5,6 +5,8 @@ passenger was shown and the price locked at acceptance. `features.pricing` stays
 
 ## CHANGELOG
 
+### Added
+
 - Requests and bookings keep their seat price (switched off).
 
 ## AI-USAGE
