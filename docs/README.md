@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.1 (deliverables map), §9.2 (the documentation index), §9.4 (French without waiting for AT-4); `docs/concept/00-brief-verbatim.md`; `docs/concept/00-brief-addendum-2026-10-07.md`. Written at: B01b (skeleton), B52 (draft), B114 (final).
 
-**Statut / Status:** squelette (B01b) / skeleton (B01b). TODO(docs): the draft at B52, with every topic row filled for the core; the final at B114, where every row points to a chapter of a built PDF with its version and SHA.
+**Statut / Status:** brouillon (B52) / draft (B52). TODO(docs): the final at B114, where every row points to a chapter of a built PDF with its version and SHA.
 
 ## Français
 

@@ -20,7 +20,7 @@ A trip must be published at least 30 minutes before it leaves, and no more than 
 
 When the trip is published you can **Find passengers now** or **Add the return trip**.
 
-> **Built on `main`:** the three pages, the publish, the "Trip is published" page. **Not built yet:** the car, the cost share and instant booking rows (extras), and the route map on the review page.
+> **Built on `main`:** the three pages, the publish, the "Trip is published" page. **Not built yet:** the cost share and instant booking rows (extras), and the route map on the review page. The car row is built but switched off (chapter 06).
 
 ### Repeating trips
 
