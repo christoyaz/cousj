@@ -1,16 +1,19 @@
 // The reader of IPT's "Weekly Fuel Prices" page (design 04 §7.7.1 step 1; 08 PR-8 "strict parsing"; B69). In doubt it
 // gives null, and the database keeps the last price; what it accepts is listed, not what it refuses. It knows one
-// shape: one heading "Weekly Fuel Prices DD / MM / YYYY", nothing but markup after it, then a table whose every cell
-// is in a row and known: at most one first header row of "Type" and "Price", and rows "UNL 95", "UNL 98", "Diesel"
-// (each once) and "Gas (LPG)" (passed over), each with one price ("2,845,000", with or without "L.L.") and at most one
-// cell holding only the unit. No text stands in the table outside a cell. In, around and between the heading and the
-// table only a few plain elements stand, with no inline style but a few harmless ones and no colour or ground
-// attribute. The rest of the page is judged by shape: it holds no figure of a fuel price's size (millions, grouped or
-// of seven digits and more), no entity this reader cannot decode, no other table naming a fuel, no fuel name followed
-// by a price and no "weekly fuel price" title with a figure near it. Attribute values are not judged. HTML a browser would read otherwise than this reader is
-// refused too. Hiding by a style sheet, a class or a script is not seen. The figures read are not judged here: the
-// hard checks are svc.ingest_fuel_price's. No HTML is kept or rendered; the page is read in one pass, so a hostile one
-// costs no more than its size.
+// shape: one heading "Weekly Fuel Prices DD / MM / YYYY"; after it at most the site's date filter, made of listed
+// elements and texts only (`filterEnd`), and otherwise nothing but markup; then the one table of the page that names a
+// fuel. Every cell of that table is in a row and known: at most one first row of "Type" and "Price" or of one empty
+// cell, and rows "UNL 95", "UNL 98", "Diesel" (each once) and "Gas (LPG)" (passed over). A row has one price
+// ("2,845,000", with or without "L.L.") and at most one cell holding only the unit, or, as on the site (seen 26 Dec
+// 2026), the price, an empty cell, a change with its sign under 300,000 and an empty cell. The price is read only from
+// the cell after the name, and no text stands in the table outside a cell. In and around the heading and the table
+// only a few plain elements stand, with no inline style but a few harmless ones and no colour or ground attribute.
+// The rest of the page is judged by shape: it holds no figure of a fuel price's size (millions, grouped or of seven
+// digits and more), no entity this reader cannot decode, no other table naming a fuel, no fuel name followed by a
+// price and no "weekly fuel price" title with a figure near it. Attribute values are not judged, but a text field of
+// the filter has none. HTML a browser would read otherwise than this reader is refused too. Hiding by a style sheet, a
+// class or a script is not seen. The figures read are not judged here: the hard checks are svc.ingest_fuel_price's. No
+// HTML is kept or rendered; the page is read in one pass, so a hostile one costs no more than its size.
 
 export interface FuelTable {
   /** The table's date, YYYY-MM-DD. */
@@ -23,7 +26,7 @@ export interface FuelTable {
 
 type Token =
   | { kind: 'text'; text: string }
-  | { kind: 'open'; name: string; hidden: boolean }
+  | { kind: 'open'; name: string; hidden: boolean; type?: string | undefined; valued?: boolean }
   | { kind: 'close'; name: string };
 
 const TAG = /<(\/?)([a-z][^\t\n\f\r />]*)/iy;
@@ -57,6 +60,8 @@ const SAFE_STYLES: [RegExp, (value: string) => boolean][] = [
   [/^color$/, (value) => DARK.test(value)],
   [/^background-color$/, (value) => LIGHT.test(value)],
   [/^width$/, (value) => /^(?:auto|(?:[5-9][0-9]|100)%|[1-9][0-9]{2,3}px)$/.test(value)],
+  // The site's own, around everything: a block as high as its parent.
+  [/^height$/, (value) => value === '100%'],
   [/^text-align$/, (value) => /^(?:left|right|center|justify)$/.test(value)],
   [/^padding(?:-(?:top|right|bottom|left))?$/, (value) => sides(value, false)],
   [/^margin(?:-(?:top|right|bottom|left))?$/, (value) => sides(value, true)],
@@ -108,17 +113,35 @@ const UNSURE = new Set([
 function restOfTag(
   html: string,
   from: number,
-): { end: number; hidden: boolean; styled: boolean; shadow: boolean; selfClosed: boolean } | null {
+): {
+  end: number;
+  hidden: boolean;
+  styled: boolean;
+  shadow: boolean;
+  selfClosed: boolean;
+  type: string | undefined;
+  valued: boolean;
+} | null {
   let at = from;
   let hidden = false;
   let styled = false;
   let shadow = false;
+  let type: string | undefined;
+  let valued = false;
   for (;;) {
     const between = matchAt(BETWEEN, html, at);
     at += between.length;
     if (at >= html.length) return null;
     if (html[at] === '>') {
-      return { end: at + 1, hidden, styled, shadow, selfClosed: between.endsWith('/') };
+      return {
+        end: at + 1,
+        hidden,
+        styled,
+        shadow,
+        selfClosed: between.endsWith('/'),
+        type,
+        valued,
+      };
     }
     const name = matchAt(ATTRIBUTE, html, at).toLowerCase();
     if (/["'<]/.test(name)) return null;
@@ -140,6 +163,9 @@ function restOfTag(
       }
     }
     styled ||= name === 'style';
+    // A browser takes the first of two.
+    if (name === 'type') type ??= value.toLowerCase();
+    valued ||= name === 'value';
     shadow ||= name === 'shadowrootmode' || name === 'shadowroot';
     if (UNSURE.has(name)) hidden = true;
     if (name === 'style' && !safeStyle(value)) hidden = true;
@@ -274,7 +300,11 @@ function tokens(html: string): Token[] | null {
     const hidden = rest.hidden || (rest.styled && (name === 'col' || name === 'colgroup'));
     // A browser gives the attributes of a later <html> or <body> to the first one.
     if (open && hidden && (name === 'html' || name === 'body')) return null;
-    out.push(open ? { kind: 'open', name, hidden } : { kind: 'close', name });
+    out.push(
+      open
+        ? { kind: 'open', name, hidden, type: rest.type, valued: rest.valued }
+        : { kind: 'close', name },
+    );
   }
   return template === null ? out : null;
 }
@@ -384,6 +414,77 @@ function tableRows(
   return null;
 }
 
+// The site's date filter, as described on 26 Dec 2026: which element stands in which, and what each may say.
+const FILTER_CHILDREN: Readonly<Record<string, readonly string[]>> = {
+  div: ['div', 'label', 'span', 'input', 'table'],
+  label: [],
+  span: ['input'],
+  caption: ['span'],
+  table: ['caption', 'thead', 'tbody'],
+  thead: ['tr'],
+  tbody: ['tr'],
+  tr: ['td', 'th'],
+  td: ['table', 'a'],
+  th: [],
+  a: [],
+};
+const MONTH =
+  '(?:January|February|March|April|May|June|July|August|September|October|November|December) 20[0-9]{2}';
+const MONTH_ONLY = new RegExp(`^${MONTH}$`);
+const CAPTION = new RegExp(`^(?:Calendar|Title and navigation|${MONTH})$`);
+/** Whether `text` may stand in the element `name`, itself in `parent`. */
+function filterText(name: string, parent: string, text: string): boolean {
+  if (name === 'label') return text === 'Filter';
+  if (name === 'span') return parent === 'caption' && CAPTION.test(text);
+  if (name === 'th') return /^(?:Title and navigation|[MTWFS]|[0-9]{1,2})$/.test(text);
+  if (name === 'td') return MONTH_ONLY.test(text);
+  return name === 'a' && /^(?:&lt;(?:&lt;)?|&gt;(?:&gt;)?|[0-9]{1,2})$/.test(text);
+}
+
+/**
+ * The end of the date filter when one stands first after the heading: a <div> that closes before the price table at
+ * `table`. -1 when there is none; null when it holds anything not listed. It is strictly nested and holds only
+ * elements a browser leaves where they are written, so what is judged here is what a visitor sees.
+ */
+function filterEnd(list: Token[], from: number, table: number): number | null {
+  let start = from;
+  for (let token = list[start]; token?.kind === 'text' && shown(token.text) === '';) {
+    token = list[++start];
+  }
+  const first = list[start];
+  if (first?.kind !== 'open' || first.name !== 'div') return -1;
+  let depth = 0;
+  let end = -1;
+  for (let index = start; index < table && end === -1; index += 1) {
+    const token = list[index];
+    if (token?.kind === 'text' || token?.name !== 'div') continue;
+    depth += token.kind === 'open' ? 1 : -1;
+    if (depth === 0) end = index;
+  }
+  // Still open at the table: a wrapper of it, which `plain` judges.
+  if (end === -1) return -1;
+  const open: string[] = [];
+  for (let index = start; index <= end; index += 1) {
+    const token = list[index];
+    if (token === undefined) return null;
+    const name = open.at(-1) ?? '';
+    if (token.kind === 'text') {
+      const text = shown(token.text);
+      if (text !== '' && !filterText(name, open.at(-2) ?? '', text)) return null;
+    } else if (token.kind === 'close') {
+      if (open.pop() !== token.name) return null;
+    } else {
+      if (open.length > 0 && !FILTER_CHILDREN[name]?.includes(token.name)) return null;
+      if (token.name !== 'input') open.push(token.name);
+      // A text field shows its value; a hidden one shows nothing.
+      else if (token.type !== 'hidden' && (token.type !== 'text' || token.valued)) return null;
+      // Bounded, as the real filter is shallow.
+      if (open.length > 24) return null;
+    }
+  }
+  return open.length === 0 ? end : null;
+}
+
 const FUEL = /UNL ?9[58]|unleaded|diesel|mazout|gasoil|essence|benzine|octane/i;
 const FUEL_PRICE =
   /(?:UNL ?9[58]|unleaded(?: ?9[58])?|diesel)[^0-9]{0,30}[0-9]{1,3}(?:,[0-9]{3})+/i;
@@ -424,21 +525,21 @@ function decoded(text: string): string | null {
   return unsure ? null : out;
 }
 
-/** The texts of every table that names a fuel; a table's own text, not that of the tables in it. */
-function fuelTables(list: Token[]): string[][] {
-  const open: string[][] = [];
-  const found: string[][] = [];
-  const end = (parts: string[] | undefined) => {
-    if (parts !== undefined && FUEL.test(shown(parts.join('')))) found.push(parts);
+/** Where every table that names a fuel opens; a table's own text, not that of the tables in it. */
+function fuelTables(list: Token[]): number[] {
+  const open: { at: number; parts: string[] }[] = [];
+  const found: number[] = [];
+  const end = (table: { at: number; parts: string[] } | undefined) => {
+    if (table !== undefined && FUEL.test(shown(table.parts.join('')))) found.push(table.at);
   };
-  for (const token of list) {
-    if (token.kind === 'text') open.at(-1)?.push(token.text);
+  for (const [index, token] of list.entries()) {
+    if (token.kind === 'text') open.at(-1)?.parts.push(token.text);
     else if (token.name === 'table') {
-      if (token.kind === 'open') open.push([]);
+      if (token.kind === 'open') open.push({ at: index, parts: [] });
       else end(open.pop());
     }
   }
-  for (const parts of open) end(parts);
+  for (const table of open) end(table);
   return found;
 }
 
@@ -464,6 +565,7 @@ const VOID = new Set([
 const AROUND = new Set([
   'html',
   'body',
+  'form',
   'div',
   'section',
   'article',
@@ -490,7 +592,13 @@ const UNSEEN = new Set([
  * is between them, up to `last`. An end tag that is not the innermost element's own may be ignored by a browser, so
  * one that would end a hidden or unseen element is refused wherever it stands.
  */
-function plain(list: Token[], first: number, table: number, last: number): boolean {
+function plain(
+  list: Token[],
+  first: number,
+  filter: { from: number; to: number },
+  table: number,
+  last: number,
+): boolean {
   const open: { name: string; unseen: boolean }[] = [];
   const count = new Map<string, number>();
   // How many of the open elements are unseen, kept so that no tag costs a walk of the stack.
@@ -506,7 +614,9 @@ function plain(list: Token[], first: number, table: number, last: number): boole
     if (token.kind === 'open') {
       const unseen = token.hidden || UNSEEN.has(token.name);
       const known = WITHIN.has(token.name) || index === first;
-      if (index >= first && (unseen || !known)) return false;
+      // The date filter is `filterEnd`'s to judge.
+      const listed = index >= filter.from && index <= filter.to;
+      if (index >= first && !listed && (unseen || !known)) return false;
       if (VOID.has(token.name)) continue;
       open.push({ name: token.name, unseen });
       if (unseen) unseenOpen += 1;
@@ -530,13 +640,22 @@ function plain(list: Token[], first: number, table: number, last: number): boole
 }
 
 /** Whether what stands outside the heading and the table read could hold another fuel price. */
-function rivals(list: Token[], heading: Heading, start: number, end: number): boolean {
+function rivals(
+  list: Token[],
+  heading: Heading,
+  filter: { from: number; to: number },
+  start: number,
+  end: number,
+): boolean {
   // Three stretches, before, between and after what is read, so that nothing on two sides of it is taken as near.
   const stretches: string[][] = [[]];
   let skipped = false;
   for (const [index, token] of list.entries()) {
     const read =
-      (index >= heading.from && index < (heading.after ?? 0)) || (index >= start && index <= end);
+      (index >= heading.from && index < (heading.after ?? 0)) ||
+      // Listed text only: days and a month, which run together would read as one long figure.
+      (index >= filter.from && index <= filter.to) ||
+      (index >= start && index <= end);
     if (read) skipped = true;
     else if (token.kind === 'text') {
       if (skipped) stretches.push([]);
@@ -559,18 +678,25 @@ function rivals(list: Token[], heading: Heading, start: number, end: number): bo
 const HEADERS = new Set(['Type', 'Price']);
 const GRADES = ['UNL 95', 'UNL 98', 'Diesel'];
 const UNIT = /^(?:L\.L\.|LBP)$/;
+// The site's change beside the price: nothing, or a figure with its sign, far from any price. Never read.
+const CHANGE = /^(?:(?:[+\-−–] ?(?:[12]?[0-9]{1,2},)?[0-9]{3}|0)(?: ?(?:L\.L\.|LBP))?)?$/;
 
 /** The price of each row by its name; null when a row or a cell is not a known one. */
 function prices(rows: string[][]): Map<string, number> | null {
   const found = new Map<string, number>();
   for (const [index, row] of rows.entries()) {
     if (index === 0 && row.length > 0 && row.every((cell) => HEADERS.has(cell))) continue;
+    // The site's first row is one empty cell.
+    if (index === 0 && row.length === 1 && row[0] === '') continue;
     const [label = '', ...cells] = row;
     if (![...GRADES, 'Gas (LPG)'].includes(label) || found.has(label)) return null;
-    // One price, and at most one cell that holds only the unit; an empty cell is neither.
-    const figures = cells.filter((cell) => !UNIT.test(cell));
+    // Four cells are the site's: price, empty, change, empty. Otherwise one price, and at most one cell that holds
+    // only the unit; an empty cell is neither.
+    const [price = '', arrow, change = '', last] = cells;
+    const site = cells.length === 4 && arrow === '' && CHANGE.test(change) && last === '';
+    const figures = site ? [price] : cells.filter((cell) => !UNIT.test(cell));
     const match = PRICE.exec(figures[0] ?? '');
-    if (match === null || figures.length !== 1 || cells.length > 2) return null;
+    if (match === null || figures.length !== 1 || (!site && cells.length > 2)) return null;
     found.set(label, Number((match[1] ?? '').replaceAll(',', '')));
   }
   return found;
@@ -585,10 +711,14 @@ export function parseFuelPage(html: string): FuelTable | null {
   const effectiveOn = headingDate(heading.text);
   if (effectiveOn === null) return null;
   const [fuel, ...otherTables] = fuelTables(list);
-  if (fuel === undefined || otherTables.length > 0) return null;
-  const table = tableRows(list, heading.after);
-  if (table === null || !plain(list, heading.from, table.start, table.end)) return null;
-  if (rivals(list, heading, table.start, table.end)) return null;
+  if (fuel === undefined || otherTables.length > 0 || fuel < heading.after) return null;
+  const end = filterEnd(list, heading.after, fuel);
+  if (end === null) return null;
+  const filter = end === -1 ? { from: 0, to: -1 } : { from: heading.after, to: end };
+  const table = tableRows(list, end === -1 ? heading.after : end + 1);
+  if (table === null || table.start !== fuel) return null;
+  if (!plain(list, heading.from, filter, table.start, table.end)) return null;
+  if (rivals(list, heading, filter, table.start, table.end)) return null;
   const found = prices(table.rows);
   const [ron95, ron98, diesel] = GRADES.map((grade) => found?.get(grade));
   if (ron95 === undefined || ron98 === undefined || diesel === undefined) return null;
