@@ -38,15 +38,16 @@ with step 1 for the cost of a burst, and with run 3 of `2026-12-24-staging-reads
 
 The 78 ms is the average of the `search_trips` statement alone. A refined search also asks `trip-quote` for the top rows (routing
 and its own database calls, `supabase/functions/search-trips/handler.ts`), and that time is not in the 78 ms. So the figures say
-that the one search statement is small beside the 0.6 to 1.6 s the client saw, and nothing more about where the rest goes:
+that the one search statement is small beside the 0.5 to 1.6 s the client saw, and nothing more about where the rest goes:
 the network, the gateway, the function, the refine and waiting all fit. In step 3 a queue on the host's 2 processors is likely
 (20 searches at 78 ms of elapsed statement time are about 0.8 s for two), but these figures do not prove it: it is likely, not
 shown. The warm repeat of the same 20 (step 4, median 590 ms, 10 s after step 3) has a lower median than step 1 (733 ms), and
 a higher maximum (897 against 846 ms).
 
 The median column is the upper middle value the tool prints; for an even count the usual median is 791.5 (step 2), 1,403
-(step 3) and 585 ms (step 4). Whether step 3 and step 4 were slower or faster than the same 20 members on 24 Dec is not known:
-the member list is the same every time, so the same 20 probably searched then, and these are this run's figures only.
+(step 3) and 585 ms (step 4). There is no like-for-like comparison with 24 Dec: run 3 of `2026-12-24-staging-reads.md` had 20 cold first searches after a
+functions restart, with median 1.96 s (min 1.14 s, max 2.85 s) and failures, in other conditions; this run's step 3 is a burst
+where half had searched before.
 
 ## Not shown
 
