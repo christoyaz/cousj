@@ -10,6 +10,7 @@ import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
 import { DialogRefusal } from '../../components/DialogRefusal';
+import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { CallFailed, useReadAfterFailure } from '../sanctions/decide-shared';
@@ -41,7 +42,7 @@ export function ReportDeparted({ d }: { d: ReportDetail }) {
   if (outcome === 'recorded' && !seenClosed && d.status === 'actioned') setSeenClosed(true);
   if (seenClosed && d.status !== 'actioned') {
     setSeenClosed(false);
-    setOutcome(null);
+    if (outcome === 'recorded') setOutcome(null);
   }
   const heading = useFocusWhen(outcome !== null);
 
@@ -90,13 +91,7 @@ export function ReportDeparted({ d }: { d: ReportDetail }) {
     setOutcome(null);
     setAsked(what);
   };
-  const refusal =
-    send.error === null ? null : (
-      <DialogRefusal
-        code={send.error instanceof ReadFailure ? send.error.code : 'unknown'}
-        reference={reference}
-      />
-    );
+  const code = send.error instanceof ReadFailure ? send.error.code : 'unknown';
   // The server refuses a suspension over a ban that already stands; the report does not say there is one.
   const suspensionRefused =
     send.error instanceof ReadFailure &&
@@ -116,7 +111,10 @@ export function ReportDeparted({ d }: { d: ReportDetail }) {
       </h2>
       <p>{t('console.reports.departed.lead')}</p>
       {outcome === null ? null : <p role="status">{t(`console.reports.departed.${outcome}`)}</p>}
-      {open === null ? refusal : null}
+      {/* The plain sentence: DialogRefusal holds the sign-in, which only its dialog may do. */}
+      {open === null && send.error !== null ? (
+        <ErrorMessage code={code} reference={reference} />
+      ) : null}
       {decide ? (
         <>
           <fieldset className="grid gap-1">
@@ -172,7 +170,7 @@ export function ReportDeparted({ d }: { d: ReportDetail }) {
                 ? t('console.reports.departed.liftConsequence')
                 : t('console.reports.departed.consequence')}
             </p>
-            {refusal}
+            {send.error === null ? null : <DialogRefusal code={code} reference={reference} />}
             {suspensionRefused ? <p>{t('console.reports.departed.maybeBanned')}</p> : null}
           </div>
         }

@@ -4,6 +4,8 @@
 import { QueryClient } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { AuthContext } from '../../auth/AuthProvider';
+import { signInHeld } from '../../auth/sign-in-hold';
 import { consoleI18n } from '../../i18n';
 import { ReportDetailPage } from './ReportDetailPage';
 import { asStaff, fakeClient, ok, refused, renderPage, type Answer, type Call } from './testing';
@@ -21,6 +23,8 @@ interface Setup {
   /** What each later read of the report changes, read at the time of the read. */
   now?: () => Record<string, unknown>;
   queries?: QueryClient;
+  /** Renders the page inside a signed-in console, as the sign-in refusals need. */
+  auth?: boolean;
 }
 
 function setup({
@@ -30,6 +34,7 @@ function setup({
   answer,
   now = () => ({}),
   queries,
+  auth = false,
 }: Setup = {}) {
   const report = {
     id: ID,
@@ -69,7 +74,16 @@ function setup({
     client,
     [
       { path: '/reports', Component: () => null },
-      { path: '/reports/:id', Component: ReportDetailPage },
+      {
+        path: '/reports/:id',
+        element: auth ? (
+          <AuthContext.Provider value={{} as never}>
+            <ReportDetailPage />
+          </AuthContext.Provider>
+        ) : (
+          <ReportDetailPage />
+        ),
+      },
     ],
     `/reports/${ID}`,
     queries,
@@ -254,6 +268,19 @@ describe('when the report changes under the panel', () => {
       );
     },
   );
+
+  it('gives up the sign-in hold once the dialog is cancelled', async () => {
+    setup({ roles: ['admin'], auth: true, answer: () => refused('reauth_required', 403) });
+    await press('console.reports.departed.ban');
+    confirm(t('console.reports.departed.ban'), 'BAN');
+    await waitFor(() => expect(signInHeld()).toBe(true));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('console.reason.cancel') }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(signInHeld()).toBe(false);
+    expect(within(await section()).getByRole('alert')).toBeTruthy();
+  });
 
   it('names the chosen step in the dialog', async () => {
     setup();
