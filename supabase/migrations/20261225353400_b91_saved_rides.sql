@@ -209,7 +209,8 @@ begin
   returning id into v_run;
   for s in
     select r.id, r.member_id, r.campus_id, r.direction, r.weekdays, r.window_start, r.window_end, r.created_at,
-      extensions.st_y(r.pin::extensions.geometry) as lat, extensions.st_x(r.pin::extensions.geometry) as lng, r.pin
+      extensions.st_y(r.pin::extensions.geometry) as lat, extensions.st_x(r.pin::extensions.geometry) as lng, r.pin,
+      c.location as campus_location
     from public.saved_searches as r
     join public.campuses as c on c.id = r.campus_id and c.active
     where private.is_active_member(r.member_id)
@@ -235,9 +236,12 @@ begin
           and not exists (select 1 from public.ride_requests as q
             where q.trip_id = x.id and q.passenger_id = s.member_id
               and (q.status = 'accepted' or (q.status = 'pending' and q.expires_at > p_now)))
-          -- As search: a stale stored line decides nothing (20261223400000).
-          and (x.route_status = 'stale' or extensions.st_dwithin(x.route_line, s.pin,
-            (private.setting('match.corridor_radius_m') #>> '{}')::integer))
+          -- As search: a stale stored line decides nothing, so the straight line is looked along (20261223400000).
+          -- Which end it starts at does not change the distance.
+          and extensions.st_dwithin(
+            case when x.route_status = 'stale' then extensions.st_makeline(x.home_pin::extensions.geometry,
+              s.campus_location::extensions.geometry)::extensions.geography else x.route_line end,
+            s.pin, (private.setting('match.corridor_radius_m') #>> '{}')::integer)
       ) as n
       where n.wall at time zone 'Asia/Beirut' <= private.publish_horizon_end(p_now)
         and (s.weekdays & (1 << (extract(isodow from n.wall)::integer - 1))) <> 0

@@ -912,6 +912,7 @@ Switching it back on affects new acceptances only.
 | `push.account` | "Account notice" |
 | `push.rating` | "How was your trip?" |
 | `push.staff` | "CoUSJ staff: an item needs review" (section 06 §12) |
+| `push.saved_search` | "A ride matches a saved ride" (X7, B91: no day or time) |
 
 **Event catalogue** (push = P, in-app only = I; every event also lands in the inbox):
 | Event | Recipient | P/I | Generic key | Priority |

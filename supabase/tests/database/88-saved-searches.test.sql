@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(47);
+select plan(48);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -200,6 +200,19 @@ update public.trips set route_status = 'stale',
   route_line = extensions.st_translate(route_line::extensions.geometry, 0.2, 0)::extensions.geography
 where id = 'a2800000-0000-4000-8000-000000000001';
 select is(private.job_saved_search_match(now()), 1, 'a trip with a stale route that search shows is told');
+rollback to savepoint clean;
+
+-- Twenty earlier stale trips whose straight line is out of reach do not crowd T1 out either.
+insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label,
+  departure_at, latest_arrival_at, planned_arrival_at, window_end_at, seats_total, route_line, route_distance_m,
+  route_duration_s, route_version, route_status, created_at)
+select gen_random_uuid(), t.occurrence_date, pg_temp.uid('U-UNR'), t.campus_id, t.direction,
+  extensions.st_setsrid(extensions.st_makepoint(35.52, 33.40), 4326)::extensions.geography, t.home_label,
+  t.departure_at - make_interval(mins => 3 * n), t.departure_at - make_interval(mins => 3 * n - 2),
+  t.departure_at - make_interval(mins => 3 * n - 2), t.departure_at - make_interval(mins => 3 * n - 2), t.seats_total,
+  t.route_line, t.route_distance_m, t.route_duration_s, 1, 'stale', now() - interval '1 hour'
+from public.trips as t, generate_series(1, 20) as n where t.id = 'a2800000-0000-4000-8000-000000000001';
+select is(private.job_saved_search_match(now()), 1, 'stale trips out of reach do not use up the limit');
 rollback to savepoint clean;
 
 -- Each of those refusals was the only thing changed: without it the same trip matches.
