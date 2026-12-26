@@ -71,6 +71,7 @@ describe('privacy/delete-settle-first', () => {
     const typed = text.indexOf('- inputText:');
     const tap = text.search(/- tapOn:\n\s+id: 'privacy-delete-action'/);
     expect(typed).toBeGreaterThan(-1);
+    expect(tap).toBeGreaterThan(typed);
     expect(text.slice(typed, tap)).toContain('- hideKeyboard');
   });
 });

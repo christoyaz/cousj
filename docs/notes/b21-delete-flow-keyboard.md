@@ -7,6 +7,7 @@ The account-deletion phone flow closes the keyboard before it taps the delete bu
 ### Fixed
 
 - B21: `privacy/delete-settle-first` no longer taps the keyboard in place of the delete button.
+- B43: on builds with the environment ribbon, the keyboard no longer covers part of "Delete my account".
 
 ## AI-USAGE
 

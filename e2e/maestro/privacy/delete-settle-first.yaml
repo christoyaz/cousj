@@ -5,8 +5,8 @@
 # State it needs: `pnpm demo:reset --target local` just before (it ends Joelle's account; a second run needs a reset).
 # The request wants a sign-in less than 10 minutes old, which this flow has. Sign out on the test server opens
 # Keycloak's logout page, which asks, as in auth-03. Android (the logout page); iOS has no run of it.
-# Run 52000362322 (26 Dec 2026) reached the delete button and tapped the keyboard instead; the steps below that tap
-# have not run on a device or an emulator. On the local stack that day the server listed the disagreement and
+# Run 52000362322 (26 Dec 2026) reached the delete button and tapped the keyboard instead; what follows the typed
+# address has not run in this form on a device or an emulator. On the local stack that day the server listed the disagreement and
 # scheduled her deletion.
 appId: app.cousj.dev
 tags:
