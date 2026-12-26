@@ -488,6 +488,8 @@ erDiagram
     timestamptz updated_at
     numeric rating_avg "nullable"
     int4 rating_count
+    numeric public_rating_avg "nullable"
+    int4 public_rating_count
   }
   public_profiles {
     uuid id PK, FK
