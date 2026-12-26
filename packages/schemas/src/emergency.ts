@@ -2,6 +2,7 @@
 // urgence.numbers rows of app_settings, and the share card's answer. Parsed before use; a broken number list
 // keeps the flag and leaves the app's compiled-in numbers in place.
 import { z } from 'zod';
+import { tripVehicle, type TripVehicle } from './vehicles.ts';
 
 export interface EmergencyNumber {
   number: string;
@@ -48,6 +49,7 @@ const shared = {
   area_label: z.string(),
   departure_at: instant,
   latest_arrival_at: instant.nullable(),
+  car: tripVehicle.default(null),
 };
 
 const card = z.discriminatedUnion('relation', [
@@ -69,6 +71,8 @@ interface CardBase {
   areaLabel: string;
   departureAt: Date;
   latestArrivalAt: Date | null;
+  /** X1: the trip's car; the plate when this member may read it. */
+  car: TripVehicle | null;
 }
 
 export type ShareCard = CardBase &
@@ -94,6 +98,7 @@ export function parseShareCard(answer: unknown): ShareCard | null {
     areaLabel: c.area_label,
     departureAt: c.departure_at,
     latestArrivalAt: c.latest_arrival_at,
+    car: c.car,
   };
   return c.relation === 'driver'
     ? { ...base, relation: 'driver', passengerNames: c.passenger_names }

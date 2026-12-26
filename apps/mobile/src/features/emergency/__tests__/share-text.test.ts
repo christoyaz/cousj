@@ -10,6 +10,7 @@ const base = {
   areaLabel: 'Kaslik',
   departureAt: new Date('2026-12-25T05:30:00Z'),
   latestArrivalAt: new Date('2026-12-25T05:55:00Z'),
+  car: null,
 };
 const passenger = {
   ...base,
