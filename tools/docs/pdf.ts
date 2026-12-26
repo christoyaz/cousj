@@ -255,6 +255,8 @@ function main(): void {
     }
   }
   if (failed) process.exit(1);
+  // The working files are not deliverables: weekly.yml uploads all of dist/docs.
+  rmSync(diagrams, { recursive: true, force: true });
 }
 
 /* v8 ignore next -- @preserve */
