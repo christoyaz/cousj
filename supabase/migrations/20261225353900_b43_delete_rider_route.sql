@@ -189,7 +189,7 @@ begin
   update public.trips as t set home_pin = null, route_line = null
   where t.driver_id = p_user_id and t.status in ('arrived', 'completed', 'cancelled', 'lapsed');
   -- A rider's pickup is a vertex of the driver's route: a trip that is over keeps no line once somebody who held a
-  -- seat on it goes (PT-PRIV-02). A trip still ahead is drawn again by the recompute sweep.
+  -- seat on it goes (PT-PRIV-02). A trip still ahead keeps its line for the recompute sweep to draw again.
   update public.trips as t set route_line = null
   where t.status in ('arrived', 'completed', 'cancelled', 'lapsed') and t.route_line is not null
     and exists (select 1 from public.bookings as b where b.trip_id = t.id and b.passenger_id = p_user_id);

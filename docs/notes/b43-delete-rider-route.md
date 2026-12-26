@@ -3,7 +3,8 @@
 B43, found by the extended deletion attack test (PT-PRIV-02): a rider's pickup is a vertex of the driver's saved
 route, so after the rider's account was deleted a finished trip still held the point, until the 30-day location step.
 `svc.delete_account` now drops the route of every finished trip (arrived, completed, cancelled, lapsed) the member
-held a seat on. A trip still ahead keeps its line: the recompute sweep draws it again. A driver loses the drawn route
+held a seat on. A trip still ahead keeps its line for the recompute sweep to draw again; if that keeps failing until the trip
+leaves, the old line stays until the 30-day step. A driver loses the drawn route
 of those past trips a few weeks earlier than they would have.
 
 ## CHANGELOG
