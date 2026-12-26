@@ -1675,7 +1675,7 @@
   "settings.features.offline_card.help": "Will turn on the trip card kept on the phone. Not available yet, and it cannot be changed here.",
   "settings.features.place_search.help": "Will turn on searching for a place by name. Not available yet, and it cannot be changed here.",
   "settings.features.pricing.help": "Will turn on the cost-share calculation. Not available yet, and it cannot be changed here.",
-  "settings.features.ratings.help": "Will turn on ratings. Not available yet, and it cannot be changed here.",
+  "settings.features.ratings.help": "Shows or hides ratings and reliability counts in the app. Keep it off until it is signed off.",
   "settings.features.saved_searches.help": "Will turn on saved searches. Not available yet, and it cannot be changed here.",
   "settings.features.urgence.help": "Shows or hides the Emergency screen and its buttons in the app. Keep it off until it is signed off.",
   "settings.features.vehicles.help": "Will turn on cars in profiles and trips. Not available yet, and it cannot be changed here.",
