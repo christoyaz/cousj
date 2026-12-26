@@ -6,6 +6,8 @@
 -- check (B38a, EB3) is tested in 52-live-ends. The fixture session LS1 is ended first: this file runs the job on dates
 -- far past LS1's two hours, which the live-session check would count as drift. Fictitious rows only; everything rolls back.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(39);

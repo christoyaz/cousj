@@ -2,7 +2,7 @@
 
 > Sources: design 01 §5.4.3, §5.4.4, §5.5, §13, §8.4.1; design 08 §17, §18; design 09 §2.2, §6.4 and the DG plan of §9.2 (the runbooks RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP and RB-CERT); ADR 0005; `infra/compose/images.lock` and `docker-compose.cousj.yml`; `infra/supabase-docker/` (`VERSION`, `upgrades.json`, `utils/`); `infra/scripts/deploy.sh`, `bootstrap-host.sh`, `host-audit.sh`, `supabase-docker-diff.sh`, `gen-secrets.sh`; `tools/checks/compose-guard.ts` and `stack-parity.ts`; `apps/mobile/app.config.ts`; the runbooks `backups.md`, `push-credentials.md`, `uptime-probe.md` and `staging-host.md`; chapters 02 to 06c, 08 to 10, 13 and 15. Written at: B52 (core draft), B100 (the runbooks), B108 (final). Updated Wed 23 Dec 2026 against `main`.
 
-**Draft status.** The five runbooks this chapter stands for (RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP, RB-CERT) are **not written yet** (B100): `docs/runbooks/README.md` lists them as planned. This chapter therefore says what the repository's scripts and files do today, what a person does by hand, and where the design asks for a tool that does not exist. A line marked **NOT BUILT** names something the design wants and the repository lacks. A line marked **UNVERIFIED** has no real run behind it: nothing here has been walked on a production-like host, and the only host the project has is staging. Nothing below says an operation is safe because it was tried; it says what the files do.
+**Draft status.** The five runbooks this chapter stands for (RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP, RB-CERT) are written and **have never been run** (B100, `docs/runbooks/README.md`). This chapter says what the repository's scripts and files do today, what a person does by hand, and where the design asks for a tool that does not exist. A line marked **NOT BUILT** names something the design wants and the repository lacks. A line marked **UNVERIFIED** has no real run behind it: nothing here has been walked on a production-like host, and the only host the project has is staging. Nothing below says an operation is safe because it was tried; it says what the files do.
 
 ## What this chapter covers
 
@@ -26,7 +26,7 @@ From the hand-over, STI decides the operating system, the network, the certifica
 - **What exists.** `bootstrap-host.sh` installs the package `unattended-upgrades`, and `host-audit.sh` fails if its service is not enabled (chapter 02). The script writes **no configuration** for it: what it updates, and whether it restarts the machine, is Ubuntu's default for the package (security updates of Ubuntu's own repositories, no automatic reboot). UNVERIFIED: the defaults were not read on a host of this project.
 - **What it does not do.** Docker Engine comes from Docker's own apt repository (chapter 02). Whether `unattended-upgrades` also updates it depends on its list of allowed origins, which the project does not set (UNVERIFIED); do not count on it. A kernel update takes effect only after a reboot, and nothing reboots the host.
 - **Monthly, by hand** (chapter 15): as the `admin` account, `sudo apt-get update`, then `apt list --upgradable` to see what is waiting, including Docker's packages; `sudo apt-get upgrade` for what you accept; `[ -f /var/run/reboot-required ]` to see whether a reboot is wanted.
-- **A planned reboot** is a maintenance window (rule 3): run `backup.sh`, reboot, then check that the stack came back (`docker compose ps` from the current release folder), `sudo infra/scripts/host-audit.sh` and `smoke.sh`. Whether every container restarts by itself after a reboot is UNVERIFIED (the compose files set `restart: unless-stopped` on some services; nobody has rebooted a project host to see all of them return).
+- **A planned reboot** is a maintenance window (rule 3): run `backup.sh`, reboot, then check that the stack came back (`docker compose ps` from the current release folder), `sudo /opt/cousj/current/infra/scripts/host-audit.sh` and `smoke.sh`. Whether every container restarts by itself after a reboot is UNVERIFIED (the compose files set `restart: unless-stopped` on some services; nobody has rebooted a project host to see all of them return).
 - **Docker Engine upgrades** restart the daemon, and with it every container: treat one as a reboot.
 
 ### The container images
@@ -89,7 +89,7 @@ Yearly, before the academic year (chapter 15). The framework is Expo SDK 57 with
 
 ## Key rotation (RB-03)
 
-Design 08 §17.1 lists every secret with its rotation period and owner; design 08 §17.2 asks for a runbook that says, for each, where the new value is made, where it goes, how to check it and how to cancel the old one. That runbook is **not written**. What follows is what the files allow today, one secret at a time.
+Design 08 §17.1 lists every secret with its rotation period and owner; design 08 §17.2 asks for a runbook that says, for each, where the new value is made, where it goes, how to check it and how to cancel the old one. That is [RB-03](../runbooks/rotation.md), never run. What follows is what the files allow today, one secret at a time.
 
 ### The rules
 
@@ -133,22 +133,22 @@ Chapter 13 names the order. In short: treat the value as public, rotate **everyt
 
 ## What this chapter cannot yet promise
 
-| What the design asks for                                                       | State                                                                           |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| The five runbooks (RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP, RB-CERT) | **NOT BUILT** (B100); each is to be walked once on staging                      |
-| The weekly Trivy scan of the images                                            | **NOT BUILT**                                                                   |
-| A tool that finds new image digests                                            | **NOT BUILT**                                                                   |
-| A rotation procedure for the Supabase key set and the database passwords       | **NOT BUILT**; upstream's scripts exist and are not run by the project          |
-| Re-hashing the active bans on a `BAN_HASH_KEY` rotation                        | **NOT BUILT**                                                                   |
-| A PostgreSQL major-upgrade script                                              | **NOT BUILT**                                                                   |
-| `rpc-compat`; a usable route to change `app.min_version`                       | `rpc-compat` **NOT BUILT**; the page is built, no console sign-in run on a host |
-| Caddy's `tls` line for STI's certificates                                      | Built (`EDGE_TLS_MODE=files`, chapter 04); UNVERIFIED on a real host            |
-| Any of this on a production-like host                                          | UNVERIFIED                                                                      |
+| What the design asks for                                                                 | State                                                                           |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| A walk of the five runbooks (RB-03, RB-PATCH, RB-UPGRADE-STACK, RB-UPGRADE-APP, RB-CERT) | **Never run**; each is to be walked once on staging                             |
+| The weekly Trivy scan of the images                                                      | **NOT BUILT**                                                                   |
+| A tool that finds new image digests                                                      | **NOT BUILT**                                                                   |
+| A rotation procedure for the Supabase key set and the database passwords                 | **NOT BUILT**; upstream's scripts exist and are not run by the project          |
+| Re-hashing the active bans on a `BAN_HASH_KEY` rotation                                  | **NOT BUILT**                                                                   |
+| A PostgreSQL major-upgrade script                                                        | **NOT BUILT**                                                                   |
+| `rpc-compat`; a usable route to change `app.min_version`                                 | `rpc-compat` **NOT BUILT**; the page is built, no console sign-in run on a host |
+| Caddy's `tls` line for STI's certificates                                                | Built (`EDGE_TLS_MODE=files`, chapter 04); UNVERIFIED on a real host            |
+| Any of this on a production-like host                                                    | UNVERIFIED                                                                      |
 
 ## Verification
 
 - After each change, `smoke.sh` ends with `smoke: OK` and `ops-health` is green (chapter 10).
-- `sudo infra/scripts/host-audit.sh` still passes after an operating-system change.
+- `sudo /opt/cousj/current/infra/scripts/host-audit.sh` still passes after an operating-system change.
 - Every image of `docker-compose.cousj.yml` appears in `images.lock` with the same digest (`pnpm compose-guard` from a checkout).
 - The calendar of chapter 15 has the date of the change, and the dates of the next expiries (the identity provider's client secret, the backup credential, STI's certificates).
 

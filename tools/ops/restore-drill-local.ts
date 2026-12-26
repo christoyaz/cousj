@@ -8,12 +8,13 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DB_CONTAINER } from '../checks/lib/containers.ts';
 import { read, repoRoot } from '../checks/lib/repo.ts';
 import { containers } from './docker-shim.ts';
 
 const FLAG = '--replace-local-database';
 const PROJECT = 'cousj';
-const DB = `supabase_db_${PROJECT}`;
+const DB = DB_CONTAINER;
 const PLANTED = "private.rate_limit_counters where subject = 'restore-drill'";
 
 export interface Machine {

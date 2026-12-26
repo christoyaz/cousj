@@ -61,7 +61,7 @@ services:
       - --max-viaroute-size
       - '10'
       - --verbosity
-      - WARNING
+      - ERROR
       - /data/current/lebanon.osrm
     volumes:
       # Long form: with no graph built yet, fail here rather than let Docker make .osrm/ as root.

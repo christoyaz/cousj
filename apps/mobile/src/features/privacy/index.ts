@@ -9,5 +9,18 @@ export {
   type ConsentDestination,
   type ConsentsState,
 } from './screens/ConsentsScreen';
+export { DeleteAccountRoute } from './screens/DeleteAccountRoute';
+export { GoodbyeRoute } from './screens/GoodbyeRoute';
 export { ExportRoute } from './screens/ExportRoute';
 export { ExportScreen, type ExportScreenProps, type ExportState } from './screens/ExportScreen';
+export {
+  DeleteAccountScreen,
+  type DeleteAccountScreenProps,
+  type DeleteAccountState,
+} from './screens/DeleteAccountScreen';
+export { GoodbyeScreen, type GoodbyeScreenProps } from './screens/GoodbyeScreen';
+export { DeletionScheduledRoute } from './screens/DeletionScheduledRoute';
+export {
+  DeletionScheduledScreen,
+  type DeletionScheduledScreenProps,
+} from './screens/DeletionScheduledScreen';

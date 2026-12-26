@@ -28,7 +28,7 @@
 | DM-9 | **Staff read through RPCs, never through RLS.** No policy has a moderator or admin branch; every console read is an audited `admin_*` DTO (section 06 R-4, section 08 §6.3) | pgTAP: as `MOD` and `ADM`, a direct `select` on any member table returns only their own rows |
 | DM-10 | **No live-location coordinate is ever stored.** Arrival evidence is coarse buckets only | `live_sessions` and `arrival_events` have no geo column and nothing named `lat%`, `lng%`, `lon%` or `coord%` (pgTAP T-GEO-1); `arrival_events.evidence` has a whitelist CHECK (§6.10.2) |
 | DM-11 | **Money is exact and append-only.** Integer US-cent `bigint` amounts (`_minor`), double-entry journals that sum to zero, balances changed only by the ledger trigger, no overdraft, a hash chain | CHECK constraints, a deferred constraint trigger, an append-only trigger, a transaction-local guard setting (§6.12) |
-| DM-12 | **Append-only history.** `audit_log`, `wallet_journals`, `wallet_ledger`, `moderation_actions`, `consents`, `arrival_events`, `pricing_settings`, `trip_changes` never change; only the retention job may delete | `private.forbid_update_delete()` trigger + `revoke update, delete, truncate` from every API role; `audit_log` and `wallet_ledger` also carry `prev_hash`/`row_hash` (section 08 §10.3, §13.4) |
+| DM-12 | **Append-only history.** `audit_log`, `wallet_journals`, `wallet_ledger`, `moderation_actions`, `consents`, `arrival_events`, `pricing_settings`, `trip_changes` never change; only the retention job may delete (one more caller, B43 25 Dec 2026: the trigger that clears a deleted driver's words deletes and re-inserts that driver's `trip_changes` rows with their notes and place names cleared, under the same transaction-local setting. Exception: `pricing_settings` has its own trigger, `private.pricing_settings_append_only()`, which refuses a retention job's deletes too and lets only `created_by` become null) | `private.forbid_update_delete()` trigger + `revoke update, delete, truncate` from every API role; `audit_log` and `wallet_ledger` also carry `prev_hash`/`row_hash` (section 08 §10.3, §13.4) |
 | DM-13 | **Retention is code.** Every personal field has a retention rule run by a `pg_cron` job that calls a `private.job_*` function taking `p_now` (testable) | §10 (with section 03 §6 and section 08 §20.7) |
 | DM-14 | **Test-first and inventoried.** Every policy row is a line in `security/rls-matrix.yaml` (section 08 §7.2), generated into pgTAP; every column is a line in `docs/data-inventory.yaml`; CI fails on a missing line | §11, §12 |
 
@@ -80,6 +80,7 @@ Column grants apply to every `authenticated` user, staff included; staff-only fi
 | `private.is_clean_text(t text, max int)` | `char_length(t) between 1 and max` and no control characters other than `\n` |
 | `private.weekdays_ok(d smallint[])` | non-empty, values 1–7 (ISO, 1 = Monday), no duplicates |
 | `private.arrival_evidence_ok(e jsonb)` | the evidence whitelist of §6.10.2 |
+| `private.peak_windows_ok(p jsonb)` | at most 6 rush-hour windows, each start before its end, no overlap in one day (§6.11.6) |
 | `private.params_ok(p jsonb)` | a flat JSON object ≤ 2 kB whose values are strings, numbers or booleans |
 | `private.search_key(a text, b text)` | `lower(unaccent(a ‖ ' ' ‖ b))` through an immutable wrapper, for trigram indexes |
 | `private.plate_hint(p text)` | `'•• ' ‖ right(regexp_replace(p, '\s', '', 'g'), 2)` |
@@ -136,7 +137,7 @@ Column grants apply to every `authenticated` user, staff included; staff-only fi
 | 42 | `fuel_prices` | public | X3 | approved rows | status-only | indefinite |
 | 43 | `electricity_prices` | public | X3 | approved rows | status-only | indefinite |
 | 44 | `fx_rates` *(new)* | public | X3 | approved rows | status-only | indefinite |
-| 45 | `pricing_settings` | public | X3 | all (cap columns hidden) | yes | indefinite |
+| 45 | `pricing_settings` | public | X3 | all (cap, author and reason columns hidden) | yes | indefinite |
 | 46 | `impact_records` *(new)* | public | X3 | the booking's passenger | – | kept (anonymous once pseudonymised) |
 | 47 | `app_settings` | public | P1 | `public` and `member` rows | – | current value |
 | 48 | `wallet_accounts` | wallet | X6 | none (RPC) | – | legal (§10.3) |
@@ -321,7 +322,7 @@ $$;
 ```
 - Roles are read **live** from `user_roles` (instant revocation, ASVS 8.3.2), never from the JWT claims or `user_metadata` (advisor lint 0015 [V]); the `app_priv` claim of section 08 §5.5 is for the UI only.
 - `onboarded_at` is cleared for everyone in one `UPDATE` when a charter or privacy-notice version with `requires_reacceptance` is published, and set again when the member accepts, so the RLS check stays one indexed lookup [I].
-- *As built Thu 24 Dec 2026 (B43):* one publish is the exception, the demo's `privacy@v2` migration, which puts the stamps back (08 §20.8).
+- *As built Thu 24 Dec 2026 (B43):* the exception is the demo's own migrations (`privacy@v2`, `privacy@v3`), which put the stamps back (08 §20.8).
 
 ### 5.3 Blocks, trip links and the ride context
 ```sql
@@ -1130,7 +1131,7 @@ create policy bookings_select on public.bookings for select to authenticated usi
 | `read_only_at` | timestamptz | no | — | `window_end_at + chat.read_only_after_trip` (168 h: a week since S0-126, as built in B35), or cancellation + `chat.read_only_after_cancel` (2 h); a block sets it to now |
 | `purge_after` | timestamptz | no | — | trip end + `chat.purge_after_trip` (30 days); fixed at completion (section 03 TR-8) |
 | `closed_reason` | text | yes | null | `in ('booking_cancelled','blocked','moderation')` |
-| `legal_hold` | boolean | no | false | true while a report on it is `open`, `in_review` or `escalated`, or a contest on its booking is open (maintained by the report, contest and moderation functions; *amended Thu 17 Dec 2026, B42 follow-up*: a contest sets it in `private.open_dispute` and releases it only when no report names the thread) |
+| `legal_hold` | boolean | no | false | true while a report on it is `open`, `in_review` or `escalated`, or a contest on its booking is open (maintained by the report, contest and moderation functions; *amended Thu 17 Dec 2026, B42 follow-up*: a contest sets it in `private.open_dispute` and releases it only when no report names the thread). *Amended Fri 25 Dec 2026 (B40):* closing a report leaves the flag set; the retention job ignores it once no contest is open, every report on the thread is closed and `chat.purge_after_trip` days have passed since the last close |
 | `last_message_at` | timestamptz | yes | null | |
 | `driver_read_at`, `passenger_read_at` | timestamptz | yes | null | unread badges |
 | `created_at` | timestamptz | no | now() | |
@@ -1341,7 +1342,8 @@ create policy moderation_actions_select on public.moderation_actions for select 
 | `created_at` | timestamptz | no | now() | |
 
 - **Keys/indexes:** `unique nulls not distinct (kind, user_id, trip_id, booking_id)`; `(user_id, kind, created_at desc) where status = 'confirmed'` (card counts over `reliability.window`, 12 months).
-- **Counting rule** (`get_reliability_counts(user_id)`): drivers count distinct `trip_id` per kind (three passengers reporting one missed trip = 1 no-show); passengers count rows; only `confirmed` rows count.
+- **Counting rule**: drivers count distinct `trip_id` per kind (three passengers reporting one missed trip = 1 no-show); passengers count rows; only `confirmed` rows count.
+- *As built Thu 24 Dec 2026 (B76 part 1):* the rule is `private.reliability_counts(user_id, p_now)`, which no member can call; the caller's own counts come from `get_my_rating_summary()` (X4) and another member's will come inside the read models that show them. There is no `get_reliability_counts` RPC.
 - **RLS:** SELECT own rows. Others see only the counts. No DML (cancel, absent, no-show and arrival functions; `admin_resolve_dispute`; the contest-window job).
 ```sql
 create policy reliability_events_select on public.reliability_events for select to authenticated using (
@@ -1390,7 +1392,7 @@ create policy disputes_select on public.disputes for select to authenticated usi
 ### 6.9 Ratings (X4)
 
 #### 6.9.1 `ratings` (public, X4)
-**Purpose:** 1–5 stars plus positive tags, double-blind: revealed once both sides have rated (a one-sided rating stays hidden when the 7-day window closes, section 03 `ratings-close`); the average shows after 3 revealed ratings; 1–2 stars offers a private report (APP-CONCEPT §2).
+**Purpose:** 1–5 stars plus positive tags, double-blind: revealed once both sides have rated (a one-sided rating stays hidden when the 7-day window closes; section 03, no job needed); the average shows after 3 revealed ratings; 1–2 stars offers a private report (APP-CONCEPT §2).
 
 | Column | Type | Null | Default | Constraint / note |
 |---|---|---|---|---|
@@ -1407,13 +1409,14 @@ create policy disputes_select on public.disputes for select to authenticated usi
 | `created_at` | timestamptz | no | now() | |
 
 - **Keys/indexes:** `unique (booking_id, rater_id)`; `(ratee_id) where revealed_at is not null` (average); `(window_closes_at) where revealed_at is null`.
-- **RLS:** SELECT the ratings I gave and the revealed ratings about me. Others see `get_rating_summary(user_id)` (average and tag counts after ≥ 3 revealed ratings; the aggregate is kept in `profile_private.rating_avg/rating_count`). No DML (`submit_rating`: a booking in `completed`, within the window, once).
+- **RLS:** SELECT the ratings I gave and the revealed ratings about me. A member reads their own summary with `get_my_rating_summary()`; others will see the average after ≥ 3 revealed ratings inside ride read models, a later part of B76 (there is no by-id RPC). The aggregate is kept in `profile_private.rating_avg/rating_count`. No DML (`submit_rating`: a booking in `completed`, within the window, once).
 ```sql
 create policy ratings_select on public.ratings for select to authenticated using (
   rater_id = (select auth.uid())
   or (ratee_id = (select auth.uid()) and revealed_at is not null));
 ```
 - **Grants:** `select` on all columns.
+*As built Thu 24 Dec 2026 (B75; decisions log):* `booking_id` and `trip_id` are nullable; 12 months after the ride `job_pseudonymise_history` nulls them and `rater_id` and sets the three times to the epoch, and the stars stay with the ratee. That replaces, after 12 months, the retention line below.
 - **Retention:** while both accounts exist; a deleted rater's link is set null and the aggregate stays (section 08 §20.4). **Inventory:** trust · **M** (aggregate) · the rater; the ratee after reveal; ride cards (aggregate) · membership.
 
 ### 6.10 Live location and the trip-day timeline
@@ -1569,6 +1572,7 @@ create policy fuel_prices_select on public.fuel_prices for select to authenticat
   status in ('approved','superseded'));
 ```
 - **Grants:** `select` on every column except `decided_by` and `reason`. **Retention:** indefinite (bookings and receipts reference it). **Inventory:** reference · **R**.
+- *As built Thu 24 Dec 2026 (B69 part 1; decisions log), for this table and the two below:* one trigger, `private.price_status_only()`, holds the mutation guard and the three edges of §9 (not `private.check_transition`); `source_url` must be https; a rejected or manual fuel row needs its `reason`, and a decided one its `decided_at`. The electricity tariff and the exchange rate of section 04 §7.7 are seeded; the fuel table of 25 Sep 2026 is not yet, since no copy of the page exists to hash for `raw_sha256`.
 
 #### 6.11.4 `electricity_prices` (public, X3, status-only updates)
 **Purpose:** the admin-set electricity price for EVs; default the monthly official private-generator tariff (APP-CONCEPT §2; section 04 §7.7.3).
@@ -1615,7 +1619,7 @@ create policy fuel_prices_select on public.fuel_prices for select to authenticat
 | `rounding_step_minor` | bigint | no | 5 | `in (1, 5, 10)`; always down |
 | `peak_factor` | numeric(5,3) | no | 1.140 | `between 1 and 2` |
 | `peak_windows` | jsonb | no | Mon–Fri 06:30–09:30 and 15:30–19:00 | CHECK `jsonb_typeof(peak_windows) = 'array'`; `private.peak_windows_ok()` |
-| `peak_region` | geography(Polygon,4326) | yes | null | null = everywhere. Campus update, 2 Oct 2026: v1 trips now also reach Tripoli (CLN), Saida (CLS) and Zahlé (CZB, CZB-TAA), so "every v1 trip is in Greater Beirut, Metn or Kesrouan" no longer holds; whether rush hour applies there is open question DQ-8 (default: null, everywhere) |
+| `peak_region` | geography(Polygon,4326) | yes | null | null = everywhere. Campus update, 2 Oct 2026: v1 trips now also reach Tripoli (CLN), Saida (CLS) and Zahlé (CZB, CZB-TAA), so "every v1 trip is in Greater Beirut, Metn or Kesrouan" no longer holds; section 04 §7.1 answers DQ-8: version 1 is seeded with the Greater Beirut polygon |
 | `rw_factor_epa`, `rw_factor_wltp`, `rw_factor_nedc` | numeric(5,3) | no | 1.000 / 1.200 / 1.400 | `between 1 and 3` |
 | `review_default_l_per_100km` | numeric(7,4) | no | 7.7000 | ceiling for a car pending review |
 | `full_cost_usd_per_km` | numeric(6,4) | no | — | the legal ceiling coefficient; seeded **0.4616** by section 04 D4-13 |
@@ -1630,8 +1634,9 @@ create policy fuel_prices_select on public.fuel_prices for select to authenticat
 | `created_at` | timestamptz | no | now() | |
 
 - **RLS:** SELECT all rows. No DML (`admin_publish_pricing_settings`, admin, a new version each time; append-only trigger).
-- **Grants:** `select` on every column **except** `full_cost_usd_per_km` and `full_cost_source` (the "hidden cap", APP-CONCEPT §2; admins read them through `admin_get_pricing_settings`).
+- **Grants:** `select` on every column **except** `full_cost_usd_per_km` and `full_cost_source` (the "hidden cap", APP-CONCEPT §2) and `created_by` and `reason` (who wrote a version and why are for the console only, decided Thu 24 Dec 2026); admins read the four through `admin_get_pricing_settings`.
 - **Retention / inventory:** indefinite · **R**.
+- *As built Thu 24 Dec 2026 (B69 part 2; decisions log):* version 1 is seeded with section 04 §7.7.4's values and section 04 §7.1's `peak_region` (lng 35.44–35.75, lat 33.75–34.07); the column's default stays null. A window is `{days, start, end}` (ISO days, `HH:MM`, Beirut time). The five columns without a bound above must be over 0 and not NaN, and `full_cost_source` is clean text of at most 500 characters. `private.pricing_settings_append_only()` refuses every change except `created_by` becoming null, which its foreign key needs. The seeded reason does not state the hidden cap. The bucket `fuel-snapshots` exists (section 01 §11). A `peak_region` is null or not empty, valid and covered by a box around Lebanon (lng 34.9–36.8, lat 32.9–34.8; `pricing_settings_peak_region_chk`).
 
 #### 6.11.7 `impact_records` (public, X3, new; section 04)
 **Purpose:** the Impact USJ figures, frozen once per completed booking at TR-8, so the dashboard never shifts when datasets change (section 04 §8.1).
@@ -2089,7 +2094,7 @@ Section 08 §20.7 names the sub-steps; section 03 §6 runs them in one nightly j
 **Never purged by a job:** `wallet.*` journals, legs, accounts and holds (§10.3), `legal_documents`, `pricing_settings`, the price tables, `vehicle_models`, `impact_records`.
 
 ### 10.2 The other jobs (owned by section 03 §6; listed for the table owners)
-`trip-tick` (every minute: advance trips, expire requests and pins, reminders T−60 and T−15, contest windows, complete trips, stop expired live sessions), `release-due` (X6), `outbox-sweep`, `auto-close`, `moderation-expiry`, `topup-expiry` (X6), `renewal-funds` (X6), `push-receipts`, `materialise-series` (hourly, with weekly renewals in the same transaction), `ratings-close` (X4), `release-blocked-retry` (X6), `wallet-invariants` (X6), `dst-reanchor`, `core-invariants`, `fuel-price-fetch` (X3, section 04). Schedules are UTC; at most 8 jobs run at once and each stays under 10 minutes (Supabase guidance [V, research 12 §5.3]).
+`trip-tick` (every minute: advance trips, expire requests and pins, reminders T−60 and T−15, contest windows, complete trips, stop expired live sessions), `release-due` (X6), `outbox-sweep`, `auto-close`, `moderation-expiry`, `topup-expiry` (X6), `renewal-funds` (X6), `push-receipts`, `materialise-series` (hourly, with weekly renewals in the same transaction), `ratings-prompt` (X4), `release-blocked-retry` (X6), `wallet-invariants` (X6), `dst-reanchor`, `core-invariants`, `fuel-price-fetch` (X3, section 04). Schedules are UTC; at most 8 jobs run at once and each stays under 10 minutes (Supabase guidance [V, research 12 §5.3]).
 
 ### 10.3 Money records
 - In every environment we run, the money is fictitious (MockWallet, « MODE TEST ») and `demo:reset` may truncate the `wallet` schema (guarded, §6.12.3).
@@ -2315,6 +2320,8 @@ Named personas (the pgTAP codes of §12.1 and the demo script of PLAN §2.4): **
 | One-off upcoming | 16 | at least one to or from each of the 9 campuses (campus update, 2 Oct 2026), including 3 cancelled (one **late** driver cancellation with a short reason), 1 full, T2 (Karim, to CSM) and Karim's trip today (Kaslik exit → CST, departing at the reset + 8 min (the phone flows ask for + 3 min 40 s), promise + 50 min, 3 seats, with Maya Khoury's confirmed booking; demo script §8.1 (3)); none of them leaves CST on a Wednesday between 12:30 and 13:30 towards Dbayeh exit (demo script §8.2 (3)) |
 | Past | 10 | the last 7 days: 8 `completed` (T0, T3 and T4 among them, all Karim's; identity rules, 2 Oct 2026; one of the others goes to CST 2 days ago, driven by a generated member, with Maya Khoury's completed booking, demo script §8.1 (4)), 1 `lapsed`, 1 `cancelled` |
 
+*(As built, Thu 24 Dec 2026, B104: the one-off trips are 35: 8 more upcoming trips leave CSM, CSH, CFDSS, CIS, CLN, CLS, CZB and CZB-TAA (with CST's, every campus has a driver both ways even on a holiday, when the weekly series make none), and 5 more completed commutes with one completed seat each reach back to 13 days, so past trips are 15. None is a trip a demo scene reads, and none of the new upcoming trips goes to a campus.)*
+
 - **Matching:** 12 pending requests (RQ1 and Léa Azar's, both on T1, whose promise holds with their stops, and no other on Karim's trips; demo script §8.1 (2), §8.2 (9)), 4 pending invites (IV1), 8 pins (6 `open`, 1 `matched`, 1 `expired`; at least 3 campuses among them), 3 standing weekly bookings. *(As built, Wed 23 Dec 2026: IV1 is not seeded, since it would change two demo scenes; the 4 invites are between generated members. The weekly bookings are not seeded yet.)*
 - **Bookings (27):** 18 upcoming `confirmed` (4 from weekly renewals), 6 `completed` (among them Léa Azar's and Tarek Daher's on T0 and Maya Khoury's B3 on T3), 2 `no_show` (one with an open driver-side dispute; Léa Azar's B4 on T4, its mark confirmed), 1 `cancelled_by_passenger` late (U-CXL pattern). *(Identity rules, Fri 2 Oct 2026: 26 → 27 with B4, so the demo shows a lost mark.)* *(S0-38, same day: B4 now shows instead that a confirmed no-show leaves Léa Azar's mark in place.)*
 - **Chats:** 10 conversations with 3–8 English template messages and quick replies each (« I'm at the Kaslik exit », « Running 5 min late, sorry! »); in Maya Khoury's chat about her past ride with a generated driver, the driver asks for cash on top of the share (demo script §8.1 (4)).
@@ -2418,7 +2425,7 @@ Only items this design cannot settle itself (each answered by USJ, STI or USJ le
 | DQ-5 | **Faculty list.** The official codes, and whether a teacher attached to several faculties shows one or several | USJ | Seed the public faculty list from usj.edu.lb plus PSG services; faculty is optional and member-entered (S0-20); at most one "main" faculty per member |
 | DQ-6 | **Is the member role stored at all?** S0-19 shows no role to members; the role may still come from the USJ sign-in | the student, then USJ (data-protection contact) | **Kept, console statistics only, never shown to members:** `profiles.badge` and `profile_private.badge_source` stay, are not granted to `authenticated`, and appear only as counts in `admin_stats()`. If the answer is "not stored", both columns and the `member_badge` and `badge_source` enums are dropped before the first migration. **Settled Fri 2 Oct 2026 (S0-37):** stored, for console totals only (Stats aggregates through `admin_stats()`), never per member and never to members; the columns, enums and grants stay as described in §4 and §6.1.1, and nothing is dropped |
 | DQ-7 | **A campus that closes** (`active` set to false) while trips, series or pins to it are scheduled | the student, then USJ | **Closing is refused while anything is still scheduled to or from it** (section 06 §9.7): `admin_upsert_campus` returns `campus_in_use` (with `detail.count`) while the campus has a trip that has not departed (`status = 'scheduled'`), a series that can still materialise dates (`status in ('active','paused')`) or an `open` pin; closing the last active campus returns `last_active_campus`. Drivers and passengers cancel or end those first under the normal rules. For a day or a few days, the admin adds a `closure` row of `holidays` with that `campus_id` instead (§6.2.3, section 06 §9.8, section 03 §3.2). Once closed, new trips, series and pins to it are refused, it leaves `search_trips` and the "Where to?" list, and its row and history stay. *(Fri 2 Oct 2026, verifier fix: the earlier default, "trips already materialised and open pins run to their end; a series stops materialising new dates", is withdrawn because it contradicted 06 §9.7; 09 B44 and BUILD-STEPS B44 should test the refusal. 06 AC-19 (aligned the same day) and 03 OQ-12 already treat series and open pins like future trips.)* |
-| DQ-8 | **Rush hour outside Greater Beirut.** `pricing_settings.peak_windows` and `peak_factor` were set for Beirut, Metn and Kesrouan; trips now reach Tripoli, Saida and Zahlé (S0-30) | section 04 owner, then the student | `peak_region` stays null (the same windows everywhere) until section 04 decides |
+| DQ-8 | **Rush hour outside Greater Beirut.** `pricing_settings.peak_windows` and `peak_factor` were set for Beirut, Metn and Kesrouan; trips now reach Tripoli, Saida and Zahlé (S0-30) | section 04 owner, then the student | Answered by section 04 (§7.1, OQ4-8): rush hour counts only when the home-side pin is inside `peak_region`, Greater Beirut, seeded in version 1 (B69 part 2, Thu 24 Dec 2026); OQ4-8 stays with the student and USJ |
 | DQ-9 | **Campus points and outlines** (campuses.md Q1, Q4, Q5, Q7, Q8, Q9, Q10): the drop-off gates, the Taanaïl point, Rue de Damas as one or three destinations, the Zahlé and CLN points, outlines for CFDSS, CLN, CZB and CZB-TAA, the CFDSS code | STI, campus administrators | The §14.1 seed as written: ref points in `location`, no `campus_gate` rows, null geofences (300 m circle) where OSM has no outline, three Rue de Damas rows, `CFDSS` with alias `CSS`. Each answer is a data change through `admin_upsert_campus` or `admin_upsert_place`, not a migration |
 | DQ-10 | **Console staff personas on mock-ups** (campus update, verifier fix, 2 Oct 2026). S0-18 says mock-ups and personas show students only, but the seeded admin (Joseph Chahine, PSG) and moderator (Lina Fares, teacher) are not students | answered Wed 21 Oct 2026 (Step 0 log; demo script OQ-DS-8): the default below, which also covers a console screen inside a demo scene | App mock-ups, screenshots, accessibility examples and demo scenes use only the student personas of §14.3. Console mock-ups show the staff personas by name only, with no affiliation (no screen shows a badge, S0-19); the seed keeps their affiliations for the mix. If the answer is "students only there too", two generated students take the moderator and admin roles in the demo seed |
 

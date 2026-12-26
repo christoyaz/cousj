@@ -40,6 +40,7 @@ that so). EAS then takes the project's variables of that environment only:
    | `EXPO_PUBLIC_SUPABASE_URL`             | plain text |      \*       |    yes    |
    | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | plain text |      \*       |    yes    |
    | `EXPO_PUBLIC_IDP_END_SESSION_URL`      | plain text |      \*       |    yes    |
+   | `EXPO_PUBLIC_AUTHORS` (optional)       | plain text |   optional    | optional  |
    - The `EXPO_PUBLIC_*` values are public by design (they are inlined into the app, 01 §6.2); the publishable key is the
      host's `SUPABASE_PUBLISHABLE_KEY`, never `SUPABASE_SECRET_KEY`.
    - \* A `development` build made on EAS has no LAN stack to point at: its three values are the student's choice (the
