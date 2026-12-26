@@ -11,6 +11,7 @@ import {
   PAGES,
   contactAddress,
   generatedFiles,
+  noticeParagraph,
   renderIndex,
   renderPage,
   siteCss,
@@ -214,19 +215,58 @@ describe("the account-deletion page is not reachable (published with the Play li
     expect(statSync(frame).isFile()).toBe(true);
     const html = readFileSync(frame, 'utf8');
     expect(html).toBe(generatedFiles(join(ROOT, 'supabase/migrations')).get(FRAME_PAGES[0].path));
-    const text = visibleText(html);
+    expect(visibleText(html)).toBe(
+      [
+        "Delete your account CoUSJ is a carpool app for the USJ community.",
+        "This is the competition version:",
+        "a student project, meant to hold invented data only, with test accounts.",
+        "This text is a draft:",
+        "USJ has not approved it.",
+        "In the app Delete your account in Profile, Privacy centre, \"Delete my account\".",
+        "You may be asked to sign in again to confirm.",
+        "It cannot be undone.",
+        "If you no longer have the app If you no longer have the app, install it again, sign in and delete your account there.",
+        "If you cannot, write to privacy@demo.usj.test.",
+        "What happens What happens at once.",
+        "You are signed out on every phone, and nothing new can be started from the account.",
+        "Trips you offer that have not started are cancelled and the passengers are told, with no fee and no mark.",
+        "Seats you booked that have not started are cancelled.",
+        "Your ride requests, pins and weekly trips end.",
+        "A trip you are on right now keeps going until it ends;",
+        "if you drive it, you can finish it.",
+        "When it is done.",
+        "Your account is deleted within 10 days of your request, and never before the seventh day.",
+        "The app shows the date.",
+        "Three things can make it later than the tenth day, only until they end:",
+        "a trip in progress, a seat of yours that is under a disagreement staff have not decided, and a late arrival or no-show that you or the other person can still contest.",
+        "What is deleted, and what stays.",
+        "Deleted:",
+        "your account and sign-in, your profile (name, faculty, home campus), your saved home point (it goes the moment you ask, not at the end), your blocks, push addresses, notifications, the messages you sent (a copy attached to a report stays with the report), your records of cancellations, no-shows and late arrivals, and the sign-in service's own log entries about you.",
+        "The exact points of your own trips and of your ride requests are removed.",
+        "What stays:",
+        "finished trips and bookings, without your name (the privacy notice says what happens to them after 12 months);",
+        "reports and disagreements involving you, which stay for staff without your name on the record (a copy of what was filed, with names as filed, stays inside a report until it is deleted, 12 months after it is closed);",
+        "moderators' decisions;",
+        "your consent records, without your name, marked withdrawn, for 12 months as proof;",
+        "and records of who did what, which hold only a number that points to nobody.",
+        "If a report about you is still open, a suspension is still running or you are banned, we keep a one-way code, with no name and no e-mail, so a new account cannot start while it stands.",
+        "The code is removed within an hour after that.",
+        "No e-mail is sent.",
+        "Copies in backups are replaced as the privacy notice says.",
+      ].join(' '),
+    );
+  });
+
+  it('says what happens, when and what stays in the privacy notice\'s own words', () => {
     const notice = publishedTexts(join(ROOT, 'supabase/migrations')).get('privacy_notice');
-    const address = contactAddress(notice?.bodyMd ?? '');
-    expect(address).toBe('privacy@demo.usj.test');
-    for (const line of [
-      'This is the competition version',
-      'Profile, Privacy centre, "Delete my account"',
-      'If you no longer have the app, install it again',
-      `write to ${address}`,
-      'within 10 days of your request, and never before the seventh day',
-    ]) {
-      expect(text).toContain(line);
+    const page = visibleText(readFileSync(join(ROOT, FRAME_PAGES[0].path), 'utf8'));
+    const words = (notice?.bodyMd ?? '').replaceAll('**', '').replace(/\s+/gu, ' ');
+    for (const opening of ['What happens at once.', 'When it is done.']) {
+      const paragraph = noticeParagraph(notice?.bodyMd ?? '', opening).replaceAll('**', '');
+      expect(page).toContain(paragraph);
+      expect(words).toContain(paragraph);
     }
+    expect(() => noticeParagraph(notice?.bodyMd ?? '', 'No such paragraph')).toThrow(/no paragraph/u);
   });
 
   it('takes no address it cannot find: a notice without the contact line stops the build', () => {

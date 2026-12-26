@@ -15,8 +15,8 @@ A request that reaches staff (e-mail, in person), or `ops-health` or `job_runs` 
 **A request that arrives from a person** (the PC manager's decisions for the student, 26 Dec 2026)
 
 1. Ask them to install the app again, sign in and delete the account there. That is the whole procedure when it works.
-2. If they cannot, identity must be proven by the member's USJ sign-in, and a notice goes to the account's USJ address before anything is recorded. An e-mail alone is not proof. Someone who has left USJ and cannot prove it that way waits for the student. Change and disclose nothing until then.
-3. Then stop: **recording it is not built yet**. Only the member's own sign-in can record a request (`public.request_account_deletion`), and `svc.delete_account` refuses a member with no recorded request. Never write the request or delete rows by hand. The decided tool is a function an operator runs on the server, not a console button; until it exists, pass the request, with the date it arrived, to the person responsible for USJ's data protection (AG 09) and to the student.
+2. If they cannot: **recording it for them is not built yet**. Only the member's own sign-in can record a request (`public.request_account_deletion`), and `svc.delete_account` refuses a member with no recorded request. Never write the request or delete rows by hand. Pass it, with the date it arrived, to the person responsible for USJ's data protection (AG 09) and to the student, and change and disclose nothing.
+3. The decided tool is a function an operator runs on the server, not a console button. Once it exists: identity must be proven by the member's USJ sign-in (an e-mail alone is not proof), and a notice goes to the account's USJ address before the operator records anything. Someone who has left USJ and cannot prove it that way waits for the student.
 
 **Deletions already recorded** (`request_account_deletion`, which needs the member's own fresh sign-in)
 

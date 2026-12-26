@@ -287,37 +287,47 @@ export function contactAddress(noticeMd: string): string {
   return found;
 }
 
-// Only what the published notice already says: no new promise (the PC manager's decision for the student, 26 Dec 2026).
-const DELETE_PAGE = (address: string): string => `CoUSJ is a carpool app for the USJ community. This is the competition version: a student project, meant to hold invented data only.
+/** The notice's paragraph that opens with these bold words, as it stands: the page says it in the notice's own words. */
+export function noticeParagraph(noticeMd: string, opening: string): string {
+  const found = noticeMd.split('\n').find((line) => line.startsWith(`**${opening}**`));
+  if (found === undefined) throw new Error(`the privacy notice has no paragraph "${opening}"`);
+  return found;
+}
 
-## In the app
+/** Swaps words that point elsewhere in the notice; a notice that no longer has them stops the build. */
+function swap(text: string, from: string, to: string): string {
+  if (!text.includes(from)) throw new Error(`the privacy notice no longer says "${from}"`);
+  return text.replace(from, to);
+}
 
-Open Profile, Privacy centre, "Delete my account". You may be asked to sign in again to confirm. It cannot be undone.
-
-## If you no longer have the app
-
-If you no longer have the app, install it again, sign in with your USJ account and delete your account there.
-
-If you cannot, write to ${address}.
-
-## When
-
-Your account is deleted within 10 days of your request, and never before the seventh day. Three things can make it later than the tenth day, only until they end: a trip in progress, a seat of yours that is under a disagreement staff have not decided, and a late arrival or no-show that you or the other person can still contest.
-
-## What is deleted
-
-Your account and sign-in, your profile, your saved home point, your blocks, push addresses, notifications, the messages you sent (a copy attached to a report stays with the report), your records of cancellations, no-shows and late arrivals, and the sign-in service's own log entries about you. The exact points of your own trips and of your ride requests are removed.
-
-## What stays
-
-Finished trips and bookings, without your name, for up to 12 months; reports and disagreements involving you, for staff, without your name on the record (a copy of what was filed, with names as filed, stays inside a report until 12 months after it is closed); moderators' decisions; your consent records, without your name, for 12 months; and records of who did what, which hold only a number. If a report about you is still open, a suspension is still running or you are banned, we keep a one-way code, with no name and no e-mail, so a new account cannot start while it stands. Copies in backups are replaced as the privacy notice says.
-
-The full text is in the privacy notice on this site.
-`;
-
-/** The account-deletion page (08 §20.11): written outside www/ until the Play listing starts. */
-export function renderDeletePage(address: string): string {
-  return renderPage({ title: 'Delete your account', bodyMd: DELETE_PAGE(address) });
+/**
+ * The account-deletion page (08 §20.11): written outside www/ until the Play listing starts. No new promise (the PC
+ * manager's decision for the student, 26 Dec 2026): what happens, when, and what stays are the notice's own paragraphs.
+ */
+export function renderDeletePage(noticeMd: string): string {
+  const address = contactAddress(noticeMd);
+  const stays = swap(
+    swap(
+      noticeParagraph(noticeMd, 'What is deleted, and what stays.'),
+      '(until the 12 months above)',
+      '(the privacy notice says what happens to them after 12 months)',
+    ),
+    'replaced as said above',
+    'replaced as the privacy notice says',
+  );
+  const bodyMd = [
+    'CoUSJ is a carpool app for the USJ community. This is the competition version: a student project, meant to hold invented data only, with test accounts. This text is a draft: USJ has not approved it.',
+    '## In the app',
+    noticeParagraph(noticeMd, 'Delete your account'),
+    '## If you no longer have the app',
+    'If you no longer have the app, install it again, sign in and delete your account there.',
+    `If you cannot, write to ${address}.`,
+    '## What happens',
+    noticeParagraph(noticeMd, 'What happens at once.'),
+    noticeParagraph(noticeMd, 'When it is done.'),
+    stays,
+  ].join('\n\n');
+  return renderPage({ title: 'Delete your account', bodyMd });
 }
 
 /** The site's front page: what `GET /` answers (the uptime probe reads it) and the two links. */
@@ -396,8 +406,8 @@ export function generatedFiles(migrationsDir: string): Map<string, string> {
   }
   files.set('www/index.html', renderIndex());
   files.set('www/site.css', siteCss());
-  const address = contactAddress(texts.get('privacy_notice')?.bodyMd ?? '');
-  for (const frame of FRAME_PAGES) files.set(frame.path, renderDeletePage(address));
+  const notice = texts.get('privacy_notice')?.bodyMd ?? '';
+  for (const frame of FRAME_PAGES) files.set(frame.path, renderDeletePage(notice));
   return files;
 }
 

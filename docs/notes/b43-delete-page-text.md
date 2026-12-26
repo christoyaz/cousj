@@ -7,6 +7,12 @@ notice gives (read from the notice, so the two cannot differ). It stays in `www-
 until the Play listing starts. No function can record a deletion request without the member's own sign-in yet: a
 host-only one, run by an operator, is decided and owed, and the runbook stops before that step until it exists.
 
+What happens, when, and what stays are the notice's own paragraphs, read from it, so the page cannot say more than
+the notice does.
+
+Owed with the operator function: design 08 §20.11 still says an admin handles such a request, and so does
+`docs/dg/07-console-and-static-pages.md`.
+
 Before a store release: a real contact address replaces `privacy@demo.usj.test`.
 
 ## CHANGELOG
