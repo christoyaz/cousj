@@ -659,12 +659,12 @@ describe('splinter.sql is kept between runs (design 09 §4.14)', () => {
     run?: string;
     with?: Record<string, unknown>;
   };
-  const steps =
-    (
-      parse(repoFile('.github/workflows/pr-checks.yml')) as {
-        jobs: Record<string, { steps?: Step[] }>;
-      }
-    ).jobs['db']?.steps ?? [];
+  const db = (
+    parse(repoFile('.github/workflows/pr-checks.yml')) as {
+      jobs: Record<string, { env?: Record<string, string>; steps?: Step[] }>;
+    }
+  ).jobs['db'];
+  const steps = db?.steps ?? [];
   const restoreAt = steps.findIndex((step) => step.id === 'splinter-cache');
   const restore = steps[restoreAt];
   const saveAt = steps.findIndex((step) =>
@@ -682,7 +682,13 @@ describe('splinter.sql is kept between runs (design 09 §4.14)', () => {
   it('is keyed on the pinned commit and checksum of advisors.ts, with no fallback key', () => {
     const commit = /\/splinter\/([0-9a-f]{40})\/splinter\.sql$/.exec(SPLINTER_URL)?.[1] ?? '';
     expect(commit).toHaveLength(40);
-    expect(restore?.with?.['key']).toBe(`splinter-${commit}-${SPLINTER_SHA256}`);
+    // The key as the runner reads it: each `env.NAME` filled in from the job's env.
+    const written = typeof restore?.with?.['key'] === 'string' ? restore.with['key'] : '';
+    const key = written.replace(
+      /\$\{\{ env\.(\w+) \}\}/g,
+      (_, name: string) => db?.env?.[name] ?? '',
+    );
+    expect(key).toBe(`splinter-${commit}-${SPLINTER_SHA256}`);
     expect(restore?.with).not.toHaveProperty('restore-keys');
   });
 
@@ -2417,8 +2423,12 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
   const at = (match: (step: Step) => boolean): number => steps.findIndex(match);
   const run = at((step) => step.run === 'pnpm e2e:console');
   const install = at((step) => (step.run ?? '').includes('playwright install'));
-  const restore = at((step) => (step.uses ?? '').startsWith('actions/cache/restore@'));
-  const save = at((step) => (step.uses ?? '').startsWith('actions/cache/save@'));
+  // The browsers' cache by its path: db holds another cache besides (splinter.sql, B03a, Sat 26 Dec 2026).
+  const BROWSER_CACHE = '~/.cache/ms-playwright';
+  const restore = at(
+    (step) => step.with?.['path'] === BROWSER_CACHE && /restore@/.test(step.uses ?? ''),
+  );
+  const save = at((step) => step.with?.['path'] === BROWSER_CACHE && /save@/.test(step.uses ?? ''));
   const BROWSERS =
     "${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && " +
     "'chromium,firefox,webkit' || 'chromium' }}";
@@ -2511,8 +2521,22 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
     expect(aptSave).toBeGreaterThan(run);
   });
 
-  it('leaves the other cache steps of db alone: two restores and two saves, and the jobs are these', () => {
-    expect(steps.filter((step) => (step.uses ?? '').startsWith('actions/cache/')).length).toBe(4);
+  it('has no other cache step in db than these three pairs, and the jobs are these', () => {
+    const cached = (kind: string) =>
+      steps
+        .filter((step) => (step.uses ?? '').startsWith(`actions/cache/${kind}@`))
+        .map((step) => step.with?.['path']);
+    expect(steps.filter((step) => (step.uses ?? '').startsWith('actions/cache')).length).toBe(6);
+    expect(cached('restore')).toEqual([
+      'node_modules/.cache/splinter',
+      '~/.cache/ms-playwright',
+      '~/.cache/playwright-apt',
+    ]);
+    expect(cached('save')).toEqual([
+      '~/.cache/ms-playwright',
+      '~/.cache/playwright-apt',
+      'node_modules/.cache/splinter',
+    ]);
     const jobs = (
       parse(repoFile('.github/workflows/pr-checks.yml')) as {
         jobs: Record<string, { needs?: string[] }>;
