@@ -2222,6 +2222,8 @@ export type Database = {
           materialised_through: string | null;
           notes: string | null;
           paused_until: string | null;
+          price_cap_minor: number | null;
+          price_mode: Database['public']['Enums']['price_mode'];
           route_distance_m: number | null;
           route_duration_s: number | null;
           route_line: unknown;
@@ -2251,6 +2253,8 @@ export type Database = {
           materialised_through?: string | null;
           notes?: string | null;
           paused_until?: string | null;
+          price_cap_minor?: number | null;
+          price_mode?: Database['public']['Enums']['price_mode'];
           route_distance_m?: number | null;
           route_duration_s?: number | null;
           route_line?: unknown;
@@ -2279,6 +2283,8 @@ export type Database = {
           materialised_through?: string | null;
           notes?: string | null;
           paused_until?: string | null;
+          price_cap_minor?: number | null;
+          price_mode?: Database['public']['Enums']['price_mode'];
           route_distance_m?: number | null;
           route_duration_s?: number | null;
           route_line?: unknown;
