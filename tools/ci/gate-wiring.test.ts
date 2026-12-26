@@ -1590,7 +1590,7 @@ describe('the B13b Edge Functions in CI (design 09 §2, §5.2, §5.11; 01 §4 ro
 
   it('exposes svc to PostgREST, and the push functions take the signed header, not a user JWT', () => {
     expect(sections.get('api')?.get('schemas')).toBe('["public", "graphql_public", "svc"]');
-    for (const name of ['notify-dispatch', 'push-receipts', 'export-sweep']) {
+    for (const name of ['notify-dispatch', 'push-receipts', 'export-sweep', 'fuel-price-fetch']) {
       expect(sections.get(`functions.${name}`)?.get('verify_jwt')).toBe('false');
     }
     const secrets = sections.get('edge_runtime.secrets');
@@ -1601,6 +1601,7 @@ describe('the B13b Edge Functions in CI (design 09 §2, §5.2, §5.11; 01 §4 ro
 
   it.each([
     'supabase/functions/notify-dispatch/index.ts',
+    'supabase/functions/fuel-price-fetch/index.ts',
     'supabase/functions/_shared/internal-auth.ts',
     'packages/push/src/expo.ts',
     'packages/push/src/fake-expo-server.ts',

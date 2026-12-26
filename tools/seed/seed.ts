@@ -10,6 +10,7 @@ import { extrasSql } from './seed-extras.ts';
 import { ridesSql } from './seed-rides.ts';
 import { safetySql } from './seed-safety.ts';
 import { marksSql } from './seed-marks.ts';
+import { ratingsSql } from './seed-ratings.ts';
 import { seriesSql } from './seed-series.ts';
 
 type Group = 'student' | 'teacher' | 'psg';
@@ -602,6 +603,7 @@ where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[])
   out.push(seriesSql(plan, now));
   out.push(safetySql(plan, now));
   out.push(marksSql(plan, now));
+  out.push(ratingsSql(plan, now));
   out.push(extrasSql(plan, now));
   return out.join('\n');
 }

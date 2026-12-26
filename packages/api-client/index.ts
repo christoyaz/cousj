@@ -561,6 +561,25 @@ export {
   type CreateReportInput,
   type SafetyClient,
 } from './src/safety.ts';
+// B57: the car calls (M46, M47).
+export type {
+  TripVehicle,
+  Vehicle,
+  VehicleCategory,
+  VehicleColour,
+  VehicleModelOption,
+} from '@cousj/schemas';
+export { VEHICLE_CATEGORIES, VEHICLE_COLOURS, VEHICLE_PLATE } from '@cousj/schemas';
+export {
+  deleteVehicle,
+  getTripVehicle,
+  listMyVehicles,
+  searchVehicleModels,
+  upsertVehicle,
+  type UpsertVehicleInput,
+  type TripVehicleClient,
+  type VehicleClient,
+} from './src/vehicles.ts';
 // B38: the trip day's two reads (the driver's stops left, M40's wrap-up).
 export type {
   NavigationStop,
@@ -700,3 +719,21 @@ export {
   type SearchUsersClient,
 } from './src/admin-users.ts';
 export { getEmergencySettings, getTripShareCard } from './src/emergency.ts';
+// X4 ratings (B75): the rides still to rate, and one rating.
+export type {
+  PendingRating,
+  RatedRole,
+  RatingSubmitted,
+  RatingSummary,
+  RatingTag,
+} from '@cousj/schemas';
+export { DRIVER_RATING_TAGS, PASSENGER_RATING_TAGS } from '@cousj/schemas';
+export {
+  getMyRatingSummary,
+  listPendingRatings,
+  submitRating,
+  type RatingsClient,
+  type SubmitRatingInput,
+} from './src/ratings.ts';
+export * from './src/impact.ts';
+export * from './src/feature-flags.ts';

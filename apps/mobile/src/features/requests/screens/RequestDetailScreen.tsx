@@ -13,6 +13,7 @@ import type { AppIconName } from '@cousj/design-tokens/icons';
 import { tokens } from '@cousj/design-tokens';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ReliabilityCounts } from '../../../ui/ReliabilityCounts';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useAppTheme } from '../../../theme/theme';
 import { errorText, type AppError } from '../../../lib/errors';
@@ -261,6 +262,7 @@ export function RequestDetailScreen({
               </AppText>
             </View>
           </View>
+          <ReliabilityCounts reliability={otherMember.reliability} />
           {/* The quote's state changes while the driver looks: a reader hears it (review round 1). */}
           <View accessibilityLiveRegion="polite" testID="request-detail-stale">
             {stale ? <Line icon="status.info" text={t('request.detail.stale')} /> : null}

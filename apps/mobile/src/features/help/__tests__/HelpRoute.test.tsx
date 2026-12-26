@@ -80,7 +80,11 @@ describe('HelpRoute', () => {
     mockAnswers.push(config('support@demo.usj.test'));
     await renderWithI18n(<HelpRoute />);
     await fireEvent.press(screen.getByTestId('help.faq.driverNoShow'));
-    expect(await screen.findByText(/can contest it within 3 min\.$/)).toBeOnTheScreen();
+    expect(
+      await screen.findByText(
+        /can contest it within 3 min\. Counts only: nothing happens automatically\.$/,
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('opens the mail app to the public address, with the version and the support code', async () => {

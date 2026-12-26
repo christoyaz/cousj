@@ -13,7 +13,7 @@
 // `sheet=wrapUp` (a notice's tap) the wrap-up (M40, with the contest) opens over a finished trip, or over a trip
 // under way for the passenger marked absent on it, or over an interrupted trip on which a seat had completed.
 import { tokens } from '@cousj/design-tokens';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -96,6 +96,8 @@ export function TripRoute() {
   // Done on the wrap-up is kept for the trip it was pressed on, so a re-read does not open it again.
   const [closedFor, setClosedFor] = useState<string | null>(null);
 
+  // The wrap-up steps back while M48 (or any screen over this one) is up, as on the trip day.
+  const away = !useIsFocused();
   // Back opens Home when there is no history (a link from a notice).
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -200,7 +202,7 @@ export function TripRoute() {
       ? trip.myBooking.status === 'completed'
       : trip.seats.some((seat) => seat.status === 'completed');
   if (!opensWrapUp(trip.status, absent || driverMarked, completedSeat)) return view;
-  const closed = closedFor === tripId;
+  const closed = closedFor === tripId || away;
   return (
     <>
       <View style={{ flex: 1 }} {...(closed ? {} : hiddenFromAccessibility)}>
@@ -218,6 +220,7 @@ export function TripRoute() {
         review={review}
         completedSeat={completedSeat}
         onDone={() => setClosedFor(tripId)}
+        onRate={(bookingId) => router.push(`/rate/${bookingId}`)}
       />
     </>
   );

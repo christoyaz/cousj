@@ -48,8 +48,9 @@ $$;
 -- The sections of 08 §20.10, as built on main: no more, no fewer.
 select is(pg_temp.keys(pg_temp.data('U-ACC')),
   array['account', 'arrival_events', 'attestations', 'blocks', 'bookings', 'consents', 'conversations', 'disputes',
-    'format', 'home_point', 'live_sessions', 'moderation_actions', 'notifications', 'pins', 'ratings', 'reliability_events',
-    'reports_filed', 'requests', 'staff_access', 'staff_roles', 'standing_seats', 'trip_series', 'trips'],
+    'format', 'home_point', 'impact', 'live_sessions', 'moderation_actions', 'notifications', 'pins', 'ratings',
+    'reliability_events', 'reports_filed', 'requests', 'staff_access', 'staff_roles', 'standing_seats', 'trip_series',
+    'trips', 'vehicles'],
   'the export has the sections of 08 §20.10 that exist, and nothing else');
 select is(private.export_data(pg_temp.uid('U-ACC')) ->> 'format', 'cousj-export/1', 'the format is versioned');
 
@@ -59,7 +60,7 @@ select is(pg_temp.data('U-ACC') -> 'account',
   (select jsonb_build_object('first_name', 'Maya', 'last_name', 'Khoury', 'email', 'maya.khoury@net.demo.usj.test',
      'faculty_code', null, 'home_campus_code', null, 'verified_at', null, 'account_status', 'active',
      'suspended_until', null, 'status_changed_at', pp.status_changed_at, 'onboarded_at', pp.onboarded_at,
-     'locale', pp.locale, 'accept_invites', pp.accept_invites, 'deletion_requested_at', null,
+     'locale', pp.locale, 'accept_invites', pp.accept_invites, 'commute_counterfactual', 'not_answered', 'deletion_requested_at', null,
      'created_at', pp.created_at, 'updated_at', pp.updated_at)
    from public.profile_private as pp where pp.user_id = pg_temp.uid('U-ACC')),
   'the account part is the member''s profile and private profile, with the sign-in e-mail');

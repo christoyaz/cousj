@@ -28,7 +28,7 @@ Data goes through `@cousj/api-client` and is parsed with `@cousj/schemas`. Desig
 | Other            | person, chat, notifications, block, report, driver attestation                                             |
 | Account          | profile edit, blocked members, privacy (hub, what we keep, consents, export), settings, about, help, legal |
 
-The route table of design 05 §3.2 is the plan; `apps/mobile/src/app/` is what exists. Screens for the extras (car, wallet, ratings, Emergency) are not built.
+The route table of design 05 §3.2 is the plan; `apps/mobile/src/app/` is what exists. The ratings screens are built (M48, M49) but their flag is off; screens for the other extras are described in [11](11-extras.md).
 
 ### Start and offline behaviour
 

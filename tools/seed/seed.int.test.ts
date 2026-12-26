@@ -663,6 +663,17 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     });
   });
 
+  it('B76 ratings: 8 rows, 6 revealed, and Karim’s average is what others would be shown', () => {
+    expect(
+      seeded(`select json_build_object(
+        'rows', (select count(*) from public.ratings),
+        'revealed', (select count(revealed_at) from public.ratings),
+        'karim', (select json_build_object('count', pp.public_rating_count, 'average', pp.public_rating_avg)
+                  from public.profile_private as pp join public.profiles as p on p.id = pp.user_id
+                  where p.first_name = 'Karim' and p.last_name = 'Haddad'))`),
+    ).toEqual({ rows: 8, revealed: 6, karim: { count: 3, average: 4.67 } });
+  });
+
   it('B46: the Overview shows the seed’s known report and contest counts, per campus too (06 §9.2)', () => {
     const session = '5e550000-0000-4000-8000-000000000001';
     // Lina, the seeded moderator, with a second factor and a sign-in made now (private.require_staff).

@@ -1008,6 +1008,29 @@ rpcs:
     others: not_found
     rules:
       locale_not_en_fr_or_ar: invalid_input
+  get_impact_summary: # B72, 05 M15b; 02 §7.1: the caller's own impact figures and USJ's totals (no group under 5)
+    call: 'public.get_impact_summary()'
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM]
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: not_found
+  set_commute_counterfactual: # B72, 04 §8.1: off with features.pricing, as shipped
+    call: "public.set_commute_counterfactual('drive_alone')"
+    allow: []
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # not_available while the flag is off
+    rules:
+      feature_off: invalid_input
+      answer_not_listed: invalid_input
   get_person_card: # 05 M35; 02 §7.1, DM-5; 08 §6.3, §6.4: another member's card, inside a ride context only
     call: 'public.get_person_card(:U-DRV)'
     allow: [U-DRV, U-REQ, U-ACC, U-CXL] # self; U-REQ through RQ1, branch (1) (B31); U-ACC (C1) and U-CXL (Ccx) through branch (2), a conversation not purged (B35; 08 :605); B33 adds more
@@ -2329,6 +2352,25 @@ rpcs:
     deny:
       anon: '42501'
     others: '42501'
+  # B69 part 3 (04 §7.7.1, S0-139; 02 §6.11.3 "No DML (svc.ingest_fuel_price ...)"): drafted by Claude from 02 §1.3's
+  # service_role row. Only the Edge Function fuel-price-fetch calls them; their rules are proven by the hand-written
+  # supabase/tests/database/85-fuel-ingest.test.sql. The price is made up.
+  svc.ingest_fuel_price:
+    call: "svc.ingest_fuel_price('2026-01-06', 2000000, 2010000, 1900000, repeat('b', 64))"
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules:
+      missing_value_or_bad_hash: invalid_input
+  svc.fuel_fetch_failed:
+    call: "svc.fuel_fetch_failed('timeout')"
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+    rules:
+      not_a_code: invalid_input
   # B15 slice (03 §1.1, §3.7, §4.3; 02 §6.4.2): drafted by Claude from 03 §4.3's service-RPC table ("trip-quote |
   # Validates the shape and inserts the immutable quote"). The rules rows are proven by the hand-written
   # supabase/tests/database/18-route-quotes.test.sql. The call is a valid publish quote of U-DRV, to CST.
@@ -2556,11 +2598,79 @@ rpcs:
       campus_closed_missing_or_null: not_found
       pin_not_lat_lng: invalid_input
       places_only_curated_landmarks_exits_and_meeting_points_within_the_radius_and_1_to_100_km_of_the_campus: at_most_3
+  # B57 part 2, extra X1's car RPCs (review-log X1-2, X1-3, X1-5, X1-7).
+  search_vehicle_models: # X1-7: an active member
+    call: "public.search_vehicle_models('yaris', 2020)"
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/88-vehicle-rpcs.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      under_2_characters: invalid_input
+  list_my_vehicles: # X1-7: the caller's own active cars, with the plate
+    call: 'public.list_my_vehicles()'
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/88-vehicle-rpcs.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      account_deleting: account_inactive
+  upsert_vehicle: # X1-3, X1-5, X1-7: add or edit a car of the caller's
+    call: "public.upsert_vehicle(null, null, 'compact', 2020, 'grey', 'X424242', false, null)"
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/88-vehicle-rpcs.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      another_members_or_an_archived_car: not_found
+      a_fourth_active_car: limit_reached
+      past_limits_vehicle_saves_per_day: rate_limited
+      a_key_reused_with_other_values: idempotency_key_reused
+  delete_vehicle: # X1-7: the owner archives a car
+    call: "public.delete_vehicle('a5700000-0000-4000-8000-000000000001')"
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/90-vehicle-delete-trip-car.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      another_members_or_an_unknown_car: not_found
+      used_by_a_coming_or_running_ride_or_a_series_not_ended: vehicle_in_use
+  get_trip_vehicle: # X1-2: the trip's car; the plate only to the driver and a confirmed, boarded or completed passenger, to the end + 1 h
+    call: "public.get_trip_vehicle('a2800000-0000-4000-8000-000000000001')"
+    allow: [] # features.vehicles is seeded off; the flag-on behaviour: supabase/tests/database/90-vehicle-delete-trip-car.test.sql
+    deny:
+      anon: '42501'
+      U-NEW: not_found
+      U-SUS: not_found
+      U-BAN: not_found
+      svc: '42501'
+    others: invalid_input # vehicles not_available, after the caller check
+    rules:
+      not_linked_blocked_or_a_suspended_or_banned_owner: not_found
+
 private:
   # Internal helpers (02 §5.1): the owner only, for SECURITY DEFINER RPCs, hooks and jobs.
   owner_only:
     - private.end_user_sessions(uuid)
     - private.is_active_member(uuid)
+    - private.vehicle_row(uuid)
+    - private.assert_vehicles_on()
     - private.has_role(uuid, staff_role)
     - private.in_ride_context(uuid, uuid)
     - private.assert_recent_sso(interval)
@@ -2638,6 +2748,7 @@ private:
     - private.job_privacy_retention(timestamp with time zone)
     - private.job_retention_exports(timestamp with time zone)
     - private.job_retention_signin_log(timestamp with time zone)
+    - private.job_retention_vehicles(timestamp with time zone)
     - private.job_retention_chat(timestamp with time zone)
     - private.job_retention_notifications(timestamp with time zone)
     - private.job_retention_moderation(timestamp with time zone)
@@ -2649,6 +2760,7 @@ private:
     - private.job_retention_requests(timestamp with time zone)
     - private.job_retention_trip_events(timestamp with time zone)
     - private.job_pseudonymise_history(timestamp with time zone)
+    - private.job_retention_vehicles(timestamp with time zone) # B57 part 1, 02 §10.1: archived cars, 12 months on
     # B37 part 4a, 03 SB-4: ends one standing seat; tells one side that a seat ended (the dedupe key is the seat's).
     - private.check_booking_cancel_scope(text) # B37 part 4b, 03 §4.6: the scope check of cancel_booking, remove_passenger, get_cancel_terms (weekly allowed)
     - private.end_standing_seat(uuid, text, timestamp with time zone, boolean)
@@ -2665,11 +2777,17 @@ private:
     - private.follow_trip_window()
     - private.job_purge_counters(timestamp with time zone)
     - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
+    - private.alert_fuel_price(text, text) # B69 part 3, 06 §9.12: tells every admin that a fuel price or its fetch failed
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
+    # B70 part 1, 04 §7.1, §7.4: one seat's price, and the rush-hour rule; definer RPCs and jobs call them, no client.
+    - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone)
+    - private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)
+    - private.job_fuel_price_fetch(timestamp with time zone) # B69 part 4, 04 §7.7.1: the hourly wake of fuel-price-fetch
     # B75, 02 §6.9.1: the aggregate over revealed ratings, run inside submit_rating.
     - private.refresh_rating(uuid)
     - private.rating_block(uuid) # B76, the console's Ratings block inside admin_get_user
-    - private.reliability_counts(uuid, timestamp with time zone) # B76, counts for get_my_rating_summary
+    - private.reliability_counts(uuid, timestamp with time zone) # B76, counts for the summary, the console and cards
+    - private.card_ratings(uuid, timestamp with time zone) # B76, the ratings part of get_person_card
     # B75 part 2, 03 §6: asks both sides of a completed seat to rate (cron ratings-prompt).
     - private.job_ratings_prompt(timestamp with time zone)
     # B24, 03 §4.1, 02 §5.2 (drafted by Claude from 02 §5.1's internal-helper family): the current text
@@ -2703,6 +2821,15 @@ private:
     - private.cancel_request(uuid, text, timestamp with time zone)
     - private.withdraw_siblings(uuid, timestamp with time zone)
     - private.apply_insertion_quote(uuid, uuid, uuid, timestamp with time zone)
+    # B72, 04 §8: the frozen impact figures of a completed trip, and the trigger that drops a removed stop's legs.
+    - private.impact_figures(integer, numeric, numeric, numeric, integer, numeric)
+    - private.freeze_impact(uuid, timestamp with time zone)
+    - private.drop_removed_legs()
+    # B72 part 2b, 02 §6.11.7, 05 M15b: the semester of a day, the nightly job that closes a step of USJ's totals, and the
+    # totals up to the last closed day.
+    - private.semester_start(date)
+    - private.job_close_impact_steps(timestamp with time zone)
+    - private.impact_community(timestamp with time zone)
     # B28 part 2a, 02 §6.1.7 (drafted by Claude from 02 §5.1's internal-helper family): the consent read
     # publish_trip runs (03 §4.2 step 11).
     - private.has_consent(uuid, consent_purpose, text)
@@ -2860,6 +2987,13 @@ private:
     # B38 part 1e, 02 §7.2, 05 §8 (drafted by Claude from 02 §5.1's internal-helper family): the statement trigger that
     # sends roster.changed {trip_id} on trip:<id> when a seat enters or leaves the live set.
     - private.broadcast_roster_changed()
+    # B69 part 1, 02 §6.11.3, §9 (drafted by Claude from 02 §5.1's internal-helper family): the price tables' trigger,
+    # a decision's columns only, along pending to approved or rejected and approved to superseded.
+    - private.price_status_only()
+    # B69 part 2, 02 §1.4, §6.11.6, DM-12 (drafted by Claude from the same family): the CHECK on the rush-hour windows,
+    # and the settings' append-only trigger, which lets only created_by become null.
+    - private.peak_windows_ok(jsonb)
+    - private.pricing_settings_append_only()
     # B35 part 2b, 03 §4.8, 05 M14, M42 (drafted by Claude from 02 §5.1's internal-helper family): who may read chat
     # (active or suspended), and one thread as its member sees it.
     - private.assert_chat_reader(uuid)
@@ -2892,6 +3026,7 @@ private:
     - private.refuse_scheduled_deletion() # B43: trigger, refuses a new trip, seat, request or pin for a scheduled member
     - private.keep_series_date() # B29: trigger, refuses moving a weekly series occurrence to another date
     - private.refuse_inactive_author() # B47: trigger, refuses the signed-in author's own new trip, series, request or pin once suspended or banned
+    - private.profiles_drop_cars() # B57: trigger, a deleted profile's cars go before it
     - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
     - private.trip_quote_context(uuid, timestamp with time zone, text[]) # B36: the trip, its live stops and the context around a departure, for trips in the given states; no API role runs it
     - private.recompute_candidates(timestamp with time zone, integer) # B36: the trips whose route needs a recompute at p_now (the sweep and the retry job); no API role runs it

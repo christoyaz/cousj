@@ -7,6 +7,7 @@
 // Report and Block once get_trip names the driver. A trip neither read knows, or one whose driver the server
 // hides, is "no longer available".
 import type {
+  PersonCard,
   PassengerTrip as BookedTrip,
   RequesterTrip,
   SearchAreaStop,
@@ -98,7 +99,7 @@ type CardTrip = TripDetailSheetProps['trip'];
 
 interface Shown {
   trip: CardTrip;
-  driver: { name: string; verified: boolean };
+  driver: { name: string; verified: boolean } & Pick<PersonCard, 'rating' | 'reliability'>;
   /** get_trip's driver id, for M35's faculty, Report and Block; null for a prospect, whose search row has none. */
   driverId: string | null;
   /** "Monday" or "Mon · Wed · Fri": the weekdays the driver makes this trip, for the person card (B29); null for a one-off. */
@@ -229,6 +230,8 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
   const driver = {
     name: `${row.driver.firstName} ${row.driver.lastName}`,
     verified: row.driver.verified,
+    ...(row.driver.rating === undefined ? {} : { rating: row.driver.rating }),
+    ...(row.driver.reliability === undefined ? {} : { reliability: row.driver.reliability }),
   };
   const base = {
     campus,
@@ -329,6 +332,9 @@ function DriverCard({
       verified={driver.verified}
       faculty={query.status === 'ready' ? (query.card.faculty?.name ?? null) : null}
       weeklyDays={weeklyDays}
+      // A prospect has no card read: the searched row carries them.
+      rating={query.status === 'ready' ? query.card.rating : driver.rating}
+      reliability={query.status === 'ready' ? query.card.reliability : driver.reliability}
       onClose={onLeave}
       {...(driverId === null
         ? {}

@@ -173,6 +173,24 @@ union all
 select t.id, 1, 'destination', null, c.location, c.short_name, t.planned_arrival_at
 from public.trips as t join public.campuses as c on c.id = t.campus_id where t.id::text like 'a2800000-%';
 
+-- B57 part 1 (02 §6.11, §12.1; 08 §7.1): U-DRV's car V1 and an archived one, and a car of the suspended U-SUS, on two
+-- fixture models (one retired). Sentinel X plates; fictitious figures.
+insert into public.vehicle_models (slug, make, model, model_year_from, model_year_to, powertrain, fuel_grade, category,
+  consumption_source, source_cycle, l_per_100km, co2_g_per_km, dataset_version, licence_note, active)
+values ('fixture-hatch', 'Fixture', 'Hatch', 2015, 2024, 'ice', 'ron95', 'small_city', 'category', 'category', 7.0, 164,
+  'fixture', 'Fictitious test row.', true),
+  ('fixture-retired', 'Fixture', 'Retired', 2001, 2005, 'ice', 'ron95', 'compact', 'category', 'category', 7.7, 181,
+  'fixture', 'Fictitious test row.', false);
+insert into public.vehicles (id, owner_id, vehicle_model_id, model_year, colour, plate, is_default, archived_at)
+select v.id::uuid, p.user_id, m.id, 2020, v.colour, v.plate, v.is_default, v.archived_at
+from (values
+  ('a5700000-0000-4000-8000-000000000001', 'U-DRV', 'grey', 'X100001', true, null::timestamptz),
+  ('a5700000-0000-4000-8000-000000000002', 'U-DRV', 'red', 'X200002', false, now() - interval '1 month'),
+  ('a5700000-0000-4000-8000-000000000003', 'U-SUS', 'blue', 'X300003', true, null)
+) as v (id, code, colour, plate, is_default, archived_at)
+join tests.personas as p on p.code = v.code
+join public.vehicle_models as m on m.slug = 'fixture-hatch';
+
 -- B31 part 1a (02 §12.1): RQ1, U-REQ's pending request on T1 from a public corner (Jounieh's highway exit, never
 -- a home), expiring at least(departure − 15 min, now + 12 h) (03 DL-11). B31's planted removed pickup on T1, that a
 -- requester never reads (a requester reads no stop row directly; B31 part 1a, round 2), is U-CXL's since B33,
@@ -440,6 +458,9 @@ join public.trip_stops as b on b.trip_id = t.id and b.kind = 'pickup' and b.stat
 join public.trip_stops as d on d.trip_id = t.id and d.kind = 'destination'
 where t.id = 'a2800000-0000-4000-8000-000000000001';
 
+-- A closed day of a past semester (B72, 02 §6.11.7), so the matrix proves nobody reads one.
+insert into private.impact_steps (semester, closed_through) values ('2026-02-01', '2026-02-10');
+
 -- B28 part 2a (03 §4.2 step 11; the student, Sat 28 Nov 2026): publishing needs the current live-location
 -- consent, so the fixtures publish a live_location@v2 notice, a PLACEHOLDER text (the real one is the
 -- student's, doc item 7), and U-DRV grants it.
@@ -490,6 +511,24 @@ select 'e4300000-0000-4000-8000-000000000004', p.user_id, 'requested', now() - i
   now() - interval '1 second'
 from tests.personas as p where p.code = 'U-DRV';
 
+-- B69 part 1 (02 §6.11.3 to §6.11.5): one row of each status in the three price tables, with made-up prices, a made-up
+-- hash and dates of 2025, away from the seeded rows. Members read the approved and superseded ones.
+insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, source_url, raw_sha256, status,
+  decided_at, reason)
+select 'ron95', x.price, x.day::date, 'ipt', 'https://prices.example.test/fuel', repeat('a', 64),
+  x.status::public.price_status, case when x.status <> 'pending' then now() end, 'Fixture row.'
+from (values (1000000, '2025-01-07', 'superseded'), (1100000, '2025-01-14', 'approved'),
+  (1200000, '2025-01-21', 'pending'), (1300000, '2025-01-28', 'rejected')) as x (price, day, status);
+insert into public.electricity_prices (tier, period_month, price_lbp_per_kwh, source_url, status, reason)
+select 'urban_below_700m', x.day::date, 40000, 'https://prices.example.test/power', x.status::public.price_status,
+  'Fixture row.'
+from (values ('2025-01-01', 'superseded'), ('2025-02-01', 'approved'), ('2025-03-01', 'pending'),
+  ('2025-04-01', 'rejected')) as x (day, status);
+insert into public.fx_rates (rate_lbp_per_usd, effective_on, source_url, status, reason)
+select 90000, x.day::date, 'https://prices.example.test/rate', x.status::public.price_status, 'Fixture row.'
+from (values ('2025-01-01', 'superseded'), ('2025-02-01', 'approved'), ('2025-03-01', 'pending'),
+  ('2025-04-01', 'rejected')) as x (day, status);
+
 -- B75 part 1 (02 §6.9.1): RA1, U-ACC's rating of U-DRV on B1, not revealed; RA2, U-DRV's of U-CXL on bx, revealed. Planted
 -- for the matrix's ratings rows (the writer is submit_rating).
 insert into public.ratings (id, booking_id, trip_id, rater_id, ratee_id, ratee_role, stars, window_closes_at, revealed_at)
@@ -501,6 +540,13 @@ from (values ('a3b00000-0000-4000-8000-000000000001', 'a3300000-0000-4000-8000-0
 join public.bookings as b on b.id = v.booking::uuid
 join tests.personas as x on x.code = v.rater
 join tests.personas as y on y.code = v.ratee;
+-- IR1 (B72, 02 §6.11.7): B1's frozen Impact USJ figure, for who may read it. The figures are golden I1's.
+insert into public.impact_records (booking_id, trip_id, campus_id, occurred_on, on_board_m, direct_m,
+  detour_share_m, s_p, l_cf_per_100km, k, litres_avoided_ml, co2_avoided_g, method_version)
+select b.id, b.trip_id, t.campus_id, (t.departure_at at time zone 'Asia/Beirut')::date, 20300, 20300, 0, 1, 6.8796, 1.14,
+  1592, 3738, 'v1'
+from public.bookings as b join public.trips as t on t.id = b.trip_id
+where b.id = 'a3300000-0000-4000-8000-000000000001';
 
 -- B43 part 5b (03 §3.18): a member who asked to delete their account 11 days ago and has nothing left, so svc.delete_account's
 -- matrix call can succeed. Not a persona: no session, no role, no row in tests.personas, so no generated test calls as them.

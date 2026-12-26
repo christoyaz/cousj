@@ -153,6 +153,43 @@ describe('UserDetailPage', () => {
     expect(within(await block('Blocks')).getByText('4')).toBeTruthy();
   });
 
+  it('shows the ratings only when the server sends them (X4)', async () => {
+    setup();
+    await block(t('console.users.block.reliability'));
+    expect(screen.queryByRole('region', { name: t('console.users.block.ratings') })).toBeNull();
+  });
+
+  it('shows the average, the count and the tag counts', async () => {
+    const tags = { punctual: 2, safe_driving: 3, friendly: 4, clean_car: 5 };
+    setup(() => ok({ ...detail, ratings: { average: 4, count: 6, tags } }));
+    const region = await block(t('console.users.block.ratings'));
+    const rows = [...region.querySelectorAll('dt')].map((dt) => [
+      dt.textContent,
+      dt.nextElementSibling?.textContent,
+    ]);
+    expect(rows).toEqual([
+      ['Average', '4.0 out of 5'],
+      ['Ratings received', '6'],
+      ['Punctual', '2'],
+      ['Safe driving', '3'],
+      ['Friendly', '4'],
+      ['Clean car', '5'],
+    ]);
+  });
+
+  it('shows no row for a tag nobody gave', async () => {
+    setup(() => ok({ ...detail, ratings: { average: 4.5, count: 3, tags: { punctual: 2 } } }));
+    const region = await block(t('console.users.block.ratings'));
+    expect(within(region).queryByText('Friendly')).toBeNull();
+  });
+
+  it('says there is no average yet before the third rating', async () => {
+    setup(() => ok({ ...detail, ratings: { average: null, count: 2, tags: {} } }));
+    const region = await block(t('console.users.block.ratings'));
+    expect(region.textContent).toContain(t('console.users.ratings.noAverage'));
+    expect(region.textContent).toContain('2');
+  });
+
   it('shows the staff roles, or says there is none', async () => {
     setup();
     expect(within(await block('Staff roles')).getByText('Moderator')).toBeTruthy();

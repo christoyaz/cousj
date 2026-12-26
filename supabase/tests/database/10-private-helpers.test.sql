@@ -453,7 +453,7 @@ select is(
     'limits.push_tokens_per_day', 'limits.quotes_per_min',
     'limits.reports_per_day',
     'limits.search_flag_per_day', 'limits.search_per_10min', 'limits.search_per_day', 'limits.trip_edits_per_day', 'limits.trips_per_day',
-    'match.corridor_radius_m', 'match.detour_bucket_s',
+    'limits.vehicle_saves_per_day', 'match.corridor_radius_m', 'match.detour_bucket_s',
     'match.max_detour_s', 'match.max_results', 'match.refine_top_n', 'match.time_window_min', 'moderation.ban_requires_admin',
     'moderation.denylist', 'moderation.involved_report_days', 'moderation.involved_ride_days', 'moderation.suspend_days',
     'notify.max_attempts', 'notify.quiet_hours', 'pin.max_created_per_day',
@@ -485,7 +485,7 @@ select is(
 select is(
   (select count(*)::int from public.app_settings as s where s.key not like 'fixture.%'
      and s.phase <> case
-       when s.key in ('features.vehicles') then 'X1'
+       when s.key in ('features.vehicles', 'limits.vehicle_saves_per_day') then 'X1'
        when s.key in ('features.pricing') then 'X3'
        when s.key in ('features.ratings') or s.key like 'ratings.%' then 'X4'
        when s.key in ('features.urgence', 'urgence.numbers') then 'X5'

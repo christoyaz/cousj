@@ -428,5 +428,26 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_get_series_booking_p_series_booking_id uuid
     reason: by design (03 §1.1, §3.6), a party of a standing weekly seat reads it with the dates still ahead; the caller is auth.uid() and must be the passenger or the series' driver, any other member gets not_found, proved by supabase/tests/rpc/get_series_booking.test.sql, supabase/tests/database/89-seat-ending.test.sql and PT-BOPLA-03 (B37)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_search_vehicle_models_p_q text, p_year integer
+    reason: by design (03 §4, review-log X1-7), a member searches the car models; an active member only, refused while features.vehicles is off, at most 20 reference rows, proved by supabase/tests/database/88-vehicle-rpcs.test.sql and the generated matrix (B57)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_list_my_vehicles_
+    reason: by design (review-log X1-2, X1-7), the only way a member reads their own plates; it takes no member id (auth.uid() only) and returns the caller's cars that are not archived, proved by supabase/tests/database/88-vehicle-rpcs.test.sql and the generated matrix (B57)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_upsert_vehicle_p_id uuid, p_vehicle_model_id bigint, p_fallback_category text, p_model_year integer, p_colour text, p_plate text, p_is_default boolean, p_client_request_id uuid
+    reason: by design (03 §1.1, review-log X1-3, X1-7), a member adds or edits a car of their own; another member's car is not_found, at most three, a daily limit, proved by supabase/tests/database/88-vehicle-rpcs.test.sql and the generated matrix (B57)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_delete_vehicle_p_id uuid
+    reason: by design (review-log X1-7), a member archives a car of their own; another member's is not_found, refused while a ride or series uses it, proved by supabase/tests/database/90-vehicle-delete-trip-car.test.sql and the generated matrix (B57)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_trip_vehicle_p_trip_id uuid
+    reason: by design (review-log X1-2; 08 AZ-10), the trip's car for a member linked to the trip; the plate only to the driver and a confirmed, boarded or completed passenger up to the trip's end + 1 h, else not_found or no plate, proved by supabase/tests/database/90-vehicle-delete-trip-car.test.sql and the generated matrix (B57)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_my_rating_summary_
     reason: by design (03 §1.1; 05 M49), a member reads their own rating average, tag counts and reliability counts through this SECURITY DEFINER RPC since other members' ratings and marks are not theirs to read directly; no argument, only the caller's own, behind features.ratings, proved by 87-rating-summary and the generated matrix (B76)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_impact_summary_
+    reason: by design (02 §7.1; 05 M15b), an active member reads its own impact figures and USJ's totals; SECURITY DEFINER so that a block does not hide the member's own past seat, the own part filters on auth.uid(), the totals move only in stored steps that keep 5 or more passengers from anyone who drove or ever had a booking on one of their trips, it returns sums only and nothing while features.pricing is off, proved by supabase/tests/database/83-impact-mine.test.sql, 83-impact-summary.test.sql and the generated matrix (B72)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_set_commute_counterfactual_p_answer text
+    reason: by design (04 §8.1; 02 DM-1), profile_private has no client write, so an active member stores its own commute answer here; it takes one listed value, updates auth.uid()'s row only and refuses while features.pricing is off, proved by the same pgTAP file (B72)

@@ -81,8 +81,8 @@ select columns_are('public', 'bookings', array['id', 'trip_id', 'passenger_id', 
   'confirmed_at', 'edit_seq_seen', 'free_cancel_until', 'cancelled_at', 'leg_duration_s', 'payment_mode', 'currency',
   'rules_snapshot', 'created_at', 'updated_at', 'at_pickup_at', 'boarded_at', 'completed_at', 'arrival_source',
   'absent_marked_at', 'driver_no_show_reported_at', 'cancel_reason_code', 'cancel_reason_text', 'cancel_lead_s',
-  'late_cancel', 'pickup_code_at', 'late_by_s', 'series_booking_id'],
-  'this part''s Core columns, B38 part 1a''s trip-day ones (34-trip-day-columns), B36''s cancellation ones (36-cancel), B38''s pickup_code_at (41-pickup-code) and B38c''s late_by_s (57-late-marks) and B37''s series_booking_id (83-series-bookings); X3 adds its own');
+  'late_cancel', 'pickup_code_at', 'late_by_s', 'series_booking_id', 'direct_distance_m'],
+  'this part''s Core columns, B38 part 1a''s trip-day ones (34-trip-day-columns), B36''s cancellation ones (36-cancel), B38''s pickup_code_at (41-pickup-code), B38c''s late_by_s (57-late-marks), B37''s series_booking_id (83-series-bookings) and X3''s direct_distance_m (82-impact-records)');
 select col_type_is('public', 'bookings', 'status', 'booking_status', 'status is a booking_status');
 select col_default_is('public', 'bookings', 'status', 'confirmed', 'a booking starts confirmed');
 select col_type_is('public', 'bookings', 'currency', 'character(3)', 'currency is char(3)');
@@ -222,6 +222,8 @@ select is(pg_temp.state(format('insert into public.trip_stops (trip_id, seq, kin
 select set_config('cousj.retention_job', 'on', true);
 delete from public.arrival_events where booking_id = 'a3300000-0000-4000-8000-000000000001';
 select set_config('cousj.retention_job', '', true);
+-- B72: and B1's Impact USJ figure (IR1, restrict too).
+delete from public.impact_records where booking_id = 'a3300000-0000-4000-8000-000000000001';
 -- B38 part 1d: and B1's dispute (DP1, restrict too).
 delete from public.disputes where booking_id = 'a3300000-0000-4000-8000-000000000001';
 -- B75: and RA1, its planted rating (restrict too).

@@ -304,6 +304,12 @@ export const catalogue: Record<string, ComponentType> = {
       <ui.IconTile name="privacy" inRow />
     </Stack>
   ),
+  IconToggle: () => {
+    const { on, setOn } = useSample();
+    return (
+      <ui.IconToggle icon="rating.on" label={S.onMyWay} checked={on} onPress={() => setOn(!on)} />
+    );
+  },
   ListRow: () => (
     <Stack>
       <ui.ListRow
@@ -399,6 +405,16 @@ export const catalogue: Record<string, ComponentType> = {
       <ui.QuickReplies replies={[{ code: 'a', label: S.disabled }]} disabled onSend={noop} />
     </Stack>
   ),
+  RadioRow: () => {
+    const { seats, setSeats } = useSample();
+    return (
+      <Stack>
+        <ui.RadioRow label={S.onMyWay} checked={seats === 1} onPress={() => setSeats(1)} />
+        <ui.RadioRow label={S.atTheGate} checked={seats === 2} onPress={() => setSeats(2)} />
+        <ui.RadioRow label={S.disabled} checked={false} disabled onPress={noop} />
+      </Stack>
+    );
+  },
   RouteCard: () => (
     <Stack>
       <ui.RouteCard
@@ -425,6 +441,17 @@ export const catalogue: Record<string, ComponentType> = {
     return <ui.SeatStepper label={S.seats} value={seats} onChange={setSeats} />;
   },
   SectionHeader: () => <ui.SectionHeader title={S.upcoming} />,
+  StarPicker: () => {
+    const { seats, setSeats } = useSample();
+    return (
+      <ui.StarPicker
+        label={S.stars}
+        value={seats}
+        onChange={setSeats}
+        starLabel={(n) => `${n} ${S.stars}`}
+      />
+    );
+  },
   Skeleton: () => (
     <Stack>
       <ui.Skeleton screen={S.trips} rows={2} />

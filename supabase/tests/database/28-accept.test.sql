@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(72);
+select plan(74);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -321,7 +321,8 @@ select 'a3100000-0000-4000-8000-0000000000f3', 'request', t.id, pg_temp.uid('U-U
   'SRID=4326;POINT(35.6176 33.9708)', 'Jounieh highway exit', t.departure_at - interval '15 minutes'
 from public.trips as t where t.id = 'a2800000-0000-4000-8000-0000000000f3';
 -- RQ2's quote: the start, U-UNR's pickup, U-ACC's moved p_b1 later with p_shift listed, the campus.
-create function pg_temp.q2(p_b1 interval default '0', p_shift int default null, p_breaks boolean default false) returns uuid
+create function pg_temp.q2(p_b1 interval default '0', p_shift int default null, p_breaks boolean default false,
+  p_direct int default null, p_provider text default 'osrm') returns uuid
 language sql as $$
   select (svc.store_route_quote(jsonb_build_object(
     'mode', 'insert', 'trip_id', t.id, 'route_version', t.route_version, 'subject_request_id', 'a3100000-0000-4000-8000-0000000000f3',
@@ -345,7 +346,7 @@ language sql as $$
       else interval '0' end) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'breaks_promise', p_breaks,
     'late_by_s', case when p_breaks then 300 end,
     'shifts', case when p_shift is null then '[]'::jsonb else jsonb_build_array(jsonb_build_object('stop_id', b.id, 'shift_s', p_shift)) end,
-    'provider', 'osrm')) ->> 'quote_id')::uuid
+    'direct_distance_m', p_direct, 'provider', p_provider)) ->> 'quote_id')::uuid
   from public.trips as t
   join public.trip_stops as o on o.trip_id = t.id and o.kind = 'origin'
   join public.trip_stops as b on b.trip_id = t.id and b.kind = 'pickup' and b.status = 'pending'
@@ -379,6 +380,13 @@ select is((select case when jsonb_typeof(r -> 'detail') = 'object' then row(
     where t.id = 'a2800000-0000-4000-8000-0000000000f3'),
   '(t,t,300,3)', 'with the campus ETA, the promise and how late, nothing else (03 §1.3, §3.7)');
 select is(pg_temp.out(pg_temp.rq2(pg_temp.q2(p_breaks => true), true)), 'accepted', 'acknowledged, it is accepted (T-ST-3)');
+-- B72 (04 §3.3.4, §8.1): the new seat keeps the passenger's own pin ↔ campus distance, never an estimate (04 §3.7).
+select is(pg_temp.rq2(pg_temp.q2(p_direct => 20300), p_probe => $$select to_jsonb(b.direct_distance_m) from public.bookings as b
+    where b.ride_request_id = 'a3100000-0000-4000-8000-0000000000f3'$$) -> 'probe', '20300'::jsonb,
+  'the booking keeps the quote''s direct distance');
+select is(pg_temp.rq2(pg_temp.q2(p_direct => 20300, p_provider => 'fallback'), p_probe => $$select to_jsonb(b.direct_distance_m is null)
+    from public.bookings as b where b.ride_request_id = 'a3100000-0000-4000-8000-0000000000f3'$$) -> 'probe', 'true'::jsonb,
+  'an estimated distance is not kept');
 select is(pg_temp.rq2(pg_temp.q2(interval '301 seconds', 301), p_probe => pg_temp.acc_probe()) -> 'probe',
   '{"promise": 961, "eta": 961, "free_until": true, "told": 1}'::jsonb,
   'U-ACC''s pickup 301 s later: promised later, a free cancel until departure, told trip.route_changed (T-ST-4, DL-3)');
