@@ -126,7 +126,7 @@ Functions: 106.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 43.
+Functions: 44.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -134,6 +134,7 @@ Functions: 43.
 | `admin_assign_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_report: `not_found`; the_moderator_is_the_target: `self_action_forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; a_moderator_assigns_someone_else_or_releases_another_moderators_report: `forbidden`; a_moderator_takes_a_report_about_a_staff_member: `forbidden`; assignee_is_not_an_active_staff_member: `invalid_input`; take_of_a_report_that_is_not_open_or_release_of_one_that_is_not_in_review: `invalid_state` | `report.assign` |
 | `admin_delete_holiday` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_day_before_today_in_beirut: `past_date`; an_unknown_row: `not_found` | — |
 | `admin_dismiss_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_report: `not_found`; the_moderator_is_the_target: `self_action_forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; a_moderator_dismisses_an_escalated_report: `forbidden`; a_moderator_dismisses_a_report_about_a_staff_member: `forbidden`; report_not_in_review_or_escalated: `invalid_state` | `report.dismiss` |
+| `admin_enter_fuel_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_value_that_fails_a_check: `fuel_price_invalid` | — |
 | `admin_entity_audit` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_report: `not_found`; caller_is_a_party: `not_found`; unsupported_entity: `invalid_input`; contest_party: `not_found`; unknown_contest_or_member: `not_found`; role_and_deletion_rows: `admin only` | — |
 | `admin_escalate_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_report: `not_found`; the_moderator_is_the_target: `self_action_forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; report_not_in_review: `invalid_state` | `report.escalate` |
 | `admin_get_dispute` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_dispute: `not_found` | `dispute.view` |

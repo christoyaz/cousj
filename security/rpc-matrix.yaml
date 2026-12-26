@@ -319,6 +319,21 @@ rpcs:
       a_day_before_today_in_beirut: past_date
       a_second_row_of_a_date_and_scope: duplicate_holiday
       keys_date_name_kind_campus_or_no_change: invalid_input
+  admin_enter_fuel_price: # 06 §9.12: a fuel price typed by an admin; MFA, a reason
+    call: "public.admin_enter_fuel_price('ron95', 2000000, date '2025-06-02', 'https://prices.example.test/a', null, 'matrix check of the manual entry')"
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_value_that_fails_a_check: fuel_price_invalid
   admin_delete_holiday: # 06 §9.8: delete a calendar row; admin only, MFA, a reason
     call: "public.admin_delete_holiday((select id from public.holidays where name = 'Matrix fixture day' limit 1), 'matrix check of the holiday delete')"
     allow: [ADM]
@@ -2779,6 +2794,7 @@ private:
     - private.job_purge_counters(timestamp with time zone)
     - private.job_export_sweep(timestamp with time zone) # B43 part 7, 01 §11: the hourly wake of export-sweep
     - private.alert_fuel_price(text, text) # B69 part 3, 06 §9.12: tells every admin that a fuel price or its fetch failed
+    - private.fuel_price_check(date, bigint, bigint, bigint, date) # B69, 04 §7.7.1: the checks on a price's values, shared by the reader and the manual entry
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
     # B70 part 1, 04 §7.1, §7.4: one seat's price, and the rush-hour rule; definer RPCs and jobs call them, no client.
     - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone)

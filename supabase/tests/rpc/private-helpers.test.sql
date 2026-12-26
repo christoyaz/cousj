@@ -287,6 +287,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.alert_fuel_price(text, text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.alert_fuel_price(text, text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.alert_fuel_price(text, text)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.fuel_price_check(date, bigint, bigint, bigint, date)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.fuel_price_check(date, bigint, bigint, bigint, date)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.fuel_price_check(date, bigint, bigint, bigint, date)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_route_retry(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_route_retry(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_route_retry(timestamp with time zone)', false);

@@ -23,6 +23,7 @@ export const RPC_ERROR_CODES = [
   'duplicate_holiday',
   'duplicate_request',
   'forbidden',
+  'fuel_price_invalid',
   'gate_too_far',
   'horizon_exceeded',
   'idempotency_key_reused',
