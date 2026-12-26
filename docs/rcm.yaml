@@ -1205,10 +1205,9 @@ rows:
     source: addendum
     text: 'Deployment procedures'
     status: in-progress
-    # open: UNVERIFIED steps; docs/runbooks/release.md (B52, B108)
+    # open: UNVERIFIED steps; the release runbook never run, release.yml missing (B52, B108)
     steps: [B52, B108]
     # 09 §9.2: DG 06a, 06b, 06c; DG 07, 08, 12, 14; docs/runbooks/release.md.
-    # TODO(docs): add docs/runbooks/release.md (the release checklist, 09 §7.4) once it exists.
     evidence:
       - docs/dg/06a-first-deployment.md
       - docs/dg/06b-routine-release.md
@@ -1217,6 +1216,7 @@ rows:
       - docs/dg/08-mobile-builds-and-stores.md
       - docs/dg/12-go-live-checklist.md
       - docs/dg/waf-integration.md
+      - docs/runbooks/release.md
   - id: ADD-DOC-FEAT
     source: addendum
     text: 'Every feature of the application'
