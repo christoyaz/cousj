@@ -129,7 +129,7 @@ Each column gets its inventory row and matrix cells. Who reads them:
   read is this rule, in one helper per table. Test: a fuel table landing between arrival and completion leaves the
   impact record on the table of arrival, and the fallback row of an older `confirmed_at` is the one of that day.
 - Until the divisor is set, the car's consumption and the driver's choice are the current ones; `least(locked, …)` keeps
-  an accepted seat from rising. After it, the frozen figures of §3.3.
+  an accepted seat from rising. After the trip stops, the frozen figures of §3.3.
 
 ### 3.3 Wiring: triggers first
 
@@ -179,10 +179,11 @@ text, with the two texts compared in its critique:
 - **The car is frozen with the divisor.** `upsert_vehicle` blocks a change of model only while a trip is live and for an
   hour after arrival, and never after an interruption, so a later read of the car would let the driver raise a disputed
   seat (G1: A settles at 165 and not 100 after a change to the G2 car; total 265, over the trip's energy cost of 253).
-  When the divisor is set, the same function stores on the trip what it read from the car: `trips.settle_l_per_100km`,
+  When the trip stops running, the same function stores on the trip what it read from the car, **whatever the
+  divisor, zero included** (a divisor frozen at a later resolution reuses these figures): `trips.settle_l_per_100km`,
   `settle_kwh_per_100km` (both null for no car or a rejected one, which prices at 0) and `settle_pending_review`. None
-  is granted to members. Once the divisor is set, every price of that trip, the settlement and the receipt, uses these
-  and never the car. Test: change the car, then reject it, between arrival and resolution; the amounts do not move.
+  is granted to members. Once the trip has stopped, every price of that trip, the settlement and the receipt, uses these
+  and never the car. Test: change the car, then reject it, between arrival and resolution; the amounts do not move; and the same with a zero divisor (both riders `driver_no_show` at arrival, contested).
 - **A fault never blocks.** Both functions settle each seat inside its own `begin ... exception when others` block:
   `raise warning` with the booking and SQLSTATE (all that `job_complete_trips` does for a trip) and one
   `staff.settlement_failed` to every admin. The seat keeps a null `price_final`, the arrival or interruption goes
