@@ -34,7 +34,7 @@ Status: **not signed** (see "For the student").
 
 The build parts this pass listed are on `main`: the database, M48, M49, the figures on the person card and searched rides, the counts on requests, the Home
 line, Rate on past trips, the seeded ratings, the console block, the Help line, the switch an admin can turn (value
-still off) and the Verified-mark test. `e4-01` is written and has not been run. Left: the privacy notice, the device
+still off) and the Verified-mark test. `e4-01` passed on the Android emulator lane on Sat 26 Dec 2026. Left: the privacy notice, the device
 run and the gate ([G-X4](../../gates/G-X4.md)).
 
 ## For the student (one batch with the other board checks)

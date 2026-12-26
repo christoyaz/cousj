@@ -8,18 +8,18 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 
 ## The card's checks
 
-| #   | Check (B77)                                              | State | Evidence or what it waits for                                                                                                                                                       |
-| --- | -------------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Double-blind proven                                      | GREEN | pgTAP on every pull request: `84-ratings`, `85-ratings-prompt`, `87-rating-summary`, `88-console-ratings`, `96-card-ratings`, `97-request-ratings`. Not shown on a device (line 5). |
-| 2   | Core suite green                                         | OPEN  | The pull request suite is green on each X4 landing; the core phone flows have no green full run (G-Q line 1).                                                                       |
-| 3   | `features.ratings` ON in staging                         | OPEN  | Off. Waits for a new privacy notice version (legal text: the student). The console can switch it (`b77_ratings_switch`, pgTAP `98-ratings-switch-on`).                              |
-| 4   | Docs                                                     | OPEN  | FS-29 and TD 11 have their X4 parts; FS-29's permissions and data tables are still `TODO(docs)`. UG chapter 06 gets its section when the flag goes on (its own rule).               |
-| 5   | Clip                                                     | OPEN  | Needs a phone or an emulator. `e2e/maestro/e4/double-blind.yaml` (e4-01) is written and has never been run; since Sat 26 Dec the Android lane turns the flag on for it.             |
-| 6   | Remaining-work note and the next-extra-or-Phase-5 choice | OPEN  | Below; the choice is the student's.                                                                                                                                                 |
+| #   | Check (B77)                                              | State | Evidence or what it waits for                                                                                                                                                                                              |
+| --- | -------------------------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Double-blind proven                                      | GREEN | pgTAP on every pull request: `84-ratings`, `85-ratings-prompt`, `87-rating-summary`, `88-console-ratings`, `96-card-ratings`, `97-request-ratings`. Not shown on a device (line 5).                                        |
+| 2   | Core suite green                                         | OPEN  | The pull request suite is green on each X4 landing; the core phone flows have no green full run (G-Q line 1).                                                                                                              |
+| 3   | `features.ratings` ON in staging                         | OPEN  | Off. Waits for a new privacy notice version (legal text: the student). The console can switch it (`b77_ratings_switch`, pgTAP `98-ratings-switch-on`).                                                                     |
+| 4   | Docs                                                     | OPEN  | FS-29 and TD 11 have their X4 parts; FS-29's permissions and data tables are still `TODO(docs)`. UG chapter 06 gets its section when the flag goes on (its own rule).                                                      |
+| 5   | Clip                                                     | OPEN  | `e2e/maestro/e4/double-blind.yaml` (e4-01) passed on the Android emulator lane on Sat 26 Dec 2026 ([run 51971332867](https://github.com/christoyaz/cousj/actions/runs/51971332867)). The clip is not yet kept as evidence. |
+| 6   | Remaining-work note and the next-extra-or-Phase-5 choice | OPEN  | Below; the choice is the student's.                                                                                                                                                                                        |
 
 ## Remaining work (informational)
 
-- Run e4-01 on an emulator or the phone.
+- Keep the e4-01 clip as evidence; see the ratings screens on a phone.
 - Privacy notice version that names ratings, then `features.ratings` ON in staging.
 - Small follow-ups: no test that the request screen passes the counts through; the comment on `get_ride_request` does not mention ratings.
 - Console controls for `admin_sanction_departed` and `admin_lift_departed_ban` are not part of X4 and are still owed (B40).
