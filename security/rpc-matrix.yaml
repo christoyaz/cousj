@@ -2711,7 +2711,7 @@ rpcs:
     rules:
       not_linked_blocked_or_a_suspended_or_banned_owner: not_found
   # B58 (review-log X1-8, X1-10): the photo. The rules are proven by supabase/tests/database/91-avatar.test.sql.
-  public.remove_avatar:
+  remove_avatar:
     call: 'public.remove_avatar()'
     allow: [
         U-DRV,
