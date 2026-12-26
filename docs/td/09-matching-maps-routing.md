@@ -75,4 +75,4 @@ CoUSJ builds no turn-by-turn navigation. `apps/mobile/src/features/trip/navigate
 
 Only coordinates (5 decimals) leave the phone, never a label or a name (`features/trip/__tests__/navigate.test.ts`). The stops come from `get_navigation_stops`, for the driver only. The preferred app is remembered on the phone.
 
-On the graph of 26 December 2026 (workflow run 51949025482): 286 MiB on disk; after the checks the server held 211 MiB of its 512 MiB; route p95 59 ms and `/table` (61 points) p95 130 ms on the build machine, not the host. Kaslik exit to CST is 20.3 km, Jounieh 21.7 km and Dora 9.7 km. It was installed on staging the same day, where the server used 198 MiB.
+On the graph of 26 December 2026 (workflow run 51949025482): 286 MiB on disk; after the checks the server held 211 MiB of its 512 MiB; route p95 59 ms and `/table` (61 points) p95 130 ms on the build machine, not the host. Kaslik exit to CST is 20.3 km, Jounieh 21.7 km and Dora 9.7 km. It was installed on staging the same day (the run's send job: `graph 20261226 installed`); the server there was read at 198 MiB of 512 that day.

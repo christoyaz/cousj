@@ -71,7 +71,7 @@ export interface Route {
   straight_km: number;
   /** Asserted within tolerance_pct; null until a distance with its own start and end points exists. */
   expected_km: number | null;
-  /** The distance the design recorded; asserted only where expected_km is set (start and end recorded), else information. */
+  /** The distance the design recorded, for the three golden routes; information, since expected_km is what is checked. */
   recorded_km: number | null;
   tolerance_pct: number;
 }

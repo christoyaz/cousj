@@ -1,8 +1,8 @@
 // packages/test-fixtures/golden/routes.json (design 04 §3.9, 09 §4.7, 01 OQ-8): the three golden routes of the design and one snapshot route
-// per campus from a seed place in its area. The file is only ever the output of tools/golden/routes.ts. A distance is
-// asserted only where the design recorded it with its start and end points (Kaslik exit → CST, 20.3 km); Jounieh and
-// Dora carry the design's figures as information (their start points were not recorded), and the snapshot routes stay
-// empty until the route graph first answers them, then are checked within ± 10 % (no value is invented).
+// per campus from a seed place in its area. The file is only ever the output of tools/golden/routes.ts. Every route
+// has a distance, checked within ± 10 % when a graph is built: the design's own for the three golden routes (Jounieh
+// and Dora from the seed's points, since no start was recorded), and for each campus the one the graph of 26 December
+// 2026 first answered (no value is invented).
 import { describe, expect, it } from 'vitest';
 import { read } from '../checks/lib/repo.ts';
 import { demoPlaces } from '../seed/seed.ts';
@@ -73,6 +73,29 @@ describe('packages/test-fixtures/golden/routes.json', () => {
       ['CST', 'Dekwaneh', 7.5],
       ['CZB', 'Zahle, Boulevard', 5.4],
       ['CZB-TAA', 'Chtaura', 3.1],
+    ]);
+  });
+
+  // A distance holds only between the two points it was measured between: a moved place or campus is measured again.
+  it('keeps the two points each distance was measured between', () => {
+    expect(
+      file.routes.map(
+        (r) =>
+          `${r.id} ${String(r.from.lon)},${String(r.from.lat)};${String(r.to.lon)},${String(r.to.lat)}`,
+      ),
+    ).toEqual([
+      'golden-kaslik-exit-cst 35.6195,33.979;35.562,33.866',
+      'golden-jounieh-centre-cst 35.6201,33.9742;35.5635492,33.8653638',
+      'golden-dora-cst 35.548,33.897;35.5635492,33.8653638',
+      'snapshot-hamra-cfdss 35.482,33.8955;35.508482,33.890227',
+      'snapshot-mar-mikhael-cis 35.5252,33.8969;35.5144745,33.8801981',
+      'snapshot-tripoli-al-tal-square-cln 35.834,34.4367;35.830723,34.401024',
+      'snapshot-saida-elia-square-cls 35.376,33.561;35.3965499,33.5707822',
+      'snapshot-mar-mikhael-csh 35.5252,33.8969;35.5116344,33.8809995',
+      'snapshot-mar-mikhael-csm 35.5252,33.8969;35.5120021,33.8826257',
+      'snapshot-dekwaneh-cst 35.5466,33.8804;35.5635492,33.8653638',
+      'snapshot-zahle-boulevard-czb 35.902,33.846;35.8838517,33.8577297',
+      'snapshot-chtaura-czb-taa 35.855,33.819;35.8703168,33.7981015',
     ]);
   });
 

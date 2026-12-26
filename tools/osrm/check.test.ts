@@ -16,6 +16,7 @@ import {
   MEMORY_LIMIT,
   percentile95,
   routeDistances,
+  checkAll,
   routeFile,
   serveArgs,
   shownLog,
@@ -258,6 +259,21 @@ describe('the routes of packages/test-fixtures/golden/routes.json', () => {
     expect(
       (await routeDistances(BASE, one(20), () => Promise.reject(new Error('down')))).problems,
     ).toEqual(['r: no answer, recorded 20 km (±10 %)']);
+  });
+
+  it('fails the whole run on a drifted golden file route', async () => {
+    const run = (expected: number) =>
+      checkAll(
+        BASE,
+        [],
+        one(expected),
+        answering(() => 20),
+        () => '',
+      );
+    const drifted = 'r: 20.0 km, recorded 40 km (±10 %)';
+    expect((await run(40)).problems).toContain(drifted);
+    expect((await run(20)).problems.filter((p) => p.startsWith('r: '))).toEqual([]);
+    expect((await run(20)).lines).toContain('r: 20.0 km');
   });
 
   it('only prints a route with no recorded distance', async () => {

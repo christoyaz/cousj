@@ -1,8 +1,8 @@
 // Asks a built routing graph the golden routes (04 §3.1) before it is sent anywhere, and reports its size on disk and
 // in memory. It serves `<out>/current` with the image that serves it on the host, on 127.0.0.1 only, and checks:
 // each golden route's distance, and for every campus of the design list that it lies within route.max_snap_m of a
-// road and has a route from the first golden start. It also answers every route of the golden file (04 §3.9) and
-// prints its distance, so a distance can be recorded from a build that sends nothing. Usage: node tools/osrm/check.ts [--out <folder>]
+// road and has a route from the first golden start. It also answers every route of the golden file (04 §3.9),
+// prints its distance and fails when one is more than its tolerance off the recorded distance. Usage: node tools/osrm/check.ts [--out <folder>]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -114,7 +114,7 @@ export function routeFile(): Route[] {
   return (JSON.parse(readFileSync(path, 'utf8')) as RoutesFile).routes;
 }
 
-/** One line per route of the file: its id and distance. It prints only: a route with no answer stops no send. */
+/** One line per route of the file: its id and distance. A route off its recorded distance, or with no answer, is a problem. */
 export async function routeDistances(
   base: string,
   routes: readonly Route[],
@@ -295,6 +295,25 @@ async function ready(base: string): Promise<void> {
   throw new Error('osrm-routed did not answer within 60 s');
 }
 
+/** Every check of the running server, joined: any problem of any of them fails the build, so nothing is sent. */
+export async function checkAll(
+  base: string,
+  campuses: Parameters<typeof checkGraph>[1],
+  routes: readonly Route[],
+  fetch: Fetch,
+  logs: () => string,
+): Promise<{ lines: string[]; problems: string[] }> {
+  const golden = await checkGraph(base, campuses, fetch);
+  const file = await routeDistances(base, routes, fetch);
+  const load = await loadGraph(base, fetch);
+  const leaks = await logLeaks(base, fetch, logs);
+  const parts = [golden, file, load, leaks];
+  return {
+    lines: parts.flatMap((p) => p.lines),
+    problems: parts.flatMap((p) => p.problems),
+  };
+}
+
 async function main(): Promise<void> {
   const at = process.argv.indexOf('--out');
   const value = at < 0 ? undefined : process.argv[at + 1];
@@ -307,18 +326,19 @@ async function main(): Promise<void> {
   docker(serveArgs(out));
   try {
     await ready(base);
-    const golden = await checkGraph(base, campusPoints(), (url) => fetch(url));
-    const file = await routeDistances(base, routeFile(), (url) => fetch(url));
-    const load = await loadGraph(base, (url) => fetch(url));
-    const leaks = await logLeaks(base, (url) => fetch(url), containerLog);
-    const problems = [...golden.problems, ...file.problems, ...load.problems, ...leaks.problems];
-    const lines = [...golden.lines, ...file.lines, ...load.lines, ...leaks.lines];
+    const { lines: results, problems } = await checkAll(
+      base,
+      campusPoints(),
+      routeFile(),
+      (url) => fetch(url),
+      containerLog,
+    );
     const memory = docker(['stats', '--no-stream', '--format', '{{.MemUsage}}', CONTAINER]);
     const report = [
       `Graph on disk: ${(bytes / 1048576).toFixed(0)} MiB`,
       `Server memory after the checks: ${memory}`,
       `Server memory, highest (file cache included, which the kernel can take back): ${peakMemory()}`,
-      ...lines,
+      ...results,
       ...problems.map((p) => `FAILED ${p}`),
     ].join('\n');
     console.log(report);
