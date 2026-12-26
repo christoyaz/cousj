@@ -50,6 +50,8 @@ export * from './src/home.ts';
 export * from './src/staff-whoami.ts';
 export * from './src/trip-arrival.ts';
 export * from './src/trip-incident.ts';
+// B75: the rides still to rate and a rating's answer.
+export * from './src/ratings.ts';
 export * from './src/trip-day-reads.ts';
 export * from './src/safety.ts';
 export * from './src/admin-audit.ts';
@@ -64,3 +66,4 @@ export * from './src/admin-settings.ts';
 export * from './src/admin-reference.ts';
 export * from './src/admin-staff.ts';
 export * from './src/admin-users.ts';
+export * from './src/emergency.ts';

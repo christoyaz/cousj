@@ -24,8 +24,8 @@ export type ReportOutcome = 'sent' | 'sent_blocked' | 'sent_block_failed' | 'fai
 
 type Answer = { ok: true } | { ok: false; error: AppError };
 
-/** Where the member files it from: the chat (the default) or the person card (`profile`, 05 M62's two entries). */
-export type ReportFrom = 'chat' | 'profile';
+/** Where the member files it from: the chat (the default), the person card (`profile`) or a low rating (M48). */
+export type ReportFrom = 'chat' | 'profile' | 'rating';
 
 export function useReportMember(source: ReportFrom = 'chat'): {
   status: ReportSendStatus;

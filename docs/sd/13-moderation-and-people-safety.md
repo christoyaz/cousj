@@ -66,4 +66,6 @@ None of this has a device or staging run recorded here; the proofs are database,
 - The app has a help page with a support contact and no emergency feature. It makes no promise of a response to an emergency.
 - Serious cases (threats, harassment as a possible offence) belong to USJ's own procedure, outside the app. That procedure, the moderators' names and the response times are for USJ to set.
 
-TODO(docs): the harassment escalation path to USJ's procedure and moderator service levels (with STI); ratings (X4 mini-gate); Urgence screen (X5 mini-gate); report retention (B43).
+Closed reports and their evidence, and ended sanctions, are deleted after 12 months by the nightly job (`90-retention-reports.test.sql`); an open report, open contest or held chat keeps what it needs.
+
+TODO(docs): the harassment escalation path to USJ's procedure and moderator service levels (with STI); ratings (X4 mini-gate); Urgence screen (X5 mini-gate).

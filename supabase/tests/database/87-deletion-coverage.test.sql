@@ -5,6 +5,8 @@
 --     cascade or set null (a restrict would stop the deletion), and the list is the one 83 and 84 prove on rows;
 --  2. every uuid column named like a member reference that has NO foreign key to a member: each is purged by svc.delete_account, or
 --     kept by design (audit rows, consent proof, arrival and change trails, moderation actions: ids only, 02 §6), see 83's id scan.
+-- The price tables' decided_by and pricing_settings.created_by (B69) are set null; 83-price-tables and
+-- 84-pricing-settings prove that their guards let it happen.
 -- A new table with a member column: add its line below, say how the deletion handles it (a cascade or set null already does; a column
 -- with no key needs a line in svc.delete_account), and add a case to 83 that holds a row of it. Fictitious data only.
 begin;
@@ -29,18 +31,24 @@ select is((select coalesce(array_agg(x order by x), '{}') from (
   'disputes.against_user_id set null',
   'disputes.opened_by set null',
   'disputes.resolved_by set null',
+  'electricity_prices.decided_by set null',
+  'fuel_prices.decided_by set null',
+  'fx_rates.decided_by set null',
   'holidays.created_by set null',
   'legal_documents.created_by set null',
   'live_sessions.driver_id set null',
   'messages.sender_id cascade',
   'notifications.user_id cascade',
   'passenger_requests.passenger_id cascade',
+  'pricing_settings.created_by set null',
   'private.home_points.user_id cascade',
   'private.identity_links.user_id cascade',
   'private.session_sso.user_id cascade',
   'profile_private.user_id cascade',
   'profiles.id cascade',
   'push_tokens.user_id cascade',
+  'ratings.ratee_id set null',
+  'ratings.rater_id set null',
   'reliability_events.resolved_by set null',
   'reliability_events.user_id cascade',
   'reports.assigned_to set null',
@@ -56,7 +64,8 @@ select is((select coalesce(array_agg(x order by x), '{}') from (
   'trip_stops.owner_id set null',
   'trips.driver_id set null',
   'user_roles.granted_by set null',
-  'user_roles.user_id cascade'
+  'user_roles.user_id cascade',
+  'vehicles.owner_id cascade'
   ]::text[], 'every foreign key to a member is the one the deletion is proven on');
 
 select is((select count(*) from pg_catalog.pg_constraint as k

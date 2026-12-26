@@ -671,6 +671,51 @@ export type Database = {
           },
         ];
       };
+      electricity_prices: {
+        Row: {
+          created_at: string;
+          decided_by: string | null;
+          id: number;
+          period_month: string;
+          price_lbp_per_kwh: number;
+          reason: string;
+          source_url: string;
+          status: Database['public']['Enums']['price_status'];
+          tier: Database['public']['Enums']['electricity_tier'];
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          decided_by?: string | null;
+          id?: never;
+          period_month: string;
+          price_lbp_per_kwh: number;
+          reason: string;
+          source_url: string;
+          status?: Database['public']['Enums']['price_status'];
+          tier: Database['public']['Enums']['electricity_tier'];
+        };
+        Update: {
+          created_at?: string;
+          decided_by?: string | null;
+          id?: never;
+          period_month?: string;
+          price_lbp_per_kwh?: number;
+          reason?: string;
+          source_url?: string;
+          status?: Database['public']['Enums']['price_status'];
+          tier?: Database['public']['Enums']['electricity_tier'];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'electricity_prices_decided_by_fkey';
+            columns: ['decided_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       faculties: {
         Row: {
           active: boolean;
@@ -703,6 +748,117 @@ export type Database = {
             columns: ['campus_id'];
             isOneToOne: false;
             referencedRelation: 'campuses';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      fuel_prices: {
+        Row: {
+          created_at: string;
+          cross_checks: NonNullable<Json>;
+          decided_at: string | null;
+          decided_by: string | null;
+          decision_no: string | null;
+          effective_on: string;
+          fetched_at: string;
+          grade: Database['public']['Enums']['fuel_grade'];
+          id: number;
+          notes: string[];
+          price_lbp_per_20l: number;
+          price_lbp_per_l: number;
+          raw_sha256: string;
+          reason: string | null;
+          source: Database['public']['Enums']['price_source'];
+          source_url: string;
+          status: Database['public']['Enums']['price_status'];
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          cross_checks?: NonNullable<Json>;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_no?: string | null;
+          effective_on: string;
+          fetched_at?: string;
+          grade: Database['public']['Enums']['fuel_grade'];
+          id?: never;
+          notes?: string[];
+          price_lbp_per_20l: number;
+          price_lbp_per_l?: never;
+          raw_sha256: string;
+          reason?: string | null;
+          source: Database['public']['Enums']['price_source'];
+          source_url: string;
+          status?: Database['public']['Enums']['price_status'];
+        };
+        Update: {
+          created_at?: string;
+          cross_checks?: NonNullable<Json>;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_no?: string | null;
+          effective_on?: string;
+          fetched_at?: string;
+          grade?: Database['public']['Enums']['fuel_grade'];
+          id?: never;
+          notes?: string[];
+          price_lbp_per_20l?: number;
+          price_lbp_per_l?: never;
+          raw_sha256?: string;
+          reason?: string | null;
+          source?: Database['public']['Enums']['price_source'];
+          source_url?: string;
+          status?: Database['public']['Enums']['price_status'];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'fuel_prices_decided_by_fkey';
+            columns: ['decided_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      fx_rates: {
+        Row: {
+          created_at: string;
+          decided_by: string | null;
+          effective_on: string;
+          id: number;
+          rate_lbp_per_usd: number;
+          reason: string | null;
+          source_url: string;
+          status: Database['public']['Enums']['price_status'];
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          decided_by?: string | null;
+          effective_on: string;
+          id?: never;
+          rate_lbp_per_usd: number;
+          reason?: string | null;
+          source_url: string;
+          status?: Database['public']['Enums']['price_status'];
+        };
+        Update: {
+          created_at?: string;
+          decided_by?: string | null;
+          effective_on?: string;
+          id?: never;
+          rate_lbp_per_usd?: number;
+          reason?: string | null;
+          source_url?: string;
+          status?: Database['public']['Enums']['price_status'];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'fx_rates_decided_by_fkey';
+            columns: ['decided_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
             referencedColumns: ['id'];
           },
         ];
@@ -1142,6 +1298,100 @@ export type Database = {
           },
         ];
       };
+      pricing_settings: {
+        Row: {
+          co2_kg_per_l_diesel: number;
+          co2_kg_per_l_petrol: number;
+          counterfactual_l_per_100km: number;
+          created_at: string;
+          created_by: string | null;
+          driver_weight: number;
+          effective_from: string;
+          electricity_tier_default: Database['public']['Enums']['electricity_tier'];
+          frozen_fuel_price_id: number | null;
+          fuel_grade_default: Database['public']['Enums']['fuel_grade'];
+          full_cost_source: string;
+          full_cost_usd_per_km: number;
+          min_seat_minor: number;
+          peak_factor: number;
+          peak_region: unknown;
+          peak_windows: NonNullable<Json>;
+          reason: string;
+          review_default_l_per_100km: number;
+          rounding_step_minor: number;
+          rw_factor_epa: number;
+          rw_factor_nedc: number;
+          rw_factor_wltp: number;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          co2_kg_per_l_diesel?: number;
+          co2_kg_per_l_petrol?: number;
+          counterfactual_l_per_100km?: number;
+          created_at?: string;
+          created_by?: string | null;
+          driver_weight?: number;
+          effective_from?: string;
+          electricity_tier_default?: Database['public']['Enums']['electricity_tier'];
+          frozen_fuel_price_id?: number | null;
+          fuel_grade_default?: Database['public']['Enums']['fuel_grade'];
+          full_cost_source: string;
+          full_cost_usd_per_km: number;
+          min_seat_minor?: number;
+          peak_factor?: number;
+          peak_region?: unknown;
+          peak_windows?: NonNullable<Json>;
+          reason: string;
+          review_default_l_per_100km?: number;
+          rounding_step_minor?: number;
+          rw_factor_epa?: number;
+          rw_factor_nedc?: number;
+          rw_factor_wltp?: number;
+          version?: never;
+        };
+        Update: {
+          co2_kg_per_l_diesel?: number;
+          co2_kg_per_l_petrol?: number;
+          counterfactual_l_per_100km?: number;
+          created_at?: string;
+          created_by?: string | null;
+          driver_weight?: number;
+          effective_from?: string;
+          electricity_tier_default?: Database['public']['Enums']['electricity_tier'];
+          frozen_fuel_price_id?: number | null;
+          fuel_grade_default?: Database['public']['Enums']['fuel_grade'];
+          full_cost_source?: string;
+          full_cost_usd_per_km?: number;
+          min_seat_minor?: number;
+          peak_factor?: number;
+          peak_region?: unknown;
+          peak_windows?: NonNullable<Json>;
+          reason?: string;
+          review_default_l_per_100km?: number;
+          rounding_step_minor?: number;
+          rw_factor_epa?: number;
+          rw_factor_nedc?: number;
+          rw_factor_wltp?: number;
+          version?: never;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'pricing_settings_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'pricing_settings_frozen_fuel_price_id_fkey';
+            columns: ['frozen_fuel_price_id'];
+            isOneToOne: false;
+            referencedRelation: 'fuel_prices';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       profile_private: {
         Row: {
           accept_invites: boolean;
@@ -1151,6 +1401,8 @@ export type Database = {
           deletion_requested_at: string | null;
           locale: string;
           onboarded_at: string | null;
+          rating_avg: number | null;
+          rating_count: number;
           status_changed_at: string;
           suspended_until: string | null;
           updated_at: string;
@@ -1165,6 +1417,8 @@ export type Database = {
           deletion_requested_at?: string | null;
           locale?: string;
           onboarded_at?: string | null;
+          rating_avg?: number | null;
+          rating_count?: number;
           status_changed_at?: string;
           suspended_until?: string | null;
           updated_at?: string;
@@ -1178,6 +1432,8 @@ export type Database = {
           deletion_requested_at?: string | null;
           locale?: string;
           onboarded_at?: string | null;
+          rating_avg?: number | null;
+          rating_count?: number;
           status_changed_at?: string;
           suspended_until?: string | null;
           updated_at?: string;
@@ -1286,6 +1542,78 @@ export type Database = {
             columns: ['user_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      ratings: {
+        Row: {
+          booking_id: string | null;
+          created_at: string;
+          id: string;
+          ratee_id: string | null;
+          ratee_role: Database['public']['Enums']['trip_role'];
+          rater_id: string | null;
+          revealed_at: string | null;
+          stars: number;
+          tags: Database['public']['Enums']['rating_tag'][];
+          trip_id: string | null;
+          window_closes_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          booking_id?: string | null;
+          created_at?: string;
+          id?: string;
+          ratee_id?: string | null;
+          ratee_role: Database['public']['Enums']['trip_role'];
+          rater_id?: string | null;
+          revealed_at?: string | null;
+          stars: number;
+          tags?: Database['public']['Enums']['rating_tag'][];
+          trip_id?: string | null;
+          window_closes_at: string;
+        };
+        Update: {
+          booking_id?: string | null;
+          created_at?: string;
+          id?: string;
+          ratee_id?: string | null;
+          ratee_role?: Database['public']['Enums']['trip_role'];
+          rater_id?: string | null;
+          revealed_at?: string | null;
+          stars?: number;
+          tags?: Database['public']['Enums']['rating_tag'][];
+          trip_id?: string | null;
+          window_closes_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ratings_booking_id_fkey';
+            columns: ['booking_id'];
+            isOneToOne: false;
+            referencedRelation: 'bookings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ratings_ratee_id_fkey';
+            columns: ['ratee_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ratings_rater_id_fkey';
+            columns: ['rater_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ratings_trip_id_fkey';
+            columns: ['trip_id'];
+            isOneToOne: false;
+            referencedRelation: 'trips';
             referencedColumns: ['id'];
           },
         ];
@@ -1768,6 +2096,7 @@ export type Database = {
           status: Database['public']['Enums']['series_status'];
           tz: string;
           updated_at: string;
+          vehicle_id: string | null;
           weekdays: number[];
         };
         ComputedFields: never;
@@ -1796,6 +2125,7 @@ export type Database = {
           status?: Database['public']['Enums']['series_status'];
           tz?: string;
           updated_at?: string;
+          vehicle_id?: string | null;
           weekdays: number[];
         };
         Update: {
@@ -1823,6 +2153,7 @@ export type Database = {
           status?: Database['public']['Enums']['series_status'];
           tz?: string;
           updated_at?: string;
+          vehicle_id?: string | null;
           weekdays?: number[];
         };
         Relationships: [
@@ -1838,6 +2169,13 @@ export type Database = {
             columns: ['driver_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'trip_series_vehicle_id_fkey';
+            columns: ['vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
             referencedColumns: ['id'];
           },
         ];
@@ -2006,6 +2344,7 @@ export type Database = {
           started_at: string | null;
           status: Database['public']['Enums']['trip_status'];
           updated_at: string;
+          vehicle_id: string | null;
           window_end_at: string;
         };
         ComputedFields: never;
@@ -2052,6 +2391,7 @@ export type Database = {
           started_at?: string | null;
           status?: Database['public']['Enums']['trip_status'];
           updated_at?: string;
+          vehicle_id?: string | null;
           window_end_at: string;
         };
         Update: {
@@ -2097,6 +2437,7 @@ export type Database = {
           started_at?: string | null;
           status?: Database['public']['Enums']['trip_status'];
           updated_at?: string;
+          vehicle_id?: string | null;
           window_end_at?: string;
         };
         Relationships: [
@@ -2119,6 +2460,13 @@ export type Database = {
             columns: ['series_id'];
             isOneToOne: false;
             referencedRelation: 'trip_series';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'trips_vehicle_id_fkey';
+            columns: ['vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
             referencedColumns: ['id'];
           },
         ];
@@ -2159,6 +2507,154 @@ export type Database = {
             columns: ['user_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      vehicle_models: {
+        Row: {
+          active: boolean;
+          alias_of: number | null;
+          category: Database['public']['Enums']['vehicle_category'];
+          co2_g_per_km: number | null;
+          consumption_source: Database['public']['Enums']['consumption_source'];
+          dataset_version: string;
+          fuel_grade: Database['public']['Enums']['fuel_grade'] | null;
+          id: number;
+          is_category_default: boolean;
+          kwh_per_100km: number | null;
+          l_per_100km: number | null;
+          licence_note: string;
+          make: string;
+          model: string;
+          model_year_from: number;
+          model_year_to: number;
+          powertrain: Database['public']['Enums']['vehicle_powertrain'];
+          real_world_factor: number;
+          slug: string;
+          source_cycle: string;
+          source_ref: string | null;
+          source_value: number | null;
+          variant: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          alias_of?: number | null;
+          category: Database['public']['Enums']['vehicle_category'];
+          co2_g_per_km?: number | null;
+          consumption_source: Database['public']['Enums']['consumption_source'];
+          dataset_version: string;
+          fuel_grade?: Database['public']['Enums']['fuel_grade'] | null;
+          id?: number;
+          is_category_default?: boolean;
+          kwh_per_100km?: number | null;
+          l_per_100km?: number | null;
+          licence_note: string;
+          make: string;
+          model: string;
+          model_year_from: number;
+          model_year_to: number;
+          powertrain: Database['public']['Enums']['vehicle_powertrain'];
+          real_world_factor?: number;
+          slug: string;
+          source_cycle: string;
+          source_ref?: string | null;
+          source_value?: number | null;
+          variant?: string | null;
+        };
+        Update: {
+          active?: boolean;
+          alias_of?: number | null;
+          category?: Database['public']['Enums']['vehicle_category'];
+          co2_g_per_km?: number | null;
+          consumption_source?: Database['public']['Enums']['consumption_source'];
+          dataset_version?: string;
+          fuel_grade?: Database['public']['Enums']['fuel_grade'] | null;
+          id?: number;
+          is_category_default?: boolean;
+          kwh_per_100km?: number | null;
+          l_per_100km?: number | null;
+          licence_note?: string;
+          make?: string;
+          model?: string;
+          model_year_from?: number;
+          model_year_to?: number;
+          powertrain?: Database['public']['Enums']['vehicle_powertrain'];
+          real_world_factor?: number;
+          slug?: string;
+          source_cycle?: string;
+          source_ref?: string | null;
+          source_value?: number | null;
+          variant?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'vehicle_models_alias_of_fkey';
+            columns: ['alias_of'];
+            isOneToOne: false;
+            referencedRelation: 'vehicle_models';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      vehicles: {
+        Row: {
+          archived_at: string | null;
+          colour: string;
+          created_at: string;
+          id: string;
+          is_default: boolean;
+          model_year: number;
+          owner_id: string;
+          plate: string;
+          plate_hint: string;
+          seats_max: number;
+          updated_at: string;
+          vehicle_model_id: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          archived_at?: string | null;
+          colour: string;
+          created_at?: string;
+          id?: string;
+          is_default?: boolean;
+          model_year: number;
+          owner_id: string;
+          plate: string;
+          plate_hint?: never;
+          seats_max?: number;
+          updated_at?: string;
+          vehicle_model_id: number;
+        };
+        Update: {
+          archived_at?: string | null;
+          colour?: string;
+          created_at?: string;
+          id?: string;
+          is_default?: boolean;
+          model_year?: number;
+          owner_id?: string;
+          plate?: string;
+          plate_hint?: never;
+          seats_max?: number;
+          updated_at?: string;
+          vehicle_model_id?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'vehicles_owner_id_fkey';
+            columns: ['owner_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'vehicles_vehicle_model_id_fkey';
+            columns: ['vehicle_model_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicle_models';
             referencedColumns: ['id'];
           },
         ];
@@ -2239,6 +2735,7 @@ export type Database = {
         Args: { p_cursor?: string; p_filter?: Json; p_limit?: number };
         Returns: Json;
       };
+      admin_list_search_flags: { Args: { p_day?: string }; Returns: Json };
       admin_list_settings: { Args: { p_group?: string }; Returns: Json };
       admin_list_staff: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_overview: { Args: { p_campus_id?: string }; Returns: Json };
@@ -2458,6 +2955,7 @@ export type Database = {
       get_my_account_state: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_home_point: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_profile: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_my_rating_summary: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_recent_campuses: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_recent_pins: { Args: Record<PropertyKey, never>; Returns: Json };
       get_navigation_stops: { Args: { p_trip_id: string }; Returns: Json };
@@ -2470,6 +2968,8 @@ export type Database = {
       get_search_time_window: { Args: Record<PropertyKey, never>; Returns: number };
       get_series_booking: { Args: { p_series_booking_id: string }; Returns: Json };
       get_trip: { Args: { p_trip_id: string }; Returns: Json };
+      get_trip_series: { Args: { p_series_id: string }; Returns: Json };
+      get_trip_share_card: { Args: { p_trip_id: string }; Returns: Json };
       get_trip_wrap_up: { Args: { p_trip_id: string }; Returns: Json };
       get_unread_counts: { Args: Record<PropertyKey, never>; Returns: Json };
       interrupt_trip: {
@@ -2486,11 +2986,13 @@ export type Database = {
       list_my_consents: { Args: Record<PropertyKey, never>; Returns: Json };
       list_my_passenger_requests: { Args: Record<PropertyKey, never>; Returns: Json };
       list_my_reports: { Args: Record<PropertyKey, never>; Returns: Json };
+      list_my_series: { Args: Record<PropertyKey, never>; Returns: Json };
       list_my_trips: { Args: { p_from: string; p_role?: string; p_to: string }; Returns: Json };
       list_notifications: {
         Args: { p_after?: string; p_before?: string; p_limit?: number };
         Returns: Json;
       };
+      list_pending_ratings: { Args: Record<PropertyKey, never>; Returns: Json };
       list_places: { Args: { p_campus_id: string }; Returns: Json };
       list_ride_requests: { Args: { p_box: string }; Returns: Json };
       mark_absent: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
@@ -2637,6 +3139,15 @@ export type Database = {
         Args: { p_booking_id: string; p_client_event_id: string; p_code: string };
         Returns: Json;
       };
+      submit_rating: {
+        Args: {
+          p_booking_id: string;
+          p_client_request_id: string;
+          p_stars: number;
+          p_tags: string[];
+        };
+        Returns: Json;
+      };
       unblock_user: { Args: { p_user_id: string }; Returns: Json };
       unregister_push_token: { Args: { p_token: string }; Returns: Json };
       update_my_preferences: {
@@ -2717,6 +3228,7 @@ export type Database = {
         | 'live_location'
         | 'notifications'
         | 'wallet_terms';
+      consumption_source: 'epa' | 'ademe' | 'category';
       device_platform: 'android' | 'ios';
       dispute_decision: 'uphold' | 'void' | 'passenger_absent' | 'driver_absent' | 'both_void';
       dispute_opener: 'passenger' | 'driver' | 'system';
@@ -2727,8 +3239,10 @@ export type Database = {
         | 'conflicting_no_show'
         | 'interrupted_trip'
         | 'late_arrival';
+      electricity_tier: 'urban_below_700m' | 'rural_above_700m';
       export_status: 'requested' | 'building' | 'ready' | 'expired' | 'failed';
       faculty_kind: 'faculty' | 'school' | 'institute' | 'service';
+      fuel_grade: 'ron95' | 'ron98' | 'diesel';
       holiday_kind: 'public' | 'usj' | 'closure';
       late_status: 'on_time' | 'half' | 'full' | 'not_measured';
       legal_document_kind:
@@ -2751,7 +3265,10 @@ export type Database = {
       passenger_request_status: 'open' | 'matched' | 'cancelled' | 'expired';
       payment_mode: 'none';
       place_kind: 'landmark' | 'highway_exit' | 'meeting_point' | 'campus_gate';
+      price_source: 'ipt' | 'ministry' | 'news' | 'admin';
+      price_status: 'pending' | 'approved' | 'rejected' | 'superseded';
       push_provider: 'expo' | 'fcm' | 'apns';
+      rating_tag: 'punctual' | 'safe_driving' | 'friendly' | 'clean_car';
       reliability_kind: 'late_cancel' | 'no_show' | 'late_arrival';
       reliability_status: 'pending' | 'confirmed' | 'disputed' | 'voided';
       report_category:
@@ -2785,6 +3302,16 @@ export type Database = {
       trip_role: 'driver' | 'passenger';
       trip_status:
         'scheduled' | 'boarding' | 'in_progress' | 'arrived' | 'completed' | 'cancelled' | 'lapsed';
+      vehicle_category:
+        | 'small_city'
+        | 'compact'
+        | 'family_sedan'
+        | 'compact_suv'
+        | 'pickup'
+        | 'large_suv'
+        | 'hybrid'
+        | 'electric';
+      vehicle_powertrain: 'ice' | 'hev' | 'phev' | 'bev';
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -2941,6 +3468,7 @@ export const Constants = {
         'notifications',
         'wallet_terms',
       ],
+      consumption_source: ['epa', 'ademe', 'category'],
       device_platform: ['android', 'ios'],
       dispute_decision: ['uphold', 'void', 'passenger_absent', 'driver_absent', 'both_void'],
       dispute_opener: ['passenger', 'driver', 'system'],
@@ -2952,8 +3480,10 @@ export const Constants = {
         'interrupted_trip',
         'late_arrival',
       ],
+      electricity_tier: ['urban_below_700m', 'rural_above_700m'],
       export_status: ['requested', 'building', 'ready', 'expired', 'failed'],
       faculty_kind: ['faculty', 'school', 'institute', 'service'],
+      fuel_grade: ['ron95', 'ron98', 'diesel'],
       holiday_kind: ['public', 'usj', 'closure'],
       late_status: ['on_time', 'half', 'full', 'not_measured'],
       legal_document_kind: [
@@ -2988,7 +3518,10 @@ export const Constants = {
       passenger_request_status: ['open', 'matched', 'cancelled', 'expired'],
       payment_mode: ['none'],
       place_kind: ['landmark', 'highway_exit', 'meeting_point', 'campus_gate'],
+      price_source: ['ipt', 'ministry', 'news', 'admin'],
+      price_status: ['pending', 'approved', 'rejected', 'superseded'],
       push_provider: ['expo', 'fcm', 'apns'],
+      rating_tag: ['punctual', 'safe_driving', 'friendly', 'clean_car'],
       reliability_kind: ['late_cancel', 'no_show', 'late_arrival'],
       reliability_status: ['pending', 'confirmed', 'disputed', 'voided'],
       report_category: [
@@ -3029,6 +3562,17 @@ export const Constants = {
         'cancelled',
         'lapsed',
       ],
+      vehicle_category: [
+        'small_city',
+        'compact',
+        'family_sedan',
+        'compact_suv',
+        'pickup',
+        'large_suv',
+        'hybrid',
+        'electric',
+      ],
+      vehicle_powertrain: ['ice', 'hev', 'phev', 'bev'],
     },
   },
 } as const;
