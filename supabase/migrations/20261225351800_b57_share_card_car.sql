@@ -92,3 +92,6 @@ end;
 $$;
 revoke all on function public.get_trip_share_card(uuid) from public, anon;
 grant execute on function public.get_trip_share_card(uuid) to authenticated;
+
+comment on function public.get_trip_share_card(uuid) is
+  'B79, X5: the trip facts a participant shares through the OS share sheet, with the emergency numbers.';
