@@ -65,3 +65,7 @@ The likely reason: `search-steps.ts` searches CFDSS, to campus, **tomorrow** at 
 matches it is on the day after the demo data is reset (`supabase/seed/demo.json`), and its weekly series for that campus
 and time runs on Tuesdays and Thursdays (`demo-series.json`). The run searched Sunday 27 Dec; the last staging reset in
 our records is 23 Dec, and the nightly reset had not run. Not checked on the host.
+
+**Correction to the correction, Sat 26 Dec 2026.** The student's PC manager wrote on PR 1176 that the staging data is from
+the reset of 24 Dec, not 23 Dec. The conclusion does not change: the run searched Sunday 27 Dec, and the one-off demo trip of
+a 24 Dec reset is dated 25 Dec.

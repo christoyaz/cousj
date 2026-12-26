@@ -22,7 +22,7 @@ const fetcher = (url) => {
     process.stdout.write('ready\\n');
   }
   return new Promise((resolve) => {
-    setTimeout(() => resolve({ status: 200, json: () => Promise.resolve({ mode: 'estimates_only', results: [] }) }), 4000);
+    setTimeout(() => resolve({ status: 200, json: () => Promise.resolve({ mode: 'estimates_only', results: [{ trip_id: 't-1' }] }) }), 4000);
   });
 };
 process.exitCode = await cli(

@@ -6,6 +6,8 @@
 -- generated matrix (supabase/tests/rpc/list_places.test.sql, get_my_recent_pins.test.sql); this file proves the
 -- rules. Fictitious people and places only; everything rolls back.
 begin;
+-- The reference places of b15_reference_places are left out: these cases count places they set up themselves.
+delete from public.places where name not like 'Fixture%';
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(39);

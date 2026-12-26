@@ -13,10 +13,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join, matchesGlob, posix } from 'node:path';
+import { delimiter, dirname, join, matchesGlob, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { SPLINTER_CACHE, SPLINTER_SHA256, SPLINTER_URL } from '../checks/advisors.ts';
 import { LOCAL_CLIENT_SECRET } from '../keycloak/realm.ts';
 import { DEFAULT_LAN_IP, stackEnv } from '../dev/lan-env.ts';
 import { decide, RUNNING_LIMIT_MS } from './ci-ok.ts';
@@ -601,19 +602,25 @@ describe('CI caches: a pull request run restores only, a run on main saves', () 
 
   // Each save comes after the step whose output it keeps, so a failed install, Gradle merge or test run saves
   // nothing (a step's default `if` adds success()).
+  // A job with several caches names the one a row is about by its path.
   it.each([
-    ['.github/actions/setup-pnpm/action.yml', '(composite)', 'pnpm install --frozen-lockfile'],
-    ['.github/workflows/pr-checks.yml', 'static', 'pnpm native-guard'],
-    ['.github/workflows/pr-checks.yml', 'unit', 'pnpm test'],
-    ['.github/workflows/pr-checks.yml', 'db', 'pnpm e2e:console'],
-    ['.github/workflows/main-caches.yml', 'gradle', 'pnpm native-guard'],
-  ])('%s %s: restores before `%s` and saves after it', (file, job, run) => {
+    ['.github/actions/setup-pnpm/action.yml', '(composite)', 'pnpm install --frozen-lockfile', ''],
+    ['.github/workflows/pr-checks.yml', 'static', 'pnpm native-guard', ''],
+    ['.github/workflows/pr-checks.yml', 'unit', 'pnpm test', ''],
+    ['.github/workflows/pr-checks.yml', 'db', 'pnpm e2e:console', '~/.cache/ms-playwright'],
+    ['.github/workflows/pr-checks.yml', 'db', 'pnpm db:advisors', 'node_modules/.cache/splinter'],
+    ['.github/workflows/main-caches.yml', 'gradle', 'pnpm native-guard', ''],
+  ])('%s %s: restores before `%s` and saves after it', (file, job, run, path) => {
     const steps = owners.find((owner) => owner.file === file && owner.job === job)?.steps ?? [];
     const runAt = steps.findIndex((step) => step.run === run);
-    const restoreAt = steps.findIndex((step) =>
-      (step.uses ?? '').startsWith('actions/cache/restore@'),
-    );
-    const saveAt = steps.findIndex((step) => (step.uses ?? '').startsWith('actions/cache/save@'));
+    const of = (kind: string) =>
+      steps.findIndex(
+        (step) =>
+          (step.uses ?? '').startsWith(`actions/cache/${kind}@`) &&
+          (path === '' || step.with?.['path'] === path),
+      );
+    const restoreAt = of('restore');
+    const saveAt = of('save');
     expect(restoreAt).toBeGreaterThanOrEqual(0);
     expect(runAt).toBeGreaterThan(restoreAt);
     expect(saveAt).toBeGreaterThan(runAt);
@@ -644,6 +651,62 @@ describe('CI caches: a pull request run restores only, a run on main saves', () 
         }
       }
     }
+  });
+});
+
+// Sat 26 Dec 2026 (B03a): db:advisors failed three times in two days because splinter.sql answered HTTP 503, each
+// time after every real check had passed. The db job keeps the pinned file between runs; advisors.ts still checks
+// its SHA-256 on every use, so a restored file is trusted no further than a downloaded one.
+describe('splinter.sql is kept between runs (design 09 §4.14)', () => {
+  type Step = {
+    id?: string;
+    uses?: string;
+    if?: string;
+    run?: string;
+    with?: Record<string, unknown>;
+  };
+  const db = (
+    parse(repoFile('.github/workflows/pr-checks.yml')) as {
+      jobs: Record<string, { env?: Record<string, string>; steps?: Step[] }>;
+    }
+  ).jobs['db'];
+  const steps = db?.steps ?? [];
+  const restoreAt = steps.findIndex((step) => step.id === 'splinter-cache');
+  const restore = steps[restoreAt];
+  const saveAt = steps.findIndex((step) =>
+    (step.if ?? '').includes('steps.splinter-cache.outputs.cache-hit'),
+  );
+  const advisorsAt = steps.findIndex((step) => step.run === 'pnpm db:advisors');
+
+  it('is restored after the checkout and the install, before db:advisors, and saved after it', () => {
+    // A restore before the checkout would be wiped by it, with the save still skipped as a cache hit.
+    const setupAt = steps.findIndex((step) =>
+      (step.uses ?? '').endsWith('/.github/actions/setup-pnpm'),
+    );
+    expect(setupAt).toBeGreaterThanOrEqual(0);
+    expect(restoreAt).toBeGreaterThan(setupAt);
+    expect(restore?.uses).toMatch(/^actions\/cache\/restore@[0-9a-f]{40}$/);
+    expect(advisorsAt).toBeGreaterThan(restoreAt);
+    // Saved at once: a later step of the job that fails must not lose the file the check has just verified.
+    expect(saveAt).toBe(advisorsAt + 1);
+    expect(steps[saveAt]?.uses).toMatch(/^actions\/cache\/save@[0-9a-f]{40}$/);
+  });
+
+  it('is keyed on the pinned commit and checksum of advisors.ts, with no fallback key', () => {
+    const commit = /\/splinter\/([0-9a-f]{40})\/splinter\.sql$/.exec(SPLINTER_URL)?.[1] ?? '';
+    expect(commit).toHaveLength(40);
+    // The key as the runner reads it: each `env.NAME` filled in from the job's env.
+    const written = typeof restore?.with?.['key'] === 'string' ? restore.with['key'] : '';
+    const key = written.replace(
+      /\$\{\{ env\.(\w+) \}\}/g,
+      (_, name: string) => db?.env?.[name] ?? '',
+    );
+    expect(key).toBe(`splinter-${commit}-${SPLINTER_SHA256}`);
+    expect(restore?.with).not.toHaveProperty('restore-keys');
+  });
+
+  it('holds the folder advisors.ts reads', () => {
+    expect(restore?.with?.['path']).toBe(dirname(SPLINTER_CACHE));
   });
 });
 
@@ -2373,8 +2436,12 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
   const at = (match: (step: Step) => boolean): number => steps.findIndex(match);
   const run = at((step) => step.run === 'pnpm e2e:console');
   const install = at((step) => (step.run ?? '').includes('playwright install'));
-  const restore = at((step) => (step.uses ?? '').startsWith('actions/cache/restore@'));
-  const save = at((step) => (step.uses ?? '').startsWith('actions/cache/save@'));
+  // The browsers' cache by its path: db holds another cache besides (splinter.sql, B03a, Sat 26 Dec 2026).
+  const BROWSER_CACHE = '~/.cache/ms-playwright';
+  const restore = at(
+    (step) => step.with?.['path'] === BROWSER_CACHE && /restore@/.test(step.uses ?? ''),
+  );
+  const save = at((step) => step.with?.['path'] === BROWSER_CACHE && /save@/.test(step.uses ?? ''));
   const BROWSERS =
     "${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && " +
     "'chromium,firefox,webkit' || 'chromium' }}";
@@ -2467,8 +2534,22 @@ describe('pr-checks.yml console-e2e in db (B18b part 3c; 09 §5.2)', () => {
     expect(aptSave).toBeGreaterThan(run);
   });
 
-  it('leaves the other cache steps of db alone: two restores and two saves, and the jobs are these', () => {
-    expect(steps.filter((step) => (step.uses ?? '').startsWith('actions/cache/')).length).toBe(4);
+  it('has no other cache step in db than these three pairs, and the jobs are these', () => {
+    const cached = (kind: string) =>
+      steps
+        .filter((step) => (step.uses ?? '').startsWith(`actions/cache/${kind}@`))
+        .map((step) => step.with?.['path']);
+    expect(steps.filter((step) => (step.uses ?? '').startsWith('actions/cache')).length).toBe(6);
+    expect(cached('restore')).toEqual([
+      'node_modules/.cache/splinter',
+      '~/.cache/ms-playwright',
+      '~/.cache/playwright-apt',
+    ]);
+    expect(cached('save')).toEqual([
+      'node_modules/.cache/splinter',
+      '~/.cache/ms-playwright',
+      '~/.cache/playwright-apt',
+    ]);
     const jobs = (
       parse(repoFile('.github/workflows/pr-checks.yml')) as {
         jobs: Record<string, { needs?: string[] }>;
