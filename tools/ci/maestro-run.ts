@@ -129,10 +129,41 @@ function dayChip(date: Date): string {
 }
 
 /**
+ * notif-01 opens a trip-change notice, and no earlier flow can leave one (each attempt starts from a reset): Karim
+ * edits the note of his next trip that Maya rides, an hour or more away (not today's, which leaves in minutes), through update_trip as himself. It fails in
+ * words when the seed holds no such trip.
+ */
+const TRIP_CHANGE_SQL = `do $$
+declare
+  v_driver uuid := (select id from auth.users where email = 'karim.haddad@net.demo.usj.test');
+  v_passenger uuid := (select id from auth.users where email = 'maya.khoury@net.demo.usj.test');
+  v_trip uuid;
+  v_seq integer;
+begin
+  select t.id, t.edit_seq into v_trip, v_seq
+  from public.trips as t
+  join public.bookings as b on b.trip_id = t.id
+  where t.driver_id = v_driver and b.passenger_id = v_passenger and b.status = 'confirmed'
+    and t.departure_at > now() + interval '1 hour'
+  order by t.departure_at
+  limit 1;
+  if not found then
+    raise exception 'no trip of Karim with Maya an hour or more away';
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_driver, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.update_trip(v_trip, v_seq, '{"notes": "Meet at the Kaslik exit sign"}'::jsonb);
+  reset role;
+end
+$$;
+`;
+
+/**
  * SQL run on the local database after the reset and before the flow (its header says why); only with --reset.
  * No flow can wait out a request's life (03 RQ-5), so the trip tick's expiry job runs with a later p_now.
  */
 export function flowSql(file: string): string | undefined {
+  if (file === 'notifications/inbox-routes.yaml') return TRIP_CHANGE_SQL;
   return file === 'requests/expired.yaml'
     ? "select private.job_expire_requests(now() + interval '3 days');\n"
     : undefined;

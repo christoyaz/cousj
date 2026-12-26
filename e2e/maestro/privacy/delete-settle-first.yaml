@@ -1,0 +1,89 @@
+# priv-03 (05 §19.2, M58, M61; S0-143; demo scene DS-11): a deletion can always be started, and with an open item it is
+# scheduled. Joelle Hayek has the demo seed's one open disagreement (supabase/seed/demo-safety.json): the delete page
+# names it under "Still going on", the deletion is still accepted, and signing in again lands on "Your account is being
+# deleted". Not covered: that it completes once the item clears, which the hourly job does from day 7 (its pgTAP tests).
+# State it needs: `pnpm demo:reset --target local` just before (it ends Joelle's account; a second run needs a reset).
+# The request wants a sign-in less than 10 minutes old, which this flow has. Sign out on the test server opens
+# Keycloak's logout page, which asks, as in auth-03. Android (the logout page); iOS has no run of it.
+# NOT RUN: never run on a device or an emulator. On the local stack on 26 Dec 2026 the server listed the disagreement
+# and scheduled her deletion; ids and strings were read from the code.
+appId: app.cousj.dev
+tags:
+  - privacy
+  - core
+  - scene:DS-11
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'joelle.hayek'
+- tapOn: 'Profile.*'
+- scrollUntilVisible:
+    element:
+      id: 'profile-row-privacyCentre'
+- tapOn:
+    id: 'profile-row-privacyCentre'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-row-export'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'privacy-row-delete'
+- tapOn:
+    id: 'privacy-row-delete'
+- extendedWaitUntil:
+    visible: 'What happens right away'
+    timeout: 30000
+- scrollUntilVisible:
+    element: 'A disagreement you are part of is still open.*'
+- takeScreenshot: priv-03-open-item
+- scrollUntilVisible:
+    element:
+      id: 'privacy-delete-email-input'
+- tapOn:
+    id: 'privacy-delete-email-input'
+- inputText: 'joelle.hayek@net.demo.usj.test'
+# The button is below the field, and stays off until the typed address is the account's.
+- scrollUntilVisible:
+    element:
+      id: 'privacy-delete-action'
+- tapOn:
+    id: 'privacy-delete-action'
+# Keycloak's own page (no id token is sent, so it asks).
+- extendedWaitUntil:
+    visible: 'Do you want to log out\?'
+    timeout: 60000
+- tapOn: 'Logout'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-goodbye'
+    timeout: 60000
+- assertVisible: 'Your account is being deleted'
+- takeScreenshot: priv-03-goodbye
+- tapOn:
+    id: 'privacy-goodbye-done'
+- extendedWaitUntil:
+    visible:
+      id: 'welcome.signIn'
+    timeout: 30000
+# Signing in again is not common/sign-in.yaml: that one ends on Home, and this account lands on the scheduled page.
+- tapOn:
+    id: 'welcome.signIn'
+- extendedWaitUntil:
+    visible: 'Username or email'
+    timeout: 60000
+- tapOn: 'Username or email'
+- inputText: 'joelle.hayek'
+- tapOn: 'Password'
+- inputText: "${typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || MAESTRO_PERSONA_PASSWORD}"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-scheduled'
+    timeout: 90000
+- assertVisible: 'Your account is being deleted'
+- assertNotVisible:
+    id: 'home'
+- takeScreenshot: priv-03-scheduled
