@@ -1668,6 +1668,7 @@ Config plugin: `isAndroidForegroundServiceEnabled: true`, `isAndroidBackgroundLo
 | `booking.cancelled_by_passenger` / `booking.removed_by_driver` | the other side | `/trip/{trip_id}` |
 | `booking.cancelled_by_system` *(added Wed 16 Dec 2026, B39 part 1)* | the other member of a booking a block cancels | `/trip/{trip_id}` |
 | `booking.renewed` / `booking.renewal_needs_funds` (X6) | passenger | `/trip/{trip_id}` |
+| `booking.renewed_price_up` *(B70, Sat 26 Dec 2026)* | passenger | `/trip/{trip_id}` |
 | `series_booking.ended` | the other side | `/series-booking/{series_booking_id}` (passenger) · `/series/{series_id}` (driver) |
 | `booking.renewal_skipped` (passenger) / `series_booking.week_skipped` (driver) *(B37 8e-2)* | the trip | `/trip/{trip_id}` |
 | `reminder.t60` / `reminder.t15` | driver + booked | `/trip/{trip_id}/day` |
