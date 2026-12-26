@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(53);
+select plan(56);
 set local search_path = "$user", public, extensions;
 set local session_replication_role = replica;
 
@@ -40,6 +40,11 @@ $$;
 create function pg_temp.counted(p_campus uuid) returns jsonb
 language sql as $$
   select private.stats_raw(pg_temp.uid('MOD'), '2031-03-01 00:00+02', '2031-04-01 00:00+03', p_campus)
+$$;
+create function pg_temp.counted_between(p_from date, p_to date, p_code text) returns jsonb
+language sql as $$
+  select private.stats_raw(pg_temp.uid('MOD'), p_from::timestamp at time zone 'Asia/Beirut',
+    p_to::timestamp at time zone 'Asia/Beirut', pg_temp.campus(p_code))
 $$;
 create function pg_temp.row(p_dto jsonb, p_code text) returns jsonb
 language sql immutable as $$
@@ -246,11 +251,11 @@ insert into private.audit_log (at, actor_id, actor_kind, action, entity, entity_
 select '2031-04-02 11:00+03', pg_temp.uid('ADM'), 'admin', 'report.assign', 'report',
   'b9500000-0000-4000-8000-0000000000b' || n, '\x00', '\x00'
 from generate_series(1, 5) as n;
+select is(pg_temp.stats('2031-04-01', '2031-04-30', 'CST') -> 'reports',
+  '{"opened": 5, "closed": 0, "median_first_action_h": 1.0}'::jsonb, 'a campus with 5 reports shows its median');
 update public.trips set departure_at = '2031-04-05 08:00+03', latest_arrival_at = '2031-04-05 09:00+03',
   planned_arrival_at = '2031-04-05 09:00+03', window_end_at = '2031-04-05 09:00+03', seats_booked = 0
 where id = 'b9500000-0000-4000-8000-000000000007';
-select is(pg_temp.stats('2031-04-01', '2031-04-30', 'CST') -> 'reports',
-  '{"opened": 5, "closed": 0, "median_first_action_h": 1.0}'::jsonb, 'a campus with 5 reports shows its median');
 select is(pg_temp.stats('2031-04-01', '2031-04-30', 'CSM') -> 'seats',
   '{"offered": "hidden", "booked": "hidden", "fill_rate": null}'::jsonb, 'one trip at a campus keeps its seats back');
 
@@ -272,19 +277,39 @@ select is((select pg_temp.row(j, 'CST') - 'campus_id' - 'short_name' - 'active' 
     "cancelled_late": 0, "seats_offered": 20, "seats_booked": 0, "requests_created": 0, "reports_opened": 0}'::jsonb,
   'with no small count anywhere, every campus shows its figures');
 select is((select j -> 'trips' from june_cst), (select j -> 'trips' from june), 'and picking the campus shows them');
-select is((select j #> '{members,by_role}' from june_cst),
-  '{"student": "<5", "teacher": 0, "psg": "<5", "unset": 0}'::jsonb, 'with its role split');
+select is((select j #> '{members,by_role}' from june_cst), 'null'::jsonb,
+  'no role split for one campus: beside the split of every account it would give a small role away');
 update public.profile_private set account_status = 'deleting' where user_id = pg_temp.uid('U-ACC');
-select is(pg_temp.stats('2031-06-01', '2031-06-30', 'CST') #> '{members,by_role}', 'null'::jsonb,
-  'an account being deleted is not in the split: four are left, hidden');
+select is(pg_temp.counted_between('2031-06-01', '2031-07-01', 'CST') #> '{members,by_role}',
+  '{"student": 3, "teacher": 0, "psg": 1, "unset": 0}'::jsonb, 'an account being deleted is not in the split');
 
 -- May: the closed fixture campus had a trip, so it has a row, after the open ones.
 update public.trips set departure_at = '2031-05-05 08:00+03', latest_arrival_at = '2031-05-05 09:00+03',
   planned_arrival_at = '2031-05-05 09:00+03', window_end_at = '2031-05-05 09:00+03', campus_id = pg_temp.campus('FXTC')
 where id = 'b9500000-0000-4000-8000-000000000007';
+select is((select count(*)::int from
+    jsonb_array_elements(pg_temp.stats('2031-05-01', '2031-05-31') -> 'by_campus') as c (e) where not (c.e ->> 'active')::boolean),
+  0, 'while figures are kept back no closed campus is listed: its row alone would say it had the trip');
+update public.trips set campus_id = pg_temp.campus('FXTC') where id::text like 'b9500000-0000-4000-8000-0000000000c_';
 select is((select jsonb_build_array(e -> 'code', e -> 'active', e -> 'published')
-    from (select pg_temp.stats('2031-05-01', '2031-05-31') #> '{by_campus,-1}' as e) as x),
-  '["FXTC", false, "hidden"]'::jsonb, 'a closed campus with a trip comes last, marked closed');
+    from (select pg_temp.stats('2031-06-01', '2031-06-30') #> '{by_campus,-1}' as e) as x),
+  '["FXTC", false, 5]'::jsonb, 'a closed campus with trips to show comes last, marked closed');
+
+-- July: one driver makes five trips. The trips could be shown, the members cannot: all are kept back together, or
+-- "one active member" and the only campus with trips would give each other away.
+insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label, departure_at,
+  latest_arrival_at, planned_arrival_at, window_end_at, seats_total, seats_booked, status, route_line, route_distance_m,
+  route_duration_s, route_version)
+select ('b9500000-0000-4000-8000-0000000000d' || n)::uuid, date '2031-07-02' + n, pg_temp.uid('U-DRV'),
+  pg_temp.campus('CST'), t.direction, t.home_pin, t.home_label, timestamptz '2031-07-02 08:00+03' + n * interval '1 day',
+  timestamptz '2031-07-02 09:00+03' + n * interval '1 day', timestamptz '2031-07-02 09:00+03' + n * interval '1 day',
+  timestamptz '2031-07-02 09:00+03' + n * interval '1 day', 4, 0, 'completed', t.route_line, t.route_distance_m,
+  t.route_duration_s, t.route_version
+from public.trips as t cross join generate_series(1, 5) as n
+where t.id = 'a2800000-0000-4000-8000-000000000001';
+select is((select jsonb_build_array(j #> '{by_campus,0,published}', j #> '{by_campus,1,published}')
+    from (select pg_temp.stats('2031-07-01', '2031-07-31') as j) as x),
+  '["hidden", "hidden"]'::jsonb, 'one active member keeps the trip figures back too');
 
 -- The role split on its own: what a reader could work out from the total is never left on the page.
 select is(private.role_split(v.counts::jsonb), v.shown::jsonb, v.what)
@@ -325,6 +350,12 @@ select is((select jsonb_build_array(j #> '{trips,published}', j #> '{trips,compl
 select is(pg_temp.counted(pg_temp.campus('CST')) -> 'trips',
   '{"published": 9, "completed": 5, "cancelled_by_driver": 2, "cancelled_late": 1}'::jsonb,
   'one campus is counted from its own trips');
+
+-- With one campus open, its total is that campus: a figure kept back there is kept back from the totals too.
+update public.campuses set active = false where code <> 'CST';
+select is((select jsonb_build_array(j #> '{trips,published}', j #> '{members,active}', j #> '{requests,created}',
+    j #> '{seats,fill_rate}') from (select pg_temp.stats() as j) as x),
+  '["hidden", "hidden", "hidden", null]'::jsonb, 'one open campus: no total beside its hidden figures');
 
 select * from finish();
 rollback;
