@@ -4,7 +4,8 @@
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('avatars', 'avatars', false, 2097152, array['image/jpeg'])
-on conflict (id) do nothing;
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
 
 alter table public.profiles add column avatar_path text
   constraint profiles_avatar_path_chk check (split_part(avatar_path, '/', 1) = id::text);
@@ -67,20 +68,25 @@ begin
     || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$') then
     perform private.invalid_input('path', 'format');
   end if;
+  -- A queued object is on its way out: a late or repeated call never makes it the photo again.
+  if exists (select 1 from private.storage_deletions as d where d.bucket = 'avatars' and d.path = p_path) then
+    perform private.invalid_input('path', 'format');
+  end if;
   update public.profiles as p set avatar_path = p_path where p.id = p_uid;
 end;
 $$;
 revoke all on function svc.set_avatar(uuid, text) from public, anon, authenticated;
 grant execute on function svc.set_avatar(uuid, text) to service_role;
 
--- X1-10: Remove photo. Not behind the flag: taking one's own photo away is always allowed.
+-- X1-10: Remove photo. Not behind the flag, and open to a suspended or banned member and to one whose deletion is
+-- scheduled: taking one's own photo away is a privacy act.
 create function public.remove_avatar() returns void
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_uid constant uuid := (select auth.uid());
 begin
-  perform private.assert_active_member(v_uid);
+  perform private.assert_not_deleted(v_uid);
   update public.profiles as p set avatar_path = null where p.id = v_uid and p.avatar_path is not null;
 end;
 $$;

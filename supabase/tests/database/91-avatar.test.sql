@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(20);
+select plan(25);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -91,6 +91,20 @@ select is(cardinality(pg_temp.queued()), 2, 'and queues nothing');
 update public.app_settings set value = 'false' where key = 'features.vehicles';
 select is(pg_temp.remove('U-ACC'), 'ok', 'a photo can be removed even with the extra off');
 update public.app_settings set value = 'true' where key = 'features.vehicles';
+
+-- X1-8: an object already on its way out never becomes a photo again.
+select is(pg_temp.set_photo('U-ACC', pg_temp.path('U-ACC', 1)), 'invalid_input', 'a queued object is never set again');
+
+-- Remove photo is a privacy action: a suspension, a ban or a scheduled deletion does not block it.
+select is(pg_temp.set_photo('U-ACC', pg_temp.path('U-ACC', 3)), 'ok', 'a new photo');
+update public.profile_private set account_status = 'banned' where user_id = pg_temp.uid('U-ACC');
+select is(pg_temp.remove('U-ACC'), 'ok', 'a banned member removes their photo');
+update public.profile_private set account_status = 'active', deletion_requested_at = now()
+where user_id = pg_temp.uid('U-ACC');
+update public.profiles set avatar_path = pg_temp.path('U-ACC', 4) where id = pg_temp.uid('U-ACC');
+select is(pg_temp.remove('U-ACC'), 'ok', 'so does one whose deletion is scheduled');
+select is(pg_temp.photo('U-ACC'), null, 'and the name is gone');
+update public.profile_private set deletion_requested_at = null where user_id = pg_temp.uid('U-ACC');
 
 -- 4. The daily limit (limits.uploads_per_day, 08 §14.2). A deleted account's photo: 83-delete-account.
 update public.app_settings set value = '2' where key = 'limits.uploads_per_day';

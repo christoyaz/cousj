@@ -2682,7 +2682,22 @@ rpcs:
   # B58 (review-log X1-8, X1-10): the photo. The rules are proven by supabase/tests/database/91-avatar.test.sql.
   public.remove_avatar:
     call: 'public.remove_avatar()'
-    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM] # every active member
+    allow: [
+        U-DRV,
+        U-ACC,
+        U-REQ,
+        U-INV,
+        U-PIN,
+        U-UNR,
+        U-BLK,
+        U-PAST,
+        U-CXL,
+        U-NEW,
+        U-SUS,
+        U-BAN,
+        MOD,
+        ADM,
+      ] # every member not deleted
     deny:
       anon: '42501'
       svc: '42501'

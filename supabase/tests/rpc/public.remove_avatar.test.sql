@@ -14,11 +14,11 @@ select is(tests.call_as('U-INV', $$select public.remove_avatar()$$), 'ok', 'U-IN
 select is(tests.call_as('U-PIN', $$select public.remove_avatar()$$), 'ok', 'U-PIN may call public.remove_avatar');
 select is(tests.call_as('U-UNR', $$select public.remove_avatar()$$), 'ok', 'U-UNR may call public.remove_avatar');
 select is(tests.call_as('U-BLK', $$select public.remove_avatar()$$), 'ok', 'U-BLK may call public.remove_avatar');
-select matches(tests.call_as('U-SUS', $$select public.remove_avatar()$$), '^PT[0-9]{3}:account_inactive$', 'U-SUS is refused public.remove_avatar with account_inactive (others)');
+select is(tests.call_as('U-SUS', $$select public.remove_avatar()$$), 'ok', 'U-SUS may call public.remove_avatar');
 select is(tests.call_as('U-PAST', $$select public.remove_avatar()$$), 'ok', 'U-PAST may call public.remove_avatar');
 select is(tests.call_as('U-CXL', $$select public.remove_avatar()$$), 'ok', 'U-CXL may call public.remove_avatar');
-select matches(tests.call_as('U-NEW', $$select public.remove_avatar()$$), '^PT[0-9]{3}:account_inactive$', 'U-NEW is refused public.remove_avatar with account_inactive (others)');
-select matches(tests.call_as('U-BAN', $$select public.remove_avatar()$$), '^PT[0-9]{3}:account_inactive$', 'U-BAN is refused public.remove_avatar with account_inactive (others)');
+select is(tests.call_as('U-NEW', $$select public.remove_avatar()$$), 'ok', 'U-NEW may call public.remove_avatar');
+select is(tests.call_as('U-BAN', $$select public.remove_avatar()$$), 'ok', 'U-BAN may call public.remove_avatar');
 select is(tests.call_as('MOD', $$select public.remove_avatar()$$), 'ok', 'MOD may call public.remove_avatar');
 select is(tests.call_as('ADM', $$select public.remove_avatar()$$), 'ok', 'ADM may call public.remove_avatar');
 select matches(tests.call_as('svc', $$select public.remove_avatar()$$), '^42501:', 'svc is refused public.remove_avatar with 42501');
