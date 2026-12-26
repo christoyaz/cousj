@@ -16,6 +16,7 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { ConfirmSheet, ErrorState, Skeleton } from '../../../ui';
 import { signOutHere } from '../../restricted';
+import { useMyVehicles } from '../../vehicles';
 // From its own file, not the ratings index.
 import { useRatingSummary } from '../../ratings/useRatingSummary';
 import { useMyProfile } from '../queries';
@@ -35,6 +36,7 @@ const PATHS: Record<ProfileDestination, string> = {
   privacyCentre: '/privacy',
   blockedMembers: '/profile/blocked',
   myReports: '/profile/reports',
+  myCars: '/profile/vehicles',
   settings: '/settings',
   help: '/help',
   charter: '/legal/charter',
@@ -46,6 +48,7 @@ export function ProfileTab() {
   const { t } = useTranslation();
   const profile = useMyProfile();
   const { state } = profile;
+  const cars = useMyVehicles();
   const summary = useRatingSummary().query;
   const ratings = summary.status === 'ready' && summary.summary.on;
   const [asking, setAsking] = useState(false);
@@ -88,6 +91,7 @@ export function ProfileTab() {
           router.push(PATHS[destination]);
         }}
         onSignOut={() => setAsking(true)}
+        showCars={cars.state.status === 'ready'}
         ratings={ratings}
       />
     );

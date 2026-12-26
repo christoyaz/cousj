@@ -23,6 +23,8 @@ jest.mock('../queries', () => ({
   useMyProfile: (): MyProfileQuery => ({ state: mockState, retry: mockRetry }),
 }));
 
+let mockCars: { status: 'off' | 'ready'; cars?: never[] } = { status: 'off' };
+jest.mock('../../vehicles', () => ({ useMyVehicles: () => ({ state: mockCars }) }));
 let mockRatings = false;
 let mockRatingsStatus: 'ready' | 'loading' | 'error' = 'ready';
 jest.mock('../../ratings/useRatingSummary', () => ({
@@ -60,6 +62,7 @@ const ROUTES = {
   'profile/edit': Stub,
   'profile/blocked': Stub,
   'profile/reports': Stub,
+  'profile/vehicles': Stub,
   'profile/ratings': Stub,
   privacy: Stub,
   settings: Stub,
@@ -79,6 +82,7 @@ beforeEach(() => {
   jest.replaceProperty(Platform, 'OS', 'android');
   mockSignOut = jest.fn(() => Promise.resolve());
   mockState = { kind: 'ready', profile: MAYA };
+  mockCars = { status: 'off' };
   mockRatings = false;
   mockRatingsStatus = 'ready';
 });
@@ -221,5 +225,19 @@ describe('ProfileTab: Sign out (Q85)', () => {
     const rendered = await open();
     await fireEvent.press(screen.getByRole('button', { name: 'Ratings & reliability' }));
     expect(rendered.getPathname()).toBe('/profile/ratings');
+  });
+});
+
+describe('ProfileTab: My cars (X1)', () => {
+  it('has no My cars row while the extra is off', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: 'My cars' })).toBeNull();
+  });
+
+  it('opens M46 from the row once the cars can be read', async () => {
+    mockCars = { status: 'ready', cars: [] };
+    const { getPathname } = await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'My cars' }));
+    expect(getPathname()).toBe('/profile/vehicles');
   });
 });
