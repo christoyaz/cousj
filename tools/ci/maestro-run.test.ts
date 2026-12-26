@@ -130,6 +130,14 @@ describe('what a flow is given', () => {
     expect(flowEnv('publish/one-day-to-campus.yaml', now)).toEqual({});
   });
 
+  // map-01 part 2 and priv-01 search for the same seeded trip as find-01, so the lane can run them too.
+  it.each(['map/sheet-heights-results.yaml', 'privacy/location-denied-works.yaml'])(
+    'gives %s the searcher and the day, as the search flow',
+    (flow) => {
+      expect(flowEnv(flow, now)).toEqual(searcher('Tomorrow'));
+    },
+  );
+
   it.each([
     'requests/declined.yaml',
     'requests/withdrawn.yaml',
