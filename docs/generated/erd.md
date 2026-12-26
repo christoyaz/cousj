@@ -86,6 +86,7 @@ erDiagram
     text last_error "nullable"
     timestamptz created_at
     timestamptz sent_at "nullable"
+    bool bulk
   }
   private_pickup_codes {
     uuid booking_id PK, FK

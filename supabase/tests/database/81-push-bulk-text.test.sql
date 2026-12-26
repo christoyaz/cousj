@@ -58,7 +58,8 @@ language sql stable as $$
 $$;
 create function pg_temp.bulk_of(p_key text) returns boolean
 language sql stable as $$
-  select o.bulk from private.notification_outbox as o where o.dedupe_key = p_key
+  -- Read through to_jsonb so that a database without the column fails these assertions, not the function's creation.
+  select (to_jsonb(o) ->> 'bulk')::boolean from private.notification_outbox as o where o.dedupe_key = p_key
 $$;
 
 select has_column('private', 'notification_outbox', 'bulk', 'the outbox row says whether its push stands for several events');
