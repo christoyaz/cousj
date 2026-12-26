@@ -286,7 +286,7 @@ describe('StatsPage', () => {
     expect(value(members, 'All members')).toBe('41');
     expect(value(members, 'Active drivers')).toBe('< 5');
     const roles = screen.getByRole('table', { name: 'Members by role' });
-    expect(value(roles, 'Studying')).toBe('Hidden (5 or more)');
+    expect(value(roles, 'Studying')).toBe('Hidden');
     expect(value(roles, 'Teaching')).toBe('< 5');
     expect(value(screen.getByRole('table', { name: 'Seats' }), 'Fill rate')).toBe('37%');
     const reports = screen.getByRole('table', { name: 'Reports' });

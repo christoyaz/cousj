@@ -20,8 +20,9 @@
 --    figure once one campus is picked. The server does it, so the count never leaves the database. In the role split,
 --    where the total would let hidden cells be worked out, every other cell of 5 or more is "hidden" too, and the
 --    split is left out when that still gives the hidden values (private.role_split).
---    Across campuses the same figure is hidden together (private.campus_cells): a picked campus shows what its row
---    shows, so a small count cannot be had by taking the other campuses from the total.
+--    A campus's figures are grouped with those they can be worked out from; once one campus has a count from 1 to 4,
+--    every campus's figures of that group are "hidden", in the table and when picked, so that no total gives the small
+--    count away (the PC manager's condition of 26 Dec). The totals of every campus stay as they are.
 -- Like every extra it is off behind a flag (features.admin_stats, decided by Claude: the design named none), and
 -- the read refuses while it is off; the B97 gate makes the flags editable.
 -- 06 R-11: a report the caller is a party to (private.is_report_party) is never counted, nor a sanction that names one.
@@ -62,65 +63,6 @@ as $$
 $$;
 revoke all on function private.role_split(jsonb) from public, anon, authenticated, service_role;
 
--- One figure over the campuses, with its small cells hidden (the PC manager's condition of 26 Dec: a hidden cell must
--- not be computable from the totals beside it). A small cell is "<5". While the total would pin a hidden cell, the
--- smallest larger one is kept back as "hidden", and when none is left the zeros are "<5" too. With no p_total the cells
--- add up to the total; with one (members, who may count at several campuses) the total is only less than their sum.
--- Null when nothing hides them.
-create function private.campus_cells(p_cells jsonb, p_total bigint default null) returns jsonb
-language plpgsql immutable set search_path = ''
-as $$
-declare
-  v_hidden text[] := '{}';
-  v_low bigint := 1; -- 0 once the zeros read "<5" too
-  v_k bigint;
-  v_m bigint;
-  v_rest bigint; -- what the total leaves for the unknown cells
-  v_total bigint;
-  v_next text;
-  v_pinned boolean;
-begin
-  if not exists (select 1 from jsonb_each_text(p_cells) as e where e.value::bigint between 1 and 4) then
-    return p_cells;
-  end if;
-  select coalesce(p_total, sum(e.value::bigint)) into v_total from jsonb_each_text(p_cells) as e;
-  loop
-    select count(*) filter (where e.value::bigint between v_low and 4),
-        count(*) filter (where e.key = any (v_hidden)),
-        v_total - coalesce(sum(e.value::bigint) filter (
-          where e.value::bigint not between v_low and 4 and e.key <> all (v_hidden)), 0)
-      into v_k, v_m, v_rest
-      from jsonb_each_text(p_cells) as e;
-    if p_total is null then
-      -- The least and the most a small cell, then a hidden one, can be.
-      v_pinned := greatest(v_low, case when v_m = 0 then v_rest - 4 * (v_k - 1) else v_low end)
-          >= least(4, v_rest - v_low * (v_k - 1) - 5 * v_m)
-        or (v_m > 0 and greatest(5, case when v_m = 1 then v_rest - 4 * v_k else 5 end)
-          >= v_rest - v_low * v_k - 5 * (v_m - 1));
-    else
-      v_pinned := greatest(v_low, case when v_m = 0 then v_rest - 4 * (v_k - 1) else v_low end) >= least(4, v_total)
-        or (v_m > 0 and greatest(5, case when v_m = 1 then v_rest - 4 * v_k else 5 end) >= v_total);
-    end if;
-    exit when not v_pinned;
-    select e.key into v_next from jsonb_each_text(p_cells) as e
-     where e.value::bigint >= 5 and e.key <> all (v_hidden) order by e.value::bigint, e.key limit 1;
-    if v_next is not null then
-      v_hidden := v_hidden || v_next;
-    elsif v_low = 1 and exists (select 1 from jsonb_each_text(p_cells) as e where e.value::bigint = 0) then
-      v_low := 0;
-    else
-      return null;
-    end if;
-  end loop;
-  return (select jsonb_object_agg(e.key, case
-      when e.value::bigint between v_low and 4 then to_jsonb('<5'::text)
-      when e.key = any (v_hidden) then to_jsonb('hidden'::text)
-      else to_jsonb(e.value::bigint) end)
-    from jsonb_each_text(p_cells) as e);
-end;
-$$;
-revoke all on function private.campus_cells(jsonb, bigint) from public, anon, authenticated, service_role;
-
 -- The figures as counted, for every campus together or for one. Only public.admin_stats calls it, and hides what must
 -- be hidden before anything leaves the database.
 create function private.stats_raw(p_actor uuid, p_start timestamptz, p_end timestamptz, p_campus_id uuid)
@@ -131,6 +73,7 @@ declare
   v_one constant boolean := p_campus_id is not null; -- one campus picked: every figure is a by-campus cell
   v_members jsonb;
   v_active bigint;
+  v_active_ids uuid[];
   v_drivers bigint;
   v_split jsonb;
   v_in_split bigint;
@@ -157,7 +100,8 @@ begin
   ), active as (
     select r.member_id, bool_or(r.drove) as drove from rode as r where r.member_id is not null group by r.member_id
   )
-  select count(*), count(*) filter (where a.drove) into v_active, v_drivers from active as a;
+  select count(*), count(*) filter (where a.drove), array_agg(a.member_id)
+    into v_active, v_drivers, v_active_ids from active as a;
 
   -- By role: every account there is now, or the active members of the campus picked in the period.
   select jsonb_object_agg(n.role, n.members), sum(n.members)
@@ -170,14 +114,7 @@ begin
             from public.profiles as p
             join public.profile_private as pp on pp.user_id = p.id
            where pp.account_status <> 'deleting'
-             and (not v_one or exists (
-               select 1 from public.trips as t
-               where t.campus_id = p_campus_id and t.departure_at >= p_start and t.departure_at < p_end
-                 and t.status not in ('cancelled', 'lapsed')
-                 and (t.driver_id = p.id or exists (
-                   select 1 from public.bookings as b
-                   where b.trip_id = t.id and b.passenger_id = p.id
-                     and b.status not in ('cancelled_by_passenger', 'cancelled_by_driver', 'cancelled_by_system')))))
+             and (not v_one or p.id = any (v_active_ids))
         ) as p on p.role = k.role
        group by k.role
     ) as n;
@@ -290,23 +227,26 @@ as $$
 declare
   v_actor constant uuid := private.require_staff('moderator');
   v_one constant boolean := p_campus_id is not null; -- one campus picked: it shows what its row shows
-  -- Every figure a campus has of its own. The first two count members, who may be active at several campuses.
-  v_figures constant text[] := array['members.active', 'members.active_drivers', 'trips.published', 'trips.completed',
-    'trips.cancelled_by_driver', 'trips.cancelled_late', 'seats.offered', 'seats.booked', 'requests.created',
-    'requests.accepted', 'requests.declined', 'requests.expired', 'requests.withdrawn', 'reliability.late_cancel',
-    'reliability.no_show', 'reliability.late_arrival', 'reports.opened', 'reports.closed', 'sanctions.warn',
-    'sanctions.suspend', 'sanctions.ban'];
+  -- Every figure a campus has of its own, grouped with those it can be worked out from.
+  v_groups constant jsonb := '[
+    ["members.active", "members.active_drivers"],
+    ["trips.published", "trips.completed", "trips.cancelled_by_driver", "trips.cancelled_late", "seats.offered",
+      "seats.booked"],
+    ["requests.created", "requests.accepted", "requests.declined", "requests.expired", "requests.withdrawn"],
+    ["reports.opened", "reports.closed"],
+    ["reliability.late_cancel"], ["reliability.no_show"], ["reliability.late_arrival"],
+    ["sanctions.warn"], ["sanctions.suspend"], ["sanctions.ban"]]';
   v_start timestamptz;
   v_end timestamptz;
   v_all jsonb;
   v_out jsonb;
   v_raw jsonb := '{}'; -- by campus code
   v_shown jsonb := '{}'; -- by figure, then campus code
-  v_listed text[];
   v_picked text;
+  v_group jsonb;
   v_figure text;
   v_path text[];
-  v_cells jsonb;
+  v_small boolean;
   v_column jsonb;
   v_campus record;
   v_split jsonb;
@@ -339,33 +279,33 @@ begin
     v_raw := v_raw || jsonb_build_object(v_campus.code, private.stats_raw(v_actor, v_start, v_end, v_campus.id));
   end loop;
   select c.code into v_picked from public.campuses as c where c.id = p_campus_id;
-  -- The campuses of the table: the open ones, the closed ones that had trips, and the one picked.
-  select array_agg(c.code) into v_listed
-    from public.campuses as c
-   where c.active or c.code = v_picked or (v_raw #>> array[c.code, 'trips', 'published'])::bigint > 0;
-
   v_out := case when v_one then v_raw -> v_picked else v_all end;
 
-  -- Each figure is hidden across the campuses together, so that neither the table nor a picked campus lets a hidden
-  -- count be taken from a total.
-  foreach v_figure in array v_figures loop
-    v_path := string_to_array(v_figure, '.');
-    select jsonb_object_agg(k.code, (v_raw -> k.code) #> v_path) into v_cells from unnest(v_listed) as k (code);
-    v_column := private.campus_cells(v_cells,
-      case when v_path[1] = 'members' then (v_all #>> v_path)::bigint end);
-    if v_column is null then
-      -- Nothing hides it: neither the campuses nor the total are given.
-      select jsonb_object_agg(k.code, 'hidden'::text) into v_column from unnest(v_listed) as k (code);
-      v_out := jsonb_set(v_out, v_path, '"hidden"');
-    elsif v_one then
-      v_out := jsonb_set(v_out, v_path, v_column -> v_picked);
-    elsif v_path[1] in ('reliability', 'sanctions') then
-      -- Breakdowns by kind show <5 on the page of every campus too (06 §9.14).
-      v_out := jsonb_set(v_out, v_path, private.small_count((v_out #>> v_path)::bigint));
-    end if;
-    v_shown := v_shown || jsonb_build_object(v_figure, v_column);
+  -- A hidden cell must not be computable from the totals beside it (06 §9.14). Once any campus has a figure from 1 to
+  -- 4, no campus shows any figure of its group, in the table or when picked, zeros included: the total of every campus
+  -- then says nothing about one of them. Every campus is looked at, listed or not, so the answer does not move with the
+  -- campus picked.
+  for v_group in select g.value from jsonb_array_elements(v_groups) as g loop
+    select exists (
+      select 1 from jsonb_each(v_raw) as k cross join jsonb_array_elements_text(v_group) as f (name)
+       where (k.value #>> string_to_array(f.name, '.'))::bigint between 1 and 4) into v_small;
+    for v_figure in select f.name from jsonb_array_elements_text(v_group) as f (name) loop
+      v_path := string_to_array(v_figure, '.');
+      select jsonb_object_agg(k.key, case when v_small then '"hidden"'::jsonb else k.value #> v_path end)
+        into v_column from jsonb_each(v_raw) as k;
+      v_shown := v_shown || jsonb_build_object(v_figure, v_column);
+      if v_one then
+        v_out := jsonb_set(v_out, v_path, v_column -> v_picked);
+      elsif v_path[1] in ('reliability', 'sanctions') then
+        -- Breakdowns by kind show <5 on the page of every campus too (06 §9.14).
+        v_out := jsonb_set(v_out, v_path, private.small_count((v_out #>> v_path)::bigint));
+      end if;
+    end loop;
   end loop;
 
+  if v_one and jsonb_typeof(v_out #> '{reports,opened}') <> 'number' then
+    v_out := jsonb_set(v_out, '{reports,median_first_action_h}', 'null');
+  end if;
   -- A rate would give away a hidden count.
   if jsonb_typeof(v_out #> '{seats,offered}') <> 'number' or jsonb_typeof(v_out #> '{seats,booked}') <> 'number' then
     v_out := jsonb_set(v_out, '{seats,fill_rate}', 'null');

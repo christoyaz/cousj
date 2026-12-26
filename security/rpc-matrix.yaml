@@ -3052,7 +3052,6 @@ private:
     - private.sanction_days(text) # B40 part 3, 06 §9.3: the step a p_action names; a ban is not available yet
     - private.sanction_suggestion(uuid, timestamp with time zone) # the ladder's next step from the last 12 months
     - private.sanction_target(uuid, uuid, boolean) # the target's checks: not the actor, active or suspended, staff only for an admin
-    - private.campus_cells(jsonb, bigint) # B95, 06 §9.14: one figure over the campuses, small cells hidden
     - private.stats_raw(uuid,timestamp with time zone,timestamp with time zone,uuid) # B95: the counted figures admin_stats hides from
     - private.role_split(jsonb) # B95, 06 §9.14: the role split with its small cells hidden
     - private.small_count(bigint, boolean) # B95, 06 §9.14: a count from 1 to 4 as "<5"

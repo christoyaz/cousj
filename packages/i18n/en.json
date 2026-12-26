@@ -935,7 +935,7 @@
   "console.stats.byCampus.seats_booked": "Seats booked",
   "console.stats.byCampus.seats_offered": "Seats offered",
   "console.stats.byCampus.title": "By campus",
-  "console.stats.hidden": "Hidden (5 or more)",
+  "console.stats.hidden": "Hidden",
   "console.stats.hours": "{{value}} hours",
   "console.stats.loading": "Loading the numbers",
   "console.stats.members.active": "Active members",

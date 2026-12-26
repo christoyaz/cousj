@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(60);
+select plan(53);
 set local search_path = "$user", public, extensions;
 set local session_replication_role = replica;
 
@@ -192,36 +192,33 @@ select is((select j #> '{members,by_role}' from dto),
 select is(pg_temp.stats('2030-01-01', '2030-01-31') #> '{members,by_role}', (select j #> '{members,by_role}' from dto),
   'the roles of every account do not move with the period');
 select is((select pg_temp.row(j, 'CST') - 'campus_id' - 'short_name' - 'active' from dto),
-  '{"code": "CST", "active_members": 5, "active_drivers": "<5", "published": "hidden", "completed": "hidden",
-    "cancelled_by_driver": "<5", "cancelled_late": "<5", "seats_offered": "hidden", "seats_booked": "hidden",
-    "requests_created": 5, "reports_opened": "<5"}'::jsonb,
-  'the CST row: small counts show <5, and what the total would give them away with is hidden');
-select is((select pg_temp.row(j, 'CSM') ->> 'seats_offered' from dto), '<5', 'a small campus cell shows <5');
+  '{"code": "CST", "active_members": "hidden", "active_drivers": "hidden", "published": "hidden",
+    "completed": "hidden", "cancelled_by_driver": "hidden", "cancelled_late": "hidden", "seats_offered": "hidden",
+    "seats_booked": "hidden", "requests_created": "hidden", "reports_opened": "hidden"}'::jsonb,
+  'a campus has a figure from 1 to 4: no campus shows that group of figures, so no total gives it away');
+select is((select pg_temp.row(j, 'CSM') ->> 'seats_offered' from dto), 'hidden', 'nor does the small campus');
 select is(pg_temp.counted(pg_temp.campus('CSM')) #>> '{reports,opened}', '0',
   'the caller''s own report is not counted for its campus either');
 select is((select pg_temp.row(j, 'CST') ->> 'active' from dto), 'true', 'a row says whether its campus is open');
 select is((select pg_temp.row(j, 'FXTC') from dto), null, 'a closed campus with no trip in the period has no row');
 select is((select count(*)::int from dto, jsonb_array_elements(j -> 'by_campus') as c (e),
     jsonb_each(c.e - 'campus_id' - 'code' - 'short_name' - 'active') as k
-  where c.e ->> 'code' not in ('CST', 'CSM') and k.value not in ('0'::jsonb, '"<5"'::jsonb)), 0,
-  'every other active campus shows nothing above zero (or <5 where the zeros are hidden too)');
+  where k.value <> '"hidden"'::jsonb), 0, 'zeros are kept back too: they would leave the small campus alone');
 
 select is((select j -> 'trips' from cst),
-  '{"published": "hidden", "completed": "hidden", "cancelled_by_driver": "<5", "cancelled_late": "<5"}'::jsonb,
-  'one campus: its trips only, hidden as its row is');
+  '{"published": "hidden", "completed": "hidden", "cancelled_by_driver": "hidden", "cancelled_late": "hidden"}'::jsonb,
+  'picking a campus shows nothing its row keeps back');
 select is((select j -> 'members' from cst),
-  '{"total": null, "new": null, "active": 5, "active_drivers": "<5",
-    "by_role": {"student": 5, "teacher": 0, "psg": 0, "unset": 0}}'::jsonb,
-  'one campus with 5 active members: their roles, no member total');
+  '{"total": null, "new": null, "active": "hidden", "active_drivers": "hidden", "by_role": null}'::jsonb,
+  'one campus: no member total, and no role split while its members are kept back');
 select is((select jsonb_array_length(j -> 'by_campus') from cst), 1, 'one campus: one row');
-select is((select j -> 'reports' from cst), '{"opened": "<5", "closed": "<5", "median_first_action_h": null}'::jsonb,
-  'the median of fewer than 5 reports is not shown for a campus');
-select is((select j -> 'sanctions' from cst), '{"warn": "<5", "suspend": 0, "ban": 0}'::jsonb,
+select is((select j -> 'reports' from cst),
+  '{"opened": "hidden", "closed": "hidden", "median_first_action_h": null}'::jsonb, 'nor a median of them');
+select is((select j -> 'sanctions' from cst), '{"warn": "hidden", "suspend": 0, "ban": 0}'::jsonb,
   'a sanction with no report of a campus trip is counted only for every campus together');
-select is((select j -> 'seats' from csm), '{"offered": "<5", "booked": "<5", "fill_rate": null}'::jsonb,
-  'a small campus: no rate that would give the hidden seats away');
-select is((select j #> '{members,by_role}' from csm), 'null'::jsonb,
-  'one campus with fewer than 5 active members: no role split');
+select is((select j -> 'seats' from csm), '{"offered": "hidden", "booked": "hidden", "fill_rate": null}'::jsonb,
+  'no rate that would give the hidden seats away');
+select is((select j #> '{members,by_role}' from csm), 'null'::jsonb, 'nor a role split');
 
 -- No field names a person.
 select ok((select j::text !~ (select string_agg(user_id::text, '|') from tests.personas) from dto), 'no member id');
@@ -237,11 +234,6 @@ select is(pg_temp.run_as('MOD', 'select public.admin_stats(''2031-03-01'', ''inf
   'an infinite date');
 select is(pg_temp.run_as('MOD', 'select public.admin_stats(''2031-03-01'', ''2031-03-31'', gen_random_uuid())')
   ->> 'message', 'invalid_input', 'a campus that does not exist');
-
--- An account being deleted is not in the split, so it does not count towards the 5.
-update public.profile_private set account_status = 'deleting' where user_id = pg_temp.uid('U-ACC');
-select is(pg_temp.stats(p_campus => 'CST') #> '{members,by_role}', 'null'::jsonb,
-  'four members left in the split: hidden');
 
 -- April: five reports on a CST trip, each taken after an hour, and one CSM trip with its seats unsold.
 insert into public.reports (id, reporter_id, target_kind, target_user_id, trip_id, category, source, note, evidence,
@@ -260,15 +252,39 @@ where id = 'b9500000-0000-4000-8000-000000000007';
 select is(pg_temp.stats('2031-04-01', '2031-04-30', 'CST') -> 'reports',
   '{"opened": 5, "closed": 0, "median_first_action_h": 1.0}'::jsonb, 'a campus with 5 reports shows its median');
 select is(pg_temp.stats('2031-04-01', '2031-04-30', 'CSM') -> 'seats',
-  '{"offered": "<5", "booked": 0, "fill_rate": null}'::jsonb, 'no rate either when only the seats offered are few');
+  '{"offered": "hidden", "booked": "hidden", "fill_rate": null}'::jsonb, 'one trip at a campus keeps its seats back');
+
+-- June: five drivers each make one trip at CST, so no figure of trips or members is from 1 to 4.
+insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label, departure_at,
+  latest_arrival_at, planned_arrival_at, window_end_at, seats_total, seats_booked, status, route_line, route_distance_m,
+  route_duration_s, route_version)
+select ('b9500000-0000-4000-8000-0000000000c' || v.n)::uuid, date '2031-06-02', pg_temp.uid(v.who),
+  pg_temp.campus('CST'), t.direction, t.home_pin, t.home_label, '2031-06-02 08:00+03', '2031-06-02 09:00+03',
+  '2031-06-02 09:00+03', '2031-06-02 09:00+03', 4, 0, 'completed', t.route_line, t.route_distance_m,
+  t.route_duration_s, t.route_version
+from public.trips as t
+cross join (values (1, 'U-DRV'), (2, 'U-SUS'), (3, 'U-ACC'), (4, 'U-REQ'), (5, 'ADM')) as v (n, who)
+where t.id = 'a2800000-0000-4000-8000-000000000001';
+create temp table june as select pg_temp.stats('2031-06-01', '2031-06-30') as j;
+create temp table june_cst as select pg_temp.stats('2031-06-01', '2031-06-30', 'CST') as j;
+select is((select pg_temp.row(j, 'CST') - 'campus_id' - 'short_name' - 'active' from june),
+  '{"code": "CST", "active_members": 5, "active_drivers": 5, "published": 5, "completed": 5, "cancelled_by_driver": 0,
+    "cancelled_late": 0, "seats_offered": 20, "seats_booked": 0, "requests_created": 0, "reports_opened": 0}'::jsonb,
+  'with no small count anywhere, every campus shows its figures');
+select is((select j -> 'trips' from june_cst), (select j -> 'trips' from june), 'and picking the campus shows them');
+select is((select j #> '{members,by_role}' from june_cst),
+  '{"student": "<5", "teacher": 0, "psg": "<5", "unset": 0}'::jsonb, 'with its role split');
+update public.profile_private set account_status = 'deleting' where user_id = pg_temp.uid('U-ACC');
+select is(pg_temp.stats('2031-06-01', '2031-06-30', 'CST') #> '{members,by_role}', 'null'::jsonb,
+  'an account being deleted is not in the split: four are left, hidden');
 
 -- May: the closed fixture campus had a trip, so it has a row, after the open ones.
 update public.trips set departure_at = '2031-05-05 08:00+03', latest_arrival_at = '2031-05-05 09:00+03',
   planned_arrival_at = '2031-05-05 09:00+03', window_end_at = '2031-05-05 09:00+03', campus_id = pg_temp.campus('FXTC')
 where id = 'b9500000-0000-4000-8000-000000000007';
-select is((pg_temp.stats('2031-05-01', '2031-05-31') #> '{by_campus,-1}') - '{campus_id,short_name}'::text[]
-    - '{active_members,active_drivers,completed,cancelled_by_driver,cancelled_late,seats_offered,seats_booked,requests_created,reports_opened}'::text[],
-  '{"code": "FXTC", "active": false, "published": "<5"}'::jsonb, 'a closed campus with a trip comes last, marked closed');
+select is((select jsonb_build_array(e -> 'code', e -> 'active', e -> 'published')
+    from (select pg_temp.stats('2031-05-01', '2031-05-31') #> '{by_campus,-1}' as e) as x),
+  '["FXTC", false, "hidden"]'::jsonb, 'a closed campus with a trip comes last, marked closed');
 
 -- The role split on its own: what a reader could work out from the total is never left on the page.
 select is(private.role_split(v.counts::jsonb), v.shown::jsonb, v.what)
@@ -288,34 +304,17 @@ from (values
     '{"student": "<5", "teacher": "<5", "psg": 0, "unset": 0}', 'two small cells with several ways to add up')
 ) as v (counts, shown, what);
 
--- The campus cells on their own (the PC manager's condition of 26 Dec: no hidden cell can be computed from the totals
--- beside it). With no second argument the cells add up to the total; with one, a member may count in several.
-select is(private.campus_cells(v.cells::jsonb, v.total), v.shown::jsonb, v.what)
-from (values
-  ('{"A": 20, "B": 7, "C": 0}', null::bigint, '{"A": 20, "B": 7, "C": 0}', 'no small cell: every count is shown'),
-  ('{"A": 9, "B": 1, "C": 0}', null, '{"A": "hidden", "B": "<5", "C": 0}',
-    'one small campus: a larger one is hidden too, or the total would give it away'),
-  ('{"A": 20, "B": 7, "C": 2}', null, '{"A": 20, "B": "hidden", "C": "<5"}', 'the smallest larger one is taken'),
-  ('{"A": 3, "B": 2, "C": 20}', null, '{"A": "<5", "B": "<5", "C": 20}', 'two small cells cover each other'),
-  ('{"A": 4, "B": 4, "C": 20}', null, '{"A": "<5", "B": "<5", "C": "hidden"}', 'two small cells that can only be 4'),
-  ('{"A": 1, "B": 0, "C": 0}', null, '{"A": "<5", "B": "<5", "C": "<5"}',
-    'nothing larger to hide: the zeros are hidden with it'),
-  ('{"A": 4, "B": 4}', null, null, 'two campuses of 4: nothing hides them'),
-  ('{"A": 3}', null, null, 'one campus is the total'),
-  ('{"A": 9, "B": 1, "C": 0}', 10, '{"A": 9, "B": "<5", "C": 0}',
-    'members of several campuses: the total does not pin a small cell'),
-  ('{"A": 9, "B": 4, "C": 0}', 13, '{"A": "hidden", "B": "<5", "C": 0}',
-    'members of several campuses: unless it only leaves the largest value')
-) as v (cells, total, shown, what);
-
--- On the page: no figure of the campus table has a single unknown cell under a total that is shown.
+-- The PC manager's condition of 26 Dec: a hidden cell cannot be computed from the totals beside it. In every answer a
+-- campus column is either kept back for every campus, or holds no count from 1 to 4.
 select is((
-  select coalesce(jsonb_agg(f.col), '[]'::jsonb)
-  from (values ('published'), ('completed'), ('cancelled_by_driver'), ('cancelled_late'), ('seats_offered'),
-    ('seats_booked'), ('requests_created'), ('reports_opened')) as f (col)
-  where (select count(*) from dto, jsonb_array_elements(dto.j -> 'by_campus') as c (e)
-    where jsonb_typeof(c.e -> f.col) = 'string') = 1
-), '[]'::jsonb, 'no column has one unknown cell alone');
+  select coalesce(jsonb_agg(distinct f.col), '[]'::jsonb)
+  from (select j from dto union all select j from june) as d
+  cross join jsonb_array_elements(d.j -> 'by_campus') as c (e)
+  cross join jsonb_each(c.e - 'campus_id' - 'code' - 'short_name' - 'active') as f (col, v)
+  where f.v <> '"hidden"'::jsonb
+    and (f.v::text in ('1', '2', '3', '4') or exists (
+      select 1 from jsonb_array_elements(d.j -> 'by_campus') as o (e) where o.e -> f.col = '"hidden"'::jsonb))
+), '[]'::jsonb, 'no column mixes hidden and shown cells, and no shown cell is small');
 -- Picking a campus must not show what the table keeps back, or the others could be taken from the total.
 select is((select jsonb_build_array(j #> '{trips,published}', j #> '{trips,completed}', j #> '{seats,offered}',
     j #> '{requests,created}') from cst),

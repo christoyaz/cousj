@@ -719,9 +719,6 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.sanction_target(uuid, uuid, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.sanction_target(uuid, uuid, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.sanction_target(uuid, uuid, boolean)', false);
-insert into expected_execute (role, fn, allowed) values ('anon', 'private.campus_cells(jsonb, bigint)', false);
-insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.campus_cells(jsonb, bigint)', false);
-insert into expected_execute (role, fn, allowed) values ('service_role', 'private.campus_cells(jsonb, bigint)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.stats_raw(uuid,timestamp with time zone,timestamp with time zone,uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.stats_raw(uuid,timestamp with time zone,timestamp with time zone,uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.stats_raw(uuid,timestamp with time zone,timestamp with time zone,uuid)', false);
