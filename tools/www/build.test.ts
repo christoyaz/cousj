@@ -115,7 +115,11 @@ describe('www/ holds exactly the public pages', () => {
   it.each(PAGES)('$path is the generator output for the latest published text', (page) => {
     const text = published.get(page.kind);
     expect(text).toBeDefined();
-    const expected = renderPage({ title: text?.title ?? '', bodyMd: text?.bodyMd ?? '' });
+    const expected = renderPage({
+      title: text?.title ?? '',
+      bodyMd: text?.bodyMd ?? '',
+      version: text?.version ?? '',
+    });
     expect(readFileSync(join(WWW, page.path), 'utf8')).toBe(expected);
   });
 
@@ -123,6 +127,16 @@ describe('www/ holds exactly the public pages', () => {
     const text = published.get(page.kind) ?? { title: '', bodyMd: '' };
     const html = readFileSync(join(WWW, page.path), 'utf8');
     expect(visibleText(html)).toBe(`${text.title} ${plainWords(text.bodyMd)}`);
+  });
+
+  it.each(PAGES)('$path names the version it was made from, for the deploy to compare', (page) => {
+    // deploy.sh reads this line and installs the pages only while the database's latest published version of
+    // each text is the one named here, so what is live stays when the database holds a newer text.
+    const text = published.get(page.kind);
+    const html = readFileSync(join(WWW, page.path), 'utf8');
+    expect(text?.version).toMatch(/^[a-z0-9_]+@v[0-9]+$/);
+    expect(html).toContain(`<meta name="cousj-legal-version" content="${text?.version ?? ''}">`);
+    expect(html.match(/cousj-legal-version/g)).toHaveLength(1);
   });
 
   it('the index and the style sheet are the generator output', () => {

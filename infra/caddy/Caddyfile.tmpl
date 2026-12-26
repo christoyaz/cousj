@@ -223,11 +223,14 @@
 	file_server
 }
 
-# Public pages: privacy notice, charter, account deletion (01 §7.1); the files arrive with B43.
+# Public pages: privacy notice and charter (01 §7.1; B43). deploy.sh copies them into /srv/www on staging only; the
+# account-deletion page is not served until its wording is decided.
 {$EDGE_SITE_SCHEME}www.{$PUBLIC_BASE_DOMAIN} {
 	import edge_tls
 	import headers
 	import access_log
+	# The pages are text, one same-origin style sheet and links (tools/www/build.test.ts): nothing else may load.
+	header Content-Security-Policy "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	root * /srv/www
 	file_server
 }
