@@ -1401,6 +1401,8 @@ export type Database = {
           deletion_requested_at: string | null;
           locale: string;
           onboarded_at: string | null;
+          public_rating_avg: number | null;
+          public_rating_count: number;
           rating_avg: number | null;
           rating_count: number;
           status_changed_at: string;
@@ -1417,6 +1419,8 @@ export type Database = {
           deletion_requested_at?: string | null;
           locale?: string;
           onboarded_at?: string | null;
+          public_rating_avg?: number | null;
+          public_rating_count?: number;
           rating_avg?: number | null;
           rating_count?: number;
           status_changed_at?: string;
@@ -1432,6 +1436,8 @@ export type Database = {
           deletion_requested_at?: string | null;
           locale?: string;
           onboarded_at?: string | null;
+          public_rating_avg?: number | null;
+          public_rating_count?: number;
           rating_avg?: number | null;
           rating_count?: number;
           status_changed_at?: string;

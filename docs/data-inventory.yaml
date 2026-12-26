@@ -4930,6 +4930,28 @@ entries:
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
     on_account_deletion: delete
     tag: P1
+  - table: public.profile_private
+    column: public_rating_avg
+    purpose: 'the average other members see, over revealed ratings in groups of at least three'
+    sensitivity: S
+    source: system
+    visible_to: [members in a ride context through get_person_card]
+    legal_basis: membership
+    retention: account lifetime
+    retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
+    on_account_deletion: delete
+    tag: P1
+  - table: public.profile_private
+    column: public_rating_count
+    purpose: 'how many revealed ratings that average covers'
+    sensitivity: S
+    source: system
+    visible_to: [members in a ride context through get_person_card]
+    legal_basis: membership
+    retention: account lifetime
+    retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
+    on_account_deletion: delete
+    tag: P1
   - table: public.disputes
     column: id
     purpose: "the dispute's key"

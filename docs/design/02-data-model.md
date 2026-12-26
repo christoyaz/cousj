@@ -489,6 +489,8 @@ create policy profiles_select on public.profiles for select to authenticated usi
 | `commute_counterfactual` | commute_counterfactual | no | `'not_answered'` | **X3** Impact USJ: "Without CoUSJ, how would you usually make this trip?" (section 04 §8.1; research 04 §4.2) |
 | `rating_avg` | numeric(3,2) | yes | null | **X4**; revealed ratings only, maintained by the reveal job; shown to others only when `rating_count >= 3` |
 | `rating_count` | integer | no | 0 | **X4** |
+| `public_rating_avg` | numeric(3,2) | yes | null | **X4**, B76: the average other members see; moves only when 3 or more further revealed ratings exist (03 §3.14) |
+| `public_rating_count` | integer | no | 0 | **X4**, B76: how many revealed ratings that average covers |
 | `deletion_requested_at` | timestamptz | yes | null | |
 | `created_at`, `updated_at` | timestamptz | no | now() | |
 
