@@ -60,6 +60,7 @@ export const IOS_DATA_TYPES: Record<string, string[]> = {
     consents: 'purpose action',
     blocks: 'blocker_id blocked_id created_at',
     notifications: 'read_at',
+    notification_preferences: 'requests trip_changes reminders messages saved_rides',
     arrival_events: 'evidence client_ts',
   }),
 };
