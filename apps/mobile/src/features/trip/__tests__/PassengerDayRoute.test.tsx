@@ -380,6 +380,56 @@ describe('TripDayRoute for a booked passenger', () => {
       expect(screen.getByText('On the way · live')).toBeOnTheScreen();
     });
 
+    const ESTIMATE = 'Estimate without live traffic';
+
+    it.each([
+      ['the planned times', null],
+      ['live times without traffic', liveTimes('07:47', '08:20')],
+    ])('says where %s come from (05 M36)', async (_case, value) => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = value;
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText(ESTIMATE)).toBeOnTheScreen();
+      expect(screen.queryByText('Includes traffic')).not.toBeOnTheScreen();
+    });
+
+    it('says the live times include traffic only when the server used it', async () => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = {
+        marker: null,
+        line: { kind: 'live' },
+        eta: { stops: [{ seq: 1, at: at('07:47').getTime() }], campusAt: null, traffic: true },
+      };
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('Includes traffic')).toBeOnTheScreen();
+      expect(screen.queryByText(ESTIMATE)).not.toBeOnTheScreen();
+    });
+
+    it('shows no source where no estimate shows', async () => {
+      underWay();
+      await renderWithI18n(<TripDayRoute />);
+      expect(await screen.findByText('by 08:30')).toBeOnTheScreen();
+      expect(screen.queryByText(ESTIMATE)).not.toBeOnTheScreen();
+    });
+
+    it('keeps the last live range and its source in airplane mode (B38b)', async () => {
+      mockNow = at('07:30');
+      mockTrip = page({ status: 'in_progress' });
+      mockCar = { ...liveTimes('07:47', '08:20'), line: { kind: 'stale', elapsedMs: 180_000 } };
+      setConnection({ offline: true });
+      try {
+        await renderWithI18n(<TripDayRoute />);
+        expect(await screen.findByText(/You're offline/)).toBeOnTheScreen();
+        expect(screen.getByText('07:45\u2009\u2060–\u2009\u206007:49')).toBeOnTheScreen();
+        expect(screen.getByText('Last position 3 min ago')).toBeOnTheScreen();
+        expect(screen.getByText(ESTIMATE)).toBeOnTheScreen();
+      } finally {
+        resetConnection();
+      }
+    });
+
     const NOTICE =
       "The driver's position is shown to you only for this trip. Don't record or share it.";
     const car = (kind: 'live' | 'stale', marker: boolean) => ({
