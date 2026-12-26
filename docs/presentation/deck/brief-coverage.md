@@ -19,7 +19,7 @@
 | Suggested: ratings                | 7, 13  | `supabase/tests/database/84-ratings.test.sql`                                                 | Built, switched off; not tried on a device                                                  |
 | Suggested: report and moderation  | 7      | `db/39-reports`, `db/40-block`, `db/55-sanctions`, `apps/console/src/pages/`                  | Chat term list is empty                                                                     |
 | Suggested: personal data          | 8      | `db/81-retention-chat`, `db/52-export-account`, `app/privacy/__tests__/ExportScreen.test.tsx` | No web deletion page; the deletion screen not seen on a device; legal texts are demo drafts |
-| Suggested: CO2 and shared km      | 13, 14 | none                                                                                          | Not built                                                                                   |
+| Suggested: CO2 and shared km      | 13, 14 | none                                                                                          | Partly built, switched off                                                                  |
 | Suggested: recurring trips        | 4      | `db/55-publish-repeat`, `db/48-materialise-series`                                            | Weekly seats not yet tried on a phone                                                       |
 | Suggested: multi-campus           | 4, 10  | `tools/checks/campus-seed.test.ts`, `db/78-admin-upsert-campus`                               | Trips between two campuses are out of scope                                                 |
 
