@@ -12,21 +12,34 @@ const sources = readdirSync(import.meta.dirname, { recursive: true, encoding: 'u
   .map((file) => readFileSync(join(import.meta.dirname, file), 'utf8'));
 
 describe('the console’s strings', () => {
-  it('keeps every key the sources name', () => {
-    const named = sources
+  // A plural is asked for by its base name, which the catalogue holds only with a suffix.
+  const known = (key: string) =>
+    [key, `${key}_one`, `${key}_other`].some((name) => Object.hasOwn(catalogue, name));
+  const namedIn = (texts: string[]) =>
+    texts
       .flatMap((text) => [...text.matchAll(/['"`]([A-Za-z][\w.]*\.[\w.]+)['"`]/gu)])
       .map(([, key]) => key as string)
-      .filter((key) => Object.hasOwn(catalogue, key));
+      .filter(known);
+
+  it('keeps every key the sources name', () => {
+    const named = namedIn(sources);
     expect(named.length).toBeGreaterThan(400);
     expect(named.filter((key) => !inConsole(key))).toEqual([]);
   });
 
-  it('keeps every group a key is built from at run time', () => {
-    const built = sources
-      .flatMap((text) => [...text.matchAll(/\bt\(\s*`([^`$]*)\$\{|exists\(\s*`([^`$]*)\$\{/gu)])
-      .map(([, asked, seen]) => (asked ?? seen) as string);
-    expect(built.length).toBeGreaterThan(20);
-    expect(built.filter((start) => !inConsole(`${start}x`))).toEqual([]);
+  it('sees a plural from another group, asked for by its base name', () => {
+    expect(namedIn(["t('common.count.requests', { count })"])).toEqual(['common.count.requests']);
+    expect(inConsole('common.count.requests')).toBe(false);
+  });
+
+  it('keeps every group that any template key starts with, wherever it is built', () => {
+    const groups = new Set(Object.keys(catalogue).map((key) => key.split('.')[0]));
+    const starts = sources
+      .flatMap((text) => [...text.matchAll(/`([A-Za-z]+)(\.[\w.]*)\$\{/gu)])
+      .filter(([, group]) => groups.has(group))
+      .map(([, group, rest]) => `${group}${rest}`);
+    expect(starts.length).toBeGreaterThan(20);
+    expect(starts.filter((start) => !inConsole(`${start}x`))).toEqual([]);
   });
 
   it('leaves the phone’s sentences out and keeps the kept ones word for word', () => {
