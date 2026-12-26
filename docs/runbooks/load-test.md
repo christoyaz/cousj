@@ -108,7 +108,7 @@ staging profile above run; the Realtime and live scenarios and the bulk data are
    `docker exec -i supabase_db_cousj psql -U postgres -d postgres -v drivers=1200 -v days=7 < load/data/synthetic-trips.sql`
    (1,200 drivers, one trip each a day for 7 days = 8,400 scheduled trips; `-v drivers=4000 -v days=3` is 3.3 times the
    design's daily count). `load/data/synthetic-clean.sql` removes it again; `pnpm demo:reset --target local` also does.
-2. `node tools/load/tokens.ts --out /tmp/tokens.json --count 40` signs the demo members in (the file must be outside the
+2. `node tools/load/tokens.ts --out /tmp/tokens.json --count 35` (35 is the most; 20 on staging) signs the demo members in (the file must be outside the
    repository, mode 0600). It reaches Keycloak through 127.0.0.1 when the sandbox cannot resolve `sslip.io`.
 3. Signed-in morning peak: `node tools/load/run.ts --target http://127.0.0.1:54321 --scenario signed-in --tokens /tmp/tokens.json`
    (`--profile peak --full` for the design load). The server's own search limit (60 in 10 minutes per member) answers some
