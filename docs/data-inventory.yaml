@@ -2668,7 +2668,7 @@ entries:
     legal_basis: membership
     retention: 'nulled 30 days after the trip ends (02 §6.3.3, 08 §20.7)'
     retention_job: 'private.job_privacy_retention, its location sub-step (08 §20.7; B43): nulled 30 days after the trip ends'
-    on_account_deletion: 'set to null when the driver is deleted (the row stays, 03 §3.18 as built, B43 part 5b)'
+    on_account_deletion: 'set to null when the driver is deleted (the row stays, 03 §3.18 as built, B43 part 5b), or a rider who held a seat, once the trip is over (B43, 26 Dec 2026)'
     tag: Core
   - table: public.trips
     column: route_distance_m
