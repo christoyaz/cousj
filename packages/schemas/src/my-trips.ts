@@ -117,7 +117,9 @@ export type TripChangeField =
   | { name: 'departure_at' | 'latest_arrival_at'; old: string | null; new: string | null }
   | { name: 'seats_total'; old: number; new: number }
   | { name: 'notes' | 'home_label' | 'vehicle_id'; old: string | null; new: string | null }
-  | { name: 'home_pin_moved_m'; old: null; new: number };
+  | { name: 'home_pin_moved_m'; old: null; new: number }
+  | { name: 'price_mode'; old: string; new: string }
+  | { name: 'price_cap_minor'; old: number | null; new: number | null };
 
 export interface TripChange {
   changeId: number;
