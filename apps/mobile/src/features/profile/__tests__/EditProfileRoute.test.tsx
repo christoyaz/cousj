@@ -347,8 +347,21 @@ describe('EditProfileRoute: the Car row (05 S0-129)', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/profile/vehicles');
   });
 
-  it('has no row while the extra is off or the cars are not read', async () => {
+  it.each(['off', 'loading', 'error'])(
+    'has no row while the cars’ read says %s',
+    async (status) => {
+      mockCars = { status };
+      await renderWithI18n(<EditProfileRoute />);
+      expect(screen.queryByRole('button', { name: /^Car/u })).toBeNull();
+    },
+  );
+
+  it('shows the first car when none is the default, by its category when the model is not listed', async () => {
+    mockCars = {
+      status: 'ready',
+      cars: [{ ...car('a', 'x', 'red', false), make: 'Other' }, car('b', 'Brise', 'grey', false)],
+    };
     await renderWithI18n(<EditProfileRoute />);
-    expect(screen.queryByRole('button', { name: /^Car/u })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Car, Compact, Red' })).toBeOnTheScreen();
   });
 });

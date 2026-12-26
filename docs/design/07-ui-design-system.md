@@ -305,6 +305,7 @@ Elevation colours are **opaque** on purpose: Paper's source notes that transpare
 | `skeleton` | `#E6E7EE` → `#F3F4F8` (animated pair: tokens v1.9 `skeleton` / `skeletonHighlight`; *corrected Sat 10 Oct 2026, S0-70: this row read `#E3E1EC` → `#F0F0F6`, which the tokens no longer hold*) | Loading placeholders |
 | `iconTile` / `onIconTile` (new, tokens v1.7, S0-52) | alias `surface` `#FFFFFF` / alias `secondary` `#232C69` | The icon tile and its glyph: the navy icon on the white icon tile, 12.84:1, lifted by `elevation.tile` (§3.6, §4); was `tealWash` with teal ink until v1.6 |
 | `tealWash` | `#E8FAF7` (`ref.teal.wash`) | The seats chip "2 left" on the `TripCard` driver row only, with teal ink content (4.82:1): a 24 dp pill with the 18 dp `seats` icon, in a fixed place at the end of the driver row, 12 dp before the chevron (§5.5; amended Fri 9 Oct 2026, S0-63: until then right after the driver's name and Verified check). **Decided Thu 8 Oct 2026 (S0-58)**, the cards sub-section (it was "until the cards sub-section decides it"); no longer the icon tile (S0-52) |
+| `vehicle.*` (new, tokens v1.14, B57) | the twelve values of `tokens.json` `color.ext.vehicle` | The outlined colour dot beside each car colour's name on the car form (X1-4); never the only sign of the colour |
 
 #### 3.2.4 Map colours (`color.map`)
 | Key | Hex | Use |
