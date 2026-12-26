@@ -4625,7 +4625,11 @@ describe(
       // The list of names is compared line by line: a name with a line break must not pass for two files.
       const c = consoleHost();
       published(c, CURRENT);
-      const { 'www/index.html': _home, 'www/site.css': _style, ...rest } = wwwFiles('B');
+      const rest = Object.fromEntries(
+        Object.entries(wwwFiles('B')).filter(
+          ([path]) => path !== 'www/index.html' && path !== 'www/site.css',
+        ),
+      );
       const run = c.deploy(
         c.repo.commit('B', { ...rest, 'www/index.html\nsite.css': '<p>x</p>\n' }),
       );
