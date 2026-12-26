@@ -42,7 +42,12 @@ language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_admin uuid;
+  v_claims text;
 begin
+  -- private.emit skips the acting member, and the admin who decides a dispute is one: the alert is the system's, as
+  -- contest.resolved is. A failure rolls the setting back with the block.
+  v_claims := current_setting('request.jwt.claims', true);
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
   for v_admin in
     select distinct r.user_id from public.user_roles as r
     where r.role = 'admin' and private.is_active_member(r.user_id)
@@ -51,6 +56,7 @@ begin
     perform private.emit('staff.settlement_failed', v_admin, jsonb_build_object('booking_id', p_booking_id),
       'staff.settlement_failed:' || p_booking_id::text || ':' || v_admin::text);
   end loop;
+  perform pg_catalog.set_config('request.jwt.claims', coalesce(v_claims, ''), true);
 exception when others then
   raise warning 'settlement alert for booking %: %', p_booking_id, sqlstate;
 end;
@@ -87,8 +93,8 @@ end;
 $$;
 revoke all on function private.freeze_trip_price(uuid) from public, anon, authenticated, service_role;
 
--- One seat's final price: never above its lock, and for a seat the divisor never counted (a driver no-show
--- contested and decided as paid) never more than what the trip's cost has left.
+-- One seat's final price: never above its lock, and never more than what the trip's cost has left (x3 §3.3: the bound
+-- holds for counted seats too, one cleared and contested again after another took its room).
 create function private.settle_seat(p_booking_id uuid) returns void
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -108,7 +114,7 @@ begin
   select q.amount_minor, q.breakdown into v_price, v_breakdown
   from private.seat_price(v_seat.trip_id, v_divisor, now(), v_seat.id) as q;
   v_price := least(coalesce(v_seat.price_locked_minor, 0), v_price);
-  if not v_seat.price_counted and v_price > 0 then
+  if v_price > 0 then
     select s.rounding_step_minor,
       greatest(least(div(v_trip.base_distance_m * s.full_cost_usd_per_km, 10),
         div((v_breakdown ->> 'energy_cost_lbp')::numeric * 100, (v_breakdown ->> 'fx_lbp_per_usd')::numeric)),
