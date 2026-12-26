@@ -2797,10 +2797,10 @@ private:
     - private.fuel_price_check(date, bigint, bigint, bigint, date) # B69, 04 §7.7.1: the checks on a price's values, shared by the reader and the manual entry
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
     # B70 part 1, 04 §7.1, §7.4: one seat's price, and the rush-hour rule; definer RPCs and jobs call them, no client.
-    - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone)
+    - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint)
     - private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)
     # B70 part 2a, x3-pricing-impact §3: one seat of a trip, and the triggers that keep it.
-    - private.seat_price(uuid, integer, timestamp with time zone)
+    - private.seat_price(uuid, integer, timestamp with time zone, uuid)
     - private.trips_peak_applied()
     - private.ride_requests_price_seen()
     - private.bookings_price_lock()
@@ -3054,6 +3054,7 @@ private:
     - private.publish_price_mode(text, bigint, uuid) # B70: the price choice a publish may name
     - private.assert_price_cap(uuid) # B70: a lowered price is not above the suggestion
     - private.trips_take_series_price() # B70: trigger, a series' trip takes the series' price choice
+    - private.trips_lock_reprice() # B70: trigger, an edit that changes a price input lowers the live seats' locks
     - private.store_trip_quote(jsonb, text, text[]) # B36: the body of svc.store_edit_quote and svc.store_recompute_quote (mode and trip states as arguments); no API role runs it
     - private.trip_quote_context(uuid, timestamp with time zone, text[]) # B36: the trip, its live stops and the context around a departure, for trips in the given states; no API role runs it
     - private.recompute_candidates(timestamp with time zone, integer) # B36: the trips whose route needs a recompute at p_now (the sweep and the retry job); no API role runs it

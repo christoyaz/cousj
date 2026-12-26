@@ -45,8 +45,10 @@ select is(pg_temp.locked(), 230::bigint, 'the seat is locked at the price for tw
 
 -- A new table at a tenth of the price supersedes the one the booking names.
 update public.fuel_prices set status = 'superseded' where status = 'approved';
-select svc.ingest_fuel_price('2026-10-02', 285000, 287000, 278000, repeat('d', 64));
-select ok(pg_temp.price(null) < 230, 'today''s table is far cheaper');
+select svc.ingest_fuel_price('2026-10-02', 1500000, 1510000, 1480000, repeat('d', 64));
+-- A fall that large is held for review: approved here, as an admin would.
+update public.fuel_prices set status = 'approved', decided_at = now() where effective_on = '2026-10-02';
+select ok(pg_temp.price(null) between 1 and 229, 'today''s table is far cheaper');
 select is(pg_temp.price(pg_temp.seat()), 380::bigint, 'the seat is priced from its own rows, superseded or not');
 
 update public.trips set notes = 'At the gate' where id = 'a2800000-0000-4000-8000-000000000001';
@@ -59,13 +61,17 @@ select is(pg_temp.locked(), 200::bigint, 'the driver lowers the price: the lock 
 update public.trips set price_mode = 'auto', price_cap_minor = null where id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.locked(), 200::bigint, 'and never rises again');
 
-update public.trips set status = 'cancelled', cancelled_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
-update public.trips set price_mode = 'free' where id = 'a2800000-0000-4000-8000-000000000001';
-select is(pg_temp.locked(), 200::bigint, 'a trip that is over keeps its amounts');
-update public.trips set status = 'scheduled', cancelled_at = null where id = 'a2800000-0000-4000-8000-000000000001';
-update public.trips set price_mode = 'auto' where id = 'a2800000-0000-4000-8000-000000000001';
 update public.trips set price_mode = 'free' where id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.locked(), 0::bigint, 'the driver makes it free: every live seat is free');
+
+update public.trips set price_mode = 'auto' where id = 'a2800000-0000-4000-8000-000000000001';
+delete from public.bookings where id = pg_temp.seat();
+select pg_temp.book();
+create temp table kept as select pg_temp.locked() as lock;
+update public.trips set status = 'cancelled', cancelled_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
+update public.trips set price_mode = 'free' where id = 'a2800000-0000-4000-8000-000000000001';
+select ok((select lock from kept) > 0 and pg_temp.locked() = (select lock from kept),
+  'a trip that is over keeps its amounts');
 
 select ok(not has_function_privilege('authenticated', 'private.seat_price(uuid, integer, timestamptz, uuid)', 'execute'),
   'no client calls it');
