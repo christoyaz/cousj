@@ -36,6 +36,8 @@ export interface PublishForm {
   /** The promise of a trip to the campus, "HH:MM", Beirut. */
   arriveBy: string | null;
   seats: number;
+  /** B57: the car the trip is published with (M19 takes the driver's default car); null for none. */
+  vehicleId?: string | null;
   /** M16's "Every week" switch (S0-101): the trip repeats on its day's weekday; holidays are skipped. */
   repeat: boolean;
 }
@@ -50,6 +52,7 @@ export type PublishFormAction =
   | { type: 'leaveAt'; time: string }
   | { type: 'arriveBy'; time: string }
   | { type: 'seats'; seats: number }
+  | { type: 'car'; vehicleId: string | null }
   | { type: 'repeat'; repeat: boolean }
   /** A whole new draft: M21's return trip (05 M21). */
   | { type: 'replace'; form: PublishForm };
@@ -117,6 +120,11 @@ export function publishFormReducer(form: PublishForm, action: PublishFormAction)
       return { ...form, arriveBy: action.time };
     case 'seats':
       return { ...form, seats: action.seats };
+    case 'car':
+      // None and "not asked yet" are the same draft: a new one would lose the publish that is being retried.
+      return (form.vehicleId ?? null) === action.vehicleId
+        ? form
+        : { ...form, vehicleId: action.vehicleId };
     case 'repeat':
       return { ...form, repeat: action.repeat };
     case 'replace':
