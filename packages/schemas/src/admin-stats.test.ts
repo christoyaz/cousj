@@ -18,6 +18,7 @@ const answer = {
   reliability: { late_cancel: '<5', no_show: 0, late_arrival: 0 },
   reports: { opened: '<5', closed: 0, median_first_action_h: 2.5 },
   sanctions: { warn: 0, suspend: 0, ban: 0 },
+  impact: null,
   by_campus: [],
 };
 
@@ -33,6 +34,10 @@ describe('parseAdminStats', () => {
   it.each([
     ['a missing block', { ...answer, trips: undefined }],
     ['another marker', { ...answer, sanctions: { warn: '<3', suspend: 0, ban: 0 } }],
+    [
+      'an impact total without its rides',
+      { ...answer, impact: { since: '2026-09-01', through: null, totals: {} } },
+    ],
     ['another word', { ...answer, sanctions: { ...answer.sanctions, ban: 'secret' } }],
     ['a negative count', { ...answer, members: { ...answer.members, total: -1 } }],
   ])('refuses %s', (_, bad) => {

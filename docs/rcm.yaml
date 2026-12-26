@@ -474,7 +474,7 @@ rows:
     # CI: pr-checks 51555161556 (2026-12-24, merge queue, cbcec2af): static, unit, db and integration jobs green
     # CI: pr-checks 51667254590 (2026-12-24, merge queue, 029979fb): static, unit, db and integration jobs green
     # reviews: the findings of the 24 Dec access reviews are fixed on main (#852, #860, account deletion and the console sign-out among them), with the inactive-author fault found after them (#970)
-    # open: issue 220 (B31, B33); PT-BOPLA-03 partial (B50), PT-BOPLA-04 and 05 wait for extras X1, X3 and X6 (08 BR-02.4)
+    # open: issue 220 (B31, B33); PT-BOPLA-03 partial (B50), PT-BOPLA-05 waits for extras X3 and X6 (08 BR-02.4)
     steps: [B09, B10, B11] # index §8 S2: B09–B11 and every schema step
     evidence:
       - supabase/tests/database/83-access-checks.test.sql

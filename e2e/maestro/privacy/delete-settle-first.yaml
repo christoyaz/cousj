@@ -5,8 +5,9 @@
 # State it needs: `pnpm demo:reset --target local` just before (it ends Joelle's account; a second run needs a reset).
 # The request wants a sign-in less than 10 minutes old, which this flow has. Sign out on the test server opens
 # Keycloak's logout page, which asks, as in auth-03. Android (the logout page); iOS has no run of it.
-# NOT RUN: never run on a device or an emulator. On the local stack on 26 Dec 2026 the server listed the disagreement
-# and scheduled her deletion; ids and strings were read from the code.
+# Run 52000362322 (26 Dec 2026) reached the delete button and tapped the keyboard instead; what follows the typed
+# address has not run in this form on a device or an emulator. On the local stack that day the server listed the disagreement and
+# scheduled her deletion.
 appId: app.cousj.dev
 tags:
   - privacy
@@ -46,10 +47,18 @@ tags:
 - tapOn:
     id: 'privacy-delete-email-input'
 - inputText: 'joelle.hayek@net.demo.usj.test'
-# The button is below the field, and stays off until the typed address is the account's.
+# For the record, with the keyboard still open: a member must be able to scroll the button fully above it. No check
+# rests on this picture; a person reads it.
+- scroll
+- scroll
+- takeScreenshot: priv-03-keyboard
+# Then close the keyboard (Back closes only the keyboard while it is up): with it open a tap on the button can land on
+# the keyboard. The button stays off until the typed address is the account's.
+- hideKeyboard
 - scrollUntilVisible:
     element:
       id: 'privacy-delete-action'
+    centerElement: true
 - tapOn:
     id: 'privacy-delete-action'
 # Keycloak's own page (no id token is sent, so it asks).

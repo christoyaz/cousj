@@ -57,6 +57,17 @@ const STATS = {
   reliability: { late_cancel: '<5', no_show: 0, late_arrival: 0 },
   reports: { opened: '<5', closed: 0, median_first_action_h: null },
   sanctions: { warn: 0, suspend: 0, ban: 0 },
+  impact: {
+    since: '2026-09-01',
+    through: '2027-03-06',
+    totals: {
+      rides: 42,
+      on_board_m: 610_000,
+      co2_g: 96_000,
+      litres_ml: 40_900,
+      money_minor: null,
+    },
+  },
   by_campus: ['CSM', 'CST'].map((code, i) => ({
     campus_id: `00000000-0000-4000-8000-0000000000c${i + 1}`,
     code,
