@@ -4,7 +4,7 @@
 
 The extras are seven optional features that come after the core loop. Each one is finished and tested on its own, one at a time, and each is behind its own switch that stays **off** until its checks pass. A chapter section tells a member how to use an extra, so **an extra that is not shipped has no section here**.
 
-> **Status.** On `main` on Sat 26 Dec 2026, **no extra is switched on**, so you see none of them and this chapter has no how-to section yet. Parts of some are built behind their switch: cars (not the profile photo), **Your impact** (the app does not show a seat price yet) and ratings. The wallet and the comforts are not built. None has been tried on a phone as part of this guide. What follows is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Each section is written when its extra passes its mini-gate (B109 checks the whole chapter).
+> **Status.** On `main` on Sat 26 Dec 2026, **no extra is switched on**, so you see none of them and this chapter has no how-to section yet. Parts of some are built behind their switch: cars (not the profile photo), **Your impact** (the app does not show a seat price yet), ratings and the Emergency screen. The wallet and the comforts are not built. None has been tried on a phone as part of this guide. What follows is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Each section is written when its extra passes its mini-gate (B109 checks the whole chapter).
 
 ## What is planned
 
