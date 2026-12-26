@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(24);
+select plan(27);
 set local search_path = "$user", public, extensions;
 
 -- The golden cases (04 §8.3). (direct_m, s_p, L_cf, k, detour share m, driver L/100 km)
@@ -115,6 +115,54 @@ set session_replication_role = origin;
 select pg_temp.arrived('ready', 20300);
 select private.job_complete_trips(now() - interval '5 minutes');
 select is((select created_at from public.impact_records), now() - interval '5 minutes', 'created_at is the job''s p_now');
+
+-- X1 (B57): the passenger's own default car is what they did not drive; the driver's car burns the detour. A car
+-- without a litres figure (electric) saves a passenger no petrol, and the default 8.0 stands in for a driver's.
+create function pg_temp.car(p_owner uuid, p_category text, p_default boolean, p_archived boolean, p_plate text)
+returns uuid language plpgsql as $$
+declare v_id uuid;
+begin
+  set local session_replication_role = replica;
+  insert into public.vehicles (owner_id, vehicle_model_id, model_year, colour, plate, is_default, archived_at)
+  select p_owner, m.id, 2020, 'grey', p_plate, p_default, case when p_archived then now() end
+  from public.vehicle_models as m where m.is_category_default and m.category = p_category::public.vehicle_category
+  returning id into v_id;
+  set local session_replication_role = origin;
+  return v_id;
+end;
+$$;
+create function pg_temp.freeze_with(p_passenger text, p_driver text) returns void
+language plpgsql as $$
+declare v_car uuid; v_driver uuid;
+begin
+  perform pg_temp.arrived('ready', 20300);
+  select t.driver_id into v_driver from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+  delete from public.vehicles;
+  if p_passenger is not null then
+    perform pg_temp.car((select user_id from tests.personas where code = 'U-ACC'), p_passenger, true, false, 'X900001');
+  else
+    -- A car that is not the default, and a default one since removed: neither counts.
+    perform pg_temp.car((select user_id from tests.personas where code = 'U-ACC'), 'large_suv', false, false, 'X900001');
+    perform pg_temp.car((select user_id from tests.personas where code = 'U-ACC'), 'pickup', true, true, 'X900002');
+  end if;
+  v_car := pg_temp.car(v_driver, p_driver, true, false, 'X900003');
+  set local session_replication_role = replica;
+  update public.trips set vehicle_id = v_car where id = 'a2800000-0000-4000-8000-000000000001';
+  set local session_replication_role = origin;
+  perform private.job_complete_trips(now());
+end;
+$$;
+update public.profile_private set commute_counterfactual = 'drive_alone'
+where user_id = (select user_id from tests.personas where code = 'U-ACC');
+select pg_temp.freeze_with('large_suv', 'small_city');
+select results_eq($$select l_cf_per_100km, litres_avoided_ml, co2_avoided_g from public.impact_records$$,
+  $$values (13.1000::numeric(7,4), 2575, 6046)$$, 'the passenger''s default car, less the detour in the driver''s car');
+select pg_temp.freeze_with('electric', 'small_city');
+select results_eq($$select l_cf_per_100km, litres_avoided_ml, co2_avoided_g from public.impact_records$$,
+  $$values (null::numeric(7,4), 0, 0)$$, 'an electric car not driven saves no petrol, and keeps its record');
+select pg_temp.freeze_with(null, 'electric');
+select results_eq($$select l_cf_per_100km, litres_avoided_ml, co2_avoided_g from public.impact_records$$,
+  $$values (8.0000::numeric(7,4), 1528, 3587)$$, 'no default car: 8.0; an electric driver''s detour at 8.0 too');
 
 -- A failure in the figures never holds a trip back.
 select pg_temp.arrived('ready', 20300);
