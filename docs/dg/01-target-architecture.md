@@ -120,7 +120,7 @@ The load-test targets: search p95 under 300 ms, publish p95 under 500 ms, a Real
 4. Add a read replica of the database for search if it is needed.
 5. Put a cache or CDN in front of the map files if USJ's bandwidth is a concern.
 
-None of these steps has a runbook yet (the planned runbook is RB-SCALE-OUT, chapter 15), and the repository holds no second-VM compose file.
+[RB-SCALE-OUT](../runbooks/scale-out.md) describes the path; none of these steps has been run, and the repository holds no second-VM compose file.
 
 ## Verification
 

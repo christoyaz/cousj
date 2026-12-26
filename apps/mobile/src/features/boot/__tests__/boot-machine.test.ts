@@ -99,6 +99,60 @@ describe('decideBoot (05 §6.1)', () => {
     });
   });
 
+  it('shows the deletion-scheduled page first, whatever else the account is (B43)', () => {
+    const dueAt = '2027-01-03T09:00:00+00:00';
+    for (const account of [
+      { status: 'active' as const, onboarded: true },
+      { status: 'active' as const, onboarded: false },
+      { status: 'suspended' as const, onboarded: true },
+      { status: 'banned' as const, onboarded: true },
+    ]) {
+      expect(decideBoot({ ...base, account: { ...account, deletionDueAt: dueAt } })).toEqual({
+        kind: 'deletionScheduled',
+        dueAt,
+        offline: false,
+      });
+    }
+  });
+
+  it('asks for an update or says maintenance before the deletion-scheduled page, online (B43)', () => {
+    const account = {
+      status: 'active' as const,
+      onboarded: true,
+      deletionDueAt: '2027-01-03T09:00:00+00:00',
+    };
+    expect(decideBoot({ ...base, config: { ...config, maintenance: true }, account })).toEqual({
+      kind: 'updateRequired',
+      reason: 'maintenance',
+    });
+    expect(
+      decideBoot({
+        ...base,
+        build: { version: '0.0.1', platform: base.build.platform },
+        account,
+      }),
+    ).toEqual({ kind: 'updateRequired', reason: 'version' });
+  });
+
+  it('keeps the deletion-scheduled page offline, from the cached date (B43)', () => {
+    const dueAt = '2027-01-03T09:00:00+00:00';
+    expect(
+      decideBoot({
+        ...base,
+        online: false,
+        config: null,
+        account: { status: 'active', onboarded: true, deletionDueAt: dueAt },
+      }),
+    ).toEqual({ kind: 'deletionScheduled', dueAt, offline: true });
+  });
+
+  it('a member with no scheduled deletion is routed as before', () => {
+    expect(decideBoot({ ...base, account: { ...member, deletionDueAt: null } })).toEqual({
+      kind: 'active',
+      offline: false,
+    });
+  });
+
   it('sends a member who has not finished the first run to onboarding', () => {
     expect(decideBoot({ ...base, account: { status: 'active', onboarded: false } })).toEqual({
       kind: 'needsOnboarding',

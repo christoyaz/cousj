@@ -3,7 +3,18 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { renderWithI18n } from '../test/render';
+import { recordOpenedUrl, resetOpenedUrl } from '../lib/open-link';
 import { RibbonFrame, useTopOffset } from './RibbonFrame';
+
+let mockE2e = false;
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: {
+    get expoConfig() {
+      return { extra: { appEnv: 'e2e', e2eBuild: mockE2e } };
+    },
+  },
+}));
 
 function Page() {
   const { top } = useSafeAreaInsets();
@@ -35,5 +46,25 @@ describe('RibbonFrame', () => {
     );
     expect(screen.queryByTestId('ribbon-head')).toBeNull();
     expect(screen.getByTestId('page')).toHaveTextContent('0/0');
+  });
+
+  it('shows the last opened link under the ribbon of an e2e build only', async () => {
+    resetOpenedUrl();
+    recordOpenedUrl('https://waze.com/ul?ll=33.98000%2C35.62000&navigate=yes');
+    mockE2e = true;
+    await renderWithI18n(
+      <RibbonFrame appEnv="e2e">
+        <Page />
+      </RibbonFrame>,
+    );
+    expect(screen.getByTestId('e2e.url-log')).toBeOnTheScreen();
+    await screen.unmount();
+    mockE2e = false;
+    await renderWithI18n(
+      <RibbonFrame appEnv="staging">
+        <Page />
+      </RibbonFrame>,
+    );
+    expect(screen.queryByTestId('e2e.url-log')).toBeNull();
   });
 });

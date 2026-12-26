@@ -9,6 +9,8 @@ import type { MapLocationPorts } from '../map-location';
 import type { MapUrls } from '../map-style';
 import { CHIP_IMAGE } from '../chip-layers';
 import { MARKER_IMAGES } from '../marker-images';
+import { CLUSTER_IMAGE } from '../cluster-layers';
+import { OTHER_IMAGE } from '../other-layers';
 import { MARKER_IMAGE, ROUTE_LAYER_IDS, routeLayerStyles } from '../route-layers';
 import { RouteMap } from '../RouteMap';
 
@@ -154,6 +156,8 @@ describe('RouteMap', () => {
         MARKER_IMAGE.campus,
         MARKER_IMAGE.campusBlock,
         CHIP_IMAGE,
+        OTHER_IMAGE,
+        CLUSTER_IMAGE,
         ...[1, 2, 3, 4].flatMap((n) => [MARKER_IMAGE.stop(n, false), MARKER_IMAGE.stop(n, true)]),
       ].sort(),
     );
@@ -376,6 +380,28 @@ describe('RouteMap', () => {
         geometry: { type: 'Point', coordinates: [ZOUK.lng, ZOUK.lat] },
       }),
     ]);
+  });
+
+  it('draws the other drivers under my route and their circles under the chips', async () => {
+    await renderWithI18n(
+      <RouteMap
+        urls={URLS}
+        locationPorts={NEVER_ASKED}
+        route={[KASLIK, CST]}
+        campus={{ at: CST, code: 'CST' }}
+        others={[{ at: ZOUK, parts: [[ZOUK, CST]], text: 'Pickup 07:24' }]}
+      />,
+    );
+    const drawn = layers();
+    expect(drawn.indexOf('cousj-other-route')).toBeLessThan(drawn.indexOf('cousj-route'));
+    expect(drawn).toEqual(expect.arrayContaining(['cousj-other-starts', 'cousj-other-chips']));
+    // The circles are alternatives: my pins and the selected start stay on top (07 §5.3); the chips go above them.
+    expect(drawn.indexOf('cousj-other-starts')).toBeLessThan(drawn.indexOf('cousj-my-pickup-pin'));
+    expect(drawn.indexOf('cousj-other-starts')).toBeLessThan(drawn.indexOf('cousj-departure-pin'));
+    expect(drawn.indexOf('cousj-other-chips')).toBeGreaterThan(
+      drawn.indexOf('cousj-my-pickup-pin'),
+    );
+    expect(data('cousj-other-starts').features).toHaveLength(1);
   });
 
   it('mounts neither extra source when the screen gives no preview and no dot', async () => {
