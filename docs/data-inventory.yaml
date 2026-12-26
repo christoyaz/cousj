@@ -7536,7 +7536,12 @@ entries:
     purpose: 'the model of the car, to recognise it at pickup'
     sensitivity: M
     source: member
-    visible_to: ['self (the owner)', 'members in the ride context (a car not archived)']
+    visible_to:
+      [
+        'self (the owner)',
+        'members in the ride context (a car not archived)',
+        'moderators and admins on the member page (admin_get_user, audited)',
+      ]
     legal_basis: membership
     retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
     retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
@@ -7547,7 +7552,12 @@ entries:
     purpose: 'the model year'
     sensitivity: M
     source: member
-    visible_to: ['self (the owner)', 'members in the ride context (a car not archived)']
+    visible_to:
+      [
+        'self (the owner)',
+        'members in the ride context (a car not archived)',
+        'moderators and admins on the member page (admin_get_user, audited)',
+      ]
     legal_basis: membership
     retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
     retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
@@ -7558,7 +7568,12 @@ entries:
     purpose: 'the colour, to recognise the car at pickup'
     sensitivity: M
     source: member
-    visible_to: ['self (the owner)', 'members in the ride context (a car not archived)']
+    visible_to:
+      [
+        'self (the owner)',
+        'members in the ride context (a car not archived)',
+        'moderators and admins on the member page (admin_get_user, audited)',
+      ]
     legal_basis: membership
     retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
     retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
@@ -7569,7 +7584,8 @@ entries:
     purpose: 'the plate, to recognise the car at pickup'
     sensitivity: P
     source: member
-    visible_to: ['self (the owner)']
+    visible_to:
+      ['self (the owner)', 'moderators and admins on the member page (admin_get_user, audited)']
     legal_basis: membership
     retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
     retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
@@ -7602,7 +7618,8 @@ entries:
     purpose: 'the car preselected for a new trip'
     sensitivity: M
     source: member
-    visible_to: ['self (the owner)']
+    visible_to:
+      ['self (the owner)', 'moderators and admins on the member page (admin_get_user, audited)']
     legal_basis: membership
     retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
     retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
