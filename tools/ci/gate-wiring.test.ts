@@ -13,10 +13,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join, matchesGlob, posix } from 'node:path';
+import { delimiter, dirname, join, matchesGlob, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { SPLINTER_CACHE, SPLINTER_SHA256, SPLINTER_URL } from '../checks/advisors.ts';
 import { LOCAL_CLIENT_SECRET } from '../keycloak/realm.ts';
 import { DEFAULT_LAN_IP, stackEnv } from '../dev/lan-env.ts';
 import { decide, RUNNING_LIMIT_MS } from './ci-ok.ts';
@@ -644,6 +645,49 @@ describe('CI caches: a pull request run restores only, a run on main saves', () 
         }
       }
     }
+  });
+});
+
+// Sat 26 Dec 2026 (B03a): db:advisors failed three times in two days because splinter.sql answered HTTP 503, each
+// time after every real check had passed. The db job keeps the pinned file between runs; advisors.ts still checks
+// its SHA-256 on every use, so a restored file is trusted no further than a downloaded one.
+describe('splinter.sql is kept between runs (design 09 §4.14)', () => {
+  type Step = {
+    id?: string;
+    uses?: string;
+    if?: string;
+    run?: string;
+    with?: Record<string, unknown>;
+  };
+  const steps =
+    (
+      parse(repoFile('.github/workflows/pr-checks.yml')) as {
+        jobs: Record<string, { steps?: Step[] }>;
+      }
+    ).jobs['db']?.steps ?? [];
+  const restoreAt = steps.findIndex((step) => step.id === 'splinter-cache');
+  const restore = steps[restoreAt];
+  const saveAt = steps.findIndex((step) =>
+    (step.if ?? '').includes('steps.splinter-cache.outputs.cache-hit'),
+  );
+  const advisorsAt = steps.findIndex((step) => step.run === 'pnpm db:advisors');
+
+  it('is restored before db:advisors and saved after it', () => {
+    expect(restore?.uses).toMatch(/^actions\/cache\/restore@[0-9a-f]{40}$/);
+    expect(advisorsAt).toBeGreaterThan(restoreAt);
+    expect(saveAt).toBeGreaterThan(advisorsAt);
+    expect(steps[saveAt]?.uses).toMatch(/^actions\/cache\/save@[0-9a-f]{40}$/);
+  });
+
+  it('is keyed on the pinned commit and checksum of advisors.ts, with no fallback key', () => {
+    const commit = /\/splinter\/([0-9a-f]{40})\/splinter\.sql$/.exec(SPLINTER_URL)?.[1] ?? '';
+    expect(commit).toHaveLength(40);
+    expect(restore?.with?.['key']).toBe(`splinter-${commit}-${SPLINTER_SHA256}`);
+    expect(restore?.with).not.toHaveProperty('restore-keys');
+  });
+
+  it('holds the folder advisors.ts reads', () => {
+    expect(restore?.with?.['path']).toBe(dirname(SPLINTER_CACHE));
   });
 });
 
