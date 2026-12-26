@@ -28,7 +28,9 @@ describe('docs:pdf', () => {
     expect(args).toContain('--toc');
     // pandoc's own Markdown wraps the cells of a wide table; its GFM reader lets them run off the page.
     // Raw TeX in a chapter would run inside LaTeX and could read or write files.
-    expect(args).toContain('--from=markdown-raw_tex-raw_attribute-yaml_metadata_block');
+    expect(args).toContain(
+      '--from=markdown-raw_tex-raw_attribute-yaml_metadata_block-tex_math_dollars',
+    );
     expect(args).toContain('--pdf-engine=lualatex');
     expect(args).toContain('--include-in-header=tools/docs/pdf-header.tex');
     expect(args).toContain('--lua-filter=tools/docs/pdf-tables.lua');
@@ -47,6 +49,17 @@ describe('docs:pdf', () => {
     const args = pandocArgs(doc, build);
     expect(args.slice(0, 3)).toEqual(doc.sources);
     expect(args).toContain('--resource-path=docs/td:docs/generated');
+  });
+
+  // A picture that floats past a long table pushed the rest of a page off the sheet: text was lost.
+  it('keeps every figure where it stands', () => {
+    expect(read('tools/docs/pdf-header.tex')).toContain('\\floatplacement{figure}{H}');
+  });
+
+  // Raw LaTeX in a heading has no text for the PDF's bookmarks: the code in it vanished from them.
+  it('leaves the code of a heading to pandoc', () => {
+    expect(read('tools/docs/pdf-code.lua')).toContain("traverse = 'topdown'");
+    expect(read('tools/docs/pdf-code.lua')).toContain('Header = function(header)');
   });
 
   it('reports the characters no font has', () => {
