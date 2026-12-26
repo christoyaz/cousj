@@ -80,7 +80,7 @@ let mockFocus: HomeFocusQuery = { status: 'ready', focus: null, position: false 
 jest.mock('../home-focus', () => ({ useHomeFocus: () => mockFocus }));
 jest.mock('../../offline-card', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { OfflineCardEntry: () => <Text testID="home.offlineCard">Your next ride</Text> };
+  return { OfflineCardEntry: () => <Text testID="home.offlineCard" /> };
 });
 const mockZoomBy = jest.fn();
 let mockMapProps: { focus?: unknown; showPosition?: boolean } = {};
