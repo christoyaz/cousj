@@ -1,0 +1,73 @@
+// The 13 months of the fuel-snapshots bucket (design 01 §11; x3-pricing-impact §2.3; B69). Storage is in memory.
+import assert from 'node:assert/strict';
+import { cutoffOf, MAX_PRUNED, prune, type Entry, type PruneStorage } from './prune.ts';
+
+const NOW = Date.parse('2027-03-15T12:00:00Z');
+const OLD = '2026-01-10T08:00:00Z';
+const NEW = '2027-03-01T08:00:00Z';
+const hash = (n: number): string => n.toString(16).padStart(64, '0');
+
+function memory(files: Record<string, string | null>, failing: string[] = []) {
+  const left = new Map(Object.entries(files));
+  const listed: string[] = [];
+  const storage: PruneStorage = {
+    list(prefix) {
+      listed.push(prefix);
+      const under = prefix === '' ? '' : `${prefix}/`;
+      const found = new Map<string, Entry>();
+      for (const [path, createdAt] of left) {
+        if (!path.startsWith(under)) continue;
+        const [name = '', ...rest] = path.slice(under.length).split('/');
+        const folder = rest.length > 0;
+        found.set(name, { name, folder, createdAt: folder || !createdAt ? null : createdAt });
+      }
+      return Promise.resolve([...found.values()]);
+    },
+    remove(path) {
+      if (failing.includes(path)) return Promise.resolve(false);
+      left.delete(path);
+      return Promise.resolve(true);
+    },
+  };
+  return { storage, left, listed };
+}
+
+Deno.test('thirteen months back, never a day later at a month end', () => {
+  assert.equal(new Date(cutoffOf(NOW)).toISOString(), '2026-02-15T12:00:00.000Z');
+  assert.equal(
+    new Date(cutoffOf(Date.parse('2027-03-31T00:00:00Z'))).toISOString(),
+    '2026-02-28T00:00:00.000Z',
+  );
+});
+
+Deno.test('removes the pages stored before that, of every source, and no other', async () => {
+  const old = `ipt/2026-01-09/${hash(1)}.html`;
+  const sheet = `bdl/2026-01-09/${hash(2)}.xls`;
+  const young = `ipt/2027-02-26/${hash(3)}.html`;
+  const stored = `ipt/2026-01-09/${hash(4)}.html`;
+  const run = memory({ [old]: OLD, [sheet]: OLD, [young]: NEW, [stored]: NEW });
+  assert.deepEqual(await prune(run.storage, NOW), { removed: 2, failed: 0 });
+  assert.deepEqual([...run.left.keys()].sort(), [stored, young].sort());
+  // A folder of recent tables is not even opened.
+  assert.ok(!run.listed.includes('ipt/2027-02-26'));
+});
+
+Deno.test('leaves alone what it did not name, and a file whose age is unknown', async () => {
+  const files = {
+    [`ipt/2026-01-09/notes.txt`]: OLD,
+    [`ipt/latest/${hash(1)}.html`]: OLD,
+    [`Other/2026-01-09/${hash(2)}.html`]: OLD,
+    [`ipt/2026-01-09/${hash(3)}.html`]: null,
+  };
+  const run = memory(files);
+  assert.deepEqual(await prune(run.storage, NOW), { removed: 0, failed: 0 });
+  assert.equal(run.left.size, 4);
+});
+
+Deno.test('one run removes a bounded number, and counts what could not be removed', async () => {
+  const files: Record<string, string> = {};
+  for (let n = 0; n < MAX_PRUNED + 5; n += 1) files[`ipt/2026-01-09/${hash(n)}.html`] = OLD;
+  const run = memory(files, [`ipt/2026-01-09/${hash(0)}.html`]);
+  assert.deepEqual(await prune(run.storage, NOW), { removed: MAX_PRUNED - 1, failed: 1 });
+  assert.equal(run.left.size, 6);
+});
