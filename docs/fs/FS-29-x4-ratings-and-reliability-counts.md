@@ -28,7 +28,7 @@
 
 <!-- hand:flows -->
 
-1. After arrival the wrap-up (M40) offers "Rate <name>"; `ratings.prompt_after_arrival` later, each side that has not rated gets `rating.requested`.
+1. After arrival the wrap-up (M40) offers "Rate \<name>"; `ratings.prompt_after_arrival` later, each side that has not rated gets `rating.requested`.
 2. On M48 the member gives 1 to 5 stars, optionally "What went well?" tags, and taps Done.
 3. The rating stays hidden. When the other side rates the same seat, both are revealed and each side gets `rating.revealed`.
 4. A member reads their own figures and reliability counts on M49. Others see them on the person card, on a searched ride's driver card and, as counts, on a driver's requests.
