@@ -185,6 +185,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.push_catalogue(text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.push_catalogue(text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.push_catalogue(text)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.push_muted(uuid, text, jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.push_muted(uuid, text, jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.push_muted(uuid, text, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.call_function(text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.call_function(text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.call_function(text)', false);
