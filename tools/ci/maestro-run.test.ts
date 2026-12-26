@@ -130,6 +130,14 @@ describe('what a flow is given', () => {
     expect(flowEnv('publish/one-day-to-campus.yaml', now)).toEqual({});
   });
 
+  // map-01 part 2 and priv-01 search for the same seeded trip as find-01, so the lane can run them too.
+  it.each(['map/sheet-heights-results.yaml', 'privacy/location-denied-works.yaml'])(
+    'gives %s the searcher and the day, as the search flow',
+    (flow) => {
+      expect(flowEnv(flow, now)).toEqual(searcher('Tomorrow'));
+    },
+  );
+
   it.each([
     'requests/declined.yaml',
     'requests/withdrawn.yaml',
@@ -166,6 +174,20 @@ describe('what a flow is given', () => {
     );
     expect(flowSql('requests/withdrawn.yaml')).toBeUndefined();
     expect(flowSql('requests/accept-with-warning.yaml')).toBeUndefined();
+  });
+
+  // notif-01 needs a trip change in the passenger's inbox, and each attempt starts from a fresh reset, so no earlier
+  // flow can leave one there: the driver edits the seed's T1 (Maya rides it) through the app's own RPC.
+  it('leaves a trip change in the inbox before the inbox flow', () => {
+    const sql = flowSql('notifications/inbox-routes.yaml') ?? '';
+    for (const part of [
+      'public.update_trip(',
+      'karim.haddad@net.demo.usj.test',
+      'maya.khoury@net.demo.usj.test',
+      'set local role authenticated',
+      'raise exception',
+    ])
+      expect(sql).toContain(part);
   });
 
   // Extras ship switched off; their flows turn the flag on in the local database, which the next reset undoes.

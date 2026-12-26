@@ -1,10 +1,16 @@
 {
-  "$comment": "Reference places of the demo seed beyond the demo layer's own points (design 02 §14.4, B23): public places only (a town centre, a neighbourhood), never a home and never a campus gate. Each point is the OpenStreetMap place node of that name, rounded to four decimals (about 10 m), so it is an approximate public point; the file is read by tools/seed/seed.ts and checked by tools/seed/seed-places.test.ts. Ajaltoun is in Kesrouan; Mina, Bramiyeh and Ksara were chosen so that no regional place sits within about 400 m of an older one; Sodeco, in the design's list, has no place node in the extract, so Gemmayzeh (next to it) stands in; Sassine, Dora, Zalka, Antelias, Jal el Dib and the others of the list are already in demo.json.",
+  "$comment": "`corrected` holds the OpenStreetMap node of a place whose demo.json point is over 1 km from it: a host that does not yet have the place takes it into `places` (staging keeps its earlier point), the demo trips keep their own point (read from the same tiles, 26 December 2026). Reference places of the demo seed beyond the demo layer's own points (design 02 §14.4, B23): public places only (a town centre, a neighbourhood), never a home and never a campus gate. Each point is the OpenStreetMap place node of that name, rounded to four decimals (about 10 m), so it is an approximate public point; the file is read by tools/seed/seed.ts and checked by tools/seed/seed-places.test.ts. Ajaltoun is in Kesrouan; Mina, Bramiyeh and Ksara were chosen so that no regional place sits within about 400 m of an older one; Sodeco, in the design's list, has no place node in the extract, so Gemmayzeh (next to it) stands in; Sassine, Dora, Zalka, Antelias, Jal el Dib and the others of the list are already in demo.json.",
   "source": {
     "licence": "ODbL-1.0",
     "attribution": "© OpenStreetMap contributors",
     "origin": "https://tiles.openfreemap.org/planet (OpenFreeMap vector tiles of OpenStreetMap, place layer)",
     "fetched": "2026-12-24"
+  },
+  "corrected": {
+    "Zouk Mosbeh": [35.6152, 33.9559],
+    "Jdeideh": [35.5704, 33.8922],
+    "Mansourieh": [35.5665, 33.8575],
+    "Beit Mery": [35.6033, 33.8663]
   },
   "places": [
     {
