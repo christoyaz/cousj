@@ -1,5 +1,5 @@
 // The public pages of B43 (design 01 §7.1, 08 §20.8): `pnpm www:gen` writes www/ (what a deploy copies to the host's
-// www folder) and www-pending/ (frames that a deploy never copies) from the latest published privacy notice and
+// www folder) and www-pending/ (pages a deploy never copies yet) from the latest published privacy notice and
 // charter. The text is read from the migrations (the last `private.publish_legal_document` call of each kind wins),
 // so the pages and the app show the same words; tools/www/build.test.ts turns red when the two differ.
 // The pages are plain HTML: no script, no frame, no form, no image, one same-origin style sheet, and every text is
@@ -24,7 +24,7 @@ export const PAGES = [
   { path: 'charter/index.html', kind: 'charter' },
 ] as const;
 
-/** The frames of pages whose wording is not decided: outside www/, so no deploy copies them. */
+/** Pages not published yet: outside www/, so no deploy copies them. */
 export const FRAME_PAGES = [{ path: 'www-pending/delete-account/index.html' }] as const;
 
 // The body of a text sits between two `$legal$` tags (the published texts' own form); the rest of a migration is read with its comments removed,
@@ -277,12 +277,47 @@ export function renderPage(text: { title: string; bodyMd: string; version?: stri
   );
 }
 
-/** The frame of the account-deletion page: no wording of its own until the student decides it. */
-export function renderFrame(): string {
-  return shell(
-    'Delete your account · CoUSJ',
-    '<h1>Delete your account</h1>\n<p>The text of this page is not published yet.</p>',
-  );
+/** The address the latest privacy notice gives for requests about data (the page shows the same one, never its own). */
+export function contactAddress(noticeMd: string): string {
+  const found =
+    /^- Contact for questions and requests about your data: ([^\s@]+@[^\s@]*[^\s@.])\.?$/mu.exec(
+      noticeMd,
+    )?.[1];
+  if (found === undefined) throw new Error('the privacy notice gives no address for requests');
+  return found;
+}
+
+// Only what the published notice already says: no new promise (the PC manager's decision for the student, 26 Dec 2026).
+const DELETE_PAGE = (address: string): string => `CoUSJ is a carpool app for the USJ community. This is the competition version: a student project, meant to hold invented data only.
+
+## In the app
+
+Open Profile, Privacy centre, "Delete my account". You may be asked to sign in again to confirm. It cannot be undone.
+
+## If you no longer have the app
+
+If you no longer have the app, install it again, sign in with your USJ account and delete your account there.
+
+If you cannot, write to ${address}. We first check who you are with your USJ sign-in.
+
+## When
+
+Your account is deleted within 10 days of your request, and never before the seventh day. Three things can make it later than the tenth day, only until they end: a trip in progress, a seat of yours that is under a disagreement staff have not decided, and a late arrival or no-show that you or the other person can still contest.
+
+## What is deleted
+
+Your account and sign-in, your profile, your saved home point, your blocks, push addresses, notifications, the messages you sent (a copy attached to a report stays with the report), your records of cancellations, no-shows and late arrivals, and the sign-in service's own log entries about you. The exact points of your own trips and of your ride requests are removed.
+
+## What stays
+
+Finished trips and bookings, without your name, for up to 12 months; reports and disagreements involving you, for staff, without your name on the record (a copy of what was filed, with names as filed, stays inside a report until 12 months after it is closed); moderators' decisions; your consent records, without your name, for 12 months; and records of who did what, which hold only a number. If a report about you is still open, a suspension is still running or you are banned, we keep a one-way code, with no name and no e-mail, so a new account cannot start while it stands. Copies in backups are replaced as the privacy notice says.
+
+The full text is in the privacy notice on this site.
+`;
+
+/** The account-deletion page (08 §20.11): written outside www/ until the Play listing starts. */
+export function renderDeletePage(address: string): string {
+  return renderPage({ title: 'Delete your account', bodyMd: DELETE_PAGE(address) });
 }
 
 /** The site's front page: what `GET /` answers (the uptime probe reads it) and the two links. */
@@ -361,7 +396,8 @@ export function generatedFiles(migrationsDir: string): Map<string, string> {
   }
   files.set('www/index.html', renderIndex());
   files.set('www/site.css', siteCss());
-  for (const frame of FRAME_PAGES) files.set(frame.path, renderFrame());
+  const address = contactAddress(texts.get('privacy_notice')?.bodyMd ?? '');
+  for (const frame of FRAME_PAGES) files.set(frame.path, renderDeletePage(address));
   return files;
 }
 
