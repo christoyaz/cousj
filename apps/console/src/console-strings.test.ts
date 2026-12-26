@@ -65,6 +65,7 @@ describe('the console’s strings', () => {
   });
 
   it('is what the component tests run on', () => {
+    expect(Object.keys(en).filter((key) => key.startsWith('settings.about.'))).toEqual([]);
     expect(Object.hasOwn(en, 'common.cancel')).toBe(false);
     expect(Object.hasOwn(en, 'common.signOut')).toBe(true);
   });

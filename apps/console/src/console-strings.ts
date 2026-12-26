@@ -5,6 +5,7 @@
 // Kept: every `console.` key; the families whose member only the server names (`errors.<code>`, the settings'
 // `settings.<key>.help`); and every other key that the console's sources, or the packages it takes code from,
 // write: as a literal (a plural by its base name), or as the start of a template or concatenated key.
+// `console:dev` works the set out when it first reads en.json: restart it after writing a key from another group.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -17,12 +18,13 @@ const STARTS = [/`((?:[A-Za-z]\w*\.)+[\w.]*)\$\{/gu, /['"]((?:[A-Za-z]\w*\.)+)['
 // A sentence that takes another one in: $t(key) or $t(key, options).
 const NESTED = /\$t\(\s*([\w.]+)/gu;
 
-/** The files whose keys count: the console's and the shared packages', tests left out. */
+/** The files whose keys count: the console's and the shared packages', tests and this file left out. */
 export function consoleSourceFiles(root: string = join(import.meta.dirname, '../../..')): string[] {
   const folders = ['apps/console/src', 'packages/api-client/src', 'packages/schemas/src'];
   return folders.flatMap((folder) =>
     readdirSync(join(root, folder), { recursive: true, encoding: 'utf8' })
-      .filter((file) => /\.tsx?$/u.test(file) && !/\.test\.tsx?$/u.test(file))
+      // This file names key starts to match them, not to show them.
+      .filter((file) => /\.tsx?$/u.test(file) && !/\.test\.tsx?$|^console-strings\.ts$/u.test(file))
       .map((file) => join(root, folder, file)),
   );
 }
@@ -66,11 +68,9 @@ export function ownStrings() {
   return {
     name: 'console-strings',
     enforce: 'pre' as const,
-    transform(this: { addWatchFile(file: string): void }, code: string, id: string) {
+    transform(code: string, id: string) {
       if (!/[\\/]i18n[\\/]en\.json$/u.test(id)) return null;
       const catalogue = JSON.parse(code) as Catalogue;
-      // The dev server works the set out again when one of these changes.
-      for (const file of consoleSourceFiles()) this.addWatchFile(file);
       return { code: JSON.stringify(consoleStrings(catalogue, consoleSources())), map: null };
     },
   };
