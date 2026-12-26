@@ -405,6 +405,16 @@ export const catalogue: Record<string, ComponentType> = {
       <ui.QuickReplies replies={[{ code: 'a', label: S.disabled }]} disabled onSend={noop} />
     </Stack>
   ),
+  RadioRow: () => {
+    const { seats, setSeats } = useSample();
+    return (
+      <Stack>
+        <ui.RadioRow label={S.onMyWay} checked={seats === 1} onPress={() => setSeats(1)} />
+        <ui.RadioRow label={S.atTheGate} checked={seats === 2} onPress={() => setSeats(2)} />
+        <ui.RadioRow label={S.disabled} checked={false} disabled onPress={noop} />
+      </Stack>
+    );
+  },
   RouteCard: () => (
     <Stack>
       <ui.RouteCard
