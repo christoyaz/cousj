@@ -4,13 +4,13 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(12);
+select plan(15);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
 language sql stable as $$ select p.user_id from tests.personas as p where p.code = p_code $$;
 -- A copy of T1 p_n weeks later with U-ACC's standing seat on it (SB1), or a one-off seat of U-PIN.
-create function pg_temp.week(p_n integer, p_weekly boolean default true) returns void
+create function pg_temp.week(p_n integer, p_weekly boolean default true, p_at timestamptz default null) returns void
 language plpgsql volatile as $$
 declare
   v_id constant uuid := ('a2800000-0000-4000-8000-0000000002' || lpad(p_n::text, 2, '0'))::uuid;
@@ -24,10 +24,10 @@ begin
     1320, 'a5700000-0000-4000-8000-000000000001', ((t.departure_at + d) at time zone 'Asia/Beirut')::date
   from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
   insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, pickup_offset_s,
-    window_start_at, window_end_at, edit_seq_seen, leg_duration_s, series_booking_id)
+    window_start_at, window_end_at, edit_seq_seen, leg_duration_s, series_booking_id, confirmed_at)
   select t.id, pg_temp.uid(case when p_weekly then 'U-ACC' else 'U-PIN' end), t.driver_id, 'confirmed', 'Zouk Mosbeh',
     660, t.departure_at, t.window_end_at, t.edit_seq, 660,
-    case when p_weekly then 'a3700000-0000-4000-8000-000000000001'::uuid end
+    case when p_weekly then 'a3700000-0000-4000-8000-000000000001'::uuid end, coalesce(p_at, now())
   from public.trips as t where t.id = v_id;
 end;
 $$;
@@ -76,6 +76,20 @@ select is(pg_temp.told() || ' ' || pg_temp.free_to_departure(5), '1 false', 'a s
 select pg_temp.week(7);
 select is(pg_temp.told(), 2, 'dearer than week 4, the one before it');
 
+-- The renewal writes a seat at its own instant, maybe while the passenger is the caller.
+update public.vehicle_models set l_per_100km = 25 where slug = 'fixture-hatch';
+insert into public.push_tokens (user_id, token, platform, app_version)
+values (pg_temp.uid('U-ACC'), 'ExponentPushToken[b70renewal]', 'android', '1.0.0');
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.uid('U-ACC'))::text, true);
+select pg_temp.week(8, true, now() + interval '1 day');
+select set_config('request.jwt.claims', '', true);
+select is(pg_temp.told(), 3, 'told whoever the caller is');
+select is((select o.not_before from private.notification_outbox as o
+  join public.notifications as n on n.id = o.notification_id
+  where n.ctx ->> 'booking_id' = (pg_temp.seat(8)).id::text), (pg_temp.seat(8)).confirmed_at,
+  'and pushed no earlier than the seat is confirmed');
+select pg_temp.week(9, true, now() - interval '1 year');
+select ok((pg_temp.seat(9)).fuel_price_id is null, 'priced at its own instant, when no fuel price was in force');
 select is((select private.push_catalogue('booking.renewed_price_up') ->> 'priority'), 'high', 'it is pushed');
 select ok(not has_function_privilege('authenticated', 'private.previous_week_lock(uuid, uuid)', 'execute'),
   'no client reads another week');
