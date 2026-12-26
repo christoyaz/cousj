@@ -929,7 +929,7 @@ Deno.test('a left-out calendar parts nothing, and nested ones are read once', ()
   const calendar = FILTER.slice(
     FILTER.indexOf('<table id="o"'),
     FILTER.lastIndexOf('<input type="hidden" name="a"'),
-  );
+  ).trim();
   refused({
     'a figure around a calendar': layoutPage({ later: `<p>2,9${calendar}45,000</p>` }),
     'a title around a calendar': layoutPage({
