@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(37);
+select plan(39);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -167,6 +167,27 @@ select set_eq($$ select pg_temp.muted() $$, array['message.new'], 'messages off 
 
 select is(pg_temp.only_off('saved_rides'), pg_temp.all_on_but('saved_rides'), 'only saved rides is saved off');
 select set_eq($$ select pg_temp.muted() $$, array['saved_search.match'], 'saved rides off mutes its own events only');
+
+-- The same on a first save, which inserts the row: the upsert's two branches are written apart.
+create function pg_temp.first_save(p_switch text) returns jsonb
+language plpgsql as $$
+begin
+  delete from public.notification_preferences where member_id = pg_temp.uid('U-ACC');
+  return pg_temp.only_off(p_switch);
+end;
+$$;
+select is(
+  (select jsonb_object_agg(s, pg_temp.first_save(s)) from unnest(array[
+    'requests', 'trip_changes', 'reminders', 'messages', 'saved_rides']) as s),
+  (select jsonb_object_agg(s, pg_temp.all_on_but(s)) from unnest(array[
+    'requests', 'trip_changes', 'reminders', 'messages', 'saved_rides']) as s),
+  'a first save stores each switch in its own place');
+
+-- Null keeps every switch, not only the one tried above.
+select pg_temp.run('U-ACC', $$select public.set_notification_preferences(false, false, false, false, false)$$);
+select is(pg_temp.run('U-ACC', $$select public.set_notification_preferences(null, null, null, null, null)$$),
+  '{"requests": false, "trip_changes": false, "reminders": false, "messages": false, "saved_rides": false}'::jsonb,
+  'null keeps each of the five as it was');
 
 -- Back to everything off, as the next sections expect.
 select pg_temp.run('U-ACC', $$select public.set_notification_preferences(false, false, false, false, false)$$);
