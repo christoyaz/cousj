@@ -36,6 +36,13 @@ export function ReportDeparted({ d }: { d: ReportDetail }) {
   const [outcome, setOutcome] = useState<'recorded' | 'lifted' | 'stillBanned' | null>(null);
   const [reference, setReference] = useState(() => crypto.randomUUID().slice(0, 8));
   const inFlight = useRef(false);
+  // The report has read as closed since the decision: a later reopen drops the sentence that says it is closed.
+  const [seenClosed, setSeenClosed] = useState(false);
+  if (outcome === 'recorded' && !seenClosed && d.status === 'actioned') setSeenClosed(true);
+  if (seenClosed && d.status !== 'actioned') {
+    setSeenClosed(false);
+    setOutcome(null);
+  }
   const heading = useFocusWhen(outcome !== null);
 
   const send = useMutation({
@@ -74,6 +81,8 @@ export function ReportDeparted({ d }: { d: ReportDetail }) {
   const lift = departed.banInForce && staff.admin;
   // A dialog whose step the report's new state no longer offers closes itself.
   const open = asked !== null && (asked === 'lift' ? lift : decide) ? asked : null;
+  // Forgotten, not only hidden: a step that comes back must not open its dialog by itself.
+  if (asked !== null && open === null) setAsked(null);
   if (!decide && !lift && outcome === null && send.error === null) return null;
 
   const ask = (what: Asked) => {
@@ -88,6 +97,11 @@ export function ReportDeparted({ d }: { d: ReportDetail }) {
         reference={reference}
       />
     );
+  // The server refuses a suspension over a ban that already stands; the report does not say there is one.
+  const suspensionRefused =
+    send.error instanceof ReadFailure &&
+    send.error.code === 'invalid_state' &&
+    send.variables?.what.startsWith('suspend') === true;
   const label =
     open === 'lift'
       ? t('console.reports.departed.lift')
@@ -146,12 +160,20 @@ export function ReportDeparted({ d }: { d: ReportDetail }) {
         pending={send.isPending}
         consequence={
           <div className="grid gap-1">
+            {open === 'lift' || open === 'ban' || open === null ? null : (
+              <p>
+                {t('console.reports.departed.chosen', {
+                  step: t(`console.reports.departed.step.${open}`),
+                })}
+              </p>
+            )}
             <p>
               {open === 'lift'
                 ? t('console.reports.departed.liftConsequence')
                 : t('console.reports.departed.consequence')}
             </p>
             {refusal}
+            {suspensionRefused ? <p>{t('console.reports.departed.maybeBanned')}</p> : null}
           </div>
         }
         onConfirm={(result) => {

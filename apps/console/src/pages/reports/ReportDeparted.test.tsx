@@ -1,7 +1,8 @@
 // A report about a member whose account is gone (design 06 §9.3): a warning, a suspension or a ban is decided on the
 // kept identity, and an admin can lift that ban. The server decides who may; the page offers what it would take and
 // shows its refusal.
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { consoleI18n } from '../../i18n';
 import { ReportDetailPage } from './ReportDetailPage';
@@ -17,6 +18,9 @@ interface Setup {
   roles?: string[];
   departed?: { code_waiting: boolean; ban_in_force: boolean } | null;
   answer?: (call: Call) => Answer;
+  /** What each later read of the report changes, read at the time of the read. */
+  now?: () => Record<string, unknown>;
+  queries?: QueryClient;
 }
 
 function setup({
@@ -24,6 +28,8 @@ function setup({
   roles = ['moderator'],
   departed = { code_waiting: true, ban_in_force: false },
   answer,
+  now = () => ({}),
+  queries,
 }: Setup = {}) {
   const report = {
     id: ID,
@@ -54,7 +60,7 @@ function setup({
   };
   const { client, calls } = fakeClient(
     asStaff(roles, (call) => {
-      if (call.name === 'admin_get_report') return ok(report);
+      if (call.name === 'admin_get_report') return ok({ ...report, ...now() });
       if (call.name === 'admin_entity_audit') return ok({ rows: [] });
       return answer === undefined ? refused('not_found', 404) : answer(call);
     }),
@@ -66,6 +72,7 @@ function setup({
       { path: '/reports/:id', Component: ReportDetailPage },
     ],
     `/reports/${ID}`,
+    queries,
   );
   return calls;
 }
@@ -174,5 +181,95 @@ describe('a report about a deleted member', () => {
   ])('offers nothing for %s', async (_name, options) => {
     setup(options);
     await none();
+  });
+});
+
+describe('when the report changes under the panel', () => {
+  const press = async (name: string) =>
+    fireEvent.click(within(await section()).getByRole('button', { name: t(name) }));
+
+  it('offers an admin the steps on an escalated report, and no lift while no ban is in force', async () => {
+    setup({ status: 'escalated', roles: ['admin'] });
+    const region = await section();
+    expect(within(region).getAllByRole('radio')).toHaveLength(3);
+    expect(
+      within(region).queryByRole('button', { name: t('console.reports.departed.lift') }),
+    ).toBeNull();
+  });
+
+  it('reads the report again, and drops the closing message once it is reopened', async () => {
+    let read: Record<string, unknown> = {};
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    setup({
+      roles: ['admin'],
+      now: () => read,
+      queries,
+      answer: () => {
+        read = { status: 'actioned', closed_at: AT };
+        return ok({ report_id: ID, action: 'warn', ends_at: null });
+      },
+    });
+    await press('console.reports.departed.record');
+    confirm(t('console.reports.departed.record'));
+    await within(await section()).findByText(t('console.reports.departed.recorded'));
+    await waitFor(() => expect(screen.queryAllByRole('radio', { name: 'Warning' })).toEqual([]));
+    read = { status: 'in_review', closed_at: null };
+    await act(() => queries.invalidateQueries({ queryKey: ['report'] }));
+    await waitFor(() =>
+      expect(screen.queryByText(t('console.reports.departed.recorded'))).toBeNull(),
+    );
+  });
+
+  it('does not reopen a dialog whose step went away and came back', async () => {
+    let read: Record<string, unknown> = {};
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    setup({
+      now: () => read,
+      queries,
+      answer: () => {
+        read = { status: 'open' };
+        return refused('invalid_state', 409);
+      },
+    });
+    await press('console.reports.departed.record');
+    confirm(t('console.reports.departed.record'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    read = { status: 'in_review' };
+    await act(() => queries.invalidateQueries({ queryKey: ['report'] }));
+    await screen.findByRole('radio', { name: 'Warning' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each(['reauth_required', 'mfa_required', 'forbidden'])(
+    'keeps the dialog and its reason on %s',
+    async (code) => {
+      setup({ roles: ['admin'], answer: () => refused(code, 403) });
+      await press('console.reports.departed.ban');
+      confirm(t('console.reports.departed.ban'), 'BAN');
+      const dialog = screen.getByRole('dialog');
+      await waitFor(() => expect(within(dialog).getByRole('alert')).toBeTruthy());
+      expect(within(dialog).getByRole('textbox', { name: /reason/i })).toHaveProperty(
+        'value',
+        REASON,
+      );
+    },
+  );
+
+  it('names the chosen step in the dialog', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('radio', { name: 'Suspend for 7 days' }));
+    await press('console.reports.departed.record');
+    expect(screen.getByRole('dialog').textContent).toContain('Step: Suspend for 7 days');
+  });
+
+  it('says a warning still works when a suspension is refused', async () => {
+    setup({ answer: () => refused('invalid_state', 409) });
+    fireEvent.click(await screen.findByRole('radio', { name: 'Suspend for 7 days' }));
+    await press('console.reports.departed.record');
+    confirm(t('console.reports.departed.record'));
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() =>
+      expect(dialog.textContent).toContain(t('console.reports.departed.maybeBanned')),
+    );
   });
 });
