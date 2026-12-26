@@ -569,6 +569,17 @@ tables:
     columns: # 02 §6.11.3 Grants: every column except who decided and why
       decided_by: { select: [] }
       reason: { select: [] }
+  public.pricing_settings: # B69 part 2, 02 §6.11.6, §6.14: every version, every member (drafted by Claude from those rows)
+    rls: required
+    rows:
+      any_version: 'true'
+    select:
+      any_version: [members]
+    columns: # 02 §6.11.6 Grants: every column except the hidden cap (APP-CONCEPT §2 "Legal ceiling"), the author and the typed reason
+      full_cost_usd_per_km: { select: [] }
+      full_cost_source: { select: [] }
+      created_by: { select: [] }
+      reason: { select: [] }
 # Realtime topics (B12; 02 §7.2, 08 §6.8): one SELECT branch per prefix in the policy realtime_select on
 # realtime.messages, and the INSERT branches of realtime_insert (live: only, B38a part 2). `select` names who receives
 # and `insert` who may send from a client; security/matrix-coverage.ts fails when a prefix of the policies is

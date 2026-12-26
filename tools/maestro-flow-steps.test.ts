@@ -156,3 +156,65 @@ describe('the flows that open a trip-change notice', () => {
     expect(strings['notifications.trip.edited.title.plain']).not.toMatch(new RegExp(tapped));
   });
 });
+
+// A trip.cancelled notice carries the driver and the day too, so its row is not titled "Trip cancelled".
+describe('trips/driver-late-cancel-reason.yaml', () => {
+  it('waits for and taps the title that names the driver and the day', () => {
+    const strings = JSON.parse(
+      readFileSync(resolve(folder, '../../packages/i18n/en.json'), 'utf8'),
+    ) as Record<string, string>;
+    const row = (strings['notifications.trip.cancelled.title.named'] ?? '')
+      .replace('{{driver}}', 'Karim Haddad')
+      .replace('{{day}}', 'Friday');
+    const waited = [
+      ...read('trips/driver-late-cancel-reason.yaml').matchAll(
+        /(?:tapOn|visible): "(\.\*cancelled[^"\n]*)"/g,
+      ),
+    ].map((match) => match[1] ?? '');
+    expect(waited).toHaveLength(2);
+    for (const pattern of waited) {
+      expect(`${row}, Car problem, unread`).toMatch(new RegExp(`^${pattern}$`));
+    }
+  });
+});
+
+// Run 51848956873: the data was reset at 23:57 Beirut and the flow worked out its trip's day after midnight.
+describe('privacy/pages-and-area.yaml', () => {
+  const flow = read('privacy/pages-and-area.yaml');
+  const scripts = [...flow.matchAll(/- evalScript: (["'])\$\{(.+)\}\1\n/g)].map((m) => m[2] ?? '');
+  /** The chip the flow picks when it starts at `started` and reaches the day chips at `picking`. */
+  const chip = (started: string, picking: string): string => {
+    const output: Record<string, unknown> = {};
+    [started, picking].forEach((now, index) => {
+      class Clock extends Date {
+        constructor(at?: number) {
+          super(at ?? Date.parse(now));
+        }
+        static override now(): number {
+          return Date.parse(now);
+        }
+      }
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval
+      const run = new Function('output', 'Date', scripts[index] ?? '') as (
+        out: Record<string, unknown>,
+        date: unknown,
+      ) => void;
+      run(output, Clock);
+    });
+    return String(output['day']);
+  };
+
+  it('notes the trip’s day before it first signs in', () => {
+    expect(scripts).toHaveLength(2);
+    expect(flow.indexOf('- evalScript')).toBeLessThan(flow.indexOf('common/sign-in.yaml'));
+  });
+
+  it.each([
+    ['2026-12-25T10:00:00Z', '2026-12-25T10:03:00Z', 'Tomorrow'],
+    ['2026-12-25T21:58:00Z', '2026-12-25T22:01:00Z', 'Today'],
+    ['2026-12-27T10:00:00Z', '2026-12-27T10:03:00Z', 'Tue,? 29 Dec'],
+    ['2026-12-27T21:58:00Z', '2026-12-27T22:01:00Z', 'Tomorrow'],
+  ])('started %s, picking %s: %s', (started, picking, label) => {
+    expect(chip(started, picking)).toBe(label);
+  });
+});

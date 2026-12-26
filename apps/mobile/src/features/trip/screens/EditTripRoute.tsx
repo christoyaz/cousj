@@ -49,6 +49,7 @@ import {
   useUpdateTrip,
   type EditPatch,
 } from '../trip-writes';
+import { LOCAL_TIME_WINDOW, outsideWindow } from '../../publish';
 import { useTrip } from '../useTrip';
 import { EditScope, type EditScopeValue } from './EditScope';
 
@@ -375,6 +376,13 @@ export function EditTripRoute() {
       ? new Date(trip.latestArrivalAt ?? trip.departureAt)
       : beirutInstant(day, shown.arriveBy);
   const timeChanged = patch.departureAt !== undefined || patch.latestArrivalAt !== undefined;
+  // 03 DL-6: a time outside the window is refused by the server, so it is said at its field and not sent.
+  const windowError = (at: Date | undefined) =>
+    at !== undefined && outsideWindow(at, LOCAL_TIME_WINDOW)
+      ? t('publish.time.outsideWindow', LOCAL_TIME_WINDOW)
+      : undefined;
+  const leaveError = windowError(patch.departureAt);
+  const arriveError = windowError(patch.latestArrivalAt ?? undefined);
   const busy = save.submitting || saveSeries.submitting || editQuote.quoting;
   const weekdays = formatWeekdays(series?.weekdays ?? null);
   const weekly = series !== null && series.status !== 'ended' && weekdays !== null ? series : null;
@@ -561,6 +569,7 @@ export function EditTripRoute() {
             value={shown.leaveAt}
             pickerStart={beirutInstant(day, shown.leaveAt)}
             onChange={(leaveAt) => edit({ ...shown, leaveAt })}
+            error={leaveError}
             testID="trip.edit.leave-at"
           />
           {trip.direction === 'to_campus' && trip.latestArrivalAt !== null ? (
@@ -569,6 +578,7 @@ export function EditTripRoute() {
               value={shown.arriveBy}
               pickerStart={arriveStart}
               onChange={(arriveBy) => edit({ ...shown, arriveBy })}
+              error={arriveError}
               testID="trip.edit.arrive-by"
             />
           ) : null}
@@ -619,7 +629,7 @@ export function EditTripRoute() {
           primary={{
             label: t('trip.edit.save'),
             onPress: onSave,
-            disabled: !changed,
+            disabled: !changed || leaveError !== undefined || arriveError !== undefined,
             loading: busy,
           }}
           testID="trip.edit.action"

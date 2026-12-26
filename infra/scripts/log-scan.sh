@@ -115,6 +115,7 @@ select line from (
   union all select reason from public.fuel_prices where decided_by is not null
   union all select reason from public.electricity_prices where decided_by is not null
   union all select reason from public.fx_rates where decided_by is not null
+  union all select reason from public.pricing_settings where created_by is not null
 ) as written (words), regexp_split_to_table(written.words, E'\n') as line
   where length(btrim(line)) >= 12;
 NEEDLESSQL
