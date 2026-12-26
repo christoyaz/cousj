@@ -292,6 +292,8 @@ The pricing section owns the formula (APP-CONCEPT §2: trip energy cost ÷ (pass
 | Late-arrival driver share | `> 5 min`: `floor_to_5(price_final × 50 %)`; `> 15 min`: 0 | settlement |
 | No-show | 100 % of `price_final` | settlement |
 
+*Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md` §3.3), the `price_final_minor` row:* `n_final` also counts the seats `disputed` when the trip stops running; it is frozen at an interruption too; a seat it never counted, resolved as paid later, takes at most what the trip's ceiling and energy cost leave.
+
 `floor_to_5(x) = floor(x / 5) * 5` in cents (US$0.05 steps). Amounts are `bigint` cents, never floats. When `features.pricing` is off, every price is 0 and no hold is ever placed. When `features.wallet` or `wallet.enabled` is off, prices are shown as indicative ("no payment in the app") and no money moves (`bookings.payment_mode = 'none'`).
 
 ---
@@ -602,6 +604,8 @@ Every accepted edit:
 7. reminders follow automatically, because the reminder scan reads the current times (§3.20).
 
 *As built Thu 24 Dec 2026 (B29):* an occurrence of a weekly series keeps its date. A new time on the same date is allowed; moving it to another date is refused (`invalid_input`, `field: departure_at`, rule `series_date`), since the materialisation job and the series calls find a date's trip by `occurrence_date`. A one-off trip can still change date.
+
+*Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* item 6's "new price" is `seat_price(trip, 1)` from the booking's rows, applied only when a price input changed. A seat leaving `disputed` for `completed` or `no_show` after the trip stopped running settles on the frozen divisor (§2). `create_invite` and `accept_ride_request` keep answering null amounts; the app reads them with `get_trip_prices`.
 
 ### 3.9 Arrival and release
 

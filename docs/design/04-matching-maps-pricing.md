@@ -836,6 +836,9 @@ Decisions embedded in it:
 
 ### 7.4 `private.seat_price`, locking and the dynamic drop
 Section 03 §2 is binding for `price_seen_minor`, `price_locked_minor` and `price_final_minor` (DL-7). This section defines the function it calls:
+
+*Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* settlement prices from the rows named on the booking, not from `p_at => trips.arrived_at` (the bullet below).
+
 ```sql
 create function private.seat_price(p_trip_id uuid, p_passengers int, p_at timestamptz default now())
 returns table (amount_minor bigint, currency char(3), fuel_price_id bigint, electricity_price_id bigint,
@@ -849,6 +852,8 @@ language plpgsql stable security definer set search_path = '' as $$ ... $$;   --
 - **`breakdown`** (for receipts and "How is this calculated?"): `distance_m`, `energy_per_100km`, `energy_unit` (`l` | `kwh`), `consumption_source` and its factor, `peak_factor`, `fuel_grade`, `price_lbp_per_20l` or `price_lbp_per_kwh`, `effective_on`, `decision_no`, `fx_lbp_per_usd`, `energy_cost_lbp`, `passengers`, `driver_weight`, `raw_minor`, `minimum_applied`, `driver_mode`. The ceiling figures are kept in the audit copy only (hidden cap).
 - **What re-prices:** a new approved fuel table, exchange rate or settings version changes `seat_price` for everything not yet locked; locked bookings can only go down (`min`). The console's "Freeze prices" switch (`pricing_settings.frozen_fuel_price_id`) pins the fuel row in a crisis.
 - *As built Thu 24 Dec 2026 (B70 part 1; decisions log):* the formula is `private.seat_price_for(distance, L, kWh, pending review, peak, price_mode, price_cap_minor, passengers, p_at)` and the rush-hour rule `private.peak_applies(home pin, campus, departure, base duration, p_at)`; both are owner-only and nothing calls them yet. `private.seat_price(trip, passengers)` above, the trip's columns and the wiring wait for the X3 columns, which come with part 2: it will read the trip and its car and hand the figures over. It returns `pricing_settings_version` (02 §6.11.6's key), not `pricing_settings_id`; the breakdown's `consumption_source` and factor come with the car. `unavailable` is also `no_fx_rate`, `no_distance`, `no_pricing_settings` or `no_vehicle` (no consumption figure at all; two figures are `invalid_input`). A `free` trip returns before the car's figure is looked at, and an unknown review state is capped like `pending_review`. With `features.pricing` off nothing is read and the breakdown is empty. The grade is `pricing_settings.fuel_grade_default`. Only an `approved` row is read, except the frozen fuel row (`frozen_fuel_price_id`), which stays in use once a newer table has superseded it; a frozen row that is waiting or refused gives `no_fuel_price`. A `p_at` before a table that has since been superseded also finds no price. **Deferred to part 2:** settlement must price by the booking's row ids, not by `p_at` alone as the settlement bullet above says, since those rows may be superseded by then. G10's 154,862 LBP is the unrounded 235.2146 / 50; the stored 4.7043 gives 154,863 and the same cents. The electricity table has no `effective_on` or `decided_at`: its row is the latest approved one of the tier with `period_month` ≤ the day of `p_at` and `created_at` ≤ `p_at`.
+
+*Amended Sat 26 Dec 2026 (B68):* there is no declared consumption (`x3-pricing-impact.md` §8 Q5); after a trip stops, the car's figures frozen on the trip are read, not the car (its §3.3).
 
 ### 7.5 Where prices appear
 - **Publish form:** "About US$1.65 per seat with 1 passenger · drops as passengers join · US$1.00 minimum", with **Lower the price** (US$1.00 to automatic, US$0.05 steps) and **Free ride**. The server computes the number from the `publish` quote; the client never sends a price.
@@ -885,6 +890,9 @@ language plpgsql stable security definer set search_path = '' as $$ ... $$;   --
 **Columns:** `id`, `grade` (`fuel_grade`), `price_lbp_per_20l bigint` (CHECK 500,000–10,000,000), `effective_on date`, `decision_no`, `source` (`price_source`), `source_url`, `raw_sha256`, `status` (`price_status`), `cross_checks jsonb` (new: `[{source, url, value_lbp_per_20l, fetched_at, agrees}]`), `notes text[]` (the soft-check results), `fetched_at`, `decided_by`, `decided_at`, `reason`. Rows are never updated except by the audited status RPCs (section 02: "status-only").
 
 **Job `fuel-price-fetch`:** pg_cron `0 * * * *` (UTC); the function returns at once outside 07:00–22:00 Asia/Beirut, so no DST arithmetic sits in the schedule.
+
+*Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* the jump bound is 20 % on any grade against its approved row; such a table is held `pending` for an admin, and the admins are alerted.
+
 1. **IPT adapter (primary):** `GET https://www.iptgroup.com.lb/ipt/en/our-stations/fuel-prices` with an identified User-Agent (`CoUSJ-fuel-bot/1.0 (+contact address)`); parse the "Weekly Fuel Prices" heading date `DD / MM / YYYY` and the `UNL 95`, `UNL 98`, `Diesel` rows (L.L. per 20 L). On 27 Sep 2026 the page showed **25 / 09 / 2026: 2,845,000 · 2,863,000 · 2,771,000** [V, fetched]; `robots.txt` allows `/ipt/` [V, research 11 §1.4]. Despite its name the page follows the Tuesday tables too [V, research 11 round 2].
 2. **Cross-checks:** the Ministry of Energy and Water's AJAX price table (it confirms only when it has a row for the same date; it runs about six weeks late [V, research 11 §1.1]) and, optionally, one text news adapter. Each writes a `cross_checks` entry; the console shows them side by side with links, so the admin's approval is the real cross-check.
 3. **Normalise:** integers, `effective_on` in Asia/Beirut, `raw_sha256` of the fetched snapshot; skip when the hash equals the previous one.
@@ -966,6 +974,8 @@ G1 and G2 reproduce PLAN PAY-3's golden values (Picanto 1.65 / 1.00 / 1.00, Land
 ## 8. Impact USJ (extra 3, right after pricing)
 
 ### 8.1 Definitions (one source of truth: litres, or kWh, avoided)
+*Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* `money_saved_p` uses the fuel (or electricity) row and rate in force at arrival, not the booking's row.
+
 Computed once per **completed** booking `p` when its trip settles (no-shows, cancellations and free-form estimates never count):
 
 | Quantity | Formula | Source |

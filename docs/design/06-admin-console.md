@@ -811,7 +811,10 @@ Admin only. `VersionedSettingsForm` groups, plus read-only system facts.
 
 ### 9.12 Cost sharing: pricing (X3, admin)
 - **Amended (S0-139, Fri 16 Oct 2026)** no **Fuel price queue**: a fetched row that passes the hard checks becomes `approved` automatically (actor "system", audited `pricing.fuel_auto_approved`); a row failing them stays `rejected` and every admin gets `staff.fuel_price_failed`; the last approved price stays in force. Tabs: Fuel (the price in use with its date, then the past weeks, read-only), Electricity, Exchange rate, Cost-share rules. `admin_approve_fuel_price` remains only as the manual override when the automatic fetch is down.
+- *Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* `admin_approve_fuel_price` and `admin_reject_fuel_price` decide a table held past the jump bound; a manual entry is exempt from the date checks; a settings save may keep a frozen row that has since been superseded.
 Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**, **Cost-share rules**. The pricing section (04) owns the formula and section 02 the table shapes (`fuel_prices`, `electricity_prices`, `fx_rates`, `pricing_settings`); this page is the editor.
+
+*Amended Sat 26 Dec 2026 (B68, the PC manager for the student):* C12 has no « Download snapshot » button, and C14's Impact block is per semester only, with no period or campus filter.
 
 **Fuel price queue:** rows of `fuel_prices` with `status = 'pending'`, produced by the IPT pipeline (PLAN PRC-1: IPT « Weekly Fuel Prices » fetched hourly; hard checks reject; everything else waits for one admin approval).
 - Columns: grade (`ron95` is the one used; `ron98` and `diesel` shown for context), price in LBP per 20 L and per litre, the equivalent in USD at the exchange rate in force, effective date, decision number, source and `source_url`, fetched at, **the difference with the last approved value (%)**, the soft-check notes (for example "change above 5 %", "single source", "backfill", "no decision number"), and a **"Download snapshot"** link to the raw page kept in the `fuel-snapshots` bucket (section 01; admins only), created as a signed URL with the download option so the fetched HTML is saved as a file and never rendered on our API origin [I].
@@ -858,6 +861,8 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 - **Acceptance:** [ ] a "Kia Picanto" typed with the "Large SUV / 4×4" category arrives with `category_model_mismatch`; [ ] downgrading changes the next quote, not an accepted booking's locked amount; [ ] a moderator can decide; a member cannot.
 
 ### 9.14 Stats and Impact USJ (X3 block; X7 metrics)
+*Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* X3's Impact block shows the published semester totals, without period or campus filters.
+
 **Data:** `admin_stats(from, to, campus_id)` returns aggregates only. Period presets: last 7 days, last 30 days, since 1 Sep of the academic year, custom (≤ 366 days). **Campus** (AC-19): `CampusFilter` picks every campus (null, the default) or one; a "By campus" table under each block gives one row per campus (active ones first, closed ones that had trips in the period after), from the trips' `campus_id`.
 
 **Impact USJ (X3):**
