@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import type { LngLat } from '../_shared/geo.ts';
 import { OsrmError, type Osrm, type OsrmRoute } from '../_shared/osrm.ts';
+import { routeKey } from '../_shared/route-key.ts';
 import { publishQuote, QuoteError, type QuoteContext } from './quote.ts';
 
 const PIN: LngLat = [35.59512, 33.92353];
@@ -261,4 +262,92 @@ Deno.test('the inputs hash follows the inputs', async () => {
   assert.equal(await one('to_campus'), await one('to_campus'));
   assert.notEqual(await one('to_campus'), await one('from_campus'));
   assert.notEqual(await one('to_campus'), await one('to_campus', new Date('2026-10-06T04:21:00Z')));
+});
+
+// 04 §3.3.5: a saved route (the demo's seeded place pairs) answers a publish quote without OSRM.
+const SAVED = {
+  distance_m: 19_900,
+  duration_s: 1_200,
+  route_line: { type: 'LineString', coordinates: [PIN, [35.57, 33.89], CST] },
+};
+const publish = (osrm: Osrm, saved: (key: string) => Promise<unknown>, context = ctx()) =>
+  publishQuote(
+    { campusId: 'c', direction: 'to_campus', point: PIN, departureAt: ETA1 },
+    context,
+    osrm,
+    ME,
+    saved,
+  );
+
+Deno.test('a saved route is used and OSRM is not asked', async () => {
+  const osrm = fakeOsrm();
+  const keys: string[] = [];
+  const q = await publish(osrm, (key) => {
+    keys.push(key);
+    return Promise.resolve(SAVED);
+  });
+  assert.deepEqual(keys, [await routeKey([PIN, CST], '2026-12-01')]);
+  assert.deepEqual(osrm.calls, []);
+  assert.equal(q.view.distance_m, 19_900);
+  assert.equal(q.view.estimated, false);
+  assert.equal(q.stored.provider, 'osrm');
+  assert.equal(q.stored.osrm_dataset_version, '2026-12-01');
+});
+
+Deno.test('a miss, a failed read or a malformed row goes to OSRM', async () => {
+  const answers = [
+    () => Promise.resolve(null),
+    () => Promise.reject(new Error('down')),
+    () => Promise.resolve({ ...SAVED, distance_m: 0 }),
+    () => Promise.resolve({ ...SAVED, route_line: { type: 'LineString', coordinates: [PIN] } }),
+  ];
+  for (const answer of answers) {
+    const osrm = fakeOsrm();
+    const q = await publish(osrm, answer);
+    assert.equal(osrm.calls.length, 2);
+    assert.equal(q.view.distance_m, 20_300);
+  }
+});
+
+Deno.test('with no dataset version nothing is read', async () => {
+  let reads = 0;
+  await publish(
+    fakeOsrm(),
+    () => {
+      reads += 1;
+      return Promise.resolve(SAVED);
+    },
+    ctx({ dataset_version: 'unset' }),
+  );
+  assert.equal(reads, 0);
+});
+
+Deno.test('the route key separates direction and dataset, and shows no coordinate', async () => {
+  const key = await routeKey([PIN, CST], '2026-12-01');
+  assert.match(key, /^[0-9a-f]{64}$/);
+  assert.notEqual(key, await routeKey([CST, PIN], '2026-12-01'));
+  assert.notEqual(key, await routeKey([PIN, CST], '2026-12-02'));
+});
+
+Deno.test('a read that never answers holds the quote for a second at most', async () => {
+  const osrm = fakeOsrm();
+  const started = performance.now();
+  const q = await publish(osrm, () => new Promise(() => {}));
+  assert.ok(performance.now() - started < 3_000);
+  assert.equal(q.view.distance_m, 20_300);
+});
+
+Deno.test('a saved route from a campus is used, and a too short one is still refused', async () => {
+  const from = { campusId: 'c', direction: 'from_campus' as const, point: PIN, departureAt: ETA1 };
+  const keys: string[] = [];
+  const q = await publishQuote(from, ctx(), fakeOsrm(), ME, (key) => {
+    keys.push(key);
+    return Promise.resolve(SAVED);
+  });
+  assert.deepEqual(keys, [await routeKey([CST, PIN], '2026-12-01')]);
+  assert.equal(q.view.distance_m, 19_900);
+  await assert.rejects(
+    publish(fakeOsrm(), () => Promise.resolve({ ...SAVED, distance_m: 900 })),
+    (e: unknown) => e instanceof QuoteError && e.code === 'route_too_short',
+  );
 });

@@ -28,6 +28,7 @@ const SECTIONS = [
   { to: '/campuses', label: tk('console.campuses.title') },
   { to: '/calendar', label: tk('console.calendar.title') },
   { to: '/staff', label: tk('console.staff.title'), admin: true },
+  { to: '/pricing', label: tk('console.fuel.title'), admin: true },
   { to: '/rules', label: tk('console.rules.title') },
   { to: '/audit', label: tk('console.auditLog.title'), admin: true },
   { to: '/settings', label: tk('console.settings.title'), admin: true },

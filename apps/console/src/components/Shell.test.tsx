@@ -198,6 +198,7 @@ describe('the console shell (design 06 §8.1)', () => {
     ['Calendar', '/calendar'],
     ['Sanctions', '/sanctions'],
     ['Staff and roles', '/staff'],
+    ['Fuel price', '/pricing'],
     ['Rules', '/rules'],
     ['Audit log', '/audit'],
     ['App settings', '/settings'],

@@ -9,7 +9,7 @@ export interface OtherMember {
   /** The full name from the IdP (05 §4.3 Names). */
   name: string;
   verified: boolean;
-  /** X4 (05 M29, M32), absent while ratings are off. */
+  /** X4 (05 M29, M13), absent while ratings are off. */
   reliability?: Reliability;
 }
 
