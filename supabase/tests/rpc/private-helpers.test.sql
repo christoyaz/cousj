@@ -182,6 +182,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.broadcast(text, text, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.broadcast(text, text, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.broadcast(text, text, jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.saved_search_json(public.saved_searches)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.saved_search_json(public.saved_searches)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.saved_search_json(public.saved_searches)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_saved_search_match(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_saved_search_match(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_saved_search_match(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.push_catalogue(text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.push_catalogue(text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.push_catalogue(text)', false);

@@ -1107,6 +1107,7 @@
   "errors.pin_off_road": "We can't find a road route from this point. Move the pin closer to a road.",
   "errors.pin_out_of_area": "This point is outside the area CoUSJ serves for now.",
   "errors.quote_expired": "This trip changed while you were looking. Refresh and try again.",
+  "errors.limit_reached": "You have reached the maximum. Delete one to add another.",
   "errors.rate_limited": "Too many actions in a short time. Try again later.",
   "errors.rate_limited.pending_requests": "You have too many open requests. Withdraw one first.",
   "errors.reason_required": "Write a reason of 10 to 500 characters.",

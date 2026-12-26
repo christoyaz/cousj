@@ -279,6 +279,12 @@ tables:
       any_row: 'true'
     select:
       any_row: []
+  public.saved_searches: # B91 (X7; review-log X7-2): the owner reads their own; written only through the three calls
+    rls: required
+    rows:
+      sv1: "id = 'a9100000-0000-4000-8000-000000000001'"
+    select:
+      sv1: [U-ACC]
   public.push_tokens: # 02 §6.6.3: never readable (drafted by Claude from 02 §6.6.3, §12.2 "push_tokens (own)": ❌ for all)
     rls: required
     policies: none

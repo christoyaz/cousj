@@ -141,6 +141,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `vehicle_in_use` | 409 | `delete_vehicle` while a ride not yet over, or a series not ended, uses the car; `detail = {"departure_at": ...}` (null when only a series holds it); `upsert_vehicle` changing that car's model or plate, `detail = {"rule": "identity"}` (X1; *added Thu 24 Dec 2026, B57 part 2*) |
 | `rate_limited` | 429 | `detail = {"limit": ..., "retry_after_s": ...}` |
 | `upstream_timeout` | 504 | An Edge Function's own call to the database ran out of its time limit (`search-trips`: its `search_trips` call, 2 s). Raised by a function, never by an RPC; the body has the same four fields (`code` `PT504`, `hint` `errors.upstream_timeout`) *(Added Thu 24 Dec 2026 (B101): the 24 Dec staging burst answered 500 `internal` for it)* |
+| `limit_reached` | 409 | A member already holds as many as the limit allows; `detail = {"max": ...}`. *Added Thu 24 Dec 2026 with B91 (saved rides, 5 per member; X1-7 names the same code for cars)* |
 | (Postgres `40P01` deadlock, `40001`) | 500 | The client retries with the **same** `client_request_id`; the lock order (§1.8) makes this rare |
 | (Postgres `23P01` exclusion violation) | — | Never reaches the client: every RPC that inserts or moves a `trips` or `bookings` window catches `exclusion_violation` from the overlap constraints (02 §6.3.3, §6.4.5) and re-raises `booking_conflict` (409). Critic pass |
 

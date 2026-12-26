@@ -2124,6 +2124,64 @@ export type Database = {
           },
         ];
       };
+      saved_searches: {
+        Row: {
+          campus_id: string;
+          created_at: string;
+          direction: Database['public']['Enums']['trip_direction'];
+          id: string;
+          last_match_at: string | null;
+          member_id: string;
+          pin: unknown;
+          point_label: string;
+          weekdays: number;
+          window_end: string;
+          window_start: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          campus_id: string;
+          created_at?: string;
+          direction: Database['public']['Enums']['trip_direction'];
+          id?: string;
+          last_match_at?: string | null;
+          member_id: string;
+          pin: unknown;
+          point_label: string;
+          weekdays: number;
+          window_end: string;
+          window_start: string;
+        };
+        Update: {
+          campus_id?: string;
+          created_at?: string;
+          direction?: Database['public']['Enums']['trip_direction'];
+          id?: string;
+          last_match_at?: string | null;
+          member_id?: string;
+          pin?: unknown;
+          point_label?: string;
+          weekdays?: number;
+          window_end?: string;
+          window_start?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'saved_searches_campus_id_fkey';
+            columns: ['campus_id'];
+            isOneToOne: false;
+            referencedRelation: 'campuses';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'saved_searches_member_id_fkey';
+            columns: ['member_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       series_bookings: {
         Row: {
           consecutive_unfunded: number;
@@ -3157,6 +3215,7 @@ export type Database = {
         Args: { p_client_request_id?: string; p_request_id: string };
         Returns: Json;
       };
+      delete_saved_search: { Args: { p_id: string }; Returns: Json };
       delete_vehicle: { Args: { p_id: string }; Returns: Json };
       end_series_booking: { Args: { p_series_booking_id: string }; Returns: Json };
       end_trip_series: {
@@ -3227,6 +3286,7 @@ export type Database = {
       list_pending_ratings: { Args: Record<PropertyKey, never>; Returns: Json };
       list_places: { Args: { p_campus_id: string }; Returns: Json };
       list_ride_requests: { Args: { p_box: string }; Returns: Json };
+      list_saved_searches: { Args: Record<PropertyKey, never>; Returns: Json };
       mark_absent: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
       mark_boarded: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
       mark_conversation_read: {
@@ -3324,6 +3384,19 @@ export type Database = {
       };
       resume_trip_series: {
         Args: { p_client_request_id?: string; p_series_id: string };
+        Returns: Json;
+      };
+      save_search: {
+        Args: {
+          p_campus_id: string;
+          p_direction: string;
+          p_pin_lat: number;
+          p_pin_lng: number;
+          p_point_label: string;
+          p_weekdays: number;
+          p_window_end: string;
+          p_window_start: string;
+        };
         Returns: Json;
       };
       search_passenger_requests: { Args: { p_trip_id: string }; Returns: Json };
