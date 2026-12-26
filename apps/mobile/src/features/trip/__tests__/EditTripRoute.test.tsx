@@ -1459,7 +1459,7 @@ describe("EditTripRoute, the ride's car (X1)", () => {
     mockFlag = 'off';
     await open();
     expect(screen.queryByRole('radio')).toBeNull();
-    screen.unmount();
+    await screen.unmount();
     mockFlag = 'on';
     mockCars = { status: 'ready', cars: [] };
     await open();

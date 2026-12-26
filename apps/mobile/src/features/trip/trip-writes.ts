@@ -11,6 +11,7 @@ import {
   cancelTrip,
   endTripSeries,
   getCancelTerms,
+  getTripCarId,
   getTripSeries,
   getWeeklySeat,
   quoteEdit,
@@ -162,6 +163,8 @@ export interface EditPatch {
   notes?: string | null;
   departureAt?: Date;
   latestArrivalAt?: Date;
+  /** X1: another of the driver's own cars. */
+  vehicleId?: string;
 }
 
 /** What update_trip is sent beside the patch: the quote a time needs, and the driver's yes to a late arrival. */
@@ -405,6 +408,30 @@ export function useTripSeries(tripId: string, open: boolean, attempt = 0): TripS
     };
   }, [tripId, open, read]);
   return state?.read === read ? state.series : null;
+}
+
+/** X1: the car the trip has now; undefined until read, and after a read that failed. */
+export function useTripCarId(tripId: string): string | null | undefined {
+  const [state, setState] = useState<{ tripId: string; vehicleId: string | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), LIMIT_MS);
+    void getTripCarId(getSupabase(), tripId, controller.signal)
+      .then(
+        (result) => {
+          if (live && result.error === null) setState({ tripId, ...result.data });
+        },
+        () => undefined,
+      )
+      .finally(() => clearTimeout(timer));
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [tripId]);
+  return state?.tripId === tripId ? state.vehicleId : undefined;
 }
 
 /** end_trip_series, cancelling the trips that have not left; the same idempotency rule as a cancel. */

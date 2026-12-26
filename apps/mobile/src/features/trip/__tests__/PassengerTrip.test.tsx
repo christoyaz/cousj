@@ -1804,4 +1804,28 @@ describe('PassengerTrip (M26): the car line follows the seat (B57; X1-2)', () =>
     await act(() => show(page));
     expect(mockCarRead).toHaveBeenCalledTimes(3);
   });
+
+  it('reads the car again once the driver has edited the trip', async () => {
+    let show: (next: BookedTrip) => void = () => undefined;
+    function Harness() {
+      const [shown, set] = useState<BookedTrip>(booked);
+      useEffect(() => {
+        show = set;
+      }, []);
+      return (
+        <PassengerTrip
+          tripId={TRIP}
+          page={shown}
+          onChanged={jest.fn()}
+          onClosed={jest.fn()}
+          now={NOW}
+        />
+      );
+    }
+    mockCarRead.mockClear();
+    await renderWithI18n(<Harness />);
+    expect(mockCarRead).toHaveBeenCalledTimes(1);
+    await act(() => show({ ...booked, editSeq: booked.editSeq + 1 }));
+    expect(mockCarRead).toHaveBeenCalledTimes(2);
+  });
 });
