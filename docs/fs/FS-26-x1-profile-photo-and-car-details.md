@@ -99,7 +99,7 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 | `limit_reached` | a fourth active car (`max: 3`) |
 | `vehicle_in_use` | changing the model or plate of, or removing, a car a ride still uses |
 | `rate_limited` | more than `limits.vehicle_saves_per_day` saves in a day |
-| `idempotency_key_reused` | the same request id sent with other details to `upsert_vehicle` or a weekly trip edit |
+| `idempotency_key_reused` | the same request id sent with other details to `upsert_vehicle`, or when publishing or editing a trip (single or weekly) |
 | `invalid_state` | changing the car of a single trip that is no longer scheduled |
 
 Of the car calls, only saving a car has its own limit. Changing a ride's car counts as a trip edit (`limits.trip_edits_per_day`) and publishing counts under `limits.trips_per_day`. The model search, the reads and removal have no limit of their own. `limits.uploads_per_day`, listed in the settings row above, belongs to the photo upload, which is not built.
