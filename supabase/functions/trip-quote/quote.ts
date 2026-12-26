@@ -68,6 +68,22 @@ export interface PublishQuote {
   };
 }
 
+/** The longest a publish waits for a saved route: the app gives up at 10 s, and the route server still has to answer. */
+const SAVED_ROUTE_MS = 1_000;
+
+/** `promise`, or null after `ms`; the timer is cleared either way. */
+async function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  let timer: number | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  try {
+    return await Promise.race([promise, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const DATASET = /^[A-Za-z0-9._:-]{1,64}$/;
 
 async function sha256Hex(text: string): Promise<string> {
@@ -114,7 +130,7 @@ export async function publishQuote(
   let saved: ReturnType<typeof savedRoute> = null;
   if (dataset !== null && readRoute !== undefined) {
     try {
-      saved = savedRoute(await readRoute(await routeKey(ends, dataset)));
+      saved = savedRoute(await within(readRoute(await routeKey(ends, dataset)), SAVED_ROUTE_MS));
     } catch {
       // The cache is a shortcut: without it the route server answers.
     }

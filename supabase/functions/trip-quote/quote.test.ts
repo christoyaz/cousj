@@ -328,3 +328,26 @@ Deno.test('the route key separates direction and dataset, and shows no coordinat
   assert.notEqual(key, await routeKey([CST, PIN], '2026-12-01'));
   assert.notEqual(key, await routeKey([PIN, CST], '2026-12-02'));
 });
+
+Deno.test('a read that never answers holds the quote for a second at most', async () => {
+  const osrm = fakeOsrm();
+  const started = performance.now();
+  const q = await publish(osrm, () => new Promise(() => {}));
+  assert.ok(performance.now() - started < 3_000);
+  assert.equal(q.view.distance_m, 20_300);
+});
+
+Deno.test('a saved route from a campus is used, and a too short one is still refused', async () => {
+  const from = { campusId: 'c', direction: 'from_campus' as const, point: PIN, departureAt: ETA1 };
+  const keys: string[] = [];
+  const q = await publishQuote(from, ctx(), fakeOsrm(), ME, (key) => {
+    keys.push(key);
+    return Promise.resolve(SAVED);
+  });
+  assert.deepEqual(keys, [await routeKey([CST, PIN], '2026-12-01')]);
+  assert.equal(q.view.distance_m, 19_900);
+  await assert.rejects(
+    publish(fakeOsrm(), () => Promise.resolve({ ...SAVED, distance_m: 900 })),
+    (e: unknown) => e instanceof QuoteError && e.code === 'route_too_short',
+  );
+});
