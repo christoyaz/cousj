@@ -183,6 +183,20 @@ rpcs:
       ADM_aal1: mfa_required
       svc: '42501'
     others: forbidden
+  admin_stats: # 06 §9.14: aggregates only; moderator or admin, MFA; behind features.admin_stats (off as shipped)
+    call: 'public.admin_stats(current_date - 6, current_date)'
+    allow: []
+    deny:
+      MOD: invalid_input # feature_off: not_available, past the staff check
+      ADM: invalid_input
+      anon: '42501'
+      U-SUS: forbidden # a suspended member holds no staff power (02 §5.2)
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      feature_off: invalid_input
   # C07 part 1 (06 §9.7, §10): the campuses list with its form fields and counts, drafted by Claude from 06 §10's row
   # (moderator or admin, MFA, not audited). What it counts is proven by supabase/tests/database/77-admin-list-campuses.test.sql.
   admin_list_campuses: # 06 §9.7: every campus (closed ones too), counts only; moderator or admin, MFA
@@ -3168,6 +3182,9 @@ private:
     - private.sanction_days(text) # B40 part 3, 06 §9.3: the step a p_action names; a ban is not available yet
     - private.sanction_suggestion(uuid, timestamp with time zone) # the ladder's next step from the last 12 months
     - private.sanction_target(uuid, uuid, boolean) # the target's checks: not the actor, active or suspended, staff only for an admin
+    - private.stats_raw(uuid,timestamp with time zone,timestamp with time zone,uuid) # B95: the counted figures admin_stats hides from
+    - private.role_split(jsonb) # B95, 06 §9.14: the role split with its small cells hidden
+    - private.small_count(bigint, boolean) # B95, 06 §9.14: a count from 1 to 4 as "<5"
     - private.sanction_trips(uuid, timestamp with time zone) # the trips a suspension ending then cancels
     - private.sanction_seats(uuid, timestamp with time zone) # the seats it cancels
     - private.sanction_impact(uuid, timestamp with time zone) # the preview's counts
