@@ -52,6 +52,8 @@ update public.fx_rates set status = 'superseded' where status = 'approved' and r
 select svc.ingest_fuel_price('2026-09-25', 2845000, 2863000, 2771000, repeat('c', 64));
 update public.app_settings set value = 'true' where key = 'features.pricing';
 
+-- The weeks run into the reference holidays (a holiday week has no rush hour), which would change the figure.
+delete from public.holidays;
 select pg_temp.week(1);
 select is(pg_temp.told() || ' ' || pg_temp.free_to_departure(1), '0 false', 'the first week has nothing before it');
 select pg_temp.week(2);

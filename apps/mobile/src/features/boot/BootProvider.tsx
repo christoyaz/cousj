@@ -27,6 +27,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { clearOfflineCards, pruneOfflineCards } from '../offline-card';
 import { Platform } from 'react-native';
 import { getBuildInfo } from '../../lib/buildInfo';
 import { getConnection } from '../../lib/connection';
@@ -168,10 +169,14 @@ export function BootProvider({ children, client, cache }: BootProviderProps) {
   useEffect(() => {
     source.current ??= getSupabase();
     void run();
+    // 05 §9.3: a past trip's card is deleted, not only hidden.
+    void pruneOfflineCards(new Date());
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const { data } = source.current.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT' && !answered.current) dropped.current = true;
       if (event === 'SIGNED_IN') dropped.current = false;
+      // Every way a session ends, a refused refresh included, takes the offline cards with it (05 §9.3).
+      if (event === 'SIGNED_OUT') void clearOfflineCards();
       if (!RERUN_EVENTS.has(event) || (event === 'SIGNED_IN' && !answered.current)) return;
       // Out of the auth callback first: supabase-js holds its lock while it calls it, and the run reads the
       // session again (supabase-js's own advice for onAuthStateChange).

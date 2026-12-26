@@ -54,7 +54,7 @@ Deno.test(
 Deno.test(
   'every generic key of 03 §3.20 has its English text, and a normal or low row sends priority normal',
   async () => {
-    assert.equal(PUSH_KEYS.length, 11);
+    assert.equal(PUSH_KEYS.length, 12);
     for (const key of PUSH_KEYS) assert.equal(typeof catalogue[key], 'string', key);
     const svc = new MemorySvc();
     const provider = new FakePushProvider();
