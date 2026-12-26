@@ -22,8 +22,8 @@ the start. An earlier slot (06:56Z) did not run: the go did not come, the token 
 
 **Step 3 is not 20 cold first searches.** The members are the first 5, 10 and 20 of one file, so 10 of the 20 in step 3 had
 searched before (5 in step 2 as well); a pure first-search reading would need 20 members who have not searched. Step 3 against
-step 1 gives only a rough idea of the cost of a burst, since half of step 3 had searched before. The only cold burst of 20 so far
-is run 3 of `2026-12-24-staging-reads.md`, in other conditions (see Reading).
+step 1 gives only a rough idea of the cost of a burst, since half of step 3 had searched before. The only cold burst of 20 through the
+function on staging so far is run 3 of `2026-12-24-staging-reads.md`, in other conditions (see Reading).
 
 ## What the host saw (the PC manager's read-only samples, 08:52:41 to 09:00Z, one about every 3 s)
 
