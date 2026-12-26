@@ -62,7 +62,6 @@ const KEYS = {
   promise_impossible: tk('errors.promise_impossible'),
   quote_expired: tk('errors.quote_expired'),
   rate_limited: tk('errors.rate_limited'),
-  limit_reached: tk('errors.limit_reached'),
   reason_required: tk('errors.reason_required'),
   reauth_required: tk('errors.reauth_required'),
   route_changed: tk('errors.route_changed'),

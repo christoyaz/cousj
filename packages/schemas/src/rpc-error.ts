@@ -43,7 +43,6 @@ export const RPC_ERROR_CODES = [
   'promise_impossible',
   'quote_expired',
   'rate_limited',
-  'limit_reached',
   'reason_required',
   'reauth_required',
   'route_changed',
