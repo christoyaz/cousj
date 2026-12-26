@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(25);
+select plan(30);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -99,11 +99,18 @@ select is(pg_temp.set_photo('U-ACC', pg_temp.path('U-ACC', 1)), 'invalid_input',
 select is(pg_temp.set_photo('U-ACC', pg_temp.path('U-ACC', 3)), 'ok', 'a new photo');
 update public.profile_private set account_status = 'banned' where user_id = pg_temp.uid('U-ACC');
 select is(pg_temp.remove('U-ACC'), 'ok', 'a banned member removes their photo');
+select is(pg_temp.set_photo('U-ACC', pg_temp.path('U-ACC', 5)), 'account_inactive', 'and never sets a new one');
+update public.profile_private set account_status = 'active' where user_id = pg_temp.uid('U-ACC');
+update public.profiles set avatar_path = pg_temp.path('U-SUS', 6) where id = pg_temp.uid('U-SUS');
+select is(pg_temp.remove('U-SUS'), 'ok', 'a suspended member removes their photo');
+select is(pg_temp.photo('U-SUS'), null, 'and it is gone');
+select is(pg_temp.set_photo('U-SUS', pg_temp.path('U-SUS', 7)), 'account_inactive', 'and never sets a new one either');
 update public.profile_private set account_status = 'active', deletion_requested_at = now()
 where user_id = pg_temp.uid('U-ACC');
 update public.profiles set avatar_path = pg_temp.path('U-ACC', 4) where id = pg_temp.uid('U-ACC');
 select is(pg_temp.remove('U-ACC'), 'ok', 'so does one whose deletion is scheduled');
 select is(pg_temp.photo('U-ACC'), null, 'and the name is gone');
+select is(pg_temp.set_photo('U-ACC', pg_temp.path('U-ACC', 8)), 'account_inactive', 'nor does a leaving member set one');
 update public.profile_private set deletion_requested_at = null where user_id = pg_temp.uid('U-ACC');
 
 -- 4. The daily limit (limits.uploads_per_day, 08 §14.2). A deleted account's photo: 83-delete-account.
