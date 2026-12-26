@@ -22,7 +22,7 @@ import { usePostRequest } from '../usePostRequest';
 import { currentSearch, rememberResults, type FindSearch } from '../session';
 import { FindTopBar } from '../components/FindTopBar';
 import { PostRequestSheet } from './PostRequestSheet';
-import { FIND_HORIZON_DAYS } from './WhereToScreen';
+import { FIND_HORIZON_DAYS } from '../search-window';
 import {
   SearchResultsScreen,
   type SearchResult,

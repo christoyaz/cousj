@@ -4,6 +4,8 @@
 -- wake is sent for nothing, and that a wake that cannot be queued is an error in job_runs. Fictitious rows only;
 -- everything rolls back.
 begin;
+-- pg_cron's own runs write job_runs rows too: none may land while this test reads its own.
+lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
 select plan(41);
