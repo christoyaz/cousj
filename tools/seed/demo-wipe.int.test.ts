@@ -20,6 +20,11 @@ const KEEP = [
   'public.holidays',
   'public.legal_documents',
   'public.places',
+  'public.vehicle_models',
+  'public.fuel_prices',
+  'public.electricity_prices',
+  'public.fx_rates',
+  'public.pricing_settings',
   'private.job_runs',
   'private.route_cache',
 ];
@@ -126,9 +131,13 @@ const SUMMARY = `select json_build_object(
   'tester', (select count(*) from public.profiles where id = '${TESTER}'),
   'campuses', (select count(*) from public.campuses),
   'holidays', (select count(*) from public.holidays),
+  'faculties', (select count(*) from public.faculties),
   'settings', (select count(*) from public.app_settings),
+  'prices', (select count(*) from public.electricity_prices) + (select count(*) from public.fx_rates)
+    + (select count(*) from public.pricing_settings),
   'settings_by', (select count(*) from public.app_settings where updated_by is not null),
   'legal', (select count(*) from public.legal_documents),
+  'models', (select count(*) from public.vehicle_models),
   'audit', (select count(*) from private.audit_log),
   'sessions', (select count(*) from auth.sessions),
   'refresh', (select count(*) from auth.refresh_tokens),
@@ -164,7 +173,15 @@ describe('demo-wipe.sql on the local database', () => {
     expect(after['identities']).toBe(40);
     expect(after['profiles']).toBe(40);
     expect(after['issuers']).toEqual([ISSUER]);
-    for (const kept of ['campuses', 'holidays', 'settings', 'legal'] as const) {
+    for (const kept of [
+      'campuses',
+      'holidays',
+      'faculties',
+      'settings',
+      'prices',
+      'legal',
+      'models',
+    ] as const) {
       expect(after[kept]).toBe(reference[kept]);
     }
   });

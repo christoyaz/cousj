@@ -21,9 +21,11 @@
 
 Drafted Wed 23 Dec 2026 from main at c746a93.
 
-- Members have filed reports ([FS-15](FS-15-report-and-block.md)).
-- Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`).
-- Pages: `apps/console/src/pages/reports/` and `sanctions/`. The console has `/login` and `/auth/callback`, but no `/mfa` page and no route guard yet ([FS-18](FS-18-console-sign-in-and-mfa.md)), so with the second factor required nobody can finish signing in through the UI. These pages have been exercised only by component tests and by Playwright against a fake staff API (`apps/console/e2e/`).
+- Members have filed reports ([FS-15](FS-15-report-and-block.md)). (`39-reports`)
+- Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`). (`46-console-staff`)
+- Pages: `apps/console/src/pages/reports/` and `sanctions/`. The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP on (`supabase/config.toml`). These pages are exercised by component tests and by Playwright against a fake staff API (`apps/console/e2e/`). (`moderation.spec.ts`)
+
+Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name is the test file of that name under `apps/`, `packages/` or `supabase/`; (no test) means none was found on main.
 
 <!-- /hand:preconditions -->
 
@@ -31,21 +33,23 @@ Drafted Wed 23 Dec 2026 from main at c746a93.
 
 <!-- hand:flows -->
 
-0. Filing a report notifies the moderators and admins who are no party to it (only admins when it is about a staff member), with at most one push per ten-minute window (`staff.report_new`, `20261222320000_b40_report_new.sql`).
-1. Queue (`admin_list_reports`): open, in review and escalated by default; escalated first, then oldest first.
-2. Open a report (`admin_get_report`, audited): frozen evidence, note, related open reports, the target's 12-month history.
-3. Take it (`admin_assign_report`), which moves it to in review.
-4. Decide: dismiss, escalate (admins are told: `staff.report_escalated`), or warn, suspend 7 or 30 days, or ban.
-5. Before a sanction, `admin_preview_sanction` shows what it would cancel and the ladder's suggestion.
-6. `admin_apply_sanction` closes the chosen reports, tells the member and the reporters (`report.closed`).
-7. An admin can reopen a closed report. A suspension or a ban can be lifted (`admin_lift_sanction`).
+0. Filing a report notifies the moderators and admins who are no party to it (only admins when it is about a staff member), with at most one push per ten-minute window (`staff.report_new`, `20261222320000_b40_report_new.sql`). (`80-report-new`)
+1. Queue (`admin_list_reports`): open, in review and escalated by default; escalated first, then oldest first. (`52-admin-report-reads`, `ReportsPage.test.tsx`)
+2. Open a report (`admin_get_report`, audited): frozen evidence, note, related open reports, the target's 12-month history. (`52-admin-report-reads`, `ReportDetailPage.test.tsx`)
+3. Take it (`admin_assign_report`), which moves it to in review. (`53-report-triage`)
+4. Decide: dismiss, escalate (admins are told: `staff.report_escalated`), or warn, suspend 7 or 30 days, or ban. (`53-report-triage`, `54-report-escalate-reopen`, `55-sanctions`)
+5. Before a sanction, `admin_preview_sanction` shows what it would cancel and the ladder's suggestion. (`55-sanctions`)
+6. `admin_apply_sanction` closes the chosen reports, tells the member and the reporters (`report.closed`). (`55-sanctions`, `69-report-lows`)
+7. An admin can reopen a closed report. A suspension or a ban can be lifted (`admin_lift_sanction`). (`54-report-escalate-reopen`, `56-sanctions-suspend`)
 
-Effects: a suspension cancels the member's trips and seats up to its end and pauses their series; a ban ends the series, removes staff roles and stores a keyed hash of the identity. The member can still sign in, but sees only the restricted page (M09) and the privacy pages; calls that need an active member refuse them. Job `moderation-expiry` (every 5 min) ends suspensions.
+Effects: a suspension cancels the member's trips and seats up to its end and pauses their series; a ban ends the series, removes staff roles and stores a keyed hash of the identity. The member can still sign in, but sees only the restricted page (M09) and the privacy pages; calls that need an active member refuse them. Job `moderation-expiry` (every 5 min) ends suspensions. (`56-sanctions-suspend`, `57-moderation-expiry`, `60-sanction-ban`)
+
+On the report page, staff can read the reported conversation after giving a reason, and remove one member message of it, which emits `content.removed`. (`ReportConversation.test.tsx`, `81-report-conversation`, `admin_remove_message.test.sql`)
 
 Not built yet (B40):
 
-- The sign-up hook does not read the stored hash yet (rule B8), and a ban does not end the member's existing sessions.
-- Removing a single message or other content (`content.removed`) and staff cancellation of a single trip (`trip.security_cancelled`) have catalogue entries and no function that emits them.
+- A ban does not end the member's existing sessions (no test). The sign-up and token hooks do refuse a banned identity's stored hash (`05-hook-before-user-created.test.sql`, `06-hook-custom-access-token.test.sql` in `supabase/tests/hooks/`).
+- Staff cancellation of a single trip (`trip.security_cancelled`) has a catalogue entry and no function that emits it. (no test)
 
 <!-- /hand:flows -->
 
@@ -55,16 +59,16 @@ Not built yet (B40):
 
 | Rule | Setting | Default |
 | --- | --- | --- |
-| Suspension lengths (not editable; the function accepts 7 and 30) | `moderation.suspend_days` | `[7, 30]` |
-| A ban needs an admin (not editable) | `moderation.ban_requires_admin` | true |
-| Staff who reported the member recently cannot sanction them | `moderation.involved_report_days` | 90 days |
-| Staff who shared a ride with the member recently cannot sanction them | `moderation.involved_ride_days` | 30 days |
-| Target age for a first action (Overview "overdue") | `moderation.first_action_target_h` | 48 h, a fallback in SQL: no migration creates the setting |
+| Suspension lengths (not editable; the function accepts 7 and 30) | `moderation.suspend_days` | `[7, 30]` (`55-sanctions`) |
+| A ban needs an admin (not editable) | `moderation.ban_requires_admin` | true (`60-sanction-ban`) |
+| Staff who reported the member recently cannot sanction them | `moderation.involved_report_days` | 90 days (`58-sanction-involved`) |
+| Staff who shared a ride with the member recently cannot sanction them | `moderation.involved_ride_days` | 30 days (`58-sanction-involved`) |
+| Target age for a first action (Overview "overdue") | `moderation.first_action_target_h` | 48 h, a fallback in SQL: no migration creates the setting (`56-admin-overview`) |
 
-- Ladder suggestion, from the newest sanction of the last 12 months that was not lifted: none → warn, warn → 7 days, 7 days → 30 days, otherwise ban. It is a suggestion only.
-- A reason of 10 to 500 characters is required; the message to the member is at most 300.
-- A party to a report never sees or decides it. Nobody sanctions themselves; only an admin sanctions staff or handles an escalated report.
-- At most 20 reports per sanction, all against that member and in review or escalated.
+- Ladder suggestion, from the newest sanction of the last 12 months that was not lifted: none → warn, warn → 7 days, 7 days → 30 days, otherwise ban. It is a suggestion only. (`56-sanctions-suspend`)
+- A reason of 10 to 500 characters is required; the message to the member is at most 300. (`53-report-triage`)
+- A party to a report never sees or decides it. Nobody sanctions themselves; only an admin sanctions staff or handles an escalated report. (`53-report-triage`, `54-report-escalate-reopen`)
+- At most 20 reports per sanction, all against that member and in review or escalated. (member and state: `55-sanctions`; the page counts at most 20: `SanctionsPage.test.tsx`; the server's `max_20` refusal: no test)
 
 <!-- /hand:rules -->
 
@@ -87,7 +91,7 @@ stateDiagram-v2
   dismissed --> in_review
 ```
 
-A sanction is one row in `moderation_actions`; a lift is a second row that points to it.
+A sanction is one row in `moderation_actions`; a lift is a second row that points to it (`56-sanctions-suspend`). The report states are checked by `39-reports` and `54-report-escalate-reopen`.
 
 <!-- /hand:states -->
 
@@ -105,15 +109,15 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `forbidden` | Not staff, or not the role needed |
-| `mfa_required` | No second factor on the session |
-| `reauth_required` | The single sign-on is too old |
-| `involved_party` | The staff member reported or rode with the member recently |
-| `self_action_forbidden` | A sanction on oneself |
-| `invalid_state` | The report or account is not in a state that allows the action |
-| `invalid_input` | Bad filter, message or report list |
-| `not_found` | Unknown report, or the caller is a party to it |
-| `reason_required` | The reason is missing, or not 10 to 500 characters of clean text |
+| `forbidden` | Not staff, or not the role needed (`46-console-staff`) |
+| `mfa_required` | No second factor on the session (`46-console-staff`) |
+| `reauth_required` | The single sign-on is too old (`60-sanction-ban`) |
+| `involved_party` | The staff member reported or rode with the member recently (`53-report-triage`, `58-sanction-involved`) |
+| `self_action_forbidden` | A sanction on oneself (`53-report-triage`, `54-report-escalate-reopen`) |
+| `invalid_state` | The report or account is not in a state that allows the action (`54-report-escalate-reopen`) |
+| `invalid_input` | Bad filter, message or report list (`52-admin-report-reads-mutants`) |
+| `not_found` | Unknown report, or the caller is a party to it (`53-report-triage`) |
+| `reason_required` | The reason is missing, or not 10 to 500 characters of clean text (`53-report-triage`) |
 
 No rate limit applies. Sanctions are idempotent on a client request id.
 

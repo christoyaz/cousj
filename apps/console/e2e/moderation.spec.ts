@@ -202,7 +202,9 @@ test('member-written text is drawn inert and no coordinate reaches the page (06 
   await expect(evidence).toContainText(MARKUP);
   // The markup is text: no element came out of it, and its handler never ran.
   await expect(evidence.locator('img')).toHaveCount(0);
-  expect(await page.title()).toBe(en('console.shell.productName'));
+  expect(await page.title()).toBe(
+    `${en('console.reports.title')} · ${en('console.shell.productName')}`,
+  );
   const text = await page.locator('body').innerText();
   expect(text).not.toMatch(/33\.93421|35\.59187/);
   expect(await page.content()).not.toMatch(/33\.93421|35\.59187/);

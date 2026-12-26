@@ -10,7 +10,7 @@
 | Screens | M57, M11, M15, M19, M23, M26, M27, M29 |
 | Console pages | C02, C12, C13, C14 |
 | Settings | features.pricing |
-| Notifications | vehicle.review_decided, staff.fuel_price_pending |
+| Notifications | vehicle.review_decided, staff.fuel_price_pending, staff.fuel_price_failed |
 | Test flows | e3-01, pricing.spec, vehicles.spec, stats.spec |
 | Brief and addendum rows | O-00, O-09, O-10, O-11, ADD-DOC-FEAT |
 | Status | designed |

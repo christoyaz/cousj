@@ -86,6 +86,23 @@ describe('PublishReviewScreen (M20)', () => {
     expect(screen.getByTestId('route-map')).toBeOnTheScreen();
   });
 
+  it("names the trip's car among the facts, and nothing without one (05 M20, X1)", async () => {
+    const view = await renderWithI18n(
+      <PublishReviewScreen form={toCampus} campus={campus} {...handlers} />,
+    );
+    expect(screen.queryByText('Grey Zephyrine Moulin')).toBeNull();
+    await view.unmount();
+    await renderWithI18n(
+      <PublishReviewScreen
+        form={toCampus}
+        campus={campus}
+        car="Grey Zephyrine Moulin"
+        {...handlers}
+      />,
+    );
+    expect(screen.getByText('Grey Zephyrine Moulin')).toBeOnTheScreen();
+  });
+
   it('publishes once with Publish', async () => {
     await renderWithI18n(<PublishReviewScreen form={toCampus} campus={campus} {...handlers} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));

@@ -23,6 +23,22 @@ jest.mock('../queries', () => ({
   useMyProfile: (): MyProfileQuery => ({ state: mockState, retry: mockRetry }),
 }));
 
+let mockCars: { status: 'off' | 'ready'; cars?: never[] } = { status: 'off' };
+jest.mock('../../vehicles', () => ({ useMyVehicles: () => ({ state: mockCars }) }));
+let mockRatings = false;
+let mockRatingsStatus: 'ready' | 'loading' | 'error' = 'ready';
+jest.mock('../../ratings/useRatingSummary', () => ({
+  useRatingSummary: () => ({
+    query:
+      mockRatingsStatus === 'ready'
+        ? { status: 'ready', summary: { on: mockRatings } }
+        : { status: mockRatingsStatus },
+    refetch: jest.fn(),
+  }),
+}));
+let mockImpact: { co2G?: number | null } | null = null;
+jest.mock('../../impact/queries', () => ({ useImpactRow: () => mockImpact }));
+
 let mockSignOut = jest.fn<Promise<void>, []>();
 jest.mock('../../restricted', () => ({ signOutHere: () => mockSignOut() }));
 
@@ -47,7 +63,10 @@ const ROUTES = {
   'x/index': ProfileTab,
   'profile/edit': Stub,
   'profile/blocked': Stub,
+  'profile/impact': Stub,
   'profile/reports': Stub,
+  'profile/vehicles': Stub,
+  'profile/ratings': Stub,
   privacy: Stub,
   settings: Stub,
   help: Stub,
@@ -66,6 +85,10 @@ beforeEach(() => {
   jest.replaceProperty(Platform, 'OS', 'android');
   mockSignOut = jest.fn(() => Promise.resolve());
   mockState = { kind: 'ready', profile: MAYA };
+  mockCars = { status: 'off' };
+  mockRatings = false;
+  mockRatingsStatus = 'ready';
+  mockImpact = null;
 });
 afterEach(async () => {
   await cleanup();
@@ -188,5 +211,53 @@ describe('ProfileTab: Sign out (Q85)', () => {
       return Promise.resolve();
     });
     expect(rendered.getPathname()).toBe('/');
+  });
+
+  it('has no ratings row while the extra is off (X4)', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: 'Ratings & reliability' })).toBeNull();
+  });
+
+  it.each(['loading', 'error'] as const)('has no ratings row on a %s read', async (status) => {
+    mockRatingsStatus = status;
+    await open();
+    expect(screen.queryByRole('button', { name: 'Ratings & reliability' })).toBeNull();
+  });
+
+  it('with the extra on, the Ratings & reliability row opens M49', async () => {
+    mockRatings = true;
+    const rendered = await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ratings & reliability' }));
+    expect(rendered.getPathname()).toBe('/profile/ratings');
+  });
+});
+
+describe('ProfileTab: My cars (X1)', () => {
+  it('has no My cars row while the extra is off', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: 'My cars' })).toBeNull();
+  });
+
+  it('opens M46 from the row once the cars can be read', async () => {
+    mockCars = { status: 'ready', cars: [] };
+    const { getPathname } = await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'My cars' }));
+    expect(getPathname()).toBe('/profile/vehicles');
+  });
+});
+
+describe('ProfileTab: "Your impact" (S0-130, X3)', () => {
+  it('no row without features.pricing', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: /Your impact/u })).toBeNull();
+  });
+
+  it('with it, the row opens M15b', async () => {
+    mockImpact = { co2G: 7_300 };
+    const rendered = await open();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Your impact, About 7.3 kg CO₂ saved' }),
+    );
+    expect(rendered.getPathname()).toBe('/profile/impact');
   });
 });

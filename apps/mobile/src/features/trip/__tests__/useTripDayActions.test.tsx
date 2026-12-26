@@ -1,6 +1,8 @@
 // The driver's trip-day taps (05 M36; 03 §4.7): one call and one client event id per tap (kept after a failure, new
 // after a success), the trip read again, too_early with its opening time, and an early Arrived waiting for a yes.
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { resetConnection, setConnection } from '../../../lib/connection';
+import { clearTapQueue } from '../tap-queue';
 import { useTripDayActions } from '../useTripDayActions';
 
 type Answer = { data: unknown; error: unknown; status: number };
@@ -10,6 +12,11 @@ const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Answer;
 let mockKeys = 0;
 
+let mockPromptDue = false;
+jest.mock('../../live/live-readiness', () => ({
+  locationPromptDue: () => Promise.resolve(mockPromptDue),
+}));
+jest.mock('../../live/live-account', () => ({ watchSignedIn: () => ({ stop: () => undefined }) }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => {
     mockKeys += 1;
@@ -89,10 +96,13 @@ const setup = async () => {
 };
 
 beforeEach(() => {
+  clearTapQueue();
+  resetConnection();
   mockCalls.length = 0;
   mockKeys = 0;
   mockBegun = [];
   mockOutcome = { kind: 'sharing' };
+  mockPromptDue = false;
   mockSharingTrip = undefined;
   mockStop = undefined;
   mockEarly = false;
@@ -113,6 +123,42 @@ describe('useTripDayActions', () => {
     expect(mockCalls.filter((call) => call.name === 'start_trip')).toEqual([
       { name: 'start_trip', args: { p_trip_id: TRIP } },
     ]);
+  });
+
+  // DS-07, 05 §4.4: invalid_state means the trip or the seat changed meanwhile: the day reads it again; only the
+  // arrival taps say « already recorded » (a cancelled trip or seat would make that false for these).
+  it('Arrived refused as invalid_state says it was already recorded and reads the trip again', async () => {
+    mockRespond = () => raised('invalid_state', { state: 'arrived' });
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.arrived();
+    });
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(result.current.notice).toEqual({
+      kind: 'error',
+      key: 'tripday.alreadyRecorded',
+      params: {},
+    });
+  });
+
+  it('Start trip refused as invalid_state reads the trip again with the generic sentence', async () => {
+    mockRespond = () => raised('invalid_state', { state: 'cancelled' });
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.start();
+    });
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(result.current.notice).toEqual(expect.objectContaining({ key: 'errors.invalid_state' }));
+  });
+
+  it('a pickup code refused as invalid_state reads the trip again with the generic sentence', async () => {
+    mockRespond = () => raised('invalid_state', { state: 'cancelled' });
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.code(BOOKING, '1234');
+    });
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(result.current.notice).toEqual(expect.objectContaining({ key: 'errors.invalid_state' }));
   });
 
   it('too_early comes back with the time it opens, and reads nothing again', async () => {
@@ -281,6 +327,27 @@ describe('useTripDayActions', () => {
         mockBegun[0]?.onStopped(reason);
       });
       expect(result.current.notice).toEqual({ kind: 'error', key, params: {} });
+    });
+
+    it('the newest notice shows: sharing that stopped after a kept tap was refused is said', async () => {
+      mockRespond = (call) => (call.name === 'start_trip' ? started : raised('invalid_state'));
+      const { result } = await setup();
+      await act(() => {
+        result.current.start();
+      });
+      await waitFor(() => expect(mockBegun).toHaveLength(1));
+      await act(() => {
+        result.current.absent(BOOKING);
+      });
+      await waitFor(() =>
+        expect(result.current.notice).toEqual(
+          expect.objectContaining({ key: 'tripday.alreadyRecorded' }),
+        ),
+      );
+      await act(() => {
+        mockBegun[0]?.onStopped('expired');
+      });
+      expect(result.current.notice).toEqual({ kind: 'error', key: 'live.ended.cap', params: {} });
     });
 
     describe('the consent asked again at Start trip (04 §5.1, 05 M38)', () => {
@@ -522,6 +589,101 @@ describe('useTripDayActions', () => {
           });
         });
 
+        describe('the notice before the phone asks for its location (08 live.disclosure, Play prominent disclosure)', () => {
+          it('a consent that is up to date but a permission not given opens the notice before sharing is tried', async () => {
+            mockPromptDue = true;
+            mockRespond = answerWith(ok(consentRow('granted', true)));
+            const { result } = await setup();
+            await act(() => {
+              result.current.start();
+            });
+            await waitFor(() =>
+              expect(result.current.consent).toEqual({ recording: false, notice: true }),
+            );
+            expect(mockBegun).toEqual([]);
+            expect(result.current.notice).toBeNull();
+          });
+
+          it('Share my location records nothing, the consent stands, and shares once', async () => {
+            mockPromptDue = true;
+            mockRespond = answerWith(ok(consentRow('granted', true)));
+            const { result } = await setup();
+            await act(() => {
+              result.current.start();
+            });
+            await waitFor(() => expect(result.current.consent).not.toBeNull());
+            await act(() => {
+              result.current.acceptConsent('live_location@v2');
+            });
+            await waitFor(() => expect(mockBegun).toHaveLength(1));
+            expect(names()).toEqual(['start_trip', 'list_my_consents']);
+            expect(result.current.consent).toBeNull();
+          });
+
+          it('Not now shares nothing and says the location was not allowed', async () => {
+            mockPromptDue = true;
+            mockRespond = answerWith(ok(consentRow('granted', true)));
+            const { result } = await setup();
+            await act(() => {
+              result.current.start();
+            });
+            await waitFor(() => expect(result.current.consent).not.toBeNull());
+            await act(() => {
+              result.current.declineConsent();
+            });
+            expect(mockBegun).toEqual([]);
+            expect(result.current.notice).toEqual({
+              kind: 'error',
+              key: 'live.notShared.permission_denied',
+              params: {},
+            });
+          });
+
+          it('a consent read that failed still opens the consent sheet when the server then needs the consent', async () => {
+            mockPromptDue = true;
+            mockRespond = answerWith(offline);
+            const { result } = await setup();
+            await act(() => {
+              result.current.start();
+            });
+            await waitFor(() =>
+              expect(result.current.consent).toEqual({ recording: false, notice: true }),
+            );
+            mockOutcome = { kind: 'not_shared', reason: 'consent_required' };
+            await act(() => {
+              result.current.acceptConsent('live_location@v2');
+            });
+            await waitFor(() => expect(result.current.consent).toEqual({ recording: false }));
+            expect(result.current.notice).toBeNull();
+          });
+
+          it('a consent that is due too asks once: the consent sheet is the notice', async () => {
+            mockPromptDue = true;
+            mockRespond = answerWith(ok(consentRow('withdrawn', false)));
+            const { result } = await setup();
+            await act(() => {
+              result.current.start();
+            });
+            await waitFor(() => expect(result.current.consent).toEqual({ recording: false }));
+            await act(() => {
+              result.current.acceptConsent('live_location@v2');
+            });
+            await waitFor(() => expect(mockBegun).toHaveLength(1));
+            expect(result.current.consent).toBeNull();
+          });
+
+          it('a permission already given opens no notice', async () => {
+            mockPromptDue = false;
+            mockRespond = answerWith(ok(consentRow('granted', true)));
+            const { result } = await setup();
+            await act(() => {
+              result.current.start();
+            });
+            await waitFor(() => expect(mockBegun).toHaveLength(1));
+            expect(result.current.consent).toBeNull();
+          });
+        });
+
         it('a consent that is up to date goes straight to sharing, with no sheet', async () => {
           mockRespond = answerWith(ok(consentRow('granted', true)));
           const { result } = await setup();
@@ -751,5 +913,144 @@ describe('useTripDayActions', () => {
       const { result } = await setup();
       expect(result.current.notice).toBeNull();
     });
+  });
+});
+
+describe('arrival taps without network (05 §9.1)', () => {
+  const backOnline = () =>
+    act(async () => {
+      setConnection({ offline: true });
+      setConnection({ offline: false });
+      await Promise.resolve();
+    });
+  const willSend = { kind: 'error', key: 'tripday.willSend', params: {} };
+
+  it('keeps Absent and sends it when the network is back, with its id', async () => {
+    mockRespond = () => offline;
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.absent(BOOKING);
+    });
+    await waitFor(() => expect(result.current.notice).toEqual(willSend));
+    mockRespond = () => ok({ booking_id: BOOKING, status: 'no_show', outcome: 'no_show' });
+    await backOnline();
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(result.current.notice).toBeNull();
+    const sent = mockCalls.filter((call) => call.name === 'mark_absent');
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.args).toEqual(sent[0]?.args);
+  });
+
+  it('keeps Arrived with the time of the tap, and an early one then asks for the yes', async () => {
+    mockRespond = () => offline;
+    const { onChanged, result } = await setup();
+    await act(() => {
+      result.current.arrived();
+    });
+    await waitFor(() => expect(result.current.notice).toEqual(willSend));
+    mockRespond = () => raised('confirm_early_required');
+    await backOnline();
+    await waitFor(() => expect(result.current.notice).toEqual({ kind: 'early' }));
+    const sent = mockCalls.filter((call) => call.name === 'report_arrival');
+    expect(sent[1]?.args).toEqual(sent[0]?.args);
+    mockRespond = () => arrival;
+    await act(() => {
+      result.current.arrived(true);
+    });
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(result.current.notice).toBeNull();
+  });
+
+  it('a kept tap refused later shows over an older notice (the driver was told it would go)', async () => {
+    mockRespond = () => offline;
+    const { result } = await setup();
+    await act(() => {
+      result.current.arrived();
+    });
+    await waitFor(() => expect(result.current.notice).toEqual(willSend));
+    await act(() => {
+      result.current.here(BOOKING);
+    });
+    await waitFor(() =>
+      expect(result.current.notice).toEqual({ kind: 'error', key: 'errors.network', params: {} }),
+    );
+    mockRespond = () => raised('confirm_early_required');
+    await backOnline();
+    await waitFor(() => expect(result.current.notice).toEqual({ kind: 'early' }));
+  });
+
+  it("keeps nothing else: a lost « I'm here » only says so", async () => {
+    mockRespond = () => offline;
+    const { result } = await setup();
+    await act(() => {
+      result.current.here(BOOKING);
+    });
+    await waitFor(() =>
+      expect(result.current.notice).toEqual({ kind: 'error', key: 'errors.network', params: {} }),
+    );
+    await backOnline();
+    expect(mockCalls.filter((call) => call.name === 'signal_at_pickup')).toHaveLength(1);
+  });
+});
+
+describe('arrival taps keep their order (05 §9.1)', () => {
+  it('an Arrived tapped behind a waiting Absent goes after it', async () => {
+    mockRespond = () => offline;
+    const { result } = await setup();
+    await act(() => {
+      result.current.absent(BOOKING);
+    });
+    await waitFor(() => expect(result.current.notice).not.toBeNull());
+    mockRespond = (call) =>
+      call.name === 'mark_absent'
+        ? ok({ booking_id: BOOKING, status: 'no_show', outcome: 'no_show' })
+        : arrival;
+    await act(() => {
+      result.current.arrived();
+    });
+    await waitFor(() => expect(mockCalls.some((c) => c.name === 'report_arrival')).toBe(true));
+    expect(mockCalls.map((call) => call.name)).toEqual([
+      'mark_absent',
+      'mark_absent',
+      'report_arrival',
+    ]);
+  });
+
+  it('a tap whose screen is left while it is on its way is still kept and sent', async () => {
+    mockRespond = () => offline;
+    const { result, unmount } = await setup();
+    await act(async () => {
+      result.current.arrived();
+      await unmount();
+    });
+    mockRespond = () => arrival;
+    await act(async () => {
+      setConnection({ offline: true });
+      setConnection({ offline: false });
+      await Promise.resolve();
+    });
+    await waitFor(() =>
+      expect(mockCalls.filter((call) => call.name === 'report_arrival')).toHaveLength(2),
+    );
+  });
+
+  it('boarding a passenger withdraws the waiting Absent', async () => {
+    mockRespond = () => offline;
+    const { result } = await setup();
+    await act(() => {
+      result.current.absent(BOOKING);
+    });
+    await waitFor(() => expect(result.current.notice).not.toBeNull());
+    mockRespond = () =>
+      ok({ booking_id: BOOKING, status: 'boarded', boarded_at: '2026-12-18T07:30:00+02:00' });
+    await act(() => {
+      result.current.boardWithoutCode(BOOKING);
+    });
+    await act(async () => {
+      setConnection({ offline: true });
+      setConnection({ offline: false });
+      await Promise.resolve();
+    });
+    expect(mockCalls.filter((call) => call.name === 'mark_absent')).toHaveLength(1);
   });
 });

@@ -472,6 +472,24 @@ describe('restore.sh (01 §13.2)', () => {
   });
 });
 
+// 08 §5.1, B16: a restored database holds the staff roles, and a rebuilt Keycloak has the public password on them.
+describe('restore.sh --live on staging says what to do first about the staff password', () => {
+  const WARNING = /run demo-reset\.sh staff-password BEFORE this restore/;
+
+  it('says it before it asks for the phrase, for the database on staging only', () => {
+    const asked = host().run('restore.sh', ['abcd1234', '--live'], 'no\n');
+    expect(asked.out).toMatch(WARNING);
+    expect(asked.out.search(WARNING)).toBeLessThan(asked.out.indexOf('Type exactly'));
+    for (const run of [
+      host({ APP_ENV: 'production' }).run('restore.sh', ['abcd1234', '--live'], 'no\n'),
+      host().run('restore.sh', ['abcd1234', '--storage', '--live'], 'no\n'),
+      host().run('restore.sh', ['abcd1234'], ''),
+    ]) {
+      expect(run.out).not.toMatch(WARNING);
+    }
+  });
+});
+
 describe('restore.sh: what a hostile snapshot, a failure or a deploy must not cause', () => {
   it('refuses a snapshot that holds a link, and writes through none', () => {
     const h = host();

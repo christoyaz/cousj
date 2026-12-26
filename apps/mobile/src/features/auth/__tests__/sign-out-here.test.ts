@@ -98,6 +98,9 @@ async function setup(options: { expired: boolean; online: boolean; hangLogout?: 
       order.push('push');
       return Promise.resolve();
     }),
+    removeExport: jest.fn(() => {
+      order.push('export');
+    }),
     auth: client.auth,
     revoke: (token) => client.auth.admin.signOut(token, 'local'),
     store,
@@ -136,6 +139,8 @@ describe('signOutOnThisPhone', () => {
     expect([...store.map.keys()]).toEqual([]);
     expect(events).toContain('SIGNED_OUT');
     expect(order[0]).toBe('endSharing');
+    // A data export still in the cache goes with the member who asked for it (05 M60).
+    expect(order).toContain('export');
   });
 
   it('with a valid sign-in and no network: the same, the session is gone on this phone', async () => {
@@ -160,6 +165,9 @@ describe('signOutOnThisPhone', () => {
     ports.endSharing = jest.fn(() => Promise.reject(new Error('task')));
     ports.removeChannels = jest.fn(() => Promise.reject(new Error('socket')));
     ports.unregisterPush = jest.fn(() => Promise.reject(new Error('push')));
+    ports.removeExport = jest.fn(() => {
+      throw new Error('cache');
+    });
     await signOutOnThisPhone(ports);
     expect([...store.map.keys()]).toEqual([]);
     expect(events).toContain('SIGNED_OUT');

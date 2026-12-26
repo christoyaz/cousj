@@ -208,7 +208,7 @@ Deno.test(
     assert.deepEqual((s.route_line as { coordinates: unknown }).coordinates, [PT.O, PT.P, PT.C]);
     for (const k of ['base_distance_m', 'base_duration_s'])
       assert.equal(k in s, false, `${k} is publish's`);
-    assert.deepEqual(osrm.calls.sort(), ['nearest P', 'route O;P;C', 'route P;C']);
+    assert.deepEqual(osrm.calls.sort(), ['nearest P', 'route O;C', 'route O;P;C', 'route P;C']);
     assert.deepEqual(q.view, {
       route_version: 1,
       detour_s: 0,
@@ -370,6 +370,52 @@ Deno.test(
   },
 );
 
+// A renewed seat's stop is inserted with no legs of its own (private.renew_series_bookings), so the stored leg of the stop
+// after it was measured from the stop before the insertion, not from it: with OSRM down it is the straight line, as the
+// edit and the recompute already have it (edit.ts). The origin before a stop is the other kind that has no legs.
+for (const mode of ['insert', 'invite'] as const) {
+  Deno.test(
+    `${mode}, OSRM down: the leg after a stop with no legs of its own is the straight line, not the stored one`,
+    async () => {
+      const ctx = twoRiders({
+        stops: [
+          stop(S_O, 0, 'origin', 'O', '2026-10-06T04:00:00+00:00', null, null),
+          stop(
+            S_B1,
+            1,
+            'pickup',
+            'B1',
+            '2026-10-06T04:10:00+00:00',
+            '2026-10-06T04:10:00+00:00',
+            600,
+          ),
+          stop(
+            S_B2,
+            2,
+            'pickup',
+            'B2',
+            '2026-10-06T04:40:00+00:00',
+            '2026-10-06T04:40:00+00:00',
+            null,
+          ),
+          stop(S_C, 3, 'destination', 'C', '2026-10-06T04:51:00+00:00', null, 600),
+        ],
+      });
+      const q = await insertQuote(ctx, fakeOsrm({ route: new OsrmError('unavailable') }), ME, mode);
+      const s = q.stored as Stored;
+      const at = s.stops.findIndex((x) => x.stop_id === S_C);
+      assert.equal(
+        s.stops[at - 1]!.stop_id,
+        S_B2,
+        'the pin is not between B2 and the campus in this quote',
+      );
+      assert.equal(s.stops[at]!.leg_duration_s, fallbackLeg(PT.B2!, PT.C!).durationS);
+      assert.equal(s.stops[at]!.leg_distance_m, fallbackLeg(PT.B2!, PT.C!).distanceM);
+      assert.notEqual(s.stops[at]!.leg_duration_s, 600, 'not the stored leg');
+    },
+  );
+}
+
 Deno.test('a snap check OSRM cannot answer falls back too', async () => {
   const q = await insertQuote(empty(), fakeOsrm({ snap: new OsrmError('unavailable') }), ME);
   assert.equal(q.view.estimated, true);
@@ -387,9 +433,19 @@ Deno.test('the winner: a full tie goes to the earliest position', async () => {
 });
 
 Deno.test('the detour is never below zero; a promise kept to the second is kept', async () => {
-  const view = async (over: Partial<InsertContext>) =>
-    (await insertQuote(empty(over), fakeOsrm(), ME)).view;
-  const v = await view({ route_distance_m: 99_000, route_duration_s: 9_999 });
+  const view = async (over: Partial<InsertContext>, road: Osrm = fakeOsrm()) =>
+    (await insertQuote(empty(over), road, ME)).view;
+  // A road where the stops as they are take longer than with the pin: the difference is negative.
+  const fake = fakeOsrm();
+  const longer: Osrm = {
+    nearest: fake.nearest,
+    route: async (points) => {
+      const r = await fake.route(points);
+      const current = points.length === 2 && points[0]!.join() === PT.O!.join();
+      return current ? { ...r, legs: [{ distanceM: 99_000, durationS: 9_999 }] } : r;
+    },
+  };
+  const v = await view({}, longer);
   assert.deepEqual([v.detour_m, v.detour_s], [0, 0]);
   const on = await view({ latest_arrival_at: '2026-10-06T04:26:00+00:00' });
   assert.deepEqual([on.breaks_promise, on.late_by_s], [false, 0]);

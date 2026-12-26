@@ -94,6 +94,21 @@ describe('the route guard', () => {
     });
   });
 
+  it('leads to /mfa when a read is refused with mfa_required (06 §4.2 step 6)', async () => {
+    const { auth, queries } = mount({ staff: STAFF, startedAt: STARTED });
+    await act(async () => {
+      await queries
+        .fetchQuery({
+          queryKey: ['m'],
+          queryFn: () => Promise.reject(new ReadFailure('mfa_required')),
+          retry: false,
+        })
+        .catch(() => undefined);
+    });
+    expect((await screen.findByTestId('where')).textContent).toBe('/mfa');
+    expect(auth.endLocal).not.toHaveBeenCalled(); // the session is kept: the member answers the code, not signs in
+  });
+
   it('keeps the session when a write is refused with reauth_required (the step-up refusal)', async () => {
     const { auth, queries } = mount({ staff: STAFF, startedAt: STARTED });
     await act(async () => {

@@ -1,0 +1,79 @@
+# trips-04 (05 §19.2, M30, M32; demo scene DS-09): Karim moves T1's departure by ten minutes; Maya, told by the inbox,
+# sees what moved and keeps her seat. One flow, two personas: the app is cleared and Maya signs in with
+# CLEAR_CHROME=yes (an emulator only: it deletes all of Chrome's data). The arrival promise is set to 09:00, far enough
+# that no late warning is due on an estimated route.
+# State it needs: `pnpm demo:reset --target local` and a clean Chrome.
+# Not covered: "Only Mon / Every Monday" (not built).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 24 Dec 2026. Android only.
+appId: app.cousj.dev
+tags:
+  - trips
+  - core
+  - scene:DS-09
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- runFlow:
+    file: ../common/open-trip.yaml
+    env:
+      WAIT_ID: 'trip.driver.sheet'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.edit'
+    timeout: 30000
+- tapOn:
+    id: 'trip.driver.edit'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.edit'
+    timeout: 30000
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'trip.edit.leave-at'
+      HOUR: '07'
+      MINUTE: '40'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'trip.edit.arrive-by'
+      HOUR: '09'
+      MINUTE: '00'
+- takeScreenshot: trips-04-edit
+- tapOn:
+    id: 'trip.edit.action'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 60000
+- assertNotVisible:
+    id: 'trip.edit.refusal'
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'maya.khoury'
+      CLEAR_CHROME: 'yes'
+- tapOn:
+    id: 'home.bell'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.list'
+    timeout: 30000
+- tapOn: ".*changed .*'s trip.*"
+- extendedWaitUntil:
+    visible:
+      id: 'trip.changes.sheet'
+    timeout: 30000
+- takeScreenshot: trips-04-changes
+- assertVisible:
+    id: 'trip.changes.row'
+    text: '.*was 07:30, now 07:40.*'
+- tapOn:
+    id: 'trip.changes.keep'
+# The sheet closes only once the server has taken the answer: a refusal leaves it open.
+- extendedWaitUntil:
+    notVisible:
+      id: 'trip.changes.sheet'
+    timeout: 30000
+- takeScreenshot: trips-04-kept

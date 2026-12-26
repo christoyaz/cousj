@@ -99,7 +99,7 @@ select is(
     'trip.route_changed', 'trip.cancelled', 'trip.started', 'booking.cancelled_by_passenger',
     'booking.removed_by_driver', 'booking.cancelled_by_system', 'series_booking.ended', 'driver.at_pickup',
     'arrival.recorded', 'contest.resolved', 'reminder.t15', 'rating.requested', 'saved_search.match',
-    'invite.accepted', 'invite.declined', 'invite.expired']) as e
+    'invite.accepted', 'invite.declined', 'invite.expired', 'booking.renewal_skipped']) as e
    where pg_temp.pushed(e)),
   null::text[], 'every switched type is muted');
 select is(pg_temp.pushed('late_arrival.marked', '{"side": "passenger"}'), false,
@@ -123,7 +123,7 @@ select set_eq(
     'moderation.warned', 'moderation.suspended', 'moderation.banned', 'moderation.lifted', 'export.ready',
     'content.removed', 'trip.security_cancelled', 'vehicle.review_decided', 'staff.report_new',
     'staff.report_escalated', 'staff.contest_new', 'staff.admin_granted', 'staff.fuel_price_pending',
-    'staff.release_blocked', 'staff.wallet_invariants_red', 'staff.core_invariants_red'],
+    'staff.release_blocked', 'staff.wallet_invariants_red', 'staff.core_invariants_red', 'staff.fuel_price_failed'],
   'safety, account, wallet and staff notices are never muted, and nothing else gets through');
 
 -- A deleting account reaches neither call (the matrix's account_deleting rows).

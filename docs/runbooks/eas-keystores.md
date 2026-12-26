@@ -28,7 +28,8 @@ Never pick `production` in any prompt, and never create anything for `lb.edu.usj
 
 ## The tool: a pinned `eas-cli`, run with `npx`
 
-`eas-cli` is not a dependency of this repository, so nothing is added to a lockfile. Run it from `apps/mobile` with
+`eas-cli` is not a dependency of the app or its workspace (only the build workflow has a lockfile for it,
+`tools/ci/eas-cli`). Run it from `apps/mobile` with
 the exact version:
 
 - **Version `28.2.0`**, published Sat 5 Dec 2026 (11 days old on 17 Dec, so inside the 7-day release-age rule of

@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(30);
+select plan(38);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -199,6 +199,55 @@ select is(pg_temp.pick(pg_temp.list('U-PAST', now(), now() + interval '7 days', 
 select is(pg_temp.ids(pg_temp.list('U-BLK', now(), now() + interval '7 days')), '-',
   'across a block a seat is left out, as bookings_select (DM-7)');
 select is(pg_temp.ids(pg_temp.list('U-UNR', now() - interval '31 days', now())), '-', 'a stranger sees none of it');
+
+-- S0-106: the driver's row of a weekly trip says so, while its series is active and the trip is still part of it
+-- (private.series_weekdays). A seat on it is one day's seat until B37, so the passenger's row says no.
+create function pg_temp.weekly(p_status text default 'active', p_detached boolean default false) returns text
+language sql as $$
+  select format($x$insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label,
+      weekdays, local_departure_time, local_latest_arrival_time, seats_total, starts_on, route_distance_m,
+      route_duration_s, status)
+    select 'a3700000-0000-4000-8000-000000000051', t.driver_id, t.campus_id, t.direction, t.home_pin, t.home_label,
+      '{1,2,3,4,5}', '08:00', '08:40', 3, current_date - 7, 20300, 1320, %L
+    from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+    update public.trips set series_id = 'a3700000-0000-4000-8000-000000000051', detached = %L
+    where id = 'a2800000-0000-4000-8000-000000000001';$x$, p_status, p_detached)
+$$;
+create function pg_temp.says(p_code text, p_setup text) returns text
+language sql as $$
+  select pg_temp.pick(pg_temp.list(p_code, now(), now() + interval '7 days', 'all', p_setup),
+    'a2800000-0000-4000-8000-000000000001') ->> 'weekly'
+$$;
+select is(pg_temp.says('U-DRV', pg_temp.weekly()), 'true', 'the driver''s weekly trip');
+select is(pg_temp.says('U-DRV', pg_temp.weekly('paused')), 'false', 'not once the series is paused');
+select is(pg_temp.says('U-DRV', pg_temp.weekly('active', true)), 'false', 'nor a day edited on its own');
+select is(pg_temp.says('U-ACC', pg_temp.weekly()), 'false', 'a one-day seat on it is not a weekly seat');
+
+-- 05 M12: a drive says who rode, not the seats still taken: seats_booked falls back to 0 as each passenger is
+-- dropped off. The finished trip a1 holds one completed seat and no taken seat.
+create function pg_temp.carried(p_setup text default null) returns text
+language sql as $$
+  select pg_temp.pick(pg_temp.list('U-DRV', now() - interval '7 days', now(), 'driving', p_setup),
+    'a3700000-0000-4000-8000-0000000000a1') ->> 'passengers'
+$$;
+select is(pg_temp.carried(), '1', 'a finished drive counts the passenger who was dropped off');
+select is(pg_temp.carried($x$insert into public.bookings (id, trip_id, passenger_id, driver_id, status, pickup_label,
+      window_start_at, window_end_at, confirmed_at, edit_seq_seen)
+    select 'a3700000-0000-4000-8000-0000000000b9', t.id, p.user_id, t.driver_id, 'no_show', 'Zouk Mosbeh roundabout',
+      t.departure_at, t.window_end_at, t.departure_at - interval '1 day', t.edit_seq
+    from public.trips as t, tests.personas as p
+    where t.id = 'a3700000-0000-4000-8000-0000000000a1' and p.code = 'U-PAST'$x$), '1',
+  'not one who did not come');
+select is(pg_temp.carried($x$update public.bookings set status = 'disputed', status_before_dispute = 'completed'
+    where id = 'a3700000-0000-4000-8000-0000000000b1'$x$), '1', 'a disputed completed seat still counts');
+
+-- A driver cancels the whole trip: the seat says trip_cancelled, and the passenger's row says why (M31).
+select is(pg_temp.pick(pg_temp.list('U-ACC', now(), now() + interval '7 days', 'all',
+    $x$select tests.authenticate_as('U-DRV');
+      select public.cancel_trip('a2800000-0000-4000-8000-000000000001', 'occurrence', 'car_problem', null, true);
+      select set_config('role', 'postgres', true), set_config('request.jwt.claims', '', true)$x$),
+    'a2800000-0000-4000-8000-000000000001') ->> 'cancel_reason_code', 'car_problem',
+  'a passenger is told the driver''s reason for cancelling the trip');
 
 select * from finish();
 rollback;

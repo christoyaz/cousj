@@ -115,3 +115,31 @@ describe('EditProfileScreen (M44)', () => {
     }
   });
 });
+
+describe('EditProfileScreen: the Car row (05 S0-129)', () => {
+  it('names the default car and opens My cars', async () => {
+    const onEditCar = jest.fn();
+    await renderWithI18n(
+      <EditProfileScreen {...MAYA} carLabel="Zephyrine Moulin, Grey" onEditCar={onEditCar} />,
+    );
+    const row = screen.getByRole('button', { name: 'Car, Zephyrine Moulin, Grey' });
+    expectTouchTarget(row);
+    await fireEvent.press(row);
+    expect(onEditCar).toHaveBeenCalledTimes(1);
+  });
+
+  it('is "Car" alone with no car, under the section even with no Home row', async () => {
+    await renderWithI18n(
+      <EditProfileScreen {...MAYA} onEditHome={undefined} onEditCar={jest.fn()} />,
+    );
+    expect(
+      screen.getByRole('header', { name: 'Your rides · only you see these' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Car' })).toBeOnTheScreen();
+  });
+
+  it('is not drawn while the extra is off', async () => {
+    await renderWithI18n(<EditProfileScreen {...MAYA} />);
+    expect(screen.queryByRole('button', { name: /^Car/u })).toBeNull();
+  });
+});

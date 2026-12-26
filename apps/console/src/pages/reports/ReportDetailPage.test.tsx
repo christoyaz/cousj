@@ -66,6 +66,16 @@ function report(extra: Record<string, unknown> = {}) {
   };
 }
 
+// Every code the server stores for a quick reply (02 messages.quick_reply_code), with its words.
+const QUICK = [
+  ['at_pickup', "I'm at the pickup"],
+  ['running_5_late', '5 min late'],
+  ['running_10_late', '10 min late'],
+  ['on_my_way', 'On my way'],
+  ['boarded', "I'm in the car"],
+  ['cant_find_you', "I can't find you"],
+] as const;
+
 const routes = [
   { path: '/reports', Component: () => null },
   { path: '/reports/:id', Component: ReportDetailPage },
@@ -93,6 +103,14 @@ describe('ReportDetailPage', () => {
     );
   });
 
+  it('shows the reporter of a report the system filed itself as Automatic', async () => {
+    const { client } = fakeClient(() => ok(report({ reporter: null, automatic: true })));
+    renderPage(client, routes, `/reports/${ID}`);
+    const header = await screen.findByRole('region', { name: 'Report' });
+    expect(within(header).getByText('Automatic')).toBeTruthy();
+    expect(within(header).queryByText('Deleted member')).toBeNull();
+  });
+
   it('shows the evidence snapshot: the trip with its stop labels, the messages and the request note', async () => {
     const { client } = fakeClient(() => ok(report()));
     renderPage(client, routes, `/reports/${ID}`);
@@ -112,6 +130,24 @@ describe('ReportDetailPage', () => {
     expect(within(items[0] as HTMLElement).getByText('Reported member')).toBeTruthy();
     expect(within(items[1] as HTMLElement).getByText('Reporter')).toBeTruthy();
     expect(within(evidence).getByText('Can I sit in front?')).toBeTruthy();
+  });
+
+  it.each(QUICK)('shows the quick message %s as its words, not its code', async (code, words) => {
+    const answer = report();
+    answer.evidence.messages = [{ id: 41, sender: 'target', sent_at: AT, body: code }];
+    const { client } = fakeClient(() => ok(answer));
+    renderPage(client, routes, `/reports/${ID}`);
+    const evidence = await screen.findByRole('region', { name: 'Evidence snapshot' });
+    expect(within(evidence).getByText(words)).toBeTruthy();
+    expect(within(evidence).queryByText(code)).toBeNull();
+  });
+
+  it('names the cash category with the same words the member chose', async () => {
+    const { client } = fakeClient(() => ok(report({ category: 'asked_for_cash_or_fare' })));
+    renderPage(client, routes, `/reports/${ID}`);
+    expect(
+      await screen.findByRole('heading', { name: 'Asked for cash or more money' }),
+    ).toBeTruthy();
   });
 
   it('draws member-written text as plain text, never as markup', async () => {
@@ -140,6 +176,25 @@ describe('ReportDetailPage', () => {
     renderPage(client, routes, `/reports/${ID}`);
     await screen.findByRole('heading', { level: 1, name: 'Harassment' });
     expect(screen.getAllByText(MARKUP)).toHaveLength(5);
+    expect(document.querySelector('img')).toBeNull();
+  });
+
+  it("draws a stop's label, a member's own words, as plain text (PT-XSS-02)", async () => {
+    const base = report();
+    const { client } = fakeClient(() =>
+      ok(
+        report({
+          evidence: {
+            ...base.evidence,
+            trip: { ...base.evidence.trip, stops: [{ seq: 1, label: MARKUP }] },
+          },
+        }),
+      ),
+    );
+    renderPage(client, routes, `/reports/${ID}`);
+    const evidence = await screen.findByRole('region', { name: 'Evidence snapshot' });
+    const items = within(evidence).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toContain(MARKUP);
     expect(document.querySelector('img')).toBeNull();
   });
 

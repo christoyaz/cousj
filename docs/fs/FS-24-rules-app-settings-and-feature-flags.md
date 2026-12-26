@@ -21,9 +21,11 @@
 
 Drafted Wed 23 Dec 2026 from main at c746a93.
 
-- Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`).
-- Pages: Rules (`/rules`) and App settings (`/settings`), `apps/console/src/pages/settings/`. A moderator reads the rules groups; App settings is for admins.
-- The console has `/login` and `/auth/callback`, but no `/mfa` page and no route guard yet ([FS-18](FS-18-console-sign-in-and-mfa.md)), so with the second factor required nobody can finish signing in through the UI. These pages have been exercised only by component tests and by Playwright against a fake staff API (`apps/console/e2e/`).
+- Every `admin_*` call except `admin_whoami` passes `private.require_staff`: a staff role in good standing, a second factor (`aal2`) unless the database setting `app.staff_mfa_required` is `off`, and a single sign-on within the last 8 hours (`20261217200000_b19_require_staff_sso.sql`). (`46-console-staff`)
+- Pages: Rules (`/rules`) and App settings (`/settings`), `apps/console/src/pages/settings/`. A moderator reads the rules groups; App settings is for admins. (`70-admin-settings`, `SettingsPages.test.tsx`)
+- The console has `/login`, `/auth/callback`, `/mfa` and `/no-access`, and a route guard on every other page (`RequireStaff.test.tsx`; [FS-18](FS-18-console-sign-in-and-mfa.md)); the local stack has TOTP on (`supabase/config.toml`). These pages are exercised by component tests and by Playwright against a fake staff API (`apps/console/e2e/`).
+
+Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name is the test file of that name under `apps/`, `packages/` or `supabase/`; (no test) means none was found on main.
 
 <!-- /hand:preconditions -->
 
@@ -31,11 +33,11 @@ Drafted Wed 23 Dec 2026 from main at c746a93.
 
 <!-- hand:flows -->
 
-1. `admin_list_settings` returns each key with value, schema, editable flag, group, version and last reason (never who saved it).
-2. An admin edits one or more keys and gives a reason; `admin_update_settings` saves all or nothing, one new version and one `settings.update` audit row per key.
-3. `admin_settings_history` shows up to 100 versions of a key (admin).
+1. `admin_list_settings` returns each key with value, schema, editable flag, group, version and last reason (never who saved it). (`70-admin-settings`)
+2. An admin edits one or more keys and gives a reason; `admin_update_settings` saves all or nothing, one new version and one `settings.update` audit row per key. (`70-admin-settings`)
+3. `admin_settings_history` shows up to 100 versions of a key (admin). (`71-settings-history-rules`)
 
-The default of every key is in the migrations that create it; the registry is the table `app_settings`.
+The default of every key is in the migrations that create it; the registry is the table `app_settings`. (`01-settings-helpers`)
 
 <!-- /hand:flows -->
 
@@ -43,14 +45,14 @@ The default of every key is in the migrations that create it; the registry is th
 
 <!-- hand:rules -->
 
-- At most 50 changes per save; the reason is 10 to 500 characters.
-- Each change carries the version it read; a changed row gives `version_conflict`, an unchanged value `no_change`.
-- Each value is checked against its schema and the key's own rule (e-mail, https URL, version strings, time windows, distances, ETA factors).
-- `late.grace_s` must be less than `late.full_refund_after_s`.
-- Outside production only: an empty support address, `auth.provider = keycloak`, `profile = demo`.
-- `auth.*` and `wallet.*` keys need a fresh sign-in (`wallet.step_up_max_age`, default 10 min).
-- Of the `features.*` flags only `features.live_location` is editable (shipped on: the privacy kill switch). The others ship `false` and read-only until their step (`features.wallet`, `features.pricing`, `features.ratings`, `features.urgence`, `features.vehicles`, `features.instant_booking`, `features.saved_searches`, `features.group_chat`, `features.notification_preferences`, `features.place_search`, `features.offline_card`).
-- Turning live location off ends every active session at once.
+- At most 50 changes per save; the reason is 10 to 500 characters. (`70-admin-settings`)
+- Each change carries the version it read; a changed row gives `version_conflict`, an unchanged value `no_change`. (`70-admin-settings`)
+- Each value is checked against its schema and the key's own rule (e-mail, https URL, version strings, time windows, distances, ETA factors). (`70-admin-settings`, `71-settings-history-rules`)
+- `late.grace_s` must be less than `late.full_refund_after_s`. (`70-admin-settings`)
+- Outside production only: an empty support address, `auth.provider = keycloak`, `profile = demo`. (`71-settings-history-rules`)
+- `auth.*` and `wallet.*` keys need a fresh sign-in (`wallet.step_up_max_age`, default 10 min). (`70-admin-settings`)
+- Of the `features.*` flags only `features.live_location` (shipped on: the privacy kill switch), `features.urgence` (shipped off, since B79) and `features.ratings` (shipped off, since B77) are editable. The others ship `false` and read-only until their step (`features.wallet`, `features.pricing`, `features.vehicles`, `features.instant_booking`, `features.saved_searches`, `features.group_chat`, `features.notification_preferences`, `features.place_search`, `features.offline_card`). (`74-live-switch-on`, `88-urgence-switch-on`, `98-ratings-switch-on`)
+- Turning live location off ends every active session at once. (`74-live-switch-on`, `52-live-ends`)
 
 <!-- /hand:rules -->
 
@@ -58,7 +60,7 @@ The default of every key is in the migrations that create it; the registry is th
 
 <!-- hand:states -->
 
-No state machine: each key has a version number.
+No state machine: each key has a version number (`70-admin-settings`).
 
 <!-- /hand:states -->
 
@@ -76,13 +78,13 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `forbidden` | Not staff, or not the role needed |
-| `mfa_required` | No second factor on the session |
-| `reauth_required` | The single sign-on is too old |
-| `setting_not_editable` | A read-only key |
-| `version_conflict` | Someone else saved first |
-| `invalid_input` | A value outside its schema or rule, or `no_change` |
-| `not_found` | Unknown key |
-| `reason_required` | The reason is missing, or not 10 to 500 characters of clean text |
+| `forbidden` | Not staff, or not the role needed (`70-admin-settings`) |
+| `mfa_required` | No second factor on the session (`46-console-staff`) |
+| `reauth_required` | The single sign-on is too old (`70-admin-settings`) |
+| `setting_not_editable` | A read-only key (`70-admin-settings`) |
+| `version_conflict` | Someone else saved first (`70-admin-settings`) |
+| `invalid_input` | A value outside its schema or rule, or `no_change` (`70-admin-settings`) |
+| `not_found` | Unknown key (no test) |
+| `reason_required` | The reason is missing, or not 10 to 500 characters of clean text (`70-admin-settings`) |
 
 <!-- /hand:errors -->

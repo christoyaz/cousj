@@ -17,6 +17,7 @@ import {
   VerifiedBadge,
 } from '../../../ui';
 import type { OtherMember } from '../types';
+import { useConnection } from '../../../lib/connection';
 
 const NBSP = String.fromCharCode(0xa0);
 
@@ -104,6 +105,7 @@ export function StatePill({ label }: { label: string }) {
 
 export function CardFoot(props: { label: string; onPress: () => void; busy: boolean }) {
   const theme = useAppTheme();
+  const { offline } = useConnection();
   return (
     <View
       style={{
@@ -118,6 +120,7 @@ export function CardFoot(props: { label: string; onPress: () => void; busy: bool
         label={props.label}
         onPress={props.onPress}
         loading={props.busy}
+        disabled={offline}
       />
     </View>
   );

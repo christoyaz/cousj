@@ -12,16 +12,29 @@ export interface ListPageFrameProps {
   title: string;
   onBack: () => void;
   testID: string;
+  /** A sheet of the page asks: the bar behind it is not read (ConfirmSheet leaves that to its screen). */
+  barHidden?: boolean;
+  /** The page ends in an ActionBar, which pads for the system bar itself. */
+  ownsBottomInset?: boolean;
   children: ReactNode;
 }
 
-export function ListPageFrame({ title, onBack, testID, children }: ListPageFrameProps) {
+export function ListPageFrame({
+  title,
+  onBack,
+  testID,
+  barHidden = false,
+  ownsBottomInset = false,
+  children,
+}: ListPageFrameProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <View
+        accessibilityElementsHidden={barHidden}
+        importantForAccessibility={barHidden ? 'no-hide-descendants' : 'auto'}
         style={{
           paddingTop: top,
           paddingHorizontal: theme.space['1'],
@@ -48,7 +61,7 @@ export function ListPageFrame({ title, onBack, testID, children }: ListPageFrame
           {title}
         </AppText>
       </View>
-      <View style={{ flex: 1, paddingBottom: bottom }}>{children}</View>
+      <View style={{ flex: 1, paddingBottom: ownsBottomInset ? 0 : bottom }}>{children}</View>
     </View>
   );
 }

@@ -2,7 +2,7 @@
 // nothing in production), the sidebar that collapses into a menu button under 1024 px, and the content
 // area. Queried by role and name (09 §4.10). Rendering it writes nothing to the browser's storage (R-5).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { act } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -195,6 +195,7 @@ describe('the console shell (design 06 §8.1)', () => {
     ['Contests', '/contests'],
     ['Members', '/users'],
     ['Campuses', '/campuses'],
+    ['Calendar', '/calendar'],
     ['Sanctions', '/sanctions'],
     ['Staff and roles', '/staff'],
     ['Rules', '/rules'],
@@ -250,7 +251,9 @@ describe('the console shell (design 06 §8.1)', () => {
     await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
     state.refused = true;
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(await within(nav).findByRole('link', { name: 'Reports' })).toBeTruthy();
+    expect(
+      await within(nav).findByRole('link', { name: 'Reports Count unavailable' }),
+    ).toBeTruthy();
     const reads = state.reads;
     expect(reads).toBe(2); // the poll asked once more
     await act(() => vi.advanceTimersByTimeAsync(180_000));
@@ -265,7 +268,9 @@ describe('the console shell (design 06 §8.1)', () => {
     await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
     state.failing = true;
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(await within(nav).findByRole('link', { name: 'Reports' })).toBeTruthy();
+    expect(
+      await within(nav).findByRole('link', { name: 'Reports Count unavailable' }),
+    ).toBeTruthy();
     state.failing = false;
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(await within(nav).findByRole('link', { name: 'Reports 3 waiting' })).toBeTruthy();
@@ -324,5 +329,37 @@ describe('the console shell (design 06 §8.1)', () => {
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
     expect(document.cookie).toBe('');
+  });
+});
+
+describe('page titles (WCAG 2.4.2; console deep check, row 23)', () => {
+  afterEach(cleanup);
+
+  it('each page names itself in the window title, and the title follows the navigation', async () => {
+    await renderAt('/campuses');
+    const product = consoleI18n.t('console.shell.productName');
+    expect(document.title).toBe(`${consoleI18n.t('console.campuses.title')} · ${product}`);
+    const nav = screen.getByRole('navigation', { name: 'Console sections' });
+    fireEvent.click(within(nav).getByRole('link', { name: /^Reports/ }));
+    await waitFor(() => {
+      expect(document.title).toBe(`${consoleI18n.t('console.reports.title')} · ${product}`);
+    });
+  });
+});
+
+describe('the sidebar counts (console deep check, row 26)', () => {
+  afterEach(cleanup);
+
+  it('says a failed count is unknown instead of showing nothing, like an empty queue', async () => {
+    const { state, api } = changing();
+    state.failing = true;
+    await renderAt('/', 'local', api);
+    const unknown = consoleI18n.t('console.shell.nav.countUnknown');
+    expect(await screen.findAllByText(unknown)).toHaveLength(2); // reports and contests
+    expect(
+      within(
+        screen.getByRole('link', { name: consoleI18n.t('console.shell.nav.users') }),
+      ).queryByText(unknown),
+    ).toBeNull(); // a link without a queue has nothing to count
   });
 });

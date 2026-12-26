@@ -1,6 +1,7 @@
 // The console's routes (design 06 §1.3, §3.1): a data router with one lazy chunk per page. A page joins
 // only once its build step has merged; until then every path but the shell's own shows "Page not found".
 import type { RouteObject } from 'react-router';
+import { RouteError } from './components/RouteError';
 import { Shell } from './components/Shell';
 import { RequireStaff } from './auth/RequireStaff';
 import type { AppEnv, Config } from './config';
@@ -20,6 +21,15 @@ export function createRoutes(
       element: (
         <RequireStaff>
           <Shell appEnv={appEnv} idpEndSessionUrls={idpEndSessionUrls} />
+        </RequireStaff>
+      ),
+      // A page that fails to load (a chunk the browser cannot fetch) shows the console's own screen inside the shell,
+      // so the sidebar and Sign out stay in reach; the shell route's error element draws the shell around it.
+      errorElement: (
+        <RequireStaff>
+          <Shell appEnv={appEnv} idpEndSessionUrls={idpEndSessionUrls}>
+            <RouteError />
+          </Shell>
         </RequireStaff>
       ),
       HydrateFallback: Empty,
@@ -73,6 +83,12 @@ export function createRoutes(
           }),
         },
         {
+          path: 'calendar',
+          lazy: async () => ({
+            Component: (await import('./pages/calendar/CalendarPage')).CalendarPage,
+          }),
+        },
+        {
           path: 'rules',
           lazy: async () => ({
             Component: (await import('./pages/settings/RulesPage')).RulesPage,
@@ -119,20 +135,24 @@ export function createRoutes(
     // The sign-in pages sit outside the Shell: no top bar before anyone is signed in (06 §4.2).
     {
       path: '/login',
+      errorElement: <RouteError />,
       lazy: async () => ({ Component: (await import('./pages/login/LoginPage')).LoginPage }),
     },
     {
       path: '/no-access',
+      errorElement: <RouteError />,
       lazy: async () => ({
         Component: (await import('./pages/no-access/NoAccessPage')).NoAccessPage,
       }),
     },
     {
       path: '/mfa',
+      errorElement: <RouteError />,
       lazy: async () => ({ Component: (await import('./pages/mfa/MfaPage')).MfaPage }),
     },
     {
       path: '/auth/callback',
+      errorElement: <RouteError />,
       lazy: async () => ({
         Component: (await import('./pages/auth-callback/AuthCallbackPage')).AuthCallbackPage,
       }),

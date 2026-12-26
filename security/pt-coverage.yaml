@@ -151,7 +151,7 @@ rows:
     proof:
       - tools/pentest/bopla/pt-bopla.int.test.ts
       - supabase/tests/rls/public.profiles.test.sql
-    note: 'RPC responses that carry data about others are swept for identifiers, phone, role and the Verified date. Not swept: accept_ride_request and create_invite (they need a route quote), some trip-day and dispute writes and begin_invite_quote_for_request (by their source they return ids, states, times or a swept answer), and Edge Function responses (trip-quote, eta-live, export-my-data). Direct table reads rest on the RLS tests.'
+    note: 'Swept for identifiers, phone, role and the Verified date: the success answers of every member RPC that carries data about others (a member RPC is swept or excluded with a reason), search-trips and five of the six trip-quote modes (publish, pin, edit, insert, invite) through the running functions, eta-live and export-my-data through their own handlers over the live database (routing stubbed; the export holds no other member e-mail, object id or account id). Excluded as the caller own data or a published text. Not swept: the refine mode of trip-quote, whose answer by its source holds a trip id, a version, rounded detours and a flag. Refusal bodies are not scanned for identifiers, apart from two. Direct table reads rest on the column grants and RLS tests.'
   - id: PT-BOPLA-04
     area: Properties
     status: not_built
@@ -255,3 +255,350 @@ rows:
       - supabase/tests/database/23-stop-view.test.sql
       - supabase/tests/database/21-search-trips.test.sql
     note: The snapped switch, one campus never returning another's trips, and a closed campus.
+  # ---- PT-LIVE: live location (08 §8.3) --------------------------------------------------------------------------
+  - id: PT-LIVE-01
+    area: Live location
+    status: proven
+    proof:
+      - tools/realtime/user-topic.int.test.ts
+      - supabase/tests/database/49-live-topic.test.sql
+    note: 'A booked passenger joins live:<id> while the session is active; after the end the join is refused.'
+  - id: PT-LIVE-02
+    area: Live location
+    status: proven
+    proof:
+      - tools/realtime/user-topic.int.test.ts
+      - supabase/tests/database/49-live-topic.test.sql
+    note: 'Unrelated, requesting, blocked, staff and anonymous members are refused.'
+  - id: PT-LIVE-03
+    area: Live location
+    status: proven
+    proof:
+      - tools/realtime/user-topic.int.test.ts
+    note: 'Only the driver sends on live:<id>.'
+  - id: PT-LIVE-04
+    area: Live location
+    status: proven
+    proof:
+      - supabase/tests/database/52-live-ends.test.sql
+      - supabase/tests/database/48-live-sessions.test.sql
+    note: 'A cancelled booking ends the session and the new topic refuses the passenger.'
+  - id: PT-LIVE-05
+    area: Live location
+    status: partial
+    proof:
+      - supabase/tests/database/48-live-sessions.test.sql
+      - tools/pentest/log/pt-log-01.int.test.ts
+    note: 'No table can hold a coordinate (T-LIVE-SCHEMA), and a position sent to eta-live and on the live channel is in no local container log. Not searched: the route server and Caddy logs, a database dump, the staging sinks, and a full route on a phone (the Maestro golden path, B21).'
+  - id: PT-LIVE-06
+    area: Live location
+    status: partial
+    proof:
+      - tools/ci/eslint-config.test.ts
+      - tools/checks/native-guard.test.ts
+    note: "The lint rule bans every background-location and geofencing call (a planted call turns it red) and native-guard reads the merged manifest in CI; the check of an installed APK is MobSF's (B50, needs an APK)."
+  # ---- PT-RATE: limits (08 §14.3) --------------------------------------------------------------------------------
+  - id: PT-RATE-01
+    area: Limits
+    status: proven
+    proof:
+      - tools/pentest/rate/pt-rate.int.test.ts
+      - supabase/tests/database/21-search-trips.test.sql
+    note: 'The 61st search in ten minutes is HTTP 429 with retry_after_s and a refused call uses no hit.'
+  - id: PT-RATE-02
+    area: Limits
+    status: partial
+    proof:
+      - tools/pentest/rate/pt-rate.int.test.ts
+    note: 'A grid of pins stops at the same cap. The monitoring flag (limits.search_flag_per_day, 08 §14.2): the server part is built (admin_list_search_flags, 83-search-flags.test.sql); the console page that shows it is not.'
+  - id: PT-RATE-03
+    area: Limits
+    status: proven
+    proof:
+      - supabase/tests/database/24-request-rpcs.test.sql
+      - supabase/tests/database/58-invites-limits.test.sql
+    note: "Request and invite floods stop at the caps (database level; the HTTP 429 shape is PT-RATE-01's)."
+  - id: PT-RATE-04
+    area: Limits
+    status: not_local
+    note: "Auth's per-IP limits (supabase/config.toml [auth.rate_limit]) would lock the suite's own sign-ins for five minutes; run in the self-pentest on staging (B99)."
+  - id: PT-RATE-05
+    area: Limits
+    status: partial
+    proof:
+      - tools/checks/caddyfile.test.ts
+    note: "The Caddyfile's trusted-proxy and rate-limit text is checked statically. The spoofed-header run against staging is tools/staging/rate-spoof.ts (edge limit only; not yet run). Still owed: that run, compose-smoke, Auth's own limits and the address in Auth's audit row."
+  - id: PT-RATE-06
+    area: Limits
+    status: partial
+    proof:
+      - tools/checks/caddyfile.test.ts
+    note: 'Separate buckets per client behind a trusted source need Caddy in front (compose-smoke, staging); the Caddyfile text is checked statically.'
+  # ---- PT-INJ: injection (08 §14.4) ------------------------------------------------------------------------------
+  - id: PT-INJ-01
+    area: Injection
+    status: proven
+    proof:
+      - tools/pentest/inj/pt-inj.int.test.ts
+      - tools/pentest/inj/pt-inj-state.int.test.ts
+      - tools/pentest/inj/pt-inj-staff.int.test.ts
+    note: 'Every text parameter of every member-callable function, staff ones included, over PostgREST (a new one fails the run until it is attacked), with the SQL metacharacter strings reaching it, and each string field of the member Edge Function bodies: no 5xx, no SQL in the answer, schema (in the first run, the public rows) unchanged. Where a success uses its state up, only the three SQL strings and the filter string are sent. Filter syntax in table reads is PT-INJ-03; that no SQL is built from a string is also held by the sql-conventions check.'
+  - id: PT-INJ-02
+    area: Injection
+    status: partial
+    proof:
+      - tools/pentest/inj/pt-inj.int.test.ts
+      - tools/pentest/inj/pt-inj-state.int.test.ts
+      - tools/pentest/inj/pt-inj-staff.int.test.ts
+    note: 'Every jsonb parameter of a member-callable function gets the strings inside one key or list item and reaches its checks with them, save report_arrival.p_evidence, where they sit under a key the function does not know. Its other keys do not get them, and arguments of other types (numbers, ids, times, id lists) are refused by their type and are not attacked here. Log lines are PT-INJ-04.'
+  - id: PT-INJ-03
+    area: Injection
+    status: proven
+    proof:
+      - tools/pentest/inj/pt-inj.int.test.ts
+    note: 'PostgREST filter, order, limit and select syntax in table reads, and no private table through select=*.'
+  - id: PT-INJ-04
+    area: Injection
+    status: proven
+    proof:
+      - tools/pentest/inj/pt-inj-04.int.test.ts
+    note: 'Text with LF, CR and CRLF breaks starts no line in any log of the local stack (the hosts’ proxy is not in it), under the database log level the hosts set.'
+  # ---- PT-XSS: markup in names, notes, messages and reports (08 §14.4) -------------------------------------------
+  - id: PT-XSS-01
+    area: XSS
+    status: partial
+    proof:
+      - tools/ci/eslint-config.test.ts
+    note: 'The lint bans innerHTML and dangerouslySetInnerHTML. Component tests show markup drawn as text for a message (ChatBubble), a name (person route), a request note (RequestDetailScreen), a pin note (PassengerPinRow) and a stop label (StopList); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: a name with markup arriving from the identity provider (the catalogue asks for an IdP fixture), and other screens that draw the same texts are not each tested.'
+  - id: PT-XSS-02
+    area: XSS
+    status: partial
+    proof:
+      - tools/ci/eslint-config.test.ts
+    note: 'The lint bans raw HTML in the console. Component tests show member-written text drawn as text: a report note, trip note, request note, message and stop label (ReportDetailPage), a contest note (ContestDetailPage), names (UsersPage), audit rows (AuditTrail, AuditPage), and an error never shows what the server sent (ErrorMessage); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: markup arriving from the identity provider and rendered end to end in a browser.'
+  - id: PT-XSS-03
+    area: XSS
+    status: proven
+    proof:
+      - apps/mobile/src/lib/links.test.ts
+      - apps/mobile/src/lib/markdown-lite.test.ts
+    note: 'A javascript: or other non-https link is refused and shown as text.'
+  # ---- PT-ARR: arrival (08 §8.5) ---------------------------------------------------------------------------------
+  - id: PT-ARR-01
+    area: Arrival
+    status: proven
+    proof:
+      - supabase/tests/database/36-arrival-events.test.sql
+    note: 'An arrival event carrying a coordinate or an unknown evidence key is a CHECK violation (T-EVID-1, T-GEO-1).'
+  - id: PT-ARR-02
+    area: Arrival
+    status: proven
+    proof:
+      - supabase/tests/database/40-arrival.test.sql
+    note: '"Arrived" before the departure is too_early (T-ARR-1).'
+  - id: PT-ARR-03
+    area: Arrival
+    status: proven
+    proof:
+      - supabase/tests/database/40-arrival.test.sql
+      - supabase/tests/database/73-geofence-arrival.test.sql
+    note: 'A replayed device event is accepted once and answers as before (client_event_id).'
+  # ---- PT-PRIV: privacy (08 §20) ---------------------------------------------------------------------------------
+  - id: PT-PRIV-01
+    area: Privacy
+    status: proven
+    proof:
+      - supabase/tests/database/52-export-account.test.sql
+      - supabase/tests/database/51-privacy-export.test.sql
+    note: "The export holds the member's own data and nobody else's."
+  - id: PT-PRIV-02
+    area: Privacy
+    status: partial
+    proof:
+      - tools/pentest/priv/pt-priv-02.int.test.ts
+      - supabase/tests/database/80-account-deletion-request.test.sql
+      - supabase/tests/database/87-deletion-coverage.test.sql
+    note: "A deletion asked through the API and completed by its job, for a member who files a report, is reported, offers a trip with one seat request and asks for an export: every column of the app, sign-in, Storage and broadcast tables is searched, as text, for the planted values and their identifiers, and only the listed places keep any. A keyed one-way code of the identity also stays while a report is open, which the search cannot see (pgTAP 86). Not tested here: cancel reasons, contest notes, the pickup names of the member's own seats, invite notes, trips somebody rode, the trip edit history, the 12-month removals, the removal of the export file (its function is not run here) and the delete screen. Backups are not covered."
+  - id: PT-PRIV-03
+    area: Privacy
+    status: proven
+    proof:
+      - supabase/tests/database/78-privacy-retention.test.sql
+      - supabase/tests/database/81-retention-chat.test.sql
+      - supabase/tests/database/82-retention-history.test.sql
+    note: 'Each retention step keeps a row that is not due and deletes one that is.'
+  - id: PT-PRIV-04
+    area: Privacy
+    status: proven
+    proof:
+      - supabase/tests/database/50-privacy-consents.test.sql
+    note: 'A withdrawn consent is recorded and listed as withdrawn.'
+  - id: PT-PRIV-05
+    area: Privacy
+    status: proven
+    proof:
+      - supabase/functions/notify-dispatch/dispatch.test.ts
+    note: 'A push carries the generic text and the ids only.'
+  # ---- PT-LOG: logs (08 §19) -------------------------------------------------------------------------------------
+  - id: PT-LOG-01
+    area: Logs
+    status: partial
+    proof:
+      - tools/pentest/log/pt-log-01.int.test.ts
+      - tools/pentest/log/auth-log-level.int.test.ts
+    note: "After a live trip no container log of the local stack holds a member's message, label, token or coordinate, and none but the local sign-in server's holds a name or e-mail (it logs them at its local level; auth-log-level checks the staging level on a second server). Not searched: the route server, the proxy and WAF logs, the database tables and audit log, a database dump and a phone golden path."
+  # ---- PT-DL: deep links (08 §5) ---------------------------------------------------------------------------------
+  - id: PT-DL-01
+    area: Deep links
+    status: partial
+    proof:
+      - apps/mobile/src/lib/links.test.ts
+    note: "A foreign scheme and a malformed link are refused by the link parser; that a trip id that is not a UUID makes no call and shows no page is a component test (TripRoute.test.tsx), which this list does not cite. The adb am-start run on a device is the phone session's."
+  # ---- PT-ERR: errors (08 §14.4) ---------------------------------------------------------------------------------
+  - id: PT-ERR-01
+    area: Errors
+    status: partial
+    proof:
+      - tools/pentest/err/pt-err.int.test.ts
+    note: "Malformed payloads give 4xx with no SQL or stack, and a refusal of search-trips or trip-quote carries a request id. PostgREST's own hints can name a function or column; that is not asserted away (a gap), and PostgREST sends no request id."
+  # ---- PT-MOB: the mobile build ----------------------------------------------------------------------------
+  - id: PT-MOB-01
+    area: Mobile
+    status: not_local
+    note: MobSF static analysis needs a built APK; run on the release candidate.
+  - id: PT-MOB-02
+    area: Mobile
+    status: partial
+    proof:
+      - tools/pentest/mob/pt-mob.int.test.ts
+    note: 'A staging Android bundle exported here holds no secret key, token, private key or service account. It carries only this machine’s public variables: what an EAS build inlines, the APK and the iOS bundle are not seen.'
+  - id: PT-MOB-03
+    area: Mobile
+    status: partial
+    proof:
+      - tools/checks/cleartext-guard.test.ts
+      - tools/checks/native-guard.test.ts
+    note: 'cleartext-guard and native-guard refuse cleartext for staging and production in CI. Traffic of an installed app is not observed.'
+  - id: PT-MOB-04
+    area: Mobile
+    status: partial
+    proof:
+      - tools/pentest/mob/pt-mob.int.test.ts
+    note: 'The app’s own manifest exports the launcher activity only. Library components enter at Gradle’s manifest merge and are checked by MobSF on an APK.'
+  - id: PT-MOB-05
+    area: Mobile
+    status: not_local
+    note: adb logcat needs a device or emulator running the build.
+  - id: PT-MOB-06
+    area: Mobile
+    status: partial
+    proof:
+      - tools/pentest/mob/pt-mob.int.test.ts
+    note: 'Android backup is off in the generated manifest. An installed build is not inspected.'
+  # ---- PT-BIZ, PT-MOD: abuse of the ride rules and of staff powers ------------------------------------------
+  - id: PT-BIZ-01
+    area: Business logic
+    status: proven
+    proof:
+      - tools/races/b33-races.int.test.ts
+    note: 'Twenty accepts at once on the last seat: one booking, nineteen seat_unavailable.'
+  - id: PT-BIZ-02
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/24-request-rpcs.test.sql
+    note: 'A driver cannot ask for a seat on their own trip.'
+  - id: PT-BIZ-03
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/24-request-rpcs.test.sql
+    note: 'A past departure, and 14 and 15 minutes before it, are too_late.'
+  - id: PT-BIZ-04
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/36-send-message.test.sql
+    note: 'The per-minute and per-day caps of the send RPC, with the per-minute setting lowered; messages are sent one after another.'
+  - id: PT-BIZ-05
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/58-invites-limits.test.sql
+    note: 'A new invite inside the 7-day cool-down after a decline is refused.'
+  - id: PT-BIZ-06
+    area: Business logic
+    status: proven
+    proof:
+      - supabase/tests/database/58-invites.test.sql
+    note: 'A pin of another campus, direction, day or corridor is no_match.'
+  - id: PT-MOD-01
+    area: Moderation
+    status: proven
+    proof:
+      - supabase/tests/rls/public.messages.test.sql
+      - supabase/tests/database/49-live-topic.test.sql
+      - supabase/tests/database/48-live-sessions.test.sql
+    note: 'Staff read no message table and join no live topic. A thread attached to a report is read through its own audited RPC, as design 08 allows.'
+  - id: PT-MOD-02
+    area: Moderation
+    status: proven
+    proof:
+      - supabase/tests/database/60-sanction-ban.test.sql
+      - supabase/tests/database/86-deletion-open-report.test.sql
+    note: 'A moderator cannot ban.'
+  - id: PT-MOD-03
+    area: Moderation
+    status: partial
+    proof:
+      - supabase/tests/database/52-admin-report-reads.test.sql
+      - supabase/tests/database/81-report-conversation.test.sql
+      - supabase/tests/database/51-user-reads.test.sql
+      - supabase/tests/database/51-console-disputes.test.sql
+      - supabase/tests/database/80-list-audit.test.sql
+      - supabase/tests/database/81-audit-catalogue.test.sql
+    note: 'Opening a report, its conversation, a contest or a member, searching members and listing the audit log each write an audit row, each shown in its own test. The report and contest queues (the parties by name, no note, evidence or message text) and the trail of one report are unaudited by design (06 §10). The catalogue sweep (81-audit-catalogue) catches a new admin RPC that does not audit, unless it is declared stable or is exempted there.'
+  - id: PT-MOD-04
+    area: Moderation
+    status: proven
+    proof:
+      - supabase/tests/database/02-audit-log.test.sql
+      - supabase/tests/rls/private.audit_log.test.sql
+    note: 'Not even the owner updates, deletes or truncates the audit log; staff have no write on it.'
+  # ---- PT-PEN: penalties (08 §25.4) ------------------------------------------------------------------------------
+  - id: PT-PEN-01
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: '« Absent » before it opens is refused with too_early.'
+  - id: PT-PEN-02
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: 'A second contest on the booking is refused with invalid_state (design 08 first wrote duplicate, which is no error code).'
+  - id: PT-PEN-03
+    area: Penalties
+    status: proven
+    proof:
+      - supabase/tests/database/39-no-shows.test.sql
+    note: 'A contest past contest_until is refused with too_late.'
+  # ---- PT-AUTHZ, PT-EF: no session and no signature --------------------------------------------------------
+  - id: PT-AUTHZ-01
+    area: Anonymous
+    status: proven
+    proof:
+      - tools/pentest/authz/pt-authz-01.int.test.ts
+      - supabase/tests/database/09-member-places.test.sql
+    note: 'Tables and RPCs of the exposed schemas, GraphQL, Edge Functions, the four private Realtime topic kinds and Storage. An internal function with no secret here is shown only to run nothing.'
+  - id: PT-EF-01
+    area: Edge Functions
+    status: partial
+    proof:
+      - tools/pentest/ef/pt-ef-01.int.test.ts
+      - supabase/functions/export-my-data/export.test.ts
+      - supabase/functions/_shared/internal-auth.test.ts
+      - supabase/functions/_shared/internal-handler.test.ts
+      - supabase/functions/ops-health/health.test.ts
+    note: 'Tokens nobody signed and a user id in the body, live. The four internal functions are not configured on this stack, and the export function only under `pnpm dev:up`, not under CI’s bare start, so both its refusal and `internal` are accepted: their own checks are in their Deno tests.'

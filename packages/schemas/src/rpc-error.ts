@@ -20,8 +20,10 @@ export const RPC_ERROR_CODES = [
   'confirm_early_required',
   'conversation_not_attached',
   'driver_attestation_required',
+  'duplicate_holiday',
   'duplicate_request',
   'forbidden',
+  'fuel_price_invalid',
   'gate_too_far',
   'horizon_exceeded',
   'idempotency_key_reused',
@@ -32,9 +34,11 @@ export const RPC_ERROR_CODES = [
   'last_admin',
   'late_fee_not_acknowledged',
   'late_risk_not_acknowledged',
+  'limit_reached',
   'live_consent_required',
   'mfa_required',
   'not_found',
+  'past_date',
   'pin_out_of_area',
   'promise_impossible',
   'quote_expired',
@@ -49,6 +53,7 @@ export const RPC_ERROR_CODES = [
   'too_early',
   'too_late',
   'trip_full',
+  'vehicle_in_use',
   'version_conflict',
 ] as const;
 
@@ -57,7 +62,11 @@ export const RPC_ERROR_CODES = [
  * raises them, so they stay out of RPC_ERROR_CODES (tools/checks/error-catalogue.test.ts compares that list with
  * the migrations). Each has its `errors.<code>` string.
  */
-export const FUNCTION_ERROR_CODES = ['pin_off_road', 'route_too_short'] as const;
+export const FUNCTION_ERROR_CODES = [
+  'pin_off_road',
+  'route_too_short',
+  'upstream_timeout',
+] as const;
 
 export type RpcErrorCode = (typeof RPC_ERROR_CODES)[number] | (typeof FUNCTION_ERROR_CODES)[number];
 
