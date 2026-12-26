@@ -10,6 +10,9 @@ own gaps and reports any other, a removed first row and a shortened end (`tail`)
 verify is left untouched and the run records `retention_audit_log: PT409`, the other steps going on. There is no
 repair by hand: the person on call keeps the database and its backups as evidence and asks the student.
 
+Owed by X6: a dispute over held money audits as `dispute.resolve`, which is removed at 12 months; widen the
+money exemption then.
+
 What it cannot see: rows removed from the end since the last nightly checkpoint, and anyone with the database owner's
 rights who rewrites the checkpoints too. Backups hold the only copy outside the database.
 
