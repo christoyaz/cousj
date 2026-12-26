@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { parseFuelPage } from './fuel-page.ts';
 import {
   FILTER,
+  LATER,
   HEADING,
   LAYOUT_HEADING,
   LAYOUT_ROWS,
@@ -876,4 +877,49 @@ Deno.test('no text of the filter passes for a tag, and only its own field shows'
     'a field after the calendar': changed('type="hidden" name="a"', 'type="text" name="a"'),
     'circled digits in the placeholder': changed('type="text"', 'type="text" placeholder="② / ⑩"'),
   });
+});
+
+// The PC manager's run on the real page: its last arrow reads "<<", and a chart below has two more date filters.
+Deno.test(
+  'the last arrow is read either way, and whole calendars below the prices are not figures',
+  () => {
+    assert.ok(FILTER.includes('>&lt;&lt;</a></td></tr></tbody>'));
+    assert.ok(LATER.includes('From') && LATER.includes('<table id="o"'));
+    assert.deepEqual(parseFuelPage(layoutPage()), EXPECTED);
+    const right = changed('>&lt;&lt;</a></td></tr></tbody>', '>&gt;&gt;</a></td></tr></tbody>');
+    assert.deepEqual(parseFuelPage(right), EXPECTED);
+  },
+);
+
+Deno.test('a table that only looks like a calendar below the prices is read for figures', () => {
+  const below = (later: string) => layoutPage({ later });
+  const days = (values: number[]) => {
+    let at = 0;
+    return LATER.replace(
+      /(href="#">)([0-9]+)</g,
+      (_, open, day) => `${open}${values[at++] ?? day}<`,
+    );
+  };
+  refused({
+    'days that spell a figure': below(days([2, 8, 4, 5, 0, 0, 0])),
+    'days out of turn': below(days([2, 28, 4])),
+    'a price in a day': below(LATER.replace('href="#">1<', 'href="#">2,945,000<')),
+    'a figure in a cell': below(LATER.replace('class>September 2026<', 'class>2945000<')),
+    'another caption': below(LATER.replaceAll('>Calendar<', '>Prices<')),
+    'a figure after them': below(`${LATER}<p>2,945,000</p>`),
+    'a figure cut by a calendar cell': below(`<table><tr><td>2,9</td><td>45,000</td></tr></table>`),
+  });
+});
+
+Deno.test('many calendars, or what starts like one, are read in one pass', () => {
+  const start = '<table><caption><span>Calendar</span></caption>';
+  for (const [name, later] of Object.entries({
+    starts: start.repeat(40_000),
+    calendars: LATER.repeat(150),
+    comments: `${start}${'<!---->'.repeat(280_000)}`,
+  })) {
+    const started = performance.now();
+    parseFuelPage(layoutPage({ later }));
+    assert.ok(performance.now() - started < 3000, name);
+  }
 });

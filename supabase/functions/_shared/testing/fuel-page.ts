@@ -43,7 +43,7 @@ const caption = (text: string): string =>
 const arrow = (to: string): string => `<td><a id="n" class title="${to}" href="#">${to}</a></td>`;
 const NAVIGATION = `<table cellspacing="0">${caption('Title and navigation')}
 <thead><tr style="display:none;"><th scope="col">Title and navigation</th></tr></thead>
-<tbody><tr>${arrow('&lt;&lt;')}${arrow('&lt;')}<td id="t" class>September 2026</td>${arrow('&gt;')}${arrow('&gt;&gt;')}</tr></tbody></table>`;
+<tbody><tr>${arrow('&lt;&lt;')}${arrow('&lt;')}<td id="t" class>September 2026</td>${arrow('&gt;')}${arrow('&lt;&lt;')}</tr></tbody></table>`;
 
 // September 2026 as the widget shows it: six weeks from Monday 31 August.
 const DATES = Array.from({ length: 42 }, (_, at) =>
@@ -66,6 +66,13 @@ export const FILTER = `<div class><label class>Filter</label>
 <tbody><tr><td class>${DAYS}</td></tr></tbody></table>
 <input type="hidden" name="a" id="a" value="" /><input type="hidden" name="b" id="b" value="[]" />
 </div></div></div>`;
+
+/** The two date filters of the chart below the prices: the same calendar in other wrapping, its field filled. */
+export const laterFilter = (label: string): string =>
+  `<div><label>${label}</label><div><span><div><input type="text" value="01/06/2026" /></div></span><div><div>
+${FILTER.slice(FILTER.indexOf('<table id="o"'), FILTER.lastIndexOf('<input type="hidden" name="a"'))}
+<input type="hidden" value="x" /><input type="hidden" value="[]" /></div></div></div></div>`;
+export const LATER = `<h2>Variation of Fuel Prices</h2>\n${laterFilter('From')}\n${laterFilter('To')}`;
 
 export const LAYOUT_ROWS: readonly (readonly string[])[] = [
   ['tr95Octane', 'UNL 95', '2,845,000'],
@@ -92,7 +99,7 @@ export function layoutTable(
 
 /** The ancestors of the real page, with the two inline styles it has. */
 export function layoutPage(
-  parts: { heading?: string; filter?: string; table?: string } = {},
+  parts: { heading?: string; filter?: string; table?: string; later?: string } = {},
 ): string {
   return `<!DOCTYPE html>
 <html><head><title>Synthetic test page</title></head>
@@ -101,5 +108,6 @@ export function layoutPage(
 ${parts.heading ?? LAYOUT_HEADING}
 ${parts.filter ?? FILTER}
 ${parts.table ?? layoutTable()}
+${parts.later ?? LATER}
 <h4>Fuel Prices</h4><a href="/x?id=12945000123">more</a></div></div></div></div></div></form></body></html>`;
 }
