@@ -1,5 +1,5 @@
 // The saved card to show: the earliest ride that is not over, and none once all are. Read when `wanted` turns
-// true. Undefined while reading, null with none.
+// true, then picked again each minute. Undefined while reading, null with none.
 import { useEffect, useState } from 'react';
 import type { OfflineCard } from './card';
 import { readOfflineCards } from './card-store';
@@ -19,20 +19,27 @@ export function nextCard(cards: readonly OfflineCard[], now: Date): OfflineCard 
   return sorted.find((card) => over(card) > now.getTime()) ?? null;
 }
 
+const TICK_MS = 60_000;
+
 export function useNextCard(wanted: boolean): OfflineCard | null | undefined {
-  const [card, setCard] = useState<OfflineCard | null | undefined>(undefined);
+  const [cards, setCards] = useState<readonly OfflineCard[]>();
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     if (!wanted) return undefined;
     let live = true;
     void (async () => {
       const owner = await currentOwner();
-      const now = new Date();
-      const found = owner === null ? null : nextCard(await readOfflineCards(owner, now), now);
-      if (live) setCard(found);
+      const read = owner === null ? [] : await readOfflineCards(owner, new Date());
+      if (!live) return;
+      setNow(new Date());
+      setCards(read);
     })();
+    // A ride ends while the phone stays offline: the next one takes its place.
+    const timer = setInterval(() => setNow(new Date()), TICK_MS);
     return () => {
       live = false;
+      clearInterval(timer);
     };
   }, [wanted]);
-  return card;
+  return cards === undefined ? undefined : nextCard(cards, now);
 }

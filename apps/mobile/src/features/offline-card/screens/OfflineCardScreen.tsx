@@ -47,12 +47,15 @@ export function OfflineCardScreen({ card, offline }: OfflineCardScreenProps) {
   // The day too when it was not saved today, or yesterday's time would read as this morning's.
   const savedAt = new Date(card.savedAt);
   const savedDay = formatDate(savedAt);
-  const saved = {
-    time:
-      savedDay === formatDate(new Date())
-        ? formatTime(savedAt)
-        : t('offlineCard.saved.on', { date: savedDay, time: formatTime(savedAt) }),
-  };
+  const time = formatTime(savedAt);
+  let savedLine = offline
+    ? t('offlineCard.saved.offline', { time })
+    : t('offlineCard.saved.online', { time });
+  if (savedDay !== formatDate(new Date())) {
+    savedLine = offline
+      ? t('offlineCard.savedOn.offline', { date: savedDay, time })
+      : t('offlineCard.savedOn.online', { date: savedDay, time });
+  }
   const toCampus = card.direction === 'to_campus';
   let headline = t('offlineCard.leaves', { time: formatTime(departs) });
   if (card.side === 'riding' && toCampus && card.pickupAt !== null) {
@@ -82,10 +85,7 @@ export function OfflineCardScreen({ card, offline }: OfflineCardScreenProps) {
   );
   return (
     <ScrollView contentContainerStyle={page}>
-      <StatusStrip
-        kind="neutral"
-        text={t(offline ? tk('offlineCard.saved.offline') : tk('offlineCard.saved.online'), saved)}
-      />
+      <StatusStrip kind="neutral" text={savedLine} />
       <Card>
         <View style={{ gap: theme.space['3'] }}>
           <AppText role="caption" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -117,7 +117,9 @@ export function OfflineCardScreen({ card, offline }: OfflineCardScreenProps) {
                 passenger.name,
                 [
                   passenger.pickupAt === null ? null : formatTime(new Date(passenger.pickupAt)),
-                  passenger.pickupLabel,
+                  passenger.pickupLabel === null || toCampus
+                    ? passenger.pickupLabel
+                    : t('offlineCard.dropoff.line', { place: passenger.pickupLabel }),
                 ]
                   .filter((part) => part !== null)
                   .join(' · '),
