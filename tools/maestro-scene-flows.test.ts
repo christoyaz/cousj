@@ -47,6 +47,8 @@ describe.each([
     ],
   ],
   // Each attempt of the lane starts from a fresh reset, so the flow must not lean on another flow having run.
+  ['map/sheet-heights-results', 'DS-03', ['  - core', "id: 'results.sheet-handle'"]],
+  ['privacy/location-denied-works', 'DS-11', ['  - core', 'Request pending']],
   ['notifications/inbox-routes', 'DS-09', ['  - core', "id: 'trip.changes.sheet'"]],
 ])('%s', (name, scene, steps) => {
   it(`carries the tag of ${scene} and looks for its steps`, () => {

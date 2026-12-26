@@ -229,6 +229,8 @@ export type Database = {
           pickup_label: string;
           pickup_offset_s: number | null;
           pickup_stop_id: string | null;
+          price_counted: boolean;
+          price_final_minor: number | null;
           price_locked_minor: number | null;
           pricing_settings_version: number | null;
           ride_request_id: string | null;
@@ -273,6 +275,8 @@ export type Database = {
           pickup_label: string;
           pickup_offset_s?: number | null;
           pickup_stop_id?: string | null;
+          price_counted?: boolean;
+          price_final_minor?: number | null;
           price_locked_minor?: number | null;
           pricing_settings_version?: number | null;
           ride_request_id?: string | null;
@@ -316,6 +320,8 @@ export type Database = {
           pickup_label?: string;
           pickup_offset_s?: number | null;
           pickup_stop_id?: string | null;
+          price_counted?: boolean;
+          price_final_minor?: number | null;
           price_locked_minor?: number | null;
           pricing_settings_version?: number | null;
           ride_request_id?: string | null;
@@ -2461,6 +2467,7 @@ export type Database = {
           driver_id: string | null;
           driver_started_at: string | null;
           edit_seq: number;
+          final_paid_seats: number | null;
           home_label: string;
           home_pin: unknown;
           id: string;
@@ -2485,6 +2492,9 @@ export type Database = {
           seats_booked: number;
           seats_total: number;
           series_id: string | null;
+          settle_kwh_per_100km: number | null;
+          settle_l_per_100km: number | null;
+          settle_pending_review: boolean | null;
           started_at: string | null;
           status: Database['public']['Enums']['trip_status'];
           updated_at: string;
@@ -2511,6 +2521,7 @@ export type Database = {
           driver_id?: string | null;
           driver_started_at?: string | null;
           edit_seq?: number;
+          final_paid_seats?: number | null;
           home_label: string;
           home_pin?: unknown;
           id?: string;
@@ -2535,6 +2546,9 @@ export type Database = {
           seats_booked?: number;
           seats_total: number;
           series_id?: string | null;
+          settle_kwh_per_100km?: number | null;
+          settle_l_per_100km?: number | null;
+          settle_pending_review?: boolean | null;
           started_at?: string | null;
           status?: Database['public']['Enums']['trip_status'];
           updated_at?: string;
@@ -2560,6 +2574,7 @@ export type Database = {
           driver_id?: string | null;
           driver_started_at?: string | null;
           edit_seq?: number;
+          final_paid_seats?: number | null;
           home_label?: string;
           home_pin?: unknown;
           id?: string;
@@ -2584,6 +2599,9 @@ export type Database = {
           seats_booked?: number;
           seats_total?: number;
           series_id?: string | null;
+          settle_kwh_per_100km?: number | null;
+          settle_l_per_100km?: number | null;
+          settle_pending_review?: boolean | null;
           started_at?: string | null;
           status?: Database['public']['Enums']['trip_status'];
           updated_at?: string;
