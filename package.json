@@ -64,7 +64,7 @@
     "demo:reset": "node tools/seed/demo-reset.ts",
     "db:test": "supabase test db",
     "functions:test": "node tools/ci/functions-test.ts",
-    "db:lint": "supabase db lint --schema public,private,svc --level warning --fail-on error",
+    "db:lint": "supabase db lint --schema public,private,svc,wallet --level warning --fail-on error",
     "db:advisors": "node tools/checks/advisors.ts",
     "rls:gen": "node security/rls-gen.ts",
     "db:types": "node tools/db/types.ts",

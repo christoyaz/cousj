@@ -57,6 +57,30 @@ tables:
       any_row: 'true'
     select:
       any_row: []
+  wallet.wallet_accounts: # B82, 02 §6.12.1: system only; members read through the wallet RPCs
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
+  wallet.wallet_journals: # B82, 02 §6.12.2
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
+  wallet.wallet_ledger: # B82, 02 §6.12.3
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
   private.canary: # B10, 08 §7.5: the harness's own table, created by the fixtures (fixture_only); the
     # test-only supabase/canary/canary-wrong-policy.sql gives it a wrong policy in the canary run
     rls: required

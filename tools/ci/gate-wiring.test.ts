@@ -113,7 +113,7 @@ const PINNED: [path: string, name: string, body: string][] = [
   [
     'package.json',
     'db:lint',
-    'supabase db lint --schema public,private,svc --level warning --fail-on error',
+    'supabase db lint --schema public,private,svc,wallet --level warning --fail-on error',
   ],
   ['package.json', 'db:advisors', 'node tools/checks/advisors.ts'],
   // B10: the db job and verify run `pnpm rls:gen --check`.
@@ -1113,7 +1113,7 @@ describe('the B03a db job, its static checks and the local stack', () => {
     expect(scripts['db:test']).toBe('supabase test db');
     // Our schemas only: PostGIS's own functions in extensions are third-party code (B03a, recorded).
     expect(scripts['db:lint']).toBe(
-      'supabase db lint --schema public,private,svc --level warning --fail-on error',
+      'supabase db lint --schema public,private,svc,wallet --level warning --fail-on error',
     );
     expect(scripts['db:advisors']).toBe('node tools/checks/advisors.ts');
   });

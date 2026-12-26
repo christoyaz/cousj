@@ -578,6 +578,14 @@ insert into public.consents (user_id, purpose, action, text_version)
 select 'b4300000-0000-4000-8000-0000000000de', c.purpose::public.consent_purpose, 'grant', c.version
 from (values ('charter', 'charter@v1'), ('privacy_notice', 'privacy@v1')) as c (purpose, version);
 
+-- B82: one balanced movement between two system accounts of the test wallet, so the matrix has rows to be refused.
+-- No member holds an account here.
+select private.post_journal('admin_adjust', 'fixture:wallet', 'adjustment', 'b8200000-0000-4000-8000-0000000000ff',
+  jsonb_build_array(
+    jsonb_build_object('account', private.wallet_account(null, 'platform_writeoff'), 'amount', -1),
+    jsonb_build_object('account', private.wallet_account(null, 'ext_withdraw_clearing'), 'amount', 1)),
+  null, 'fixture row');
+
 -- The canary (08 §7.5): the harness's own table, with RLS on and no policy and no grant, as the matrix
 -- says. In the canary run the test-only supabase/canary/canary-wrong-policy.sql has created it first, with
 -- a wrong policy, and this keeps that one.

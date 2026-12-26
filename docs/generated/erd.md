@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-57 tables in the schemas `public`, `private`, `svc` and `wallet`, 105 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+60 tables in the schemas `public`, `private`, `svc` and `wallet`, 108 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -827,6 +827,38 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  wallet_wallet_accounts {
+    uuid id PK
+    uuid owner_id FK "nullable"
+    wallet_account_kind kind
+    bpchar currency
+    int8 balance_minor
+    int8 version
+    wallet_provider provider
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz closed_at "nullable"
+  }
+  wallet_wallet_journals {
+    uuid id PK
+    wallet_journal_kind kind
+    text idempotency_key UK
+    text ref_type
+    uuid ref_id
+    uuid actor_id "nullable"
+    text reason "nullable"
+    timestamptz created_at
+  }
+  wallet_wallet_ledger {
+    int8 id PK
+    uuid journal_id FK
+    uuid account_id FK
+    int8 amount_minor
+    bpchar currency
+    bytea prev_hash
+    bytea row_hash
+    timestamptz created_at
+  }
   private_audit_checkpoints ||--o{ private_audit_bridges : "audit_bridges_checkpoint_id_fkey"
   public_profiles ||--o| private_home_points : "home_points_user_id_fkey"
   public_profiles ||--o| private_identity_links : "identity_links_user_id_fkey"
@@ -932,4 +964,7 @@ erDiagram
   public_vehicle_models |o--o{ public_vehicle_models : "vehicle_models_alias_of_fkey"
   public_profiles ||--o{ public_vehicles : "vehicles_owner_id_fkey"
   public_vehicle_models ||--o{ public_vehicles : "vehicles_vehicle_model_id_fkey"
+  public_profiles |o--o{ wallet_wallet_accounts : "wallet_accounts_owner_id_fkey"
+  wallet_wallet_accounts ||--o{ wallet_wallet_ledger : "wallet_ledger_account_id_fkey"
+  wallet_wallet_journals ||--o{ wallet_wallet_ledger : "wallet_ledger_journal_id_fkey"
 ```
