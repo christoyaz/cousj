@@ -182,7 +182,7 @@ describe('fetchPinned, an outage of the host (queue runs, 24 Dec 2026)', () => {
     const seen = answers(503, new Error('reset'), text);
     expect(await fetchPinned(url, sha, fresh(), quiet(waits))).toBe(text);
     expect(seen.calls).toBe(3);
-    expect(waits).toEqual([5_000, 15_000]);
+    expect(waits).toEqual([30_000, 90_000]);
   });
 
   it('keeps the limits with no setting of the caller, as db:advisors runs it', async () => {
@@ -191,7 +191,7 @@ describe('fetchPinned, an outage of the host (queue runs, 24 Dec 2026)', () => {
 
     const seen = answers(503, text);
     const got = fetchPinned(url, sha, fresh());
-    await vi.advanceTimersByTimeAsync(4_999);
+    await vi.advanceTimersByTimeAsync(29_999);
     expect(seen.calls).toBe(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(await got).toBe(text);
@@ -200,7 +200,7 @@ describe('fetchPinned, an outage of the host (queue runs, 24 Dec 2026)', () => {
 
     const lasting = answers(500);
     const failed = expect(fetchPinned(url, sha, fresh())).rejects.toThrow('HTTP 500 (3 tries)');
-    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(120_000);
     await failed;
     expect(lasting.calls).toBe(3);
 
@@ -215,6 +215,14 @@ describe('fetchPinned, an outage of the host (queue runs, 24 Dec 2026)', () => {
     await expect(fetchPinned(url, sha, cache, quiet())).rejects.toThrow('HTTP 503 (3 tries)');
     expect(seen.calls).toBe(3);
     expect(existsSync(cache)).toBe(false);
+  });
+
+  it('never uses a cached file that does not match, even when the download fails', async () => {
+    const seen = answers(503);
+    const cache = fresh();
+    writeFileSync(cache, 'select tampered;\n');
+    await expect(fetchPinned(url, sha, cache, quiet())).rejects.toThrow('HTTP 503 (3 tries)');
+    expect(seen.calls).toBe(3);
   });
 
   it('never tries a 404, a 429 or another file again', async () => {

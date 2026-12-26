@@ -394,6 +394,8 @@ export interface TripSeries {
   latestArrivalTime: string | null;
   seatsTotal: number;
   notes: string | null;
+  /** X1: the car the weeks to come are made with. */
+  vehicleId: string | null;
 }
 
 /** A Postgres `time`, read to the minute. */
@@ -413,6 +415,7 @@ const tripSeries = z.object({
       local_latest_arrival_time: clockTime.nullable(),
       seats_total: z.number().int().min(1).max(4),
       notes: z.string().nullable(),
+      vehicle_id: z.uuid().nullable().default(null),
     })
     .nullable(),
 });
@@ -433,6 +436,7 @@ export function parseTripSeries(answer: unknown): { series: TripSeries | null } 
       latestArrivalTime: series.local_latest_arrival_time,
       seatsTotal: series.seats_total,
       notes: series.notes,
+      vehicleId: series.vehicle_id,
     },
   };
 }
@@ -482,4 +486,12 @@ export function parseWeeklySeat(answer: unknown): { seat: WeeklySeat } | null {
   if (!parsed.success) return null;
   const { weekly } = parsed.data;
   return { seat: { seriesBookingId: weekly.series_booking_id, weekday: weekly.weekday } };
+}
+
+const tripCar = z.tuple([z.object({ vehicle_id: z.uuid().nullable() })]);
+
+/** X1: the car id on one of the caller's trips, from the one row read; no row or another shape is null. */
+export function parseTripCarId(answer: unknown): { vehicleId: string | null } | null {
+  const parsed = tripCar.safeParse(answer);
+  return parsed.success ? { vehicleId: parsed.data[0].vehicle_id } : null;
 }

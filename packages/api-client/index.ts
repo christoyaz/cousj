@@ -455,6 +455,7 @@ export {
   getCancelTerms,
   getWeeklySeat,
   getLastTripChange,
+  getTripCarId,
   getTripSeries,
   updateTripSeries,
   listMyTrips,
