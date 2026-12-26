@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
 import { DateTime } from '../../components/DateTime';
-import { DialogRefusal } from '../../components/DialogRefusal';
+import { DialogRefusal, isSignInRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
@@ -21,6 +21,18 @@ import { Button } from '../../components/ui/Button';
 
 const CALL_LIMIT_MS = 20_000;
 const GRADES = ['ron95', 'ron98', 'diesel'] as const;
+const NOTES = [
+  'single_source',
+  'no_decision_number',
+  'delta_gt_5pct',
+  'diesel_gt_25pct',
+  'jump_over_bound',
+] as const;
+const STATUSES = ['approved', 'pending', 'rejected', 'superseded'] as const;
+
+/** A value this build knows, or undefined: a newer server's code is worded generically, never shown raw. */
+const known = <T extends string>(list: readonly T[], value: string) =>
+  list.find((item) => item === value);
 
 type Decision = 'approve' | 'reject';
 type Target = { decision: Decision; id: number; date: string };
@@ -63,6 +75,11 @@ export function FuelPage() {
     getNextPageParam: (page: FuelPrices) => page.next_before,
   });
 
+  // Released as soon as the write is answered, and never held by the read that follows: that read may take long, and
+  // another table can be decided meanwhile.
+  const release = () => {
+    inFlight.current = false;
+  };
   const save = useMutation({
     mutationFn: async ({ decision, id, reason }: Target & { reason: string }) => {
       const result = await adminDecideFuelPrice(
@@ -73,16 +90,18 @@ export function FuelPage() {
       if (result.error !== null) throw new CallFailed(result.error.code);
       return result.data;
     },
-    onSuccess: async () => {
+    onSuccess: () => {
+      release();
       setTarget(null);
-      await queryClient.invalidateQueries({ queryKey: ['fuel'] });
+      void queryClient.invalidateQueries({ queryKey: ['fuel'] });
     },
-    // Whatever was refused, the table may have changed under this admin: read it again.
-    onError: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['fuel'] });
-    },
-    onSettled: () => {
-      inFlight.current = false;
+    onError: (error) => {
+      release();
+      // Refused for the sign-in: nothing was written, and a read refused the same way would drop the list and the
+      // dialog with it.
+      if (isSignInRefusal(error.message)) return;
+      // Whatever else was refused, the table may have changed under this admin: read it again.
+      void queryClient.invalidateQueries({ queryKey: ['fuel'] });
     },
   });
 
@@ -113,7 +132,7 @@ export function FuelPage() {
 
   const rows = query.data?.pages.flatMap((page) => page.rows) ?? [];
   const inUse = GRADES.map((grade) =>
-    first.rows.find((row) => row.grade === grade && row.status === 'approved'),
+    rows.find((row) => row.grade === grade && row.status === 'approved'),
   ).filter((row) => row !== undefined);
   const heldDates = [...new Set(first.held.map((row) => row.effective_on))];
 
@@ -128,13 +147,14 @@ export function FuelPage() {
           {t('console.fuel.inUse')}
         </h2>
         {inUse.length === 0 ? (
-          <p>{t('console.fuel.none')}</p>
+          // Older weeks not loaded yet may hold the price in use.
+          <p>{t(query.hasNextPage ? 'console.fuel.olderOnly' : 'console.fuel.none')}</p>
         ) : (
           <dl className="flex flex-wrap gap-6">
             {inUse.map((row) => (
               <div key={row.id}>
                 <dt className="text-sm text-muted-foreground">
-                  {t(`console.fuel.grade.${row.grade as (typeof GRADES)[number]}`)}
+                  <Grade value={row.grade} />
                 </dt>
                 <dd className="text-xl font-semibold">{lbp(row.price_lbp_per_20l)}</dd>
                 <dd className="text-sm text-muted-foreground">{day(row.effective_on)}</dd>
@@ -152,7 +172,11 @@ export function FuelPage() {
             key={date}
             className="grid grid-cols-1 gap-2 rounded-md border border-warning p-4"
           >
-            <FuelTable caption={t('console.fuel.held.caption')} rows={table} history={false} />
+            <FuelTable
+              caption={t('console.fuel.held.caption', { date: day(date) })}
+              rows={table}
+              history={false}
+            />
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => open({ decision: 'approve', id, date })}>
                 {t('console.fuel.held.approve', { date: day(date) })}
@@ -217,34 +241,40 @@ export function FuelPage() {
   );
 }
 
-/** One line on how things stand, the most urgent first. */
+/** How things stand: a held table and the last read are separate facts, and both are said. */
 function Health({ page }: { page: FuelPrices }) {
   const { t } = useTranslation();
   const { health } = page;
-  const failedSince =
+  const failedAt =
     health.last_failure_at !== null &&
     (health.last_good_at === null ||
-      Date.parse(health.last_failure_at) > Date.parse(health.last_good_at));
-  let tone: StatusTone = 'success';
-  let label = t('console.fuel.health.upToDate');
-  if (page.held.length > 0) {
-    tone = 'warning';
-    label = t('console.fuel.health.held');
-  } else if (failedSince) {
-    tone = 'error';
-    label = t('console.fuel.health.failed');
+      Date.parse(health.last_failure_at) > Date.parse(health.last_good_at))
+      ? health.last_failure_at
+      : null;
+  const badges: { tone: StatusTone; label: string }[] = [];
+  if (page.held.length > 0) badges.push({ tone: 'warning', label: t('console.fuel.health.held') });
+  if (failedAt !== null) {
+    badges.push({ tone: 'error', label: t('console.fuel.health.failed') });
   } else if (health.stale) {
-    tone = 'warning';
-    label = t('console.fuel.health.stale');
+    badges.push({ tone: 'warning', label: t('console.fuel.health.stale') });
+  }
+  if (badges.length === 0) {
+    badges.push({ tone: 'success', label: t('console.fuel.health.upToDate') });
   }
   return (
     <p className="flex flex-wrap items-center gap-2">
-      <StatusBadge tone={tone} label={label} />
-      {failedSince && health.last_failure_at !== null ? (
-        <DateTime at={health.last_failure_at} />
-      ) : null}
+      {badges.map((badge) => (
+        <StatusBadge key={badge.label} tone={badge.tone} label={badge.label} />
+      ))}
+      {failedAt === null ? null : <DateTime at={failedAt} />}
     </p>
   );
+}
+
+function Grade({ value }: { value: string }) {
+  const { t } = useTranslation();
+  const grade = known(GRADES, value);
+  return t(grade === undefined ? 'console.fuel.unknown' : `console.fuel.grade.${grade}`);
 }
 
 function FuelTable({
@@ -257,6 +287,18 @@ function FuelTable({
   history: boolean;
 }) {
   const { t } = useTranslation();
+  const noteText = (value: string) => {
+    const note = known(NOTES, value);
+    return t(note === undefined ? 'console.fuel.note.other' : `console.fuel.note.${note}`);
+  };
+  const statusText = (value: string) => {
+    const status = known(STATUSES, value);
+    return t(status === undefined ? 'console.fuel.unknown' : `console.fuel.status.${status}`);
+  };
+  const sourceText = (value: string) => {
+    const source = known(['admin', 'ipt'] as const, value);
+    return t(source === undefined ? 'console.fuel.unknown' : `console.fuel.source.${source}`);
+  };
   const columns = [
     'date',
     'grade',
@@ -285,7 +327,7 @@ function FuelTable({
                 {day(row.effective_on)}
               </th>
               <td className="p-2">
-                {t(`console.fuel.grade.${row.grade as (typeof GRADES)[number]}`)}
+                <Grade value={row.grade} />
               </td>
               <td className="p-2">{lbp(row.price_lbp_per_20l)}</td>
               <td className="p-2">{percent(row.change_pct)}</td>
@@ -297,11 +339,7 @@ function FuelTable({
                     rel="noreferrer noopener"
                     target="_blank"
                   >
-                    {t(
-                      row.source === 'admin'
-                        ? 'console.fuel.source.admin'
-                        : 'console.fuel.source.ipt',
-                    )}
+                    {sourceText(row.source)}
                   </a>
                 ) : (
                   row.source_url
@@ -309,7 +347,7 @@ function FuelTable({
               </td>
               {history ? (
                 <>
-                  <td className="p-2">{t(`console.fuel.status.${row.status as 'approved'}`)}</td>
+                  <td className="p-2">{statusText(row.status)}</td>
                   <td className="grid p-2">
                     {row.decided_by_name === null ? null : <span>{row.decided_by_name}</span>}
                     {row.decided_at === null ? null : <DateTime at={row.decided_at} />}
@@ -319,7 +357,7 @@ function FuelTable({
                   </td>
                 </>
               ) : (
-                <td className="p-2">{row.notes.join(', ')}</td>
+                <td className="p-2">{row.notes.map(noteText).join(', ')}</td>
               )}
             </tr>
           ))}

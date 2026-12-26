@@ -59,7 +59,7 @@ characters when it writes, and writes one audit row. None takes a timestamp from
 The S13-Ops board: tabs Fuel, Electricity, Exchange rate, Cost-share rules.
 
 - **Fuel:** the price in use with its date, then past weeks, read only. A badge: "Up to date", "Older than 7 days",
-  "Fetch failed since {{date}}" or "Held for review". A held table is shown above the history with its change in %,
+  "Last fetch failed" with its date or "Held for review". A held table is shown above the history with its change in %,
   and **Approve** / **Reject** with a reason. One button, "Enter a price", opens the form of the manual override.
 - **No snapshot download** (§8, Q5): the saved page stays in the `fuel-snapshots` bucket as evidence, and no storage
   select policy is added for it.
