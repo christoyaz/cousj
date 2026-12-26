@@ -12,8 +12,9 @@ as $$
     select t.id, t.campus_id, t.direction, (t.departure_at at time zone 'Asia/Beirut')::date as occurred_on,
       greatest(0, t.route_distance_m - t.base_distance_m) as detour_m, t.route_status = 'stale' as stale,
       -- The driver's car burns the detour; 8.0 without one, or for one with no litres figure (electric).
-      coalesce((select m.l_per_100km from public.vehicles as v
-        join public.vehicle_models as m on m.id = v.vehicle_model_id where v.id = t.vehicle_id), 8.0) as driver_l
+      coalesce((select f.l_per_100km from public.vehicles as v
+        join public.vehicle_models as m on m.id = v.vehicle_model_id
+        join public.vehicle_models as f on f.id = coalesce(m.alias_of, m.id) where v.id = t.vehicle_id), 8.0) as driver_l
     from public.trips as t
     -- 'stale': a stop was removed or added and the route recompute has not applied (B36). The last real route (it has
     -- a dataset version; an estimate has none, 04 §3.7) still describes the drive after a removal, so one rider's cancel
@@ -39,8 +40,10 @@ as $$
     from public.bookings as b
     left join public.trip_stops as s on s.id = b.pickup_stop_id
     left join public.profile_private as p on p.user_id = b.passenger_id
-    left join lateral (select m.id, m.l_per_100km from public.vehicles as v
+    -- An alias (a local name) has its twin's figure, as the car's own page shows it (02 §6.11.1).
+    left join lateral (select f.id, f.l_per_100km from public.vehicles as v
       join public.vehicle_models as m on m.id = v.vehicle_model_id
+      join public.vehicle_models as f on f.id = coalesce(m.alias_of, m.id)
       where v.owner_id = b.passenger_id and v.is_default and v.archived_at is null) as c on true
     where b.trip_id = p_trip_id and b.status = 'completed'
   ), legs as (

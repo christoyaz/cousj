@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(27);
+select plan(28);
 set local search_path = "$user", public, extensions;
 
 -- The golden cases (04 §8.3). (direct_m, s_p, L_cf, k, detour share m, driver L/100 km)
@@ -163,6 +163,21 @@ select results_eq($$select l_cf_per_100km, litres_avoided_ml, co2_avoided_g from
 select pg_temp.freeze_with(null, 'electric');
 select results_eq($$select l_cf_per_100km, litres_avoided_ml, co2_avoided_g from public.impact_records$$,
   $$values (8.0000::numeric(7,4), 1528, 3587)$$, 'no default car: 8.0; an electric driver''s detour at 8.0 too');
+
+-- A car kept under a local name takes its twin's figure, as the car's own page shows it (02 §6.11.1).
+insert into public.vehicle_models (slug, make, model, model_year_from, model_year_to, powertrain, fuel_grade, category,
+  consumption_source, source_cycle, l_per_100km, co2_g_per_km, dataset_version, licence_note, alias_of)
+select 'test-alias', 'Zephyrine', 'Locale', 2000, 2030, m.powertrain, m.fuel_grade, m.category, m.consumption_source,
+  m.source_cycle, 6.0, m.co2_g_per_km, m.dataset_version, m.licence_note, m.id
+from public.vehicle_models as m where m.slug = 'category-large-suv';
+select pg_temp.freeze_with('large_suv', 'small_city');
+set session_replication_role = replica;
+update public.vehicles set vehicle_model_id = (select id from public.vehicle_models where slug = 'test-alias')
+where plate = 'X900001';
+delete from public.impact_records;
+set session_replication_role = origin;
+select private.freeze_impact('a2800000-0000-4000-8000-000000000001', now());
+select is((select l_cf_per_100km from public.impact_records), 13.1000::numeric(7,4), 'an alias takes its twin''s figure');
 
 -- A failure in the figures never holds a trip back.
 select pg_temp.arrived('ready', 20300);
