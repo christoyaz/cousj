@@ -26,7 +26,7 @@ export interface FuelTable {
 
 type Token =
   | { kind: 'text'; text: string }
-  | { kind: 'open'; name: string; hidden: boolean; type?: string | undefined }
+  | { kind: 'open'; name: string; hidden: boolean; type?: string | undefined; gone?: boolean }
   | { kind: 'close'; name: string };
 
 const TAG = /<(\/?)([a-z][^\t\n\f\r />]*)/iy;
@@ -118,18 +118,20 @@ function restOfTag(
   shadow: boolean;
   selfClosed: boolean;
   type: string | undefined;
+  gone: boolean;
 } | null {
   let at = from;
   let hidden = false;
   let styled = false;
   let shadow = false;
   let type: string | undefined;
+  let gone = false;
   for (;;) {
     const between = matchAt(BETWEEN, html, at);
     at += between.length;
     if (at >= html.length) return null;
     if (html[at] === '>') {
-      return { end: at + 1, hidden, styled, shadow, selfClosed: between.endsWith('/'), type };
+      return { end: at + 1, hidden, styled, shadow, selfClosed: between.endsWith('/'), type, gone };
     }
     const name = matchAt(ATTRIBUTE, html, at).toLowerCase();
     if (/["'<]/.test(name)) return null;
@@ -153,6 +155,8 @@ function restOfTag(
     styled ||= name === 'style';
     // A browser takes the first of two.
     if (name === 'type') type ??= value.toLowerCase();
+    // Surely shows nothing: that declaration and no other.
+    if (name === 'style') gone = /^ *display *: *none *;? *$/i.test(value);
     shadow ||= name === 'shadowrootmode' || name === 'shadowroot';
     if (UNSURE.has(name)) hidden = true;
     if (name === 'style' && !safeStyle(value)) hidden = true;
@@ -301,7 +305,11 @@ function tokens(html: string): Token[] | null {
     const hidden = rest.hidden || (rest.styled && (name === 'col' || name === 'colgroup'));
     // A browser gives the attributes of a later <html> or <body> to the first one.
     if (open && hidden && (name === 'html' || name === 'body')) return null;
-    out.push(open ? { kind: 'open', name, hidden, type: rest.type } : { kind: 'close', name });
+    out.push(
+      open
+        ? { kind: 'open', name, hidden, type: rest.type, gone: rest.gone }
+        : { kind: 'close', name },
+    );
   }
   return template === null ? out : null;
 }
@@ -521,9 +529,9 @@ const CALENDAR = new Set([
 
 // A text of the filter holds no figure but a day, a month's year or a year, in any script, no word of a price table,
 // and is not a mere separator that could join the figures of two cells.
-const FILTER_TEXT = /^(?:[0-9]{1,2}|(?:[A-Za-z]+ )?20[0-9]{2}|[^\p{Nd}]*)$/u;
+const FILTER_TEXT = /^(?:[0-9]{1,2}|(?:[A-Za-z]+ )?20[0-9]{2}|[^\p{N}]*)$/u;
 const FILTER_WORD = /price|previous|\bold\b|\blast\b|lit(?:re|er)|archive/i;
-const SEPARATOR = /^[,.\/'’٬·:-]+$/;
+const SEPARATOR = /^[\p{P}\p{S} ]+$/u;
 const ARROWS = /&[lg]t;|&[lr]s?aquo;|[<>«»‹›]/g;
 /** The elements whose text a visitor reads as one piece. */
 const PIECE = new Set(['label', 'caption', 'td', 'th']);
@@ -531,7 +539,9 @@ const PIECE = new Set(['label', 'caption', 'td', 'th']);
 function fitsFilter(parts: string[]): boolean {
   return ['', ' '].every((gap) => {
     // The arrows to other months are no words.
-    const text = shown(parts.join(gap).replace(ARROWS, ' '));
+    const read = decoded(parts.join(gap).replace(ARROWS, ' '));
+    if (read === null) return false;
+    const text = shown(read);
     return (
       text === '' || (FILTER_TEXT.test(text) && !FILTER_WORD.test(text) && !SEPARATOR.test(text))
     );
@@ -543,7 +553,7 @@ function fitsFilter(parts: string[]): boolean {
  * order, with text only in a label or a table, and no label or table still open at the price table. An end tag of what was opened earlier is `plain`'s.
  */
 function onlyFilter(list: Token[], from: number, to: number): boolean {
-  const open: { name: string; hidden: boolean }[] = [];
+  const open: { name: string; gone: boolean }[] = [];
   // How many labels and tables are open, and how many elements that show nothing.
   let worded = 0;
   let unshown = 0;
@@ -568,9 +578,9 @@ function onlyFilter(list: Token[], from: number, to: number): boolean {
         return false;
       }
       if (VOID.has(token.name)) continue;
-      open.push({ name: token.name, hidden: token.hidden });
+      open.push({ name: token.name, gone: token.gone === true });
       if (words(token.name)) worded += 1;
-      if (token.hidden) unshown += 1;
+      if (token.gone) unshown += 1;
       // The depth is bounded, so no tag costs a long walk of the stack.
       if (open.length > 32) return false;
       continue;
@@ -579,7 +589,7 @@ function onlyFilter(list: Token[], from: number, to: number): boolean {
     const element = open.pop();
     if (element === undefined || element.name !== token.name) return false;
     if (words(token.name)) worded -= 1;
-    if (element.hidden) unshown -= 1;
+    if (element.gone) unshown -= 1;
   }
   // A wrapper may still be open around the table (`plain` judges it); no label or table may be.
   return worded === 0 && fitsFilter(piece);
