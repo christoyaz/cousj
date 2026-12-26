@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(45);
+select plan(47);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -103,7 +103,10 @@ select is(pg_temp.matches('U-PIN'), 1::bigint, 'one inbox row');
 select is((select n.ctx ->> 'trip_id' from public.notifications as n where n.user_id = pg_temp.uid('U-PIN')
   and n.type = 'saved_search.match'), 'a2800000-0000-4000-8000-000000000001', 'naming the trip');
 select is((select o.generic_key from private.notification_outbox as o where o.recipient_id = pg_temp.uid('U-PIN')
-  and o.event_type = 'saved_search.match'), 'push.trip_update', 'and a generic push');
+  and o.event_type = 'saved_search.match'), 'push.saved_search', 'and a generic push of its own kind');
+select is((select (n.ctx ? 'campus_id') and (n.ctx ? 'direction') and (n.ctx ? 'departure_at')
+  from public.notifications as n where n.user_id = pg_temp.uid('U-PIN') and n.type = 'saved_search.match'), true,
+  'the inbox row has the trip line (review-log X7-2)');
 select is((select count(*)::int from private.rate_limit_counters as c where c.action like 'search_trips@%'), 0,
   'the job spends none of the member''s searches');
 select is(private.job_saved_search_match(now()), 0, 'the same trip never twice');
@@ -190,6 +193,13 @@ select gen_random_uuid(), t.occurrence_date, pg_temp.uid('U-UNR'), t.campus_id, 
   t.departure_at - make_interval(mins => 3 * n - 2), t.departure_at - make_interval(mins => 3 * n - 2), t.seats_total, t.route_line, t.route_distance_m, t.route_duration_s, 1, now() - interval '1 hour'
 from public.trips as t, generate_series(1, 20) as n where t.id = 'a2800000-0000-4000-8000-000000000001';
 select is(private.job_saved_search_match(now()), 1, 'hidden trips do not use up the limit');
+rollback to savepoint clean;
+
+-- A stale stored line decides nothing, as in search (20261223400000): the straight line is looked along.
+update public.trips set route_status = 'stale',
+  route_line = extensions.st_translate(route_line::extensions.geometry, 0.2, 0)::extensions.geography
+where id = 'a2800000-0000-4000-8000-000000000001';
+select is(private.job_saved_search_match(now()), 1, 'a trip with a stale route that search shows is told');
 rollback to savepoint clean;
 
 -- Each of those refusals was the only thing changed: without it the same trip matches.

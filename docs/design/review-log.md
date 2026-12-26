@@ -61,6 +61,8 @@ this pass** (07 §12.6 item 4, S0-161: they had no artboard): M69 and M70, Andro
 - Push: the lock screen stays generic (`push.trip_update`; APP-CONCEPT §2 ranks above S0-91's sample text, which
   names a campus). The inbox row reads "A ride matches your saved ride" with the trip line, and opens
   `/find/results?saved=<id>`.
+  *As built Sat 26 Dec 2026 (B91):* the lock screen reads "A ride matches a saved ride" (`push.saved_search`), not
+  `push.trip_update`, since the member has no trip there.
   *As built Thu 24 Dec 2026 (B91 database part; decisions log):* matching is its own job,
   `saved-search-match`, every 5 minutes, not a step inside publishing: it looks at trips made since the ride was
   saved and in the last 24 h, and runs `search_trips` as the member, so search's rules are the ones applied; the

@@ -235,7 +235,9 @@ begin
           and not exists (select 1 from public.ride_requests as q
             where q.trip_id = x.id and q.passenger_id = s.member_id
               and (q.status = 'accepted' or (q.status = 'pending' and q.expires_at > p_now)))
-          and extensions.st_dwithin(x.route_line, s.pin, (private.setting('match.corridor_radius_m') #>> '{}')::integer)
+          -- As search: a stale stored line decides nothing (20261223400000).
+          and (x.route_status = 'stale' or extensions.st_dwithin(x.route_line, s.pin,
+            (private.setting('match.corridor_radius_m') #>> '{}')::integer))
       ) as n
       where n.wall at time zone 'Asia/Beirut' <= private.publish_horizon_end(p_now)
         and (s.weekdays & (1 << (extract(isodow from n.wall)::integer - 1))) <> 0
@@ -284,6 +286,105 @@ end;
 $$;
 revoke all on function private.job_saved_search_match(timestamptz) from public, anon, authenticated, service_role;
 select cron.schedule('saved-search-match', '4-59/5 * * * *', 'select private.job_saved_search_match(now())');
+
+-- The push names no trip of the member's: they have none here, and the day and time would put their commute on the
+-- lock screen. So a saved ride has a generic text of its own (review-log X7-2).
+-- replaces: private.push_catalogue 20261225352900
+create or replace function private.push_catalogue(p_event text) returns jsonb
+language sql immutable parallel safe set search_path = ''
+as $$
+  select case when c.key is null then null
+    else jsonb_build_object('push', c.key is not null and c.key <> '', 'generic_key', nullif(c.key, ''),
+      'priority', c.priority) end
+  from (select p_event as event) as e
+  left join (values
+    ('request.created', 'push.request', 'high'),
+    ('request.accepted', 'push.trip_update', 'high'), ('request.declined', 'push.trip_update', 'high'),
+    ('request.expired', 'push.trip_update', 'high'), ('request.cancelled', 'push.trip_update', 'high'),
+    ('request.withdrawn', '', 'normal'), ('request.auto_withdrawn', '', 'normal'),
+    ('request.needs_funds', 'push.action_needed', 'high'),
+    ('invite.created', 'push.invite', 'high'),
+    ('invite.accepted', 'push.trip_update', 'normal'), ('invite.declined', 'push.trip_update', 'normal'),
+    ('invite.expired', 'push.trip_update', 'normal'),
+    ('trip.edited', 'push.trip_update', 'high'), ('trip.route_changed', 'push.trip_update', 'high'),
+    ('trip.cancelled', 'push.trip_update', 'high'), ('trip.started', 'push.trip_update', 'high'),
+    ('trip.materialised', '', 'normal'), ('series.holiday_skipped', '', 'normal'),
+    ('series.conflict_skipped', '', 'normal'),
+    ('trip.holiday_prompt', 'push.action_needed', 'normal'),
+    ('booking.cancelled_by_passenger', 'push.trip_update', 'high'),
+    ('booking.removed_by_driver', 'push.trip_update', 'high'),
+    ('booking.cancelled_by_system', 'push.trip_update', 'high'),
+    ('booking.renewed', '', 'normal'), ('booking.renewed_price_up', 'push.trip_update', 'high'),
+    ('booking.renewal_needs_funds', 'push.action_needed', 'high'),
+    ('booking.renewal_skipped', 'push.trip_update', 'normal'), ('series_booking.week_skipped', '', 'normal'),
+    ('series_booking.ended', 'push.trip_update', 'normal'),
+    ('reminder.t60', 'push.reminder_60', 'high'), ('reminder.t15', 'push.reminder_15', 'high'),
+    ('driver.at_pickup', 'push.trip_update', 'high'),
+    ('noshow.marked', 'push.action_needed', 'high'), ('driver_no_show.reported', 'push.action_needed', 'high'),
+    ('late_arrival.marked', 'push.action_needed', 'high'),
+    ('arrival.recorded', 'push.trip_update', 'normal'),
+    ('contest.opened', 'push.action_needed', 'high'), ('contest.resolved', 'push.trip_update', 'high'),
+    ('message.new', 'push.message', 'normal'),
+    ('rating.requested', 'push.rating', 'low'), ('rating.revealed', '', 'normal'),
+    ('wallet.topup_completed', 'push.wallet', 'normal'), ('wallet.topup_failed', 'push.wallet', 'normal'),
+    ('wallet.released', 'push.wallet', 'normal'), ('wallet.refunded', '', 'normal'),
+    ('wallet.release_blocked', 'push.wallet', 'normal'), ('wallet.withdrawal_completed', 'push.wallet', 'normal'),
+    ('wallet.withdrawal_failed', 'push.wallet', 'normal'), ('wallet.disabled', 'push.wallet', 'normal'),
+    ('moderation.warned', 'push.account', 'high'), ('moderation.suspended', 'push.account', 'high'),
+    ('moderation.banned', 'push.account', 'high'), ('moderation.lifted', 'push.account', 'high'),
+    ('report.received', '', 'normal'), ('report.closed', '', 'normal'),
+    ('export.ready', 'push.account', 'normal'), ('content.removed', 'push.account', 'normal'),
+    ('trip.security_cancelled', 'push.trip_update', 'high'),
+    ('live.started', '', 'normal'),
+    ('vehicle.review_decided', 'push.account', 'normal'),
+    ('wallet.hold_created', '', 'normal'),
+    ('saved_search.match', 'push.saved_search', 'normal'),
+    ('staff.report_new', 'push.staff', 'normal'), ('staff.report_escalated', 'push.staff', 'normal'),
+    ('staff.contest_new', 'push.staff', 'normal'), ('staff.admin_granted', 'push.staff', 'normal'),
+    ('staff.fuel_price_pending', 'push.staff', 'normal'), ('staff.fuel_price_failed', 'push.staff', 'normal'),
+    ('staff.release_blocked', 'push.staff', 'normal'),
+    ('staff.settlement_failed', 'push.staff', 'normal'),
+    ('staff.wallet_invariants_red', 'push.staff', 'normal'), ('staff.core_invariants_red', 'push.staff', 'normal')
+  ) as c (event, key, priority) on c.event = e.event
+$$;
+
+-- The inbox row's trip line (review-log X7-2): a saved ride's notice is a trip notice too.
+-- replaces: private.trip_notice_ctx 20261225332100
+create or replace function private.trip_notice_ctx(p_event_type text, p_ctx jsonb) returns jsonb
+language plpgsql stable set search_path = ''
+as $$
+declare
+  c_iso constant text := 'YYYY-MM-DD"T"HH24:MI:SS"Z"';
+  v_trip public.trips;
+  v_add jsonb;
+  v_moved jsonb;
+begin
+  if p_event_type !~ '^(trip|request|invite|booking|series|series_booking|reminder|late_arrival|arrival|saved_search)\.'
+    or coalesce(p_ctx ->> 'trip_id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    return p_ctx;
+  end if;
+  select * into v_trip from public.trips as t where t.id = (p_ctx ->> 'trip_id')::uuid;
+  if not found then
+    return p_ctx;
+  end if;
+  v_add := jsonb_build_object('campus_id', v_trip.campus_id, 'direction', v_trip.direction,
+    'departure_at', to_char(v_trip.departure_at at time zone 'UTC', c_iso));
+  if p_event_type in ('trip.edited', 'trip.route_changed', 'trip.cancelled') then
+    v_add := v_add || jsonb_strip_nulls(jsonb_build_object('driver_name',
+      (select p.first_name || ' ' || p.last_name from public.profiles as p where p.id = v_trip.driver_id)));
+  end if;
+  if p_event_type = 'trip.edited' then
+    select c.fields -> 'departure_at' into v_moved from public.trip_changes as c
+    where c.trip_id = v_trip.id and c.edit_seq = (p_ctx ->> 'edit_seq')::integer;
+    if v_moved is not null then
+      v_add := v_add || jsonb_build_object(
+        'old_departure_at', to_char((v_moved ->> 0)::timestamptz at time zone 'UTC', c_iso),
+        'new_departure_at', to_char((v_moved ->> 1)::timestamptz at time zone 'UTC', c_iso));
+    end if;
+  end if;
+  return v_add || p_ctx;
+end;
+$$;
 
 -- replaces: private.export_data 20261225352100
 -- The data export (the text above, unchanged) with one more section.

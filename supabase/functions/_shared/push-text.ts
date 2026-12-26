@@ -20,6 +20,7 @@ export const PUSH_KEYS: readonly string[] = [
   tk('push.account'),
   tk('push.rating'),
   tk('push.staff'),
+  tk('push.saved_search'),
 ];
 
 const catalogue: Record<string, string> = en;
@@ -41,6 +42,7 @@ const TITLE: Readonly<Record<string, string>> = {
   'push.account': tk('push.title.account'),
   'push.rating': tk('push.title.rating'),
   'push.staff': tk('push.title.staff'),
+  'push.saved_search': tk('push.title.saved_search'),
 };
 
 /** The line that names the trip's day and time, for the kinds that are about one trip. */
@@ -135,6 +137,7 @@ const CHANNEL: Readonly<Record<string, string>> = {
   'push.account': 'account',
   'push.rating': 'trip_updates',
   'push.staff': 'account',
+  'push.saved_search': 'trip_updates',
 };
 
 export function pushChannel(key: string): string | undefined {
