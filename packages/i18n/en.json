@@ -1412,6 +1412,8 @@
   "impact.money": "Money saved",
   "impact.money.value": "about US${{value}}",
   "impact.figure.a11y": "{{label}}, {{value}}",
+  "impact.usj.title": "All of USJ this semester",
+  "impact.usj.figure.a11y": "{{title}}, {{label}}, {{value}}",
   "impact.question": "Without CoUSJ, how would you usually make this trip?",
   "impact.question.hint": "Optional. A change applies to your rides from now on.",
   "impact.answer.driveAlone": "I drive alone",
