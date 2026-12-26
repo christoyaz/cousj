@@ -1876,6 +1876,7 @@
   "trip.cancel.seat.weekly.note": "This day is cancelled and no new weeks are booked. Weeks already booked stay.",
   "trip.changes.arrival": "At {{campus}} by",
   "trip.changes.back": "The driver changed the trip, then changed it back.",
+  "trip.changes.car": "The driver changed the car.",
   "trip.changes.cancelFree": "Cancel for free",
   "trip.changes.departure": "Departure",
   "trip.changes.keep": "Keep my seat",
