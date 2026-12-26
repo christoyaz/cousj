@@ -110,7 +110,8 @@ describe('NotificationPreferencesRoute (M65)', () => {
     await screen.findByRole('switch', { name: 'Messages' });
     await act(() => setConnection({ offline: true }));
     expect(toggle('Messages')).toBeDisabled();
-    expect(screen.getByText("You're offline.")).toBeOnTheScreen();
+    // The banner, and the reason by the switches.
+    expect(screen.getAllByText(/You're offline\./)).toHaveLength(2);
     await fireEvent.press(toggle('Messages'));
     expect(saves()).toHaveLength(0);
     await act(() => setConnection({ offline: false }));
