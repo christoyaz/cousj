@@ -3,9 +3,10 @@
 # below the sheet at every height; the map's zoom buttons show at peek and half and not at full. No `swipe`.
 # Covered: M17 (pin picker), M28 (Find passengers) and M36 (trip day, when Home offers it). M23 (results) and M26 (trip
 # detail) are in part 2, map/sheet-heights-results.yaml: they are the passenger's screens and need a search day. Not
-# asserted here: the "Pickup / Arrives by" peek lines, the driver row at peek and the attribution (a map layer with no
-# accessibility node). UNVERIFIED: never run on a device. M28 and M36 need the seeded driver (karim.haddad, the default)
-# with his trip; M36 shows only while Home offers "Open trip day", so that part is skipped at other hours.
+# asserted here: the "Pickup / Arrives by" peek lines and the driver row at peek. The attribution is asserted by its id
+# (`map-attribution`, AttributionControl, which CousjMap draws over every map). UNVERIFIED: never run on a device. M28
+# and M36 need the seeded driver (karim.haddad, the default) with his trip; M36 shows only while Home offers "Open trip
+# day", so that part is skipped at other hours.
 # The sheet's handle steps peek, half, full, peek (AppBottomSheet), so "Show more" reads twice before "Show less".
 appId: app.cousj.dev
 tags:
@@ -24,6 +25,8 @@ tags:
 - assertVisible:
     id: 'pin.action'
 - assertVisible: 'Zoom in'
+- assertVisible:
+    id: 'map-attribution'
 - tapOn:
     id: 'app-bottom-sheet-handle'
 - assertVisible: 'Show more'
@@ -36,6 +39,8 @@ tags:
 - assertVisible:
     id: 'pin.action'
 - assertNotVisible: 'Zoom in'
+- assertVisible:
+    id: 'map-attribution'
 - takeScreenshot: map-01-m17-full
 - tapOn:
     id: 'app-bottom-sheet-handle'
@@ -64,6 +69,8 @@ tags:
 - tapOn:
     id: 'find-passengers.sheet-handle'
 - assertVisible: 'Show less'
+- assertVisible:
+    id: 'map-attribution'
 - takeScreenshot: map-01-m28-full
 - tapOn:
     id: 'find-passengers.sheet-handle'
@@ -98,6 +105,8 @@ tags:
       - assertVisible: 'Show less'
       - assertVisible:
           id: 'tripday.action'
+      - assertVisible:
+          id: 'map-attribution'
       - takeScreenshot: map-01-m36-full
       - tapOn:
           id: 'tripday.sheet-handle'

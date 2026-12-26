@@ -9,9 +9,9 @@
 # campus is CST. State it needs: `pnpm demo:reset --target local`. Not tagged `core`: it needs a value and a state.
 # M23 opens at half when two or more drivers match and at peek with one, so the steps take the handle until "Show
 # less" shows, then go down by the same button.
-# Not asserted, and so not covered: the zoom buttons and the map attribution at each height (the attribution is a map
-# layer with no accessibility node), the driver row at M23's peek when another driver is the best match, and the
-# "Pickup / Arrives by" lines.
+# Not asserted, and so not covered: the zoom buttons at each height, the driver row at M23's peek when another driver is the best match, and the
+# "Pickup / Arrives by" lines. The map
+# attribution is asserted by its id (`map-attribution`) on each page's full height.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 25 Dec 2026. Android only
 # for the time (set-time.yaml). Not in the `core` suite: the Android lane gives it no SEARCH_DAY or persona
 # (tools/ci/maestro-run.ts).
@@ -48,6 +48,8 @@ tags:
 - assertVisible: 'Show less'
 - assertVisible:
     id: 'results.action'
+- assertVisible:
+    id: 'map-attribution'
 - takeScreenshot: map-01-m23-full
 # Full to peek: the best match stays in the peek.
 - tapOn:
@@ -91,6 +93,8 @@ tags:
 - assertVisible: 'Show less'
 - assertVisible:
     id: 'trip.action'
+- assertVisible:
+    id: 'map-attribution'
 - takeScreenshot: map-01-m26-full
 - tapOn:
     id: 'trip.sheet-handle'
