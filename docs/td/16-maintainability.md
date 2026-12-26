@@ -49,7 +49,7 @@ A campus outside the map data's area would also need new tiles and a new routing
 
 ## Add a notification
 
-1. Add the event to `private.push_catalogue` (a new migration that replaces the function; the latest is [`20261217090000_b47_core_invariants.sql`](../../supabase/migrations/20261217090000_b47_core_invariants.sql)): push or inbox only, generic key, priority.
+1. Add the event to `private.push_catalogue` (a new migration that replaces the function; the latest is [`20261225348900_b69_fuel_ingest.sql`](../../supabase/migrations/20261225348900_b69_fuel_ingest.sql)): push or inbox only, generic key, priority.
 2. Call `private.emit(type, recipient, ctx, dedupe_key)` from the function that causes it. `ctx` is flat and holds no coordinate and no message text.
 3. Add the inbox title in `apps/mobile/src/features/notifications/inbox-text.ts` and the strings in `en.json`. An unknown type shows as "Trip update".
 4. A new lock-screen key goes in `PUSH_KEYS` of `supabase/functions/_shared/push-text.ts`. Lock-screen text stays generic.
