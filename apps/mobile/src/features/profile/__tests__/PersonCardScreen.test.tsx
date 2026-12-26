@@ -194,6 +194,15 @@ describe('PersonCardScreen: ratings and reliability', () => {
     expect(screen.getByText('2 late arrivals')).toBeOnTheScreen();
   });
 
+  it('draws the counts muted, never red (07 §12.2)', async () => {
+    await renderWithI18n(<PersonCardScreen {...KARIM} reliability={reliability} />);
+    for (const text of ['1 late cancellation', '0 no-shows', '2 late arrivals']) {
+      expect(screen.getByText(text)).toHaveStyle({
+        color: cousjTheme.colors.onSurfaceVariant,
+      });
+    }
+  });
+
   it('shows neither line without them: no "New", no zero average', async () => {
     await renderWithI18n(<PersonCardScreen {...KARIM} rating={null} />);
     expect(screen.queryByText(/\(\d+\)|no-shows|late arrivals|New/u)).toBeNull();

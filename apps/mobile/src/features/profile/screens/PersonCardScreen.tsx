@@ -36,12 +36,18 @@ export interface PersonCardScreenProps {
   onClose?: () => void;
 }
 
-function Line({ icon, text }: { icon: AppIconName; text: string }) {
+function Line({ icon, text, muted }: { icon: AppIconName; text: string; muted?: boolean }) {
   const theme = useAppTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
       <AppIcon name={icon} size="sm" />
-      <AppText role="secondary" style={{ flex: 1, color: theme.colors.onSurface }}>
+      <AppText
+        role="secondary"
+        style={{
+          flex: 1,
+          color: muted === true ? theme.colors.onSurfaceVariant : theme.colors.onSurface,
+        }}
+      >
         {text}
       </AppText>
     </View>
@@ -103,16 +109,19 @@ export function PersonCardScreen({
           <>
             <Line
               icon="lateCancel"
+              muted
               text={t('person.reliability.lateCancellations', {
                 count: reliability.lateCancellations,
               })}
             />
             <Line
               icon="absent"
+              muted
               text={t('person.reliability.noShows', { count: reliability.noShows })}
             />
             <Line
               icon="promise.risk"
+              muted
               text={t('person.reliability.lateArrivals', { count: reliability.lateArrivals })}
             />
           </>
