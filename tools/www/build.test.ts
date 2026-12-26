@@ -77,11 +77,12 @@ const MIGRATIONS_ABOUT_LEGAL_TEXTS = [
   '20261223137000_b45_demo_legal_texts.sql',
   '20261224205000_b43_demo_privacy_v2.sql',
   '20261225347100_b43_demo_privacy_v3.sql',
+  '20261225354400_b43_demo_privacy_v4.sql',
 ];
 
 describe('the copy kept with the security documents', () => {
   it('is the published privacy notice, word for word', () => {
-    const copy = readFileSync(join(ROOT, 'docs/sd/published/privacy-v3.md'), 'utf8');
+    const copy = readFileSync(join(ROOT, 'docs/sd/published/privacy-v4.md'), 'utf8');
     expect(copy).toBe(published.get('privacy_notice')?.bodyMd);
   });
 });
@@ -223,7 +224,7 @@ describe("the account-deletion page is not reachable (published with the Play li
         "This text is a draft:",
         "USJ has not approved it.",
         "In the app Delete your account in Profile, Privacy centre, \"Delete my account\".",
-        "You may be asked to sign in again to confirm.",
+        "You type your USJ e-mail address to confirm, and you may be asked to sign in again.",
         "It cannot be undone.",
         "If you no longer have the app If you no longer have the app, install it again, sign in and delete your account there.",
         "If you cannot, write to privacy@demo.usj.test.",
