@@ -19,13 +19,10 @@ not pin (nothing in `expo/bundledNativeModules.json`, no React, React Native or 
 | react-native-paper (mobile)            | 5.15.3  | 5.15.5  | 16 Nov    |
 | @types/node (mobile)                   | 24.19.2 | 24.19.5 | 10 Dec    |
 | @fontsource-variable/inter (console)   | 5.3.0   | 5.3.2   | 12 Dec    |
-| @radix-ui/react-dialog (console)       | 1.3.5   | 1.3.6   | 17 Dec    |
-| @radix-ui/react-toast (console)        | 1.3.5   | 1.3.6   | 17 Dec    |
 | @tanstack/react-query (console)        | 5.108.8 | 5.108.9 | 18 Dec    |
 | @expo/plist (tools)                    | 0.10.1  | 0.10.2  | 11 Nov    |
 
-The two Radix bumps also move their internal `@radix-ui/*` packages in the lockfile; `licences.ts` counts 882
-packages, 632 shipped in the app or the console. `images.lock`, the workflow files, `tools/ci/eas-cli`,
+`images.lock`, the workflow files, `tools/ci/eas-cli`,
 `pnpm-workspace.yaml` and every policy or check config are unchanged.
 
 ## Deferred
@@ -37,7 +34,7 @@ packages, 632 shipped in the app or the console. `images.lock`, the workflow fil
 | safe-area-context, gesture-handler, datetimepicker             |                     |                                           |
 | async-storage 2.2.1                                            | patch (and 3.2.1)   | pinned by Expo SDK 57                     |
 | @maplibre/maplibre-react-native 11.4.1, 11.5.2                 | patch, minor        | native module                             |
-| vite 8.4.6, globals 17.15.1, @expo/plist 0.10.3, Radix 1.3.7,  | patch               | under 7 days old                          |
+| vite 8.4.6, globals 17.15.1, @expo/plist 0.10.3,               | patch               | under 7 days old                          |
 | @tanstack/react-query 5.108.10                                 |                     |                                           |
 | @supabase/supabase-js 2.120.1                                  | minor               | the console's sign-in needs its own check |
 | eslint 10.17.0, supabase CLI 3.7.0, @playwright/test 1.66.1,   | minor               | minor, not taken this close to the freeze |
@@ -77,8 +74,8 @@ for want of a download this machine's network refuses:
 - `pnpm native-guard`: the Gradle build could not fetch its Java toolchain (`api.foojay.io`). CI runs this guard.
 - `tools/ci/semgrep.ts` and `tools/ci/osv.ts`: skipped (`semgrep.dev`, `api.osv.dev`). CI runs both.
 
-**Correction, Sat 26 December 2026 (review).** The i18next and react-i18next bumps are withdrawn (mobile and console):
-pnpm resolved the mobile app's i18next to a minor version, and then two copies broke the type check. Both stay as on
-`main`. The lockfile was rebuilt from `main`'s. The runs in the sections above were made before this change. After it,
+**Correction, Sat 26 December 2026 (review).** Withdrawn: the i18next and react-i18next bumps (pnpm resolved the
+mobile app's i18next to a minor version, and then two copies broke the type check) and the Radix dialog and toast bumps
+(they moved `react-portal`, a transitive package of the mobile app, up a minor version). All four stay as on `main`. The lockfile was rebuilt from `main`'s. The runs in the sections above were made before this change. After it,
 from a clean install: mobile 6370 and console 1180 tests passed; typecheck, mobile bundle, console build and
 `pnpm audit` pass.
