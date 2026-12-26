@@ -28,6 +28,8 @@ tags:
 - assertVisible:
     id: 'pin.action'
 - assertNotVisible: 'Zoom in'
+- assertVisible:
+    id: 'map-attribution'
 - takeScreenshot: map-02-no-map
 - tapOn:
     id: 'app-bottom-sheet-handle'

@@ -17,6 +17,22 @@ describe('resolveMapStyle', () => {
     expect(JSON.stringify(resolved)).not.toContain('cousj-config://');
   });
 
+  // `self` is our own tiles host (04 §4.1, 01 AR-6): the style must send the phone to no other one.
+  it('with our own URLs, names no host but the configured one', () => {
+    const resolved = resolveMapStyle(style, {
+      ...URLS,
+      tilesUrl: 'pmtiles://https://tiles.example.test/lebanon-20261214.pmtiles',
+    });
+    // Every address in every string, an attribution's HTML and a protocol-relative one included.
+    const hosts = (JSON.stringify(resolved).match(/\/\/[^/"'\\\s<>]+/g) ?? []).map((m) =>
+      m.slice(2),
+    );
+    // `pmtiles://https:` is the tiles' scheme, not a host.
+    const named = hosts.filter((host) => host !== 'https:');
+    expect(named.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(named)).toEqual(new Set(['tiles.example.test']));
+  });
+
   it('does not change the bundled style itself', () => {
     resolveMapStyle(style, URLS);
     expect(JSON.stringify(style)).toContain('cousj-config://map.tiles_url');
