@@ -590,7 +590,10 @@ const CALENDAR_TOKENS = 2000;
  */
 function calendarTables(list: Token[]): Map<number, number> {
   const found = new Map<number, number>();
+  // What was judged once is not read again, so that nested starts cost no more than the page.
+  let past = -1;
   for (const [start, token] of list.entries()) {
+    if (start <= past) continue;
     if (token.kind !== 'open' || token.name !== 'table') continue;
     // Only what starts as the calendar does is read through.
     const head = list
@@ -607,6 +610,7 @@ function calendarTables(list: Token[]): Map<number, number> {
       depth += next.kind === 'open' ? 1 : -1;
       if (depth === 0) {
         if (isCalendar(list, start, end, CALENDAR_TABLE)) found.set(start, end);
+        past = end;
         break;
       }
     }
@@ -784,8 +788,9 @@ function rivals(
   let calendar = -1;
   for (const [index, token] of list.entries()) {
     calendar = calendars.get(index) ?? calendar;
+    // Left out, and parting nothing: what stands on its two sides is still read together.
+    if (index <= calendar) continue;
     const read =
-      index <= calendar ||
       (index >= heading.from && index < (heading.after ?? 0)) ||
       // Listed text only: days and a month, which run together would read as one long figure.
       (index >= filter.from && index <= filter.to) ||
