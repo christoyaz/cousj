@@ -110,7 +110,7 @@ Extras X1–X7 are left out: none has passed its mini-gate. Add them only if the
   absent sheet, contest sheet (from the wrap-up), console Contests pages.
 - **DS-11 Privacy (30–45 s), phone:** Where to? with location denied → approximate stop for a non-booked viewer →
   Privacy centre: what we keep, consents, Download my data. Caption: "Your data stays in your hands." In code: those
-  pages and the export. **Not built:** Delete my account (no `/privacy/delete` page); leave it out.
+  pages and the export. Delete my account is built (`/privacy/delete`) but is not part of this scene.
 - **DS-12 iPhone (30 s), cloud iOS simulator:** the CI videos of the `ios-lane` flows, with commit SHA. Caption: "iOS
   simulator, not a real iPhone." First: the core iOS flows green (B21, B49); do not show a screen no lane video shows.
 

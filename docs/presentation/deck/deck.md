@@ -166,9 +166,9 @@ Picture: cropped person card with the mark, and the console's report page: to pr
 
 <!--
 5:00, 50 s. Notes: Be exact: a driver must accept sharing to offer rides. By design, Android keeps sharing during
-the trip behind a visible notification when the app is not in front, and iOS stops then (neither tried on a phone). Account deletion is not finished: the server schedules and
-completes it, but the app has no screen for it and the web page is not served. The audit log has no purge yet. The database deletion job has tests; it has not
-been observed on a host.
+the trip behind a visible notification when the app is not in front, and iOS stops then (neither tried on a phone). Account deletion is not finished: the app has its screen and
+the server completes it, but the web page is not served. Audit log rows are removed after 12 months, money actions and
+the newest row excepted (no row is that old yet). The database deletion job has tests; it has not been observed on a host.
 Proof: supabase/tests/database/48-live-sessions.test.sql (no coordinate column), tools/checks/native-guard.ts,
 supabase/tests/database/19-publish-trip.test.sql (consent required), 56-live-read-blocks.test.sql (who receives), supabase/tests/database/52-export-account.test.sql (export contents),
 81-retention-chat.test.sql, 85-deletion-job.test.sql (erasure); docs/data-inventory.yaml (checked by security/inventory-check.ts); docs/sd/10-live-location-and-arrival.md. Dumps and logs free of coordinates on a real trip:
