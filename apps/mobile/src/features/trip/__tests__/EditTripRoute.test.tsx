@@ -27,6 +27,7 @@ let mockSeries: Record<string, unknown> | null = null;
 let mockFlag = 'off';
 let mockCars: object = { status: 'ready', cars: [] };
 let mockTripCar: string | null = null;
+let mockCarReads = 0;
 jest.mock('../../../lib/feature-flags', () => ({
   useFeatureFlag: () => ({ state: mockFlag, retry: jest.fn() }),
 }));
@@ -59,7 +60,7 @@ jest.mock('../../../lib/supabase', () => ({
         eq: () => ({
           limit: () => ({
             abortSignal: () => {
-              if (columns === 'vehicle_id')
+              if (columns === 'vehicle_id' && ++mockCarReads > 0)
                 return Promise.resolve({
                   data: [{ vehicle_id: mockTripCar }],
                   error: null,
@@ -201,6 +202,7 @@ beforeEach(() => {
   mockParams = { tripId: TRIP };
   mockFlag = 'off';
   mockTripCar = null;
+  mockCarReads = 0;
   mockRespond = byName({ get_trip: () => ok(driverPage), update_trip: () => saved });
 });
 
@@ -1459,11 +1461,75 @@ describe("EditTripRoute, the ride's car (X1)", () => {
     mockFlag = 'off';
     await open();
     expect(screen.queryByRole('radio')).toBeNull();
+    expect(mockCarReads).toBe(0);
     await screen.unmount();
     mockFlag = 'on';
     mockCars = { status: 'ready', cars: [] };
     await open();
     expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.queryByText('Car')).toBeNull();
+  });
+
+  it('reads the car again with the trip, so a car changed elsewhere is the one checked', async () => {
+    await open();
+    await waitFor(() => expect(radio('Arc')).toBeChecked());
+    mockTripCar = TWO;
+    mockRespond = byName({
+      get_trip: () => ok({ ...driverPage, edit_seq: 5 }),
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await fireEvent.changeText(note(), 'Blue car now.');
+    await fireEvent.press(save());
+    await waitFor(() => expect(radio('Bow')).toBeChecked());
+    expect(save()).toBeDisabled();
+  });
+
+  describe('on every week', () => {
+    const series = {
+      id: '2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d',
+      weekdays: [3],
+      status: 'active',
+      edit_seq: 7,
+      local_departure_time: '07:30:00',
+      local_latest_arrival_time: '08:10:00',
+      seats_total: 3,
+      notes: 'Grey car.',
+      vehicle_id: TWO,
+    };
+    beforeEach(() => {
+      mockSeries = series;
+      mockRespond = byName({
+        get_trip: () => ok(driverPage),
+        update_trip: () => saved,
+        update_trip_series: () => ok({ series_id: series.id, edit_seq: 8, made_trip_ids: [TRIP] }),
+      });
+    });
+    afterEach(() => {
+      mockSeries = null;
+    });
+    const chooseWeeks = async () => {
+      await open();
+      await fireEvent.press(await screen.findByRole('radio', { name: 'Every Wednesday' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'One seat more' }));
+    };
+    const sent = () => mockCalls.find((c) => c.name === 'update_trip_series')?.args.p_patch;
+
+    it('gives the weeks the car shown, and says the car goes with them', async () => {
+      await chooseWeeks();
+      await waitFor(() => expect(radio('Arc')).toBeChecked());
+      expect(screen.getByText(/take the times, seats, note and car shown here/)).toBeOnTheScreen();
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalled());
+      expect(sent()).toEqual({ seats_total: 4, vehicle_id: ONE });
+    });
+
+    it("leaves the weeks' car alone while the cars are not on screen", async () => {
+      mockCars = { status: 'error' };
+      await chooseWeeks();
+      expect(screen.queryByText(/note and car shown here/)).toBeNull();
+      await fireEvent.press(save());
+      await waitFor(() => expect(mockBack).toHaveBeenCalled());
+      expect(sent()).toEqual({ seats_total: 4 });
+    });
   });
 });
