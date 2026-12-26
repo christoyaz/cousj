@@ -187,6 +187,8 @@ declare
   v_row public.fuel_prices%rowtype;
   v_ids bigint[];
   v_grades public.fuel_grade[];
+  v_values jsonb;
+  v_check text;
 begin
   if p_fuel_price_id is null then
     perform private.invalid_input('fuel_price_id', 'required');
@@ -212,6 +214,20 @@ begin
       select 1 from public.fuel_prices as f
       where f.grade = any (v_grades) and f.status = 'approved' and f.effective_on >= v_row.effective_on) then
       raise exception using errcode = 'PT409', message = 'stale_price', hint = 'errors.stale_price';
+    end if;
+    -- The reader's value checks again, over what would be in force: a grade not held may have been entered since.
+    select coalesce(pg_catalog.jsonb_object_agg(l.grade, l.price_lbp_per_20l), '{}') into v_values
+    from (
+      select distinct on (f.grade) f.grade, f.price_lbp_per_20l from public.fuel_prices as f
+      where f.status = 'approved' or f.id = any (v_ids)
+      order by f.grade, (f.id = any (v_ids)) desc, f.effective_on desc, f.decided_at desc, f.id desc
+    ) as l;
+    v_check := private.fuel_price_check(v_row.effective_on, (v_values ->> 'ron95')::bigint,
+      (v_values ->> 'ron98')::bigint, (v_values ->> 'diesel')::bigint,
+      v_row.effective_on); -- the date was judged when the table was read
+    if v_check is not null then
+      raise exception using errcode = 'PT400', message = 'fuel_price_invalid', hint = 'errors.fuel_price_invalid',
+        detail = pg_catalog.jsonb_build_object('check', v_check)::text;
     end if;
     update public.fuel_prices as f set status = 'superseded'
     where f.grade = any (v_grades) and f.status = 'approved';

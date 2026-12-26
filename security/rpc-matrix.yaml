@@ -363,6 +363,9 @@ rpcs:
     rules:
       reason_outside_10_to_500: reason_required
       a_row_already_decided: invalid_state
+      unknown_row: not_found
+      a_newer_price_in_use: stale_price
+      a_table_that_no_longer_passes: fuel_price_invalid
   admin_reject_fuel_price: # 06 §9.12: the decision on a held fuel table; admin only, MFA
     call: "public.admin_reject_fuel_price(900001, 'matrix check of the held price reject')"
     allow: [ADM]
@@ -378,6 +381,7 @@ rpcs:
     rules:
       reason_outside_10_to_500: reason_required
       a_row_already_decided: invalid_state
+      unknown_row: not_found
   admin_delete_holiday: # 06 §9.8: delete a calendar row; admin only, MFA, a reason
     call: "public.admin_delete_holiday((select id from public.holidays where name = 'Matrix fixture day' limit 1), 'matrix check of the holiday delete')"
     allow: [ADM]

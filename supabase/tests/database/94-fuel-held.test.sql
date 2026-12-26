@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(33);
+select plan(35);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.run_as(p_code text, p_sql text, p_aal2 boolean default true) returns jsonb
@@ -101,6 +101,16 @@ select is(pg_temp.ingest('2027-03-10', 2100000, 2120000, 1500000, 'd'), 'unchang
 
 update public.fuel_prices set status = 'superseded' where grade = 'ron95' and status = 'approved';
 select is(pg_temp.list() -> 'health' ->> 'stale', 'true', 'no recent price in force is stale, however fresh the last read');
+
+-- A grade entered after the hold: the table may no longer make sense against it.
+select is(pg_temp.ingest('2027-03-12', 2100000, 2120000, 1500000, '9'), 'held:true', 'a jump once more');
+update public.fuel_prices set status = 'rejected', decided_at = now(), reason = 'Fixture row.'
+  where effective_on = '2027-03-12' and grade = 'ron98';
+insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, source_url, raw_sha256, status,
+  decided_at, reason)
+values ('ron98', 2050000, '2027-03-12', 'admin', 'https://prices.example.test/a', repeat('9', 64), 'approved', now(),
+  'Fixture row.');
+select is(pg_temp.approve(pg_temp.held('2027-03-12')) ->> 'message', 'fuel_price_invalid', '95 would be above 98');
 
 select * from finish();
 rollback;
