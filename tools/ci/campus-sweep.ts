@@ -44,10 +44,11 @@ begin
       select 1 from public.trips as t, (${ME}) as me where t.campus_id = c.id and ${FINDABLE}) loop
     for v_days in 2..6 loop
       begin
-        select ((((now() at time zone 'Asia/Beirut')::date + v_days)
+        -- Seconds only, no days: adding days to an instant would follow the session's time zone across a clock change.
+        select make_interval(secs => extract(epoch from (((((now() at time zone 'Asia/Beirut')::date + v_days)
           + case when ${inWindow('t.latest_arrival_at')}
               then (t.latest_arrival_at at time zone 'Asia/Beirut')::time else time '09:00' end)
-          at time zone 'Asia/Beirut') - t.latest_arrival_at into v_shift
+          at time zone 'Asia/Beirut') - t.latest_arrival_at))) into v_shift
         from public.trips as t where t.campus_id = v_campus and t.direction = 'to_campus' and t.status = 'scheduled'
         order by t.departure_at desc limit 1;
         insert into public.trips (occurrence_date, driver_id, campus_id, direction, home_pin, home_label,
