@@ -6,7 +6,7 @@
 
 The matrix is [`docs/rcm.yaml`](../rcm.yaml): one row for each line of the brief and of the addendum, with its steps, status and evidence paths. `pnpm rcm-check` checks that each row has a status and that the evidence of a finished row exists.
 
-On 23 Dec 2026 it holds 115 rows, 14 of them addendum rows (`ADD-*`): 0 marked done, 12 in progress, 103 planned. **These statuses lag behind the code** and are not a measure of what is built.
+On 26 Dec 2026 it holds 115 rows, 14 of them addendum rows (`ADD-*`): 8 marked done, 76 in progress, 31 planned. **These statuses lag behind the code** and are not a measure of what is built.
 
 The generated matrix table (`tools/docs/rcm.ts`, design 09 §9.3) is not built yet.
 
