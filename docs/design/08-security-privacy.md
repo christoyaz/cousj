@@ -1131,6 +1131,7 @@ All device events are POST bodies (never URLs), carry `client_event_id` for idem
 | Requests | passenger | 5 pending; 20 created per day | `request.*` [03] |
 | Invites | driver | 8 pending per trip; 20 created per day | `invite.max_pending_per_trip` [03], `invite.max_created_per_day` (new) |
 | Publish | driver | 10 publishes per Beirut day, a series counting once (*amended Thu 17 Dec 2026, B29; 03 §4.2 step 9*) | `limits.trips_per_day` [03] |
+| Car saves (X1) | member | 20 adds or edits per Beirut day (*added Fri 25 Dec 2026, B57*) | `limits.vehicle_saves_per_day` [03] |
 | Trip edits (each notifies passengers) | driver | 10 per trip per day | `limits.trip_edits_per_day` (new) |
 | Messages | sender | 30 per minute [03]; 300 per day | `chat.max_per_minute` [03], `limits.messages_per_day` (new) |
 | Reports | member | 10 per day | `limits.reports_per_day` [03] |

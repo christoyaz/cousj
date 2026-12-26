@@ -2988,6 +2988,7 @@ export type Database = {
       list_my_reports: { Args: Record<PropertyKey, never>; Returns: Json };
       list_my_series: { Args: Record<PropertyKey, never>; Returns: Json };
       list_my_trips: { Args: { p_from: string; p_role?: string; p_to: string }; Returns: Json };
+      list_my_vehicles: { Args: Record<PropertyKey, never>; Returns: Json };
       list_notifications: {
         Args: { p_after?: string; p_before?: string; p_limit?: number };
         Returns: Json;
@@ -3107,6 +3108,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      search_vehicle_models: { Args: { p_q: string; p_year?: number }; Returns: Json };
       send_message: {
         Args: {
           p_body?: string;
@@ -3176,6 +3178,19 @@ export type Database = {
           p_expected_edit_seq: number;
           p_patch: Json;
           p_series_id: string;
+        };
+        Returns: Json;
+      };
+      upsert_vehicle: {
+        Args: {
+          p_client_request_id?: string;
+          p_colour?: string;
+          p_fallback_category?: string;
+          p_id?: string;
+          p_is_default?: boolean;
+          p_model_year?: number;
+          p_plate?: string;
+          p_vehicle_model_id?: number;
         };
         Returns: Json;
       };
