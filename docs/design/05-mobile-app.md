@@ -764,6 +764,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
   - A **Repeating** section at the top: series cards ("Mon, Wed, Fri · 07:30 · To CST · 3 seats" / "Every Monday with Karim Haddad").
   - **My ride requests** section (passenger pins, M25).
   - Past (last 30 days): completed/cancelled with outcome ("Arrived 07:52", "Absent recorded", "Late arrival +8 min" (Core since S0-58)) and "Rate" (X4).
+  - *As built (B75):* a past trip with rides still open to rating (`list_pending_ratings()`, empty while `features.ratings` is off) has one **Rate {{name}}** per ride under its row, which opens M48; the list is read again when the tab comes back.
 - **Actions** tap → M26 (occurrence), M33/M34 (series), M25 (pin); swipe actions are **not** used (buttons inside the detail instead).
 - **States** S-EMPTY Upcoming: "No trips in the next 7 days." + **Find a ride** (→ M22 "Where to?") / **Offer a ride**. *Amended Fri 9 Oct 2026 (S0-59):* drawn as the `EmptyState` of §4.1 with the `calendar-outline` tile (`tab.trips`) and this one line; 07 §5.11's row "My trips, Upcoming (M12)" has the same line and actions. *Amended Sat 28 Nov 2026 (B25, as built):* the tab shells show this line with no action yet: Find a ride opens M22 "Where to?" (B30) and Offer a ride opens M16 (B28), and a dead link is not allowed; those steps add the actions.
 - **Accept** a booking series shows one card plus its next occurrence in the day list; cancelled occurrences stay visible for 24 h with the reason.
