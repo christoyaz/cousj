@@ -1134,6 +1134,8 @@
   "console.users.verified.none": "No completed trip yet",
   "console.users.verified.since": "Verified since {{date}}",
   "costShare.aboutLbp": "about {{amount}} LBP",
+  "costShare.ask": "at most US${{amount}} (locked when accepted)",
+  "costShare.atMost": "at most US${{amount}}",
   "costShare.drops": "drops if others join",
   "costShare.free": "Free",
   "costShare.indicative": "Indicative amount: no payment in the app yet",

@@ -735,6 +735,7 @@ export function PassengerTrip({
             now={now}
             weeklyOn={shown.weeklyOn}
             weeklyPreset={prospect?.weekly === true}
+            cost={<TripCostShare tripId={tripId} ask />}
             onSubmit={onSubmit}
             onClose={() => setAsking(false)}
             submitting={requestSeat.submitting}
