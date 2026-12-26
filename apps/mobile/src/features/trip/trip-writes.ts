@@ -410,17 +410,22 @@ export function useTripSeries(tripId: string, open: boolean, attempt = 0): TripS
   return state?.read === read ? state.series : null;
 }
 
-/** X1: the car the trip has now; undefined until read, and after a read that failed. */
-export function useTripCarId(tripId: string): string | null | undefined {
-  const [state, setState] = useState<{ tripId: string; vehicleId: string | null } | null>(null);
+/**
+ * X1: the car the trip has now, read again with each version of the trip. Undefined until that read answers, after
+ * one that failed, and while `version` is null (the extra off, or no trip to edit).
+ */
+export function useTripCarId(tripId: string, version: number | null): string | null | undefined {
+  const read = version === null ? null : `${tripId}:${String(version)}`;
+  const [state, setState] = useState<{ read: string; vehicleId: string | null } | null>(null);
   useEffect(() => {
+    if (read === null) return undefined;
     let live = true;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), LIMIT_MS);
     void getTripCarId(getSupabase(), tripId, controller.signal)
       .then(
         (result) => {
-          if (live && result.error === null) setState({ tripId, ...result.data });
+          if (live && result.error === null) setState({ read, ...result.data });
         },
         () => undefined,
       )
@@ -430,8 +435,8 @@ export function useTripCarId(tripId: string): string | null | undefined {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [tripId]);
-  return state?.tripId === tripId ? state.vehicleId : undefined;
+  }, [tripId, read]);
+  return state !== null && state.read === read ? state.vehicleId : undefined;
 }
 
 /** end_trip_series, cancelling the trips that have not left; the same idempotency rule as a cancel. */

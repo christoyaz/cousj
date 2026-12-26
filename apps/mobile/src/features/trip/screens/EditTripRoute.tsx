@@ -256,7 +256,7 @@ export function EditTripRoute() {
     if (series === null || read.editSeq >= series.editSeq) setSeries(read);
   }
   const carFlag = useFeatureFlag('vehicles').state;
-  const tripCar = useTripCarId(tripId);
+  const [carsShown, setCarsShown] = useState(false);
   const [scope, setScope] = useState<EditScopeValue>('occurrence');
   const [form, setForm] = useState<Form | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -277,6 +277,7 @@ export function EditTripRoute() {
     query.trip.status === 'scheduled'
       ? query.trip
       : null;
+  const tripCar = useTripCarId(tripId, carFlag === 'on' && trip !== null ? trip.editSeq : null);
   // The version on screen now, for an answer that comes after the trip was read again.
   const latestSeq = useRef<number | null>(null);
   useEffect(() => {
@@ -381,8 +382,8 @@ export function EditTripRoute() {
   }
 
   const booked = trip.seatsTotal - trip.seatsLeft;
-  // The car is offered, and sent, only while the extra is on.
-  const car = carFlag === 'on' ? tripCar : undefined;
+  // The car is sent only while the extra is on and the driver's cars are on screen.
+  const car = carFlag === 'on' && carsShown ? tripCar : undefined;
   const patch = patchOf(trip, shown, car);
   const tripChanged = Object.keys(patch).length > 0;
   const seatsLabel = t('trip.edit.seats');
@@ -579,6 +580,7 @@ export function EditTripRoute() {
               date={formatDate(new Date(trip.departureAt))}
               weekdays={weekdays}
               scope={scope}
+              withCar={car !== undefined}
               onScope={(next) => {
                 if (!busy && late === null) setScope(next);
               }}
@@ -639,9 +641,10 @@ export function EditTripRoute() {
             readOnly={busy || late !== null}
             testID="trip.edit.note"
           />
-          {car === undefined ? null : (
+          {carFlag !== 'on' || tripCar === undefined ? null : (
             <EditCar
-              value={shown.vehicleId ?? car}
+              value={shown.vehicleId ?? tripCar}
+              onShown={setCarsShown}
               disabled={busy || late !== null}
               onChange={(vehicleId) => edit({ ...shown, vehicleId })}
             />
