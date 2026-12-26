@@ -23,7 +23,9 @@ insert into codes values
   ('admin_upsert_campus', 'campus.update'), ('admin_upsert_place', 'place.create'),
   ('admin_upsert_place', 'place.update'), ('admin_set_place_active', 'place.activate'),
   ('admin_set_place_active', 'place.deactivate'), ('admin_list_audit', 'audit.view'),
-  ('admin_upsert_faculty', 'faculty.upsert'), ('admin_list_search_flags', 'search_flag.view'), ('admin_publish_legal_document', 'legal_document.publish');
+  ('admin_upsert_faculty', 'faculty.upsert'), ('admin_list_search_flags', 'search_flag.view'), ('admin_publish_legal_document', 'legal_document.publish'),
+  ('admin_enter_fuel_price', 'fuel_price.enter'), ('admin_approve_fuel_price', 'fuel_price.approve'),
+  ('admin_reject_fuel_price', 'fuel_price.reject');
 
 select is_empty($$
   select c.rpc, c.code from codes as c

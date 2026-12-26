@@ -521,7 +521,13 @@ insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, 
 select 'ron95', x.price, x.day::date, 'ipt', 'https://prices.example.test/fuel', repeat('a', 64),
   x.status::public.price_status, case when x.status <> 'pending' then now() end, 'Fixture row.'
 from (values (1000000, '2025-01-07', 'superseded'), (1100000, '2025-01-14', 'approved'),
-  (1200000, '2025-01-21', 'pending'), (1300000, '2025-01-28', 'rejected')) as x (price, day, status);
+  (1300000, '2025-01-28', 'rejected')) as x (price, day, status);
+-- The waiting row has a fixed id: members never read it (RLS), so the RPC matrix names it by number.
+insert into public.fuel_prices (id, grade, price_lbp_per_20l, effective_on, source, source_url, raw_sha256, status,
+  reason)
+overriding system value
+values (900001, 'ron95', 1200000, '2025-01-21', 'ipt', 'https://prices.example.test/fuel', repeat('a', 64), 'pending',
+  'Fixture row.');
 insert into public.electricity_prices (tier, period_month, price_lbp_per_kwh, source_url, status, reason)
 select 'urban_below_700m', x.day::date, 40000, 'https://prices.example.test/power', x.status::public.price_status,
   'Fixture row.'
