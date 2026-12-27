@@ -1,5 +1,6 @@
 -- B59, C13 (x3-pricing-impact §4.3, 02 §6.11.2, 06 §9.13 with S0-139): a car saved as a category default waits for a
--- moderator, who approves it, lowers its category or rejects it; a new plate or year on such a car waits again. The
+-- moderator, who approves it, lowers its category or rejects it; a new plate or year on an accepted one waits again,
+-- and a rejected one stays rejected until its model changes. The
 -- price functions read review_status from their own migration. The member's export carries the three review fields.
 -- Forward-only.
 -- replaces: private.export_data 20261225362600
@@ -19,8 +20,12 @@ as $$
 begin
   -- upsert_vehicle writes the model on every save; the admin's own decision moves reviewed_at.
   if tg_op = 'UPDATE' then
-    if (new.vehicle_model_id, new.plate, new.model_year) is not distinct from
-        (old.vehicle_model_id, old.plate, old.model_year) or new.reviewed_at is distinct from old.reviewed_at then
+    if new.reviewed_at is distinct from old.reviewed_at then
+      return new;
+    end if;
+    -- Another model is judged afresh. A new plate or year reopens only an accepted car: it never lifts a rejection.
+    if new.vehicle_model_id is not distinct from old.vehicle_model_id and (old.review_status not in ('approved', 'downgraded')
+        or (new.plate, new.model_year) is not distinct from (old.plate, old.model_year)) then
       return new;
     end if;
   elsif new.reviewed_at is not null then
@@ -127,9 +132,9 @@ begin
   if v_owner = v_actor then
     raise exception using errcode = 'PT403', message = 'self_action_forbidden', hint = 'errors.self_action_forbidden';
   end if;
-  -- The member's private row (a deletion holds it), then the lock their own saves and deletes of cars take
-  -- (03 §1.8 level 4), then the car: a save already running cannot write the old model back over the decision.
-  perform 1 from public.profile_private as pp where pp.user_id = v_owner for update;
+  -- The lock the owner's saves and deletes of cars and their account deletion take (03 §1.8 level 4), then the car:
+  -- a save already running cannot write the old model back over the decision. No row of the member before it, which
+  -- a deletion locks after it.
   perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_owner));
   select v.* into v_vehicle from public.vehicles as v
     where v.id = p_vehicle_id and v.archived_at is null for no key update;

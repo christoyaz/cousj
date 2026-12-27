@@ -7937,7 +7937,11 @@ entries:
     purpose: 'whether the car waits for a review or what was decided, for the price'
     sensitivity: M
     source: system
-    visible_to: ['moderators and admins (admin_list_vehicle_reviews, admin_decide_vehicle_review)']
+    visible_to:
+      [
+        'self (the owner, in the data export)',
+        'moderators and admins (admin_list_vehicle_reviews, admin_decide_vehicle_review)',
+      ]
     legal_basis: membership
     retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
     retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
@@ -7948,7 +7952,8 @@ entries:
     purpose: 'why the car is reviewed'
     sensitivity: M
     source: system
-    visible_to: ['moderators and admins (admin_list_vehicle_reviews)']
+    visible_to:
+      ['self (the owner, in the data export)', 'moderators and admins (admin_list_vehicle_reviews)']
     legal_basis: membership
     retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
     retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
@@ -7970,7 +7975,7 @@ entries:
     purpose: 'when the review was decided'
     sensitivity: M
     source: system
-    visible_to: ['nobody through the API']
+    visible_to: ['self (the owner, in the data export)']
     legal_basis: membership
     retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
     retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'

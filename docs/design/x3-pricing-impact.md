@@ -300,6 +300,8 @@ price (07 §8.3), and the banned-words check covers the new keys.
 - The migration backfills: every live car already on a category default becomes `pending` with `category_fallback`
   (cars saved between X1 and this migration). Test: backfill, the trigger on both changes, and a downgrade that stays
   `downgraded`.
+- *As built (B59, Sun 27 Dec 2026):* the trigger also watches `plate` and `model_year`, which reopen an approved or
+  downgraded car and never lift a rejection; the decide call also takes the model and year the moderator saw (06 §9.13).
 - `admin_list_vehicle_reviews()`, `admin_decide_vehicle_review(p_vehicle_id, p_decision, p_category, p_reason)`,
   moderator or admin (06 §9.13); audit `vehicle_review.decide`; the driver gets `vehicle.review_decided`.
 - The page: the list (driver, category chosen, year) and the Decide panel. No plate: the decision does not need it.

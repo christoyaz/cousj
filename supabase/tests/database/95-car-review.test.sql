@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(22);
+select plan(25);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -98,8 +98,13 @@ select is((select count(*)::int from public.notifications
 
 update public.vehicles set vehicle_model_id = vehicle_model_id where id = pg_temp.car(3);
 select is(pg_temp.status(3), 'rejected', 'an unchanged re-save keeps the decision');
-update public.vehicles set plate = 'X999' where id = pg_temp.car(3);
-select is(pg_temp.status(3), 'pending', 'a new plate waits again');
+update public.vehicles set plate = 'X999', model_year = 2019 where id = pg_temp.car(3);
+select is(pg_temp.status(3), 'rejected', 'a new plate or year does not lift a rejection');
+select is(pg_temp.decide('ADM', 4, 'approve'), 'approved', 'approved');
+update public.vehicles set plate = 'X998' where id = pg_temp.car(4);
+select is(pg_temp.status(4), 'pending', 'a new plate on an approved car waits again');
+select ok(pg_get_functiondef('public.admin_decide_vehicle_review(uuid,bigint,integer,text,text,text)'::regprocedure)
+  !~ 'profile_private', 'no member row before the user lock: a deletion takes them the other way round');
 update public.vehicles set vehicle_model_id = pg_temp.default_of('family_sedan') where id = pg_temp.car(3);
 select is(pg_temp.status(3), 'pending', 'another category default waits again');
 select is((select reviewed_by from public.vehicles where id = pg_temp.car(3)), null, 'the old decision is cleared');
