@@ -430,6 +430,8 @@ export interface Deps {
   /** Where macOS writes the simulator apps' crash reports; none are kept when not given. */
   crashReports?: string;
   copy?(from: string, to: string): void;
+  /** Every file under a folder: where a failed signed-in flow's pictures are found. */
+  tree?: (dir: string) => string[];
   sleep?(ms: number): Promise<void>;
 }
 
@@ -500,6 +502,25 @@ function keepLog(udid: string, app: string, log: string, deps: Deps): void {
   deps.writeFile(log, shown.status === 0 ? shown.stdout : shown.stdout + shown.stderr);
 }
 
+/** A step's picture: its folder, number and command type. What follows the type may be typed text. */
+const STEP_PICTURE = /^(.*?)(?:screenshots\/)?(step-\d+-[A-Za-z]+)[^/]*\.png$/;
+
+/**
+ * Which step a failed signed-in flow stopped at (issue #74), for the step log: Maestro prints no reason for
+ * an error that is not its own assertion, and the run keeps no log, as it may hold the typed password. Maestro
+ * pictures a step that failed, or an optional one it skipped; only the number and command type are said.
+ */
+function saySteps(folder: string, label: string, deps: Deps): void {
+  if (deps.tree === undefined || !deps.exists(folder)) return;
+  const steps = deps.tree(folder).flatMap((file) => {
+    const [, where, step] = STEP_PICTURE.exec(file) ?? [];
+    return step === undefined ? [] : [`${where ?? ''}${step}`];
+  });
+  deps.log(
+    `ios-sim-run: ${label}: failed or skipped optional steps: ${steps.sort().join(', ') || 'none saved'}`,
+  );
+}
+
 interface DeviceResult {
   label: string;
   name: string;
@@ -564,9 +585,19 @@ async function runDevice(
       // Every flow runs, whatever the one before it did.
       const failed: string[][] = [];
       for (const args of calls) {
+        const folder = args[args.indexOf('--debug-output') + 1] ?? '';
         const before = new Set(reportNames(deps));
         if (deps.run(deps.maestro ?? 'maestro', args).status === 0) continue;
         failed.push(args);
+        if (options.variant !== undefined) {
+          try {
+            saySteps(folder, plan.label, deps);
+          } catch (error) {
+            deps.log(
+              `ios-sim-run: ${plan.label}: the failed steps could not be read: ${(error as Error).message}`,
+            );
+          }
+        }
         try {
           await keepReports(app, before, options.out, deps);
         } catch (error) {
@@ -739,6 +770,7 @@ async function main(): Promise<void> {
       }),
     exists: existsSync,
     list: (dir) => readdirSync(dir),
+    tree: (dir) => readdirSync(dir, { recursive: true, encoding: 'utf8' }),
     writeFile: (path, text) => {
       writeFileSync(path, text);
     },
