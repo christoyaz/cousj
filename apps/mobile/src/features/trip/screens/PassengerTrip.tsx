@@ -426,6 +426,7 @@ export function PassengerTrip({
       : prospect === null
         ? null
         : fromProspect(prospect, unnamedArea);
+  const seatKey = `${page?.relation ?? 'none'}:${shown?.seat ?? ''}:${String(page?.editSeq ?? '')}`;
   // The route behind the sheet: the booked or requester's page, or the row M23 showed with the point the member searched.
   const map = useMemo(() => {
     if (page !== null)
@@ -709,12 +710,14 @@ export function PassengerTrip({
         // Read again when the seat changes (the plate is the server's to give or to hold back, X1-2) and when the
         // driver edits the trip, which may change the car.
         car={
-          // Both read again when the seat changes: the plate and a locked amount follow it.
-          <Fragment
-            key={`${page?.relation ?? 'none'}:${shown.seat ?? ''}:${String(page?.editSeq ?? '')}`}
-          >
-            <TripCostShare tripId={tripId} />
-            <TripCar tripId={tripId} />
+          <Fragment>
+            {/* The amount also follows who else is on board and where the trip stands. */}
+            <TripCostShare
+              key={[seatKey, page?.routeVersion, page?.status, shown.trip.seatsLeft].join(':')}
+              tripId={tripId}
+              canDrop={shown.trip.seatsLeft > 0 && (page === null || page.status === 'scheduled')}
+            />
+            <TripCar key={seatKey} tripId={tripId} />
           </Fragment>
         }
         stops={shown.stops ?? undefined}
