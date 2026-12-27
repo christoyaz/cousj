@@ -93,7 +93,7 @@ describe('PricingPage', () => {
     );
     await openTab('Electricity');
     const record = screen.getByRole('button', { name: 'Record the month' });
-    expect(record).toHaveProperty('disabled', true);
+    expect(record.getAttribute('aria-disabled')).toBe('true');
     fill('Month (YYYY-MM)', '2027-03');
     fill('L.L. per kWh', '21000');
     fill('Source address (https)', 'https://prices.example.test/march');
@@ -171,11 +171,33 @@ describe('PricingPage', () => {
     fill('L.L. per kWh', '21000');
     fill('Source address (https)', 'https://prices.example.test/march');
     fill('Month (YYYY-MM)', 'March 2027');
-    expect(record).toHaveProperty('disabled', true);
+    expect(record.getAttribute('aria-disabled')).toBe('true');
     fill('Month (YYYY-MM)', '2027-03');
-    expect(record).toHaveProperty('disabled', false);
+    expect(record.getAttribute('aria-disabled')).toBe('false');
     fill('Source address (https)', 'http://prices.example.test/march');
-    expect(record).toHaveProperty('disabled', true);
+    expect(record.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('sends the altitude picked, and leaves the focus on Record after the entry', async () => {
+    const { calls } = setup((call) =>
+      call.name === 'admin_set_electricity_price' ? ok({ id: 9 }) : undefined,
+    );
+    await openTab('Electricity');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Altitude' }), {
+      target: { value: 'rural_above_700m' },
+    });
+    fill('Month (YYYY-MM)', '2026-03');
+    fill('L.L. per kWh', '23000');
+    fill('Source address (https)', 'https://prices.example.test/march');
+    const record = screen.getByRole('button', { name: 'Record the month' });
+    record.focus();
+    fireEvent.click(record);
+    await confirm();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(record));
+    expect(calls.find((call) => call.name === 'admin_set_electricity_price')?.args).toMatchObject({
+      p_tier: 'rural_above_700m',
+    });
   });
 
   it('says why a list could not be read', async () => {
