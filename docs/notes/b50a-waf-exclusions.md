@@ -16,6 +16,6 @@ Two calls the lane now makes matched a CRS rule: a fuel price entry with its sou
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                                           |
-| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sun 27 Dec 2026 | B50a | Decided by Claude (technical): exclude 931130 for `p_source_url` on the fuel price call and 943120 for the name `session_id` on `eta-live`, both seen in the lane. |
+| Date            | Step | Decision                                                                                                                 | Why                                    |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| Sun 27 Dec 2026 | B50a | Decided by Claude (technical): exclude 931130 for `p_source_url` (fuel price) and 943120 for `session_id` on `eta-live`. | Both calls matched a rule in the lane. |
