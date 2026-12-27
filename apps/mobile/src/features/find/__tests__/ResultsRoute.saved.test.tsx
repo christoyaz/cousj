@@ -113,7 +113,10 @@ const row = (tripId: string): SearchTrip => ({
   stops: [],
 });
 const ok = <T,>(data: T): RpcResult<T> => ({ data, error: null });
-const NOT_THROUGH: RpcResult<never> = { data: null, error: { code: 'unknown', params: {} } };
+const NOT_THROUGH: RpcResult<never> = {
+  data: null,
+  error: { code: 'unknown', params: {}, hint: null },
+};
 const refused = (code: 'invalid_input' | 'limit_reached'): RpcResult<never> => ({
   data: null,
   error: { code, params: {}, hint: `errors.${code}` },
