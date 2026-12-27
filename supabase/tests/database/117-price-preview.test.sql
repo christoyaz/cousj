@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(28);
+select plan(30);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.run_as(p_code text, p_sql text, p_aal2 boolean default true) returns jsonb
@@ -55,8 +55,7 @@ $$;
 
 update public.fuel_prices set status = 'superseded' where status = 'approved';
 select svc.ingest_fuel_price('2026-09-25', 2845000, 2863000, 2771000, repeat('c', 64));
-create temp table counts as select (select count(*) from public.pricing_settings) as versions,
-  (select count(*) from private.audit_log) as audits;
+create temp table counts as select (select count(*) from public.pricing_settings) as versions;
 
 select is((select s.value from public.app_settings as s where s.key = 'features.pricing'), 'false'::jsonb,
   'features.pricing is off, and the preview still prices');
@@ -87,9 +86,11 @@ select is(pg_temp.preview('{}', '{"driver_weight": 1}') -> 'breakdown' ->> 'driv
 select is(pg_temp.preview('{}', '{"min_seat_minor": 200}') ->> 'per_seat_minor', '200', 'and the draft''s minimum');
 select is(pg_temp.preview('{"per_100km": 22.5, "energy": "ev"}') ->> 'per_seat_minor', '160',
   'G4: an electric car, no rush-hour factor');
-select is((select concat_ws(' ', count(*) filter (where a.table_name = 'v'), count(*) filter (where a.table_name = 'a'))
-  from (select 'v' as table_name from public.pricing_settings union all select 'a' from private.audit_log) as a),
-  (select concat_ws(' ', versions, audits) from counts), 'a preview saves and audits nothing');
+select is((select count(*) from public.pricing_settings), (select versions from counts), 'a preview saves no version');
+select is((select concat_ws(' ', min(a.entity), max(a.diff::text), count(a.reason))
+  from private.audit_log as a where a.action = 'pricing.preview'), 'pricing_settings {} 0',
+  'each preview is on the trail, with no figure');
+select ok((select count(*) from private.audit_log where action = 'pricing.preview') > 0, 'and there are some');
 
 -- The draft is held to the publish bounds, which the table's checks do not put on an unsaved row.
 select is(pg_temp.why(pg_temp.preview('{}', '{"driver_weight": -0.5}')), 'invalid_input:driver_weight',

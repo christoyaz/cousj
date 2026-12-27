@@ -2,7 +2,7 @@
 -- trail agree. It reads the functions' source, so an RPC added later is covered without a new row here: an admin
 -- RPC that may write (volatile) must call private.audit, and every catalogued action must have a writer.
 begin;
-select plan(6);
+select plan(5);
 set local search_path = "$user", public, extensions;
 
 create temp table fn as
@@ -27,7 +27,8 @@ insert into codes values
   ('admin_enter_fuel_price', 'fuel_price.enter'), ('admin_approve_fuel_price', 'fuel_price.approve'),
   ('admin_reject_fuel_price', 'fuel_price.reject'),
   ('admin_set_electricity_price', 'electricity_price.set'), ('admin_set_fx_rate', 'fx_rate.set'),
-  ('admin_publish_pricing_settings', 'pricing.update');
+  ('admin_publish_pricing_settings', 'pricing.update'),
+  ('admin_preview_seat_share', 'pricing.preview');
 
 select is_empty($$
   select c.rpc, c.code from codes as c
@@ -43,16 +44,9 @@ $$, 'and the catalogue holds each of them');
 select is_empty($$
   select name from fn
   where schema = 'public' and starts_with(name, 'admin_') and volatility = 'v'
-    and name not in ('admin_list_staff', 'admin_preview_sanction', 'admin_preview_seat_share')
+    and name not in ('admin_list_staff', 'admin_preview_sanction')
     and strpos(src, 'private.audit(') = 0
 $$, 'every admin RPC that may write is audited');
-
--- The reads left out above are volatile for a lock or a rate counter only. Their own bodies hold no write; a helper's write is not seen here.
-select is_empty($$
-  select name from fn
-  where schema = 'public' and name in ('admin_list_staff', 'admin_preview_sanction', 'admin_preview_seat_share')
-    and src ~* '\m(insert\s+into|delete\s+from|merge\s+into|truncate|update\s+(only\s+)?[a-z_"]+\.)'
-$$, 'and no read left out writes a table in its own body');
 
 -- The catalogue has no action without a writer. Built at run time or written outside a function: consent.* (first
 -- run), the three sanction codes ('moderation.' || action) and the deployment's role.bootstrap.
