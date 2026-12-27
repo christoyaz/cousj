@@ -14,6 +14,8 @@ import { day, lbp } from './format';
 const CALL_LIMIT_MS = 20_000;
 const GRADES = ['ron95', 'ron98', 'diesel'] as const;
 const AMOUNT = /^\d+$/;
+// A date input takes a year of five or six digits, which no later step can print.
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const HTTPS = /^https:\/\/\S+$/;
 const EMPTY = { amount: '', date: '', source: '', decision: '' };
 
@@ -61,7 +63,7 @@ export function FuelEntryForm() {
     },
   });
 
-  const complete = AMOUNT.test(typed.amount) && typed.date !== '' && HTTPS.test(typed.source);
+  const complete = AMOUNT.test(typed.amount) && DATE.test(typed.date) && HTTPS.test(typed.source);
   const ask = (event: FormEvent) => {
     event.preventDefault();
     if (!complete) return;
@@ -73,6 +75,7 @@ export function FuelEntryForm() {
     label: string,
     type: 'number' | 'date' | 'url' | 'text',
     min?: string | number,
+    max?: string,
   ) => (
     <div className="grid gap-1">
       <label htmlFor={`${ids}-${key}`}>{label}</label>
@@ -80,6 +83,7 @@ export function FuelEntryForm() {
         id={`${ids}-${key}`}
         type={type}
         min={min}
+        max={max}
         value={typed[key]}
         onChange={(event) => setTyped((now) => ({ ...now, [key]: event.target.value }))}
       />
@@ -107,7 +111,7 @@ export function FuelEntryForm() {
           </select>
         </label>
         {field('amount', t('console.fuel.manual.amount'), 'number', 1)}
-        {field('date', t('console.fuel.col.date'), 'date', '2020-01-01')}
+        {field('date', t('console.fuel.col.date'), 'date', '2020-01-01', '9999-12-31')}
         {field('source', t('console.fuel.manual.source'), 'url')}
         {field('decision', t('console.fuel.manual.decision'), 'text')}
         {/* Never natively disabled: the dialog gives the focus back to it, and the entry has just been cleared. */}

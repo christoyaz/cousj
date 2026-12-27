@@ -324,4 +324,39 @@ describe('FuelPage', () => {
     expect(await within(dialog).findByRole('alert')).toBeTruthy();
     expect(within(form).getByLabelText<HTMLInputElement>('Per 20 L (L.L.)').value).toBe('1850000');
   });
+
+  it.each([
+    ['a year of five digits', 'Effective date', '12027-03-16'],
+    ['no date', 'Effective date', ''],
+    ['an address without https', 'Fuel price page (https)', 'http://prices.example.test/b'],
+  ])('does not ask to record with %s', async (_, label, value) => {
+    setup();
+    const form = await fill('1850000');
+    fireEvent.change(within(form).getByLabelText(label), { target: { value } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Record the fuel price' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('form', { name: 'Enter a fuel price by hand' })).toBeTruthy();
+  });
+
+  it('sends the entry again after a refusal', async () => {
+    let refusals = 1;
+    const { calls } = setup((call) => {
+      if (call.name !== 'admin_enter_fuel_price') return ok(body());
+      return refusals-- > 0 ? refused('fuel_price_invalid', 400) : ok({ id: 13 });
+    });
+    const dialog = await record(await fill('1850000'));
+    await within(dialog).findByRole('alert');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Record' }));
+    expect(await screen.findByText('Recorded.')).toBeTruthy();
+    expect(calls.filter((call) => call.name === 'admin_enter_fuel_price')).toHaveLength(2);
+  });
+
+  it('does not read the list again when the entry is refused for the sign-in', async () => {
+    const { calls } = setup((call) =>
+      call.name === 'admin_enter_fuel_price' ? refused('mfa_required', 403) : ok(body()),
+    );
+    const dialog = await record(await fill('1850000'));
+    await within(dialog).findByRole('alert');
+    expect(calls.filter((call) => call.name === 'admin_list_fuel_prices')).toHaveLength(1);
+  });
 });
