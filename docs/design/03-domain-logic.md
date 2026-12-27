@@ -745,6 +745,7 @@ Section 02 §6.8.1 stores a mark as `kind` (`late_cancel`, `no_show`, `late_arri
 
 - One conversation per booking (driver ↔ passenger), created at BK-1 (and at each renewal). Group chat is X7.
 - *As built Sun 27 Dec 2026 (B92, the trip group, `features.group_chat`):* `send_message_to_group`, `list_group_conversations`, `list_group_messages` and `mark_group_read`, with §4.8's rules for a line; read-only after `read_only_at` and at once when the trip is cancelled; `message.new` `{group_id}` to every other current member not across a block, with the generic push line.
+- *As built Sun 27 Dec 2026 (B92, reporting a group line):* `create_report` with `message` takes a line its caller reads; staff see the frozen snapshot (with the yes, at most 10 readable lines each side), never the group, and can remove only a snapshot line.
 - Writable until `read_only_at`: `arrived_at + 24 h` (or `planned_arrival_at + 24 h` if the trip never arrived); on a booking cancellation `least(read_only_at, now + 2 h)`; on a block `now`; for a suspended member, read-only for them only.
 - **Amended (S0-126, Fri 16 Oct 2026):** `read_only_at` = `arrived_at + 7 days` (or `planned_arrival_at + 7 days`), was 24 h; the cancellation and block rules above are unchanged; deletion stays 30 days after the trip unless under report.
 - Purged at the trip's reference time + 30 days (`private.job_privacy_retention`), unless `legal_hold` (an open report or dispute).
