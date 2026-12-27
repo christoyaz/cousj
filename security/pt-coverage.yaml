@@ -293,7 +293,7 @@ rows:
     proof:
       - supabase/tests/database/48-live-sessions.test.sql
       - tools/pentest/log/pt-log-01.int.test.ts
-    note: "No table can hold a coordinate (T-LIVE-SCHEMA), and a position sent to eta-live and on the live channel is in no local container log and in no table of the app, sign-in, broadcast, Storage, outbound-call and job schemas, to four decimals. The route server's and Caddy's logs and the other staging sinks are searched only by the nightly log-grep, once it is switched on. Not searched: a full route on a phone (the Maestro golden path, B21)."
+    note: "No table can hold a coordinate (T-LIVE-SCHEMA), and a position sent to eta-live and on the live channel is in no local container log and in no table of the app, sign-in, broadcast, Storage, outbound-call and job schemas, to four decimals (on this stack eta-live stops at routing, 503). The route server's and Caddy's logs and the other staging sinks are searched only by the nightly log-grep, once it is switched on. Not searched: a full route on a phone (the Maestro golden path, B21)."
   - id: PT-LIVE-06
     area: Live location
     status: partial
