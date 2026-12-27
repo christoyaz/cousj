@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(22);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -117,6 +117,69 @@ select pg_temp.trip(4);
 select pg_temp.review('rejected');
 select pg_temp.review('approved');
 select is((pg_temp.seat(4, 'U-PIN')).price_locked_minor, 0::bigint, 'a lock only goes down');
+
+-- p_sql (one jsonb or uuid value) as p_code: its text, or 'code rule'.
+create function pg_temp.run(p_code text, p_sql text) returns jsonb
+language plpgsql volatile as $$
+declare
+  v jsonb;
+  v_detail text;
+  v_message text;
+begin
+  begin
+    perform tests.authenticate_as(p_code);
+    execute 'select to_jsonb((' || p_sql || '))' into v;
+    perform pg_catalog.set_config('role', 'postgres', true);
+    perform pg_catalog.set_config('request.jwt.claims', '', true);
+    return v;
+  exception when others then
+    get stacked diagnostics v_message = message_text, v_detail = pg_exception_detail;
+  end;
+  perform pg_catalog.set_config('role', 'postgres', true);
+  perform pg_catalog.set_config('request.jwt.claims', '', true);
+  return to_jsonb(concat_ws(' ', v_message, case when v_detail ~ '^\s*\{'
+    then coalesce(v_detail::jsonb ->> 'rule', v_detail::jsonb ->> 'field') end));
+end;
+$$;
+create temp table quote (id uuid);
+with q as (
+  insert into private.route_quotes (mode, requested_by, inputs_hash, stops, route_line, distance_m, duration_s,
+    detour_m, detour_s, provider, estimated, base_distance_m, base_duration_s, expires_at)
+  select 'publish', pg_temp.uid('U-DRV'), repeat('c', 64), jsonb_build_array(
+      jsonb_build_object('point', jsonb_build_array(35.6267, 33.9817), 'seq', 0),
+      jsonb_build_object('point', jsonb_build_array(st_x(c.location::geometry), st_y(c.location::geometry)), 'seq', 1)),
+    st_makeline(st_setsrid(st_makepoint(35.6267, 33.9817), 4326), c.location::geometry)::geography,
+    20300, 1320, 0, 0, 'osrm', false, 20300, 1320, now() + interval '10 minutes'
+  from public.campuses as c join public.trips as t on t.campus_id = c.id
+  where t.id = 'a2800000-0000-4000-8000-000000000001'
+  returning id
+) insert into quote select id from q;
+grant select on quote to authenticated;
+create function pg_temp.preview(p_code text, p_vehicle uuid, p_at timestamptz) returns jsonb
+language sql volatile as $$
+  select pg_temp.run(p_code, format('public.preview_seat_share(%L, %L, %L)', (select id from quote), p_vehicle, p_at))
+$$;
+create function pg_temp.asked(p_code text) returns text
+language sql volatile as $$
+  select concat_ws(' ', r #>> '{breakdown,unavailable}', case when r ->> 'car' is null then 'no-car' else 'car' end,
+    case when r::text like '%rejected%' then 'says-rejected' end)
+  from pg_temp.run(p_code, format('public.get_trip_price_breakdown(%L)', (pg_temp.t(4)).id)) as r
+$$;
+
+select pg_temp.review('rejected');
+update public.app_settings set value = 'true' where key = 'features.vehicles';
+-- Only the driver is told why: the review never leaves its owner (design review log X1-2).
+select is(pg_temp.asked('U-DRV'), 'vehicle_rejected car says-rejected', 'the driver is told');
+select is(pg_temp.asked('U-PIN'), 'no_vehicle no-car', 'a rider with a seat is not');
+select is(pg_temp.asked('U-ACC'), 'no_vehicle no-car', 'nor is a member looking at the trip');
+
+-- The preview is the caller's own car.
+select is(pg_temp.preview('U-DRV', 'a5700000-0000-4000-8000-000000000001', now() + interval '1 day')
+  #>> '{breakdown,unavailable}', 'vehicle_rejected', 'the preview of a rejected car');
+select pg_temp.review('not_required');
+select ok((pg_temp.preview('U-DRV', 'a5700000-0000-4000-8000-000000000001', now() + interval '1 day')
+  ->> 'per_seat_minor')::integer > 0, 'and of one with nothing to review');
+select pg_temp.review('rejected');
 
 -- Publishing with a rejected car: only free.
 select pg_temp.review('rejected');
