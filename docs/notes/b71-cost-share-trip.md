@@ -12,6 +12,6 @@ M27's second tap when the amount changed (the server does not take the expected 
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                          | Recorded in full |
-| --------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Sun 27 Dec 2026 | B71 | Decided by Claude: "drops if others join" shows only while the trip is scheduled with a free seat; a pending rider sees the lower of today's and the seen amount. | x3-pricing §4.2  |
+| Date            | Id  | Decision                                                                                                                                                                                  | Recorded in full |
+| --------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Sun 27 Dec 2026 | B71 | Decided by Claude: "drops if others join" shows only while the trip is scheduled and someone else could still take a seat; a pending rider sees the lower of today's and the seen amount. | x3-pricing §4.2  |

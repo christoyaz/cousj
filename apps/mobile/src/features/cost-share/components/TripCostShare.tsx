@@ -58,6 +58,7 @@ export function TripCostShare({
     const locked = open && !ask ? price.lockedMinor : null;
     // A pending request never costs more than what it showed, though the quote can rise meanwhile.
     const shown = locked === null ? price.perSeatMinor : Math.min(price.perSeatMinor, locked);
+    if (shown === 0 && locked !== null) return t('costShare.free');
     const amount = usd(shown);
     const parts = [ask ? t('costShare.ask', { amount }) : t('costShare.usd', { amount })];
     if (!ask && open && canDrop) parts.push(t('costShare.drops'));
