@@ -3566,6 +3566,9 @@ private:
     - private.wallet_hold(uuid)
     - private.wallet_settle(uuid, bigint, hold_rule)
     - private.wallet_close_member(uuid)
+    - private.bookings_wallet_hold()
+    - private.wallet_release_at(uuid)
+    - private.job_release_due(timestamp with time zone)
     - private.profiles_close_wallet()
     - private.wallet_switched_off()
   # RLS helpers: authenticated, with no viewer parameter.
