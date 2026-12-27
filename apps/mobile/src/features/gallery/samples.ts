@@ -100,4 +100,7 @@ export const S = {
   neutral2: 'Without the line under it',
   showTheBusySheet: 'Show the busy sheet',
   showTheDisabledSheet: 'Show the disabled sheet',
+  endOfPage: 'End of page',
+  holdStill: 'Hold still',
+  spinnerHeldStill: 'Spinner, held still',
 } as const;
