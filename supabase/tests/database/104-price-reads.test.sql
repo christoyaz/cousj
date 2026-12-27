@@ -151,7 +151,7 @@ select is(split_part(pg_temp.price('U-REQ'), ' ', 2), split_part(pg_temp.price('
   'but reads today''s amount once it is lower');
 update public.ride_requests set price_seen_minor = null
 where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-REQ');
-select is(split_part(pg_temp.price('U-REQ'), ' ', 2), '0', 'a request with no amount kept stays free');
+select is(pg_temp.price('U-REQ'), 'free 0 0 - -', 'a request with no amount kept stays free');
 update public.ride_requests set price_seen_minor = 205
 where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-REQ');
 update public.trips set status = 'boarding', boarding_at = now() where id = 'a2800000-0000-4000-8000-000000000001';

@@ -6,6 +6,8 @@ more; only the app capped it.
 
 ## CHANGELOG
 
+### Fixed
+
 - A waiting seat request no longer shows a cost share above the one it was sent with (switched off with prices).
 
 ## AI-USAGE
