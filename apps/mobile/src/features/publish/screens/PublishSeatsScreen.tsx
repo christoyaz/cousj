@@ -1,14 +1,14 @@
 // M19, the seats step (05 M19, S0-102; the S7-Seats board): the top bar ("2 of 3"), the Seats row with the
 // SeatStepper (1 to 4, 3 by default) and Next. The car row (B57, S0-102) shows the default car and opens My cars
 // ("Add a car" with none opens the car form);
-// the cost share row (B71) says the server's amount, its sheet to come; the instant booking (B90) row comes with
+// the cost share row (B71) says the amount and opens its sheet; the instant booking (B90) row comes with
 // its step. The row's 36 dp icon disc is
 // not drawn: the tokens have no 36 dp mark size (as CampusPicker's rows, B30). The word "Seats" is the
 // stepper's name, so the screen reader hears it once, from the stepper.
 import type { SeatShare } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import type { Dispatch } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { ActionBar, AppText, IconTile, ListRow, SeatStepper } from '../../../ui';
@@ -34,9 +34,21 @@ export interface PublishSeatsScreenProps {
   share?: SeatShare | null;
   /** The driver has no car: a free seat says how to share the cost. */
   noCar?: boolean;
+  onShare?: () => void;
 }
 
-function ShareRow({ share, seats, noCar }: { share: SeatShare; seats: number; noCar: boolean }) {
+function ShareRow({
+  share,
+  seats,
+  noCar,
+  onPress,
+}: {
+  share: SeatShare;
+  seats: number;
+  noCar: boolean;
+  /** Opens the price sheet; left out where there is nothing to choose. */
+  onPress?: () => void;
+}) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const priced = share.state === 'priced';
@@ -50,9 +62,11 @@ function ShareRow({ share, seats, noCar }: { share: SeatShare; seats: number; no
     ...(share.state === 'unavailable' && noCar ? [t('costShare.addCar')] : []),
     t('costShare.indicative'),
   ];
+  const Row = onPress === undefined ? View : Pressable;
   return (
-    <View
+    <Row
       testID="publish-cost-share"
+      {...(onPress === undefined ? {} : { accessibilityRole: 'button' as const, onPress })}
       style={{ minHeight: tokens.layout.listRowTwoLine, justifyContent: 'center' }}
     >
       <AppText role="body" style={{ color: theme.colors.onSurface }}>
@@ -63,7 +77,7 @@ function ShareRow({ share, seats, noCar }: { share: SeatShare; seats: number; no
           {line}
         </AppText>
       ))}
-    </View>
+    </Row>
   );
 }
 
@@ -78,6 +92,7 @@ export function PublishSeatsScreen({
   onCarsRetry,
   share = null,
   noCar = false,
+  onShare,
 }: PublishSeatsScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -130,7 +145,14 @@ export function PublishSeatsScreen({
             onPress={onCar}
           />
         )}
-        {share === null ? null : <ShareRow share={share} seats={form.seats} noCar={noCar} />}
+        {share === null ? null : (
+          <ShareRow
+            share={share}
+            seats={form.seats}
+            noCar={noCar}
+            {...(onShare === undefined ? {} : { onPress: onShare })}
+          />
+        )}
       </View>
       <ActionBar
         primary={{ label: t('common.next'), onPress: onNext, disabled: carsLoading }}

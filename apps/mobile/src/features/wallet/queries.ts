@@ -103,6 +103,76 @@ function useWalletRead<T>(read: Read<T>): WalletPage<T> {
 export const useWalletOverview = () => useWalletRead(readOverview);
 export const useWalletHolds = () => useWalletRead(readHolds);
 
+export interface HistoryPage extends WalletPage<WalletEntry[]> {
+  /** There are older movements. */
+  more: boolean;
+  loadingMore: boolean;
+  moreFailed: boolean;
+  loadMore: () => void;
+}
+
+export function useWalletHistory(): HistoryPage {
+  const [older, setOlder] = useState<{ items: WalletEntry[]; next: number | null }>({
+    items: [],
+    next: null,
+  });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  const busy = useRef(false);
+  // Which reading of the first page an older page belongs to: one asked for before it was read again is dropped,
+  // or the movements between the two would be skipped.
+  const reading = useRef(0);
+  const asking = useRef<AbortController | null>(null);
+  const restart = useCallback(() => {
+    asking.current?.abort();
+    reading.current += 1;
+    busy.current = false;
+    setLoadingMore(false);
+    setMoreFailed(false);
+  }, []);
+  // The first page again drops the older ones, so that no movement shows twice.
+  const first = useCallback<Read<WalletEntry[]>>(
+    async (signal) => {
+      restart();
+      const page = await readPage(null)(signal);
+      if (page.error !== null) return page;
+      if (!signal.aborted) {
+        restart();
+        setOlder({ items: [], next: page.data.nextCursor });
+      }
+      return { data: page.data.items, error: null };
+    },
+    [restart],
+  );
+  const page = useWalletRead(first);
+  useEffect(() => () => asking.current?.abort(), []);
+  const loadMore = () => {
+    if (busy.current || older.next === null) return;
+    busy.current = true;
+    setLoadingMore(true);
+    setMoreFailed(false);
+    const asked = reading.current;
+    asking.current = new AbortController();
+    void withinLimit(readPage(older.next), asking.current).then((result) => {
+      if (asked !== reading.current) return;
+      busy.current = false;
+      setLoadingMore(false);
+      if (result.error !== null) setMoreFailed(true);
+      else {
+        setOlder((last) => ({
+          items: [...last.items, ...result.data.items],
+          next: result.data.nextCursor,
+        }));
+      }
+    });
+  };
+  const state: WalletState<WalletEntry[]> =
+    page.state.status === 'ready'
+      ? { ...page.state, data: [...page.state.data, ...older.items] }
+      : page.state;
+  return { ...page, state, more: older.next !== null, loadingMore, moreFailed, loadMore };
+}
+
 export interface WalletRow {
   balanceMinor: number;
 }

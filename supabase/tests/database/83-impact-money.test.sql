@@ -125,7 +125,8 @@ select is((select money_saved_minor from pg_temp.frozen()), 170::bigint, 'a repl
 insert into public.pricing_settings (peak_factor, frozen_fuel_price_id, full_cost_usd_per_km, full_cost_source, reason,
   effective_from)
 select 1.2, f.id, 0.4616, 'A test table.', 'A test version.', now() - interval '8 days'
-from public.fuel_prices as f where f.raw_sha256 = repeat('a', 64);
+-- The fixtures' rows carry the same made-up hash: the amount names this test's own.
+from public.fuel_prices as f where f.raw_sha256 = repeat('a', 64) and f.price_lbp_per_20l = 2845000;
 select results_eq($$select k, money_saved_minor from pg_temp.frozen(true)$$, $$values (1.200::numeric(5,3), 68::bigint)$$,
   'the frozen table and the factor of the day');
 insert into public.pricing_settings (peak_factor, full_cost_usd_per_km, full_cost_source, reason, effective_from)
