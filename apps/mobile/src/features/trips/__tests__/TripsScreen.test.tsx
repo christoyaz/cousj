@@ -216,12 +216,61 @@ describe('TripsScreen (M12) wired to list_my_trips', () => {
       },
     ];
     await Promise.resolve(renderTrips());
-    expect(await screen.findByText('at most US$1.65')).toBeOnTheScreen();
+    expect(await screen.findByText('at most US$1.80')).toBeOnTheScreen();
     expect(screen.getByText('Indicative amount: no payment in the app yet')).toBeOnTheScreen();
     // The row is a button with one name, so the amount and the note are in it.
     expect(
-      screen.getByRole('button', { name: /at most US\$1\.65, Indicative amount/u }),
+      screen.getByRole('button', { name: /at most US\$1\.80, Indicative amount/u }),
     ).toBeOnTheScreen();
+  });
+
+  const ride = (status: string) => ({
+    ...drive,
+    side: 'riding',
+    booking_id: '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e',
+    status,
+    driver: {
+      id: '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f',
+      first_name: 'Maya',
+      last_name: 'Khoury',
+      verified: false,
+    },
+  });
+  const cost = (over: Record<string, unknown>) => ({
+    trip_id: TRIP,
+    state: 'priced',
+    per_seat_minor: 165,
+    per_seat_lbp: null,
+    my_locked_minor: null,
+    my_final_minor: null,
+    ...over,
+  });
+
+  it.each([
+    ['a free seat with no lock', 'confirmed', { state: 'free', per_seat_minor: 0 }, 'Free'],
+    ['a missed seat, settled', 'no_show', { my_final_minor: 165 }, 'US$1.65'],
+  ])('says the amount of %s', async (_name, status, over, line) => {
+    mockRespond = answerUpcoming([ride(status)]);
+    mockPrices = [cost(over)];
+    await Promise.resolve(renderTrips());
+    expect(await screen.findByText(line)).toBeOnTheScreen();
+  });
+
+  it('reads the amounts again when the list is read again', async () => {
+    mockRespond = answerUpcoming([ride('confirmed')]);
+    mockPrices = [cost({ my_locked_minor: 180 })];
+    await Promise.resolve(renderTrips());
+    await screen.findByText('at most US$1.80');
+    mockPrices = [cost({ my_locked_minor: 120 })];
+    await act(() => {
+      setConnection({ offline: true });
+      return Promise.resolve();
+    });
+    await act(() => {
+      setConnection({ offline: false });
+      return Promise.resolve();
+    });
+    expect(await screen.findByText('at most US$1.20')).toBeOnTheScreen();
   });
 
   it('hands what it read to the offline cards, and nothing when a read failed (B96)', async () => {
