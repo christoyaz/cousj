@@ -186,15 +186,18 @@ export function FindRoute() {
     };
     body = (
       <WhereToScreen
+        // Nothing at all without a saved ride, so the campus list keeps its one group (05 §4.3).
         saved={
-          <SavedRidesSection
-            rides={rows}
-            any={saved.status === 'ready' && saved.rides.length > 0}
-            onPressRide={(id) =>
-              open(() => router.push({ pathname: '/find/results', params: { saved: id } }))
-            }
-            onManage={() => open(() => router.push('/saved-searches'))}
-          />
+          saved.status === 'ready' && saved.rides.length > 0 ? (
+            <SavedRidesSection
+              rides={rows}
+              any
+              onPressRide={(id) =>
+                open(() => router.push({ pathname: '/find/results', params: { saved: id } }))
+              }
+              onManage={() => open(() => router.push('/saved-searches'))}
+            />
+          ) : undefined
         }
         form={form}
         dispatch={dispatch}
