@@ -3572,6 +3572,8 @@ private:
     - private.bookings_wallet_hold()
     - private.wallet_release_at(uuid)
     - private.job_release_due(timestamp with time zone)
+    - private.wallet_share(uuid, boolean)
+    - private.wallet_rule(booking_status, boolean)
     - private.profiles_close_wallet()
     - private.wallet_switched_off()
   # RLS helpers: authenticated, with no viewer parameter.

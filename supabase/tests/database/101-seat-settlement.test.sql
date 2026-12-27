@@ -7,6 +7,17 @@ begin;
 select plan(42);
 set local search_path = "$user", public, extensions;
 
+-- The two fault triggers are made once, first, and a fault is switched on and off by replacing its function: a
+-- trigger made or dropped later locks its table while this test holds others, and deadlocks with a running job.
+create or replace function public.cousj_test_divisor() returns trigger
+language plpgsql as $$ begin return new; end; $$;
+create or replace function public.cousj_test_boom() returns trigger
+language plpgsql as $$ begin return new; end; $$;
+create trigger cousj_test_divisor before update of final_paid_seats on public.trips
+  for each row execute function public.cousj_test_divisor();
+create trigger cousj_test_boom before update of price_final_minor on public.bookings
+  for each row execute function public.cousj_test_boom();
+
 create function pg_temp.uid(p_code text) returns uuid
 language sql stable as $$ select p.user_id from tests.personas as p where p.code = p_code $$;
 -- A copy of T1 some days later, priced, with U-PIN (A) booked first, then U-INV (B), then U-ACC (C).
@@ -180,7 +191,7 @@ set constraints all deferred;
 select is(pg_temp.finals(9), '380|-', 'another reason: the cancelled seat does not share');
 
 -- A fault in one seat never blocks the arrival or the other seat.
-create function public.cousj_test_boom() returns trigger
+create or replace function public.cousj_test_boom() returns trigger
 language plpgsql as $$
 begin
   if new.passenger_id = (select p.user_id from tests.personas as p where p.code = 'U-INV') then
@@ -191,8 +202,6 @@ end;
 $$;
 select pg_temp.trip(10);
 select pg_temp.start(10);
-create trigger cousj_test_boom before update of price_final_minor on public.bookings
-  for each row execute function public.cousj_test_boom();
 select pg_temp.set_seat(10, 'U-PIN', 'completed');
 select pg_temp.set_seat(10, 'U-INV', 'completed');
 delete from public.notifications where type = 'staff.settlement_failed';
@@ -202,7 +211,8 @@ select is((select count(*)::integer from public.notifications as n where n.type 
   'one alert to the one admin');
 select is((select n.ctx ->> 'booking_id' from public.notifications as n where n.type = 'staff.settlement_failed'),
   (pg_temp.seat(10, 'U-INV')).id::text, 'it names the seat');
-drop trigger cousj_test_boom on public.bookings;
+create or replace function public.cousj_test_boom() returns trigger
+language plpgsql as $$ begin return new; end; $$;
 
 -- Golden G5 (04 §7.8: a 3,000 m trip, 100, 65 and 45; ceiling 138, energy cost 85). A rode, B waits for a decision,
 -- C was a driver no-show and contests: B's share is held back, whichever is decided first.
@@ -266,8 +276,15 @@ select pg_temp.start(17);
 select pg_temp.set_seat(17, 'U-PIN', 'completed');
 select pg_temp.set_seat(17, 'U-INV', 'disputed');
 select pg_temp.set_trip(17, 'arrived');
-create trigger cousj_test_boom before update of price_final_minor on public.bookings
-  for each row execute function public.cousj_test_boom();
+create or replace function public.cousj_test_boom() returns trigger
+language plpgsql as $$
+begin
+  if new.passenger_id = (select p.user_id from tests.personas as p where p.code = 'U-INV') then
+    raise exception 'boom';
+  end if;
+  return new;
+end;
+$$;
 delete from public.notifications where type = 'staff.settlement_failed';
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.uid('ADM'))::text, true);
 select pg_temp.set_seat(17, 'U-INV', 'completed');
@@ -275,7 +292,8 @@ select is((select count(*)::integer from public.notifications as n where n.type 
   'the deciding admin gets the alert');
 select is((select auth.uid()), pg_temp.uid('ADM'), 'and is still the one acting afterwards');
 select set_config('request.jwt.claims', '', true);
-drop trigger cousj_test_boom on public.bookings;
+create or replace function public.cousj_test_boom() returns trigger
+language plpgsql as $$ begin return new; end; $$;
 
 -- A dispute decided after an interruption.
 update public.vehicle_models set l_per_100km = 15.6810 where slug = 'fixture-hatch';
@@ -308,7 +326,7 @@ select is(pg_temp.finals(18), '230|230', 'a kept amount is not priced again');
 update public.app_settings set value = 'true' where key = 'features.pricing';
 
 -- A fault while the divisor is set never stops the arrival.
-create function public.cousj_test_divisor() returns trigger
+create or replace function public.cousj_test_divisor() returns trigger
 language plpgsql as $$
 begin
   raise exception 'boom';
@@ -316,8 +334,6 @@ end;
 $$;
 select pg_temp.trip(20);
 select pg_temp.start(20);
-create trigger cousj_test_divisor before update of final_paid_seats on public.trips
-  for each row execute function public.cousj_test_divisor();
 select pg_temp.set_seat(20, 'U-PIN', 'completed');
 select pg_temp.set_seat(20, 'U-INV', 'completed');
 delete from public.notifications where type = 'staff.settlement_failed';
@@ -325,7 +341,8 @@ select pg_temp.set_trip(20, 'arrived');
 select is((pg_temp.t(20)).status::text || '|' || pg_temp.finals(20), 'arrived|-|-', 'a divisor fault: the trip arrives');
 select is((select count(*)::integer from public.notifications as n where n.type = 'staff.settlement_failed'), 2,
   'and each finished seat is alerted');
-drop trigger cousj_test_divisor on public.trips;
+create or replace function public.cousj_test_divisor() returns trigger
+language plpgsql as $$ begin return new; end; $$;
 
 -- With pricing off every amount is zero, and nothing is raised.
 update public.app_settings set value = 'false' where key = 'features.pricing';
