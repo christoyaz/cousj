@@ -65,7 +65,7 @@ describe('Beirut dates (02 §14.2: relative to the reset, business time Asia/Bei
       if (one === undefined || two === undefined) throw new Error('T1 or T2 missing');
       expect(one.occurrenceDate).toBe(notMondayAfter(day));
       expect(two.occurrenceDate).toBe(notMondayAfter(one.occurrenceDate));
-      expect(beirutClock(one.departureAt).time).toBe('07:30');
+      expect(beirutClock(one.departureAt).time).toBe('07:05');
       expect(beirutClock(two.departureAt).weekday).not.toBe(1);
     }
   });
@@ -188,13 +188,13 @@ describe('the trips (02 §14.4, demo script §8)', () => {
       3,
       'scheduled',
     ]);
-    expect(beirutClock(t1.departureAt)).toEqual({ date: '2026-12-03', time: '07:30', weekday: 4 });
+    expect(beirutClock(t1.departureAt)).toEqual({ date: '2026-12-03', time: '07:05', weekday: 4 });
     expect(trip('T2').id).toBe('a2800000-0000-4000-8000-000000000002');
     expect(trip('T2').campus).toBe('CSM');
     expect(trip('T2').occurrenceDate).toBe('2026-12-04');
     const today = trip('TODAY');
     expect(Date.parse(today.departureAt) - WED.getTime()).toBe(480_000);
-    expect(today.latestArrivalAt && minutes(today.departureAt, today.latestArrivalAt)).toBe(50);
+    expect(today.latestArrivalAt && minutes(today.departureAt, today.latestArrivalAt)).toBe(55);
     expect([today.campus, today.start.label, today.seats]).toEqual(['CST', 'Kaslik exit', 3]);
   });
 
@@ -274,7 +274,7 @@ describe('the trips (02 §14.4, demo script §8)', () => {
     // A seeded trip is one its driver could have published by the reset: a one-off departs at most 7 days
     // (trip.publish_horizon, Beirut days) after it. The 30-minute lead is a publish-time rule: Karim's trip
     // today was published before the reset. Three weeks (a winter one and the weeks before each Beirut clock
-    // change), every hour at :00, :17 and :58, and the minutes around FIND01's 07:25 on a Monday.
+    // change), every hour at :00, :17 and :58, and the minutes around FIND01's 07:15 on a Monday.
     const wall = (iso: string): string => `${beirutClock(iso).date} ${beirutClock(iso).time}`;
     const instants: Date[] = [];
     for (const start of ['2026-11-29T20:00:00Z', '2027-03-21T20:00:00Z', '2026-10-18T19:00:00Z']) {
@@ -283,7 +283,7 @@ describe('the trips (02 §14.4, demo script §8)', () => {
           instants.push(new Date(Date.parse(start) + (h * 60 + m) * 60_000));
       }
     }
-    for (const iso of ['2026-11-30T05:24:00Z', '2026-11-30T05:24:59Z', '2026-11-30T05:25:00Z']) {
+    for (const iso of ['2026-11-30T05:14:00Z', '2026-11-30T05:14:59Z', '2026-11-30T05:15:00Z']) {
       instants.push(new Date(iso));
     }
     const wrong: string[] = [];
@@ -307,7 +307,7 @@ describe('the trips (02 §14.4, demo script §8)', () => {
         }
       }
       const find = beirutClock(p.trips.find((t) => t.key === 'FIND01')?.departureAt ?? '');
-      if (find.weekday !== 1 || find.time !== '07:25')
+      if (find.weekday !== 1 || find.time !== '07:15')
         wrong.push(`FIND01 off Monday at ${now.toISOString()}`);
     }
     expect({ count: wrong.length, first: wrong.slice(0, 3) }).toEqual({ count: 0, first: [] });
@@ -607,10 +607,10 @@ describe("today's trip and the live demo (DS-07; the reset runs 10 to 15 minutes
     expect(departsAfterS + Math.max(300, 0.5 * durationS)).toBeGreaterThan(15 * 60 + 235);
   });
 
-  it('keeps its promise when started then on the slowest estimate, 37 min (demo script §8.1 (3))', () => {
+  it('keeps its promise when started then on the slowest estimate, 2,471 s (demo script §8.1 (3))', () => {
     const { departureAt, latestArrivalAt } = todayOf();
     const startedS = now.getTime() / 1000 + 15 * 60 + 185;
-    expect(Date.parse(latestArrivalAt ?? departureAt) / 1000).toBeGreaterThan(startedS + 37 * 60);
+    expect(Date.parse(latestArrivalAt ?? departureAt) / 1000).toBeGreaterThan(startedS + 2471);
   });
 
   it('takes another departure for the phone flows, which run right after the reset', () => {

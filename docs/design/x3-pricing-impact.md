@@ -113,6 +113,9 @@ Each column gets its inventory row and matrix cells. Who reads them:
   - Pending review: until B71, a category fallback model (`is_category_default`); after it,
     `vehicles.review_status = 'pending'`.
   - A car with `review_status = 'rejected'` gives 0, `breakdown.unavailable = 'vehicle_rejected'`.
+  - *As built (B71, Sun 27 Dec 2026):* a category default still `not_required` stays capped; a trip already
+    stopped keeps the figures of its stop. On the breakdown read only the driver gets the reason; anyone else
+    gets `not_available` for every missing amount, so a rejection is not named (review log X1-2).
   - **With `p_booking_id`** it prices from the rows named on the booking (approved or superseded), not from the rows in
     force. This is how settlement is deterministic (B70 review L1). It replaces 04 §7.4's `p_at => arrived_at`.
     `seat_price_for` gains the four row ids as optional arguments. **For the member:** a table, rate or rule changed
@@ -271,6 +274,8 @@ Two member calls instead of re-creating `search_trips`, `get_trip` and `list_my_
 
 *As built Sat 26 Dec 2026 (B71):* a seat holder reads `least(price_locked, price)`, so never more than they can be charged, and no lock reads as free. Before the divisor is frozen, the driver and a seat holder count the riders already set down or marked too (the settlement's own divisor). A finished trip's driver reads it from a settled seat's rows. The car is left out where `get_trip_vehicle` hides it, or when its figure changed after the trip stopped. The preview takes a departure from a day ago to a year ahead.
 
+*As built Sun 27 Dec 2026 (B71), `create_ride_request`:* `p_expected_price_minor` is checked against the amount the insert keeps; a dearer one raises `price_changed` with `detail.price_minor` and keeps nothing. With the flag off it stays `not_available` and the answer's `price_seen_minor` is null. A weekly request is checked on its first date.
+
 *As built Sun 27 Dec 2026 (B71):* a live request reads `least(price_seen, price)` the same way, so never more than acceptance can lock, and one that kept no amount reads as free. The breakdown still shows today's working.
 
 With the flag off each answers nothing and the app draws no price element (05 M19 "Accept").
@@ -327,6 +332,7 @@ price (07 §8.3), and the banned-words check covers the new keys.
    member with one `v1` ride sees no money until it ages out; USJ's semester total shows none if the semester holds
    one. The "How is this calculated?" lines change with it, and the
    footer becomes "Estimated from each ride's distance and car." (S0-130).
+   *As built Sun 27 Dec 2026:* the database part is migration `20261225364900`; the app's lines and footer are still owed.
 3. **C14, Impact block** (below).
 
 No Home figure: Impact is on Profile only (S0-87).

@@ -32,7 +32,7 @@ tags:
     env:
       FIELD: 'trip.edit.leave-at'
       HOUR: '07'
-      MINUTE: '40'
+      MINUTE: '15'
 - runFlow:
     file: ../common/set-time.yaml
     env:
@@ -68,7 +68,7 @@ tags:
 - takeScreenshot: trips-04-changes
 - assertVisible:
     id: 'trip.changes.row'
-    text: '.*was 07:30, now 07:40.*'
+    text: '.*was 07:05, now 07:15.*'
 - tapOn:
     id: 'trip.changes.keep'
 # The sheet closes only once the server has taken the answer: a refusal leaves it open.
