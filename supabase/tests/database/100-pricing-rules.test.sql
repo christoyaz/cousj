@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(31);
+select plan(34);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.run_as(p_code text, p_sql text, p_aal2 boolean default true) returns jsonb
@@ -48,7 +48,9 @@ $$;
 
 create temp table first as select pg_temp.version() as version;
 
-select is(pg_temp.publish('{"driver_weight": 0.75}') ->> 'version', (select (version + 1)::text from first),
+create temp table published as select (pg_temp.publish('{"driver_weight": 0.75}') ->> 'version')::int as version;
+-- An identity gives no number back after a rollback, so the next version is only known to be higher.
+select ok((select p.version > f.version and p.version = pg_temp.version() from published p, first f),
   'an admin publishes the next version');
 select results_eq($$select driver_weight, full_cost_usd_per_km, reason,
     created_by = (select user_id from tests.personas where code = 'ADM'),
@@ -70,7 +72,7 @@ select is(pg_temp.why(pg_temp.publish('{}', (select version from first))), 'vers
   'a version written from an old one is refused');
 select is(pg_temp.publish('{"full_cost_usd_per_km": 9}', (select version from first)) ->> 'message',
   'invalid_input', 'a bad value is refused');
-select is(pg_temp.version(), (select version + 1 from first), 'and neither wrote a row');
+select is(pg_temp.version(), (select version from published), 'and neither wrote a row');
 
 select is(pg_temp.why(pg_temp.publish('{"driver_weight": 1.05}')), 'invalid_input:driver_weight', 'over 1');
 select is(pg_temp.why(pg_temp.publish('{"driver_weight": 0.52}')), 'invalid_input:driver_weight', 'off the step');
@@ -107,13 +109,30 @@ select is(pg_temp.why(pg_temp.publish(jsonb_build_object('frozen_fuel_price_id',
 select is(pg_temp.publish(jsonb_build_object('frozen_fuel_price_id',
     (select id from public.fuel_prices where price_lbp_per_20l = 1500000 and effective_on = date '2025-06-09')))
   ? 'version', true, 'an approved one can');
+-- 06 §9.12: the row already frozen stays usable once a newer table supersedes it; no other superseded row does.
+update public.fuel_prices set status = 'superseded'
+where price_lbp_per_20l = 1500000 and effective_on = date '2025-06-09';
+create function pg_temp.freeze(p_price bigint) returns jsonb
+language sql as $$
+  select pg_temp.publish(jsonb_build_object('frozen_fuel_price_id',
+    (select max(id) from public.fuel_prices where price_lbp_per_20l = p_price)))
+$$;
+select is(pg_temp.freeze(1500000) ? 'version', true, 'the frozen row stays when superseded');
+insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, source_url, raw_sha256, status,
+  decided_at, reason)
+values ('diesel', 1600000, date '2025-06-09', 'admin', 'https://prices.example.test/f', repeat('c', 64), 'approved',
+  now(), 'An invented approval');
+select is(pg_temp.why(pg_temp.freeze(1600000)), 'invalid_input:frozen_fuel_price_id', 'another grade prices nothing');
+select is(pg_temp.publish('{"min_seat_minor": 100.0, "rounding_step_minor": 5.0}') ? 'version', true,
+  'a whole number written with a point is that number');
 select is(pg_temp.why(pg_temp.publish(p_reason => 'short')), 'reason_required:', 'a reason');
 
 create temp table read as select pg_temp.run_as('ADM', 'select public.admin_get_pricing_settings()') as v;
 select is((select (v -> 'current' ->> 'version')::int from read), pg_temp.version(), 'reads the version in force');
 select is((select v -> 'current' ->> 'full_cost_source' from read), 'An invented cost table',
   'with the full cost, which members are not granted');
-select is((select jsonb_array_length(v -> 'history') from read), pg_temp.version(), 'and every version');
+select is((select jsonb_array_length(v -> 'history') from read), (select count(*)::int from public.pricing_settings),
+  'and every version');
 select is((select v -> 'history' -> 0 ->> 'reason' from read), 'The rules were agreed', 'newest first');
 select is(pg_temp.run_as('MOD', 'select public.admin_get_pricing_settings()') ->> 'message', 'forbidden',
   'a moderator may not');
