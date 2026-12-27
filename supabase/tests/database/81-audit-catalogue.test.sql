@@ -26,7 +26,8 @@ insert into codes values
   ('admin_upsert_faculty', 'faculty.upsert'), ('admin_list_search_flags', 'search_flag.view'), ('admin_publish_legal_document', 'legal_document.publish'),
   ('admin_enter_fuel_price', 'fuel_price.enter'), ('admin_approve_fuel_price', 'fuel_price.approve'),
   ('admin_reject_fuel_price', 'fuel_price.reject'),
-  ('admin_set_electricity_price', 'electricity_price.set'), ('admin_set_fx_rate', 'fx_rate.set');
+  ('admin_set_electricity_price', 'electricity_price.set'), ('admin_set_fx_rate', 'fx_rate.set'),
+  ('admin_publish_pricing_settings', 'pricing.update');
 
 select is_empty($$
   select c.rpc, c.code from codes as c
