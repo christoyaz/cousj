@@ -77,7 +77,7 @@ describe('PricingPage', () => {
     expect(calls.map((call) => call.name)).toEqual(['admin_list_fuel_prices']);
     const table = await openTab('Electricity');
     expect(within(table).getByText('20,000 L.L.')).toBeTruthy();
-    expect(within(table).getByText('Staff Tester')).toBeTruthy();
+    expect(within(table).getAllByText('Staff Tester')).toHaveLength(2);
     expect(screen.queryByText(/45 days/)).toBeNull();
   });
 
@@ -118,7 +118,7 @@ describe('PricingPage', () => {
     );
     const table = await openTab('Exchange rate');
     expect(within(table).getByText('89,500')).toBeTruthy();
-    fill('In force from', '2027-03-09');
+    fill('In force from', '2026-03-09');
     fill('L.L. for 1 US$', '89750.25');
     fill('Source address (https)', 'https://rates.example.test/new');
     fireEvent.click(screen.getByRole('button', { name: 'Record the rate' }));
@@ -126,7 +126,7 @@ describe('PricingPage', () => {
     expect(await within(dialog).findByRole('alert')).toBeTruthy();
     expect(calls.find((call) => call.name === 'admin_set_fx_rate')?.args).toEqual({
       p_rate: 89750.25,
-      p_effective_on: '2027-03-09',
+      p_effective_on: '2026-03-09',
       p_source_url: 'https://rates.example.test/new',
       p_reason: 'As the source says',
     });
@@ -153,12 +153,12 @@ describe('PricingPage', () => {
   it('shows what will be recorded, then clears the form and says so', async () => {
     setup((call) => (call.name === 'admin_set_fx_rate' ? ok({ id: 9 }) : undefined));
     await openTab('Exchange rate');
-    fill('In force from', '2027-03-09');
+    fill('In force from', '2026-03-09');
     fill('L.L. for 1 US$', '89750.25');
     fill('Source address (https)', 'https://rates.example.test/new');
     fireEvent.click(screen.getByRole('button', { name: 'Record the rate' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('9 Mar 2027: 89,750.25 L.L. for 1 US$')).toBeTruthy();
+    expect(within(dialog).getByText('9 Mar 2026: 89,750.25 L.L. for 1 US$')).toBeTruthy();
     await confirm();
     expect(await screen.findByText('Recorded.')).toBeTruthy();
     expect(screen.getByLabelText('L.L. for 1 US$')).toHaveProperty('value', '');

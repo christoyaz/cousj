@@ -27,6 +27,10 @@ import { day, lbp, month } from './format';
 const CALL_LIMIT_MS = 20_000;
 /** 06 §9.12: electricity warns after 45 days without a new month. */
 const OLD_MONTH_MS = 45 * 86_400_000;
+/** What the server accepts (B69): a month as YYYY-MM, an https address, and nothing before 2020. */
+const MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
+const HTTPS = /^https:\/\/\S+$/;
+const FIRST_DAY = '2020-01-01';
 const TIERS = ['urban_below_700m', 'rural_above_700m'] as const;
 const STATUSES = ['approved', 'rejected', 'superseded'] as const;
 
@@ -48,8 +52,11 @@ interface Row {
 interface Field {
   key: string;
   label: string;
-  type: 'month' | 'date' | 'number' | 'url';
+  type: 'text' | 'date' | 'number' | 'url';
   step?: string;
+  min?: string | number;
+  max?: string | number;
+  pattern?: RegExp;
 }
 
 interface TabProps<T extends Row> {
@@ -67,6 +74,8 @@ interface TabProps<T extends Row> {
   /** A choice that always holds a value (the electricity tier). */
   choice?: { key: string; label: string; options: { value: string; label: string }[] };
   notice?: (rows: T[]) => ReactNode;
+  /** The entry as it will be recorded, for the confirmation. */
+  entry: (values: Record<string, string>) => string;
 }
 
 function RateTab<T extends Row>(props: TabProps<T>) {
@@ -91,6 +100,8 @@ function RateTab<T extends Row>(props: TabProps<T>) {
     onSuccess: () => {
       inFlight.current = false;
       setAsking(false);
+      // The tier stays for the next month; the entry itself cannot be sent twice.
+      setValues((now) => (props.choice ? { [props.choice.key]: now[props.choice.key] ?? '' } : {}));
       void queryClient.invalidateQueries({ queryKey: [props.queryKey] });
     },
     onError: (error) => {
@@ -101,7 +112,10 @@ function RateTab<T extends Row>(props: TabProps<T>) {
     },
   });
   const set = (key: string, value: string) => setValues((now) => ({ ...now, [key]: value }));
-  const complete = props.fields.every((field) => (values[field.key] ?? '') !== '');
+  const complete = props.fields.every((field) => {
+    const typed = values[field.key] ?? '';
+    return typed !== '' && (field.pattern?.test(typed) ?? true);
+  });
   const ask = (event: FormEvent) => {
     event.preventDefault();
     if (!complete) return;
@@ -148,6 +162,8 @@ function RateTab<T extends Row>(props: TabProps<T>) {
                   id={`${ids}-${field.key}`}
                   type={field.type}
                   step={field.step}
+                  min={field.min}
+                  max={field.max}
                   value={values[field.key] ?? ''}
                   onChange={(event) => set(field.key, event.target.value)}
                 />
@@ -157,6 +173,7 @@ function RateTab<T extends Row>(props: TabProps<T>) {
               {props.submit}
             </Button>
           </form>
+          {save.isSuccess ? <p role="status">{t('console.pricing.recorded')}</p> : null}
           {rows.length === 0 ? (
             <p>{t('console.pricing.empty')}</p>
           ) : (
@@ -207,6 +224,7 @@ function RateTab<T extends Row>(props: TabProps<T>) {
         pending={save.isPending}
         consequence={
           <div className="grid gap-1">
+            {asking ? <p className="font-medium">{props.entry(values)}</p> : null}
             <p>{t('console.pricing.summary')}</p>
             {save.error === null ? null : (
               <DialogRefusal
@@ -227,6 +245,12 @@ function RateTab<T extends Row>(props: TabProps<T>) {
 }
 
 const value = (values: Record<string, string>, key: string) => values[key] ?? '';
+
+const decimal = (amount: number) => new Intl.NumberFormat('en-US').format(amount);
+
+/** Today in Beirut as YYYY-MM-DD: the server refuses a later month or day. */
+const beirutDay = (at: number) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Beirut' }).format(at);
 
 export function ElectricityTab() {
   const { t } = useTranslation();
@@ -249,9 +273,21 @@ export function ElectricityTab() {
         options: TIERS.map((tier) => ({ value: tier, label: tierText(tier) })),
       }}
       fields={[
-        { key: 'month', label: t('console.pricing.electricity.month'), type: 'month' },
-        { key: 'price', label: t('console.pricing.electricity.price'), type: 'number' },
-        { key: 'source', label: t('console.pricing.source'), type: 'url' },
+        // Text, not a month input: Firefox and Safari give that one no picker.
+        {
+          key: 'month',
+          label: t('console.pricing.electricity.monthField'),
+          type: 'text',
+          pattern: MONTH,
+        },
+        {
+          key: 'price',
+          label: t('console.pricing.electricity.price'),
+          type: 'number',
+          min: 1000,
+          max: 500_000,
+        },
+        { key: 'source', label: t('console.pricing.source'), type: 'url', pattern: HTTPS },
       ]}
       columns={[
         {
@@ -278,19 +314,51 @@ export function ElectricityTab() {
           signal,
         )
       }
-      notice={(rows) => {
-        const newest = rows
-          .filter((row) => row.status === 'approved')
-          .map((row) => row.period_month)
-          .sort()
-          .at(-1);
-        return newest === undefined ||
-          openedAt - Date.parse(`${newest}T00:00:00Z`) <= OLD_MONTH_MS ? null : (
-          <p>
-            <StatusBadge tone="warning" label={t('console.pricing.electricity.old')} />
-          </p>
-        );
-      }}
+      entry={(values) =>
+        t('console.pricing.electricity.entry', {
+          tier: tierText(value(values, 'tier')),
+          month: month(`${value(values, 'month')}-01`),
+          price: lbp(Number(values['price'])),
+        })
+      }
+      notice={(rows) => (
+        <ul className="grid gap-2">
+          {TIERS.map((tier) => {
+            // The seat price reads one altitude only, so each is judged on its own.
+            const newest = rows
+              .filter((row) => row.tier === tier && row.status === 'approved')
+              .map((row) => row.period_month)
+              .sort()
+              .at(-1);
+            const name = tierText(tier);
+            return (
+              <li key={tier} className="flex flex-wrap items-center gap-2">
+                {newest === undefined ? (
+                  <StatusBadge
+                    tone="warning"
+                    label={t('console.pricing.electricity.none', { tier: name })}
+                  />
+                ) : (
+                  <>
+                    <span>
+                      {t('console.pricing.electricity.current', {
+                        tier: name,
+                        month: month(newest),
+                      })}
+                    </span>
+                    {openedAt - Date.parse(`${newest}T00:00:00Z`) > OLD_MONTH_MS ? (
+                      <StatusBadge
+                        tone="warning"
+                        label={t('console.pricing.electricity.old', { tier: name })}
+                      />
+                    ) : null}
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     />
   );
 }
@@ -298,23 +366,43 @@ export function ElectricityTab() {
 export function FxTab() {
   const { t } = useTranslation();
   const client = useConsoleClient();
+  const [today] = useState(() => beirutDay(Date.now()));
   return (
     <RateTab<FxRates['rows'][number]>
       queryKey="fx"
       caption={t('console.pricing.fx.caption')}
       submit={t('console.pricing.fx.submit')}
       fields={[
-        { key: 'day', label: t('console.pricing.fx.day'), type: 'date' },
-        { key: 'rate', label: t('console.pricing.fx.rate'), type: 'number', step: '0.01' },
-        { key: 'source', label: t('console.pricing.source'), type: 'url' },
+        {
+          key: 'day',
+          label: t('console.pricing.fx.day'),
+          type: 'date',
+          min: FIRST_DAY,
+          max: today,
+        },
+        {
+          key: 'rate',
+          label: t('console.pricing.fx.rate'),
+          type: 'number',
+          step: '0.01',
+          min: 1000,
+          max: 1_000_000,
+        },
+        { key: 'source', label: t('console.pricing.source'), type: 'url', pattern: HTTPS },
       ]}
       columns={[
         { heading: t('console.pricing.fx.day'), cell: (row) => day(row.effective_on) },
         {
           heading: t('console.pricing.fx.rate'),
-          cell: (row) => new Intl.NumberFormat('en-US').format(row.rate_lbp_per_usd),
+          cell: (row) => decimal(row.rate_lbp_per_usd),
         },
       ]}
+      entry={(values) =>
+        t('console.pricing.fx.entry', {
+          day: day(value(values, 'day')),
+          rate: decimal(Number(values['rate'])),
+        })
+      }
       read={(signal) => adminListFxRates(client, signal)}
       write={(values, reason, signal) =>
         adminSetFxRate(
