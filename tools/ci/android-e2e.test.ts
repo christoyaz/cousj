@@ -179,6 +179,26 @@ describe('a failed run', () => {
     expect(build).toContain('-Dorg.gradle.internal.repository.max.tentatives=5');
   });
 
+  // Run 52118850962 (27 Dec): the app's settings name no plugin repository, so their classpath asked the plugin portal,
+  // which redirects to Maven Central (429) for what it does not hold itself, three tries in a row.
+  it("asks Google's mirror of Maven Central before the plugin portal for the app's settings", () => {
+    const build =
+      step("Build the development app (debug, the emulator's processor only)")?.run ?? '';
+    expect(build).toContain(
+      '--init-script "$GITHUB_WORKSPACE/tools/ci/gradle/plugin-mirror.init.gradle"',
+    );
+    const script = readFileSync(
+      new URL('./gradle/plugin-mirror.init.gradle', import.meta.url),
+      'utf8',
+    );
+    // Only the root build: an included build names its own lists, which the mirror script already moves.
+    expect(script).toContain('if (settings.gradle.parent != null) return');
+    // The portal stays, since adding any repository removes Gradle's default.
+    expect(script).toMatch(
+      /pluginManagement\.repositories \{\n\s+maven \{ url = 'https:\/\/maven-central\.storage-download\.googleapis\.com\/maven2\/' \}\n\s+gradlePluginPortal\(\)\n\s+\}/,
+    );
+  });
+
   // Run 52095653234 (27 Dec): 429 from Maven Central through the plugin portal's redirect, which no mirror covers.
   it('builds again after a wait when the build fails, and fails when the third try does', () => {
     const build =
