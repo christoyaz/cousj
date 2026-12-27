@@ -348,6 +348,62 @@ rpcs:
     rules:
       reason_outside_10_to_500: reason_required
       a_value_that_fails_a_check: fuel_price_invalid
+  admin_set_electricity_price: # 06 §9.12: a month of electricity, typed by an admin; MFA, a reason
+    call: "public.admin_set_electricity_price(date '2025-06-01', 'urban_below_700m', 20000, 'https://prices.example.test/e', 'matrix check of the electricity entry')"
+    audit: electricity_price.set
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_value_outside_its_range: invalid_input
+  admin_list_electricity_prices: # 06 §9.12: the electricity tab; admin only, MFA
+    call: 'public.admin_list_electricity_prices()'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+  admin_set_fx_rate: # 06 §9.12: an exchange rate typed by an admin; MFA, a reason
+    call: "public.admin_set_fx_rate(90000, date '2025-06-02', 'https://rates.example.test/r', 'matrix check of the rate entry')"
+    audit: fx_rate.set
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_value_outside_its_range: invalid_input
+  admin_list_fx_rates: # 06 §9.12: the exchange rate tab; admin only, MFA
+    call: 'public.admin_list_fx_rates()'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
   admin_list_fuel_prices: # 06 §9.12: the fuel tab; admin only, MFA
     call: 'public.admin_list_fuel_prices()'
     allow: [ADM]
@@ -1544,6 +1600,59 @@ rpcs:
     rules:
       a_message_of_another_thread: not_found
       an_older_message: accepted, the marker never moves back
+  # B92 part 2, the trip group's four RPCs, behind features.group_chat (off in the fixtures, so a member is told
+  # not_available). The flag-on behaviour: supabase/tests/database/105-group-messages.test.sql.
+  send_message_to_group:
+    call: "public.send_message_to_group('a3500000-0000-4000-8000-000000000004', 'Hello.')"
+    allow: []
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-SUS: account_inactive # 03 §4.8: a suspended member reads only
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # not_available while the flag is off
+    rules:
+      not_a_current_member: not_found
+      read_only_window_or_cancelled_trip: invalid_state
+      body_and_code: invalid_input
+      code_of_other_side: invalid_input
+      too_many: rate_limited
+  list_group_conversations:
+    call: 'public.list_group_conversations()'
+    allow: [U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-SUS, U-PAST, U-CXL, MOD, ADM] # empty with the flag off
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: not_found
+    rules:
+      a_line_or_member_a_block_hides: left out
+  list_group_messages:
+    call: "public.list_group_messages('a3500000-0000-4000-8000-000000000004')"
+    allow: []
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # not_available while the flag is off
+    rules:
+      not_a_current_member: not_found
+      before_the_newest_join_or_across_a_block: left out
+      limit_outside_1_to_100: invalid_input
+  mark_group_read:
+    call: "public.mark_group_read('a3500000-0000-4000-8000-000000000004', 1)"
+    allow: []
+    deny:
+      anon: '42501'
+      U-NEW: account_inactive
+      U-BAN: account_inactive
+      svc: '42501'
+    others: invalid_input # not_available while the flag is off
+    rules:
+      a_line_the_caller_does_not_read: not_found
   withdraw_ride_request: # 03 RQ-4: the creator of a pending request
     call: "public.withdraw_ride_request('a3100000-0000-4000-8000-000000000001')"
     allow: [U-REQ]
@@ -2908,6 +3017,18 @@ rpcs:
       anon: '42501'
       svc: invalid_input
     others: '42501'
+  svc.photo_sweep_due: # B58, review-log X1-10: media-sweep's read of the object names to delete
+    call: 'svc.photo_sweep_due()'
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+  svc.photo_sweep_done:
+    call: "svc.photo_sweep_done('{}')"
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
 
 private:
   # Internal helpers (02 §5.1): the owner only, for SECURITY DEFINER RPCs, hooks and jobs.
@@ -3031,6 +3152,7 @@ private:
     - private.alert_fuel_price(text, text) # B69 part 3, 06 §9.12: tells every admin that a fuel price or its fetch failed
     - private.fuel_price_check(date, bigint, bigint, bigint, date) # B69, 04 §7.7.1: the checks on a price's values, shared by the reader and the manual entry
     - private.decide_fuel_price(uuid, bigint, text, boolean) # B69, 06 §9.12: approve or reject a held table
+    - private.require_source_url(text) # B69, the address of an admin's price or rate entry
     - private.fuel_price_rows(bigint[]) # B69, the rows as admin_list_fuel_prices shows them
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
     # B70 part 1, 04 §7.1, §7.4: one seat's price, and the rush-hour rule; definer RPCs and jobs call them, no client.
@@ -3050,6 +3172,8 @@ private:
     - private.card_ratings(uuid, timestamp with time zone) # B76, the ratings part of get_person_card
     # B75 part 2, 03 §6: asks both sides of a completed seat to rate (cron ratings-prompt).
     - private.job_ratings_prompt(timestamp with time zone)
+    - private.job_media_sweep(timestamp with time zone) # B58, X1-10: the wake of media-sweep
+    - private.photos_due(timestamp with time zone) # B58, X1-10: the queued and orphaned photo objects
     # B24, 03 §4.1, 02 §5.2 (drafted by Claude from 02 §5.1's internal-helper family): the current text
     # versions and the onboarding stamp the first-run RPCs share.
     - private.legal_version(legal_document_kind)
@@ -3260,6 +3384,11 @@ private:
     # definer functions).
     - private.bookings_sync_group()
     - private.conversation_group_member(uuid,uuid)
+    - private.group_message_shown(uuid,uuid,uuid,timestamp with time zone)
+    - private.group_read_only(public.conversations)
+    - private.assert_group_member(uuid,uuid)
+    - private.group_view(uuid,public.conversations)
+    - private.broadcast_group_roster()
     - private.rotate_group_topic()
     - private.sync_trip_group(uuid,boolean)
     - private.assert_chat_reader(uuid)
@@ -3422,6 +3551,8 @@ private:
     - private.rls_conversation_member(uuid)
     # B92: the roster policy of conversation_members.
     - private.rls_conversation_roster(uuid,uuid)
+    # B92 part 2: the group line's policy helper (flag, join, block).
+    - private.rls_group_message(uuid,uuid,timestamp with time zone)
     # B38 part 1c, 02 §5.3: a live seat of the caller on the trip (no awaiting_funds before X6); arrival_events_select
     # only until B33 part 1b wires it into rls_trip_participant.
     - private.rls_trip_passenger(uuid)

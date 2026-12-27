@@ -3,11 +3,26 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(101);
+select plan(116);
 
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.messages'::regclass), 'RLS is enabled on public.messages');
 select tests.check_select('anon', 'public.messages', 'true', false, 'anon reads no row of public.messages');
 select tests.check_select('svc', 'public.messages', 'true', false, 'svc reads no row of public.messages');
+select tests.selector_has_rows('public.messages', array['conversation_id = ''a3500000-0000-4000-8000-000000000004'''], 'mg1 of public.messages matches a fixture row for at least one persona (F3)');
+select tests.check_select('U-DRV', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-DRV reads nothing of mg1 of public.messages');
+select tests.check_select('U-ACC', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-ACC reads nothing of mg1 of public.messages');
+select tests.check_select('U-REQ', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-REQ reads nothing of mg1 of public.messages');
+select tests.check_select('U-INV', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-INV reads nothing of mg1 of public.messages');
+select tests.check_select('U-PIN', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-PIN reads nothing of mg1 of public.messages');
+select tests.check_select('U-UNR', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-UNR reads nothing of mg1 of public.messages');
+select tests.check_select('U-BLK', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-BLK reads nothing of mg1 of public.messages');
+select tests.check_select('U-SUS', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-SUS reads nothing of mg1 of public.messages');
+select tests.check_select('U-PAST', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-PAST reads nothing of mg1 of public.messages');
+select tests.check_select('U-CXL', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-CXL reads nothing of mg1 of public.messages');
+select tests.check_select('U-NEW', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-NEW reads nothing of mg1 of public.messages');
+select tests.check_select('U-BAN', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-BAN reads nothing of mg1 of public.messages');
+select tests.check_select('MOD', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'MOD reads nothing of mg1 of public.messages');
+select tests.check_select('ADM', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000004''', false, 'ADM reads nothing of mg1 of public.messages');
 select tests.selector_has_rows('public.messages', array['conversation_id = ''a3500000-0000-4000-8000-000000000001'''], 'm1 of public.messages matches a fixture row for at least one persona (F3)');
 select tests.persona_has_rows('public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000001''', true, 'U-DRV owns a fixture row of m1 of public.messages, so its read is not "0 of 0" (pass 2)');
 select tests.check_select('U-DRV', 'public.messages', 'conversation_id = ''a3500000-0000-4000-8000-000000000001''', true, 'U-DRV reads m1 of public.messages');

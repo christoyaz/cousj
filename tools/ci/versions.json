@@ -41,6 +41,19 @@
         }
       }
     },
+    "trivy": {
+      "version": "0.77.0",
+      "licence": "Apache-2.0",
+      "source": "https://github.com/aquasecurity/trivy",
+      "assets": {
+        "linux-x64": {
+          "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz",
+          "sha256": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6",
+          "archive": "tar.gz",
+          "bin": "trivy"
+        }
+      }
+    },
     "osv-scanner": {
       "version": "2.6.0",
       "licence": "Apache-2.0",

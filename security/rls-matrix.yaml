@@ -552,7 +552,9 @@ tables:
       m1: "conversation_id = 'a3500000-0000-4000-8000-000000000001'"
       mcx: "conversation_id = 'a3500000-0000-4000-8000-000000000002'"
       mblk: "conversation_id = 'a3500000-0000-4000-8000-000000000003'"
+      mg1: "conversation_id = 'a3500000-0000-4000-8000-000000000004'" # B92: a line in T2's group
     select:
+      mg1: [] # the flag is off in the fixtures; on: 105-group-messages
       m1: [U-DRV, U-ACC] # 08 :735-737
       # Decided for you (no design source): as its conversation, ccx. Decided for you (the Orchestrator's rule, Wed 9 Dec 2026).
       mcx: [U-DRV, U-CXL]
