@@ -327,6 +327,7 @@ price (07 §8.3), and the banned-words check covers the new keys.
    member with one `v1` ride sees no money until it ages out; USJ's semester total shows none if the semester holds
    one. The "How is this calculated?" lines change with it, and the
    footer becomes "Estimated from each ride's distance and car." (S0-130).
+   *As built Sun 27 Dec 2026:* the database part is migration `20261225364900`; the app's lines and footer are still owed.
 3. **C14, Impact block** (below).
 
 No Home figure: Impact is on Profile only (S0-87).

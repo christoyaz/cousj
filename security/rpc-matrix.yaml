@@ -3383,6 +3383,8 @@ private:
     - private.apply_insertion_quote(uuid, uuid, uuid, timestamp with time zone)
     # B72, 04 §8: the frozen impact figures of a completed trip, and the trigger that drops a removed stop's legs.
     - private.impact_figures(integer, numeric, numeric, numeric, integer, numeric)
+    - private.impact_litres(integer, numeric, numeric, numeric, integer, numeric)
+    - private.impact_money(integer, numeric, numeric, numeric, integer, numeric, bigint, numeric)
     - private.freeze_impact(uuid, timestamp with time zone)
     - private.drop_removed_legs()
     # B72 part 2b, 02 §6.11.7, 05 M15b: the semester of a day, the nightly job that closes a step of USJ's totals, and the
