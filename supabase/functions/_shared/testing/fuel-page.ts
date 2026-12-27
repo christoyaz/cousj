@@ -36,8 +36,8 @@ ${parts.table ?? table()}
 }
 
 // The second synthetic page: the STRUCTURE of the real page as the PC manager described it on 26 Dec 2026 (comments
-// on PR 1145), with invented names, dates and figures. Its elements and attributes were matched by hand to the page
-// read on 27 Dec 2026; nothing is copied from it.
+// on PR 1145), with the first page's date and prices and invented calendar months and attribute values. Its elements
+// and attributes were matched by hand to the page read on 27 Dec 2026; nothing is copied from it.
 export const LAYOUT_HEADING =
   '<h5 class><span class><span><strong>Weekly Fuel Prices</strong></span> <span>25 / 09 / 2026</span></span></h5>';
 

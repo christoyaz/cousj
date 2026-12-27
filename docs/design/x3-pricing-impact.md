@@ -73,7 +73,7 @@ The S13-Ops board: tabs Fuel, Electricity, Exchange rate, Cost-share rules.
    may refuse the real shape; that is the safe failure). This gives the first fuel table. Without it, the demo and the
    gate use an admin entry with its cited source (§7).
    *As built (27 Dec 2026):* the page is not kept in the repository; the reader's run on it is recorded in
-   `docs/gates/G-X3.md`, and the invented pages still test the rules.
+   `docs/gates/G-X3.md`, and the hand-written pages still test the rules.
 2. Snapshot retention: objects in `fuel-snapshots` over 13 months old are deleted. *As built:* `fuel-price-fetch`
    does it after each of its runs (a SQL job cannot: the files go through the Storage API), so it runs while
    `features.pricing` is on. Nothing new is stored while it is off; pages already stored then stay until it is on again.

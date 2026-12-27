@@ -17,7 +17,7 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 
 ## The fuel page: checked, not copied
 
-The test pages in `supabase/functions/_shared/testing/fuel-page.ts` stay **written by hand**: the first guesses the layout around the prices IPT published on 25 Sep 2026, the second has invented names, dates and figures. The PC manager asked first that IPT's page not be copied into this public repository, later that a real page replace the sample. Claude's choice, which the student can change: keep the page out, record a check of the reader on it, and match the invented page's elements and attributes to what the reader judges on the real one.
+The test pages in `supabase/functions/_shared/testing/fuel-page.ts` stay **written by hand**. Both carry the date and prices IPT published on 25 Sep 2026: the first guesses the layout around them, the second follows the real page's structure, matched by hand. The PC manager asked first that IPT's page not be copied into this public repository, later that a real page replace the sample. Claude's choice, which the student can change: keep the page out, record a check of the reader on it, and match the hand-written page's elements and attributes to what the reader judges on the real one.
 
 The check, Sun 27 Dec 2026 15:38 UTC, reader as of `8e737380`, on one read of https://www.iptgroup.com.lb/ipt/en/our-stations/fuel-prices made that day from a cloud session (145,075 bytes, SHA-256 `c071d73625be5c733f017e36bb16fd30d3ced80dc7b4de7321053d96ef2361da`):
 
