@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(39);
+select plan(40);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -217,6 +217,7 @@ select matches(pg_temp.file('U-ACC', 'rude, then blocks the reader', true), '^[0
 delete from public.disputes where trip_id = 'a2800000-0000-4000-8000-000000000001'; -- the fixtures' own contest
 update public.conversations set read_only_at = now() - interval '2 days', purge_after = now() - interval '1 day'
 where id = pg_temp.grp();
+select is(pg_temp.file('U-ACC', 'calm', false), 'not_found', 'a group past its purge date takes no report, held or not');
 select private.job_retention_chat(now()) \g /dev/null
 select ok(pg_temp.grp() is not null, 'kept while a report on it is open');
 update public.reports set status = 'dismissed', closed_at = now() - interval '40 days' where conversation_id = pg_temp.grp();
