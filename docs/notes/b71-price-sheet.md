@@ -1,7 +1,7 @@
 # b71-price-sheet
 
 M19's cost share row opens its sheet (05 M19): the suggestion, a lower amount from US$1.00 in 5 cent steps, Free, and
-Done. A driver known to have no car publishes a free ride while cost sharing is on. `publishTrip` and `publishSeries` send `p_price_mode` and `p_price_cap_minor`; the server checks them. Not yet
+Done. A driver known to have no car publishes a free ride while cost sharing is on. A retry of an unanswered publish sends the choice it went with. `publishTrip` and `publishSeries` send `p_price_mode` and `p_price_cap_minor`; the server checks them. Not yet
 there: the sheet's "How is this calculated?" link (no working is parsed before publishing). Cost sharing stays off.
 
 ## CHANGELOG

@@ -593,6 +593,24 @@ describe('M20 wired', () => {
     expect(screen.getByText('Free')).toBeOnTheScreen();
   });
 
+  it("publishes the driver's own amount", async () => {
+    mockPricing = 'on';
+    const car = { id: 'car-1', make: 'Zephyrine', model: 'Moulin', category: 'family_sedan' };
+    mockCars = { status: 'ready', cars: [{ ...car, colour: 'grey', isDefault: true }] };
+    await renderIn(
+      <PublishReviewRoute />,
+      filled({ vehicleId: 'car-1', price: { mode: 'lowered', capMinor: 150 } }),
+    );
+    await waitFor(() => expect(quoter).toHaveBeenCalled());
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() =>
+      expect(mockCalls.find(({ name }) => name === 'publish_trip')?.args).toMatchObject({
+        p_price_mode: 'lowered',
+        p_price_cap_minor: 150,
+      }),
+    );
+  });
+
   it('says the cost share of one seat before publishing (05 M20)', async () => {
     mockPreview = { state: 'priced', per_seat_minor: 165, per_seat_lbp: 147000 };
     await renderIn(<PublishReviewRoute />, filled());
@@ -1064,6 +1082,32 @@ describe('M20: a publish whose answer was lost', () => {
     await act(() => Promise.resolve());
     expect(screen.queryByText(/already sent with different details/)).toBeNull();
     expect(mockReplace).toHaveBeenCalledWith('/publish/done');
+  });
+
+  it('sends a lost publish again with the cost share it was sent with, whatever is read since', async () => {
+    lossyServer();
+    mockKeys = [...KEYS];
+    mockPricing = 'on';
+    mockCars = { status: 'ready', cars: [] };
+    let show: (page: ReactNode) => void = () => undefined;
+    function Pages() {
+      const [page, setPage] = useState<ReactNode>(<PublishReviewRoute key="first" />);
+      useEffect(() => {
+        show = setPage;
+      }, []);
+      return page;
+    }
+    await renderIn(<Pages />, filled());
+    await fireEvent.press(button('Publish'));
+    await screen.findByText('No connection. Check your network and try again.');
+    mockPricing = 'loading';
+    mockCars = { status: 'loading' };
+    await act(() => show(<PublishReviewRoute key="second" />));
+    await fireEvent.press(button('Publish'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/publish/done'));
+    const [first, again] = mockCalls.filter(({ name }) => name === 'publish_trip');
+    expect(again?.args).toEqual(first?.args);
+    expect(first?.args).toMatchObject({ p_price_mode: 'free' });
   });
 
   it('Back, Next and Publish again with the same draft finds the trip', async () => {

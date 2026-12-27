@@ -86,8 +86,9 @@ export function PublishReviewRoute() {
   const deps = useMemo<PublishFlowDeps>(
     () => ({
       fresh,
-      publish: (quoteId, clientRequestId, signal) => {
-        const sent = { ...form, price: choice };
+      price: choice,
+      publish: (quoteId, clientRequestId, price, signal) => {
+        const sent = { ...form, price };
         // "Every week" publishes a series: the repeat, never a one-off time (B29, 03 §4.2).
         if (form.repeat) {
           const series = seriesInput(sent, quoteId, clientRequestId);
