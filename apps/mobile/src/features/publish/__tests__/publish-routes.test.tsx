@@ -504,8 +504,14 @@ describe('M20 wired', () => {
     expect(await screen.findByText(line)).toBeOnTheScreen();
   });
 
-  it('asks no cost share while the default car may still be coming', async () => {
-    mockCars = { status: 'loading' };
+  it.each([
+    ['on', 'loading'],
+    ['loading', 'loading'],
+    ['error', 'loading'],
+    ['on', 'error'],
+  ])('asks no cost share with the flag %s and the cars %s', async (flag, status) => {
+    mockFlag = flag;
+    mockCars = { status };
     await renderIn(<PublishReviewRoute />, filled());
     await waitFor(() => expect(quoter).toHaveBeenCalled());
     await act(async () => {

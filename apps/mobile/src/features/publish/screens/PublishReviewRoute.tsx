@@ -151,9 +151,15 @@ export function PublishReviewRoute() {
   if (quote.status === 'ready' && quote.quote.quoteId !== heldQuote) {
     setHeldQuote(quote.quote.quoteId);
   }
+  // With no car the answer reads as not available, so nothing is asked while a car may still be taken: whatever
+  // the flag says, until the cars are read and hold no default, or the extra is off.
+  const carUnknown =
+    !chosenCar &&
+    (myCars.status === 'loading' ||
+      myCars.status === 'error' ||
+      (myCars.status === 'ready' && myCars.cars.some((c) => c.isDefault)));
   const share = useSeatPreview(
-    // Nothing asked while the default car may still be coming: with no car it reads as not available.
-    carComing ? null : heldQuote,
+    carUnknown ? null : heldQuote,
     form.vehicleId ?? null,
     form.leaveAt === null ? null : beirutInstant(firstDay, form.leaveAt).toISOString(),
   );
