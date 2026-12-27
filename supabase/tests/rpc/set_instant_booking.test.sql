@@ -7,7 +7,7 @@ begin;
 select plan(17);
 
 select matches(tests.call_as('anon', $$select public.set_instant_booking(true, 'a2800000-0000-4000-8000-000000000001')$$), '^42501:', 'anon is refused set_instant_booking with 42501');
-select is(tests.call_as('U-DRV', $$select public.set_instant_booking(true, 'a2800000-0000-4000-8000-000000000001')$$), 'ok', 'U-DRV may call set_instant_booking');
+select matches(tests.call_as('U-DRV', $$select public.set_instant_booking(true, 'a2800000-0000-4000-8000-000000000001')$$), '^PT[0-9]{3}:invalid_input$', 'U-DRV is refused set_instant_booking with invalid_input');
 select matches(tests.call_as('U-ACC', $$select public.set_instant_booking(true, 'a2800000-0000-4000-8000-000000000001')$$), '^PT[0-9]{3}:driver_attestation_required$', 'U-ACC is refused set_instant_booking with driver_attestation_required (others)');
 select matches(tests.call_as('U-REQ', $$select public.set_instant_booking(true, 'a2800000-0000-4000-8000-000000000001')$$), '^PT[0-9]{3}:driver_attestation_required$', 'U-REQ is refused set_instant_booking with driver_attestation_required (others)');
 select matches(tests.call_as('U-INV', $$select public.set_instant_booking(true, 'a2800000-0000-4000-8000-000000000001')$$), '^PT[0-9]{3}:driver_attestation_required$', 'U-INV is refused set_instant_booking with driver_attestation_required (others)');

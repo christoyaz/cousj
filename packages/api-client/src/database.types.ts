@@ -2369,6 +2369,7 @@ export type Database = {
           home_label: string;
           home_pin: unknown;
           id: string;
+          instant_booking: boolean;
           local_departure_time: string;
           local_latest_arrival_time: string | null;
           materialised_through: string | null;
@@ -2400,6 +2401,7 @@ export type Database = {
           home_label: string;
           home_pin?: unknown;
           id?: string;
+          instant_booking?: boolean;
           local_departure_time: string;
           local_latest_arrival_time?: string | null;
           materialised_through?: string | null;
@@ -2430,6 +2432,7 @@ export type Database = {
           home_label?: string;
           home_pin?: unknown;
           id?: string;
+          instant_booking?: boolean;
           local_departure_time?: string;
           local_latest_arrival_time?: string | null;
           materialised_through?: string | null;
@@ -2617,6 +2620,7 @@ export type Database = {
           home_label: string;
           home_pin: unknown;
           id: string;
+          instant_booking: boolean;
           is_full: boolean;
           late_by_s: number | null;
           late_cancel: boolean | null;
@@ -2671,6 +2675,7 @@ export type Database = {
           home_label: string;
           home_pin?: unknown;
           id?: string;
+          instant_booking?: boolean;
           is_full?: never;
           late_by_s?: number | null;
           late_cancel?: boolean | null;
@@ -2724,6 +2729,7 @@ export type Database = {
           home_label?: string;
           home_pin?: unknown;
           id?: string;
+          instant_booking?: boolean;
           is_full?: never;
           late_by_s?: number | null;
           late_cancel?: boolean | null;
@@ -3481,6 +3487,10 @@ export type Database = {
         Returns: Json;
       };
       set_commute_counterfactual: { Args: { p_answer: string }; Returns: Json };
+      set_instant_booking: {
+        Args: { p_instant: boolean; p_series_id?: string; p_trip_id?: string };
+        Returns: Json;
+      };
       set_my_home_point: { Args: { p_lat: number; p_lng: number }; Returns: Json };
       set_notification_preferences: {
         Args: {

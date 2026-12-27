@@ -2229,13 +2229,14 @@ rpcs:
   set_instant_booking: # B90 (X7-1; drafted by Claude): the trip's own driver; the rules are 105-instant-booking-settings.test.sql's.
     call: >-
       public.set_instant_booking(true, 'a2800000-0000-4000-8000-000000000001')
-    allow: [U-DRV]
+    allow: [] # features.instant_booking is off as shipped
     deny:
       anon: '42501'
       svc: '42501'
       U-SUS: account_inactive
       U-NEW: account_inactive
       U-BAN: account_inactive
+      U-DRV: invalid_input # feature_off: not_available
     others: driver_attestation_required
     rules:
       flag_off: invalid_input
@@ -3318,6 +3319,7 @@ private:
     - private.publish_price_mode(text, bigint, uuid) # B70: the price choice a publish may name
     - private.assert_price_cap(uuid) # B70: a lowered price is not above the suggestion
     - private.trips_take_series_price() # B70: trigger, a series' trip takes the series' price choice
+    - private.trips_take_series_instant() # B90: trigger, a series' trip takes the series' instant booking choice
     - private.trips_lock_reprice() # B70: trigger, an edit that changes a price input lowers the live seats' locks
     # B70 part 2c, x3-pricing-impact §3.3: what each seat cost when the trip stopped; triggers and their helpers.
     - private.alert_settlement(uuid)
