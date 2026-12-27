@@ -420,6 +420,17 @@ describe('M19 wired', () => {
     expect(screen.queryByText('Add a car to share the cost')).toBeNull();
   });
 
+  it('drops the old answer while the cars are read again, as after "Add a car"', async () => {
+    mockCars = cars([]);
+    mockPreview = { state: 'unavailable', per_seat_minor: 0, per_seat_lbp: 0 };
+    await renderIn(<PublishSeatsRoute />, filled());
+    expect(await screen.findByText('Add a car to share the cost')).toBeOnTheScreen();
+    // Coming back from the car form an empty list reads as loading again; a seat change draws the page anew.
+    mockCars = { status: 'loading' };
+    await fireEvent.press(screen.getByRole('button', { name: /fewer|remove|decrease/i }));
+    expect(screen.queryByTestId('publish-cost-share')).toBeNull();
+  });
+
   it('draws no row while cost sharing is off', async () => {
     mockCars = mine;
     await renderIn(<PublishSeatsRoute />, filled());

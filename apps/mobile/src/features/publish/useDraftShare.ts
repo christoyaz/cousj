@@ -32,5 +32,7 @@ export function useDraftShare(
     heldQuote === null || form.leaveAt === null
       ? null
       : beirutInstant(repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES), form.leaveAt).toISOString();
-  return useSeatPreview(carUnknown ? null : heldQuote, form.vehicleId ?? null, departureAt);
+  const share = useSeatPreview(carUnknown ? null : heldQuote, form.vehicleId ?? null, departureAt);
+  // An answer read for "no car" no longer holds once a car may be on its way, as after "Add a car".
+  return carUnknown ? null : share;
 }
