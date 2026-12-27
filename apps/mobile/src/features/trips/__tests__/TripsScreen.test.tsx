@@ -248,6 +248,12 @@ describe('TripsScreen (M12) wired to list_my_trips', () => {
 
   it.each([
     ['a free seat with no lock', 'confirmed', { state: 'free', per_seat_minor: 0 }, 'Free'],
+    [
+      'a seat that could not be worked out',
+      'confirmed',
+      { state: 'unavailable', per_seat_minor: 0, my_locked_minor: 0 },
+      'Free (cost share not available)',
+    ],
     ['a missed seat, settled', 'no_show', { my_final_minor: 165 }, 'US$1.65'],
   ])('says the amount of %s', async (_name, status, over, line) => {
     mockRespond = answerUpcoming([ride(status)]);
