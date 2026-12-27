@@ -308,6 +308,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.decide_fuel_price(uuid, bigint, text, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.decide_fuel_price(uuid, bigint, text, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.decide_fuel_price(uuid, bigint, text, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.require_source_url(text)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.require_source_url(text)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.require_source_url(text)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.fuel_price_rows(bigint[])', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.fuel_price_rows(bigint[])', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.fuel_price_rows(bigint[])', false);

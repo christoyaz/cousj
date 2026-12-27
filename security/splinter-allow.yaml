@@ -455,6 +455,18 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_set_commute_counterfactual_p_answer text
     reason: by design (04 §8.1; 02 DM-1), profile_private has no client write, so an active member stores its own commute answer here; it takes one listed value, updates auth.uid()'s row only and refuses while features.pricing is off, proved by the same pgTAP file (B72)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_set_electricity_price_p_period_month date, p_tier public.electricity_tier, p_price_lbp_per_kwh bigint, p_source_url text, p_reason text
+    reason: by design (06 §9.12), an admin types a month's electricity price since no table has a client write, with a reason, audited; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/96-rate-entry.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_list_electricity_prices_
+    reason: by design (06 §9.12), an admin reads who decided each electricity price and why, which members are not granted; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/96-rate-entry.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_set_fx_rate_p_rate numeric, p_effective_on date, p_source_url text, p_reason text
+    reason: by design (06 §9.12), an admin types a day's exchange rate since no table has a client write, with a reason, audited; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/96-rate-entry.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_list_fx_rates_
+    reason: by design (06 §9.12), an admin reads who decided each rate and why, which members are not granted; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/96-rate-entry.test.sql
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_list_fuel_prices_p_before date, p_limit integer
     reason: by design (06 §9.12), an admin reads the held and refused fuel rows that RLS hides from members; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/94-fuel-held.test.sql
   - name: authenticated_security_definer_function_executable
