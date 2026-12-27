@@ -1,0 +1,33 @@
+Local runs of speed.int.test.ts.txt, Sun 27 Dec 2026, main b9e813549. Copy it to tools/db/zz-perf.int.test.ts, then: pnpm db:reset && pnpm int:test db/zz-perf
+run 1
+rpc get_my_profile n=100 p50=4 p95=5 max=7 ms
+rpc list_my_trips n=100 p50=5 p95=8 max=10 ms
+rpc list_conversations n=100 p50=9 p95=10 max=15 ms
+rpc list_messages n=100 p50=6 p95=8 max=11 ms
+rpc get_trip n=100 p50=6 p95=8 max=10 ms
+rpc search_passenger_requests n=20 p50=4 p95=8 max=8 ms
+rpc send_message n=15 p50=8 p95=18 max=18 ms
+chat send to the other side having read it n=15 p50=14 p95=27 max=27 ms
+realtime join of a private topic n=30 p50=11 p95=15 max=15 ms
+run 2
+rpc get_my_profile n=100 p50=4 p95=6 max=10 ms
+rpc list_my_trips n=100 p50=5 p95=9 max=11 ms
+rpc list_conversations n=100 p50=9 p95=13 max=14 ms
+rpc list_messages n=100 p50=6 p95=7 max=8 ms
+rpc get_trip n=100 p50=7 p95=8 max=11 ms
+rpc search_passenger_requests n=20 p50=5 p95=10 max=10 ms
+rpc send_message n=15 p50=7 p95=17 max=17 ms
+chat send to the other side having read it n=15 p50=14 p95=25 max=25 ms
+realtime join of a private topic n=30 p50=11 p95=12 max=12 ms
+run 3
+rpc get_my_profile n=100 p50=4 p95=6 max=8 ms
+rpc list_my_trips n=100 p50=6 p95=8 max=10 ms
+rpc list_conversations n=100 p50=9 p95=13 max=15 ms
+rpc list_messages n=100 p50=6 p95=9 max=11 ms
+rpc get_trip n=100 p50=6 p95=10 max=10 ms
+rpc search_passenger_requests n=20 p50=5 p95=8 max=8 ms
+rpc send_message n=15 p50=8 p95=21 max=21 ms
+chat send to the other side having read it n=15 p50=15 p95=29 max=29 ms
+realtime join of a private topic n=30 p50=11 p95=15 max=16 ms
+realtime/user-topic.int.test.ts, same day:
+realtime latency over 100 messages: p50 3.3 ms, p95 4.8 ms, max 6.0 ms; frames: 157, all text, largest 1776 bytes

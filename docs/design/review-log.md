@@ -330,6 +330,8 @@ signed live at most 10 minutes.
 
 **X1-12 · One flag.** `features.vehicles` gates both the car and the photo; it is turned on only after B57 and B58
 both pass G-X1 (B60).
+*Amended Sun 27 Dec 2026 (B58):* the photo has its own flag, `features.photos`, so the cars can be turned on before
+the app has photo screens. Upload and links read it; removing a photo needs neither flag.
 
 **X1-13 · Boards.** M46 and M47 are built from 05's text and 07's components; their boards are drawn from the built
 screens with `X` plates before G-X1 (S0-161), not now. M45 stands; "Remove photo" shows only when there is a photo.

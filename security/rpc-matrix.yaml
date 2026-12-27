@@ -58,6 +58,26 @@ rpcs:
       reason_outside_10_to_500: reason_required
       role_not_held: invalid_state
     audit: role.revoke
+  # B87 first part, extra X6 (06 §9.15, 03 §3.19): the kill switch of paid rides. Behaviour is proven by
+  # 116-wallet-kill-switch.test.sql.
+  admin_set_wallet_enabled:
+    call: "public.admin_set_wallet_enabled(false, 'matrix check of the wallet switch', 'PAID RIDES OFF')"
+    allow: [ADM] # an active admin with MFA and an SSO inside wallet.step_up_max_age (08 §5.9)
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_stale_sso: reauth_required
+      ADM_aal1: mfa_required
+      svc: '42501' # 03 §1.1: service_role calls svc.* only
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      wrong_typed_words: invalid_input
+      on_while_pricing_or_the_wallet_is_off_or_a_check_fails: invalid_input
+    audit: wallet.kill_switch_off
   # B41 part 2 (06 §9.6, §10): the Staff page's list, drafted by Claude from 06 §10's row (admin, no parameters, no
   # audit). A read: no step-up. The behaviour: supabase/tests/database/51-console-staff-list.test.sql.
   admin_list_staff: # 06 §9.6: every member who holds a staff role, with who granted it and when
@@ -404,6 +424,22 @@ rpcs:
       ADM_aal1: mfa_required
       svc: '42501'
     others: forbidden
+  admin_preview_seat_share: # 06 §9.12: a sample trip under unpublished rules; admin only, MFA, saves no rule
+    call: 'public.admin_preview_seat_share(''{"driver_weight": 0.5, "min_seat_minor": 100, "rounding_step_minor": 5, "peak_factor": 1.14, "peak_windows": [], "rw_factor_epa": 1, "rw_factor_wltp": 1.2, "rw_factor_nedc": 1.4, "full_cost_usd_per_km": 0.4, "full_cost_source": "matrix check", "frozen_fuel_price_id": null}''::jsonb, ''{"km": 10, "energy": "fuel", "per_100km": 7, "weekday": 1, "time": "08:00", "passengers": 1}''::jsonb)'
+    audit: pricing.preview
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      a_value_outside_its_range: invalid_input
+      over_the_preview_limit: rate_limited
   admin_publish_pricing_settings: # 06 §9.12: a new version of the cost-share rules; MFA, a reason
     call: 'public.admin_publish_pricing_settings(''{"driver_weight": 0.5, "min_seat_minor": 100, "rounding_step_minor": 5, "peak_factor": 1.14, "peak_windows": [], "rw_factor_epa": 1, "rw_factor_wltp": 1.2, "rw_factor_nedc": 1.4, "full_cost_usd_per_km": 0.4, "full_cost_source": "matrix check", "frozen_fuel_price_id": null}''::jsonb, 1, ''matrix check of the rules'')'
     audit: pricing.update
@@ -655,6 +691,31 @@ rpcs:
       report_without_a_conversation: conversation_not_attached
       system_message: invalid_input
     audit: moderation.remove_message
+  admin_list_vehicle_reviews: # B59, 06 §9.13: the cars waiting for review, no plate; features.vehicles is off here, the list is pgTAP 95
+    call: 'public.admin_list_vehicle_reviews()'
+    allow: []
+    deny:
+      MOD: invalid_input
+      ADM: invalid_input
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+  admin_decide_vehicle_review: # B59, 06 §9.13: decides a car review; features.vehicles is off here, the decisions are pgTAP 95
+    call: "public.admin_decide_vehicle_review(:U-DRV, 1, 2020, 'approve', 'matrix check of the car review')"
+    allow: []
+    deny:
+      MOD: invalid_input
+      ADM: invalid_input
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    audit: vehicle_review.decide
   admin_remove_content: # B59, 06 §9.3: removes a member's photo; the success path is pgTAP 94 (no fixture has a photo)
     call: "public.admin_remove_content('profile_photo', :U-DRV, 'matrix check of the photo removal')"
     allow: []
@@ -3165,7 +3226,9 @@ private:
     - private.end_user_sessions(uuid)
     - private.is_active_member(uuid)
     - private.vehicle_row(uuid)
+    - private.vehicle_review_on_model()
     - private.assert_vehicles_on()
+    - private.assert_photos_on() # B58: the photo switch, apart from the cars'
     - private.has_role(uuid, staff_role)
     - private.in_ride_context(uuid, uuid)
     - private.assert_recent_sso(interval)
@@ -3288,6 +3351,9 @@ private:
     - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint, pricing_settings)
     - private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)
     - private.full_cost_ceiling_minor(integer, pricing_settings) # B70, the legal ceiling, for the price and the admin preview
+    # B69, 06 §9.12: what a publish and its preview both check, so the two refuse the same drafts.
+    - private.check_pricing_draft(jsonb)
+    - private.pricing_draft_row(jsonb, pricing_settings)
     # B70 part 2a, x3-pricing-impact §3: one seat of a trip, and the triggers that keep it.
     - private.seat_price(uuid, integer, timestamp with time zone, uuid)
     - private.trips_peak_applied()

@@ -32,6 +32,7 @@ export const SETTING_HELP: ReadonlyMap<string, string> = new Map(
     tk('settings.features.live_location.help'),
     tk('settings.features.notification_preferences.help'),
     tk('settings.features.offline_card.help'),
+    tk('settings.features.photos.help'),
     tk('settings.features.place_search.help'),
     tk('settings.features.pricing.help'),
     tk('settings.features.ratings.help'),

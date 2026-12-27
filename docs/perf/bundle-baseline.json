@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-24",
-  "commit": "c2d5d9a",
-  "mobile": { "js_bundle_bytes": 7479338 },
+  "date": "2026-12-27",
+  "commit": "7c00d59d5",
+  "mobile": { "js_bundle_bytes": 8221117 },
   "console": { "initial_gzip_bytes": 267901, "total_gzip_bytes": 804987 }
 }
