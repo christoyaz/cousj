@@ -38,6 +38,8 @@ export interface SearchResult {
   /** The driver's full name and `verified` (a boolean only, S0-35); search_trips sends no driver id. */
   driver: { name: string; verified: boolean };
   seatsLeft: number;
+  /** The server's cost share, as words; none while cost sharing is off. */
+  cost?: string;
   /** To a campus the pickup ETA and the promise; from a campus the departure. */
   times:
     | { direction: 'to_campus'; pickupEtaAt: Date; latestArrivalAt: Date }
@@ -169,6 +171,7 @@ export function SearchResultsScreen({
       campus={campus}
       driver={result.driver}
       seatsLeft={result.seatsLeft}
+      cost={result.cost}
       {...result.times}
       onPress={() => onOpenTrip(result.tripId)}
       onDriverPress={() => onOpenDriver(result.tripId)}

@@ -17,6 +17,7 @@ import { errorText, type AppError } from '../../../lib/errors';
 import { searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, ModalSheet } from '../../../ui';
+import { costLine, useTripCosts } from '../../cost-share';
 import { beirutInstant } from '../../publish';
 import { savedRideDays } from '../saved-ride-text';
 import { rideFromSearch } from '../saved-search';
@@ -81,6 +82,10 @@ function Results({ search }: { search: FindSearch }) {
     if (query.status === 'ready') rememberResults(search, query.trips);
   }, [query, search]);
 
+  const costs = useTripCosts(
+    query.status === 'ready' ? query.trips.map((trip) => trip.tripId) : [],
+  );
+
   const asked = beirutInstant(search.query.localDate, search.query.localTime);
   let state: SearchResultsState;
   if (query.status === 'loading') {
@@ -89,7 +94,16 @@ function Results({ search }: { search: FindSearch }) {
     const shown = findErrorText(query.error, REF);
     state = { status: 'error', message: t(shown.key, shown.params), retrying: query.retrying };
   } else {
-    const results = query.trips.map(toResult).filter((row) => row !== null);
+    const results = query.trips
+      .map(toResult)
+      .filter((row) => row !== null)
+      .map((row) => {
+        const price = costs.get(row.tripId);
+        // The amount already counts the rider looking, so the last seat is theirs and nothing can drop.
+        return price === undefined
+          ? row
+          : { ...row, cost: costLine(t, price, { canDrop: row.seatsLeft > 1 }) };
+      });
     state = { status: 'ready', results, estimated: query.estimated };
   }
 
