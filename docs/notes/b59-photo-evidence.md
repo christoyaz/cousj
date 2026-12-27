@@ -4,7 +4,7 @@
 
 ### Added
 
-- A report names the reported member's photo as it was, and that photo is kept while the report is (B59, photos switched off).
+- A report names the reported member's photo as it was, and that photo is kept while the report is (B59, photos switched off). Before photos are switched on, the deletion screen's wording must say a reported photo is kept (a legal text, the student's).
 
 ## AI-USAGE
 

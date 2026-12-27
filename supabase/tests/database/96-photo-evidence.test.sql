@@ -46,9 +46,12 @@ select is(pg_temp.report('U-ACC'), :'second'::uuid, 'the same photo again is the
 
 select pg_temp.wear(null) \gset
 update private.storage_deletions set queued_at = now() - interval '2 hours';
+-- One name nobody keeps, just queued: the job has work, and nothing late.
+insert into private.storage_deletions (bucket, path) values ('avatars', pg_temp.photo(3));
 delete from private.job_runs where job = 'media-sweep';
 select private.job_media_sweep(now()) \gset
-select is((select error from private.job_runs where job = 'media-sweep'), null, 'a kept photo is not overdue');
+select is((select error from private.job_runs where job = 'media-sweep'), 'wake: not_configured',
+  'a kept photo, queued two hours ago, is not overdue');
 
 delete from public.reports where target_user_id = pg_temp.uid('U-DRV') and id = :'first';
 select ok(pg_temp.due(pg_temp.photo(1)), 'its report gone, the photo goes');

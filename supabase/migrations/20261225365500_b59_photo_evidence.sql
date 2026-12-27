@@ -141,11 +141,12 @@ begin
   perform private.rl_hit('create_report', v_uid::text, (private.setting('limits.reports_per_day') #>> '{}')::integer,
     interval '1 day');
 
-  -- The photo the member wears now (06 §9.3): the snapshot names it, and the sweep leaves it while a report does.
-  select p.avatar_path into v_photo from public.profiles as p where p.id = v_target;
   -- 6. 03 §1.8: the caller's lock (level 4), so two identical reports never both insert; an identical open report
   -- (same target and category) returns the existing id (03 §3.17).
   perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_uid));
+  -- The photo the member wears now (06 §9.3): the snapshot names it, and the sweep leaves it while a report does.
+  -- Locked, so it cannot be removed and swept before this report is there to be seen.
+  select p.avatar_path into v_photo from public.profiles as p where p.id = v_target for share;
   select r.id into v_id from public.reports as r
   where r.reporter_id = v_uid and r.target_kind = p_target_kind and r.category = p_category::public.report_category
     and r.status in ('open', 'in_review', 'escalated')
