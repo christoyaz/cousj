@@ -113,7 +113,7 @@ realm_mount() {
   sum="$(sha256sum <"$source")" || return 0
   target="$COUSJ_ROOT/mounts/realm-usj-dev.${sum%% *}.json"
   if ! cmp -s "$source" "$target"; then
-    if ! { mkdir -p "$COUSJ_ROOT/mounts" && install -m 0644 "$source" "$target"; }; then
+    if ! mkdir -p "$COUSJ_ROOT/mounts" || ! install -T -m 0644 "$source" "$target"; then
       log "the Keycloak realm file could not be copied to $COUSJ_ROOT/mounts: Keycloak may be recreated"
       return 0
     fi

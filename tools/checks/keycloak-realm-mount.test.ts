@@ -1,7 +1,15 @@
 // Every deploy recreated Keycloak and took sign-in down for about 90 s (PR 1284's comment): the realm file was
 // mounted from inside the release folder, a new path per release. compose() now gives it a path named by content.
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -76,6 +84,15 @@ describe('the Keycloak realm mount', () => {
     const h = host();
     writeFileSync(join(h.root, 'mounts'), 'not a folder');
     expect(h.realmFor('a'.repeat(40), '{"realm":"one"}')).toBe('');
+  });
+
+  // Docker makes a folder where a mounted file is missing: it must not be mounted as the realm.
+  it('keeps the default when a folder stands at the copy’s path', () => {
+    const h = host();
+    const path = h.realmFor('a'.repeat(40), '{"realm":"one"}');
+    rmSync(path);
+    mkdirSync(path);
+    expect(h.realmFor('a'.repeat(40))).toBe('');
   });
 
   it('leaves the default for a release without the file', () => {
