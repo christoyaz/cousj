@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(11);
+select plan(13);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.path(p_n int) returns text
@@ -36,6 +36,8 @@ select is((select j.schedule from cron.job as j where j.jobname = 'media-sweep')
   'woken every five minutes, so a removed photo goes within minutes');
 select is(private.call_function('media-sweep'), null::bigint, 'the wake knows the name');
 -- With no address in Vault, a due object is an error on the run, never a quiet success.
+-- The five-minute cron itself may already have written idle runs on this database.
+delete from private.job_runs where job = 'media-sweep';
 select is(private.job_media_sweep(now()), 0, 'due, but not configured');
 select is((select r.error from private.job_runs as r where r.job = 'media-sweep'), 'wake: not_configured',
   'recorded on the run');
@@ -53,6 +55,16 @@ select is((select r.error from private.job_runs as r where r.job = 'media-sweep'
   'photos_overdue; wake: not_configured', 'a photo still queued after an hour is an error');
 delete from private.storage_deletions;
 select is(svc.photo_sweep_due(), '{}'::text[], 'nothing is due');
+
+
+select vault.create_secret('http://functions.test', 'internal_functions_url', 'B58 pgTAP only; rolled back');
+select vault.create_secret('fictitious-b58-secret-0123456789abcdef', 'internal_functions_secret',
+  'B58 pgTAP only; rolled back');
+insert into private.storage_deletions (bucket, path) values ('avatars', pg_temp.path(6));
+delete from private.job_runs where job = 'media-sweep';
+select is(private.job_media_sweep(now()), 1, 'due and configured: the wake is queued (rolled back before it is sent)');
+select is((select r.rows || ':' || coalesce(r.error, 'ok') from private.job_runs as r where r.job = 'media-sweep'),
+  '1:ok', 'and the run is a success');
 
 select * from finish();
 rollback;

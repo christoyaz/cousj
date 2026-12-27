@@ -1,5 +1,6 @@
 -- B58, review-log X1-10: the deletion of photos nobody holds any more. The Edge Function media-sweep removes them
 -- through the Storage API (never SQL on storage.objects); a five-minute job wakes it only when something is due.
+-- replaces: private.call_function 20261225349200
 
 -- 01 §10.1: the wake's name catalogue, with media-sweep. B69's function, copied whole with the one name added.
 create or replace function private.call_function(p_name text) returns bigint
