@@ -636,7 +636,8 @@ export function PassengerTrip({
         onClosed();
         return;
       }
-      if (result.error.code === 'price_changed') setShareRevision((n) => n + 1);
+      // The sheet stays open: the amount is read again, as the refusal may be about it (dearer, or switched off).
+      setShareRevision((n) => n + 1);
       setRequestError(refused);
     });
   };
@@ -729,6 +730,7 @@ export function PassengerTrip({
             <TripCostShare
               key={[seatKey, page?.routeVersion, page?.status, shown.trip.seatsLeft].join(':')}
               tripId={tripId}
+              revision={shareRevision}
               // The amount already counts a rider with no seat yet, so the last free seat is theirs.
               canDrop={
                 (shown.trip.seatsLeft ?? 0) > (shown.seat === null ? 1 : 0) &&
