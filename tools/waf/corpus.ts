@@ -182,6 +182,28 @@ export const CALLS: readonly Call[] = [
     `disputes?select=id,trip_id,booking_id,subject,opened_role,status&trip_id=eq.${UUID}&status=in.(open,withdrawn)`,
   ),
   rpc('admin_search_users', { p_mode: 'name', p_query: "O'Brien-Haddad" }),
+  // The console's price entry (06 §9.12, its page not built yet): the source is a link to another domain.
+  rpc('admin_enter_fuel_price', {
+    p_grade: 'ron95',
+    p_price_lbp_per_20l: 1_500_000,
+    p_effective_on: '2026-12-01',
+    p_source_url: 'https://prices.example.test/fuel/2026-12-01',
+    p_decision_no: '12/2026',
+    p_reason: 'The price the ministry published this week',
+  }),
+  // The driver app's arrival times call (packages/api-client/src/eta-live.ts): no Referer, as a phone sends none.
+  {
+    name: 'eta live',
+    host: 'api',
+    method: 'POST',
+    path: '/functions/v1/eta-live',
+    headers: { ...signedIn, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      session_id: UUID,
+      pos: { lat: PIN_LAT, lng: PIN_LNG },
+      remaining_seqs: [1, 2],
+    }),
+  },
   { name: 'console page', host: 'console', method: 'GET', path: '/reports?status=open' },
   {
     name: 'tiles range',

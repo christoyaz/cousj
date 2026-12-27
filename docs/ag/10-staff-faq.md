@@ -20,6 +20,6 @@
 
 **Can I add a holiday or close a campus?** An admin can close a campus on its console page, and can add, edit or delete holidays on the Calendar page (chapter 06).
 
-**A member wants their account deleted.** They do it in the app: **Profile**, **Privacy centre**, **Delete my account**. Staff cannot do it for them (chapter 09 (f)).
+**A member wants their account deleted.** They do it in the app: **Profile**, **Privacy centre**, **Delete my account**. Staff cannot do it for them in the console. A member who cannot sign in writes to the support address, and an operator records it on the server after proving who they are (chapter 09 (f)).
 
 **Someone is in danger.** Call the emergency services and follow USJ's procedure. Do not wait for the console.

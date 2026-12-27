@@ -348,6 +348,62 @@ rpcs:
     rules:
       reason_outside_10_to_500: reason_required
       a_value_that_fails_a_check: fuel_price_invalid
+  admin_set_electricity_price: # 06 §9.12: a month of electricity, typed by an admin; MFA, a reason
+    call: "public.admin_set_electricity_price(date '2025-06-01', 'urban_below_700m', 20000, 'https://prices.example.test/e', 'matrix check of the electricity entry')"
+    audit: electricity_price.set
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_value_outside_its_range: invalid_input
+  admin_list_electricity_prices: # 06 §9.12: the electricity tab; admin only, MFA
+    call: 'public.admin_list_electricity_prices()'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+  admin_set_fx_rate: # 06 §9.12: an exchange rate typed by an admin; MFA, a reason
+    call: "public.admin_set_fx_rate(90000, date '2025-06-02', 'https://rates.example.test/r', 'matrix check of the rate entry')"
+    audit: fx_rate.set
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_value_outside_its_range: invalid_input
+  admin_list_fx_rates: # 06 §9.12: the exchange rate tab; admin only, MFA
+    call: 'public.admin_list_fx_rates()'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
   admin_list_fuel_prices: # 06 §9.12: the fuel tab; admin only, MFA
     call: 'public.admin_list_fuel_prices()'
     allow: [ADM]
@@ -2961,6 +3017,18 @@ rpcs:
       anon: '42501'
       svc: invalid_input
     others: '42501'
+  svc.photo_sweep_due: # B58, review-log X1-10: media-sweep's read of the object names to delete
+    call: 'svc.photo_sweep_due()'
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
+  svc.photo_sweep_done:
+    call: "svc.photo_sweep_done('{}')"
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
 
 private:
   # Internal helpers (02 §5.1): the owner only, for SECURITY DEFINER RPCs, hooks and jobs.
@@ -3084,6 +3152,7 @@ private:
     - private.alert_fuel_price(text, text) # B69 part 3, 06 §9.12: tells every admin that a fuel price or its fetch failed
     - private.fuel_price_check(date, bigint, bigint, bigint, date) # B69, 04 §7.7.1: the checks on a price's values, shared by the reader and the manual entry
     - private.decide_fuel_price(uuid, bigint, text, boolean) # B69, 06 §9.12: approve or reject a held table
+    - private.require_source_url(text) # B69, the address of an admin's price or rate entry
     - private.fuel_price_rows(bigint[]) # B69, the rows as admin_list_fuel_prices shows them
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
     # B70 part 1, 04 §7.1, §7.4: one seat's price, and the rush-hour rule; definer RPCs and jobs call them, no client.
@@ -3103,6 +3172,8 @@ private:
     - private.card_ratings(uuid, timestamp with time zone) # B76, the ratings part of get_person_card
     # B75 part 2, 03 §6: asks both sides of a completed seat to rate (cron ratings-prompt).
     - private.job_ratings_prompt(timestamp with time zone)
+    - private.job_media_sweep(timestamp with time zone) # B58, X1-10: the wake of media-sweep
+    - private.photos_due(timestamp with time zone) # B58, X1-10: the queued and orphaned photo objects
     # B24, 03 §4.1, 02 §5.2 (drafted by Claude from 02 §5.1's internal-helper family): the current text
     # versions and the onboarding stamp the first-run RPCs share.
     - private.legal_version(legal_document_kind)
@@ -3385,6 +3456,8 @@ private:
     - private.deletion_blockers(uuid) # B43: a trip in progress and an open dispute, with the action that clears each
     - private.deletion_cancel_trip(uuid, timestamp with time zone) # TR-5 for a deletion: the trip, its seats and requests
     - private.deletion_effects(uuid, timestamp with time zone) # B43: what a scheduled deletion ends at once (trips, seats, requests, pins, series)
+    - private.record_deletion_request(uuid, timestamp with time zone) # B43: what a deletion request does, shared by the member's call and the operator's
+    - private.operator_request_deletion(uuid, text, text, text) # 08 §20.11: an operator on the server records it for a member who cannot sign in
     - private.job_complete_deletions(timestamp with time zone) # B43 part 6: the job, every ten minutes, that completes the ready deletions (cron only)
     - private.deletion_held(uuid, timestamp with time zone) # B43: a running suspension or an open report holds a requested deletion back
     - private.release_report_code() # B43 part 5c: trigger function, a closed report leaves the kept codes that wait for it
@@ -3447,6 +3520,13 @@ private:
     - wallet.apply_ledger_leg()
     - wallet.check_journal_balanced()
     - wallet.forbid_change()
+    # B82 part 2 (03 §3.19, DL-15; review log X6-7): holds, the kill switch and a leaving member's wallet.
+    - private.wallet_seed(uuid)
+    - private.wallet_hold(uuid)
+    - private.wallet_settle(uuid, bigint, hold_rule)
+    - private.wallet_close_member(uuid)
+    - private.profiles_close_wallet()
+    - private.wallet_switched_off()
   # RLS helpers: authenticated, with no viewer parameter.
   authenticated:
     - private.rls_in_ride_context(uuid)

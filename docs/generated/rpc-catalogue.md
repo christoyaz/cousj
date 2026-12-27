@@ -140,7 +140,7 @@ Functions: 120.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 48.
+Functions: 52.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -162,8 +162,10 @@ Functions: 48.
 | `admin_list_audit` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | caller_is_a_party: `left out or withheld` | `audit.view` |
 | `admin_list_campuses` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_disputes` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
+| `admin_list_electricity_prices` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
 | `admin_list_faculties` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
 | `admin_list_fuel_prices` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | a_page_size_outside_1_to_52: `invalid_input` | — |
+| `admin_list_fx_rates` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
 | `admin_list_holidays` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_legal_documents` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
 | `admin_list_places` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
@@ -183,6 +185,8 @@ Functions: 48.
 | `admin_search_users` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | mode_not_email_or_name: `invalid_input`; name_under_3_characters: `invalid_input`; email_not_an_address: `invalid_input`; the_31st_call_in_10_minutes: `rate_limited` | `user.search` |
 | `admin_security_cancel` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_scope_or_series_scope_without_a_series_or_long_message: `invalid_input`; unknown_trip_or_report: `not_found`; the_moderator_drives_the_trip: `self_action_forbidden`; the_moderator_rides_or_asked_to_ride_reported_the_driver_or_trip_or_rode_with_the_driver_lately: `involved_party`; a_moderator_on_a_staff_drivers_trip_or_an_escalated_report: `forbidden`; trip_started_or_cancelled_or_report_not_taken: `invalid_state` | `trip.security_cancel` |
 | `admin_session_start` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | `console.session_start` |
+| `admin_set_electricity_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_value_outside_its_range: `invalid_input` | `electricity_price.set` |
+| `admin_set_fx_rate` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_value_outside_its_range: `invalid_input` | `fx_rate.set` |
 | `admin_set_place_active` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_place: `not_found`; no_change: `invalid_input` | `place.deactivate` |
 | `admin_settings_history` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | unknown_key: `not_found` | — |
 | `admin_stats` | none on the fixtures | `invalid_input`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | feature_off: `invalid_input` | — |
@@ -195,7 +199,7 @@ Functions: 48.
 
 ## Server functions (`svc`)
 
-Functions: 30.
+Functions: 32.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -215,6 +219,8 @@ Functions: 30.
 | `svc.ops_health` | svc | `42501`: anon | `42501` | — | — |
 | `svc.outbox_claim` | svc | `42501`: anon | `42501` | batch_outside_1_to_100: `invalid_input` | — |
 | `svc.outbox_mark` | svc | `42501`: anon | `42501` | results_not_an_array_of_at_most_100: `invalid_input`; a_result_without_an_integer_id_or_a_boolean_ok: `invalid_input`; an_error_that_is_not_a_code: `invalid_input`; a_ticket_without_a_string_id_and_token_id: `invalid_input`; a_result_without_its_claims_attempt: `invalid_input` | — |
+| `svc.photo_sweep_done` | svc | `42501`: anon | `42501` | — | — |
+| `svc.photo_sweep_due` | svc | `42501`: anon | `42501` | — | — |
 | `svc.pin_context` | svc | `42501`: anon | `42501` | campus_closed_missing_or_null: `not_found`; pin_not_lat_lng: `invalid_input`; places_only_curated_landmarks_exits_and_meeting_points_within_the_radius_and_1_to_100_km_of_the_campus: `at_most_3` | — |
 | `svc.prune_push_token` | svc | `42501`: anon | `42501` | — | — |
 | `svc.push_receipts_due` | svc | `42501`: anon | `42501` | — | — |
