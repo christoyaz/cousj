@@ -41,7 +41,10 @@ export function costLine(
  * charged even when today's quote is lower (another rider may leave). Null with no lock and an amount to pay. */
 export function lockedLine(t: TFunction, price: TripPrice): string | null {
   if (price.finalMinor !== null) return costLine(t, price, { canDrop: false });
+  // Not worked out, and so locked at nothing: say why it is free.
+  if (price.state === 'unavailable' && !price.lockedMinor) return t('costShare.unavailable');
   if (price.lockedMinor === 0 || price.state === 'free') return t('costShare.free');
-  if (price.lockedMinor !== null) return t('costShare.atMost', { amount: usd(price.lockedMinor) });
-  return price.state === 'unavailable' ? t('costShare.unavailable') : null;
+  return price.lockedMinor === null
+    ? null
+    : t('costShare.atMost', { amount: usd(price.lockedMinor) });
 }
