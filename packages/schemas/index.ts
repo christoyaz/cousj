@@ -73,3 +73,5 @@ export * from './src/admin-users.ts';
 export * from './src/emergency.ts';
 export * from './src/impact.ts';
 export * from './src/saved-searches.ts';
+// B94: place-name search.
+export * from './src/place-search.ts';
