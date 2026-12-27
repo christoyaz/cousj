@@ -13,14 +13,7 @@ appId: app.cousj.dev
 tags:
   - offline
 onFlowComplete:
-  - runFlow:
-      when:
-        true: ${typeof LINK_URL !== 'undefined'}
-      commands:
-        - runScript:
-            file: ../common/link.js
-            env:
-              STEP: restore
+  # With LINK_URL the runner itself lets the gateway go after the flow.
   - runFlow:
       when:
         true: ${typeof LINK_URL === 'undefined'}
