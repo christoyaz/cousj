@@ -3,7 +3,8 @@
 // on 27 Sep 2026: the heading with its date in a <span>, and a table with the rows UNL 95, UNL 98, Diesel and
 // Gas (LPG) in L.L. per 20 L, with that day's values. The layout around them (the header row, where "L.L." stands, the
 // attributes, the menu, the scripts) is a guess. The real page is not kept here (it is not ours to
-// publish): a run of the reader on it is recorded in docs/gates/G-X3.md.
+// publish): a run of the reader on it is recorded in docs/gates/G-X3.md,
+// and features.pricing stays off until the student accepts that (item 1 there).
 
 export const ROWS: readonly (readonly [string, string])[] = [
   ['UNL 95', '2,845,000 L.L.'],
