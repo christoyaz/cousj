@@ -8,7 +8,7 @@ as-built lines of the X3 branches stay on those branches.
 
 ## 1. Where X3 stands
 
-On `main` on Sat 26 Dec (the reader's line: 27 Dec) 2026, all switched off: the price tables and settings, the fuel reader, ingest and hourly job,
+On `main` on Sat 26 Dec 2026 (the reader's line: 27 Dec), all switched off: the price tables and settings, the fuel reader, ingest and hourly job,
 `admin_enter_fuel_price`, the seat formula and rush-hour rule (B70 part 1), the impact records, own figures and USJ
 totals with their app screen, and the car tables and calls (X1). Not built: B70 part 2 (§3), the other admin calls and
 C12 (§2), B71, C13, C14 and the gate. The reader reads IPT's real page (B69; one week's page, run by hand).
