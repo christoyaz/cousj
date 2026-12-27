@@ -129,7 +129,7 @@ Column grants apply to every `authenticated` user, staff included; staff-only fi
 | 34 | `moderation_actions` | public | Core | the target (no reason, no moderator) | yes | sanction end + 12 months |
 | 35 | `reliability_events` | public | Core | the subject | – | 12 months |
 | 36 | `disputes` *(new)* | public | Core | the parties | – | decision + 12 months |
-| 37 | `ratings` | public | X4 | rater; ratee once revealed | – | account life |
+| 37 | `ratings` | public | X4 | none (calls give totals) | – | account life |
 | 38 | `live_sessions` | public | Core (S0-58) | driver; confirmed or boarded passengers while active, unless a block separates them from the driver (§6.10.1) | – | trip end + 30 days (hold) |
 | 39 | `arrival_events` | public | Core | driver; the booking's passenger; trip-level events to the trip's passengers | yes | trip end + 30 days (hold) |
 | 40 | `vehicle_models` | public | X1 | active rows | – | reference |
@@ -492,6 +492,7 @@ create policy profiles_select on public.profiles for select to authenticated usi
 | `rating_count` | integer | no | 0 | **X4** |
 | `public_rating_avg` | numeric(3,2) | yes | null | **X4**, B76: the average other members see; moves only when 3 or more further revealed ratings exist (03 §3.14) |
 | `public_rating_count` | integer | no | 0 | **X4**, B76: how many revealed ratings that average covers |
+| `public_rating_tags` | jsonb | no | `{}` | **X4**, B77: the tag counts of those ratings, moved with the average |
 | `deletion_requested_at` | timestamptz | yes | null | |
 | `created_at`, `updated_at` | timestamptz | no | now() | |
 
@@ -1421,16 +1422,13 @@ create policy disputes_select on public.disputes for select to authenticated usi
 | `created_at` | timestamptz | no | now() | |
 
 - **Keys/indexes:** `unique (booking_id, rater_id)`; `(ratee_id) where revealed_at is not null` (average); `(window_closes_at) where revealed_at is null`.
-- **RLS:** SELECT the ratings I gave and the revealed ratings about me. A member reads their own summary with `get_my_rating_summary()`; others see the grouped average (03 §3.14) on the person card (`get_person_card`), a search row's driver and a pending request's other member (B76). The aggregate is kept in `profile_private.rating_avg/rating_count`. No DML (`submit_rating`: a booking in `completed`, within the window, once).
-```sql
-create policy ratings_select on public.ratings for select to authenticated using (
-  rater_id = (select auth.uid())
-  or (ratee_id = (select auth.uid()) and revealed_at is not null));
-```
-- **Grants:** `select` on all columns.
+- **RLS:** no member reads a single rating, neither the one they gave nor one about them (the student, Sun 27 Dec
+  2026): no policy, no grant. A member reads their own summary with `get_my_rating_summary()`; others see the grouped average (03 §3.14) on the person card (`get_person_card`), a search row's driver and a pending request's other member (B76). The aggregate is kept in `profile_private.rating_avg/rating_count`. No DML (`submit_rating`: a booking in `completed`, within the window, once). The member's own average and tags are the
+  grouped ones others see; the count is live. The data export still lists the ratings the member gave (08 §20.10).
+- **Grants:** none.
 *As built Thu 24 Dec 2026 (B75; decisions log):* `booking_id` and `trip_id` are nullable; 12 months after the ride `job_pseudonymise_history` nulls them and `rater_id` and sets the three times to the epoch, and the stars stay with the ratee. That replaces, after 12 months, the retention line below.
 *As built Sun 27 Dec 2026 (B75; decisions log):* the data export gives the number of ratings received, and their average only from `ratings.min_for_average` on, so a member's first rating cannot be read from it.
-- **Retention:** while both accounts exist; a deleted rater's link is set null and the aggregate stays (section 08 §20.4). **Inventory:** trust · **M** (aggregate) · the rater; the ratee after reveal; ride cards (aggregate) · membership.
+- **Retention:** while both accounts exist; a deleted rater's link is set null and the aggregate stays (section 08 §20.4). **Inventory:** trust · **M** (aggregate) · no member (rows); the ratee (own totals); ride cards (aggregate) · membership.
 
 ### 6.10 Live location and the trip-day timeline
 

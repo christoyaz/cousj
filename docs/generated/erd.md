@@ -567,6 +567,7 @@ erDiagram
     numeric public_rating_avg "nullable"
     int4 public_rating_count
     commute_counterfactual commute_counterfactual
+    jsonb public_rating_tags
   }
   public_profiles {
     uuid id PK, FK

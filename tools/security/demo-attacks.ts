@@ -207,15 +207,18 @@ export const ATTACKS: Attack[] = [
     },
   },
   {
-    id: 'rating-hidden',
-    title: 'Read the rating the other side gave, before rating them',
-    run: async ({ ports, driver, passenger, rideId }) => {
-      const path = `ratings?select=stars&booking_id=eq.${rideId}`;
-      const attempt = await ports.rest('GET', path, driver.jwt);
-      const own = await ports.rest('GET', path, passenger.jwt);
+    id: 'rating-row',
+    title: 'Read a single rating about yourself',
+    run: async ({ ports, driver, rideId }) => {
+      const attempt = await ports.rest(
+        'GET',
+        `ratings?select=stars&booking_id=eq.${rideId}`,
+        driver.jwt,
+      );
+      const totals = await ports.rest('POST', 'rpc/get_my_rating_summary', driver.jwt, {});
       return {
-        refused: attempt.status === 200 && attempt.rows === 0,
-        proven: own.status === 200 && own.rows === 1,
+        refused: attempt.status === 403 && attempt.code === '42501',
+        proven: totals.status === 200,
         seen: said(attempt),
       };
     },
