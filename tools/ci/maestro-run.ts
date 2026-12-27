@@ -36,6 +36,7 @@ import {
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
 import { CRASHED } from './maestro-crash.ts';
 import { TEST_MAP_URL } from './test-map.ts';
+import { API_CONTAINER, LINK_FLOWS, LINK_URL } from './link-cut.ts';
 
 const MAX_QUARANTINED = 2;
 /** The flows the run of 24 Dec never reached: each part starts with one of them. */
@@ -643,6 +644,10 @@ async function main(): Promise<void> {
       console.error(`maestro-run: ${name}: ${String(error)}`);
       return false;
     }
+    const link = LINK_FLOWS.includes(path)
+      ? spawn(process.execPath, [join(repoRoot, 'tools/ci/link-cut.ts')], { stdio: 'inherit' })
+      : undefined;
+    if (link !== undefined) values = { ...values, LINK_URL };
     const given = Object.entries(values).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
     const crashFile = join(out, 'crash', `${name}.txt`);
     const result = spawnSync(
@@ -672,6 +677,11 @@ async function main(): Promise<void> {
       },
     );
     if (large) fontScale(options.fontScale);
+    if (link !== undefined) {
+      link.kill();
+      // Whatever the flow did, the next one finds the gateway running (it fails, harmlessly, when it was not paused).
+      spawnSync('docker', ['unpause', API_CONTAINER], { stdio: 'ignore', timeout: 60_000 });
+    }
     if (options.record) {
       // The stop mark ends the loop; SIGINT lets the running part close its file, then it is pulled.
       adb([
