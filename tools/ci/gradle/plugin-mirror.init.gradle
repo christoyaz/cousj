@@ -1,0 +1,12 @@
+// The Android phone run passes this beside the Maven Central mirror script. The app's generated settings name no plugin
+// repository, so their classpath asks only the Gradle plugin portal, which redirects what it does not hold itself to
+// repo.maven.apache.org: HTTP 429 to the shared runners (runs 52095653234 and 52118850962, 27 Dec), past the mirror.
+// Here Google's mirror of Maven Central is asked first, then the portal as before. Not used by release or native-guard.
+
+beforeSettings { settings ->
+  if (settings.gradle.parent != null) return
+  settings.pluginManagement.repositories {
+    maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+    gradlePluginPortal()
+  }
+}
