@@ -59,7 +59,7 @@ describe('the emulator’s own "System UI isn’t responding" dialog', () => {
 
   it('taps "Wait" until the dialog has gone, and says so', () => {
     const up = HOME + anr('com.android.systemui');
-    const device = screen([up, up, HOME]);
+    const device = screen([up, up, up, HOME]);
     expect(closeSystemUiDialog(device)).toBe('closed');
     // Gone at one read is not gone: every later read within the wait has to be clean too.
     expect(device.paused).toBeGreaterThanOrEqual(20_000);
