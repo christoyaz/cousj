@@ -430,6 +430,9 @@ export interface Deps {
   /** Where macOS writes the simulator apps' crash reports; none are kept when not given. */
   crashReports?: string;
   copy?(from: string, to: string): void;
+  /** A file's text, and every file under a folder; what a failed signed-in flow met is read with them. */
+  read?: (path: string) => string;
+  tree?: (dir: string) => string[];
   sleep?(ms: number): Promise<void>;
 }
 
@@ -500,6 +503,33 @@ function keepLog(udid: string, app: string, log: string, deps: Deps): void {
   deps.writeFile(log, shown.status === 0 ? shown.stdout : shown.stdout + shown.stderr);
 }
 
+/** An exception's class as Java writes it, with its package: never the words after it. */
+const ERROR_CLASS = /\b(?:[a-z][a-zA-Z0-9_]*\.)+[A-Z][A-Za-z0-9]*(?:Exception|Error)\b/g;
+/** A step's picture: its folder, number and command type. What follows the type may be typed text. */
+const STEP_PICTURE = /^(.*?)(?:screenshots\/)?(step-\d+-[A-Za-z]+)[^/]*\.png$/;
+
+/**
+ * What a failed signed-in flow met (issue #74), for the step log: Maestro prints no reason for an error that
+ * is not its own assertion, and the run keeps no log, as it may hold the typed password. Only the error's
+ * class and the step's number and command type are said.
+ */
+function sayFailure(folder: string, label: string, deps: Deps): void {
+  const { read, tree } = deps;
+  if (read === undefined || tree === undefined || !deps.exists(folder)) return;
+  const files = tree(folder);
+  const errors = files
+    .filter((file) => basename(file) === 'maestro.log')
+    .flatMap((file) => read(join(folder, file)).match(ERROR_CLASS) ?? []);
+  const steps = files.flatMap((file) => {
+    const [, where, step] = STEP_PICTURE.exec(file) ?? [];
+    return step === undefined ? [] : [`${where ?? ''}${step}`];
+  });
+  deps.log(
+    `ios-sim-run: ${label}: errors ${[...new Set(errors)].join(', ') || 'none named'}; ` +
+      `steps ${steps.join(', ') || 'none saved'}`,
+  );
+}
+
 interface DeviceResult {
   label: string;
   name: string;
@@ -564,9 +594,19 @@ async function runDevice(
       // Every flow runs, whatever the one before it did.
       const failed: string[][] = [];
       for (const args of calls) {
+        const folder = args[args.indexOf('--debug-output') + 1] ?? '';
         const before = new Set(reportNames(deps));
         if (deps.run(deps.maestro ?? 'maestro', args).status === 0) continue;
         failed.push(args);
+        if (options.variant !== undefined) {
+          try {
+            sayFailure(folder, plan.label, deps);
+          } catch (error) {
+            deps.log(
+              `ios-sim-run: ${plan.label}: the failure could not be read: ${(error as Error).message}`,
+            );
+          }
+        }
         try {
           await keepReports(app, before, options.out, deps);
         } catch (error) {
@@ -739,6 +779,8 @@ async function main(): Promise<void> {
       }),
     exists: existsSync,
     list: (dir) => readdirSync(dir),
+    read: (path) => readFileSync(path, 'utf8'),
+    tree: (dir) => readdirSync(dir, { recursive: true, encoding: 'utf8' }),
     writeFile: (path, text) => {
       writeFileSync(path, text);
     },
