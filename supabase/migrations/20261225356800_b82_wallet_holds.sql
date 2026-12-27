@@ -2,7 +2,7 @@
 -- a seat, its settlement, the kill switch, and closing a deleted member's wallet. Nothing places a hold on its own
 -- yet, so with or without the switch the app behaves as before. Demo members only (08 W-3).
 --
--- replaces: private.wallet_invariant_breaks 20261225355500
+-- replaces: private.wallet_invariant_breaks 20261225356700
 -- replaces: svc.delete_account 20261225353900
 create type public.hold_status as enum ('held', 'scheduled', 'disputed', 'release_blocked', 'settled');
 create type public.hold_outcome as enum ('released', 'split', 'returned');
