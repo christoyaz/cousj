@@ -33,7 +33,7 @@ const worked = {
   raw_minor: 36,
   minimum_applied: false,
   energy_unit: 'l',
-  fuel_grade: '95',
+  fuel_grade: 'ron95',
   price_lbp_per_20l: 1500000,
   effective_on: '2026-12-22',
   decision_no: null,
@@ -43,7 +43,7 @@ const breakdown = {
   ...row,
   currency: 'USD',
   breakdown: worked,
-  car: { make: 'Kia', model: 'Picanto', year: 2019, source: 'WLTP combined' },
+  car: { make: 'Kia', model: 'Picanto', year: 2019, source: 'ademe' },
   fuel: { source: 'ipt', effective_on: '2026-12-22' },
 };
 
@@ -69,6 +69,7 @@ describe('parseTripPriceBreakdown', () => {
       price: {
         ...price,
         passengers: 2,
+        driverMode: 'auto',
         unavailable: null,
         working: {
           distanceM: 12000,
@@ -77,10 +78,11 @@ describe('parseTripPriceBreakdown', () => {
           peakFactor: 1.15,
           lbpPerUsd: 89500,
           energyCostLbp: 98000,
+          energyPriceLbp: 1500000,
           driverWeight: 1,
           minimumApplied: false,
         },
-        car: { make: 'Kia', model: 'Picanto', year: 2019, source: 'WLTP combined' },
+        car: { make: 'Kia', model: 'Picanto', year: 2019, source: 'ademe' },
         fuel: { source: 'ipt', effectiveOn: '2026-12-22' },
       },
     });
@@ -101,6 +103,45 @@ describe('parseTripPriceBreakdown', () => {
       working: null,
       car: null,
       fuel: null,
+    });
+  });
+
+  it("reads an electric car's price per kWh", () => {
+    const electric = {
+      ...worked,
+      energy_unit: 'kwh',
+      price_lbp_per_kwh: 27000,
+      price_lbp_per_20l: undefined,
+    };
+    expect(
+      parseTripPriceBreakdown({ ...breakdown, breakdown: electric })?.price?.working,
+    ).toMatchObject({ energyUnit: 'kwh', energyPriceLbp: 27000 });
+  });
+
+  it.each([
+    ['litres with no fuel price', { ...worked, price_lbp_per_20l: undefined }],
+    ['kWh with no electricity price', { ...worked, energy_unit: 'kwh' }],
+    ['half of a working', { ...worked, fx_lbp_per_usd: undefined }],
+  ])('refuses %s', (_name, working) => {
+    expect(parseTripPriceBreakdown({ ...breakdown, breakdown: working })).toBeNull();
+  });
+
+  it('reads a seat the driver made free', () => {
+    const answer = {
+      ...breakdown,
+      state: 'free',
+      per_seat_minor: 0,
+      per_seat_lbp: null,
+      my_locked_minor: 0,
+      breakdown: { driver_mode: 'free', passengers: 1 },
+      car: null,
+      fuel: null,
+    };
+    expect(parseTripPriceBreakdown(answer)?.price).toMatchObject({
+      driverMode: 'free',
+      perSeatLbp: null,
+      lockedMinor: 0,
+      working: null,
     });
   });
 
