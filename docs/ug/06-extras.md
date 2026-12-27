@@ -30,7 +30,7 @@ Pick 1 to 5 stars, add any of **What went well?** if you like (a driver: _Punctu
 
 **Your figures.** **Profile**, **Ratings & reliability** shows your average (after 3 ratings), how often each tag was picked, and your late cancellations, no-shows and late arrivals.
 
-**What others see.** Your person card shows your average and the number of ratings once there are at least 3, and the three counts; a pending request shows the counts. The counts cover the last 12 months. The average others see changes only after at least 3 new ratings, so it can be behind yours. Once both of you have rated, treat your rating as known to the other person: the app's screens do not show who gave which stars, but the rating itself is no longer secret from them. Nothing happens to an account automatically, and a rating never removes **✓ Verified**.
+**What others see.** Your person card shows your average and the number of ratings once there are at least 3, and the three counts; a pending request shows the counts. The counts cover the last 12 months. The average others see changes only after at least 3 new ratings, so it can be behind yours. Once both of you have rated, treat your rating as known to the other person: the app's screens do not show who gave which stars, but the rating itself is no longer secret from them. This may change before ratings are switched on. Nothing happens to an account automatically, and a rating never removes **✓ Verified**.
 
 ## 6.5 Emergency screen
 

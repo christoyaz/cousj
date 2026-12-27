@@ -82,7 +82,7 @@ Behind `features.urgence`. Design: 05 M50, 08 §23 row X5. Not run on a phone or
 Behind `features.ratings`. Design: 08 §13.5 and §23 row X4. Not run on a phone.
 
 - Only the driver and the passenger of a completed seat, once each, within `ratings.window` (7 days), and not across a block (`84-ratings.test.sql`).
-- Double-blind: the rated member can read a rating only once both have rated; a one-sided rating stays hidden. By design (02 §6.9.1), once revealed the rated member may read that row, the rater included; no app screen shows it.
+- Double-blind: the rated member can read a rating only once both have rated; a one-sided rating stays hidden. By design (02 §6.9.1), once revealed the rated member may read that row, the rater included; no app screen shows it. Whether a rated member should read only totals is under review, to be settled before the flag goes on.
 - Stars and fixed positive tags only, no free text. After 1 or 2 stars the app offers a report, which follows the Reports section above with the source `rating`.
 - Others see an average only from 3 revealed ratings, moving by at least three at a time (`96-card-ratings.test.sql`), and counts of late cancellations, no-shows and late arrivals over 12 months. Two of a group of three may come from one person.
 - Nothing is automatic: no rating or count blocks, hides or sanctions anyone. Staff see a member's average, count and tags on the member page, not single ratings (`88-console-ratings.test.sql`).
