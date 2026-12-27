@@ -59,3 +59,18 @@ describe('the location word of a flow', () => {
     ]);
   });
 });
+
+// Safari offers to keep the password Keycloak's form took, over the sign-in sheet; no flow would go on.
+describe('common/sign-in.yaml on an iPhone', () => {
+  it("closes the system's offer to save the password, only where it shows", () => {
+    const steps = parseAllDocuments(readFileSync(join(folder, 'common/sign-in.yaml'), 'utf8'))
+      .at(-1)
+      ?.toJS() as unknown[];
+    expect(steps).toContainEqual({
+      runFlow: {
+        when: { platform: 'iOS', visible: 'Not Now' },
+        commands: [{ tapOn: 'Not Now' }],
+      },
+    });
+  });
+});
