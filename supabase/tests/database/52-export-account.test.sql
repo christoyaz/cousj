@@ -117,7 +117,7 @@ select is(jsonb_array_length(pg_temp.data('U-DRV') -> 'bookings'), 0,
 -- X3: the member's own cost share figures, as kept.
 update public.trips set price_mode = 'lowered', price_cap_minor = 150 where driver_id = pg_temp.uid('U-DRV');
 update public.trip_series set price_mode = 'free', price_cap_minor = null where driver_id = pg_temp.uid('U-DRV');
-update public.ride_requests set price_seen_minor = 175 where passenger_id = pg_temp.uid('U-ACC');
+update public.ride_requests set price_seen_minor = 175 where passenger_id = pg_temp.uid('U-REQ');
 update public.bookings set price_locked_minor = 165, price_final_minor = 110 where passenger_id = pg_temp.uid('U-ACC');
 select is((select jsonb_agg(distinct jsonb_build_array(t -> 'price_mode', t -> 'price_cap_minor'))
   from jsonb_array_elements(pg_temp.data('U-DRV') -> 'trips') as t), '[["lowered", 150]]'::jsonb,
@@ -125,7 +125,7 @@ select is((select jsonb_agg(distinct jsonb_build_array(t -> 'price_mode', t -> '
 select is((select jsonb_build_array(t -> 'price_mode', t -> 'price_cap_minor')
   from jsonb_array_elements(pg_temp.data('U-DRV') -> 'trip_series') as t), '["free", null]'::jsonb,
   'and so does the repeating commute');
-select is((select jsonb_agg(distinct r -> 'price_seen_minor') from jsonb_array_elements(pg_temp.data('U-ACC') -> 'requests') as r),
+select is((select jsonb_agg(distinct r -> 'price_seen_minor') from jsonb_array_elements(pg_temp.data('U-REQ') -> 'requests') as r),
   '[175]'::jsonb, 'a request carries the amount the passenger was shown');
 select is((select jsonb_agg(distinct jsonb_build_array(b -> 'price_locked_minor', b -> 'price_final_minor'))
   from jsonb_array_elements(pg_temp.data('U-ACC') -> 'bookings') as b), '[[165, 110]]'::jsonb,
