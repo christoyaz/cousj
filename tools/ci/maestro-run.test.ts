@@ -284,7 +284,10 @@ describe('what a flow is given', () => {
     expect(flow).toContain('  - demo-chain');
     expect(flow).not.toContain('  - core\n');
     // Not run yet: it must not count as any scene's coverage, nor be picked by a scene suite.
-    expect(flow).not.toContain('  - scene:');
+    // It has run and passed on an emulator, so its scenes count as covered.
+    expect([...flow.matchAll(/^ {2}- scene:(DS-\d\d)$/gm)].map((tag) => tag[1])).toEqual(
+      ['02', '03', '04', '05', '06', '07', '08'].map((n) => `DS-${n}`),
+    );
   });
 
   // The weekly flow searches a day of Karim's seeded weekly trip (demo-series.json S1, Tuesday to Friday) after

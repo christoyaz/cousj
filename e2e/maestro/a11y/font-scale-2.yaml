@@ -21,12 +21,17 @@ tags:
     id: 'home.offerRide'
 - takeScreenshot: a11y-01-home
 # Offer a ride and back: its first step has a Next at the bottom, visible at any scale.
-- tapOn:
-    id: 'home.offerRide'
-- extendedWaitUntil:
-    visible:
-      id: 'publish-route-action-primary'
-    timeout: 30000
+# A tap made while the app is still changing screens after sign-in can be dropped: once in run 52065457734 the publish
+# step never showed, and it did on the second attempt (cause not proven). So the tap is made again, as for the pin below.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'home.offerRide'
+      - extendedWaitUntil:
+          visible:
+            id: 'publish-route-action-primary'
+          timeout: 30000
 - takeScreenshot: a11y-01-publish
 - tapOn:
     id: 'publish-back'
