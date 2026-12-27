@@ -3,6 +3,8 @@
 -- (from 20261221090000_b33_ride_context_bookings.sql) and private.rls_trip_requester (from
 -- 20261128200000_b31_ride_requests.sql) are re-created word for word but for "and r.expires_at > now()"; same
 -- signatures; the grants are written again as they were.
+-- replaces: private.in_ride_context 20261221090000
+-- replaces: private.rls_trip_requester 20261128200000
 create or replace function private.in_ride_context(p_viewer uuid, p_subject uuid) returns boolean
 language sql stable security definer set search_path = ''
 as $$
