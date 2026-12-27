@@ -1,7 +1,7 @@
 # The gallery's screenshots (design 07 §11.6; B05b): each of the three pages of the developer gallery, from top to
 # bottom, one shot a screenful, for a person to compare with the design and look for text cut off. It asserts
-# nothing about how a page looks. NOT RUN in this form: its first emulator run
-# timed out on the components page, and the change made for that has not run.
+# nothing about how a page looks. Runs of 25 Dec: at text size 1.0 it passed at 360 dp and
+# 320 dp; at 2.0 it FAILED at both, before the gallery opened (cause not confirmed). The default width has not run.
 # By hand only (the suite `gallery`, no other tag): Actions, android-e2e, suite=gallery, api-level=34,
 # orientation=portrait, dark-mode=false, and per setting:
 #   about 411 dp, text 1.0: profile empty, font-scale 1.0    about 411 dp, text 2.0: profile empty, font-scale 2.0

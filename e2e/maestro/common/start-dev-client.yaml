@@ -19,8 +19,7 @@ appId: app.cousj.dev
     commands:
       - openLink: 'cousj-dev://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
       - extendedWaitUntil:
-          # At large text on a small screen the welcome button is below the fold: its headline counts too.
-          visible: 'Continue|Sign in with your USJ account|Carpool with the USJ community'
+          visible: 'Continue|Sign in with your USJ account'
           timeout: 120000
 # Expo's first-run developer-menu notice, over the first screen of a development build.
 - runFlow:
@@ -31,5 +30,5 @@ appId: app.cousj.dev
       - back
 - extendedWaitUntil:
     visible:
-      id: 'welcome.page'
+      id: 'welcome.signIn'
     timeout: 30000

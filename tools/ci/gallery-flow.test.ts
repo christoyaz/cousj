@@ -45,8 +45,8 @@ describe('the gallery flow', () => {
     );
   });
 
-  it('says it has not run on an emulator', () => {
-    expect(text.split(/^appId:/m)[0]).toContain('NOT RUN');
+  it('says which settings it fails at', () => {
+    expect(text.split(/^appId:/m)[0]).toContain('at 2.0 it FAILED');
   });
 
   it('signs in as a member, then opens the gallery by its link', () => {

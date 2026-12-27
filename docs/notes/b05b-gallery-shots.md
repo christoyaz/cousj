@@ -1,6 +1,6 @@
 # b05b-gallery-shots
 
-The Maestro flow that screenshots the developer gallery (B05b). **Two runs passed and two at font 2.0 failed (below).**
+The Maestro flow that screenshots the developer gallery (B05b). **At font 1.0 two runs passed; at font 2.0 two failed (below).**
 
 First run: 51774587444 (`w360`, font 1.0) failed at the flow's 25-minute limit, on the components page. As the PC
 manager read it from `maestro.log`, the looping spinner samples never let the screen settle: one swipe took 2 min
@@ -24,10 +24,10 @@ To run it by hand once landed: Actions, `android-e2e`, with `suite` = `gallery`,
 | about 411 dp, 1.0 | (empty)   | `1.0`        | `android-e2e-34-full-portrait-light-1.0-1`  |
 | about 411 dp, 2.0 | (empty)   | `2.0`        | `android-e2e-34-full-portrait-light-2.0-1`  |
 
-Later runs on 25 Dec (commit 66532eee): 51799477394 and 51802877055 passed; 51802868294 and 51802885589, both at font
-2.0, failed before the gallery opened: after the bundle loaded, neither "Continue" nor the welcome button was visible.
-The likely cause is the button below the fold at large text, so the start step now accepts the welcome headline too
-and waits for the welcome page. **That change has not run.**
+Later runs on 25 Dec (commit 66532eee): 51799477394 (`w360`, 1.0) and 51802877055 (`small`, 1.0) passed;
+51802868294 and 51802885589, both at font 2.0, failed before the gallery opened: after the bundle loaded, neither
+"Continue" nor the welcome button was visible. **The cause is not confirmed.** One guess is that the development
+build's first-run menu cuts off its "Continue" button at large text; the run's screenshot would settle it.
 
 Design 07 §11.6 asks for the first four; the last two are the default screen. `w360` is 720 x 1600 at density 320
 (360 x 800 dp), set with `adb shell wm`, as `small` is. In each run, the log of
@@ -42,9 +42,9 @@ the step "Set the display" should show the override size and density.
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                                                                                                                               |
-| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fri 25 Dec 2026 | B05b | Cloud thread (Claude Sonnet): the gallery screenshot flow, its pinning test, two test ids and the lane's `w360` profile; after the first run timed out, "Hold still" for the looping samples (not yet run). |
+| Date            | Step | What was done                                                                                                                                                                                 |
+| --------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fri 25 Dec 2026 | B05b | Cloud thread (Claude Sonnet): the gallery screenshot flow, its pinning test, two test ids and the lane's `w360` profile; after the first run timed out, "Hold still" for the looping samples. |
 
 ## decisions-log
 
@@ -58,5 +58,5 @@ the step "Set the display" should show the override size and density.
 steps:
   B05b:
     status: in-progress
-    notes: 'gallery and its screenshot flow built, two runs passed, the fix for the font 2.0 runs not yet run; the lane has a w360 profile for 360 dp'
+    notes: 'gallery and its screenshot flow built, at font 1.0 two runs passed (360 and 320 dp); at font 2.0 both fail before the gallery opens; the lane has a w360 profile for 360 dp'
 ```
