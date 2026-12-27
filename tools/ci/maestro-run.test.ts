@@ -597,6 +597,28 @@ describe('the reset before each flow', () => {
   });
 });
 
+// The two flows run by hand (tagged manual) need a setup the usual reset and limit do not give (their headers).
+describe('the flows that wait on the clock', () => {
+  it('dates the late-arrival demo back, so its trip has left and its promise has passed', () => {
+    expect(resetArgs('tripday/late-arrival.yaml')).toEqual([
+      ...RESET_ARGS.slice(0, -2),
+      '--ago',
+      '67',
+    ]);
+  });
+
+  // Dated back, the trip is already past the auto-close's moment: a tick before Arrived would close it, with no mark.
+  it('stops the auto-close for it, until a later reset', () => {
+    expect(flowSql('tripday/late-arrival.yaml')).toBe("select cron.unschedule('auto-close');\n");
+    expect(flowSql('tripday/geofence-arrival.yaml')).toBeUndefined();
+  });
+
+  // About 27 minutes: the server takes no geofence arrival before half the leg, and the flow waits up to 28.
+  it('gives the geofence arrival the time its header says it takes', () => {
+    expect(flowTimeoutMs('tripday/geofence-arrival.yaml')).toBe(2_100_000);
+  });
+});
+
 describe('sceneVideos (the demo wants one green video per scene, B111)', () => {
   it('names a folder for each scene the passing flow is tagged with', () => {
     const tagged = flow('tripday/board-by-code.yaml', 'core', 'scene:DS-07');
