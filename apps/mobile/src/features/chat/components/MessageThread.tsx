@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { calendarDaysBetween, formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppText, ChatBubble, EmptyState, type MessageState } from '../../../ui';
+import { hiddenFromAccessibility } from '../../../ui/state';
 import { quickReplyKey, type QuickReplyCode, type RideSide } from '../quick-replies';
 
 /** One message as the screen holds it (05 M42's `list_messages`, plus the state of my own sends). */
@@ -17,6 +18,8 @@ export interface ChatMessage {
   /** ISO 8601 instant. */
   at: string;
   mine: boolean;
+  /** The sender's full name, shown over their bubble in a trip group (B92). */
+  author?: string;
   /** The sender's side of the ride. */
   side: RideSide;
   body: string | null;
@@ -77,6 +80,19 @@ export function MessageThread({ messages, otherName, now, onRetry, onReport }: M
       );
     }
     const retry = onRetry;
+    if (!message.mine && message.author !== undefined) {
+      // Over the bubble for the eye; the bubble's own name already says who wrote it.
+      rows.push(
+        <AppText
+          key={`author-${message.id}`}
+          role="caption"
+          {...hiddenFromAccessibility}
+          style={{ color: theme.colors.onSurfaceVariant, marginBottom: -theme.space['2'] }}
+        >
+          {message.author}
+        </AppText>,
+      );
+    }
     rows.push(
       <ChatBubble
         key={message.id}
@@ -85,7 +101,7 @@ export function MessageThread({ messages, otherName, now, onRetry, onReport }: M
             ? (message.body ?? '')
             : t(quickReplyKey(message.quickReplyCode, message.side))
         }
-        author={message.mine ? t('chat.message.you') : otherName}
+        author={message.mine ? t('chat.message.you') : (message.author ?? otherName)}
         time={formatTime(at)}
         mine={message.mine}
         quickReply={message.quickReplyCode !== null}

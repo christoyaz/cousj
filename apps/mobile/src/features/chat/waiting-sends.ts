@@ -2,16 +2,19 @@
 // client_msg_id while the app is alive). The screen hands them over when it goes and takes them back when it
 // opens again; meanwhile flushWaiting() sends them. In memory only. Forgotten at sign-out and when another account
 // signs in: a screen made before that (an older `epoch`) can no longer hand anything over.
-import { listMessages, sendMessage, type RpcResult } from '@cousj/api-client';
+import type { RpcResult } from '@cousj/api-client';
 import { useEffect } from 'react';
 import { getSupabase } from '../../lib/supabase';
 import type { PendingSend } from './conversation-queries';
+import { directSource, type ThreadSource } from './thread-source';
 
 /** How often the waiting messages of chats that are not open are tried. */
 export const WAITING_FLUSH_MS = 10_000;
 const CALL_TIMEOUT_MS = 10_000;
 
 const held = new Map<string, readonly PendingSend[]>();
+/** The calls of each held chat: a trip group's are its own (B92). */
+const sources = new Map<string, ThreadSource>();
 let epoch = 0;
 let owner: string | undefined;
 let watching = false;
@@ -22,6 +25,7 @@ export const waitingEpoch = (): number => epoch;
 export function clearWaitingSends(): void {
   epoch += 1;
   held.clear();
+  sources.clear();
 }
 
 /** Listens for sign-out and account change, once. */
@@ -45,8 +49,10 @@ export function keepWaiting(
   conversationId: string,
   sends: readonly PendingSend[],
   since: number,
+  source: ThreadSource = directSource,
 ): void {
   if (since !== epoch || sends.length === 0) return;
+  sources.set(conversationId, source);
   // Two screens of one chat can each leave some behind: both are kept, in the order written.
   const byId = new Map(
     [...(held.get(conversationId) ?? []), ...sends].map((p) => [p.clientMsgId, p]),
@@ -84,7 +90,8 @@ async function flushOne(id: string): Promise<void> {
   let sends = held.get(id);
   if (sends === undefined || sends.every((p) => p.failed)) return;
   // Closed by time, a block or a moderator since: nothing is sent into it (the server refuses it too).
-  const read = await timed((signal) => listMessages(getSupabase(), id, { limit: 1 }, signal));
+  const source = sources.get(id) ?? directSource;
+  const read = await timed((signal) => source.list(id, { limit: 1 }, signal));
   if (held.get(id) !== sends || read === null) return;
   if (read.error !== null) {
     // Only a chat that is not there is final; a server fault or a rate limit is tried again.
@@ -96,9 +103,7 @@ async function flushOne(id: string): Promise<void> {
     return;
   }
   for (const next of sends.filter((p) => !p.failed)) {
-    const result = await timed((signal) =>
-      sendMessage(getSupabase(), id, next.content, next.clientMsgId, signal),
-    );
+    const result = await timed((signal) => source.send(id, next.content, next.clientMsgId, signal));
     if (held.get(id) !== sends || result === null) return;
     if (result.error !== null && unanswered(result.error.code)) return;
     sends =
