@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar } from '../../../ui';
-import { OfflineNotice } from '../../connection/OfflineNotice';
+import { OfflineNotice } from '../../connection';
 import { useActiveCampuses } from '../../campuses';
 import { ListPageFrame } from '../../safety';
 import { savedRideLines } from '../saved-ride-text';
