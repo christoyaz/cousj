@@ -30,15 +30,19 @@ export interface SeatShareWorking {
   peakFactor: number;
   lbpPerUsd: number;
   energyCostLbp: number;
+  /** The energy price used: LBP per 20 litres when energyUnit is `l`, per kWh when it is `kwh`. */
+  energyPriceLbp: number;
   driverWeight: number;
   minimumApplied: boolean;
 }
 
 export interface TripPriceBreakdown extends TripPrice {
   passengers: number | null;
+  /** `lowered` or `free` when the driver chose it; null when the server said nothing. */
+  driverMode: 'auto' | 'lowered' | 'free' | null;
   /** Why there is no amount, when the state is `unavailable`. */
   unavailable: string | null;
-  /** Null when nothing was worked out: a free or an unavailable amount. */
+  /** Null when nothing was worked out: an unavailable amount, or a seat the driver made free. */
   working: SeatShareWorking | null;
   car: { make: string; model: string; year: number; source: string } | null;
   fuel: { source: string; effectiveOn: string } | null;
@@ -74,25 +78,32 @@ export function parseTripPrices(answer: unknown): TripPrice[] | null {
   return parsed.success ? parsed.data.map(readRow) : null;
 }
 
-const worked = z.object({
+const driverMode = z.enum(['auto', 'lowered', 'free']);
+
+const worked = {
+  driver_mode: driverMode,
+  passengers: count,
   distance_m: count,
   energy_per_100km: measure,
-  energy_unit: z.enum(['l', 'kwh']),
   peak_factor: measure,
   fx_lbp_per_usd: measure,
   energy_cost_lbp: measure,
   driver_weight: measure,
   minimum_applied: z.boolean(),
-});
+};
+
+const litres = z.object({ ...worked, energy_unit: z.literal('l'), price_lbp_per_20l: measure });
+const kwh = z.object({ ...worked, energy_unit: z.literal('kwh'), price_lbp_per_kwh: measure });
 
 const notWorked = z.object({
+  driver_mode: driverMode.optional(),
   passengers: count.optional(),
   unavailable: z.string().optional(),
   distance_m: z.undefined().optional(),
 });
 
 const breakdown = row.extend({
-  breakdown: z.union([worked.extend({ passengers: count }), notWorked]),
+  breakdown: z.union([litres, kwh, notWorked]),
   car: z
     .object({ make: z.string(), model: z.string(), year: count, source: z.string() })
     .nullable(),
@@ -111,6 +122,7 @@ export function parseTripPriceBreakdown(
     price: {
       ...readRow(parsed.data),
       passengers: b.passengers ?? null,
+      driverMode: b.driver_mode ?? null,
       unavailable: 'unavailable' in b ? (b.unavailable ?? null) : null,
       working:
         b.distance_m === undefined
@@ -122,6 +134,7 @@ export function parseTripPriceBreakdown(
               peakFactor: b.peak_factor,
               lbpPerUsd: b.fx_lbp_per_usd,
               energyCostLbp: b.energy_cost_lbp,
+              energyPriceLbp: b.energy_unit === 'l' ? b.price_lbp_per_20l : b.price_lbp_per_kwh,
               driverWeight: b.driver_weight,
               minimumApplied: b.minimum_applied,
             },
