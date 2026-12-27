@@ -143,8 +143,8 @@ select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'given' -> 0
 select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'received', '{"count": 1, "average": null}'::jsonb,
   'and of what was received no average below ratings.min_for_average: it would say that person''s stars');
 update public.app_settings set value = '1'::jsonb where key = 'ratings.min_for_average';
-select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'received', '{"count": 1, "average": 2.00}'::jsonb,
-  'from the minimum on, the average is in it');
+select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'received', '{"count": 1, "average": null}'::jsonb,
+  'nor at a minimum of one: the received average moves only three ratings at a time');
 update public.app_settings set value = '3'::jsonb where key = 'ratings.min_for_average';
 
 select matches(pg_temp.run_as('U-ACC', $q$select public.submit_rating('a3300000-0000-4000-8000-000000000001',
