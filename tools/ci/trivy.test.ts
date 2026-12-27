@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { read } from '../checks/lib/repo.ts';
 import { loadVersions, selectAsset } from './fetch-tool.ts';
-import { imageRefs, scanVerdict, trivyArgs } from './trivy.ts';
+import { imageRefs, scanVerdict, trivyArgs, trivyEnv } from './trivy.ts';
 
 const DIGEST = `sha256:${'a'.repeat(64)}`;
 
@@ -24,19 +24,32 @@ describe('the Trivy image scan (design 08 §18.1; 09 §5.4)', () => {
     expect(() => imageRefs('caddy:2.0\n')).toThrow('caddy:2.0');
   });
 
-  it('asks for Critical findings that have a fix, and nothing can hide one', () => {
-    const args = trivyArgs('caddy@x');
-    expect(args).toEqual(
-      expect.arrayContaining(['--severity', 'CRITICAL', '--ignore-unfixed', '--exit-code', '10']),
-    );
+  it('asks for Critical findings that have a fix, of the platform the hosts run', () => {
+    const args = trivyArgs('caddy@x', 'out.json');
+    expect(args.join(' ')).toContain('--severity CRITICAL --ignore-unfixed --exit-code 10');
+    expect(args.join(' ')).toContain('--platform linux/amd64');
+    expect(args.join(' ')).toContain('--format json --output out.json');
     expect(args.at(-1)).toBe('caddy@x');
   });
 
-  it('passes a clean scan only, and never an image it could not scan', () => {
-    expect(scanVerdict('img', 0)).toBeUndefined();
-    expect(scanVerdict('img', 10)).toBe('img: Critical with a fix');
+  it('gives Trivy no TRIVY_* setting of the caller, any of which could hide a finding', () => {
+    const env = { PATH: '/bin', HTTPS_PROXY: 'p', TRIVY_IGNOREFILE: 'f', trivy_skip_dirs: '/lib' };
+    expect(trivyEnv(env)).toEqual({ PATH: '/bin', HTTPS_PROXY: 'p' });
+  });
+
+  const packages = JSON.stringify({ Results: [{ Class: 'os-pkgs', Type: 'alpine' }] });
+
+  it('passes a clean scan of an image it could read', () => {
+    expect(scanVerdict('img', 0, packages)).toBeUndefined();
+    expect(scanVerdict('img', 10, packages)).toBe('img: Critical with a fix');
+  });
+
+  it('never passes an image it could not scan', () => {
     for (const status of [1, 2, null]) {
-      expect(scanVerdict('img', status)).toBe('img: not scanned');
+      expect(scanVerdict('img', status, packages)).toBe('img: not scanned');
+    }
+    for (const report of [undefined, '', '{}', '{"Results":[]}']) {
+      expect(scanVerdict('img', 0, report)).toBe('img: nothing in it that Trivy can read');
     }
   });
 });
