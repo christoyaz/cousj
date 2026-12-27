@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(16);
+select plan(22);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -153,6 +153,72 @@ rollback to savepoint held;
 select pg_temp.arrive(230, 'driver_tap');
 select pg_temp.end_seat('disputed');
 select is(pg_temp.due('25 hours'), 0, 'a contested seat stays held');
+
+-- A contest the passenger wins costs them nothing, although the seat ends 'completed' (06 §9.4).
+rollback to savepoint held;
+select pg_temp.arrive(230, 'driver_tap');
+set local session_replication_role = replica;
+insert into public.disputes (subject, trip_id, booking_id, opened_by, opened_role, against_user_id, reason_code, note,
+  window_ends_at, status, decision, resolved_by, resolved_at, resolution_reason)
+select 'passenger_no_show', t.id, pg_temp.seat(), pg_temp.uid('U-REQ'), 'passenger', t.driver_id, 'other', 'I was there.',
+  now() + interval '1 day', 'decided', 'void', pg_temp.uid('U-DRV'), now(), 'A test decision.'
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+select pg_temp.due('25 hours');
+select is(pg_temp.sides(), '(settled,0,230) 2000/0 2000/0', 'a contest the passenger wins returns everything');
+
+-- The late fee is the roster's of the moment of the cancel, whatever happens before the job runs.
+rollback to savepoint held;
+update public.profiles set is_demo = true where id = pg_temp.uid('U-PIN');
+insert into public.ride_requests (id, kind, trip_id, passenger_id, driver_id, scope, pickup_point, pickup_label, status,
+  expires_at, price_seen_minor)
+select 'a3100000-0000-4000-8000-0000000000f1', r.kind, r.trip_id, pg_temp.uid('U-PIN'), r.driver_id, r.scope,
+  r.pickup_point, r.pickup_label, r.status, r.expires_at, 230
+from public.ride_requests as r where r.id = 'a3100000-0000-4000-8000-000000000001';
+insert into public.bookings (trip_id, passenger_id, driver_id, ride_request_id, status, pickup_label, pickup_offset_s,
+  window_start_at, window_end_at, edit_seq_seen, leg_duration_s)
+select t.id, pg_temp.uid('U-PIN'), t.driver_id, 'a3100000-0000-4000-8000-0000000000f1', 'confirmed',
+  'Jounieh highway exit', 660, t.departure_at, t.window_end_at, t.edit_seq, 660
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+create temporary table fee as select pg_catalog.div(least(230, q.amount_minor) * 50, 500) * 5 as minor
+from private.seat_price('a2800000-0000-4000-8000-000000000001', 3, now(), pg_temp.seat()) as q;
+select pg_temp.end_seat('cancelled_by_passenger', true);
+set local session_replication_role = replica;
+update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now() + interval '1 second'
+where ride_request_id = 'a3100000-0000-4000-8000-0000000000f1';
+set local session_replication_role = origin;
+select pg_temp.due('0');
+select is((select h.released_minor from wallet.wallet_holds as h where h.booking_id = pg_temp.seat()),
+  (select minor::bigint from fee), 'a later cancel by another rider does not raise the fee');
+
+-- The percentages are the booking's own (03 §1.6), and the grace is never under five minutes (03 §3.10).
+rollback to savepoint held;
+set local session_replication_role = replica;
+update public.bookings set rules_snapshot = rules_snapshot || '{"late.half_refund_pct": 50}'::jsonb
+where id = pg_temp.seat();
+set local session_replication_role = origin;
+update public.app_settings set value = '0'::jsonb where key = 'late.half_refund_pct';
+select pg_temp.late(600);
+select pg_temp.mark('late_arrival', 'driver', 'confirmed', false);
+select pg_temp.due('25 hours');
+select is(pg_temp.sides(), '(settled,115,115) 1885/0 2115/0', 'a setting changed since the booking changes nothing');
+
+rollback to savepoint held;
+update public.app_settings set value = '100'::jsonb where key = 'late.grace_s';
+select pg_temp.arrive(230, 'driver_tap');
+set local session_replication_role = replica;
+update public.bookings set late_by_s = 200 where id = pg_temp.seat();
+set local session_replication_role = origin;
+select pg_temp.due('25 hours');
+select is(pg_temp.sides(), '(settled,230,0) 1770/0 2230/0', 'three minutes late is on time');
+
+-- A passenger who deletes their account while the driver contests the late mark: the mark stands as it is.
+rollback to savepoint held;
+select pg_temp.late(600);
+select pg_temp.mark('late_arrival', 'driver', 'disputed', false);
+select is(pg_temp.due('25 hours'), 0, 'the job waits for the decision');
+select private.wallet_close_member(pg_temp.uid('U-REQ'));
+select is(pg_temp.money('U-DRV'), '2115/0', 'closing cannot, and pays the late share');
 
 -- A member who deletes their account settles by the same rules first (X6-7).
 rollback to savepoint held;
