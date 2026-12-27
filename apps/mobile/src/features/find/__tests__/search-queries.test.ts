@@ -44,6 +44,11 @@ const mockClient: SearchTripsClient & RecentCampusesClient & RecentPinsClient = 
 };
 
 jest.mock('../../../lib/supabase', () => ({ getSupabase: () => mockClient }));
+const mockPerfMark = jest.fn<void, unknown[]>();
+jest.mock('../../../lib/perf', () => ({
+  perfMark: (...args: unknown[]) => mockPerfMark(...args),
+  perfNow: () => 1_000,
+}));
 
 const cst = '0d000000-0000-4000-8000-000000000001';
 const csm = '0d000000-0000-4000-8000-000000000002';
@@ -371,4 +376,17 @@ describe('useSearchWindowMin', () => {
     await answer(await nextCall(4), RATE_LIMITED);
     expect(failed.result.current).toBe(45);
   });
+});
+
+it('marks once how long a search took to reach the screen, and nothing about the search', async () => {
+  mockPerfMark.mockClear();
+  calls.length = 0;
+  const { result, rerender } = await renderHook(() => useSearchTrips(search));
+  expect(mockPerfMark).not.toHaveBeenCalled();
+  await act(() =>
+    Promise.resolve(calls[0]?.answer({ data: [row(cst)], error: null, status: 200 })),
+  );
+  await waitFor(() => expect(result.current.query.status).toBe('ready'));
+  await rerender(undefined);
+  expect(mockPerfMark.mock.calls).toEqual([['search_results', 0]]);
 });

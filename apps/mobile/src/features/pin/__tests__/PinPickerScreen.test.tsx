@@ -32,6 +32,12 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   };
 });
 
+const mockPerfMark = jest.fn<void, unknown[]>();
+jest.mock('../../../lib/perf', () => ({
+  perfMark: (...args: unknown[]) => mockPerfMark(...args),
+  perfNow: () => 1_000,
+}));
+
 const HIDDEN = { includeHiddenElements: true };
 const URLS = {
   tilesUrl: 'https://tiles.example.test/planet',
@@ -459,4 +465,17 @@ it('names its sheet as it says the new height (05 §14)', async () => {
   await renderWithI18n(<PinPickerScreen {...props()} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
   expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Your point, (half|full) height$/));
+});
+
+it('marks once how long the map took to be ready', async () => {
+  mockPerfMark.mockClear();
+  await renderWithI18n(<PinPickerScreen {...props()} />);
+  expect(mockPerfMark).not.toHaveBeenCalled();
+  const map = screen.getByTestId('maplibre-map', HIDDEN);
+  await act(() => {
+    (map.props['onDidFinishLoadingMap'] as () => void)();
+    (map.props['onDidFinishLoadingMap'] as () => void)();
+    return Promise.resolve();
+  });
+  expect(mockPerfMark.mock.calls).toEqual([['pin_ready', 0]]);
 });

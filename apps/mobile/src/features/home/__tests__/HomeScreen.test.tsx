@@ -55,6 +55,11 @@ jest.mock('../../profile', () => ({
 jest.mock('../../boot', () => ({
   useBoot: () => ({ state: { kind: 'active', offline: false }, retry: jest.fn() }),
 }));
+const mockPerfMark = jest.fn<void, unknown[]>();
+jest.mock('../../../lib/perf', () => ({
+  perfMark: (...args: unknown[]) => mockPerfMark(...args),
+  perfNow: () => 1_000,
+}));
 jest.mock('../home-queries', () => ({ useHome: () => mockQuery, useHomeBell: () => mockBell }));
 // The live pickup time of the next ride has its own test (useNextPickupAt.test.tsx).
 let mockLiveAt: Date | undefined;
@@ -651,4 +656,15 @@ describe('HomeScreen, the live pickup range', () => {
     expect(screen.getByText('07:50\u2009\u2060\u2013\u2009\u206007:54')).toBeOnTheScreen();
     expect(screen.queryByText('07:39\u2009\u2060\u2013\u2009\u206007:43')).toBeNull();
   });
+});
+
+it('marks once when Home has drawn what it read, and not before', async () => {
+  mockPerfMark.mockClear();
+  mockPoints = { status: 'loading' };
+  mockQuery = { status: 'loading' };
+  await render();
+  expect(mockPerfMark).not.toHaveBeenCalled();
+  mockQuery = { status: 'ready', readAt: NOW, home: riding };
+  await render();
+  expect(mockPerfMark.mock.calls).toEqual([['home_ready']]);
 });
