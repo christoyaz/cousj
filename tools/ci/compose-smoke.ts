@@ -276,7 +276,7 @@ async function main(): Promise<void> {
 }
 
 /**
- * B100: the production compose, from nothing again. The staging stack goes first, containers and volumes: the
+ * B100: the production compose, again from an empty database and data folder (the images and timers stay). The staging stack goes first, containers and volumes: the
  * runner holds nothing else. preflight must refuse the forbidden profiles, then deploy.sh and smoke.sh must pass.
  */
 async function production(origin: string, sha: string): Promise<void> {
@@ -307,7 +307,7 @@ async function production(origin: string, sha: string): Promise<void> {
   if (findings.length > 0) throw new Error(`production: ${findings.join('; ')}`);
 
   writeFileSync(envFile, file);
-  console.log('compose-smoke: a production install, from nothing');
+  console.log('compose-smoke: a production install, on an empty database');
   await deploy(deployScripts(root).first, sha, env);
 }
 

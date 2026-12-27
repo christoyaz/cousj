@@ -122,7 +122,7 @@ describe('the script', () => {
   });
 
   // B100: the same install in production mode (01 §5.4.4; 08 §5.1): Azure alone, USJ's tenant and domains, no idp.
-  it('turns the host into a production one that preflight accepts, with nothing of the dev sign-in', () => {
+  it('turns the host into a production one that preflight accepts, with the dev sign-in off', () => {
     const settings = productionSettings('/tmp/x');
     expect(settings).toMatchObject({
       ...ciSettings('/tmp/x'),
