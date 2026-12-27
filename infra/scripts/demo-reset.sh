@@ -148,7 +148,8 @@ staff_run() {
   [[ -z "$said" ]] || printf '%s\n' "$said" >&2
   ((status != 0)) || return 0
   why="$(sed -n 's/^staff-password: //p' <<<"$said" | tail -n 1 | sed -E 's/[a-z]+\.[a-z]+/a staff account/g')"
-  STAFF_SAID="${why:-it gave no reason (status $status)}"
+  STAFF_SAID="$why"
+  [[ -n "$STAFF_SAID" ]] || STAFF_SAID="it gave no reason, status $status"
   return 1
 }
 staff_fail() {
