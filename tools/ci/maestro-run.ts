@@ -34,6 +34,7 @@ import {
   sweepFlows,
 } from './campus-sweep.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
+import { forwardsOf, healDevice, type DeviceLink } from './device-link.ts';
 import { CRASHED } from './maestro-crash.ts';
 import { TEST_MAP_URL } from './test-map.ts';
 
@@ -587,6 +588,21 @@ async function main(): Promise<void> {
     mkdirSync(join(out, name), { recursive: true });
   const adb = (args: string[]): boolean =>
     spawnSync('adb', args, { stdio: 'inherit', timeout: 120_000 }).status === 0;
+  const adbText = (args: string[]): string =>
+    spawnSync('adb', args, { encoding: 'utf8', timeout: 120_000 }).stdout;
+  const device: DeviceLink = {
+    list: () => adbText(['reverse', '--list']),
+    add: (remote, local) => adb(['reverse', remote, local]),
+    metro: () =>
+      spawnSync('curl', ['-sf', '--max-time', '10', 'http://127.0.0.1:8081/status'], {
+        stdio: 'ignore',
+      }).status === 0,
+    say: (line) => {
+      console.error(`maestro-run: ${line}`);
+    },
+  };
+  // What the run started with: a dropped device connection loses them.
+  const forwards = forwardsOf(adbText(['reverse', '--list']));
   const fontScale = (value: string): boolean =>
     adb(['shell', 'settings', 'put', 'system', 'font_scale', value]);
 
@@ -622,6 +638,9 @@ async function main(): Promise<void> {
       console.error(`maestro-run: the map setting before ${name} failed`);
       return false;
     }
+    // A device that dropped needs a moment; then its forwards are put back. The flow still runs and judges itself.
+    adb(['wait-for-device']);
+    healDevice(forwards, device);
     if (!adb(CLEAR_BROWSER)) {
       console.error(`maestro-run: the browser could not be cleared before ${name}`);
       return false;
