@@ -8,7 +8,7 @@ with "deadlock detected". No data is exposed. Reproduced on main with two sessio
 red output in `/mnt/project-files/lanes/B43-deletion/part-10/red-deletion-audit-last.txt`, green beside it). The migration
 re-creates `svc.delete_account` from its newest text (`20261225353900`) and writes every audit row after the last delete, in the
 same order as before (the escalations, then `account.deleted`); the alerts to the admins are worked out where they were and sent
-with their audit row. The reports the member filed (or took or closed, for staff) are also locked before the member's row, because a staff call on one tells the reporter, which needs that row (a second red, `red-mutant-no-report-lock.txt`). Design 03 §1.8 now names the audit chain as the last lock. Not covered, a separate change: the job that completes several members in one transaction holds the chain from the second member on. Nothing else in the function changes.
+with their audit row. The reports that name the member (filed, about them, taken or closed) are also locked before the member's row, because a staff call on one tells the reporter, which needs that row (a second red, `red-mutant-no-report-lock.txt`). Design 03 §1.8 now names the audit chain as the last lock. Not covered, a separate change: the job that completes several members in one transaction holds the chain from the second member on. Nothing else in the function changes.
 
 ## CHANGELOG
 
@@ -24,6 +24,6 @@ with their audit row. The reports the member filed (or took or closed, for staff
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                                                                                                                          | Recorded in full                                             |
-| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Sun 27 Dec 2026 | B43 | `svc.delete_account` writes its audit rows after its last delete (03 §1.8, now naming the audit chain as the last lock), and locks the reports the member filed before the member's row, instead of listing more rows up front: every row its deletes touch is then locked first. | supabase/migrations/20261225355800_b43_delete_audit_last.sql |
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                              | Recorded in full                                             |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Sun 27 Dec 2026 | B43 | `svc.delete_account` writes its audit rows after its last delete (03 §1.8, now naming the audit chain as the last lock), and locks the reports that name the member before the member's row, instead of listing more rows up front: every row its deletes touch is then locked first. | supabase/migrations/20261225355800_b43_delete_audit_last.sql |
