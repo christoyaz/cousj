@@ -14,6 +14,7 @@ import {
   flowEnv,
   flowTimeoutMs,
   flowSql,
+  switchSql,
   sceneVideos,
   parseArgs,
   parseQuarantine,
@@ -56,6 +57,29 @@ function run(
 }
 
 describe('the arguments', () => {
+  // A gate runs a whole suite with an extra switched on (G-X5: core with features.urgence).
+  it('takes switches to turn on after the suite name', () => {
+    expect(parseArgs(['--suite', 'core+urgence+group_chat', '--reset'])).toMatchObject({
+      suite: 'core',
+      on: ['urgence', 'group_chat'],
+    });
+    expect(parseArgs(['--suite', 'core']).on).toBeUndefined();
+    for (const suite of ['core+', '+urgence', "core+x'y", 'core+Urgence', 'core urgence'])
+      expect(() => parseArgs(['--suite', suite, '--reset'])).toThrow(/unknown argument or value/);
+    expect(() => parseArgs(['--suite', 'core+urgence'])).toThrow(/--reset/);
+  });
+
+  // An unknown name must not pass as a run with the switch on: the statement fails instead.
+  it('switches each one on, and fails on a switch that does not exist', () => {
+    expect(switchSql(undefined)).toBe('');
+    expect(switchSql(['urgence', 'ratings'])).toBe(
+      "update public.app_settings set value = 'true' where key = 'features.urgence';\n" +
+        "select 1 / count(*) from public.app_settings where key = 'features.urgence';\n" +
+        "update public.app_settings set value = 'true' where key = 'features.ratings';\n" +
+        "select 1 / count(*) from public.app_settings where key = 'features.ratings';\n",
+    );
+  });
+
   it('names the suite, at most one retry, recording and the output folder', () => {
     expect(parseArgs(['--suite', 'core', '--retry', '1', '--record', '--out', 'out'])).toEqual({
       suite: 'core',
