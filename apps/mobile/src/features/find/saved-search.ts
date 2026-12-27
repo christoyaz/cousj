@@ -58,7 +58,7 @@ export function searchFromRide(
   const matched = new Date(matchedAt ?? Number.NaN);
   const matchedDay = matched.getTime() > now.getTime() ? beirutDate(matched) : null;
   const localDate =
-    matchedDay !== null && rideDay(matchedDay) ? matchedDay : publishDays(now, 8).find(rideDay);
+    matchedDay !== null && rideDay(matchedDay) ? matchedDay : publishDays(now, 7).find(rideDay);
   if (localDate === undefined) return null;
   // Only today can need a later minute, and the window's end is ahead, so this stops at or before it.
   let minute = searched;

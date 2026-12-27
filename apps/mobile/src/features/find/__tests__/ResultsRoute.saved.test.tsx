@@ -20,6 +20,7 @@ import {
   type FindSearch,
 } from '../session';
 import { ResultsRoute } from '../screens/ResultsRoute';
+import { beirutDate } from '../../publish';
 
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
@@ -28,7 +29,7 @@ jest.mock('../../../lib/supabase', () => ({
     },
   }),
 }));
-let mockParams: { saved?: string } = {};
+let mockParams: { saved?: string; at?: string } = {};
 let mockRedirect: string | null = null;
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
@@ -221,6 +222,14 @@ describe("ResultsRoute, a saved ride's alert (?saved=)", () => {
       pin: RIDE.pin,
       localTime: '07:55',
     });
+  });
+
+  it('searches the day of the trip the alert named', async () => {
+    const departure = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    mockParams = { saved: 's1', at: departure.toISOString().replace(/\.\d{3}Z$/u, 'Z') };
+    mockList.mockResolvedValue(ok([RIDE]));
+    await open();
+    expect(mockAsked.at(-1)).toMatchObject({ localDate: beirutDate(departure) });
   });
 
   it("the alert's rows carry its own point, and closing it gives the page under it back", async () => {
