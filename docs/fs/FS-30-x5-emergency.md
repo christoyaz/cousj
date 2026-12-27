@@ -20,7 +20,7 @@
 <!-- hand:preconditions -->
 
 - `features.urgence` is on. It is off today: it goes on only after the student's yes at the X5 mini-gate, by an admin switching it on from the console. While it is off, no Emergency button or row shows and `get_trip_share_card` refuses.
-- The calls need no account and no network once the phone has read the flag once.
+- The calls need no network once the phone has read the flag once. Only a signed-in member's read reaches the flag, so a phone that never read it signed in shows no Emergency screen.
 - Share trip details needs an active member who is the driver, or a passenger with a confirmed or boarded seat, of a scheduled, boarding or running trip.
 
 <!-- /hand:preconditions -->
@@ -29,7 +29,7 @@
 
 <!-- hand:flows -->
 
-1. The member taps the Emergency button of a trip page (from 60 minutes before departure), the Emergency row in Settings, or the link on the "update required" page (M50).
+1. The member taps the Emergency button of a trip page (from 60 minutes before departure), the **Emergency numbers** row in Settings, or the Emergency link on the "update required" page (M50). A trip page whose trip has arrived, or whose seat is no longer confirmed or boarded, opens it for the calls only.
 2. M50 shows three call cards: Police 112, Red Cross 140, Civil Defence 125. A tap hands the number to the phone's dialler; nothing is dialled by the app.
 3. From a trip, **Share trip details** opens the phone's share sheet with text only: the driver's name or the passengers' names, the place and times, and a short trip reference; with `features.vehicles` on, the car and its plate too.
 
@@ -58,6 +58,18 @@ Alternative flows:
 
 Off (nothing shows) → on (flag read, kept on the phone). The share card has no states of its own.
 
+### Permissions and data, written by hand
+
+Copied from `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` and `docs/data-inventory.yaml` on 27 Dec 2026. The two headings below are still the generator's placeholders.
+
+| Call or table | Who may | Refused |
+| --- | --- | --- |
+| `app_settings` rows `features.urgence` and `urgence.numbers` (read) | every signed-in member (member rows) | anon |
+| `admin_update_settings` (switch and numbers) | an admin with MFA | anon, members, moderators |
+| `get_trip_share_card(trip)` | the trip's driver, or a passenger with a confirmed or boarded seat | anon; not onboarded, suspended or banned members (`account_inactive`); anyone else and a blocked passenger (`not_found`); everyone while the flag is off (`invalid_input`) |
+
+Data: X5 adds no table and no column. `app_settings` holds the flag and the numbers (public official numbers, their sources and check dates; no personal data). The phone keeps the last flag and numbers; the share card stays in memory only. The card holds names, place labels, times, the campus, a short trip reference and, with `features.vehicles` on, the car and plate; no coordinate.
+
 <!-- /hand:states -->
 
 ## Permissions
@@ -72,6 +84,6 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-`not_found` (not the caller's trip, or a block between the two), `invalid_input` (the extra is off), `invalid_state` (the trip or the seat is over). On the screen each reads "We couldn't get the trip details. You can still call." Rate limits: none of their own.
+`account_inactive`, `not_found` (not the caller's trip, or a block between the two), `invalid_input` (the extra is off), `invalid_state` (the trip or the seat is over). On the screen each reads "We couldn't get the trip details. You can still call." Rate limits: none of their own.
 
 <!-- /hand:errors -->

@@ -2,9 +2,9 @@
 
 > Sources: 09 §9.2 (User guide, chapter 06); APP-CONCEPT (Phase 4); 05 (M50, M57, the settings rows); `docs/features.yaml`; the settings seeded in the database on `main` on Wed 23 Dec 2026. Written at: each extra's mini-gate (B60, B67, B73, B77, B80, B88, B97; `BUILD-STEPS.md` §7), B109 (complete).
 
-The extras are seven optional features that come after the core loop. Each one is finished and tested on its own, one at a time, and each is behind its own switch that stays **off** until its checks pass. A chapter section tells a member how to use an extra, so **an extra that is not shipped has no section here**.
+The extras are seven optional features that come after the core loop. Each one is finished and tested on its own, one at a time, and each is behind its own switch that stays **off** until its checks pass. A chapter section tells a member how to use an extra. An extra that is not shipped has no section here, except ratings and the Emergency screen, described below ahead of their checks.
 
-> **Status.** On `main` on Sat 26 Dec 2026, **no extra is switched on**, so you see none of them and this chapter has no how-to section yet. Parts of some are built behind their switch: cars (not the profile photo), **Your impact** (the app does not show a seat price yet), ratings and the Emergency screen. A switch for each kind of notification is built too. The wallet and the other comforts are not built. None has been tried on a phone as part of this guide. What follows is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Each section is written when its extra passes its mini-gate (B109 checks the whole chapter).
+> **Status.** On `main` on Sat 26 Dec 2026, **no extra is switched on**, so you see none of them. Parts of some are built behind their switch: cars (not the profile photo), **Your impact** (the app does not show a seat price yet), ratings and the Emergency screen. A switch for each kind of notification is built too. The wallet and the other comforts are not built. None has been tried on a phone as part of this guide. What follows is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Sections 6.4 (ratings) and 6.5 (Emergency) were written on 27 Dec 2026 from the code and its English strings; the others are written when their extra passes its mini-gate (B109 checks the whole chapter).
 
 ## What is planned
 
@@ -17,6 +17,37 @@ The extras are seven optional features that come after the core loop. Each one i
 | X5  | Emergency screen                | One tap from the trip pages and Settings: call 112, 140 or 125, work offline, and share the trip details. It does not monitor trips (chapter 05)                                                                                                                                                                                             | `features.urgence`                                                                                                                                                  |
 | X6  | Wallet, in test mode            | A practice wallet: top up, hold on accept, release on arrival, and the money rules for late cancellations, no-shows and late arrivals. **Every wallet screen reads « MODE TEST »**: no real money moves, there is no card field, and USJ never holds a balance                                                                               | `features.wallet`                                                                                                                                                   |
 | X7  | Comforts                        | Instant booking, "Saved rides" alerts, group chat, a switch per kind of notification, place-name search and an offline copy of your next trip                                                                                                                                                                                                | `features.instant_booking`, `features.saved_searches`, `features.group_chat`, `features.notification_preferences`, `features.place_search`, `features.offline_card` |
+
+## 6.4 Ratings and reliability
+
+> **Switched off today.** You see none of this. Written from the code; not tried on a phone as part of this guide.
+
+**Rating a ride.** After a completed ride, the driver and the passenger can rate each other. **Rate** followed by the person's name appears on the trip's wrap-up and under the past trip, Home says how many rides you have to rate, and a notification asks "How was your trip?". You have 7 days.
+
+Pick 1 to 5 stars, add any of **What went well?** if you like (a driver: _Punctual_, _Safe driving_, _Friendly_, _Clean car_; a passenger: _Punctual_, _Friendly_), and tap **Done**. **Skip** leaves it for later. There is no written comment, and each ride is rated once. If either of you has blocked the other, the ride cannot be rated.
+
+**Hidden until both have rated.** "Your rating stays hidden until … rates you too (or ratings close in 7 days)." If only one of you rates, it is never shown. After 1 or 2 stars the app asks "Want to tell a moderator privately?"; **Tell a moderator** opens a report (chapter 05).
+
+**Your figures.** **Profile**, **Ratings & reliability** shows your average (after 3 ratings), how often each tag was picked, and your late cancellations, no-shows and late arrivals.
+
+**What others see.** Your person card shows your average and the number of ratings once there are at least 3, and the three counts; a pending request shows the counts. The counts cover the last 12 months. The average others see changes only after at least 3 new ratings, so it can be behind yours. The app does not show who gave you which stars, but with few rides you may be able to guess. Nothing happens to an account automatically, and a rating never removes **✓ Verified**.
+
+## 6.5 Emergency screen
+
+> **Switched off today.** You see none of this. Written from the code; not tried on a phone as part of this guide. In danger, call 112.
+
+**Where to open it.**
+
+- On a trip you drive or have a seat on, the red Emergency button at the top of the trip page and trip day, from an hour before departure.
+- In **Settings**, the row **Emergency numbers**.
+- On the page that asks you to update the app.
+- A driver who interrupts a trip for an accident or an emergency is taken there.
+
+**Call.** Tap **Police · 112**, **Red Cross · 140** or **Civil Defence · 125**. The number opens in your phone's dialler; you press call there. If the phone has no dialler, the app tells you to call the number. The numbers also open without a network, once your phone has seen the screen switched on while you were signed in.
+
+**Share trip details.** This button shows when you open the screen from a current trip. It opens your phone's share sheet with a short text that you send to whoever you choose: the driver's name (or, for a driver, the passengers' names), the places and times, and a short trip reference. Once car details are also switched on, it names the car and plate. It does not share your live position. Without a network it uses the details the phone read earlier; if it has none, it says "We couldn't get the trip details. You can still call."
+
+**CoUSJ does not monitor trips** and calls nobody for you.
 
 ## How each section will be written
 
